@@ -23,6 +23,7 @@ const messages: Record<string, string> = {
     '实时采集': 'Live',
     '采样失败': 'Sampling failed',
     '网络速率': 'Network Rate',
+    '深色为下行占比，浅色为上行占比': 'Dark shows the download share, light shows the upload share',
     '资源趋势': 'Resource Trends',
     'CPU 和内存使用率趋势': 'CPU and memory usage over time',
     '获取监控数据失败': 'Could not load monitoring data',
