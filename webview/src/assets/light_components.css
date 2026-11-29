@@ -608,6 +608,14 @@
     @apply ml-1 text-xs font-medium tracking-normal text-slate-500;
   }
 
+  .resource-rate {
+    @apply flex items-center gap-1;
+  }
+
+  .resource-rate-arrow {
+    @apply inline-grid w-4 shrink-0 place-items-center text-xs font-normal leading-none;
+  }
+
   .resource-meter {
     @apply h-1 overflow-hidden rounded-full bg-slate-200;
   }
@@ -615,6 +623,14 @@
   .resource-meter span {
     @apply block h-full rounded-full transition-[width,background-color] motion-reduce:transition-none;
     background-color: var(--metric-color, var(--color-primary-600));
+  }
+
+  .resource-meter-split {
+    @apply bg-primary-200;
+  }
+
+  .resource-meter-split span {
+    @apply rounded-none;
   }
 
   .resource-service-icon {

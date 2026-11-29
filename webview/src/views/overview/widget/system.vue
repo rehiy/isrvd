@@ -83,9 +83,11 @@ class SystemOverview extends Vue {
                 sent += item.bytesSent - old.bytesSent
             }
         }
+        const total = received + sent
         return matched ? {
             received: formatMonitorBytes(received / period, true),
-            sent: formatMonitorBytes(sent / period, true)
+            sent: formatMonitorBytes(sent / period, true),
+            receivedShare: total > 0 ? received / total * 100 : null
         } : null
     }
 
@@ -104,14 +106,17 @@ class SystemOverview extends Vue {
             ...card,
             level: usageLevel(card.percent),
             value: card.percent?.toFixed(1) ?? '—',
-            unit: card.percent === null ? '' : '%'
+            unit: card.percent === null ? '' : '%',
+            receivedShare: null,
+            hasRates: false
         }))
         const network = this.networkRates
         const [download, unit] = network?.received.split(' ') ?? ['—', '']
         return [...cards, {
             label: '网络速率', icon: 'fa-network-wired', level: 'normal', percent: null,
-            value: network ? '↓ ' + download : download, unit,
-            detail: network ? '↑ ' + network.sent : this.$t('等待更多采样')
+            receivedShare: network?.receivedShare ?? null, hasRates: !!network,
+            value: download, unit,
+            detail: network?.sent ?? this.$t('等待更多采样')
         }]
     }
 
@@ -315,12 +320,25 @@ export default toNative(SystemOverview)
           </div>
           <div class="min-w-0 flex-1">
             <p class="text-xs font-medium resource-host-muted">{{ $t(card.label) }}</p>
-            <p class="resource-metric-value leading-tight font-semibold tracking-tight tabular-nums mt-1">
-              {{ card.value }}<span v-if="card.unit" class="resource-metric-unit">{{ card.unit }}</span>
+            <p
+              class="resource-metric-value leading-tight font-semibold tracking-tight tabular-nums mt-1"
+              :class="{ 'resource-rate': card.hasRates }"
+            >
+              <span v-if="card.hasRates" class="resource-rate-arrow">↓</span>
+              <span class="truncate">{{ card.value }}<span v-if="card.unit" class="resource-metric-unit">{{ card.unit }}</span></span>
             </p>
-            <p class="text-xs resource-host-muted mt-1 truncate tabular-nums" :title="card.detail">{{ card.detail }}</p>
-            <div v-if="card.percent !== null" class="resource-meter mt-2.5" aria-hidden="true">
-              <span :style="{ width: Math.min(100, Math.max(0, card.percent)) + '%' }"></span>
+            <p
+              class="text-xs resource-host-muted mt-1 truncate tabular-nums" :title="card.detail"
+              :class="{ 'resource-rate': card.hasRates }"
+            >
+              <span v-if="card.hasRates" class="resource-rate-arrow">↑</span>
+              <span class="truncate">{{ card.detail }}</span>
+            </p>
+            <div
+              class="resource-meter mt-2.5" :class="{ 'resource-meter-split': card.receivedShare !== null }"
+              :title="card.receivedShare !== null ? $t('深色为下行占比，浅色为上行占比') : undefined" aria-hidden="true"
+            >
+              <span :style="{ width: Math.min(100, Math.max(0, card.receivedShare ?? card.percent ?? 0)) + '%' }"></span>
             </div>
           </div>
         </div>

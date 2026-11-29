@@ -15,13 +15,15 @@ interface NodeMetric {
     percent: number | null
     detail: string
     value?: string
+    receivedShare?: number | null
+    hasRates?: boolean
 }
 
 @Component
 class NodeResources extends Vue {
     portal = usePortal()
     @Prop({ default: undefined }) readonly currentReading?: MonitorHostRecord | null
-    @Prop({ default: null }) readonly network!: { received: string; sent: string } | null
+    @Prop({ default: null }) readonly network!: { received: string; sent: string; receivedShare: number | null } | null
 
     nodeStatus = nodeStatus
     readings = new Map<string, MonitorHostRecord | null>()
@@ -73,7 +75,10 @@ class NodeResources extends Vue {
             const { network } = this
             metrics.push(
                 { label: '磁盘', ...disk, detail: disk.detail || (system ? this.$t('暂无磁盘数据') : '') },
-                { label: '网络速率', percent: null, value: network ? '↓ ' + network.received : '—', detail: network ? '↑ ' + network.sent : '' }
+                {
+                    label: '网络速率', percent: null, receivedShare: network?.receivedShare ?? null,
+                    value: network?.received, detail: network?.sent ?? '', hasRates: !!network
+                }
             )
         }
         return metrics.map(metric => ({
@@ -186,10 +191,23 @@ export default toNative(NodeResources)
         <dl class="resource-node-metrics">
           <div v-for="metric in metricValues(node)" :key="metric.label" class="min-w-0" :title="metric.detail">
             <dt class="text-xs text-slate-500">{{ $t(metric.label) }}</dt>
-            <dd class="mt-0.5 text-base font-semibold tabular-nums text-slate-900">{{ metric.value }}</dd>
-            <dd v-if="metric.detail" class="truncate text-xs text-slate-500 tabular-nums">{{ metric.detail }}</dd>
-            <div v-if="metric.percent !== null" :class="['resource-meter mt-1.5', 'resource-metric-' + metric.level]" aria-hidden="true">
-              <span :style="{ width: Math.min(100, Math.max(0, metric.percent)) + '%' }"></span>
+            <dd class="mt-0.5 text-base font-semibold tabular-nums text-slate-900" :class="{ 'resource-rate': metric.hasRates }">
+              <span v-if="metric.hasRates" class="resource-rate-arrow">↓</span>
+              <span class="truncate">{{ metric.value }}</span>
+            </dd>
+            <dd
+              v-if="index === 0 || metric.detail" class="min-h-4 truncate text-xs text-slate-500 tabular-nums"
+              :class="{ 'resource-rate': metric.hasRates }"
+            >
+              <span v-if="metric.hasRates" class="resource-rate-arrow">↑</span>
+              <span class="truncate">{{ metric.detail }}</span>
+            </dd>
+            <div
+              v-if="index === 0 || metric.percent !== null"
+              :class="['resource-meter mt-1.5', 'resource-metric-' + metric.level, { 'resource-meter-split': metric.receivedShare != null }]"
+              :title="metric.receivedShare != null ? $t('深色为下行占比，浅色为上行占比') : undefined" aria-hidden="true"
+            >
+              <span :style="{ width: Math.min(100, Math.max(0, metric.receivedShare ?? metric.percent ?? 0)) + '%' }"></span>
             </div>
           </div>
         </dl>
