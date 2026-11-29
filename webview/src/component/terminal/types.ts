@@ -9,6 +9,8 @@ import '@xterm/xterm/css/xterm.css'
  */
 export interface TerminalAdapter {
     readonly connected: boolean
+    /** 连接处于打开状态，关闭页面会中断会话 */
+    readonly active: boolean
     connect(el: HTMLElement): void
     disconnect(): void
     fit(): void
@@ -26,6 +28,10 @@ export class WsTerminal implements TerminalAdapter {
 
     get connected(): boolean {
         return this.socket !== null
+    }
+
+    get active(): boolean {
+        return this.socket?.readyState === WebSocket.OPEN
     }
 
     constructor(private wsUrl: string) {}
