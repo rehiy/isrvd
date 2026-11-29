@@ -25,6 +25,7 @@ class TerminalPanel extends Vue {
     private resizeObserver: ResizeObserver | null = null
 
     mounted() {
+        window.addEventListener('beforeunload', this.onBeforeUnload)
         this.connect()
         // ResizeObserver 监听容器变化，触发 fit（处理分隔条拖拽等场景）
         this.resizeObserver = new ResizeObserver(() => this.adapter.fit())
@@ -32,9 +33,19 @@ class TerminalPanel extends Vue {
     }
 
     unmounted() {
+        window.removeEventListener('beforeunload', this.onBeforeUnload)
         this.resizeObserver?.disconnect()
         this.resizeObserver = null
         this.disconnect()
+    }
+
+    // 会话进行中关闭/刷新页面时，请浏览器弹出离开确认，避免误中断正在执行的命令
+    onBeforeUnload = (event: BeforeUnloadEvent) => {
+        if (!this.adapter.active) {
+            return
+        }
+        event.preventDefault()
+        event.returnValue = ''
     }
 
     @Watch('adapter')
