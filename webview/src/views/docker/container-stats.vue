@@ -638,3 +638,15 @@ export default toNative(ContainerStats)
     </div>
   </div>
 </template>
+
+<style scoped>
+@reference "../../assets/style.css";
+
+@layer theme, base, components, utilities;
+
+@layer components {
+    .monitor-metrics-row {
+        @apply flex min-w-0 max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1;
+    }
+}
+</style>

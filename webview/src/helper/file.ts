@@ -42,48 +42,48 @@ const PREVIEW_MIME_MAP: Record<string, string> = {
 }
 
 const FILE_ICON_MAP: Record<string, string> = {
-    'txt': 'fas fa-file-alt text-secondary',
-    'md': 'fab fa-markdown text-dark',
-    'pdf': 'fas fa-file-pdf text-danger',
-    'doc': 'fas fa-file-word text-primary',
-    'docx': 'fas fa-file-word text-primary',
-    'xls': 'fas fa-file-excel text-success',
-    'xlsx': 'fas fa-file-excel text-success',
-    'ppt': 'fas fa-file-powerpoint text-warning',
-    'pptx': 'fas fa-file-powerpoint text-warning',
-    'zip': 'fas fa-file-archive text-warning',
-    'rar': 'fas fa-file-archive text-warning',
-    '7z': 'fas fa-file-archive text-warning',
-    'tar': 'fas fa-file-archive text-warning',
-    'gz': 'fas fa-file-archive text-warning',
-    'jpg': 'fas fa-file-image text-info',
-    'jpeg': 'fas fa-file-image text-info',
-    'png': 'fas fa-file-image text-info',
-    'gif': 'fas fa-file-image text-info',
-    'bmp': 'fas fa-file-image text-info',
-    'svg': 'fas fa-file-image text-info',
-    'mp3': 'fas fa-file-audio text-success',
-    'wav': 'fas fa-file-audio text-success',
-    'ogg': 'fas fa-file-audio text-success',
-    'm4a': 'fas fa-file-audio text-success',
-    'flac': 'fas fa-file-audio text-success',
-    'aac': 'fas fa-file-audio text-success',
-    'mp4': 'fas fa-file-video text-danger',
-    'webm': 'fas fa-file-video text-danger',
-    'avi': 'fas fa-file-video text-danger',
-    'mov': 'fas fa-file-video text-danger',
-    'm4v': 'fas fa-file-video text-danger',
-    'mkv': 'fas fa-file-video text-danger',
-    'js': 'fab fa-js-square text-warning',
-    'html': 'fab fa-html5 text-danger',
-    'css': 'fab fa-css3-alt text-primary',
-    'php': 'fab fa-php text-purple',
-    'py': 'fab fa-python text-info',
-    'java': 'fab fa-java text-danger',
-    'cpp': 'fas fa-file-code text-info',
-    'c': 'fas fa-file-code text-info',
-    'go': 'fas fa-file-code text-primary',
-    'sql': 'fas fa-database text-secondary'
+    'txt': 'fas fa-file-alt',
+    'md': 'fab fa-markdown',
+    'pdf': 'fas fa-file-pdf',
+    'doc': 'fas fa-file-word',
+    'docx': 'fas fa-file-word',
+    'xls': 'fas fa-file-excel',
+    'xlsx': 'fas fa-file-excel',
+    'ppt': 'fas fa-file-powerpoint',
+    'pptx': 'fas fa-file-powerpoint',
+    'zip': 'fas fa-file-archive',
+    'rar': 'fas fa-file-archive',
+    '7z': 'fas fa-file-archive',
+    'tar': 'fas fa-file-archive',
+    'gz': 'fas fa-file-archive',
+    'jpg': 'fas fa-file-image',
+    'jpeg': 'fas fa-file-image',
+    'png': 'fas fa-file-image',
+    'gif': 'fas fa-file-image',
+    'bmp': 'fas fa-file-image',
+    'svg': 'fas fa-file-image',
+    'mp3': 'fas fa-file-audio',
+    'wav': 'fas fa-file-audio',
+    'ogg': 'fas fa-file-audio',
+    'm4a': 'fas fa-file-audio',
+    'flac': 'fas fa-file-audio',
+    'aac': 'fas fa-file-audio',
+    'mp4': 'fas fa-file-video',
+    'webm': 'fas fa-file-video',
+    'avi': 'fas fa-file-video',
+    'mov': 'fas fa-file-video',
+    'm4v': 'fas fa-file-video',
+    'mkv': 'fas fa-file-video',
+    'js': 'fab fa-js-square',
+    'html': 'fab fa-html5',
+    'css': 'fab fa-css3-alt',
+    'php': 'fab fa-php',
+    'py': 'fab fa-python',
+    'java': 'fab fa-java',
+    'cpp': 'fas fa-file-code',
+    'c': 'fas fa-file-code',
+    'go': 'fas fa-file-code',
+    'sql': 'fas fa-database'
 }
 
 const BACKUP_SUFFIXES = ['bak', 'orig', 'old', 'backup', 'tmp', 'swp']
@@ -140,9 +140,9 @@ export const getPreviewMimeType = (filename: string): string => {
 
 export const getFileIcon = (file: { isDir: boolean; name: string }): string => {
     if (file.isDir) {
-        return 'fas fa-folder text-warning'
+        return 'fas fa-folder'
     }
-    return FILE_ICON_MAP[fileExtension(file.name)] || 'fas fa-file text-secondary'
+    return FILE_ICON_MAP[fileExtension(file.name)] || 'fas fa-file'
 }
 
 /**

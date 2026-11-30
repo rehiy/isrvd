@@ -198,3 +198,23 @@ export default toNative(IconSelect)
     </BaseModal>
   </div>
 </template>
+
+<style scoped>
+@reference "../assets/style.css";
+
+@layer theme, base, components, utilities;
+
+@layer components {
+    .btn-category {
+        @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-medium transition-colors;
+    }
+
+    .btn-category-active {
+        @apply bg-primary-100 text-primary-700 ring-1 ring-primary-300;
+    }
+
+    .btn-category-inactive {
+        @apply bg-slate-100 text-slate-500 hover:bg-slate-200;
+    }
+}
+</style>

@@ -87,6 +87,7 @@
   .app-wait {
     @apply fixed inset-0 z-[9999] flex flex-col items-center justify-center;
     background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+    color: #fff;
   }
 
   .app-wait::before {
@@ -100,5 +101,12 @@
   body.drag-resizing {
     cursor: row-resize;
     user-select: none;
+  }
+}
+
+/* Copilot 桌面侧栏给 body 注入让位 margin；全站采用覆盖布局，不压缩主内容。 */
+@media (min-width: 768px) {
+  body {
+    margin-inline-end: 0 !important;
   }
 }

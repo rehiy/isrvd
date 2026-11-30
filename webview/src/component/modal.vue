@@ -152,3 +152,17 @@ export default toNative(BaseModal)
     </Transition>
   </Teleport>
 </template>
+
+<style scoped>
+@reference "../assets/style.css";
+
+@layer theme, base, components, utilities;
+
+@layer components {
+    .modal-card {
+        @apply bg-white rounded-xl shadow-2xl border border-slate-200;
+        max-height: calc(100vh - 2rem);
+        max-height: calc(100dvh - 2rem);
+    }
+}
+</style>

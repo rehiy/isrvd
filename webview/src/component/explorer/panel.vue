@@ -615,3 +615,15 @@ export default toNative(ExplorerPanel)
     <UnzipModal ref="unzipModalRef" @success="refresh()" />
   </div>
 </template>
+
+<style scoped>
+@reference "../../assets/style.css";
+
+@layer theme, base, components, utilities;
+
+@layer components {
+    .breadcrumb-btn {
+        @apply flex items-center px-3 py-1.5 rounded-lg text-slate-600 hover:bg-white hover:text-primary-600 transition-all;
+    }
+}
+</style>

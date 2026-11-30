@@ -151,26 +151,72 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <CopilotChatConfigurationProvider :labels="chatLabels">
-    <CopilotSidebar :default-open="false">
-      <template #message-view="{ messages, isRunning }">
-        <MessageList :messages="messages" :is-running="isRunning" />
-      </template>
-      <template #header="{ title, onClose }">
-        <header class="flex items-center justify-between px-4 py-3 border-b border-slate-200">
-          <span class="text-sm font-semibold text-slate-700 truncate">{{ title }}</span>
-          <div class="flex items-center gap-1">
-            <InspectorButton />
-            <button type="button" :title="$t('关闭助手')" :aria-label="$t('关闭助手')" class="btn btn-icon btn-icon-slate" @click="onClose">
-              <i class="fas fa-xmark"></i>
-            </button>
-          </div>
-        </header>
-      </template>
-      <!-- 开合控制转存到 store，按钮由顶栏渲染，避免 z-1200 的侧栏盖住 header -->
-      <template #toggle-button="{ isOpen, toggle }">
-        <SidebarBridge :is-open="isOpen" :toggle="toggle" />
-      </template>
-    </CopilotSidebar>
-  </CopilotChatConfigurationProvider>
+  <div class="copilot-chat-host">
+    <CopilotChatConfigurationProvider :labels="chatLabels">
+      <CopilotSidebar :default-open="false">
+        <template #message-view="{ messages, isRunning }">
+          <MessageList :messages="messages" :is-running="isRunning" />
+        </template>
+        <template #header="{ title, onClose }">
+          <header class="flex items-center justify-between px-4 py-3 border-b border-slate-200">
+            <span class="text-sm font-semibold text-slate-700 truncate">{{ title }}</span>
+            <div class="flex items-center gap-1">
+              <InspectorButton />
+              <button type="button" :title="$t('关闭助手')" :aria-label="$t('关闭助手')" class="btn btn-icon btn-icon-slate" @click="onClose">
+                <i class="fas fa-xmark"></i>
+              </button>
+            </div>
+          </header>
+        </template>
+        <!-- 开合控制转存到 store，按钮由顶栏渲染，避免 z-1200 的侧栏盖住 header -->
+        <template #toggle-button="{ isOpen, toggle }">
+          <SidebarBridge :is-open="isOpen" :toggle="toggle" />
+        </template>
+      </CopilotSidebar>
+    </CopilotChatConfigurationProvider>
+  </div>
 </template>
+
+<style scoped>
+.copilot-chat-host {
+    display: contents;
+}
+
+.copilot-chat-host :deep(aside[data-copilot-sidebar]) {
+    top: 4rem;
+    height: calc(100vh - 4rem);
+    height: calc(100dvh - 4rem);
+}
+
+/* 固定单行三列，避免 compact/expanded 切换引起输入框高度振荡。 */
+@media (min-width: 768px) {
+    .copilot-chat-host :deep([data-testid='copilot-chat-input-shell'] [data-layout]) {
+        grid-template-columns: auto minmax(0, 1fr) auto !important;
+        grid-template-rows: auto !important;
+        align-items: center !important;
+    }
+
+    .copilot-chat-host :deep([data-testid='copilot-chat-input-shell'] [data-layout] > :nth-child(1)),
+    .copilot-chat-host :deep([data-testid='copilot-chat-input-shell'] [data-layout] > :nth-child(2)),
+    .copilot-chat-host :deep([data-testid='copilot-chat-input-shell'] [data-layout] > :nth-child(3)) {
+        grid-row-start: 1 !important;
+    }
+
+    .copilot-chat-host :deep([data-testid='copilot-chat-input-shell'] [data-layout] > :nth-child(1)) {
+        grid-column: 1 !important;
+    }
+
+    .copilot-chat-host :deep([data-testid='copilot-chat-input-shell'] [data-layout] > :nth-child(2)) {
+        grid-column: 2 !important;
+    }
+
+    .copilot-chat-host :deep([data-testid='copilot-chat-input-shell'] [data-layout] > :nth-child(3)) {
+        grid-column: 3 !important;
+    }
+
+    .copilot-chat-host :deep([data-testid='copilot-chat-input-shell'] textarea) {
+        padding-left: 1.25rem !important;
+        padding-right: 1.25rem !important;
+    }
+}
+</style>

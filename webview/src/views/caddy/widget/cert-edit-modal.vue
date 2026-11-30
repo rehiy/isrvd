@@ -232,9 +232,7 @@ export default toNative(CertEditModal)
         </div>
         <div>
           <div class="flex items-center justify-between gap-2 mb-1">
-            <label class="form-label !mb-0">
-              {{ $t('私钥 PEM') }} <span v-if="!isEditMode" class="text-red-500">*</span>
-            </label>
+            <label class="form-label !mb-0">{{ $t('私钥 PEM') }} <span v-if="!isEditMode" class="text-red-500">*</span></label>
             <button type="button" class="btn-icon btn-icon-slate" :title="keyVisible ? $t('隐藏私钥') : $t('显示私钥')" :aria-label="keyVisible ? $t('隐藏私钥') : $t('显示私钥')" :aria-pressed="keyVisible" @click="keyVisible = !keyVisible">
               <i class="fas" :class="keyVisible ? 'fa-eye-slash' : 'fa-eye'"></i>
             </button>

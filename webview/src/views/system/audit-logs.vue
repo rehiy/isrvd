@@ -1,25 +1,20 @@
 <script lang="ts">
-import { json } from '@codemirror/lang-json'
 import { jsonrepair } from 'jsonrepair'
-import { Codemirror } from 'vue-codemirror'
 import { Component, toNative, Vue } from 'vue-facing-decorator'
-
-import { usePortal } from '@/stores'
 
 import api from '@/service/api'
 import type { AuditLog } from '@/service/types'
 
 import { formatLocalDateTime } from '@/helper/format'
 
+import CodeEditor from '@/component/code-editor.vue'
 import BaseModal from '@/component/modal.vue'
 import PageSearch from '@/component/page-search.vue'
 
 @Component({
-    components: { BaseModal, PageSearch, Codemirror }
+    components: { BaseModal, PageSearch, CodeEditor }
 })
 class AuditLogs extends Vue {
-    portal = usePortal()
-
     // ─── 数据属性 ───
     logs: AuditLog[] = []
     loading = false
@@ -30,7 +25,6 @@ class AuditLogs extends Vue {
     // ─── 详情 Modal ───
     detailOpen = false
     detailLog: AuditLog | null = null
-    readonly jsonExtensions = [json()]
 
     // ─── 计算属性 ───
     get detailBody(): string {
@@ -329,9 +323,7 @@ export default toNative(AuditLogs)
     </template>
 
     <BaseModal v-model="detailOpen" :title="$t('详情')" :subtitle="detailLog ? `${detailLog.method} ${detailLog.uri}` : ''" :show-confirm="false">
-      <div class="editor-container">
-        <Codemirror :model-value="detailBody" :style="{ height: '50vh' }" :extensions="jsonExtensions" :disabled="true" />
-      </div>
+      <CodeEditor :model-value="detailBody" language="json" height="50vh" :disabled="true" :line-wrapping="false" />
     </BaseModal>
   </div>
 </template>

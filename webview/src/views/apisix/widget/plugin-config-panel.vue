@@ -247,3 +247,23 @@ export default toNative(PluginConfigPanel)
     <p v-if="pluginsJsonError" class="text-xs text-red-500 mt-1">{{ pluginsJsonError }}</p>
   </div>
 </template>
+
+<style scoped>
+@reference "../../../assets/style.css";
+
+@layer theme, base, components, utilities;
+
+@layer components {
+    .btn-panel-toggle {
+        @apply px-3 py-1.5 text-xs rounded-lg border transition-colors;
+    }
+
+    .btn-panel-toggle-active {
+        @apply border-indigo-300 text-indigo-600 bg-indigo-50;
+    }
+
+    .btn-panel-toggle-inactive {
+        @apply border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50;
+    }
+}
+</style>

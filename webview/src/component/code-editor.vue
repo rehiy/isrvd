@@ -66,6 +66,7 @@ class CodeEditor extends Vue {
     @Prop({ type: String, default: '' }) readonly label!: string
     @Prop({ type: String, default: '15rem' }) readonly height!: string
     @Prop({ type: Boolean, default: false }) readonly disabled!: boolean
+    @Prop({ type: Boolean, default: true }) readonly lineWrapping!: boolean
 
     get content() {
         return this.modelValue
@@ -83,7 +84,7 @@ class CodeEditor extends Vue {
             : []
         return [
             syntax,
-            EditorView.lineWrapping,
+            this.lineWrapping ? EditorView.lineWrapping : [],
             EditorView.contentAttributes.of({
                 'aria-label': this.label || this.filename || this.$t('文件内容'),
                 spellcheck: 'false',
@@ -113,3 +114,13 @@ export default toNative(CodeEditor)
     />
   </div>
 </template>
+
+<style scoped>
+@layer theme, base, components, utilities;
+
+@layer components {
+    .editor-container :deep(.cm-scroller) {
+        overflow: auto;
+    }
+}
+</style>

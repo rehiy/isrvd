@@ -99,13 +99,6 @@
     @apply block px-3 py-2 bg-slate-50 rounded-lg text-xs font-mono text-slate-700 break-all;
   }
 
-  /* 模态框卡片容器 */
-  .modal-card {
-    @apply bg-white rounded-xl shadow-2xl border border-slate-200;
-    max-height: calc(100vh - 2rem);
-    max-height: calc(100dvh - 2rem);
-  }
-
   /* 模态框内独立的业务警告 */
   .modal-warning {
     @apply rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700 break-words;
@@ -114,14 +107,6 @@
   /* 代码编辑器 / 内容外层边框容器 */
   .editor-container {
     @apply rounded-xl overflow-hidden border border-slate-200;
-  }
-
-  .editor-container .cm-editor {
-    height: 15rem;
-  }
-
-  .editor-container .cm-scroller {
-    overflow: auto;
   }
 
   /* 单选模式 / 来源选择卡片 */
@@ -248,16 +233,6 @@
     @apply focus:outline-none focus:ring-2 focus:ring-primary-500;
   }
 
-  /* 分类过滤标签按钮 */
-  .btn-category          { @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-medium transition-colors; }
-  .btn-category-active   { @apply bg-primary-100 text-primary-700 ring-1 ring-primary-300; }
-  .btn-category-inactive { @apply bg-slate-100 text-slate-500 hover:bg-slate-200; }
-
-  /* 面板模式切换按钮（如「添加插件 / 从路由导入」） */
-  .btn-panel-toggle          { @apply px-3 py-1.5 text-xs rounded-lg border transition-colors; }
-  .btn-panel-toggle-active   { @apply border-indigo-300 text-indigo-600 bg-indigo-50; }
-  .btn-panel-toggle-inactive { @apply border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50; }
-
   /* 协议 / 枚举选择按钮（如 不限 / HTTP / HTTPS） */
   .btn-proto          { @apply px-3 py-2 rounded-lg text-sm font-medium border transition-colors; }
   .btn-proto-active   { @apply border-indigo-300 bg-indigo-50 text-indigo-700; }
@@ -295,14 +270,6 @@
    * 5. 导航与菜单（Navigation & Menu）
    * ============================================================ */
 
-  /* 侧边栏导航链接 */
-  .nav-link {
-    @apply flex items-center gap-3 px-3 py-3 text-sm font-medium text-slate-600 rounded-xl transition-all duration-200 hover:bg-slate-100 hover:text-slate-900;
-  }
-
-  /* 侧边栏导航激活态 */
-  .nav-link-active { @apply bg-blue-50 text-blue-700 hover:bg-blue-100; }
-
   /* 下拉菜单项（普通） */
   .dropdown-item {
     @apply w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors;
@@ -317,11 +284,6 @@
   /* 下拉菜单项（危险/注销） */
   .dropdown-item-danger {
     @apply w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors;
-  }
-
-  /* 面包屑路径按钮 */
-  .breadcrumb-btn {
-    @apply flex items-center px-3 py-1.5 rounded-lg text-slate-600 hover:bg-white hover:text-primary-600 transition-all;
   }
 
 
@@ -447,39 +409,6 @@
     @apply flex items-center gap-2 cursor-pointer select-none w-fit;
   }
 
-  /* toggle switch 底层样式（请使用 <ToggleCard> 组件，禁止直接使用） */
-  .toggle-row {
-    @apply flex items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3;
-  }
-  .toggle {
-    @apply relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-200 transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2;
-  }
-  .toggle.toggle-on                     { @apply bg-indigo-500; }
-  .toggle.toggle-violet                 { @apply focus-visible:ring-violet-500; }
-  .toggle.toggle-violet.toggle-on       { @apply bg-violet-500; }
-  .toggle-thumb {
-    @apply inline-block h-5 w-5 translate-x-0 transform rounded-full bg-white shadow ring-0 transition duration-200;
-  }
-  .toggle.toggle-on .toggle-thumb       { @apply translate-x-5; }
-
-  /* toggle-expand-card —— 收缩时是普通 toggle-row，展开时外层变 card
-     注意必须用子选择器（>）：内容区里可以再放 ToggleCard，后代选择器会误伤内层的 toggle-row */
-  .toggle-expand-card {
-    @apply rounded-xl;
-  }
-  .toggle-expand-card > .toggle-row {
-    @apply border border-slate-200;
-  }
-  .toggle-expand-card-open {
-    @apply border border-slate-300 rounded-xl overflow-hidden;
-  }
-  .toggle-expand-card-open > .toggle-row {
-    @apply border-0 rounded-none bg-slate-50;
-  }
-  .toggle-expand-body {
-    @apply px-4 pb-4 pt-3 border-t border-slate-100;
-  }
-
   /* 代码/ID 副文字（表格/卡片中灰色 mono 截断） */
   .text-mono-muted {
     @apply block font-mono text-xs text-slate-400 truncate mt-0.5;
@@ -496,7 +425,6 @@
   .monitor-series-dot { @apply h-1.5 w-1.5 shrink-0 rounded-full; }
   .monitor-card-metrics { @apply ml-auto flex min-w-0 max-w-full flex-col items-end gap-1 text-right text-xs text-slate-400; }
   .monitor-headline { @apply inline-flex flex-wrap items-baseline justify-end gap-1.5; }
-  .monitor-metrics-row { @apply flex min-w-0 max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1; }
   .monitor-card-legend { @apply mt-3 flex min-w-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-400; }
   .monitor-card-legend .monitor-series { @apply max-w-full justify-center; }
   .metric-card { @apply bg-slate-50 rounded-xl p-4 md:p-5 border border-slate-200/60 relative overflow-hidden; }
@@ -530,10 +458,6 @@
   }
 
 
-  .resource-page {
-    @apply min-h-[calc(100dvh-4rem)] bg-slate-50;
-  }
-
   .resource-panel {
     @apply min-w-0 border-slate-200/70 bg-white p-4 shadow-xs sm:p-5;
   }
@@ -554,38 +478,6 @@
     @apply bg-primary-50 text-sm text-primary-600;
   }
 
-  .resource-node {
-    @apply relative min-w-0 rounded-lg border border-slate-200/70 bg-slate-50/60 p-3.5;
-  }
-
-  .resource-node[aria-current="true"] {
-    @apply border-primary-200 bg-primary-50/40 sm:col-span-2;
-  }
-
-  .resource-node:only-child {
-    @apply col-span-full;
-  }
-
-  .resource-node-metrics {
-    @apply mt-3 grid grid-cols-2 gap-3 border-t border-slate-200/70 pt-3;
-  }
-
-  .resource-node[aria-current="true"] .resource-node-metrics {
-    @apply sm:grid-cols-4;
-  }
-
-  .resource-host-muted {
-    @apply text-slate-500;
-  }
-
-  .resource-host-status {
-    @apply flex w-fit items-center gap-2 rounded-lg border border-slate-200/70 bg-slate-50 px-2.5 py-1.5 text-slate-600;
-  }
-
-  .resource-live-dot {
-    @apply bg-emerald-600;
-  }
-
   /* 资源指标统一使用主色，仅在占用率越过阈值时切换为警告/危险色 */
   .resource-metric-warn   { --metric-color: var(--color-amber-600); }
   .resource-metric-danger { --metric-color: var(--color-red-600); }
@@ -594,26 +486,8 @@
     @apply border-slate-200/70 bg-slate-50/60;
   }
 
-  .resource-metric-icon {
-    @apply text-sm;
-    color: var(--metric-color, var(--color-primary-600));
-    background: color-mix(in srgb, var(--metric-color, var(--color-primary-600)) 10%, transparent);
-  }
-
   .resource-metric-value {
     @apply text-2xl font-semibold leading-tight tracking-tight text-slate-900 tabular-nums;
-  }
-
-  .resource-metric-unit {
-    @apply ml-1 text-xs font-medium tracking-normal text-slate-500;
-  }
-
-  .resource-rate {
-    @apply flex items-center gap-1;
-  }
-
-  .resource-rate-arrow {
-    @apply inline-grid w-4 shrink-0 place-items-center text-xs font-normal leading-none;
   }
 
   .resource-meter {
@@ -633,6 +507,14 @@
     @apply rounded-none;
   }
 
+  .resource-rate {
+    @apply flex items-center gap-1;
+  }
+
+  .resource-rate-arrow {
+    @apply inline-grid w-4 shrink-0 place-items-center text-xs font-normal leading-none;
+  }
+
   .resource-service-icon {
     @apply text-sm;
     color: var(--service-color, var(--color-primary-600));
@@ -645,15 +527,6 @@
 
   .resource-service-value {
     @apply truncate text-lg font-semibold leading-tight text-slate-800 tabular-nums;
-  }
-
-  .resource-service-apisix { --service-color: var(--color-orange-600); --service-tint: var(--color-orange-50); }
-  .resource-service-caddy  { --service-color: var(--color-indigo-600); --service-tint: var(--color-indigo-50); }
-  .resource-service-docker { --service-color: var(--color-blue-600); --service-tint: var(--color-blue-50); }
-  .resource-service-swarm  { --service-color: var(--color-cyan-600); --service-tint: var(--color-cyan-50); }
-
-  .resource-detail-link {
-    @apply bg-slate-50;
   }
 
   /* ============================================================
