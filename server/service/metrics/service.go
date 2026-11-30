@@ -4,13 +4,10 @@ package metrics
 import (
 	"context"
 	"errors"
-	"fmt"
-	"io"
-	"net/http"
-	"net/url"
 	"sync"
 	"time"
 
+	"isrvd/pkgs/prometheus"
 	"isrvd/server/config"
 	"isrvd/server/i18n"
 )
@@ -37,22 +34,15 @@ type source struct {
 // 网关指标的开关由各网关模块自行修改，本服务不写入。
 type Service struct {
 	sources             []source
-	client              *http.Client
 	containersAvailable bool
 }
 
-const fetchTimeout = 5 * time.Second
 const statusTimeout = 5 * time.Second
 
 // NewService 创建指标服务；网关通过 AddGateway 登记。
 func NewService(containersAvailable bool) *Service {
 	return &Service{
 		containersAvailable: containersAvailable,
-		client: &http.Client{
-			Timeout: fetchTimeout,
-			// 抓取地址只来自管理员配置，不跟随重定向，避免被引导到其他内部地址
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
 	}
 }
 
@@ -67,7 +57,7 @@ func (s *Service) Scrape(ctx context.Context, gateway string) ([]byte, error) {
 	if src == nil {
 		return nil, ErrGatewayUnknown
 	}
-	return s.fetch(ctx, src.url)
+	return prometheus.Fetch(ctx, src.url)
 }
 
 // SourceStatus 单个来源的指标状态
@@ -117,7 +107,7 @@ func (s *Service) gatewayStatus(ctx context.Context, name string) SourceStatus {
 	st.Available = src.enabled != nil
 	var wg sync.WaitGroup
 	var scrapeErr error
-	wg.Go(func() { _, scrapeErr = s.fetch(ctx, src.url) })
+	wg.Go(func() { _, scrapeErr = prometheus.Fetch(ctx, src.url) })
 	if src.enabled != nil {
 		enabled, err := src.enabled(ctx)
 		st.Enabled = enabled
@@ -156,36 +146,4 @@ func (s *Service) find(name string) *source {
 		}
 	}
 	return nil
-}
-
-const maxBodyBytes = 16 << 20 // 单次抓取响应上限
-
-// fetch 抓取指标端点原文
-func (s *Service) fetch(ctx context.Context, rawURL string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return nil, errors.New("创建指标请求失败")
-	}
-	// 指定经典文本格式，避免对端按 OpenMetrics 返回
-	req.Header.Set("Accept", "text/plain;version=0.0.4")
-	resp, err := s.client.Do(req)
-	if err != nil {
-		var requestErr *url.Error
-		if errors.As(err, &requestErr) {
-			err = requestErr.Err // 外层 URL 可能含查询令牌，不返回给调用者
-		}
-		return nil, fmt.Errorf("请求指标端点失败: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("指标端点返回状态码 %d", resp.StatusCode)
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes+1))
-	if err != nil {
-		return nil, fmt.Errorf("读取指标响应失败: %w", err)
-	}
-	if len(data) > maxBodyBytes {
-		return nil, errors.New("指标响应过大")
-	}
-	return data, nil
 }
