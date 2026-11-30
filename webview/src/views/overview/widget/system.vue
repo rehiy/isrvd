@@ -346,8 +346,8 @@ export default toNative(SystemOverview)
     </div>
 
     <div class="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-      <div class="card resource-panel">
-        <div class="resource-section-header">
+      <div class="card resource-panel flex flex-col">
+        <div class="resource-section-header shrink-0">
           <div class="resource-section-heading">
             <span class="row-icon resource-section-icon"><i class="fas fa-wave-square"></i></span>
             <h2 class="resource-section-title">{{ $t('资源趋势') }}</h2>
@@ -363,12 +363,12 @@ export default toNative(SystemOverview)
             </button>
           </div>
         </div>
-        <div class="flex gap-4 text-xs font-medium text-slate-600 mt-3">
+        <div class="flex shrink-0 gap-4 text-xs font-medium text-slate-600 mt-3">
           <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full" :style="{ backgroundColor: cpuColor }"></span>CPU</span>
           <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full" :style="{ backgroundColor: memoryColor }"></span>{{ $t('内存') }}</span>
         </div>
-        <div class="relative h-40 sm:h-[10.75rem] mt-3">
-          <canvas ref="canvas" role="img" :aria-label="$t('CPU 和内存使用率趋势')"></canvas>
+        <div class="relative h-40 sm:h-[10.75rem] xl:h-auto xl:min-h-[10.75rem] xl:flex-1 mt-3">
+          <canvas ref="canvas" class="absolute inset-0" role="img" :aria-label="$t('CPU 和内存使用率趋势')"></canvas>
           <div v-if="records.length < 2" class="absolute inset-0 grid place-items-center bg-white text-sm text-slate-500 text-center">
             {{ $t(historyState === 'loading' ? '加载中...' : historyState === 'failed' ? '获取监控数据失败' : '等待更多采样') }}
           </div>
@@ -376,32 +376,47 @@ export default toNative(SystemOverview)
         <p v-if="historyState === 'failed' && records.length >= 2" class="mt-2 text-xs text-amber-700">{{ $t('获取监控数据失败') }}</p>
       </div>
 
-      <div class="card resource-panel flex flex-col">
-        <div class="resource-section-heading">
-          <span class="row-icon resource-section-icon"><i class="fas fa-circle-info"></i></span>
-          <h2 class="resource-section-title">{{ $t('主机详情') }}</h2>
-        </div>
-        <dl class="mt-2 divide-y divide-slate-100 text-sm flex-1">
-          <div class="flex flex-wrap items-baseline justify-between gap-x-2 py-2.5">
-            <dt class="text-slate-500">{{ $t('运行时间') }}</dt><dd class="font-medium text-slate-800 tabular-nums">{{ uptime }}</dd>
+      <div class="card resource-panel">
+        <div class="resource-section-header">
+          <div class="resource-section-heading">
+            <span class="row-icon resource-section-icon"><i class="fas fa-circle-info"></i></span>
+            <h2 class="resource-section-title">{{ $t('主机详情') }}</h2>
           </div>
-          <div class="flex flex-wrap items-baseline justify-between gap-x-2 py-2.5">
+          <router-link to="/local/monitor" class="btn btn-secondary resource-detail-link">
+            <i class="fas fa-chart-line"></i>{{ $t('系统监控') }}<i class="fas fa-arrow-right text-xs"></i>
+          </router-link>
+        </div>
+        <dl class="mt-2 divide-y divide-slate-100 text-sm">
+          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
+            <dt class="text-slate-500">{{ $t('主机名') }}</dt><dd class="text-right font-medium text-slate-800 break-all">{{ system?.hostName || '—' }}</dd>
+          </div>
+          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
+            <dt class="text-slate-500">{{ $t('操作系统') }}</dt><dd class="text-right font-medium text-slate-800 break-all">{{ system?.platform || '—' }}</dd>
+          </div>
+          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
+            <dt class="text-slate-500">{{ $t('架构') }}</dt><dd class="text-right font-medium text-slate-800 break-all">{{ system?.kernelArch || '—' }}</dd>
+          </div>
+          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
+            <dt class="text-slate-500">{{ $t('CPU 核心') }}</dt>
+            <dd class="text-right font-medium text-slate-800 tabular-nums">{{ system ? $t('{0} 物理 / {1} 逻辑', system.cpuCore, system.cpuCoreLogic) : '—' }}</dd>
+          </div>
+          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
+            <dt class="text-slate-500">{{ $t('运行时间') }}</dt><dd class="text-right font-medium text-slate-800 tabular-nums">{{ uptime }}</dd>
+          </div>
+          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
             <dt class="text-slate-500">{{ $t('系统时间') }}</dt>
-            <dd class="text-right font-medium text-slate-800 tabular-nums">
+            <dd class="text-right font-medium text-slate-800 tabular-nums break-all">
               <span class="block">{{ latest?.data.time || '—' }}</span>
               <span v-if="latest?.data.timezone" class="block text-xs font-normal text-slate-500">{{ latest.data.timezone }}</span>
             </dd>
           </div>
-          <div v-if="version" class="flex flex-wrap items-baseline justify-between gap-x-2 py-2.5">
-            <dt class="text-slate-500">{{ $t('程序版本') }}</dt><dd class="font-medium text-slate-800 break-all">{{ version }}</dd>
+          <div v-if="version" class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
+            <dt class="text-slate-500">{{ $t('程序版本') }}</dt><dd class="text-right font-medium text-slate-800 break-all">{{ version }}</dd>
           </div>
-          <div v-if="latest?.data.gpu?.length" class="flex flex-wrap items-baseline justify-between gap-x-2 py-2.5">
-            <dt class="text-slate-500">GPU</dt><dd class="font-medium text-slate-800">{{ latest.data.gpu.length }}</dd>
+          <div v-if="latest?.data.gpu?.length" class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
+            <dt class="text-slate-500">GPU</dt><dd class="text-right font-medium text-slate-800">{{ latest.data.gpu.length }}</dd>
           </div>
         </dl>
-        <router-link to="/local/monitor" class="btn btn-secondary resource-detail-link mt-3">
-          <i class="fas fa-chart-line"></i>{{ $t('系统监控') }}<i class="fas fa-arrow-right text-xs ml-auto"></i>
-        </router-link>
       </div>
     </div>
   </section>
