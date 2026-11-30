@@ -74,12 +74,10 @@ export default toNative(DockerOverview)
       <span class="text-slate-400 text-sm">{{ $t('加载中...') }}</span>
     </div>
 
-    <dl v-else-if="info && compact" class="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-      <div v-for="card in visibleStatCards" :key="card.key" class="flex min-w-0 items-baseline justify-between gap-2">
-        <dt class="inline-flex min-w-0 items-center gap-2 text-xs text-slate-500">
-          <i :class="['fas text-slate-400', card.icon]" aria-hidden="true"></i>{{ $t(card.label) }}
-        </dt>
-        <dd class="text-sm font-semibold tabular-nums text-slate-700">{{ cardValue(card.key) }}</dd>
+    <dl v-else-if="info && compact" class="resource-service-summary">
+      <div v-for="card in visibleStatCards" :key="card.key">
+        <dt><i :class="['fas', card.icon]" aria-hidden="true"></i>{{ $t(card.label) }}</dt>
+        <dd>{{ cardValue(card.key) }}</dd>
       </div>
     </dl>
 

@@ -595,6 +595,7 @@ def check_redundant_component_classes(filepath, lines, tmpl, tmpl_line0):
         ("bg-slate-50 rounded-xl p-4 md:p-5 border border-slate-200/60 relative overflow-hidden", "metric-card"),
         ("flex items-center justify-center py-10", "overview-loading"),
         ("flex items-center gap-3 py-6 px-4 rounded-xl bg-slate-50", "overview-unavailable"),
+        ("grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4", "resource-service-summary"),
         ("bg-blue-50 text-blue-700 hover:bg-blue-100", "nav-link-active"),
     ]
     if "/local/monitor/" in str(filepath) or str(filepath).endswith("/docker/container-stats.vue"):

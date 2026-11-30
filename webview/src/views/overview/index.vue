@@ -21,6 +21,9 @@ import WorkloadsOverview from './widget/workloads.vue'
 class Overview extends Vue {
     portal = usePortal()
     selfContainer: DockerContainerInfo | null = null
+    readonly monitorRanges = [{ label: '5分钟', seconds: 300 }, { label: '1小时', seconds: 3600 }, { label: '6小时', seconds: 21600 }]
+    apisixRange = 300
+    caddyRange = 300
 
     // ─── Refs ───
     @Ref readonly systemRef!: InstanceType<typeof SystemOverview>
@@ -34,6 +37,7 @@ class Overview extends Vue {
     // ─── 计算属性 ───
     get canViewApisix() {
         return [
+            'GET /api/monitor/apisix',
             'GET /api/apisix/routes',
             'GET /api/apisix/consumers',
             'GET /api/apisix/upstreams',
@@ -55,10 +59,14 @@ class Overview extends Vue {
         return this.portal.initialized && this.portal.hasPerm(NODE_LIST_PERM)
     }
 
+    get canViewCaddy() {
+        return this.portal.hasPerm('GET /api/caddy/info') || this.portal.hasPerm('GET /api/monitor/caddy')
+    }
+
     get hasAnyBlock() {
         return (
             this.canViewApisix ||
-            this.portal.hasPerm('GET /api/caddy/info') ||
+            this.canViewCaddy ||
             this.canViewWorkloads ||
             this.portal.hasPerm('GET /api/docker/info') ||
             this.portal.hasPerm('GET /api/swarm/info') ||
@@ -147,20 +155,30 @@ export default toNative(Overview)
 
       <!-- APISIX 概览区块 -->
       <section v-if="canViewApisix" class="card resource-panel resource-service-apisix">
-        <div class="resource-section-heading mb-4">
+        <div class="resource-section-heading mb-4 flex-wrap">
           <span class="row-icon resource-service-icon"><i class="fas fa-route"></i></span>
           <h2 class="resource-section-title">{{ $t('APISIX 网关') }}</h2>
+          <div v-if="portal.hasPerm('GET /api/monitor/apisix')" class="tab-group ml-auto shrink-0" role="group" :aria-label="$t('时间范围')">
+            <button v-for="item in monitorRanges" :key="item.seconds" type="button" :class="['tab-btn-text', apisixRange === item.seconds ? 'tab-btn-active' : 'tab-btn-inactive']" :aria-pressed="apisixRange === item.seconds" @click="apisixRange = item.seconds">
+              {{ $t(item.label) }}
+            </button>
+          </div>
         </div>
-        <ApisixOverview ref="apisixRef" />
+        <ApisixOverview ref="apisixRef" :range="apisixRange" />
       </section>
 
       <!-- Caddy 概览区块 -->
-      <section v-if="portal.hasPerm('GET /api/caddy/info')" class="card resource-panel resource-service-caddy">
-        <div class="resource-section-heading mb-4">
+      <section v-if="canViewCaddy" class="card resource-panel resource-service-caddy">
+        <div class="resource-section-heading mb-4 flex-wrap">
           <span class="row-icon resource-service-icon"><i class="fas fa-shield"></i></span>
           <h2 class="resource-section-title">{{ $t('Caddy 网关') }}</h2>
+          <div v-if="portal.hasPerm('GET /api/monitor/caddy')" class="tab-group ml-auto shrink-0" role="group" :aria-label="$t('时间范围')">
+            <button v-for="item in monitorRanges" :key="item.seconds" type="button" :class="['tab-btn-text', caddyRange === item.seconds ? 'tab-btn-active' : 'tab-btn-inactive']" :aria-pressed="caddyRange === item.seconds" @click="caddyRange = item.seconds">
+              {{ $t(item.label) }}
+            </button>
+          </div>
         </div>
-        <CaddyOverview ref="caddyRef" />
+        <CaddyOverview ref="caddyRef" :range="caddyRange" />
       </section>
     </div>
 

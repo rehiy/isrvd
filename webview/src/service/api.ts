@@ -114,6 +114,8 @@ import type {
     // Metrics
     MetricsGatewayName,
     MetricsSourceStatus,
+    ApisixMonitorResult,
+    CaddyMonitorResult,
     // Cron
     CronJob,
     CronJobCreate,
@@ -891,6 +893,16 @@ class ApiService {
 
     metricsGatewayUpdate(name: MetricsGatewayName, enabled: boolean) {
         return http.put<void>(`${name}/metrics`, { enabled })
+    }
+
+    // ==================== 网关监控 ====================
+
+    monitorApisixInspect(since = 0, config?: HttpRequestConfig) {
+        return http.get<ApisixMonitorResult>('monitor/apisix', { ...config, params: { since } })
+    }
+
+    monitorCaddyInspect(since = 0, config?: HttpRequestConfig) {
+        return http.get<CaddyMonitorResult>('monitor/caddy', { ...config, params: { since } })
     }
 
     // ==================== Cron 计划任务 ====================

@@ -390,6 +390,7 @@ webview/src/
 - 加载状态：`flex items-center justify-center py-10` + `spinner`
 - 错误/不可用状态：`flex items-center gap-3 py-6 px-4 rounded-xl bg-slate-50`
 - `available` 字段由后端返回，`load()` 必须完整赋值所有 `CaddyInfo`/`DockerInfo` 字段，不得遗漏
+- 服务区底部的管理数量统计（Docker 紧凑模式、APISIX、Caddy）使用 `<dl class="resource-service-summary">`，移动端两列、宽屏四列，图标与标签在左、数值在右；不使用 `.stat-card`。其加载与错误状态保持紧凑，监控指标和图表仍按各自权限独立显示。
 
 ### 1.13 统一工具与轮询
 
@@ -586,6 +587,7 @@ try { await api.xxx() } catch { /* ... */ }
 | 类 | 用途 | 禁止手写 |
 | --- | --- | --- |
 | `.stat-card` | 概览 Widget 统计卡片（规范 1.12） | `rounded-xl border border-slate-200 p-4 hover:shadow-md transition-shadow flex items-center gap-3` |
+| `.resource-service-summary` | 服务底部紧凑管理统计；`dl` 内以 `div` 包裹 `dt` / `dd` | `grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4` |
 | `.overview-loading` / `.overview-unavailable` | 概览 Widget 加载/不可用状态 | `flex items-center justify-center py-10`、`flex items-center gap-3 py-6 px-4 rounded-xl bg-slate-50` |
 | `.metric-card` / `.monitor-chart-box` | 监控指标卡片与图表容器 | 对应卡片与图表容器样式 |
 | `.monitor-card-header` / `.monitor-card-heading` / `.monitor-card-icon` / `.monitor-card-title` | 监控卡片头部：图标、标题与副标题区 | 对应头部布局、图标块与标题样式 |

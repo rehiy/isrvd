@@ -1,20 +1,24 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { Component, Prop, Ref, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
 import api from '@/service/api'
 import type { CaddyInfo } from '@/service/types'
 
-@Component
+import HttpMonitor from './http-monitor.vue'
+
+@Component({ components: { HttpMonitor } })
 class CaddyOverview extends Vue {
     portal = usePortal()
+    @Prop({ type: Number, required: true }) readonly range!: number
+    @Ref readonly monitorRef!: InstanceType<typeof HttpMonitor>
 
     // ─── 数据属性 ───
     info: CaddyInfo | null = null
     loading = false
 
-    readonly statCards = [
+    readonly statCards: { key: Exclude<keyof CaddyInfo, 'available'>; label: string; icon: string }[] = [
         { key: 'routes', label: '路由总数', icon: 'fa-route' },
         { key: 'servers', label: 'Server 数', icon: 'fa-server' },
         { key: 'certs', label: 'SSL 证书', icon: 'fa-lock' },
@@ -22,7 +26,10 @@ class CaddyOverview extends Vue {
     ]
 
     // ─── 方法 ───
-    async load() {
+    async load(refreshMonitor = true) {
+        if (refreshMonitor) {
+            this.monitorRef?.load()
+        }
         this.loading = true
         try {
             if (!this.portal.hasPerm('GET /api/caddy/info')) {
@@ -38,20 +45,14 @@ class CaddyOverview extends Vue {
         }
     }
 
-    cardValue(key: string): string | number {
-        if (!this.info) {
-            return 0
-        }
-        if (key === 'hasTls') {
-            return this.info.hasTls ? 'Y' : 'N'
-        }
-        const v = (this.info as unknown as Record<string, unknown>)[key]
-        return typeof v === 'number' ? v : 0
+    cardValue(key: Exclude<keyof CaddyInfo, 'available'>): string | number {
+        const value = this.info?.[key]
+        return typeof value === 'boolean' ? (value ? 'Y' : 'N') : value ?? 0
     }
 
     // ─── 生命周期 ───
     mounted() {
-        this.load()
+        this.load(false)
     }
 }
 
@@ -59,30 +60,20 @@ export default toNative(CaddyOverview)
 </script>
 
 <template>
-  <div>
-    <div v-if="loading" class="overview-loading">
-      <div class="spinner-md"></div>
-      <span class="text-slate-400 text-sm">{{ $t('加载中...') }}</span>
-    </div>
-
-    <div v-else-if="info && info.available" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-      <div v-for="card in statCards" :key="card.key" class="stat-card min-w-0">
-        <div class="page-icon resource-service-icon">
-          <i :class="['fas', card.icon]"></i>
-        </div>
-        <div class="min-w-0 flex-1">
-          <p class="resource-service-label">{{ $t(card.label) }}</p>
-          <p class="resource-service-value" :title="String(cardValue(card.key))">{{ cardValue(card.key) }}</p>
-        </div>
+  <div class="space-y-4">
+    <HttpMonitor v-if="portal.hasPerm('GET /api/monitor/caddy')" ref="monitorRef" source="caddy" :range="range" />
+    <div v-if="portal.hasPerm('GET /api/caddy/info')" :class="{ 'border-t border-slate-200/70 pt-3': portal.hasPerm('GET /api/monitor/caddy') }" :aria-busy="loading">
+      <div v-if="loading" class="flex items-center gap-2 py-1" role="status">
+        <div class="spinner-md"></div>
+        <span class="text-slate-400 text-sm">{{ $t('加载中...') }}</span>
       </div>
-    </div>
-
-    <div v-else class="overview-unavailable">
-      <i class="fas fa-shield text-2xl text-slate-300"></i>
-      <div>
-        <p class="text-sm font-medium text-slate-600">{{ $t('无法获取 Caddy 信息') }}</p>
-        <p class="text-xs text-slate-400">{{ $t('请确认 Caddy admin api 是否正常运行') }}</p>
-      </div>
+      <dl v-else-if="info && info.available" class="resource-service-summary">
+        <div v-for="card in statCards" :key="card.key">
+          <dt><i :class="['fas', card.icon]" aria-hidden="true"></i>{{ $t(card.label) }}</dt>
+          <dd>{{ cardValue(card.key) }}</dd>
+        </div>
+      </dl>
+      <p v-else class="text-xs text-amber-700" :title="$t('请确认 Caddy admin api 是否正常运行')" role="status">{{ $t('无法获取 Caddy 信息') }}</p>
     </div>
   </div>
 </template>

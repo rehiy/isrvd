@@ -529,6 +529,26 @@
     @apply truncate text-lg font-semibold leading-tight text-slate-800 tabular-nums;
   }
 
+  .resource-service-summary {
+    @apply grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4;
+  }
+
+  .resource-service-summary > div {
+    @apply flex min-w-0 items-baseline justify-between gap-2;
+  }
+
+  .resource-service-summary dt {
+    @apply inline-flex min-w-0 items-center gap-2 text-xs text-slate-500;
+  }
+
+  .resource-service-summary dt i {
+    @apply text-slate-400;
+  }
+
+  .resource-service-summary dd {
+    @apply shrink-0 text-sm font-semibold tabular-nums text-slate-700;
+  }
+
   /* ============================================================
    * 10. 终端页面（Terminal Page）
    * ============================================================ */

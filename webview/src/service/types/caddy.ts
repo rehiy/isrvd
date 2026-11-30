@@ -1,3 +1,18 @@
+import type { HttpMonitorRecord, HttpMonitorResult, HttpMonitorValues } from './monitor'
+
+export interface CaddyMonitorValues extends HttpMonitorValues {
+    inFlightRequests?: number
+}
+
+export interface CaddyMonitorRecord extends HttpMonitorRecord {
+    data: CaddyMonitorValues
+}
+
+export interface CaddyMonitorResult extends HttpMonitorResult {
+    latest?: CaddyMonitorRecord
+    records: CaddyMonitorRecord[]
+}
+
 // ─── Caddy 相关 ───
 
 // Caddy 原生 MatchSet（对应 routes[i].match[] 的单个元素）

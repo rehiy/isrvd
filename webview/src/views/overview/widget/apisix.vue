@@ -1,14 +1,18 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { Component, Prop, Ref, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
 import api from '@/service/api'
 import type { ApisixInfo } from '@/service/types'
 
-@Component
+import HttpMonitor from './http-monitor.vue'
+
+@Component({ components: { HttpMonitor } })
 class ApisixOverview extends Vue {
     portal = usePortal()
+    @Prop({ type: Number, required: true }) readonly range!: number
+    @Ref readonly monitorRef!: InstanceType<typeof HttpMonitor>
 
     // ─── 数据属性 ───
     info: ApisixInfo | null = null
@@ -32,7 +36,13 @@ class ApisixOverview extends Vue {
     }
 
     // ─── 方法 ───
-    async load() {
+    async load(refreshMonitor = true) {
+        if (refreshMonitor) {
+            this.monitorRef?.load()
+        }
+        if (!this.visibleStatCards.length) {
+            return
+        }
         this.loading = true
         try {
             const requests: Promise<unknown>[] = []
@@ -92,7 +102,7 @@ class ApisixOverview extends Vue {
 
     // ─── 生命周期 ───
     mounted() {
-        this.load()
+        this.load(false)
     }
 }
 
@@ -100,30 +110,20 @@ export default toNative(ApisixOverview)
 </script>
 
 <template>
-  <div>
-    <div v-if="loading" class="overview-loading">
-      <div class="spinner-md"></div>
-      <span class="text-slate-400 text-sm">{{ $t('加载中...') }}</span>
-    </div>
-
-    <div v-else-if="info" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-      <div v-for="card in visibleStatCards" :key="card.key" class="stat-card min-w-0">
-        <div class="page-icon resource-service-icon">
-          <i :class="['fas', card.icon]"></i>
-        </div>
-        <div class="min-w-0 flex-1">
-          <p class="resource-service-label">{{ $t(card.label) }}</p>
-          <p class="resource-service-value">{{ info[card.key] ?? 0 }}</p>
-        </div>
+  <div class="space-y-4">
+    <HttpMonitor v-if="portal.hasPerm('GET /api/monitor/apisix')" ref="monitorRef" source="apisix" :range="range" />
+    <div v-if="visibleStatCards.length" :class="{ 'border-t border-slate-200/70 pt-3': portal.hasPerm('GET /api/monitor/apisix') }" :aria-busy="loading">
+      <div v-if="loading" class="flex items-center gap-2 py-1" role="status">
+        <div class="spinner-md"></div>
+        <span class="text-slate-400 text-sm">{{ $t('加载中...') }}</span>
       </div>
-    </div>
-
-    <div v-else class="overview-unavailable">
-      <i class="fas fa-route text-2xl text-slate-300"></i>
-      <div>
-        <p class="text-sm font-medium text-slate-600">{{ $t('无法获取 APISIX 信息') }}</p>
-        <p class="text-xs text-slate-400">{{ $t('请确认 APISIX 服务是否正常运行') }}</p>
-      </div>
+      <dl v-else-if="info" class="resource-service-summary">
+        <div v-for="card in visibleStatCards" :key="card.key">
+          <dt><i :class="['fas', card.icon]" aria-hidden="true"></i>{{ $t(card.label) }}</dt>
+          <dd>{{ info[card.key] ?? 0 }}</dd>
+        </div>
+      </dl>
+      <p v-else class="text-xs text-amber-700" :title="$t('请确认 APISIX 服务是否正常运行')" role="status">{{ $t('无法获取 APISIX 信息') }}</p>
     </div>
   </div>
 </template>

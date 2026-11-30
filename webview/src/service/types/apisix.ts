@@ -1,3 +1,21 @@
+import type { HttpMonitorRecord, HttpMonitorResult, HttpMonitorValues } from './monitor'
+
+export interface ApisixMonitorValues extends HttpMonitorValues {
+    activeConnections?: number
+    etcdReachable?: number
+    healthyUpstreams?: number
+    unhealthyUpstreams?: number
+}
+
+export interface ApisixMonitorRecord extends HttpMonitorRecord {
+    data: ApisixMonitorValues
+}
+
+export interface ApisixMonitorResult extends HttpMonitorResult {
+    latest?: ApisixMonitorRecord
+    records: ApisixMonitorRecord[]
+}
+
 // ─── Apisix 相关 ───
 
 // ==================== 公共类型 ====================
