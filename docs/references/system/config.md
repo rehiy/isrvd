@@ -55,7 +55,7 @@ etcd 配置监听在首次连接、重连后重新读取最新状态，读取失
 | `apisix` | APISIX Admin API 地址和密钥 |
 | `caddy` | Caddy Admin API 地址 |
 | `docker` | Docker 守护进程地址（支持 `tcp://` + TLS 证书连接远程 Docker / Swarm）、容器数据目录、镜像仓库账号 |
-| `monitor` | 系统与容器监控的采集间隔（5/15/30/60 秒；未配置或其他值禁用自动采集） |
+| `monitor` | 主机、容器及已配置 APISIX/Caddy 的监控采集间隔（5/15/30/60 秒；未配置或其他值禁用自动采集，已有历史仍可查询） |
 | `metrics` | 本机与容器 Prometheus 出口开关（`hostEnabled` / `containersEnabled`；缺省 true，false 关闭出口，不影响其他监控或告警） |
 | `notify` | Webhook 通道、CPU/内存/磁盘规则，以及容器异常、任务失败、网关证书到期和受管节点离线告警；默认关闭应用故障告警 |
 | `marketplace` | 应用市场地址 |
@@ -172,7 +172,7 @@ isrvd_put "/system/config" '<CURRENT_CONFIG_WITH_CHANGES>'
 - 启用 OIDC 时，`oidc.issuerUrl` 和 `oidc.redirectUrl` 必须为合法的 HTTP(S) 绝对地址且不含用户信息，`oidc.clientId` 不能为空。启用 Passkey 时，`rpName` 非空，`rpId` 不含 `://`、`/`、`?`、`#`，`rpOrigins` 非空且每项为 HTTP(S) 绝对地址。
 - `oidc.usernameClaim` 默认 `sub`；如改用 `email`，需确保 IdP 已验证邮箱且本地 `members.username` 与邮箱完全一致。`oidc.loginLabel` 为登录按钮名称，留空使用默认文案。
 - 代理 Header 登录的 `tha.headerName` 默认 `X-Username`；该 Header 的值会作为登录用户名，且必须存在于 `members.username`。`tha.trustedCIDRs` 限制允许传入 Header 的代理来源 IP/CIDR（如 `["10.0.0.0/8"]`）；未配置时默认为本机回环地址（`127.0.0.1/32`、`::1/128`），代理不在本机时需显式配置。中控模式允许 THA，网关按连接对端 IP 校验，拒绝不可信身份头。
-- `monitor.interval` 合法值为 `5/15/30/60`（秒），未配置或其他值（含 `0`、负数）均禁用自动采集；禁用会停止资源阈值告警，不影响独立的应用故障检测。
+- `monitor.interval` 合法值为 `5/15/30/60`（秒），用于主机、容器与已配置 APISIX/Caddy 的后台监控；未配置或其他值（含 `0`、负数）均禁用自动采集，已有历史仍可查询；后台历史恢复和旧文件保留清理不受采集开关影响。采集与 `metrics` 出口开关独立，不会自动开启网关插件/指标配置；禁用会停止资源阈值告警，不影响独立的应用故障检测。
 - `notify.webhooks` 的每项包含 `name`、`url`、`template`；`template` 留空时由后端生成标准事件 JSON。JSON 模板可使用 `json` 函数安全编码动态字段，例如 `{{.Title | json}}`（函数输出已包含 JSON 引号）。`notify.rules` 的每项包含 `metric`（`cpu`、`memory` 或 `disk`）、`threshold` 和 `duration`（连续超阈值的采集次数，≤0 按 1）；`threshold ≤ 0` 或未知 `metric` 的规则被忽略，不报 400。Webhook 地址视为管理员可信配置：保存时不校验，发送时无效地址（须为带主机名的 `http/https` 地址）被跳过并记录日志，不限制内网或回环目标，单次请求超时 10 秒，接收端返回非 2xx 时记录投递失败及状态码。
 - 通知最多同时处理 128 个发送任务，排队和发送共用 30 秒有效期；尽力投递，过载时不保证保留所有状态转换。
 
@@ -188,7 +188,7 @@ isrvd_put "/system/config" "$server_config"
 
 ## 应用故障告警
 
-在「系统配置 → 监控告警」中配置通知通道，并开启所需故障类型。未配置 `events` 时，各类应用故障及节点告警均默认关闭。
+在「系统配置 → 告警通知」中配置通知通道，并开启所需故障类型。未配置 `events` 时，各类应用故障及节点告警均默认关闭。
 
 下面的例子保留当前通知通道和资源规则，只修改应用故障配置（需要 jq）：
 

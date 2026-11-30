@@ -337,6 +337,7 @@ func (g *generator) buildSchemaFromStruct(pkgAlias, structName string, st *ast.S
 			}
 			// 提取字段信息
 			fieldInfo := extractFieldInfo(name.Name, field)
+			fieldInfo.Type = g.qualifiedFieldType(field.Type, pkgAlias, filename)
 			// 优先使用字段注释，其次使用 json tag 中的 description
 			if comment, ok := fieldComments[name.Name]; ok && comment != "" {
 				fieldInfo.Description = comment
@@ -348,6 +349,59 @@ func (g *generator) buildSchemaFromStruct(pkgAlias, structName string, st *ast.S
 		}
 	}
 	return schema
+}
+
+// qualifiedFieldType retains the definition package for same-package nested structs.
+func (g *generator) qualifiedFieldType(expr ast.Expr, pkgAlias, filename string) string {
+	switch t := expr.(type) {
+	case *ast.StarExpr:
+		return "*" + g.qualifiedFieldType(t.X, pkgAlias, filename)
+	case *ast.ArrayType:
+		return "[]" + g.qualifiedFieldType(t.Elt, pkgAlias, filename)
+	case *ast.MapType:
+		return "map[" + typeExprToString(t.Key) + "]" + g.qualifiedFieldType(t.Value, pkgAlias, filename)
+	case *ast.Ident:
+		switch t.Name {
+		case "string", "bool", "byte", "rune", "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64", "uintptr", "float32", "float64", "complex64", "complex128", "any", "error":
+			return t.Name
+		}
+		if filename == "" || pkgAlias == "" {
+			return t.Name
+		}
+		dir := filepath.Dir(filename)
+		names, cached := g.pkgStructs[dir]
+		if !cached {
+			names = make(map[string]bool)
+			entries, _ := os.ReadDir(dir)
+			for _, entry := range entries {
+				if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".go") || strings.HasSuffix(entry.Name(), "_test.go") {
+					continue
+				}
+				f := g.parseFile(filepath.Join(dir, entry.Name()))
+				if f == nil {
+					continue
+				}
+				for _, decl := range f.Decls {
+					gd, ok := decl.(*ast.GenDecl)
+					if !ok || gd.Tok != token.TYPE {
+						continue
+					}
+					for _, spec := range gd.Specs {
+						if ts, ok := spec.(*ast.TypeSpec); ok {
+							if _, ok := ts.Type.(*ast.StructType); ok {
+								names[ts.Name.Name] = true
+							}
+						}
+					}
+				}
+			}
+			g.pkgStructs[dir] = names
+		}
+		if names[t.Name] {
+			return pkgAlias + "." + t.Name
+		}
+	}
+	return typeExprToString(expr)
 }
 
 func inlineStructToSchema(st *ast.StructType) *SchemaInfo {

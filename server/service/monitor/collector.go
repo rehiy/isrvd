@@ -29,76 +29,131 @@ type Record struct {
 
 // Collector 后台监控采集器，负责定时采集和文件存储
 type Collector struct {
-	dataDir string
-	docker  *docker.DockerService // 保留初始化时的实例，实时查询不读取重载中的全局指针
-	host    *jsonl.Store          // 主机监控数据
-	ctr     *jsonl.Store          // 容器监控数据
-	index   *recordIndex
-	cancel  context.CancelFunc
-	done    chan struct{}
+	dataDir  string
+	docker   *docker.DockerService // 保留初始化时的实例，实时查询不读取重载中的全局指针
+	host     *jsonl.Store          // 主机监控数据
+	ctr      *jsonl.Store          // 容器监控数据
+	index    *recordIndex
+	apisix   *apisixMonitor
+	caddy    *caddyMonitor
+	interval time.Duration
+	cancel   context.CancelFunc
+	wg       sync.WaitGroup
+	stopped  bool
 }
 
 // NewCollector 创建采集器。dockerRaw 由调用方注入，为 nil 时跳过容器数据采集。
-func NewCollector(dockerRaw *docker.DockerService) *Collector {
-	dataDir := filepath.Join(config.Current().Server.RootDirectory, "monitor")
+func NewCollector(dockerRaw *docker.DockerService, apisixURL, caddyURL string) *Collector {
+	cfg := config.Current()
+	dataDir := filepath.Join(cfg.Server.RootDirectory, "monitor")
 	return &Collector{
-		dataDir: dataDir,
-		docker:  dockerRaw,
-		host:    openStore(dataDir, HostPrefix),
-		ctr:     openStore(dataDir, ContainerPrefix),
-		index:   newRecordIndex(),
+		dataDir:  dataDir,
+		docker:   dockerRaw,
+		host:     openStore(dataDir, HostPrefix),
+		ctr:      openStore(dataDir, ContainerPrefix),
+		index:    newRecordIndex(),
+		interval: time.Duration(cfg.Monitor.Interval) * time.Second,
+		apisix:   newApisixMonitor(dataDir, apisixURL, cfg.Monitor.Interval),
+		caddy:    newCaddyMonitor(dataDir, caddyURL, cfg.Monitor.Interval),
 	}
 }
 
-// Start 启动后台采集协程
-// 若 config.Current().Monitor.Interval 不合法（非 5/15/30/60）则不启动采集
+// Start 使用构造时的配置快照启动采集；Stop 后必须创建新实例。
 func (c *Collector) Start(ctx context.Context) {
-	if c.cancel != nil {
+	if c.cancel != nil || c.stopped {
 		return
 	}
-	interval := time.Duration(config.Current().Monitor.Interval) * time.Second
-	if interval <= 0 {
-		return
-	}
-
+	interval := c.interval
 	ctx, c.cancel = context.WithCancel(ctx)
-	c.done = make(chan struct{})
+	if c.apisix != nil && c.apisix.url != "" {
+		c.wg.Go(func() {
+			c.apisix.restore(ctx)
+			if interval <= 0 || ctx.Err() != nil {
+				return
+			}
+			c.apisix.collect(ctx)
+			ticker := time.NewTicker(interval)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					c.apisix.collect(ctx)
+				}
+			}
+		})
+	}
+	if c.caddy != nil && c.caddy.url != "" {
+		c.wg.Go(func() {
+			c.caddy.restore(ctx)
+			if interval <= 0 || ctx.Err() != nil {
+				return
+			}
+			c.caddy.collect(ctx)
+			ticker := time.NewTicker(interval)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					c.caddy.collect(ctx)
+				}
+			}
+		})
+	}
 
-	go func() {
-		defer close(c.done)
-		// 启动后立即采集一次并清理旧文件
-		c.collect(ctx)
+	c.wg.Go(func() {
+		if ctx.Err() != nil {
+			return
+		}
 		CleanOldFiles(c.dataDir)
-
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-
-		// 每日清理定时器：计算到下一个凌晨 00:05 的等待时间
-		nextClean := nextMidnight()
-		cleanTimer := time.NewTimer(time.Until(nextClean))
+		cleanTimer := time.NewTimer(time.Until(nextMidnight()))
 		defer cleanTimer.Stop()
-
 		for {
 			select {
 			case <-ctx.Done():
 				return
-			case <-ticker.C:
-				c.collect(ctx)
 			case <-cleanTimer.C:
 				CleanOldFiles(c.dataDir)
-				nextClean = nextClean.AddDate(0, 0, 1)
-				cleanTimer.Reset(time.Until(nextClean))
+				cleanTimer.Reset(time.Until(nextMidnight()))
 			}
 		}
-	}()
+	})
+	if interval > 0 {
+		c.wg.Go(func() {
+			c.collect(ctx)
+			ticker := time.NewTicker(interval)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					c.collect(ctx)
+				}
+			}
+		})
+	}
 }
 
 // Stop 停止采集协程并刷盘关闭存储
 func (c *Collector) Stop() {
+	if c.stopped {
+		return
+	}
+	c.stopped = true
 	if c.cancel != nil {
 		c.cancel()
-		<-c.done
 		c.cancel = nil
+	}
+	c.wg.Wait()
+	if c.apisix != nil && c.apisix.store != nil {
+		c.apisix.store.close()
+	}
+	if c.caddy != nil && c.caddy.store != nil {
+		c.caddy.store.close()
 	}
 	closeStore(c.host)
 	closeStore(c.ctr)

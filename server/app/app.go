@@ -210,6 +210,7 @@ func (app *App) collectRoutes() []Route {
 	routes = append(routes, app.defineApisixRoutes()...)
 	routes = append(routes, app.defineCaddyRoutes()...)
 	routes = append(routes, app.defineMetricsRoutes()...)
+	routes = append(routes, app.defineMonitorRoutes()...)
 	routes = append(routes, app.defineDockerRoutes()...)
 	routes = append(routes, app.defineSwarmRoutes()...)
 	routes = append(routes, app.defineComposeRoutes()...)

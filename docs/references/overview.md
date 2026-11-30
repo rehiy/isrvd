@@ -102,6 +102,63 @@ isrvd_get "/overview/monitor?type=container&since=3600&id=<CONTAINER_ID>"
 
 ---
 
+## 网关监控（monitor 模块）
+
+```bash
+# 最新后台采样：只读缓存，不直接抓取上游
+isrvd_get "/monitor/apisix?since=0"
+isrvd_get "/monitor/caddy?since=0"
+
+# 最近一小时的区间采样历史
+isrvd_get "/monitor/apisix?since=3600"
+isrvd_get "/monitor/caddy?since=3600"
+```
+
+分别需要 `GET /api/monitor/apisix`、`GET /api/monitor/caddy` 权限，与网关管理、`overview` 和原始 `metrics` 出口权限互不替代。管理 API 不可用时仍可查询已保存历史；中控节点视角由原有 `/n/<节点ID>/api/...` 转发规则处理。
+
+`since` 为非负整数秒数，默认 `0`；非法、负数、溢出返回 `400`。`0` 返回最新缓存且 `records=[]`；正数返回历史和最新缓存，最多约 300 点、裁剪到最近 3 个自然日。历史按 Unix 时间对齐分桶，每桶保留最后一个样本（包含边界部分桶时最多 301 点），不代表桶平均、窗口总量或整个窗口的 P95。请求取消会中止扫描。
+
+标准 JSON 响应的 `payload`：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| configured | boolean | 本代配置是否提供指标端点 |
+| interval | integer | 采集间隔秒数，大于 0 表示启用，禁用时为 0 |
+| state | string | 采样状态：`unconfigured` / `disabled` / `waiting` / `warming` / `ready` / `partial` / `no_metrics` / `fetch_failed` / `parse_failed` |
+| storageState | string | 独立历史 IO 状态：`waiting` 未完成恢复/IO、`ready` 最近读写正常、`failed` 最近读取或写入失败；不等于采样失败或逐样本 fsync |
+| lastAttemptAt | integer | 本次进程最近一次采样尝试结束时间，Unix 秒，尚未尝试为 0 |
+| stale | boolean | 超过 `max(3 × interval, 60)` 秒未更新或采集禁用；不是上游失败状态的替代 |
+| latest | object? | 最新成功样本，未采到时省略；失败保留上一次成功样本及失败状态 |
+| records | object[] | 历史样本，无数据时为 `[]` |
+| from / to | integer | 实际查询区间 Unix 秒；最新查询 `from=0` |
+| bucketSeconds | integer | 历史降采样桶宽，最新查询为 0 |
+
+`latest` / `records[]` 格式：`{ts, epoch, data}`。`ts` 是 Unix 秒，也表示最近成功采样时间；`epoch` 是不透明的连续采样标识，进程/采集器重启、累计量下降、标签序列变化或采集失败/断档后改变。速率使用实际采样间隔计算，不重复保存计算周期。
+
+`data` 内所有数值均可省略，省略表示未知，不是 0：
+
+| 字段 | 单位 | 说明 |
+|------|------|------|
+| requestsPerSecond | req/s | 逐序列累计请求数差分后汇总 |
+| ingressBytesPerSecond / egressBytesPerSecond | B/s | 请求/响应累计字节差分 |
+| http5xxPercent | % | 有状态码的响应样本中 HTTP 5xx 比例；不等于 Caddy handler 错误率，不把 handler errors 相加 |
+| latencyMs | ms | 区间请求耗时总和 / 请求数，APISIX 毫秒、Caddy 秒统一为毫秒 |
+| p95LatencyMs | ms | 合并同分桶直方图的区间估算，桶不兼容或落在无限桶时省略 |
+| activeConnections | 个 | 仅 APISIX，Nginx `active` 连接 |
+| inFlightRequests | 个 | 仅 Caddy，处理中的代理请求，不是 TCP 连接 |
+| etcdReachable | 0/1 | 仅 APISIX，etcd 可达性；缺指标省略 |
+| healthyUpstreams / unhealthyUpstreams | 个 | 仅 APISIX，健康检查记录数量，不是配置上游对象数 |
+
+零请求时请求/流量速率可以为 0，延迟和 5xx 比例省略。首次或基线失效时速率省略，瞬时连接数仍可显示。抓取/解析失败、没有任何所需指标不写空成功样本、不推进成功时间。上游异常返回 `200` 和明确状态；监控服务不可用为 `503`，本次历史读取失败为 `500`。存储写入故障不影响最新缓存读取，通过独立 `storageState=failed` 报告；成功读取不能掩盖尚未恢复的写入故障。
+
+采集复用管理员配置的指标地址（见 [metrics.md](metrics.md)），不使用管理凭据、不接受查询 URL、不跟随重定向，单次超时 5 秒、响应上限 16 MiB、业务样本上限 20000。APISIX/Caddy 各自独立串行采样，慢网关不阻塞主机/容器采集。
+
+必须自行启用网关指标，查询不会修改网关配置。APISIX 仅覆盖启用 Prometheus 插件的流量。Caddy 仅汇总 `handler=reverse_proxy`，不含静态文件与重定向；复杂代理链可能多次执行 handler，不能解释为全站唯一请求数。缺少本版本支持的指标时返回 `partial` 或 `no_metrics`，不要用 0 代替。
+
+APISIX 和 Caddy 独立存写，分别使用 `server.rootDirectory/monitor/apisix_YYYY-MM-DD.jsonl`、`caddy_YYYY-MM-DD.jsonl`；各自恢复和查询自己的记录，并按内部目标标识过滤，切换指标地址后不混用历史。响应分别为 `ApisixMonitorResult`、`CaddyMonitorResult`：Caddy 不返回 APISIX 连接/健康字段，APISIX 不返回 Caddy 在途请求字段。每代启动后台以 5 秒扫描预算恢复历史，不在全局重载临界区扫描文件；请求取消和恢复超时不记为存储故障。采集禁用后仍恢复历史并独立清理旧文件，最新卡片不把旧采样当作当前值。历史写入在各自采集任务中同步完成（无第二个异步队列，不逐样本 fsync），故障至少间隔 30 秒尝试重开；读成功不能清除写故障，成功写入后恢复。失败期间不缓存待写样本，可能留下历史缺口。该接口不提供精确全窗口统计；需要长周期分析时使用外部 Prometheus。
+
+---
+
 ## 升级程序
 
 ```bash
@@ -126,12 +183,14 @@ Docker 容器升级仍通过临时 docker-updater 容器执行，不改变部署
 
 | 路径 | 说明 |
 |------|------|
-| `/overview` | 资源概览（主机实时指标、资源趋势与容器负载） |
+| `/overview` | 资源概览（主机实时指标、资源趋势、容器负载及 APISIX/Caddy 网关监控） |
 | `/local/monitor` | 详细监控页面（时间范围选择：5分钟/1小时/6小时/12小时/24小时；5分钟模式加载一次历史后使用 `since=0` 实时单点轮询） |
 
 详细监控页面在 5 分钟模式恢复可见时补拉历史与实时数据。若采集端没有更新的记录，页面保留已显示的图表。
 
 资源概览每 5 秒刷新主机快照，CPU 与内存图表支持最近 5 分钟、1 小时和 6 小时；网络速率按相邻快照的网卡字节计数计算，无流量或缺采样时显示空轨道。Docker 区每 30 秒刷新容器状态；有监控权限时可查看运行中容器的内存合计与按 CPU 或内存排序的前三名，条形按实际容量占比显示、不以榜首归一化，缺少容量时显示「—」。采样有效期 90 秒，内存合计需所有运行中容器都有有效采样。完整列表可从「Docker 服务 → 容器」进入，各区块按路由权限独立显示。
+
+APISIX/Caddy 区块新增独立监控读取权限；只有监控权限、没有管理列表权限时仍展示指标与曲线。管理数量统计移至区块底部，与 Docker 底部统计采用同一紧凑布局（移动端两列、宽屏四列），仍按各管理路由权限显示；不再显示重复的监控子标题、常驻口径说明、顶部采样状态文案和采样时间；时间范围切换位于各网关卡片标题右侧，两端独立选择，仅有对应监控权限时显示；保留加载 busy 状态及历史存储异常、采集禁用提示。请求速率、5xx 比例、平均延迟及连接/在途请求以数字展示，请求/流量趋势支持 5 分钟、1 小时、6 小时，耗时切换显示平均与 P95。首次加载历史后按采集间隔读取最新缓存，直接使用后端历史分桶、实时仅更新尾桶。首次请求失败按 15 秒重试，后续请求失败按采集间隔重试并补拉历史；未配置或禁用时每 60 秒低频刷新，自动感知其他会话启用采集。存储恢复/异常时重试历史，历史查询失败退回最新缓存，保留原曲线并单独提示历史存储异常，不让磁盘故障冒充网关采样失败。页面隐藏/卸载停止轮询并取消请求，恢复可见时补拉历史。失败或过期的读数显示「—」，历史保留且重置/断档不连线。
 
 单机模式（`ISRVD_MODE=server`，默认）直接展示本机资源。容器负载在 Docker 可用且具有容器列表权限时显示。
 

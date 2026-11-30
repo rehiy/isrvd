@@ -5,7 +5,7 @@
 - **指标出口**：`/api/metrics/apisix`、`/api/metrics/caddy` 每次请求直接抓取并原样返回网关指标，不解析、差分、聚合或保存历史；`/api/metrics/host`、`/api/metrics/containers` 导出最后保存的监控记录，不重新采集。各出口独立授权。
 - **范围**：最后保存记录只用于上述两个本机/容器出口；`/api/overview/monitor`、`/api/docker/container/:id/stats` 及实时采集、历史响应不受影响。
 - **开关**：本机与容器出口默认启用，持久化在 `metrics` 配置分区，仅通过系统配置修改（保存后生效）；禁用只阻止对应出口读取，不影响其他监控、监控日志或告警。Caddy / APISIX 的指标开关是网关自身状态，经 Admin API 由 `PUT /api/caddy/metrics`、`PUT /api/apisix/metrics` 修改（立即生效）。
-- **页面**：系统配置 → 监控指标（`/system/config/metrics`）统一管理监控采集间隔与指标出口，两者互不联动；告警规则与 Webhook 通道位于「告警通知」。抓取、预览、历史与聚合查询由外部监控系统处理，页面不请求指标出口。
+- **页面**：系统配置 → 监控指标（`/system/config/metrics`）统一管理监控采集间隔与指标出口，两者互不联动；告警规则与 Webhook 通道位于「告警通知」。内置概览通过独立 `/api/monitor/apisix`、`/api/monitor/caddy` 查询结构化采样与短期历史（见 [overview.md](overview.md#网关监控monitor-模块)），不请求指标原文出口；长周期分析由外部监控系统处理。
 
 ## 抓取地址
 
@@ -23,7 +23,7 @@
 
 ## 原始指标口径
 
-APISIX 与 Caddy 的指标名、标签、单位及计数语义由网关自身定义。isrvd 不转换单位、不求和、不去重，也不将累计计数解释为 QPS 或时间窗口内的请求量。原始文本仅通过各自指标出口提供，不在内置页面预览。
+APISIX 与 Caddy 的指标名、标签、单位及计数语义由网关自身定义。`metrics` 出口不转换单位、不求和、不去重，也不将累计计数解释为 QPS 或时间窗口内的请求量。原始文本仅通过各自指标出口提供，不在内置页面预览。独立 `monitor` 模块在后台解析白名单指标、计算区间统计并保存短期历史，不改变出口原文。
 
 ---
 

@@ -82,11 +82,11 @@ func (app *App) initServices(ctx context.Context) {
 	// Cron 任务跨服务重载继续执行，仅在整个进程生命周期结束时取消。
 	app.cronSvc = cron.NewService(app.lifecycleCtx, dockerRaw)
 
-	// 启动后台监控采集
-	app.monitorCollector = monitor.NewCollector(dockerRaw)
-	app.monitorCollector.Start(ctx)
-
+	// 指标来源按本代配置固定，与管理 API 的初始化、重试状态无关。
+	cfg := config.Current()
+	app.monitorCollector = monitor.NewCollector(dockerRaw, apisix.MetricsURL(cfg.Apisix), caddy.MetricsURL(cfg.Caddy))
 	app.publishAvailableServices(ctx, available)
+	app.monitorCollector.Start(ctx)
 }
 
 // availableServices 发布后不可修改。配置重载与网关重试由同一循环串行写入。

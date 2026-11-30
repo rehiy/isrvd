@@ -74,6 +74,8 @@ Compose 预览接口另需对应的 `PUT /api/compose/{docker,swarm}/:name` 重�
 | `ssh` | `GET /api/sftp/:id/ls` | SSH 远程管理（SFTP 列出目录） |
 | `copilot` | `POST /api/copilot/agui` | AI 助手（AG-UI 协议对话） |
 | `cron` | `GET /api/cron/jobs` | 计划任务（列出） |
+| `monitor` | `GET /api/monitor/apisix` | APISIX 最新监控采样与历史（独立于管理与指标出口权限） |
+| `monitor` | `GET /api/monitor/caddy` | Caddy 最新监控采样与历史（独立于管理与指标出口权限） |
 | `metrics` | `GET /api/metrics/apisix` | 指标（APISIX 指标出口） |
 | `metrics` | `GET /api/metrics/caddy` | 指标（Caddy 指标出口） |
 | `metrics` | `GET /api/metrics/host` | 指标（本机监控指标出口） |

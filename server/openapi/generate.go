@@ -25,16 +25,17 @@ type generator struct {
 	root string         // 项目根目录
 	cfg  *ProjectConfig // 生成配置
 
-	routes       []RouteDef              // 已解析的路由
-	inlineFuncs  map[string]*ast.FuncLit // 内联 handler 闭包，键为 inline:<id>
-	inlineSeq    int                     // 内联 handler 序号
-	structCache  map[string]*SchemaInfo  // "pkg.TypeName" -> schema
-	handlers     map[string]functionDecl // App 方法名称索引
-	helpers      map[string]functionDecl // app 包级函数名称索引
-	appTypeFiles map[string]string       // app 包级类型的定义文件
-	fset         *token.FileSet          // 复用 FileSet
-	fileCache    map[string]*ast.File    // 已解析文件缓存
-	contentCache map[string][]string     // 文件内容行缓存
+	routes       []RouteDef                 // 已解析的路由
+	inlineFuncs  map[string]*ast.FuncLit    // 内联 handler 闭包，键为 inline:<id>
+	inlineSeq    int                        // 内联 handler 序号
+	structCache  map[string]*SchemaInfo     // "pkg.TypeName" -> schema
+	handlers     map[string]functionDecl    // App 方法名称索引
+	helpers      map[string]functionDecl    // app 包级函数名称索引
+	appTypeFiles map[string]string          // app 包级类型的定义文件
+	fset         *token.FileSet             // 复用 FileSet
+	fileCache    map[string]*ast.File       // 已解析文件缓存
+	contentCache map[string][]string        // 文件内容行缓存
+	pkgStructs   map[string]map[string]bool // 每个目录的结构体名称
 }
 
 func newGenerator(root string, cfg *ProjectConfig) *generator {
@@ -49,6 +50,7 @@ func newGenerator(root string, cfg *ProjectConfig) *generator {
 		fset:         token.NewFileSet(),
 		fileCache:    map[string]*ast.File{},
 		contentCache: map[string][]string{},
+		pkgStructs:   map[string]map[string]bool{},
 	}
 }
 

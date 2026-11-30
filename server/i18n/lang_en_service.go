@@ -4,6 +4,10 @@ package i18n
 
 func init() {
 	Register(langEN, map[string]string{
+		"查询 APISIX 监控": "Query APISIX monitoring",
+		"查询 Caddy 监控":  "Query Caddy monitoring",
+		"读取网关监控失败":     "Failed to read gateway monitoring",
+
 		// APISIX Consumer Token
 		"读取 APISIX 消费者完整 Token": "Read the full APISIX consumer Token",
 		"签发 APISIX 消费者 Token":   "Issue an APISIX consumer Token",

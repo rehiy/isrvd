@@ -87,8 +87,8 @@ func (i *recordIndex) read(ctx context.Context, s *jsonl.Store) ([]statsRecord, 
 
 // CleanOldFiles 删除 dir 下所有 *_YYYY-MM-DD.jsonl 中超过 retainDays 天的旧文件
 func CleanOldFiles(dir string) {
-	for _, prefix := range []string{HostPrefix, ContainerPrefix} {
-		if err := jsonl.CleanOlderThan(dir, storeNaming(prefix), retainDays); err != nil {
+	for _, prefix := range []string{HostPrefix, ContainerPrefix, ApisixPrefix, CaddyPrefix} {
+		if err := jsonl.CleanOlderThan(dir, jsonl.Naming{Prefix: prefix, Sep: "_", Suffix: ".jsonl"}, retainDays); err != nil {
 			logman.Warn("monitor: clean old files failed", "dir", dir, "prefix", prefix, "error", err)
 		}
 	}
@@ -187,7 +187,7 @@ func readContainerNameSince(ctx context.Context, s *jsonl.Store, name string, si
 
 // openStore 打开指定前缀的监控数据存储，失败时返回 nil
 func openStore(dir, prefix string) *jsonl.Store {
-	s, err := jsonl.New(dir, storeNaming(prefix),
+	s, err := jsonl.New(dir, jsonl.Naming{Prefix: prefix, Sep: "_", Suffix: ".jsonl"},
 		jsonl.WithBufferSize(32*1024),          // 32KB 缓冲，减少 flush 次数
 		jsonl.WithAsync(256),                   // 异步写入，采集 goroutine 不被 IO 阻塞
 		jsonl.WithFlushInterval(5*time.Second), // 5s flush 一次，与最短采集间隔对齐
@@ -207,8 +207,4 @@ func closeStore(s *jsonl.Store) {
 	if err := s.Close(); err != nil {
 		logman.Warn("monitor: close jsonl store failed", "error", err)
 	}
-}
-
-func storeNaming(prefix string) jsonl.Naming {
-	return jsonl.Naming{Prefix: prefix, Sep: "_", Suffix: ".jsonl"}
 }
