@@ -34,7 +34,7 @@ isrvd_get "/apisix/consumer/<USERNAME>/key"
 | create_time | number | 创建时间（只读，Unix 秒；上游未返回时为 0） |
 | update_time | number | 更新时间（只读，Unix 秒；上游未返回时为 0） |
 
-仅返回 key-auth 的密钥，不返回 JWT、Basic Auth 等其他插件秘密。响应为 `Cache-Control: private, no-store`。GET 强制审计，记录服务调用人、包含目标账号的 URI 和状态，不记录响应 Token；PUT 请求体中的 key 由既有审计机制脱敏。此权限覆盖网关内任意目标账号，应只授予 AppKey 等可信服务身份；业务系统必须根据登录身份确定可读取的账号，不能直接信任浏览器传入的 username。创始人沿用现有权限豁免。跨不可信网络使用 HTTPS。
+仅返回 key-auth 密钥，响应带 `Cache-Control: private, no-store`；GET 强制审计但不记录响应 Token。此权限覆盖网关内任意目标账号，应只授予可信服务身份，业务系统需按登录身份限定可读取的账号。
 
 ## 签发或更新 key-auth Token
 

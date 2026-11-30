@@ -3,7 +3,7 @@
 > 集中管理的节点接口，仅在 `ISRVD_MODE=center`（中控）下可用，由进程内的网关提供，不由 isrvd 注册 HTTP handler；权限元信息在中控 `GET /account/routes` 中列出，OpenAPI 目录不包含这些网关接口。其他模式下这些路径返回 `404`。
 > 能力是否启用可通过 `GET /overview/bootstrap` 响应中的 `probe.node` 判断。
 >
-> **按路由权限调用**：节点管理检查对应的 `METHOD /api/node/...` 权限，业务转发检查去掉 `/n/<节点ID>` 前缀后的业务路由权限（参数使用 `:id` 等规范路径）。创始人默认拥有全部权限；普通成员可在成员管理中授权。权限不足返回 `403`，未登录返回 `401`，中控应用未就绪或正在重载时返回 `502`。身份与权限由进程内当前账户服务验证，权限变更对新请求立即生效，已建立的长连接不会逐条消息重新认证。权限对所有节点生效，目前不支持按节点 ID 单独授权。
+> **按路由权限调用**：节点管理检查对应的 `METHOD /api/node/...` 权限，业务转发检查去掉 `/n/<节点ID>` 前缀后的业务路由权限。创始人默认拥有全部权限；权限不足返回 `403`，未登录返回 `401`，中控应用未就绪或正在重载时返回 `502`。
 >
 > 部署、接入流程与安全边界见 [集中管理](../../multi-node.md)。
 
@@ -23,7 +23,7 @@ isrvd_get "/node/nodes"
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
-| `id` | string | 节点 ID（只读）：新建节点为 10 位字母数字随机 ID（`0-9A-Za-z`，区分大小写），已有 ID 保持不变并继续兼容 |
+| `id` | string | 节点 ID（只读）：新建节点为 10 位字母数字随机 ID（`0-9A-Za-z`，区分大小写） |
 | `name` | string | 节点名称 |
 | `status` | string | `pending` 待接入 \| `active` 已激活 \| `revoked` 已吊销 |
 | `hostname` | string | 最近一次连接时上报的主机名，首次连接前为空 |
@@ -154,4 +154,4 @@ isrvd_get "/docker/containers"
 
 ### 协商接口
 
-`GET /agent/info` 只在隧道内可达（不经 `/api/`），中控连接后调用。响应 `{success, payload:{mode, version, hostname, os, arch, features}}`。旧版受管机没有该接口时按基础转发处理。
+`GET /agent/info` 只在隧道内可达（不经 `/api/`），中控连接后调用。响应 `{success, payload:{mode, version, hostname, os, arch, features}}`。未提供该接口时按基础 HTTP 转发处理。

@@ -31,13 +31,13 @@ ETCD_USERNAME=user ETCD_PASSWORD=pass ISRVD_CONFIG="etcd://h1:2379,h2:2379,h3:23
 
 ### 保存一致性
 
-系统配置、计划任务和 SSH 主机/凭据保存前检查目标存储中的现有内容是否与最近一次成功加载或保存的一致；发现已变更（包括被删除）时拒绝覆盖，请重新加载后重试。加载失败的计划任务存储禁止写入，避免空任务表覆盖原有数据。
+保存前校验存储基线，内容不一致或加载失败时拒绝写入；系统配置源缺失时以当前运行配置重新创建。
 
-本地文件使用同目录临时文件和原子替换，保留已有文件权限，新文件 `0600`。etcd 通过事务比较 key 的存在性和原始值再条件写入，支持跨实例防覆盖；fallback 也只在 key 缺失时原子创建。值比较不检测 ABA，也不提供浏览器旧草稿版本校验或分布式任务执行锁；etcd 超时不代表服务端一定未提交。etcd 空字符串值视为已存在，不触发 fallback。
+本地文件使用同目录临时文件和原子替换，保留已有文件权限，新文件 `0600`。etcd 通过事务比较 key 的存在性和原始值再条件写入；fallback 只在 key 缺失时原子创建。etcd 空字符串值视为已存在，不触发 fallback。
 
-etcd 配置监听在首次连接、重连后重新读取最新状态，读取失败会重试，存储快照与当前运行配置一致时跳过重载；只补偿连接间隙的最终状态，不重放历史事件。cron、webssh 的外部数据更新仍需重载服务。
+etcd 配置监听在首次连接、重连后重新读取最新状态，读取失败会重试，存储快照与当前运行配置一致时跳过重载。cron、webssh 的外部数据更新仍需重载服务。
 
-启动和重载时，APISIX、Caddy 与 Swarm 的初始化探活并行执行，共用 5 秒超时；Swarm 仍需先创建 Docker 客户端。探活失败的模块标记为不可用，其余服务继续初始化。已配置地址的 APISIX 和 Caddy 初始化失败后，每 15 秒重新探测，成功后恢复业务、指标与故障探测。
+启动和重载时，APISIX、Caddy 与 Swarm 并行探活（5 秒超时）；失败模块标记为不可用，其余服务继续初始化。已配置地址的 APISIX 和 Caddy 初始化失败后每 15 秒重新探测。
 
 ## 配置段说明
 
@@ -83,9 +83,8 @@ kill -HUP $(pgrep isrvd)
 
 1. 取消进行中请求的 context（长连接、SSE、WebSocket 会被中断，即使随后读取配置失败、继续沿用旧配置，已断开的连接也不会恢复）
 2. 重新从配置源加载配置；读取或校验失败时拒绝本次重载，继续使用旧配置
-3. 重新初始化 registry 客户端连接（APISIX/Caddy/Docker）
-4. 重新初始化各业务服务
-5. 服务恢复可用后，对应 API 立即生效
+3. 重新初始化各业务服务（含镜像仓库、APISIX、Caddy 与 Docker 客户端）
+4. 服务恢复可用后，对应 API 立即生效
 
 重载持有锁期间，新请求不排队，直接返回 `503`，`message` 为 `服务正在重载`，客户端应稍后重试。`allowedOrigins`、`rootDirectory` 随重载生效；`server.listenAddr`、`server.debug`、`portmap` 与部署环境变量需重启。
 
@@ -110,7 +109,7 @@ isrvd_get "/system/config"
 
 默认读取当前运行配置。用 `isrvd_get "/system/config?stored=true"` 读取已保存的配置，数据位于返回结果的 `config` 字段（即 HTTP 响应的 `payload.config`）。尚未保存配置时返回运行配置作为表单初值。两种读取使用相同的权限和脱敏规则。
 
-配置页的「重新加载」读取已保存的配置，有未保存修改时先确认再替换草稿。保存成功后也从已保存配置更新表单。若重载期间暂时无法回读，页面会保留本次提交的内容并提供重试。旧版受管机只返回运行配置，配置页保留提交内容，待用户重新加载时再读取。
+配置页的「重新加载」读取已保存的配置，有未保存修改时先确认再替换草稿。保存成功后也从已保存配置更新表单。若重载期间暂时无法回读，页面会保留本次提交的内容并提供重试。
 
 查看与修改为两项独立授权：
 
@@ -151,7 +150,7 @@ isrvd_put "/system/config" '<CURRENT_CONFIG_WITH_CHANGES>'
 
 请求中为 `null` 或未提交的分区跳过更新。网页一次保存本地草稿中有变化的全部分区。保存成功后自动触发配置重载。
 
-`metrics` 分区只含 `hostEnabled`、`containersEnabled`，缺省 true，显式 false 会持久化；旧 `hostDisabled`、`containersDisabled` 仍可读取并取反（新字段优先），加载后自动回写为 enabled 格式，响应只返回新字段。APISIX / Caddy 指标开关是网关自身状态，位于 `PUT /api/apisix/metrics`、`PUT /api/caddy/metrics`，不写入本分区；详见 [监控指标 API](../metrics.md)。
+`metrics` 分区只含 `hostEnabled`、`containersEnabled`，缺省 true，显式 false 会持久化。APISIX / Caddy 指标开关是网关自身状态，位于 `PUT /api/apisix/metrics`、`PUT /api/caddy/metrics`，不写入本分区；详见 [监控指标 API](../metrics.md)。
 
 「监控指标」页面（`/system/config/metrics`）管理 `monitor` 采集间隔与 `metrics` 出口开关，两者互不联动且随「保存」提交；`notify` 通道和告警规则位于「告警通知」页面（`/system/config/alert`）。仅有指标权限的用户不读取系统配置，也不能查看或修改采集与告警配置。
 
@@ -159,7 +158,7 @@ isrvd_put "/system/config" '<CURRENT_CONFIG_WITH_CHANGES>'
 
 配置说明：
 
-- `server.dataSecret` 是 SSH 凭据和 Compose 历史的持久加密密钥，仅存于 YAML/etcd 配置，API 不返回且不能修改。首次升级已有有效 `jwtSecret` 的旧配置时沿用其值保证历史密文兼容；首次全新安装生成独立随机密钥。之后修改 `jwtSecret` 不影响历史数据，但旧安装的 `dataSecret` 仍与原 JWT 密钥相同；如果原 JWT 密钥已经泄露，仅轮换 JWT 不能保护旧密文，还需另行完成数据重新加密。必须备份 `dataSecret`，首次升级**前**已因 JWT 密钥变更而无法解密的数据不能自动修复。
+- `server.dataSecret` 是 SSH 凭据和 Compose 历史的持久加密密钥，仅存于 YAML/etcd 配置，API 不返回且不能修改；必须备份，修改 `jwtSecret` 不影响已有密文。
 - `clientSecret`、`jwtSecret`、`apiKey`、`adminKey`、`docker.registries[].password` 等敏感字段不会通过 GET 返回；PUT 时为空（含纯空白）表示保留原值，非空值会去除首尾空白后保存；`docker.registries[].password` 按 `url` + `username` 匹配旧仓库后保留原值。启动加载配置时，如果 `server.jwtSecret` 为空或仍为示例值 `your-jwt-secret`，系统会使用密码学安全随机源生成 256 位密钥并写回配置；手动配置的密钥不能少于 32 个字符。
 - `apisix.metricsUrl` 的脱敏占位符 `******` 回传时保留完整原地址及凭据；提交新地址替换原值，提交空字符串恢复默认抓取地址，不将旧凭据迁移到新目标。审计请求体中的该字段始终脱敏。
 - 默认值：`server.listenAddr` `:8080`，`server.rootDirectory` `.`（相对路径转为绝对路径），`server.maxUploadSize` 104857600（0 取默认），`server.jwtExpiration` 86400 秒，`passkey.timeout` 60000 毫秒（0 取默认），`oidc.scopes` 空时为 `[openid profile email]` 且始终包含 `openid`。`docker.containerRoot`、`members[].homeDirectory` 相对 `rootDirectory` 解析，落盘时还原为 `./` 相对路径。
@@ -175,7 +174,7 @@ isrvd_put "/system/config" '<CURRENT_CONFIG_WITH_CHANGES>'
 - 代理 Header 登录的 `tha.headerName` 默认 `X-Username`；该 Header 的值会作为登录用户名，且必须存在于 `members.username`。`tha.trustedCIDRs` 限制允许传入 Header 的代理来源 IP/CIDR（如 `["10.0.0.0/8"]`）；未配置时默认为本机回环地址（`127.0.0.1/32`、`::1/128`），代理不在本机时需显式配置。中控模式允许 THA，网关按连接对端 IP 校验，拒绝不可信身份头。
 - `monitor.interval` 合法值为 `5/15/30/60`（秒），未配置或其他值（含 `0`、负数）均禁用自动采集；禁用会停止资源阈值告警，不影响独立的应用故障检测。
 - `notify.webhooks` 的每项包含 `name`、`url`、`template`；`template` 留空时由后端生成标准事件 JSON。JSON 模板可使用 `json` 函数安全编码动态字段，例如 `{{.Title | json}}`（函数输出已包含 JSON 引号）。`notify.rules` 的每项包含 `metric`（`cpu`、`memory` 或 `disk`）、`threshold` 和 `duration`（连续超阈值的采集次数，≤0 按 1）；`threshold ≤ 0` 或未知 `metric` 的规则被忽略，不报 400。Webhook 地址视为管理员可信配置：保存时不校验，发送时无效地址（须为带主机名的 `http/https` 地址）被跳过并记录日志，不限制内网或回环目标，单次请求超时 10 秒，接收端返回非 2xx 时记录投递失败及状态码。
-- 通知最多同时处理 128 个发送任务；同事件键、同 URL 串行发送，仅保留一个最新待发状态，替换过时待发状态或达到总容量时记录日志，不阻塞监控采集。任务失败通知不按事件键串行，但同样受总容量限制。排队和发送共用 30 秒有效期；退出宽限期结束后取消在途与待发通知。这是尽力投递，不保证过载时保留所有状态转换。
+- 通知最多同时处理 128 个发送任务，排队和发送共用 30 秒有效期；尽力投递，过载时不保证保留所有状态转换。
 
 ## 浏览器标签页标题
 
@@ -189,7 +188,7 @@ isrvd_put "/system/config" "$server_config"
 
 ## 应用故障告警
 
-在「系统配置 → 监控告警」中配置通知通道，并开启所需故障类型。旧配置没有 `events` 时，各类应用故障及节点告警均默认关闭。
+在「系统配置 → 监控告警」中配置通知通道，并开启所需故障类型。未配置 `events` 时，各类应用故障及节点告警均默认关闭。
 
 下面的例子保留当前通知通道和资源规则，只修改应用故障配置（需要 jq）：
 
@@ -222,16 +221,16 @@ isrvd_put "/system/config" "$notify_config"
 
 检测与通知行为：
 
-- 容器每 30 秒轮询一次，首次检测将当前 `RestartCount` 作为基线，后续累计窗口内增量；一次持续异常只通知一次，异常原因变化不重复通知。恢复运行且健康、重启次数低于阈值后发送恢复通知，再次异常才重新告警。配置重载保留进程内去重状态；切换 Docker、Caddy 或 APISIX 地址时仅清除对应数据源状态。进程重启会重新建立基线。
-- 正常退出、暂停及常见停止信号的退出码 137/143 不触发异常退出告警；但 OOM 退出仍告警。为容器添加 `isrvd.notify.ignore=true` 标签可排除检测。查询失败不发送恢复通知，删除或排除容器也不视为恢复。自动删除或在两次轮询之间完成的短时容器可能无法检测。
+- 容器每 30 秒轮询，以首次 `RestartCount` 为基线累计窗口内重启次数；一次持续异常只通知一次，恢复且重启次数低于阈值后发送恢复通知。进程重启重新建立基线。
+- 正常退出、暂停及退出码 137/143 不触发异常退出告警，OOM 仍告警；添加 `isrvd.notify.ignore=true` 标签可排除检测。
 - 容器列表查询最多等待 20 秒；每个容器详情查询单独限时 5 秒，失败或超时后继续检查后续容器；配置重载或退出会取消当前查询。
 - 计划任务每次失败执行发送一次 `cron.failed`，只包含任务名称、ID、执行 ID 和耗时；通知不含脚本、输出或原始错误，具体失败原因在执行历史查看。
-- 证书每小时检测一次，同一证书每天最多提醒一次；检测到过期时升级为 `critical`，不受每日提醒间隔限制。续期至提前提醒窗口之外发送恢复通知。APISIX 禁用证书不检测；Caddy 自动签发策略没有有效期，实际文件、PEM 或缓存证书可读取时才检测。仍在返回列表中但读取或解析失败的证书保留原告警状态，不视为删除或恢复。
-- Caddy 文件及缓存证书按文件路径关联告警；PEM 证书按证书内容中的真实主题、SAN 集合和公钥算法关联，同身份的多张 PEM 证书按最早到期的一张判断。存在无法解析的 Caddy PEM 时暂缓所有 Caddy PEM 恢复通知，待均可解析或移除后再判断；文件、缓存及 APISIX 证书的恢复不受此限制。删除或调整列表顺序不视为证书恢复；通知中的 `certificateId` 使用当前 API 列表的 Key。
-- 中控受管节点告警独立于监控历史采集：启用 `nodeEnabled` 且配置了 Webhook 后，每 30 秒读取一次节点隧道状态；已激活节点连续离线约 90–120 秒时发送 `node.alert`，恢复在线时发送一次 `node.recover`。待接入、已吊销、已删除节点不产生告警或恢复。重启中控、关闭告警或移除全部通道后重新建立观察基线；重启时原本离线的已激活节点会重新计时。此功能仅观察连接在线，不代表业务服务健康。
+- 证书每小时检测一次，同一证书每天最多提醒一次；过期时升级为 `critical`，续期至提醒窗口外发送恢复通知。APISIX 禁用证书不检测，Caddy 仅检测可读取的文件、PEM 或缓存证书。
+- Caddy 文件及缓存证书按路径关联告警，PEM 证书按主题、SAN 集合与公钥算法关联；通知中的 `certificateId` 使用当前 API 列表的 Key。
+- 启用 `nodeEnabled` 并配置 Webhook 后，每 30 秒检查已激活节点的隧道状态；连续离线约 90–120 秒发送 `node.alert`，恢复在线发送一次 `node.recover`。待接入、已吊销、已删除节点不产生告警。
 - 无通知通道时不启动容器和证书探测，受管节点也不发送告警；关闭监控历史采集不影响这些故障告警。
 - 同一资源、节点或证书发往同一 Webhook 地址的告警与恢复事件按发送顺序处理。其他告警和地址可以并行。
-- SIGTERM/SIGINT 到达时立即启动 HTTP 关闭，宽限期为 5 秒。配置重载、升级任务和计划任务（含重载前旧实例）进入后续服务关闭阶段，最多等待 5 秒，超时后取消计划任务并额外等待 1 秒清理。最后最多等待 Webhook 1 秒。
+- SIGTERM/SIGINT 后 HTTP 关闭宽限期 5 秒，后续服务关闭最多等待 5 秒，最后等待 Webhook 1 秒。
 
 所有通知沿用标准事件字段：
 
@@ -261,7 +260,7 @@ isrvd_put "/system/config" "$notify_config"
 
 审计策略由后端路由的 `Audit` 字段控制：`0` 按 Method 审计（非 GET 与 WebSocket 记录），`-1` 忽略，`1` 强制记录。未显式配置时默认为 `0`。文件管理读取类接口（`GET /filer/files`、`/filer/file`、`/filer/download`）为 GET 请求，按默认策略不记录审计日志。
 
-请求体中的密码、SSH 私钥（`privateKey`）、文件/脚本内容（`content`、`envContent`）及其他密钥字段会脱敏为 `[REDACTED]`：JSON 与表单体按字段脱敏；multipart、二进制、其他类型分别记为 `[Multipart Omitted]`、`[Binary Omitted]`、`[Body Omitted]`，非法 JSON 记为 `[Invalid JSON Omitted]`；JSON/表单体超过 4 MiB 记为 `[Body Too Large Omitted]`。单个字符串值超过 512 字节时只保留前部并追加 `…[Truncated]`，JSON 数组超过 50 个元素时保留最后 50 个，并在开头加入 `"[Truncated]"` 元素，因此 JSON 输出结构完整且始终合法；结果仍超过 64 KiB 时，JSON 会逐级把字符串上限收紧到 128、32、8 字节，仍超限才记为 `{"[Truncated]":true}`；表单体超过 64 KiB 时截断并追加 ` [Truncated]`。敏感字段仍为 `[REDACTED]`。请求 URI 中的 `token` 等敏感查询参数统一替换为 `******`，包括 WebSocket 终端请求。脱敏只影响审计记录，不修改实际请求，已有日志不会改写。
+敏感字段（密码、`privateKey`、`content`、`envContent` 等）在审计请求体中脱敏为 `[REDACTED]`；multipart、二进制、其他类型与非法 JSON 分别记为 `[Multipart Omitted]`、`[Binary Omitted]`、`[Body Omitted]`、`[Invalid JSON Omitted]`，超过 4 MiB 记为 `[Body Too Large Omitted]`。长字符串与数组会截断，结果超过 64 KiB 时逐级收紧字符串上限，仍超限才记为 `{"[Truncated]":true}`；URI 中的 `token` 等敏感参数替换为 `******`。脱敏只影响审计记录，不修改实际请求。
 
 ```bash
 isrvd_get "/system/audit/logs?limit=20"

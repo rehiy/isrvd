@@ -85,9 +85,9 @@ POST /api/copilot/agui
 | 头 | 说明 |
 | --- | --- |
 | `Content-Type` | `application/json` |
-| `Authorization` | `Bearer <YOUR_JWT>`；SSE 无法携带头时可用 `?token=<JWT>` 代替 |
+| `Authorization` | `Bearer <YOUR_JWT>`；POST 接口不支持 `?token=` |
 
-**请求体：**（读取大小受 `server.maxUploadSize` 限制，超限被截断，解析失败返回 400；未配置 `copilot.baseUrl` 时返回 503；JSON 格式错误或缺少 `runId` 返回 400）
+**请求体：**（读取大小受 `server.maxUploadSize` 限制，超限返回 413；JSON 格式错误或缺少 `runId` 返回 400；未配置 `copilot.baseUrl` 时返回 503）
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ POST /api/copilot/agui
 | `TEXT_MESSAGE_END` | 文本消息结束 |
 | `TOOL_CALL_START` | 工具调用开始，携带 `toolCallId`、`toolCallName`、`parentMessageId`（等于 `runId`） |
 | `TOOL_CALL_ARGS` | 工具参数增量，按 `toolCallId` 分别顺序拼接 |
-| `TOOL_CALL_END` | 工具参数发送完毕，仅在上游 `finish_reason=tool_calls` 时发送 |
+| `TOOL_CALL_END` | 流正常结束后为每个工具调用补发结束事件 |
 | `RUN_FINISHED` | 运行正常结束 |
 | `RUN_ERROR` | 运行异常，携带 `message`，可选 `code` |
 

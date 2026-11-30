@@ -41,7 +41,7 @@ isrvd_get "/docker/containers"
 isrvd_post "/docker/container" '{"image":"...","name":"..."}'
 ```
 
-脚本默认提取统一响应中的 `.payload`（`upload` 输出完整响应）；数组对象会自动转为紧凑表格。Python/Node 版支持简单 selector（如 `.content`、`.a.b.0`），字符串结果带引号；另有 `login`、`whoami`、`status`、`logout`、`upload` 等子命令，见脚本 `--help`。
+脚本默认提取统一响应中的 `.payload`（`upload` 输出完整响应）；数组对象会自动转为紧凑表格。Python/Node 版支持简单 selector（如 `.content`、`.a.b.0`），字符串结果带引号；另有 `login`、`whoami`、`status`、`logout`、`upload` 等子命令，用法见脚本帮助（`help` / `isrvd_help` / `--help`）。
 
 后文工作流示例使用 Bash 函数写法（`isrvd_get` 等），对应 Python/Node 的 `get` / `post` / `put` / `patch` / `delete` / `upload` 子命令；含 `jq` 的 Compose 示例需安装 `jq`，Python/Node 可直接传 JSON。
 
@@ -118,7 +118,7 @@ Bash 版可在 selector 位置传 `--raw`（例如 `isrvd_post "/copilot/agui" '
 │   ├── 扩缩容           → references/swarm/services.md
 │   ├── 重新部署         → references/swarm/services.md (action: force-update)
 │   ├── 修改路由/上游    → references/apisix/routes.md 或 references/apisix/upstreams.md
-│   ├── 修改 Caddy 路由  → references/caddy/routes.md（更新触发 /load 整体替换）
+│   ├── 修改 Caddy 路由  → references/caddy/routes.md（更新走 /config/ 条件写入）
 │   ├── 调整 Caddy 路由顺序 / 通配符遮挡 → references/caddy/routes.md（快照版本 + 插入/移动）
 │   ├── 修改 Caddy 服务  → references/caddy/servers.md
 │   ├── 修改 Caddy 全局选项 → references/caddy/config.md (PUT /caddy/global)
@@ -172,14 +172,14 @@ Bash 版可在 selector 位置传 `--raw`（例如 `isrvd_post "/copilot/agui" '
 isrvd 支持运行时重载，无需重启进程：
 
 - **etcd 配置变更**：自动触发重载，无需手动操作
-- **`PUT /system/config` 保存配置**：保存后自动触发重载
+- **`PUT /system/config` 保存配置**：保存后触发重载
 - **SIGHUP 信号**：手动触发，适用于本地文件配置场景
 
 ```bash
 kill -HUP $(pgrep isrvd)
 ```
 
-触发行为：重新加载配置（失败则保留旧配置）→ 取消进行中的请求 → 重新初始化 registry 客户端 → 重新初始化各业务服务，服务恢复后 API 立即生效。
+触发行为：取消进行中的请求 → 重新加载配置（失败则保留旧配置）→ 重新初始化各业务服务，服务恢复后 API 立即生效。
 
 ### 服务不可用时的行为
 

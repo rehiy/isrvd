@@ -20,7 +20,7 @@
 
 - 每个进程内部仍是完整的 isrvd：`center` 与 `agent` 模式下，isrvd 只监听 `127.0.0.1` 的随机端口。`center` 另起网关占用配置里的 `listenAddr` 作为对外入口；`agent` 不监听任何对外端口，`listenAddr` 不生效。
 - 浏览器访问 `/n/<节点ID>/`，页面仍由中控提供；Docker、Swarm、Compose、文件、本机进程、Shell 终端、计划任务、APISIX、Caddy、系统概览与系统配置、SSH 与 SFTP 接口经隧道转发到该节点，包括流式日志、终端和文件上传下载。节点视角下的 SSH 主机与凭据保存在该节点上，连接从该节点的网络发起。
-- 新建节点通过 `libgo` 的 `strutil.Rand(10)` 生成 10 位字母数字随机 ID（`0-9A-Za-z`，区分大小写，如 `aB3dE6gH9j`），保存时检查重复，碰撞最多重试 16 次，耗尽则创建失败；网关接受 10 位以上由字母、数字或横线组成的节点 ID，因此 UUID 形式的旧 ID 仍可使用，8 位短 ID 不再被识别。节点 ID 不是认证凭据，接入仍使用独立的 token。
+- 新建节点通过 `libgo` 的 `strutil.Rand(10)` 生成 10 位字母数字随机 ID（`0-9A-Za-z`，区分大小写，如 `aB3dE6gH9j`），保存时检查重复，碰撞最多重试 16 次，耗尽则创建失败；网关接受 10 位以上由字母、数字或横线组成的节点 ID（UUID 形式可用，8 位短 ID 无效）。节点 ID 不是认证凭据，接入仍使用独立的 token。
 - 账号（含成员与权限）、节点管理和 AI 助手始终由中控自己处理，即使在 `/n/<节点ID>/` 下访问也一样。
 - 节点切换与节点管理**按需启用**：只有 `center` 模式（`/api/overview/bootstrap` 的 `probe.node` 为 `true`）且当前用户有 `GET /api/node/nodes` 权限时，才出现头部节点切换器；侧边栏「集中管控」（位于「用户管理」下方）仅在中控视角显示，包含「节点管理」（`#/node/access`）与「端口转发」（`#/node/portmaps`）。其他情况看不到任何节点界面，直接访问 `#/node` 会回到概览。
 - 「资源概览」的「节点资源」将中控和已接入节点放在同一列表，显示在线状态、CPU 使用率及物理核和逻辑核数量、内存使用率及已用和总容量。选中卡片排在首位，并显示磁盘用量、容量和网络速率。宽屏时卡片横跨两列，占一行高度，只有一个节点时铺满。下方的趋势和容器随所选节点切换。其他在线节点每 15 秒刷新一次。该列表需要节点列表和主机监控两项路由权限。
@@ -60,9 +60,9 @@ isrvd
 
 **安装脚本**：系统服务使用 `/install/` 或本地 `isrvd-system.sh`，全容器化使用 `/install/?script=docker` 或本地 `isrvd-docker.sh`。在 `install` 前导出上述环境变量；默认角色为单机，系统服务写入仅 root 可读的 systemd drop-in（`installer.conf`），Docker 脚本传入容器环境。Docker 的 agent 模式不发布 8080（Caddy/APISIX 业务端口仍按镜像发布）。更新及卸载使用对应脚本，`update` 保留现有角色，不读取安装器环境来切换角色。
 
-两种安装脚本均可用 `install --data PATH` 指定全部安装器管理的持久化文件根目录，包括主配置、业务数据、文件日志和组件存储，默认 `/srv/isrvd`；适用于单机、中控、受管机及无网关安装。例如 `bash isrvd-system.sh install --components caddy --data /mnt/isrvd-data` 或 `bash isrvd-docker.sh install --tag slim --data /mnt/isrvd-data`。主配置统一为 `DATA/conf/isrvd.yml`（0600）；新系统服务安装的 `/usr/local/isrvd/config.yml` 仅为兼容链接，`server.rootDirectory` 与工作目录使用 DATA，Docker 挂载 DATA 到 `/data`。目录须为非根绝对路径、不能与安装目录重叠，管理的子路径不能通过符号链接重定向。系统服务更新恢复配置链接及组件实际挂载目录，Docker 更新恢复原容器 `/data` 挂载；挂载不一致时中止，不接受 `--data` 迁移已有数据。卸载保留实际数据目录和主配置，旧系统部署的本地配置先复制到 `DATA/conf/isrvd.yml`，不覆盖已有文件。显式外部绝对路径、Docker 全局存储、系统 journal 和 etcd key 命名空间不随本地目录选项改写。
+两种安装脚本均可用 `install --data PATH` 指定持久化数据根目录（默认 `/srv/isrvd`），例如 `bash isrvd-system.sh install --data /mnt/isrvd-data`。主配置为 `DATA/conf/isrvd.yml`（0600）；目录须为非根绝对路径、不能与安装目录重叠。`update` 恢复原有挂载，不接受用 `--data` 迁移已有数据；卸载保留数据目录与主配置。
 
-Docker `update` 将旧容器临时更名为 `isrvd-update-backup`，旧 APISIX 容器的配置、证书和文件日志先复制到数据根目录（已有持久化文件优先，复制失败保留快照并恢复旧容器），新容器通过启动检查（仅确认容器仍在运行，不代表已连上中控）后才删除旧容器；创建或启动检查失败时恢复旧容器。更新中断后遗留备份容器时，需先处理再重试。
+Docker `update` 会临时保留旧容器（更名为 `isrvd-update-backup`），新容器通过启动检查后才删除旧容器；失败时恢复旧容器。更新中断遗留备份容器时需先处理再重试。
 
 **Docker 手动运行**：提前准备完整的 `/srv/isrvd/conf/isrvd.yml`，中控和受管机使用各自的数据目录：
 
@@ -129,7 +129,7 @@ ISRVD_MODE=agent ISRVD_CENTER_URL=https://center.example.com ISRVD_NODE_TOKEN="<
 - 配置重载后，`allowedOrigins` 与 `rootDirectory` 的变化对中控即时生效（新节点表加载成功后关闭在新表中缺失、失效或令牌变更的会话，并按新表恢复监听。加载失败时保留旧状态，并在后续配置发布时重试）；部署环境变量、`listenAddr` 与 `portmap` 需重启。
 - **节点离线告警**：在中控「系统配置 → 监控告警」开启 `notify.events.nodeEnabled` 并配置 Webhook 后，每 30 秒检查已激活节点的隧道在线状态，持续离线约 90–120 秒时告警，重连后发一次恢复通知。待接入、吊销与删除节点不触发；中控重启会重建告警观察基线，不保留历史故障状态。节点告警使用现有 Webhook 模板，不新开端口或增加 Agent 协议字段。
 - 中控为单实例设计；重启时节点短暂断开，受管机自动重连：指数退避每次翻倍，上限 60 秒，等待取 [d/2, d] 的随机值，连接稳定超过 30 秒后重置；被拒绝（401/403）时每 60 秒重试。
-- 兼容性以能力协商为准，**不要求版本号一致**。中控连接后读取受管机隧道内的 `GET /agent/info`（返回 `mode`、`version`、`hostname`、`os`、`arch`、`features`）：基础 HTTP 转发始终放行，旧版受管机没有该接口或协商失败时同样放行。可选功能（如端口转发）按 `features` 逐项判断，缺失时仅该功能不可用，节点列表以图标标出「部分功能不可用」。
+- 兼容性以能力协商为准，**不要求版本号一致**。中控连接后读取受管机隧道内的 `GET /agent/info`（返回 `mode`、`version`、`hostname`、`os`、`arch`、`features`）：基础 HTTP 转发始终放行，未提供该接口或协商失败时同样放行。可选功能（如端口转发）按 `features` 逐项判断，缺失时仅该功能不可用，节点列表以图标标出「部分功能不可用」。
 
 ## 网关接口
 

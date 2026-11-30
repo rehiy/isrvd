@@ -89,7 +89,7 @@ isrvd_post "/filer/rename" '{"path":"<OLD_PATH>","target":"/<TARGET_DIR>/<NAME>"
 isrvd_delete "/filer/file?path=<FILE>"
 ```
 
-目录递归删除；`path=/` 即主目录本身。
+目录递归删除；`path=/` 指向主目录，主目录不可删除或压缩（返回 `403`）。
 
 ## 修改权限
 
@@ -153,4 +153,4 @@ isrvd_post "/filer/unzip" '{"path":"<FILE>.zip","targetDir":"<DIR_NAME>"}'
 
 ZIP 直接解压到目标目录。源 ZIP 留在原处，目标目录已有的同名归档也会保留，除非它本身是压缩包内声明的待覆盖条目。压缩包中的条目不能覆盖源 ZIP。
 
-普通文件逐个写入并校验，成功后才替换目标文件。失败或取消时，当前条目的旧文件会保留，此前写入的条目仍然存在。
+普通文件逐个写入并校验，成功后才替换目标文件；失败或取消时保留原文件。
