@@ -27,7 +27,7 @@ export class WsTerminal implements TerminalAdapter {
     private lastRows = 0
 
     get connected(): boolean {
-        return this.socket !== null
+        return this.socket?.readyState === WebSocket.CONNECTING || this.socket?.readyState === WebSocket.OPEN
     }
 
     get active(): boolean {
@@ -77,16 +77,35 @@ export class WsTerminal implements TerminalAdapter {
         const socket = new WebSocket(this.wsUrl)
         this.socket = socket
 
-        // 所有回调都通过 this.term 访问，disconnect 后 this.term 为 null，回调自动失效
-        term.onData(data => socket.readyState === WebSocket.OPEN && socket.send(data))
-        term.onResize(() => this.sendResize())
+        // 旧连接的迟到事件不能写入新终端或清除新连接状态。
+        term.onData(data => this.socket === socket && socket.readyState === WebSocket.OPEN && socket.send(data))
+        term.onResize(() => this.socket === socket && this.sendResize())
         socket.onopen = () => {
+            if (this.socket !== socket) {
+                return
+            }
             this.term?.write(useLocaleStore().t('[连接中...]') + '\r\n')
             this.sendResize(true)
         }
-        socket.onmessage = e => this.term?.write(e.data)
-        socket.onclose = () => this.term?.write('\r\n' + useLocaleStore().t('[连接已关闭]') + '\r\n')
-        socket.onerror = (e: Event) => this.term?.write(`\r\n${useLocaleStore().t('[连接错误: {0}]', (e as ErrorEvent).message ?? '')}\r\n`)
+        socket.onmessage = e => {
+            if (this.socket === socket) {
+                this.term?.write(e.data)
+            }
+        }
+        socket.onclose = () => {
+            if (this.socket !== socket) {
+                return
+            }
+            this.socket = null
+            this.lastCols = 0
+            this.lastRows = 0
+            this.term?.write('\r\n' + useLocaleStore().t('[连接已关闭]') + '\r\n')
+        }
+        socket.onerror = (e: Event) => {
+            if (this.socket === socket) {
+                this.term?.write(`\r\n${useLocaleStore().t('[连接错误: {0}]', (e as ErrorEvent).message ?? '')}\r\n`)
+            }
+        }
 
         term.focus()
     }
@@ -95,14 +114,14 @@ export class WsTerminal implements TerminalAdapter {
         if (!this.term && !this.socket) {
             return
         }  // 幂等保护
-        this.socket?.close()
+        const socket = this.socket
         this.socket = null
         this.lastCols = 0
         this.lastRows = 0
-        // 先清空 this.term，socket 的 onclose 回调通过 this.term?.write 访问，此后回调自动失效
         const term = this.term
         this.term = null
         this.fitAddon = null
+        socket?.close()
         term?.dispose()
     }
 

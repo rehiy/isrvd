@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Component, Ref, Vue, toNative } from 'vue-facing-decorator'
+import { Component, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -7,31 +7,24 @@ import api from '@/service/api'
 import { wsUrl } from '@/service/client.ts'
 import type { SSHHostInfo } from '@/service/types'
 
-import { SplitPane } from '@/helper/split-pane'
-
 import { TerminalPanel, WsTerminal } from '@/component/terminal'
 import type { TerminalAdapter } from '@/component/terminal'
+import TerminalFileLayout from '@/component/terminal/file-layout.vue'
 
 import SftpPanel from './widget/sftp-panel.vue'
 
-@Component({ components: { TerminalPanel, SftpPanel } })
+@Component({ components: { TerminalPanel, TerminalFileLayout, SftpPanel } })
 class SSHClientPage extends Vue {
     portal = usePortal()
-
-    @Ref readonly containerRef!: HTMLDivElement
-    @Ref readonly contentRef!: HTMLDivElement
 
     host: SSHHostInfo | null = null
     adapter: TerminalAdapter | null = null
     private destroyed = false
 
-    filePane = new SplitPane()
-
     get hostId() { return this.$route.params.id as string }
     get connected() { return this.adapter?.connected ?? false }
 
     async mounted() {
-        this.filePane.initialize(this.contentRef?.clientHeight ?? 600)
         const id = this.hostId
         try {
             this.host = (await api.sshHostInspect(id)).payload || null
@@ -43,7 +36,6 @@ class SSHClientPage extends Vue {
 
     beforeUnmount() {
         this.destroyed = true
-        this.filePane.stop()
     }
 
     handleDisconnect() {
@@ -61,7 +53,7 @@ export default toNative(SSHClientPage)
 
 <template>
   <div class="h-[calc(100dvh-4rem)]">
-    <div ref="containerRef" class="h-full page flex flex-col overflow-hidden">
+    <div class="h-full page flex flex-col overflow-hidden">
       <!-- Toolbar -->
       <div class="page-toolbar page-toolbar-static">
         <div class="flex items-center justify-between">
@@ -86,26 +78,14 @@ export default toNative(SSHClientPage)
       </div>
 
       <!-- 主内容区：终端 + 分隔条 + 文件管理 -->
-      <div ref="contentRef" class="flex-1 flex flex-col min-h-0 overflow-hidden">
-        <!-- 终端 -->
-        <div class="terminal-pane">
+      <TerminalFileLayout>
+        <template #terminal>
           <TerminalPanel v-if="adapter" :adapter="adapter" />
-        </div>
-
-        <!-- 拖拽分隔条 -->
-        <div
-          class="flex-shrink-0 h-1.5 bg-slate-100 hover:bg-slate-200 cursor-row-resize transition-colors flex items-center justify-center group"
-          :class="{ 'bg-slate-200': filePane.dragging }"
-          @mousedown.prevent="filePane.start($event, containerRef)"
-        >
-          <div class="w-8 h-0.5 rounded-full bg-slate-300 group-hover:bg-slate-400 transition-colors" :class="{ 'bg-slate-400': filePane.dragging }"></div>
-        </div>
-
-        <!-- 文件管理面板 -->
-        <div class="flex-shrink-0 min-h-0 overflow-auto" :style="{ height: filePane.height + 'px' }">
+        </template>
+        <template #files>
           <SftpPanel :host-id="hostId" />
-        </div>
-      </div>
+        </template>
+      </TerminalFileLayout>
     </div>
   </div>
 </template>
