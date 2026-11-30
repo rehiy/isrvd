@@ -1,12 +1,13 @@
 <script lang="ts">
 import type { ChartOptions } from 'chart.js'
-import { markRaw } from 'vue'
 import { Component, Prop, Ref, Vue, toNative } from 'vue-facing-decorator'
 
 import type { SystemStat, SystemNetInterface } from '@/service/types'
 
-import Chart, { findMonitorCanvas, makeLineDataset, makeMonitorChartOptions, makeMonitorScale, syncMonitorCharts } from '@/helper/chart'
+import { makeLineDataset, makeMonitorChartOptions, makeMonitorScale } from '@/helper/chart'
 import { appendMonitorPoint, formatMonitorBytes } from '@/helper/monitor'
+
+import MonitorLineChart from '@/component/monitor-line-chart.vue'
 
 interface TimeSeriesHistory {
     ts: number[]
@@ -17,13 +18,12 @@ interface TimeSeriesHistory {
 
 const NATURAL_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
-@Component
+@Component({ components: { MonitorLineChart } })
 class SystemNetwork extends Vue {
     @Prop({ type: Number, default: 300 }) readonly rangeSeconds!: number
 
-    @Ref readonly netContainerRef!: HTMLDivElement
+    @Ref readonly chartRefs!: InstanceType<typeof MonitorLineChart>[]
 
-    private netCharts: Record<string, Chart<'line'>> = {}
     netHistory: Record<string, TimeSeriesHistory> = {}
     private lastNetIO: Record<string, { recv: number; sent: number; time: number }> = {}
     currentIfaces: SystemNetInterface[] = []
@@ -57,49 +57,25 @@ class SystemNetwork extends Vue {
         )
     }
 
-    initNetChart(name: string) {
-        const canvas = findMonitorCanvas(this.netContainerRef, 'data-iface', name)
-        if (!canvas) {
-            return
-        }
-        this.netCharts[name]?.destroy()
-        const h = this.netHistory[name] || { ts: [], labels: [], recv: [], sent: [] }
-        this.netHistory[name] = h
-        const chart = new Chart(canvas, {
-            type: 'line' as const,
-            data: { labels: [...h.labels], datasets: [makeLineDataset(h.recv, '#10b981', this.$t('下行')), makeLineDataset(h.sent, '#3b82f6', this.$t('上行'))] },
-            options: this.netChartOptions()
-        })
-        this.netCharts[name] = markRaw(chart)
-    }
-
-    updateNetChart(name: string) {
-        const chart = this.netCharts[name]
-        const h = this.netHistory[name]
-        if (!chart || !h) {
-            return
-        }
-        chart.data.labels = [...h.labels]
-        chart.data.datasets[0].data = [...h.recv]
-        chart.data.datasets[1].data = [...h.sent]
-        chart.update('none')
-    }
-
     flushCharts() {
         this.$nextTick(() => {
-            syncMonitorCharts(
-                this.netCharts, this.netContainerRef, 'data-iface', this.currentIfaces.map(ni => ni.name),
-                name => this.initNetChart(name), name => this.updateNetChart(name)
-            )
+            for (const chart of this.chartRefs ?? []) {
+                const h = this.netHistory[chart.chartKey] ?? { labels: [], recv: [], sent: [] }
+                chart.flush({
+                    labels: h.labels,
+                    datasets: [makeLineDataset(h.recv, '#10b981', this.$t('下行')), makeLineDataset(h.sent, '#3b82f6', this.$t('上行'))],
+                }, this.netChartOptions())
+            }
         })
     }
 
     clearData() {
+        for (const chart of this.chartRefs ?? []) {
+            chart.clear()
+        }
         this.currentIfaces = []
         this.netHistory = {}
         this.lastNetIO = {}
-        Object.values(this.netCharts).forEach((c) => c.destroy())
-        this.netCharts = {}
     }
 
     pushData(payload: SystemStat, ts: number) {
@@ -169,7 +145,7 @@ export default toNative(SystemNetwork)
 
 <template>
   <div v-if="currentIfaces.length" class="space-y-3">
-    <div ref="netContainerRef" class="grid grid-cols-1 gap-4">
+    <div class="grid grid-cols-1 gap-4">
       <div v-for="ni in currentIfaces" :key="ni.name" class="metric-card min-w-0">
         <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-cyan-400 to-transparent"></div>
         <div class="monitor-card-header">
@@ -185,12 +161,7 @@ export default toNative(SystemNetwork)
             <span class="monitor-headline">{{ $t('吞吐') }} <span class="monitor-card-value text-slate-700">{{ totalRate(ni.name) === null ? '—' : formatMonitorBytes(totalRate(ni.name) ?? 0, true) }}</span></span>
           </div>
         </div>
-        <div class="monitor-chart-box">
-          <canvas :data-iface="ni.name" class="w-full h-full"></canvas>
-          <div v-if="!netHistory[ni.name]?.labels?.length" class="absolute inset-0 flex items-center justify-center">
-            <span class="text-xs text-slate-300">{{ $t('等待数据...') }}</span>
-          </div>
-        </div>
+        <MonitorLineChart ref="chartRefs" :chart-key="ni.name" />
         <div class="monitor-card-legend">
           <span class="monitor-series">
             <span class="monitor-series-dot bg-emerald-500"></span>{{ $t('下行') }}

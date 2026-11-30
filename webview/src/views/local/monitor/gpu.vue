@@ -1,12 +1,13 @@
 <script lang="ts">
 import type { ChartOptions } from 'chart.js'
-import { markRaw } from 'vue'
 import { Component, Prop, Ref, Vue, toNative } from 'vue-facing-decorator'
 
 import type { SystemStat, SystemGPU } from '@/service/types'
 
-import Chart, { findMonitorCanvas, makeLineDataset, makeMonitorChartOptions, makeMonitorScale, syncMonitorCharts } from '@/helper/chart'
+import { makeLineDataset, makeMonitorChartOptions, makeMonitorScale } from '@/helper/chart'
 import { appendMonitorPoint, usagePercent, semanticColor } from '@/helper/monitor'
+
+import MonitorLineChart from '@/component/monitor-line-chart.vue'
 
 interface GpuHistory {
     ts: number[]
@@ -16,13 +17,12 @@ interface GpuHistory {
     power: (number | null)[]
 }
 
-@Component
+@Component({ components: { MonitorLineChart } })
 class SystemGpu extends Vue {
     @Prop({ type: Number, default: 300 }) readonly rangeSeconds!: number
 
-    @Ref readonly gpuContainerRef!: HTMLDivElement
+    @Ref readonly chartRefs!: InstanceType<typeof MonitorLineChart>[]
 
-    private gpuCharts: Record<string, Chart<'line'>> = {}
     gpuHistories: Record<string, GpuHistory> = {}
     currentGpus: SystemGPU[] = []
 
@@ -63,60 +63,28 @@ class SystemGpu extends Vue {
         )
     }
 
-    initGpuChart(key: string) {
-        const canvas = findMonitorCanvas(this.gpuContainerRef, 'data-gpu', key)
-        if (!canvas) {
-            return
-        }
-
-        this.gpuCharts[key]?.destroy()
-
-        const h = this.gpuHistories[key] || { ts: [], labels: [], util: [], vram: [], power: [] }
-        this.gpuHistories[key] = h
-
-        const chart = new Chart(canvas, {
-            type: 'line' as const,
-            data: {
-                labels: [...h.labels],
-                datasets: [
-                    makeLineDataset(h.util, '#10b981', this.$t('使用率')),
-                    makeLineDataset(h.vram, '#8b5cf6', this.$t('显存')),
-                    makeLineDataset(h.power, '#f59e0b', this.$t('功耗'), { yAxisID: 'y1', fill: false })
-                ]
-            },
-            options: this.gpuChartOptions()
-        })
-        this.gpuCharts[key] = markRaw(chart)
-    }
-
-    updateGpuChart(key: string) {
-        const chart = this.gpuCharts[key]
-        const h = this.gpuHistories[key]
-        if (!chart || !h) {
-            return
-        }
-
-        chart.data.labels = [...h.labels]
-        chart.data.datasets[0].data = [...h.util]
-        chart.data.datasets[1].data = [...h.vram]
-        chart.data.datasets[2].data = [...h.power]
-        chart.update('none')
-    }
-
     flushCharts() {
         this.$nextTick(() => {
-            syncMonitorCharts(
-                this.gpuCharts, this.gpuContainerRef, 'data-gpu', this.currentGpus.map(gpu => this.gpuKey(gpu)),
-                key => this.initGpuChart(key), key => this.updateGpuChart(key)
-            )
+            for (const chart of this.chartRefs ?? []) {
+                const h = this.gpuHistories[chart.chartKey] ?? { labels: [], util: [], vram: [], power: [] }
+                chart.flush({
+                    labels: h.labels,
+                    datasets: [
+                        makeLineDataset(h.util, '#10b981', this.$t('使用率')),
+                        makeLineDataset(h.vram, '#8b5cf6', this.$t('显存')),
+                        makeLineDataset(h.power, '#f59e0b', this.$t('功耗'), { yAxisID: 'y1', fill: false }),
+                    ],
+                }, this.gpuChartOptions())
+            }
         })
     }
 
     clearData() {
+        for (const chart of this.chartRefs ?? []) {
+            chart.clear()
+        }
         this.currentGpus = []
         this.gpuHistories = {}
-        Object.values(this.gpuCharts).forEach(c => c.destroy())
-        this.gpuCharts = {}
     }
 
     pushData(payload: SystemStat, ts: number) {
@@ -166,7 +134,7 @@ export default toNative(SystemGpu)
 </script>
 
 <template>
-  <div v-if="currentGpus?.length" ref="gpuContainerRef" class="grid grid-cols-1 gap-4 md:grid-cols-2">
+  <div v-if="currentGpus?.length" class="grid grid-cols-1 gap-4 md:grid-cols-2">
     <div v-for="gpu in currentGpus" :key="gpuKey(gpu)" class="metric-card min-w-0">
       <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-400 to-transparent"></div>
       <div class="monitor-card-header">
@@ -185,12 +153,7 @@ export default toNative(SystemGpu)
           </span>
         </div>
       </div>
-      <div class="monitor-chart-box">
-        <canvas :data-gpu="gpuKey(gpu)" class="w-full h-full"></canvas>
-        <div v-if="!gpuHistories[gpuKey(gpu)]?.labels?.length" class="absolute inset-0 flex items-center justify-center">
-          <span class="text-xs text-slate-300">{{ $t('等待数据...') }}</span>
-        </div>
-      </div>
+      <MonitorLineChart ref="chartRefs" :chart-key="gpuKey(gpu)" />
       <div class="monitor-card-legend">
         <span class="monitor-series"><span class="monitor-series-dot bg-emerald-500"></span>{{ $t('使用率') }}</span>
         <span v-if="gpu.memoryTotal > 0" class="monitor-series">
