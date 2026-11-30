@@ -172,3 +172,35 @@ export default toNative(Overview)
     </div>
   </div>
 </template>
+
+<style scoped>
+@reference "../../assets/style.css";
+
+@layer theme, base, components, utilities;
+
+@layer components {
+    .resource-page {
+        @apply min-h-[calc(100dvh-4rem)] bg-slate-50;
+    }
+
+    .resource-service-apisix {
+        --service-color: var(--color-orange-600);
+        --service-tint: var(--color-orange-50);
+    }
+
+    .resource-service-caddy {
+        --service-color: var(--color-indigo-600);
+        --service-tint: var(--color-indigo-50);
+    }
+
+    .resource-service-docker {
+        --service-color: var(--color-blue-600);
+        --service-tint: var(--color-blue-50);
+    }
+
+    .resource-service-swarm {
+        --service-color: var(--color-cyan-600);
+        --service-tint: var(--color-cyan-50);
+    }
+}
+</style>

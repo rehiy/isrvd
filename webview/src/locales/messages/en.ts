@@ -29,7 +29,6 @@ const messages: Record<string, string> = {
     '获取监控数据失败': 'Could not load monitoring data',
     '等待更多采样': 'Waiting for more samples',
     '主机详情': 'Host Details',
-    '{0} 个容器': '{0} containers',
     '暂停 {0}': 'Paused {0}',
     '已停止': 'Stopped',
     '异常': 'Attention',
@@ -40,10 +39,12 @@ const messages: Record<string, string> = {
     '健康检查数据不可用': 'Health-check data unavailable',
     '重启、终止或不健康': 'Restarting, dead or unhealthy',
     '资源占用前三名': 'Top 3 Resource Consumers',
+    '条形表示 Docker 主机 CPU 占比；CPU 100% 表示占用 1 个逻辑核': 'Bars show Docker host CPU share; 100% CPU equals one logical core',
+    '按内存占用排序，条形表示占容器内存上限的比例': 'Sorted by memory usage; bars show the share of each container’s memory limit',
+    '主机占比': 'Host share',
+    '上限占比': 'Limit share',
     '暂无运行中容器': 'No running containers',
     '已采集 {0} / {1} 个运行中容器': 'Sampled {0} of {1} running containers',
-    '共 {0} 个容器，已暂停 {1} 个': '{0} containers in total, {1} paused',
-    '容器管理': 'Manage Containers',
     '未运行': 'Not Running',
     '获取容器列表失败': 'Could not load containers',
     '已退出': 'Exited',
@@ -52,7 +53,6 @@ const messages: Record<string, string> = {
     '重启中': 'Restarting',
     '删除中': 'Removing',
     '已终止': 'Dead',
-    '显示 {0} / {1} 个容器': 'Showing {0} of {1} containers',
 
 
     // ─── Caddy 可信代理 ───

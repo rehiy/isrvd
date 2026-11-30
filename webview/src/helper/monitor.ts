@@ -4,12 +4,18 @@ type ContainerChartValues = Pick<DockerContainerStats, 'cpuPercent' | 'memoryPer
 
 const validResourceValue = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
 
-export function containerResourceValues(record: MonitorContainerRecord): { cpuPercent: number | null; memoryUsage: number | null } {
+export function resourceMeterWidth(value: number | null | undefined): string {
+    return (validResourceValue(value) ? Math.min(100, value) : 0) + '%'
+}
+
+export function containerResourceValues(record: MonitorContainerRecord): { cpuPercent: number | null; cpuCores: number | null; memoryUsage: number | null; memoryLimit: number | null } {
     const data = record.data
     if ('cpuPercent' in data) {
         return {
             cpuPercent: validResourceValue(data.cpuPercent) ? data.cpuPercent : null,
+            cpuCores: validResourceValue(data.cpuCores) && Number.isInteger(data.cpuCores) && data.cpuCores > 0 ? data.cpuCores : null,
             memoryUsage: validResourceValue(data.memoryUsage) ? data.memoryUsage : null,
+            memoryLimit: validResourceValue(data.memoryLimit) && data.memoryLimit > 0 ? data.memoryLimit : null,
         }
     }
     const cpu = data.cpu_stats
@@ -18,7 +24,10 @@ export function containerResourceValues(record: MonitorContainerRecord): { cpuPe
     const previousCPU = previous?.cpu_usage?.total_usage
     const currentSystem = cpu?.system_cpu_usage
     const previousSystem = previous?.system_cpu_usage
-    const cores = cpu?.online_cpus || cpu?.cpu_usage?.percpu_usage?.length || 1
+    const onlineCores = cpu?.online_cpus
+    const cpuCores = validResourceValue(onlineCores) && Number.isInteger(onlineCores) && onlineCores > 0
+        ? onlineCores : cpu?.cpu_usage?.percpu_usage?.length || null
+    const cores = cpuCores ?? 1
     let cpuPercent: number | null = null
     if (validResourceValue(currentCPU) && validResourceValue(previousCPU)
         && validResourceValue(currentSystem) && validResourceValue(previousSystem) && previousSystem > 0
@@ -32,7 +41,9 @@ export function containerResourceValues(record: MonitorContainerRecord): { cpuPe
     const cache = memory?.stats?.total_inactive_file ?? memory?.stats?.inactive_file ?? 0
     return {
         cpuPercent,
+        cpuCores,
         memoryUsage: validResourceValue(memory?.usage) && validResourceValue(cache) ? Math.max(0, memory.usage - cache) : null,
+        memoryLimit: validResourceValue(memory?.limit) && memory.limit > 0 ? memory.limit : null,
     }
 }
 

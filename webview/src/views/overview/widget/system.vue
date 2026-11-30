@@ -10,12 +10,13 @@ import type { DockerContainerInfo, MonitorHostRecord } from '@/service/types'
 
 import Chart, { makeLineDataset, makeMonitorChartOptions, makeMonitorScale } from '@/helper/chart'
 import { POLL_INTERVAL, hexToRgba } from '@/helper/format'
-import { formatMonitorBytes, hostCpuUsage, monitorCapacity, monitorTimeLabel, usageLevel, usagePercent } from '@/helper/monitor'
+import { formatMonitorBytes, hostCpuUsage, monitorCapacity, monitorTimeLabel, resourceMeterWidth, usageLevel, usagePercent } from '@/helper/monitor'
 
 import SystemUpdater from './updater.vue'
 
 @Component({ components: { SystemUpdater } })
 class SystemOverview extends Vue {
+    resourceMeterWidth = resourceMeterWidth
     portal = usePortal()
 
     @Prop({ default: null }) readonly selfContainer!: DockerContainerInfo | null
@@ -338,7 +339,7 @@ export default toNative(SystemOverview)
               class="resource-meter mt-2.5" :class="{ 'resource-meter-split': card.receivedShare !== null }"
               :title="card.receivedShare !== null ? $t('深色为下行占比，浅色为上行占比') : undefined" aria-hidden="true"
             >
-              <span :style="{ width: Math.min(100, Math.max(0, card.receivedShare ?? card.percent ?? 0)) + '%' }"></span>
+              <span :style="{ width: resourceMeterWidth(card.receivedShare ?? card.percent) }"></span>
             </div>
           </div>
         </div>
@@ -382,11 +383,11 @@ export default toNative(SystemOverview)
             <span class="row-icon resource-section-icon"><i class="fas fa-circle-info"></i></span>
             <h2 class="resource-section-title">{{ $t('主机详情') }}</h2>
           </div>
-          <router-link to="/local/monitor" class="btn btn-secondary resource-detail-link">
-            <i class="fas fa-chart-line"></i>{{ $t('系统监控') }}<i class="fas fa-arrow-right text-xs"></i>
-          </router-link>
         </div>
         <dl class="mt-2 divide-y divide-slate-100 text-sm">
+          <div v-if="version" class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
+            <dt class="text-slate-500">{{ $t('程序版本') }}</dt><dd class="text-right font-medium text-slate-800 break-all">{{ version }}</dd>
+          </div>
           <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
             <dt class="text-slate-500">{{ $t('主机名') }}</dt><dd class="text-right font-medium text-slate-800 break-all">{{ system?.hostName || '—' }}</dd>
           </div>
@@ -410,9 +411,6 @@ export default toNative(SystemOverview)
               <span v-if="latest?.data.timezone" class="block text-xs font-normal text-slate-500">{{ latest.data.timezone }}</span>
             </dd>
           </div>
-          <div v-if="version" class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
-            <dt class="text-slate-500">{{ $t('程序版本') }}</dt><dd class="text-right font-medium text-slate-800 break-all">{{ version }}</dd>
-          </div>
           <div v-if="latest?.data.gpu?.length" class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
             <dt class="text-slate-500">GPU</dt><dd class="text-right font-medium text-slate-800">{{ latest.data.gpu.length }}</dd>
           </div>
@@ -421,3 +419,33 @@ export default toNative(SystemOverview)
     </div>
   </section>
 </template>
+
+<style scoped>
+@reference "../../../assets/style.css";
+
+@layer theme, base, components, utilities;
+
+@layer components {
+    .resource-host-muted {
+        @apply text-slate-500;
+    }
+
+    .resource-host-status {
+        @apply flex w-fit items-center gap-2 rounded-lg border border-slate-200/70 bg-slate-50 px-2.5 py-1.5 text-slate-600;
+    }
+
+    .resource-live-dot {
+        @apply bg-emerald-600;
+    }
+
+    .resource-metric-icon {
+        @apply text-sm;
+        color: var(--metric-color, var(--color-primary-600));
+        background: color-mix(in srgb, var(--metric-color, var(--color-primary-600)) 10%, transparent);
+    }
+
+    .resource-metric-unit {
+        @apply ml-1 text-xs font-medium tracking-normal text-slate-500;
+    }
+}
+</style>

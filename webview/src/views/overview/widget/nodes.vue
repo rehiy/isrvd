@@ -7,7 +7,7 @@ import api from '@/service/api'
 import type { MonitorHostRecord, NodeInfo } from '@/service/types'
 
 import { POLL_INTERVAL } from '@/helper/format'
-import { hostCpuUsage, monitorCapacity, usageLevel } from '@/helper/monitor'
+import { hostCpuUsage, monitorCapacity, resourceMeterWidth, usageLevel } from '@/helper/monitor'
 import { nodePath, nodeStatus } from '@/helper/node'
 
 interface NodeMetric {
@@ -21,6 +21,7 @@ interface NodeMetric {
 
 @Component
 class NodeResources extends Vue {
+    resourceMeterWidth = resourceMeterWidth
     portal = usePortal()
     @Prop({ default: undefined }) readonly currentReading?: MonitorHostRecord | null
     @Prop({ default: null }) readonly network!: { received: string; sent: string; receivedShare: number | null } | null
@@ -207,7 +208,7 @@ export default toNative(NodeResources)
               :class="['resource-meter mt-1.5', 'resource-metric-' + metric.level, { 'resource-meter-split': metric.receivedShare != null }]"
               :title="metric.receivedShare != null ? $t('深色为下行占比，浅色为上行占比') : undefined" aria-hidden="true"
             >
-              <span :style="{ width: Math.min(100, Math.max(0, metric.receivedShare ?? metric.percent ?? 0)) + '%' }"></span>
+              <span :style="{ width: resourceMeterWidth(metric.receivedShare ?? metric.percent) }"></span>
             </div>
           </div>
         </dl>
@@ -216,3 +217,31 @@ export default toNative(NodeResources)
     </div>
   </section>
 </template>
+
+<style scoped>
+@reference "../../../assets/style.css";
+
+@layer theme, base, components, utilities;
+
+@layer components {
+    .resource-node {
+        @apply relative min-w-0 rounded-lg border border-slate-200/70 bg-slate-50/60 p-3.5;
+    }
+
+    .resource-node[aria-current="true"] {
+        @apply border-primary-200 bg-primary-50/40 sm:col-span-2;
+    }
+
+    .resource-node:only-child {
+        @apply col-span-full;
+    }
+
+    .resource-node-metrics {
+        @apply mt-3 grid grid-cols-2 gap-3 border-t border-slate-200/70 pt-3;
+    }
+
+    .resource-node[aria-current="true"] .resource-node-metrics {
+        @apply sm:grid-cols-4;
+    }
+}
+</style>
