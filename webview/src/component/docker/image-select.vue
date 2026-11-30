@@ -102,7 +102,7 @@ class ImageSelect extends Vue {
         const list = query
             ? this.images.filter(img => img.repoTags?.some(t => t.toLowerCase().includes(query)))
             : this.images
-        const groups: Record<string, ImageGroup> = {}
+        const groups: Record<string, ImageGroup> = Object.create(null)
         for (const img of list) {
             const domain = this.domainOf(img.repoTags?.[0] || '')
             ;(groups[domain] ||= { domain, images: [] }).images.push(img)
@@ -124,6 +124,10 @@ class ImageSelect extends Vue {
         })
     }
 
+    imageSelectable(image: DockerImageInfo) {
+        return !!image.repoTags?.[0] && image.repoTags[0] !== '<none>:<none>'
+    }
+
     matchCount(query: string) {
         if (!query) {
             return this.images.length
@@ -141,7 +145,7 @@ export default toNative(ImageSelect)
       <span class="text-xs text-slate-400">{{ matchCount(query.toLowerCase()) }} {{ $t('个匹配') }}</span>
     </template>
 
-    <template #default="{ query, select }">
+    <template #default="{ query, select, isSelected }">
       <div v-for="group in groupedBy(query)" :key="group.domain" class="border-b border-slate-100 last:border-0">
         <div class="select-search-header">
           <i :class="['text-xs', domainIcon(group.domain)]" :style="{ color: domainColor(group.domain) }"></i>
@@ -150,23 +154,19 @@ export default toNative(ImageSelect)
         </div>
         <div class="select-list">
           <button
-            v-for="img in group.images"
-            :key="img.id + '-' + img.repoTags[0]"
-            type="button"
-            :class="[
-              'w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-all duration-150',
-              modelValue === img.repoTags[0] ? 'bg-primary-50 border border-primary-200' : 'hover:bg-slate-50 border border-transparent'
-            ]"
-            @click="select(img.repoTags[0])"
+            v-for="img in group.images" :key="img.id + '-' + (img.repoTags?.[0] ?? '')" type="button"
+            :class="['w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed', isSelected(img.repoTags?.[0]) ? 'bg-primary-50 border border-primary-200' : 'hover:bg-slate-50 border border-transparent']"
+            :disabled="disabled || !imageSelectable(img)" :aria-pressed="isSelected(img.repoTags?.[0])"
+            @click="imageSelectable(img) && select(img.repoTags[0])"
           >
             <div class="row-icon" :style="{ background: domainColor(group.domain) + '15' }">
               <i :class="['text-xs', domainIcon(group.domain)]" :style="{ color: domainColor(group.domain) }"></i>
             </div>
             <div class="flex-1 min-w-0">
-              <div class="text-sm font-medium text-slate-700 truncate">{{ img.repoTags[0] }}</div>
+              <div class="text-sm font-medium text-slate-700 truncate">{{ img.repoTags?.[0] || img.shortId }}</div>
               <div class="text-xs text-slate-400">{{ img.shortId }} · {{ formatSize(img.size) }}</div>
             </div>
-            <i v-if="modelValue === img.repoTags[0]" class="fas fa-check text-primary-500 text-xs"></i>
+            <i v-if="isSelected(img.repoTags?.[0])" class="fas fa-check text-primary-500 text-xs"></i>
           </button>
         </div>
       </div>
