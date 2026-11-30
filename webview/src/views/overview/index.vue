@@ -136,6 +136,15 @@ export default toNative(Overview)
         </div>
       </section>
 
+      <!-- Swarm 概览区块 -->
+      <section v-if="portal.hasPerm('GET /api/swarm/info')" class="card resource-panel resource-service-swarm">
+        <div class="resource-section-heading mb-4">
+          <span class="row-icon resource-service-icon"><i class="fas fa-circle-nodes"></i></span>
+          <h2 class="resource-section-title">{{ $t('Swarm 集群') }}</h2>
+        </div>
+        <SwarmOverview ref="swarmRef" />
+      </section>
+
       <!-- APISIX 概览区块 -->
       <section v-if="canViewApisix" class="card resource-panel resource-service-apisix">
         <div class="resource-section-heading mb-4">
@@ -152,15 +161,6 @@ export default toNative(Overview)
           <h2 class="resource-section-title">{{ $t('Caddy 网关') }}</h2>
         </div>
         <CaddyOverview ref="caddyRef" />
-      </section>
-
-      <!-- Swarm 概览区块 -->
-      <section v-if="portal.hasPerm('GET /api/swarm/info')" class="card resource-panel resource-service-swarm">
-        <div class="resource-section-heading mb-4">
-          <span class="row-icon resource-service-icon"><i class="fas fa-circle-nodes"></i></span>
-          <h2 class="resource-section-title">{{ $t('Swarm 集群') }}</h2>
-        </div>
-        <SwarmOverview ref="swarmRef" />
       </section>
     </div>
 

@@ -22,7 +22,6 @@ class WorkloadsOverview extends Vue {
     readings = new Map<string, ContainerReading>()
     unhealthyIDs: Set<string> | null = null
     ranking: 'cpu' | 'memory' = 'cpu'
-    showMetricHelp = false
     loading = false
     sampling = false
     healthLoading = false
@@ -250,22 +249,9 @@ export default toNative(WorkloadsOverview)
         <span v-if="pausedCount" class="badge-sm badge-muted tabular-nums">{{ $t('暂停 {0}', pausedCount) }}</span>
         <span v-if="loading" class="spinner-sm" aria-hidden="true"></span>
       </div>
-      <div class="flex items-center gap-2">
-        <button
-          type="button" class="btn btn-ghost btn-square" :title="$t('指标说明')" :aria-label="$t('指标说明')"
-          :aria-expanded="showMetricHelp" aria-controls="container-metric-help" @click="showMetricHelp = !showMetricHelp"
-        >
-          <i class="fas fa-circle-info" aria-hidden="true"></i>
-        </button>
-        <router-link to="/docker/containers" class="btn btn-secondary">
-          {{ $t('容器管理') }}<i class="fas fa-arrow-right text-xs"></i>
-        </router-link>
-      </div>
-    </div>
-    <div v-if="showMetricHelp" id="container-metric-help" class="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-500 space-y-2">
-      <p>{{ $t('仅统计重启中、已终止和健康检查不通过的容器；正常停止不算异常') }}</p>
-      <p>{{ $t('CPU 100% 表示占用 1 个逻辑核；内存按占用字节排序') }}</p>
-      <p>{{ $t('运行中容器内存') }} · {{ $t(memoryHint) }}</p>
+      <router-link to="/docker/containers" class="btn btn-secondary">
+        {{ $t('容器管理') }}<i class="fas fa-arrow-right text-xs"></i>
+      </router-link>
     </div>
     <p v-if="failed" class="mt-3 text-sm text-amber-700">{{ $t('获取容器列表失败') }}</p>
     <div v-if="!containers && !failed" class="overview-loading">
