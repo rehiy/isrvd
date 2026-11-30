@@ -321,7 +321,7 @@ export default toNative(SystemOverview)
           <div class="min-w-0 flex-1">
             <p class="text-xs font-medium resource-host-muted">{{ $t(card.label) }}</p>
             <p
-              class="resource-metric-value leading-tight font-semibold tracking-tight tabular-nums mt-1"
+              class="resource-metric-value mt-1"
               :class="{ 'resource-rate': card.hasRates }"
             >
               <span v-if="card.hasRates" class="resource-rate-arrow">↓</span>
