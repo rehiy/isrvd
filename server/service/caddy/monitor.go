@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"isrvd/pkgs/monitoring"
 	"isrvd/pkgs/prometheus"
-	"isrvd/server/internal/monitoring"
 )
 
 const monitorPrefix = "caddy"

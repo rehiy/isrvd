@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"isrvd/pkgs/docker"
-	"isrvd/server/internal/monitoring"
+	"isrvd/pkgs/monitoring"
 )
 
 func TestDisabledCollectorPrunesLocalHistory(t *testing.T) {

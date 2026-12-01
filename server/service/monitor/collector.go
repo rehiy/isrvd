@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"isrvd/pkgs/docker"
+	"isrvd/pkgs/monitoring"
 	"isrvd/server/config"
-	"isrvd/server/internal/monitoring"
 )
 
 // Collector 管理主机和容器采集任务及历史存储的生命周期。

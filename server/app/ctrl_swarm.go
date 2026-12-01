@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/rehiy/libgo/httpd"
 
-	"isrvd/server/internal/monitoring"
+	"isrvd/pkgs/monitoring"
 	"isrvd/server/service/swarm"
 )
 

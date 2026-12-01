@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"isrvd/server/internal/monitoring"
+	"isrvd/pkgs/monitoring"
 	"isrvd/server/service/apisix"
 	"isrvd/server/service/caddy"
 )

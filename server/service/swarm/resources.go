@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"isrvd/pkgs/docker"
-	"isrvd/server/internal/monitoring"
+	"isrvd/pkgs/monitoring"
 )
 
 // SwarmResourcePoint 是同一引擎上同服务副本的用量合计。计数区分缺样与零用量。

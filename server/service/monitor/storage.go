@@ -12,7 +12,7 @@ import (
 	"github.com/tidwall/gjson"
 
 	"isrvd/pkgs/docker"
-	"isrvd/server/internal/monitoring"
+	"isrvd/pkgs/monitoring"
 )
 
 const (
