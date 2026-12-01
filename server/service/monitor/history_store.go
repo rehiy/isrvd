@@ -35,7 +35,7 @@ func (s *historyStore) open() error {
 		return ErrMonitorUnavailable
 	}
 	if s.store == nil {
-		store, err := jsonl.New(s.dir, jsonl.Naming{Prefix: s.prefix, Sep: "_", Suffix: ".jsonl"},
+		store, err := jsonl.New(s.dir, historyNaming(s.prefix),
 			jsonl.WithBufferSize(0), jsonl.WithFlushInterval(0))
 		if err != nil {
 			return err
@@ -55,6 +55,9 @@ func (s *historyStore) append(ctx context.Context, record any) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if s.closed {
+		return ErrMonitorUnavailable
+	}
 	if time.Now().Before(s.nextWrite) {
 		return s.writeErr
 	}
@@ -68,35 +71,51 @@ func (s *historyStore) append(ctx context.Context, record any) error {
 	if err != nil {
 		s.nextWrite = time.Now().Add(historyRetryInterval)
 		logman.Warn("monitor: history write failed", "prefix", s.prefix, "error", err)
-		closeStore(s.store)
-		s.store = nil
+		s.closeStore()
 	} else {
 		s.nextWrite = time.Time{}
 	}
 	return err
 }
 
-func (s *historyStore) scan(ctx context.Context, cutoff int64, handle jsonl.LineHandler) error {
-	select {
-	case s.gate <- struct{}{}:
-		defer func() { <-s.gate }()
-	case <-ctx.Done():
-		return ctx.Err()
+// read only holds the gate while obtaining the store. JSONL readers open their
+// own file descriptors and only consume complete lines from a file snapshot.
+func (s *historyStore) read(ctx context.Context, read func(*jsonl.Store) error) error {
+	if s == nil {
+		return ErrMonitorUnavailable
 	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	err := s.open()
+	store, err := s.reader(ctx)
 	if err == nil {
-		var cursor jsonl.Cursor
-		err = cursor.ScanSince(ctx, s.store, cutoff, "ts", nil, handle)
+		err = read(store)
 	}
-	if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+	if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, ErrMonitorUnavailable) {
 		s.healthMu.Lock()
 		s.initialized, s.readFailed = true, err != nil
 		s.healthMu.Unlock()
 	}
 	return err
+}
+
+func (s *historyStore) reader(ctx context.Context) (*jsonl.Store, error) {
+	select {
+	case s.gate <- struct{}{}:
+		defer func() { <-s.gate }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := s.open(); err != nil {
+		return nil, err
+	}
+	return s.store, nil
+}
+
+func (s *historyStore) scan(ctx context.Context, cursor *jsonl.Cursor, cutoff int64, filter jsonl.Filter, handle jsonl.LineHandler) error {
+	return s.read(ctx, func(store *jsonl.Store) error {
+		return cursor.ScanSince(ctx, store, cutoff, "ts", filter, handle)
+	})
 }
 
 func (s *historyStore) state() string {
@@ -115,11 +134,27 @@ func (s *historyStore) state() string {
 }
 
 func (s *historyStore) close() {
+	if s == nil {
+		return
+	}
 	s.gate <- struct{}{}
 	defer func() { <-s.gate }()
 	if !s.closed {
 		s.closed = true
-		closeStore(s.store)
-		s.store = nil
+		s.closeStore()
 	}
+}
+
+func (s *historyStore) closeStore() {
+	if s.store == nil {
+		return
+	}
+	if err := s.store.Close(); err != nil {
+		logman.Warn("monitor: close history store failed", "prefix", s.prefix, "error", err)
+	}
+	s.store = nil
+}
+
+func historyNaming(prefix string) jsonl.Naming {
+	return jsonl.Naming{Prefix: prefix, Sep: "_", Suffix: ".jsonl"}
 }

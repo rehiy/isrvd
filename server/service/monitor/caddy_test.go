@@ -42,7 +42,7 @@ caddy_http_request_duration_seconds_count{handler="reverse_proxy",server="srv0",
 }
 
 func TestCaddyStatistics(t *testing.T) {
-	m := &caddyMonitor{interval: 15}
+	m := newCaddyMonitor("", "", 15)
 	now := time.Unix(1000, 0)
 	first, state, err := m.sample(caddyFixture(0), now)
 	if err != nil || state != "warming" || first.Data.RequestsPerSecond != nil {
@@ -81,7 +81,7 @@ func TestCaddyStatistics(t *testing.T) {
 }
 
 func TestCaddyMissingTypesAndScope(t *testing.T) {
-	m := &caddyMonitor{interval: 15}
+	m := newCaddyMonitor("", "", 15)
 	for i := range 2 {
 		record, _, err := m.sample(withoutMetricTypes(caddyFixture(i)), time.Unix(1000+int64(i)*10, 0))
 		if err != nil || record == nil {
@@ -103,7 +103,7 @@ func TestCaddyMissingTypesAndScope(t *testing.T) {
 }
 
 func TestCaddyStatusUsesResponseHistograms(t *testing.T) {
-	m := &caddyMonitor{interval: 15}
+	m := newCaddyMonitor("", "", 15)
 	for i := range 2 {
 		text := strings.ReplaceAll(string(caddyFixture(i)), "caddy_http_requests_total{handler=\"reverse_proxy\",", "caddy_http_requests_total{code=\"500\",handler=\"reverse_proxy\",")
 		record, _, err := m.sample([]byte(text), time.Unix(1000+int64(i)*10, 0))

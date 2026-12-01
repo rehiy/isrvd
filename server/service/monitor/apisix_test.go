@@ -34,7 +34,7 @@ apisix_upstream_status{name="r1",ip="192.0.2.2",port="80"} 0
 }
 
 func TestApisixStatistics(t *testing.T) {
-	m := &apisixMonitor{interval: 15}
+	m := newApisixMonitor("", "", 15)
 	now := time.Unix(1000, 0)
 	first, state, err := m.sample(apisixFixture(0), now)
 	if err != nil || state != "warming" || first.Data.RequestsPerSecond != nil {
@@ -80,7 +80,7 @@ func TestApisixStatistics(t *testing.T) {
 }
 
 func TestApisixMissingTypesAndBoundaries(t *testing.T) {
-	m := &apisixMonitor{interval: 15}
+	m := newApisixMonitor("", "", 15)
 	for i := range 2 {
 		record, _, err := m.sample(withoutMetricTypes(apisixFixture(i)), time.Unix(1000+int64(i)*10, 0))
 		if err != nil || record == nil {
@@ -110,7 +110,7 @@ func TestApisixMissingTypesAndBoundaries(t *testing.T) {
 }
 
 func TestApisixStatusUsesRequestCounters(t *testing.T) {
-	m := &apisixMonitor{interval: 15}
+	m := newApisixMonitor("", "", 15)
 	for i := range 2 {
 		text := strings.ReplaceAll(string(apisixFixture(i)), "type=\"request\"", "type=\"request\",code=\"500\"")
 		record, _, err := m.sample([]byte(text), time.Unix(1000+int64(i)*10, 0))

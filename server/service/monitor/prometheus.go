@@ -38,7 +38,7 @@ type metricSnapshot struct {
 // update returns numeric per-series differences without interpreting metric semantics.
 func (p *metricSnapshot) update(series map[string]metricSeries, process *float64, now time.Time, interval int) ([]metricSeries, float64) {
 	period := now.Sub(p.at).Seconds()
-	valid := !p.at.IsZero() && period > 0 && period <= float64(max(interval*3, 60))
+	valid := !p.at.IsZero() && period > 0 && period <= float64(max(staleAfter(interval), minStaleAfter))
 	if p.process != nil && process != nil && *p.process != *process {
 		valid = false
 	}

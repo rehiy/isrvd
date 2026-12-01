@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"isrvd/pkgs/docker"
-	"isrvd/server/config"
 )
 
 // textRow 一行样本：labels 为 名称/取值 交替的键值对
@@ -57,12 +56,8 @@ func (h *HostStat) MetricsText() []byte {
 
 	if sys := h.System; sys != nil {
 		if s := sys.SummaryStat; s != nil {
-			cpu := 0.0
-			for _, v := range s.CpuPercent {
-				cpu += v / float64(len(s.CpuPercent))
-			}
 			w.write("gauge", "isrvd_host_uptime_seconds", "Host uptime in seconds.", one(float64(s.Uptime)))
-			w.write("gauge", "isrvd_host_cpu_usage_percent", "Average CPU usage in percent (0-100).", one(cpu))
+			w.write("gauge", "isrvd_host_cpu_usage_percent", "Average CPU usage in percent (0-100).", one(max(hostCPUPercent(s.CpuPercent), 0)))
 			w.write("gauge", "isrvd_host_memory_total_bytes", "Total physical memory in bytes.", one(float64(s.MemoryTotal)))
 			w.write("gauge", "isrvd_host_memory_used_bytes", "Used physical memory in bytes.", one(float64(s.MemoryUsed)))
 		}
@@ -122,8 +117,8 @@ func (h *HostStat) MetricsText() []byte {
 }
 
 // HostMetricsText 直接将最后保存的主机记录渲染为指标文本。
-func (c *Collector) HostMetricsText() ([]byte, error) {
-	record, err := c.Latest("")
+func (c *Collector) HostMetricsText(ctx context.Context) ([]byte, error) {
+	record, err := c.latestHost(ctx)
 	if err != nil || record == nil {
 		return nil, err
 	}
@@ -138,28 +133,15 @@ func (c *Collector) HostMetricsText() ([]byte, error) {
 
 // ContainersMetricsText 从各容器最后保存的记录渲染指标，不访问 Docker。
 func (c *Collector) ContainersMetricsText(ctx context.Context) ([]byte, error) {
-	return c.containersMetricsText(ctx, staleAfter(config.Current().Monitor.Interval))
-}
-
-// containersMetricsText 渲染容器指标；stale 大于 0 时跳过超过该秒数未更新的容器。
-func (c *Collector) containersMetricsText(ctx context.Context, stale int64) ([]byte, error) {
-	if c == nil || c.index == nil {
-		return nil, ErrMonitorUnavailable
-	}
-	records, err := c.index.read(ctx, c.ctr)
+	records, err := c.latestContainerRecords(ctx, time.Now())
 	if err != nil {
 		return nil, err
 	}
 	var w textWriter
 	var info, ts, cpu, memUsed, memLimit, rx, tx, rd, wr, pids []textRow
-	now := time.Now().Unix()
 	for _, record := range records {
 		if err := ctx.Err(); err != nil {
 			return nil, err
-		}
-		// 已停止或删除的容器不再更新记录，超过期限不输出，避免旧值被当作当前值。
-		if stale > 0 && now-record.Ts > stale {
-			continue
 		}
 		v := record.Data
 		name := strings.TrimPrefix(v.Name, "/")
@@ -206,7 +188,7 @@ func (c *Collector) containersMetricsText(ctx context.Context, stale int64) ([]b
 
 // ─── 辅助函数 ───
 
-// minStaleAfter 过期判定的下限（秒）：容器逐个串行采集，一轮耗时可能超过短采集间隔。
+// minStaleAfter 过期判定的下限（秒）：容器分批采集，一轮耗时可能超过短采集间隔。
 const minStaleAfter = 60
 
 // staleAfter 返回容器记录判定为过期的秒数（3 倍采集间隔，不低于下限）；

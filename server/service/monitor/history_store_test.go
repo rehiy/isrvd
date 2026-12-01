@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/rehiy/libgo/jsonl"
 )
 
 func TestHistoryActualWriteFailureAndRecovery(t *testing.T) {
@@ -38,7 +40,7 @@ func TestHistoryActualWriteFailureAndRecovery(t *testing.T) {
 		t.Fatal("write retry was not bounded")
 	}
 	// A successful read must not erase the pending write failure.
-	if err := m.store.scan(context.Background(), now-60, func([]byte) bool { return true }); err != nil {
+	if err := m.store.scan(t.Context(), &jsonl.Cursor{}, now-60, nil, func([]byte) bool { return true }); err != nil {
 		t.Fatal(err)
 	}
 	if m.store.state() != "failed" {
@@ -63,7 +65,7 @@ func TestHistoryCancellationIsNotStorageFailure(t *testing.T) {
 	defer s.close()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := s.scan(ctx, 0, func([]byte) bool { return true }); err != context.Canceled {
+	if err := s.scan(ctx, &jsonl.Cursor{}, 0, nil, func([]byte) bool { return true }); err != context.Canceled {
 		t.Fatal(err)
 	}
 	if s.state() != "waiting" {
@@ -85,7 +87,7 @@ func TestHistoryCancellationWhileIOBusy(t *testing.T) {
 			done := make(chan error, 1)
 			go func() {
 				if operation == "scan" {
-					done <- s.scan(ctx, 0, func([]byte) bool { return true })
+					done <- s.scan(ctx, &jsonl.Cursor{}, 0, nil, func([]byte) bool { return true })
 				} else {
 					done <- s.append(ctx, struct{}{})
 				}
@@ -102,5 +104,42 @@ func TestHistoryCancellationWhileIOBusy(t *testing.T) {
 				t.Fatal("cancelled wait performed IO or changed storage health")
 			}
 		})
+	}
+}
+
+func TestHistoryScanDoesNotBlockAppend(t *testing.T) {
+	store := newHistoryStore(t.TempDir(), HostPrefix)
+	defer store.close()
+	now := time.Now().Unix()
+	record := Record{Ts: now, Data: []byte("{}")}
+	if err := store.append(t.Context(), record); err != nil {
+		t.Fatal(err)
+	}
+	started, release := make(chan struct{}), make(chan struct{})
+	done := make(chan error, 1)
+	exited := make(chan struct{})
+	go func() {
+		defer close(exited)
+		done <- store.scan(t.Context(), &jsonl.Cursor{}, now-60, nil, func([]byte) bool {
+			close(started)
+			<-release
+			return true
+		})
+	}()
+	defer func() {
+		close(release)
+		<-exited
+	}()
+	select {
+	case <-started:
+	case err := <-done:
+		t.Fatalf("scan did not reach the persisted record: %v", err)
+	case <-time.After(3 * time.Second):
+		t.Fatal("scan did not start")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	if err := store.append(ctx, record); err != nil {
+		t.Fatalf("scan blocked append: %v", err)
 	}
 }

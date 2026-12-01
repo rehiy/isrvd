@@ -3,7 +3,7 @@
 模块名：`metrics`。始终可用；未配置 Caddy / APISIX Admin 地址时，对应出口返回 404。所有路由需在成员 `permissions` 中逐条授予对应的 `METHOD /api/metrics...` 权限（创始人除外）。
 
 - **指标出口**：`/api/metrics/apisix`、`/api/metrics/caddy` 每次请求直接抓取并原样返回网关指标，不解析、差分、聚合或保存历史；`/api/metrics/host`、`/api/metrics/containers` 导出最后保存的监控记录，不重新采集。各出口独立授权。
-- **范围**：最后保存记录只用于上述两个本机/容器出口；`/api/overview/monitor`、`/api/docker/container/:id/stats` 及实时采集、历史响应不受影响。
+- **范围**：本机与容器的指标出口读取后台保存的记录，监控历史和 Swarm 资源统计也使用这些样本。`/api/overview/monitor?since=0` 和 `/api/docker/container/:id/stats` 仍提供实时采集。
 - **开关**：本机与容器出口默认启用，持久化在 `metrics` 配置分区，仅通过系统配置修改（保存后生效）；禁用只阻止对应出口读取，不影响其他监控、监控日志或告警。Caddy / APISIX 的指标开关是网关自身状态，经 Admin API 由 `PUT /api/caddy/metrics`、`PUT /api/apisix/metrics` 修改（立即生效）。
 - **页面**：系统配置 → 监控指标（`/system/config/metrics`）统一管理监控采集间隔与指标出口，两者互不联动；告警规则与 Webhook 通道位于「告警通知」。内置概览通过独立 `/api/monitor/apisix`、`/api/monitor/caddy` 查询结构化采样与短期历史（见 [overview.md](overview.md#网关监控monitor-模块)），不请求指标原文出口；长周期分析由外部监控系统处理。
 
@@ -64,7 +64,7 @@ scrape_configs:
 
 本机和容器出口未配置开关时默认启用。禁用时在读取记录前返回 503 和统一 JSON 错误 `指标出口已禁用`，不输出指标文本；开关只控制出口读取，不影响后台采集、历史保存或告警。开关与成员抓取权限相互独立。
 
-`/api/metrics/host` 每次请求直接读取最后保存的主机记录，不重新采集。记录的新鲜度由 `monitor.interval` 和存储刷盘决定；后台采集关闭时仅能读取既有记录。尚无保存记录时返回 200 和空文本，存储未就绪返回 503，读取或解析失败返回 502。其余指标均为该记录中的采样值，`isrvd_host_cpu_usage_percent` 为各逻辑核使用率的算术平均，反映采集时刻而非区间平均。出口不输出逐样本时间戳，抓取端可用 `time() - isrvd_host_last_collect_timestamp_seconds` 判断数据是否过期。输出指标（`_total` 为 counter，其余为 gauge）：
+`/api/metrics/host` 每次请求直接读取最后保存的主机记录，不重新采集。记录的新鲜度由 `monitor.interval` 和最近一次成功写入决定；后台采集关闭时仅能读取既有记录。尚无保存记录时返回 200 和空文本，存储未就绪返回 503，读取或解析失败返回 502。其余指标均为该记录中的采样值，`isrvd_host_cpu_usage_percent` 为各逻辑核使用率的算术平均，反映采集时刻而非区间平均。出口不输出逐样本时间戳，抓取端可用 `time() - isrvd_host_last_collect_timestamp_seconds` 判断数据是否过期。输出指标（`_total` 为 counter，其余为 gauge）：
 
 | 指标 | 标签 |
 |------|------|
@@ -78,7 +78,7 @@ scrape_configs:
 | `isrvd_host_gpu_utilization_percent`、`_memory_used_bytes`、`_memory_total_bytes`、`_temperature_celsius` | `gpu` `name`（无 GPU 时不输出） |
 | `isrvd_go_goroutines`、`isrvd_go_memory_alloc_bytes`（堆已分配字节） | isrvd 进程自身，不属于主机 |
 
-`/api/metrics/containers` 从保留文件读取各容器最后一条记录，不请求 Docker Stats / Top；首次抓取恢复保留期内的记录，之后只读取新增行。无记录返回 200 和空文本，存储未就绪返回 503，读取失败返回 502。超过 `max(3 × monitor.interval, 60)` 秒未更新的记录不输出；样本以 `name` 和完整 `id` 标识，不含 `image` 标签：
+`/api/metrics/containers` 从保留文件读取各容器最后一条记录，不请求 Docker Stats / Top；首次抓取从有效窗口所在的日期文件恢复记录，之后只读取新增行；禁用采集时有效窗口为保留期。无记录返回 200 和空文本，存储未就绪返回 503，读取失败返回 502。超过 `max(3 × monitor.interval, 60)` 秒未更新的记录不输出；样本以 `name` 和完整 `id` 标识，不含 `image` 标签：
 
 | 指标 | 标签 | 说明 |
 |------|------|------|

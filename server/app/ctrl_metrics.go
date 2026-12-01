@@ -50,7 +50,7 @@ func (app *App) metricsLocalExport(source string) gin.HandlerFunc {
 			return
 		}
 		if source == metrics.SourceHost {
-			data, err := app.monitorCollector.HostMetricsText()
+			data, err := app.monitorCollector.HostMetricsText(c.Request.Context())
 			respondLocalMetrics(c, data, err)
 			return
 		}

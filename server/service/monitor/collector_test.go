@@ -6,9 +6,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"isrvd/pkgs/docker"
 )
 
 func TestDisabledCollectorRestoresAndRetainsHistory(t *testing.T) {
@@ -100,5 +103,59 @@ func TestIndependentMonitoringAndCancellation(t *testing.T) {
 	}
 	if c.apisix.store == c.caddy.store {
 		t.Fatal("services share a store")
+	}
+}
+
+func TestHostSamplingContinuesWhileDockerIsBlocked(t *testing.T) {
+	listStarted, listFinished := make(chan struct{}), make(chan struct{})
+	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/_ping"):
+			w.Header().Set("Api-Version", "1.51")
+		case strings.HasSuffix(r.URL.Path, "/containers/json"):
+			close(listStarted)
+			<-r.Context().Done()
+			close(listFinished)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer engine.Close()
+	client, err := docker.NewDockerService(&docker.DockerConfig{Host: "tcp://" + strings.TrimPrefix(engine.URL, "http://")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	dir := t.TempDir()
+	collector := &Collector{
+		dataDir: dir, docker: client, host: newHistoryStore(dir, HostPrefix),
+		ctr: newHistoryStore(dir, ContainerPrefix), interval: 15 * time.Second,
+	}
+	defer collector.Stop()
+	collector.Start(t.Context())
+	select {
+	case <-listStarted:
+	case <-time.After(containerSampleTimeout):
+		t.Fatal("Docker list request did not start")
+	}
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.NewTimer(containerSampleTimeout)
+	defer deadline.Stop()
+	for {
+		select {
+		case <-listFinished:
+			t.Fatal("host sample was not available while Docker was blocked")
+		case <-ticker.C:
+			record, err := collector.latestHost(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if record != nil {
+				return
+			}
+		case <-deadline.C:
+			t.Fatal("host sample was not saved before the Docker timeout")
+		}
 	}
 }

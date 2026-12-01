@@ -86,16 +86,15 @@ func (c *Collector) SwarmResources(ctx context.Context, since int64) (*SwarmReso
 	}
 
 	services := make(map[string]*SwarmServiceResources)
-	now := time.Now().Unix()
+	now := time.Now()
 	if c.interval > 0 && len(running) > 0 {
-		latest, err := c.index.read(ctx, c.ctr)
+		latest, err := c.latestContainerRecords(ctx, now)
 		if err != nil {
 			return nil, err
 		}
-		cutoff := now - max(int64(3*c.interval/time.Second), 60)
 		samples := make(map[string]swarmTaskSample)
 		for _, record := range latest {
-			if replica := running[record.ContainerID]; replica != nil && record.Ts >= cutoff && record.Ts <= now {
+			if replica := running[record.ContainerID]; replica != nil {
 				if record.Swarm == nil || *record.Swarm == *replica {
 					keepSwarmSample(samples, replica, record)
 				}
@@ -106,7 +105,7 @@ func (c *Collector) SwarmResources(ctx context.Context, since int64) (*SwarmReso
 		}
 	}
 	if since > 0 {
-		if err := readSwarmResourceHistory(ctx, c.ctr, owners, services, result.NodeID, now, since); err != nil {
+		if err := readSwarmResourceHistory(ctx, c.ctr, owners, services, result.NodeID, now.Unix(), since); err != nil {
 			return nil, err
 		}
 	}
@@ -163,13 +162,13 @@ func sumSwarmSamples(samples map[string]swarmTaskSample) map[string]SwarmResourc
 	return totals
 }
 
-func readSwarmResourceHistory(ctx context.Context, store *jsonl.Store, owners map[string]*SwarmReplica, services map[string]*SwarmServiceResources, nodeID string, now, since int64) error {
+func readSwarmResourceHistory(ctx context.Context, store *historyStore, owners map[string]*SwarmReplica, services map[string]*SwarmServiceResources, nodeID string, now, since int64) error {
 	// 每个任务每个 Unix 时间桶只保留最新的样本。旧记录按仍可查到的容器标签归档。
 	width := max(60, (since+119)/120)
 	cutoff := now - since
 	buckets := make(map[int64]map[string]swarmTaskSample)
 	var cursor jsonl.Cursor
-	if err := cursor.ScanSince(ctx, store, cutoff, "ts", nil, func(line []byte) bool {
+	if err := store.scan(ctx, &cursor, cutoff, nil, func(line []byte) bool {
 		var record Record
 		if json.Unmarshal(line, &record) != nil || record.Ts < cutoff || record.Ts > now {
 			return true

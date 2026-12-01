@@ -2,18 +2,9 @@ package monitor
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
-	"errors"
 	"slices"
 	"strings"
-	"sync"
 	"time"
-
-	"github.com/rehiy/libgo/logman"
-
-	"isrvd/pkgs/prometheus"
 )
 
 const ApisixPrefix = "apisix"
@@ -57,79 +48,21 @@ type storedApisixRecord struct {
 }
 
 type apisixMonitor struct {
-	url      string
-	target   string
-	interval int
-	store    *historyStore
-	baseline metricSnapshot
-	mu       sync.RWMutex
-	latest   *ApisixRecord
-	state    string
-	attempt  int64
+	*gatewayMonitor[ApisixRecord]
 }
 
 func newApisixMonitor(dir, url string, interval int) *apisixMonitor {
-	key := sha256.Sum256([]byte(ApisixPrefix + "\x00" + url))
-	m := &apisixMonitor{url: url, target: hex.EncodeToString(key[:]), interval: interval, state: "waiting"}
-	if url == "" {
-		m.state = "unconfigured"
-		return m
-	}
-	m.store = newHistoryStore(dir, ApisixPrefix)
-	return m
+	return &apisixMonitor{newGatewayMonitor[ApisixRecord](dir, ApisixPrefix, url, interval)}
 }
 
-func (m *apisixMonitor) restore(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	var latest *ApisixRecord
-	now := time.Now()
-	err := m.store.scan(ctx, historyCutoff(now), func(line []byte) bool {
-		var record storedApisixRecord
-		if json.Unmarshal(line, &record) == nil && record.Target == m.target && record.Epoch != "" && record.Ts > 0 && record.Ts <= now.Unix() && (latest == nil || record.Ts >= latest.Ts) {
-			latest = &record.ApisixRecord
-		}
-		return true
-	})
-	if err != nil {
-		if !errors.Is(err, context.Canceled) {
-			logman.Warn("monitor: APISIX history restore failed", "error", err)
-		}
-		return
-	}
-	m.mu.Lock()
-	if latest != nil && (m.latest == nil || latest.Ts > m.latest.Ts) {
-		m.latest = latest
-	}
-	m.mu.Unlock()
+func (r ApisixRecord) sampleIdentity() (int64, string) {
+	return r.Ts, r.Epoch
 }
 
 func (m *apisixMonitor) collect(ctx context.Context) {
-	if ctx.Err() != nil {
-		return
-	}
-	text, err := prometheus.Fetch(ctx, m.url)
-	now := time.Now()
-	var record *ApisixRecord
-	state := "fetch_failed"
-	if err == nil {
-		record, state, err = m.sample(text, now)
-	}
-	if ctx.Err() != nil {
-		return
-	}
-	if err != nil || record == nil {
-		m.baseline.previous, m.baseline.at = nil, time.Time{}
-	}
-	m.mu.Lock()
-	m.attempt, m.state = now.Unix(), state
-	if record != nil && err == nil {
-		m.latest = record
-	}
-	m.mu.Unlock()
-	if record != nil && err == nil && m.store != nil {
-		_ = m.store.append(ctx, &storedApisixRecord{Target: m.target, ApisixRecord: *record})
-	}
+	m.gatewayMonitor.collect(ctx, m.sample, func(record ApisixRecord) any {
+		return storedApisixRecord{Target: m.target, ApisixRecord: record}
+	})
 }
 
 // sample owns APISIX metric names, labels and health semantics.
@@ -265,52 +198,6 @@ func (c *Collector) ApisixMonitor(ctx context.Context, since int64) (*ApisixMoni
 	if c == nil || c.apisix == nil {
 		return nil, ErrMonitorUnavailable
 	}
-	if since < 0 {
-		return nil, errors.New("监控时间窗口无效")
-	}
-	m, now := c.apisix, time.Now()
-	resp := &ApisixMonitorResult{Configured: m.url != "", Interval: m.interval, State: "unconfigured", StorageState: m.store.state(), Stale: true, Records: []ApisixRecord{}, To: now.Unix()}
-	if !resp.Configured {
-		return resp, ctx.Err()
-	}
-	m.mu.RLock()
-	resp.Latest, resp.LastAttemptAt, resp.State = m.latest, m.attempt, m.state
-	m.mu.RUnlock()
-	if resp.Latest != nil {
-		resp.Stale = now.Unix()-resp.Latest.Ts > int64(max(m.interval*3, 60))
-	}
-	if m.interval <= 0 {
-		resp.State, resp.Stale = "disabled", true
-	}
-	if since == 0 {
-		return resp, ctx.Err()
-	}
-	if m.store == nil {
-		return nil, ErrMonitorUnavailable
-	}
-	resp.From = max(now.Unix()-min(since, int64(retainDays*86400)), historyCutoff(now))
-	resp.BucketSeconds = max((resp.To-resp.From+samplePoints-1)/samplePoints, 1)
-	firstBucket := resp.From / resp.BucketSeconds
-	buckets := make([]ApisixRecord, resp.To/resp.BucketSeconds-firstBucket+1)
-	if err := m.store.scan(ctx, resp.From, func(line []byte) bool {
-		var record storedApisixRecord
-		if json.Unmarshal(line, &record) == nil && record.Target == m.target && record.Epoch != "" && record.Ts >= resp.From && record.Ts <= resp.To {
-			i := record.Ts/resp.BucketSeconds - firstBucket
-			if record.Ts >= buckets[i].Ts {
-				buckets[i] = record.ApisixRecord
-			}
-		}
-		return true
-	}); err != nil {
-		return nil, err
-	}
-	if record := resp.Latest; record != nil && record.Ts >= resp.From && record.Ts <= resp.To {
-		i := record.Ts/resp.BucketSeconds - firstBucket
-		if record.Ts >= buckets[i].Ts {
-			buckets[i] = *record
-		}
-	}
-	resp.StorageState = m.store.state()
-	resp.Records = slices.DeleteFunc(buckets, func(record ApisixRecord) bool { return record.Ts == 0 })
-	return resp, ctx.Err()
+	result, err := c.apisix.result(ctx, since)
+	return (*ApisixMonitorResult)(result), err
 }
