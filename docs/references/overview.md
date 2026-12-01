@@ -136,6 +136,8 @@ isrvd_get "/monitor/caddy?since=3600"
 
 分别需要 `GET /api/monitor/apisix`、`GET /api/monitor/caddy` 权限，与网关管理、`overview` 和原始 `metrics` 出口权限互不替代。管理 API 不可用时仍可查询已保存历史；中控节点视角由原有 `/n/<节点ID>/api/...` 转发规则处理。
 
+Swarm 服务的本地采样和历史同样通过监控路由 `/monitor/swarm` 查询，支持 Manager 和 Worker。详见 [Swarm 服务资源](swarm/services.md#查询服务资源)。
+
 `since` 为非负整数秒数，默认 `0`；非法、负数、溢出返回 `400`。`0` 返回最新缓存且 `records=[]`；正数返回历史和最新缓存，最多约 300 点、裁剪到最近 3 个自然日。历史按 Unix 时间对齐分桶，每桶保留最后一个样本（包含边界部分桶时最多 301 点），不代表桶平均、窗口总量或整个窗口的 P95。请求取消会中止扫描。
 
 标准 JSON 响应的 `payload`：

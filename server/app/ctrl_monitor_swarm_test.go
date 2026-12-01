@@ -21,7 +21,7 @@ import (
 	"isrvd/server/service/swarm"
 )
 
-func TestSwarmResourcesRouteOnWorker(t *testing.T) {
+func TestMonitorSwarmRouteOnWorker(t *testing.T) {
 	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
@@ -52,7 +52,7 @@ func TestSwarmResourcesRouteOnWorker(t *testing.T) {
 	cfg.Monitor = &config.MonitorConfig{Interval: 0}
 	cfg.THA = &config.THAConfig{Enabled: true, HeaderName: "X-Test-User", TrustedCIDRs: []string{"127.0.0.1/32"}}
 	cfg.Members = map[string]*config.MemberConfig{
-		"resource-reader": {Username: "resource-reader", Permissions: []string{"GET /api/swarm/resources"}},
+		"resource-reader": {Username: "resource-reader", Permissions: []string{"GET /api/monitor/swarm"}},
 		"task-reader":     {Username: "task-reader", Permissions: []string{"GET /api/swarm/tasks"}},
 	}
 	config.Publish(&cfg)
@@ -77,17 +77,20 @@ func TestSwarmResourcesRouteOnWorker(t *testing.T) {
 	for _, route := range app.collectRoutes() {
 		app.registerRoute(group, route)
 	}
+	if route := app.routeIndex["GET /api/monitor/swarm"]; route.Module != "monitor" {
+		t.Fatalf("unexpected Swarm resource permission module: %q", route.Module)
+	}
 	for _, check := range []struct {
 		user, path string
 		docker     bool
 		status     int
 	}{
-		{"resource-reader", "/api/swarm/resources", false, http.StatusServiceUnavailable},
-		{"resource-reader", "/api/swarm/resources?since=300", true, http.StatusOK},
-		{"resource-reader", "/api/swarm/resources?since=1", true, http.StatusBadRequest},
-		{"task-reader", "/api/swarm/resources", true, http.StatusForbidden},
+		{"resource-reader", "/api/monitor/swarm", false, http.StatusServiceUnavailable},
+		{"resource-reader", "/api/monitor/swarm?since=300", true, http.StatusOK},
+		{"resource-reader", "/api/monitor/swarm?since=1", true, http.StatusBadRequest},
+		{"task-reader", "/api/monitor/swarm", true, http.StatusForbidden},
 		{"task-reader", "/api/swarm/tasks", true, http.StatusServiceUnavailable},
-		{"resource-reader", "/api/monitor/swarm", true, http.StatusNotFound},
+		{"resource-reader", "/api/swarm/resources", true, http.StatusNotFound},
 	} {
 		available := &availableServices{probes: map[string]func(context.Context) bool{}}
 		if check.docker {

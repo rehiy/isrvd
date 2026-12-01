@@ -7,11 +7,11 @@
 ## 查询服务资源
 
 ```bash
-isrvd_get "/swarm/resources?since=0"
-isrvd_get "/swarm/resources?since=300"
+isrvd_get "/monitor/swarm?since=0"
+isrvd_get "/monitor/swarm?since=300"
 ```
 
-需要 `GET /api/swarm/resources` 权限。接口查询当前 Docker 引擎，可用于 Manager 或 Worker。`since` 可取 `0`（默认，仅最新值）、`300`、`3600`、`21600`。监控复用已保存的容器统计。
+需要 `GET /api/monitor/swarm` 权限。接口查询当前 Docker 引擎，可用于 Manager 或 Worker。`since` 可取 `0`（默认，仅最新值）、`300`、`3600`、`21600`。监控复用已保存的容器统计。
 
 `payload.nodeID` 是 Docker Swarm 节点 ID，未加入 Swarm 时为空。`payload.services[]` 每项含 `id`（Swarm 服务 ID）、`latest`（最新聚合）和 `history`（历史聚合，空时为 `[]`）。
 

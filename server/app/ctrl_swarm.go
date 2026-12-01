@@ -1,14 +1,12 @@
 package app
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/docker/docker/errdefs"
 	"github.com/gin-gonic/gin"
 	"github.com/rehiy/libgo/httpd"
 
-	"isrvd/pkgs/monitoring"
 	"isrvd/server/service/swarm"
 )
 
@@ -17,7 +15,6 @@ func (app *App) defineSwarmRoutes() []Route {
 	return []Route{
 		// Swarm 信息
 		{Method: "GET", Path: "/swarm/info", Handler: app.swarmInfo, Module: "swarm", Label: "获取 Swarm 集群信息"},
-		{Method: "GET", Path: "/swarm/resources", Handler: app.swarmResourcesInspect, Module: "swarm", Label: "查询 Swarm 监控", AvailabilityModule: "docker"},
 		// 节点管理
 		{Method: "GET", Path: "/swarm/nodes", Handler: app.swarmNodeList, Module: "swarm", Label: "查询 Swarm 节点列表"},
 		{Method: "GET", Path: "/swarm/node/:id", Handler: app.swarmNodeInspect, Module: "swarm", Label: "获取 Swarm 节点详情"},
@@ -40,28 +37,6 @@ func (app *App) defineSwarmRoutes() []Route {
 func (app *App) swarmInfo(c *gin.Context) {
 	result, err := app.swarmSvc.Info(c.Request.Context())
 	respondResultMsg(c, "获取 Swarm 信息成功", result, err)
-}
-
-func (app *App) swarmResourcesInspect(c *gin.Context) {
-	var query struct {
-		Since int64 `form:"since" binding:"oneof=0 300 3600 21600"` // 时间窗口（秒），0 只读最新采样
-	}
-	if err := c.ShouldBindQuery(&query); err != nil {
-		respondError(c, http.StatusBadRequest, err.Error())
-		return
-	}
-	var result *swarm.SwarmResourcesResult
-	var err error
-	result, err = app.swarmMonitor.Inspect(c.Request.Context(), query.Since)
-	if errors.Is(err, monitoring.ErrUnavailable) {
-		respondError(c, http.StatusServiceUnavailable, err.Error())
-		return
-	}
-	if err != nil {
-		respondError(c, http.StatusInternalServerError, "获取监控数据失败")
-		return
-	}
-	respondSuccess(c, "查询成功", result)
 }
 
 func (app *App) swarmNodeList(c *gin.Context) {

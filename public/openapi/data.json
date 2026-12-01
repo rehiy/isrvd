@@ -6723,6 +6723,50 @@
         ]
       }
     },
+    "/monitor/swarm": {
+      "get": {
+        "operationId": "get_monitor_swarm",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "description": "提示信息",
+                      "type": "string"
+                    },
+                    "payload": {
+                      "$ref": "#/components/schemas/swarm.SwarmResourcesResult"
+                    },
+                    "success": {
+                      "description": "请求是否成功",
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "summary": "查询 Swarm 监控",
+        "tags": [
+          "monitor"
+        ]
+      }
+    },
     "/overview/bootstrap": {
       "get": {
         "operationId": "get_overview_bootstrap",
@@ -8187,50 +8231,6 @@
           }
         },
         "summary": "查询 Swarm 节点列表",
-        "tags": [
-          "swarm"
-        ]
-      }
-    },
-    "/swarm/resources": {
-      "get": {
-        "operationId": "get_swarm_resources",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "since",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "message": {
-                      "description": "提示信息",
-                      "type": "string"
-                    },
-                    "payload": {
-                      "$ref": "#/components/schemas/swarm.SwarmResourcesResult"
-                    },
-                    "success": {
-                      "description": "请求是否成功",
-                      "type": "boolean"
-                    }
-                  },
-                  "type": "object"
-                }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "summary": "查询 Swarm 监控",
         "tags": [
           "swarm"
         ]

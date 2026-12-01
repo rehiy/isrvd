@@ -240,7 +240,7 @@ docs/
 - 会被 nil 接收者调用的访问器（如 `Raw()`）必须做**接收者** nil 安全判断（`if s == nil`），典型调用方 `app.swarmSvc.Raw()` 在服务不可用时会传入 nil
 - `CheckAvailability` 只校验内部字段，由调用点保证接收者非 nil（`initServices` 仅在服务构造成功后才把 `xxxSvc.CheckAvailability` 注册进 `app.probes` 模块表）；新增调用点必须先判空
 - `app.probes` 同时承担可用性判断与探活：key 存在即模块已就绪（`isServiceAvailable`），value 为探活函数（无需探活的本地模块如 `ssh` 注册为 `nil`）；新增依赖外部服务的模块需先在 `optionalModules` 登记，再通过 `app.markReady(module, probe)` 标记就绪（未登记会告警）
-- 路由的 `Module` 用于权限归类，`AvailabilityModule` 可指定实际依赖的模块。例如 Swarm 资源查询由 Docker 探活决定可用性。
+- 路由的 `Module` 用于权限归类，`AvailabilityModule` 可指定实际依赖的模块。`/monitor/*` 按来源分发给各自的监控服务，其中 `/monitor/swarm` 由 Docker 探活决定可用性。
 
 **服务构造函数签名按能力分级**：
 

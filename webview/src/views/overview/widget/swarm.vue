@@ -47,7 +47,7 @@ class SwarmOverview extends Vue {
     }
 
     get canMonitor() {
-        return this.portal.hasPerm('GET /api/swarm/resources') && this.portal.hasPerm('GET /api/swarm/tasks')
+        return this.portal.hasPerm('GET /api/monitor/swarm') && this.portal.hasPerm('GET /api/swarm/tasks')
     }
 
     get partial() {
@@ -105,7 +105,7 @@ class SwarmOverview extends Vue {
         const concurrency = 4
         for (let offset = 0; offset < targets.length && !signal.aborted; offset += concurrency) {
             const results = await Promise.allSettled(targets.slice(offset, offset + concurrency).map(async target => {
-                const { payload } = await api.swarmResourcesInspect(since, {
+                const { payload } = await api.monitorSwarmInspect(since, {
                     signal, inlineErrors: true, timeout: 10000, baseURL: nodePath(target) + 'api/',
                 })
                 return payload && { ...payload, target }

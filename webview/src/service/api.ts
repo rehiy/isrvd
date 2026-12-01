@@ -791,10 +791,6 @@ class ApiService {
         return http.get<SwarmInfo>('swarm/info')
     }
 
-    swarmResourcesInspect(since = 0, config?: HttpRequestConfig) {
-        return http.get<SwarmResourcesResult>('swarm/resources', { ...config, params: { since } })
-    }
-
     swarmNodeList(config?: HttpRequestConfig) {
         return http.get<SwarmNodeInfo[]>('swarm/nodes', config)
     }
@@ -905,7 +901,7 @@ class ApiService {
         return http.put<void>(`${name}/metrics`, { enabled })
     }
 
-    // ==================== 网关监控 ====================
+    // ==================== 监控查询 ====================
 
     monitorApisixInspect(since = 0, config?: HttpRequestConfig) {
         return http.get<ApisixMonitorResult>('monitor/apisix', { ...config, params: { since } })
@@ -913,6 +909,10 @@ class ApiService {
 
     monitorCaddyInspect(since = 0, config?: HttpRequestConfig) {
         return http.get<CaddyMonitorResult>('monitor/caddy', { ...config, params: { since } })
+    }
+
+    monitorSwarmInspect(since = 0, config?: HttpRequestConfig) {
+        return http.get<SwarmResourcesResult>('monitor/swarm', { ...config, params: { since } })
     }
 
     // ==================== Cron 计划任务 ====================
