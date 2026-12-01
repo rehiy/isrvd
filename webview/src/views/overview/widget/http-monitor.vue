@@ -18,7 +18,7 @@ class HttpMonitor extends Vue {
     @Ref readonly trafficChartRef!: InstanceType<typeof MonitorLineChart>
 
     metric: 'requests' | 'latency' = 'requests'
-    response: ApisixMonitorResult | CaddyMonitorResult | null = null
+    response: Omit<ApisixMonitorResult | CaddyMonitorResult, 'records'> | null = null
     records: HttpMonitorRecord[] = []
     bucketSeconds = 1
     failed = false
@@ -86,11 +86,12 @@ class HttpMonitor extends Vue {
                 return
             }
             this.failed = false
-            this.response = payload
+            const { records, ...response } = payload
+            this.response = response
             if (history) {
                 this.bucketSeconds = Math.max(payload.bucketSeconds, 1)
             }
-            const points = (history ? payload.records : this.records).filter(record => record.ts >= payload.to - this.range)
+            const points = (history ? records : this.records).filter(record => record.ts >= payload.to - this.range)
             const latest = payload.latest
             const tail = points[points.length - 1]
             if (latest && latest.ts >= payload.to - this.range && (!tail || latest.ts >= tail.ts)) {

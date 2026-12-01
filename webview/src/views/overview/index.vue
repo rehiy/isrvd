@@ -140,7 +140,7 @@ export default toNative(Overview)
           <h2 class="resource-section-title">{{ $t('Docker 服务') }}</h2>
         </div>
         <div v-if="portal.hasPerm('GET /api/docker/info')" :class="{ 'mt-4 border-t border-slate-200/70 pt-3': canViewWorkloads }">
-          <DockerOverview ref="dockerRef" :show-container-counts="!canViewWorkloads" :compact="canViewWorkloads" />
+          <DockerOverview ref="dockerRef" :compact="canViewWorkloads" />
         </div>
       </section>
 

@@ -298,7 +298,7 @@ export default toNative(SystemOverview)
               <h2 class="resource-section-title">{{ $t('当前主机') }}</h2>
               <span class="truncate text-sm text-slate-600" :title="system?.hostName">{{ system?.hostName || '—' }}</span>
             </div>
-            <p v-if="system" class="text-xs resource-host-muted truncate mt-0.5">
+            <p v-if="system" class="text-xs text-slate-500 truncate mt-0.5">
               {{ system.platform }} <span class="mx-1">·</span> {{ system.kernelArch }}
             </p>
           </div>
@@ -307,9 +307,9 @@ export default toNative(SystemOverview)
           <span v-if="currentReading === undefined">{{ $t('加载中...') }}</span>
           <span v-else-if="currentReading === null" class="text-amber-700">{{ $t('采样失败') }}</span>
           <template v-else>
-            <span class="resource-live-dot size-1.5 shrink-0 rounded-full"></span>
+            <span class="size-1.5 shrink-0 rounded-full bg-emerald-600"></span>
             <span>{{ $t('实时采集') }}</span>
-            <time class="resource-host-muted font-mono">{{ sampleTime(currentReading.ts) }}</time>
+            <time class="text-slate-500 font-mono">{{ sampleTime(currentReading.ts) }}</time>
           </template>
         </div>
       </div>
@@ -320,7 +320,7 @@ export default toNative(SystemOverview)
             <i :class="['fas', card.icon]"></i>
           </div>
           <div class="min-w-0 flex-1">
-            <p class="text-xs font-medium resource-host-muted">{{ $t(card.label) }}</p>
+            <p class="text-xs font-medium text-slate-500">{{ $t(card.label) }}</p>
             <p
               class="resource-metric-value mt-1"
               :class="{ 'resource-rate': card.hasRates }"
@@ -329,7 +329,7 @@ export default toNative(SystemOverview)
               <span class="truncate">{{ card.value }}<span v-if="card.unit" class="resource-metric-unit">{{ card.unit }}</span></span>
             </p>
             <p
-              class="text-xs resource-host-muted mt-1 truncate tabular-nums" :title="card.detail"
+              class="text-xs text-slate-500 mt-1 truncate tabular-nums" :title="card.detail"
               :class="{ 'resource-rate': card.hasRates }"
             >
               <span v-if="card.hasRates" class="resource-rate-arrow">↑</span>
@@ -428,16 +428,8 @@ export default toNative(SystemOverview)
 @layer theme, base, components, utilities;
 
 @layer components {
-    .resource-host-muted {
-        @apply text-slate-500;
-    }
-
     .resource-host-status {
         @apply flex w-fit items-center gap-2 rounded-lg border border-slate-200/70 bg-slate-50 px-2.5 py-1.5 text-slate-600;
-    }
-
-    .resource-live-dot {
-        @apply bg-emerald-600;
     }
 
     .resource-metric-icon {

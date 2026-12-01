@@ -33,8 +33,11 @@ class WorkloadTrend extends Vue {
     loading = false
     failed = false
     private samples = new Map<number, ReturnType<typeof trendPoint>>()
-    points: ReturnType<typeof trendPoint>[] = []
     private request: AbortController | null = null
+
+    get points() {
+        return [...this.samples.values()]
+    }
 
     @Watch('range')
     async load() {
@@ -76,7 +79,6 @@ class WorkloadTrend extends Vue {
                 this.samples.delete(ts)
             }
         }
-        this.points = [...this.samples.values()]
     }
 
     mounted() {

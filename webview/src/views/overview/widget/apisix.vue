@@ -15,7 +15,7 @@ class ApisixOverview extends Vue {
     @Ref readonly monitorRef!: InstanceType<typeof HttpMonitor>
 
     // ─── 数据属性 ───
-    info: ApisixInfo | null = null
+    info: Partial<ApisixInfo> | null = null
     loading = false
 
     readonly statCards = [
@@ -45,54 +45,48 @@ class ApisixOverview extends Vue {
         }
         this.loading = true
         try {
-            const requests: Promise<unknown>[] = []
-            const keys: string[] = []
+            const info: Partial<ApisixInfo> = {}
+            const requests: Promise<void>[] = []
 
             if (this.portal.hasPerm('GET /api/apisix/routes')) {
-                requests.push(api.apisixRouteList())
-                keys.push('routes')
+                requests.push(api.apisixRouteList().then(({ payload }) => {
+                    const routes = payload || []
+                    info.routes = routes.length
+                    info.routesEnabled = routes.filter(route => route.status !== 0).length
+                    info.routesDisabled = info.routes - info.routesEnabled
+                    info.routesWithInlineUpstream = routes.filter(route => Boolean(route.upstream)).length
+                }))
             }
             if (this.portal.hasPerm('GET /api/apisix/consumers')) {
-                requests.push(api.apisixConsumerList())
-                keys.push('consumers')
+                requests.push(api.apisixConsumerList().then(({ payload }) => {
+                    info.consumers = payload?.length ?? 0
+                }))
             }
             if (this.portal.hasPerm('GET /api/apisix/upstreams')) {
-                requests.push(api.apisixUpstreamList())
-                keys.push('upstreams')
+                requests.push(api.apisixUpstreamList().then(({ payload }) => {
+                    info.upstreams = payload?.length ?? 0
+                }))
             }
             if (this.portal.hasPerm('GET /api/apisix/plugin-configs')) {
-                requests.push(api.apisixPluginConfigList())
-                keys.push('pluginConfigs')
+                requests.push(api.apisixPluginConfigList().then(({ payload }) => {
+                    info.pluginConfigs = payload?.length ?? 0
+                }))
             }
             if (this.portal.hasPerm('GET /api/apisix/ssls')) {
-                requests.push(api.apisixSSLList())
-                keys.push('ssl')
+                requests.push(api.apisixSSLList().then(({ payload }) => {
+                    const ssls = payload || []
+                    info.ssl = ssls.length
+                    info.sslEnabled = ssls.filter(ssl => ssl.status !== 0).length
+                }))
             }
             if (this.portal.hasPerm('GET /api/apisix/whitelist')) {
-                requests.push(api.apisixWhitelistInspect())
-                keys.push('whitelist')
+                requests.push(api.apisixWhitelistInspect().then(({ payload }) => {
+                    info.whitelist = payload?.length ?? 0
+                }))
             }
 
-            const results = await Promise.all(requests)
-            const info: Record<string, number> = {}
-
-            keys.forEach((key, index) => {
-                const res = results[index] as { payload?: unknown[] }
-                const payload = res.payload || []
-                info[key] = payload.length
-                if (key === 'routes') {
-                    const routes = payload as { status?: number; upstream?: unknown }[]
-                    info.routesEnabled = routes.filter(route => route.status !== 0).length
-                    info.routesDisabled = routes.filter(route => route.status === 0).length
-                    info.routesWithInlineUpstream = routes.filter(route => Boolean(route.upstream)).length
-                }
-                if (key === 'ssl') {
-                    const ssls = payload as { status?: number }[]
-                    info.sslEnabled = ssls.filter(ssl => ssl.status !== 0).length
-                }
-            })
-
-            this.info = info as ApisixInfo
+            await Promise.all(requests)
+            this.info = info
         } catch {
             this.info = null
         } finally {

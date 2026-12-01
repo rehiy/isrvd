@@ -9,7 +9,6 @@ import type { DockerInfo } from '@/service/types'
 @Component
 class DockerOverview extends Vue {
     portal = usePortal()
-    @Prop({ default: true }) readonly showContainerCounts!: boolean
     @Prop({ default: false }) readonly compact!: boolean
 
     // ─── 数据属性 ───
@@ -27,7 +26,7 @@ class DockerOverview extends Vue {
     ]
 
     get visibleStatCards() {
-        return this.statCards.filter(card => this.showContainerCounts || !card.key.startsWith('containers'))
+        return this.statCards.filter(card => !this.compact || !card.key.startsWith('containers'))
     }
 
     // ─── 方法 ───
