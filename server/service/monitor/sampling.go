@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rehiy/libgo/logman"
@@ -49,9 +50,13 @@ func (c *Collector) collectHost(ctx context.Context) {
 		return
 	}
 	checkHostAlert(stat)
-	if raw, err := json.Marshal(stat); err == nil {
-		_ = c.host.append(ctx, &Record{Ts: time.Now().Unix(), Data: raw})
+	raw, err := json.Marshal(stat)
+	if err != nil {
+		c.hostHealth.complete(ctx, "failed")
+		return
 	}
+	c.hostHealth.persist(ctx, c.host, &Record{Ts: time.Now().Unix(), Data: raw})
+	c.hostHealth.complete(ctx, "ready")
 }
 
 // Docker 远端或单个容器无响应时，限制每次请求的等待时间。
@@ -65,17 +70,23 @@ func (c *Collector) collectContainers(ctx context.Context) {
 		if ctx.Err() == nil {
 			logman.Warn("monitor: list containers failed", "error", err)
 		}
+		c.containerHealth.complete(ctx, "failed")
+		return
+	}
+	if len(containers) == 0 {
+		c.containerHealth.complete(ctx, "no_data")
 		return
 	}
 	// 每个采样完成后立即保存并释放名额，慢容器只占用自己的并发名额。
 	const parallelSamples = 4
 	slots := make(chan struct{}, parallelSamples)
 	var wg sync.WaitGroup
-	defer wg.Wait()
+	var succeeded atomic.Int64
 	for _, ct := range containers {
 		select {
 		case slots <- struct{}{}:
 		case <-ctx.Done():
+			wg.Wait()
 			return
 		}
 		wg.Go(func() {
@@ -89,9 +100,19 @@ func (c *Collector) collectContainers(ctx context.Context) {
 			if record != nil {
 				record.ContainerID = ct.ID
 				record.Swarm = swarmReplica(ct.Labels)
-				_ = c.ctr.append(ctx, record)
+				succeeded.Add(1)
+				c.containerHealth.persist(ctx, c.ctr, record)
 			}
 		})
+	}
+	wg.Wait()
+	switch succeeded.Load() {
+	case 0:
+		c.containerHealth.complete(ctx, "failed")
+	case int64(len(containers)):
+		c.containerHealth.complete(ctx, "ready")
+	default:
+		c.containerHealth.complete(ctx, "partial")
 	}
 }
 

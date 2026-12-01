@@ -101,7 +101,7 @@ func (app *App) publishAvailableServices(ctx context.Context, available *availab
 	dockerRaw := app.dockerSvc.Raw()
 	cfg := config.Current()
 	// 指标统一读出口；只登记已配置抓取地址的网关，管理服务不可用时不提供开关状态
-	available.metricsSvc = metrics.NewService(dockerRaw != nil)
+	available.metricsSvc = metrics.NewService(dockerRaw != nil, app.monitorCollector.LocalCollectionStatus)
 	if u := apisix.MetricsURL(cfg.Apisix); u != "" {
 		var status func(context.Context) (bool, error)
 		if available.apisixSvc != nil {

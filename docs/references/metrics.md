@@ -105,8 +105,8 @@ isrvd_get "/metrics/status"
 
 ```json
 [
-  { "name": "host", "configured": true, "available": true, "enabled": true, "scrapable": true, "url": "/api/metrics/host" },
-  { "name": "containers", "configured": true, "available": false, "enabled": false, "scrapable": false, "url": "/api/metrics/containers" },
+  { "name": "host", "configured": true, "available": true, "enabled": true, "scrapable": true, "url": "/api/metrics/host", "collection": { "state": "ready", "storageState": "ready", "lastAttemptAt": 1780000000, "lastSuccessAt": 1780000000, "lastSavedAt": 1780000000, "stale": false } },
+  { "name": "containers", "configured": true, "available": false, "enabled": false, "scrapable": false, "url": "/api/metrics/containers", "collection": { "state": "unavailable", "storageState": "waiting", "lastAttemptAt": 0, "lastSuccessAt": 0, "lastSavedAt": 0, "stale": false } },
   { "name": "caddy", "configured": true, "available": true, "enabled": true, "scrapable": true, "url": "/api/metrics/caddy" },
   { "name": "apisix", "configured": false, "available": false, "enabled": false, "scrapable": false, "url": "/api/metrics/apisix" }
 ]
@@ -122,6 +122,20 @@ isrvd_get "/metrics/status"
 | `scrapable` | boolean | 本机和容器由 enabled 与 available 推导，不执行采集，不保证实际采集成功；网关实际检查抓取结果 |
 | `url` | string | 所有来源均为 isrvd API 出口路径，不返回上游地址、URL 用户信息或查询凭据；节点和子路径部署需按当前 API 根路径生成出口地址 |
 | `error` | string? | 按请求语言翻译的最近一次检查失败原因；管理接口失败仅返回通用提示，不泄露上游响应或凭据 |
+| `collection` | object? | 本机和容器的后台采集与历史存储状态；网关省略 |
+
+`collection` 仅报告当前采集器的运行状态。查询不会触发采集或读取历史；应用启动或配置重载前写入的记录仍可查询，时间戳不会回填到此状态。
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `state` | string | `disabled` 采集禁用，`unavailable` 采集器未就绪，`waiting` 首轮未完成，`ready` 最近一轮采样成功，`partial` 部分容器采样成功，`no_data` 当前没有容器，`failed` 最近一轮未取得样本或无法列出容器 |
+| `storageState` | string | `waiting` 尚未读写，`ready` 最近读写正常，`failed` 最近读写有失败。写入故障不改变采样状态 |
+| `lastAttemptAt` | integer | 最近一轮采集结束时间，Unix 秒，未完成为 0 |
+| `lastSuccessAt` | integer | 最近取得的样本时间，Unix 秒，未采到为 0 |
+| `lastSavedAt` | integer | 最近成功写入的样本时间，Unix 秒，未保存为 0 |
+| `stale` | boolean | 采集启用且本次运行已有保存记录时，最近保存样本超过 `max(3 × monitor.interval, 60)` 秒或其时间超前 |
+
+监控指标页面分别展示指标出口、采样与存储状态。配置权限或接口状态读取权限可使容器卡片在 Docker 不可用时仍显示。
 
 页面在 bootstrap 完成后、手动刷新、系统配置保存/重载和网关操作后查询状态，不轮询，需 `GET /api/metrics/status` 权限；无此权限时不请求。状态查询失败或开关状态未知时禁止网关开关操作，手动刷新可重试。本机/容器开关以系统配置草稿为准，不依赖状态读取权限；仅有指标权限的用户可操作网关开关，无需系统配置权限。开启本机/容器出口不会自动开启采集，也不保证记录持续更新；外部监控抓取须分别授予各出口权限。
 

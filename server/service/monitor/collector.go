@@ -21,6 +21,8 @@ type Collector struct {
 	caddy    *caddyMonitor
 	interval time.Duration
 
+	hostHealth, containerHealth collectionHealth
+
 	mu      sync.Mutex
 	cancel  context.CancelFunc
 	wg      sync.WaitGroup

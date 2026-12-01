@@ -11851,6 +11851,10 @@
             "description": "本机采集能力或网关管理服务是否可用",
             "type": "boolean"
           },
+          "collection": {
+            "$ref": "#/components/schemas/monitor.CollectionStatus",
+            "description": "本机或容器的后台采样和存储状态"
+          },
           "configured": {
             "description": "是否已配置抓取地址；本机与容器始终为 true",
             "type": "boolean"
@@ -12178,6 +12182,57 @@
             "type": "number"
           }
         },
+        "type": "object"
+      },
+      "monitor.CollectionStatus": {
+        "properties": {
+          "lastAttemptAt": {
+            "description": "最近一轮采样完成时间（Unix 秒），未完成为 0",
+            "type": "integer"
+          },
+          "lastSavedAt": {
+            "description": "本次采集器最近写入的样本时间（Unix 秒），未写入为 0",
+            "type": "integer"
+          },
+          "lastSuccessAt": {
+            "description": "最近取到的样本时间（Unix 秒），未成功为 0",
+            "type": "integer"
+          },
+          "stale": {
+            "description": "本轮运行期间最后一次保存的样本已过期",
+            "type": "boolean"
+          },
+          "state": {
+            "description": "disabled / unavailable / waiting / ready / partial / no_data / failed",
+            "enum": [
+              "disabled",
+              "unavailable",
+              "waiting",
+              "ready",
+              "partial",
+              "no_data",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "storageState": {
+            "description": "waiting / ready / failed",
+            "enum": [
+              "waiting",
+              "ready",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "storageState",
+          "lastAttemptAt",
+          "lastSuccessAt",
+          "lastSavedAt",
+          "stale"
+        ],
         "type": "object"
       },
       "monitor.ContainerSnapshotResult": {
