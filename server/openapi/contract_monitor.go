@@ -15,14 +15,14 @@ func (g *generator) completeMonitorContract(oa *OpenAPI) {
 		properties["storageState"].(map[string]any)["enum"] = []string{"waiting", "ready", "failed"}
 	}
 
-	for path, name := range map[string]string{"/monitor/apisix": "Apisix", "/monitor/caddy": "Caddy"} {
+	for path, name := range map[string]string{"/monitor/apisix": "apisix", "/monitor/caddy": "caddy"} {
 		op := oa.Paths[path]["get"]
 		if op == nil {
 			continue
 		}
 		operation := op.(map[string]any)
 		operation["description"] = "读取后台最新缓存或最近历史，不抓取上游、不修改网关配置。采样失败仍返回 200 并保留最近成功样本；state 表示采样状态，storageState 独立表示历史读写状态。历史保留最近 3 个自然日，Unix 对齐分桶每桶取最后一点（最多约 301 点），不是窗口平均或全窗口 P95。管理 API 不可用不影响此接口。"
-		if name == "Caddy" {
+		if name == "caddy" {
 			operation["description"] = operation["description"].(string) + " Caddy 仅统计 reverse_proxy handler，不代表全站唯一请求量；在途请求不等于 TCP 连接。"
 		} else {
 			operation["description"] = operation["description"].(string) + " APISIX HTTP 指标仅覆盖启用 Prometheus 插件的流量；活动连接来自 Nginx active，上游健康数为健康检查记录数量。"
@@ -49,7 +49,7 @@ func (g *generator) completeMonitorContract(oa *OpenAPI) {
 			}
 		}
 
-		schema, ok := oa.Components.Schemas["monitor."+name+"MonitorResult"].(map[string]any)
+		schema, ok := oa.Components.Schemas[name+".MonitorResult"].(map[string]any)
 		if !ok {
 			continue
 		}
@@ -76,13 +76,13 @@ func (g *generator) completeMonitorContract(oa *OpenAPI) {
 		properties["storageState"].(map[string]any)["enum"] = []string{"waiting", "ready", "failed"}
 		properties["interval"].(map[string]any)["enum"] = []int{0, 5, 15, 30, 60}
 
-		if record, ok := oa.Components.Schemas["monitor."+name+"Record"].(map[string]any); ok {
+		if record, ok := oa.Components.Schemas[name+".MonitorRecord"].(map[string]any); ok {
 			record["required"] = []string{"ts", "epoch", "data"}
 			recordProperties := record["properties"].(map[string]any)
 			recordProperties["ts"].(map[string]any)["description"] = "成功采样的 Unix 秒"
 			recordProperties["epoch"].(map[string]any)["description"] = "连续性标识；采集器重启、计数重置、标签变化或采集失败/断档后改变，不跨标识连接曲线"
 		}
-		if values, ok := oa.Components.Schemas["monitor."+name+"Values"].(map[string]any); ok {
+		if values, ok := oa.Components.Schemas[name+".MonitorValues"].(map[string]any); ok {
 			values["description"] = "所有数值可缺省：缺省表示未知，不是 0。请求为 0 时延迟和 5xx 比例省略；缺少差分基线时速率省略。P95 为区间直方图估算，不是整个查询窗口 P95。"
 			valueProperties := values["properties"].(map[string]any)
 			for key, description := range map[string]string{
@@ -99,7 +99,30 @@ func (g *generator) completeMonitorContract(oa *OpenAPI) {
 				}
 			}
 		}
+		publishGatewaySchemas(oa, name, responses)
 	}
+}
+
+// publishGatewaySchemas 保留已有客户端引用的组件名，业务类型可各自维护。
+func publishGatewaySchemas(oa *OpenAPI, source string, responses map[string]any) {
+	const refPrefix = "#/components/schemas/"
+	name := "Apisix"
+	if source == "caddy" {
+		name = "Caddy"
+	}
+	resultName := "monitor." + name + "MonitorResult"
+	recordName := "monitor." + name + "Record"
+	valuesName := "monitor." + name + "Values"
+	schemas := oa.Components.Schemas
+	result := schemas[source+".MonitorResult"].(map[string]any)
+	record := schemas[source+".MonitorRecord"].(map[string]any)
+	schemas[resultName], schemas[recordName], schemas[valuesName] = result, record, schemas[source+".MonitorValues"]
+	fields := result["properties"].(map[string]any)
+	fields["latest"].(map[string]any)["$ref"] = refPrefix + recordName
+	fields["records"].(map[string]any)["items"].(map[string]any)["$ref"] = refPrefix + recordName
+	record["properties"].(map[string]any)["data"].(map[string]any)["$ref"] = refPrefix + valuesName
+	schema := responses["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
+	schema["properties"].(map[string]any)["payload"].(map[string]any)["$ref"] = refPrefix + resultName
 }
 
 // completeContainerSnapshotContract 补齐概览路由按查询模式返回的不同结构。

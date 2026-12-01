@@ -46,7 +46,7 @@ func (h *collectionHealth) snapshot(now int64, interval time.Duration, available
 		status.State = "waiting"
 	}
 	if interval > 0 && status.LastSavedAt > 0 {
-		status.Stale = status.LastSavedAt > now || now-status.LastSavedAt > staleAfter(int(interval/time.Second))
+		status.Stale = status.LastSavedAt > now || now-status.LastSavedAt > SampleMaxAge(int(interval/time.Second))
 	}
 	return status
 }

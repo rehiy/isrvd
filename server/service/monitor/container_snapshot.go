@@ -33,7 +33,7 @@ func (c *Collector) ContainerSnapshot(ctx context.Context) (*ContainerSnapshotRe
 	}
 	now := time.Now()
 	result := &ContainerSnapshotResult{
-		Enabled: c.interval > 0, Ts: now.Unix(), MaxAgeSeconds: staleAfter(int(c.interval / time.Second)),
+		Enabled: c.interval > 0, Ts: now.Unix(), MaxAgeSeconds: SampleMaxAge(int(c.interval / time.Second)),
 		Samples: []ContainerSnapshotSample{},
 	}
 	if !result.Enabled {

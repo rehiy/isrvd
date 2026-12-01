@@ -1,14 +1,23 @@
-package monitor
+package apisix
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/rehiy/libgo/jsonl"
+
+	"isrvd/pkgs/prometheus"
 )
 
 func apisixFixture(n int) []byte {
@@ -34,7 +43,7 @@ apisix_upstream_status{name="r1",ip="192.0.2.2",port="80"} 0
 }
 
 func TestApisixStatistics(t *testing.T) {
-	m := newApisixMonitor("", "", 15)
+	m := NewMonitor("", "", 15)
 	now := time.Unix(1000, 0)
 	first, state, err := m.sample(apisixFixture(0), now)
 	if err != nil || state != "warming" || first.Data.RequestsPerSecond != nil {
@@ -80,7 +89,7 @@ func TestApisixStatistics(t *testing.T) {
 }
 
 func TestApisixMissingTypesAndBoundaries(t *testing.T) {
-	m := newApisixMonitor("", "", 15)
+	m := NewMonitor("", "", 15)
 	for i := range 2 {
 		record, _, err := m.sample(withoutMetricTypes(apisixFixture(i)), time.Unix(1000+int64(i)*10, 0))
 		if err != nil || record == nil {
@@ -97,7 +106,7 @@ func TestApisixMissingTypesAndBoundaries(t *testing.T) {
 		"# TYPE apisix_http_status gauge\napisix_http_status 12\n",
 		"apisix_http_status{code=\"200\"} 1\napisix_http_status{code=\"200\"} 2\n",
 		"apisix_http_status{route=\"secret-token\" broken\n",
-		strings.Repeat("apisix_http_status 1\n", maxMetricSamples+1),
+		strings.Repeat("apisix_http_status 1\n", prometheus.MaxMetricSamples+1),
 	} {
 		if _, _, err := m.sample([]byte(text), time.Now()); err == nil || strings.Contains(err.Error(), "secret-token") {
 			t.Fatal("malformed exposition accepted or content leaked")
@@ -110,7 +119,7 @@ func TestApisixMissingTypesAndBoundaries(t *testing.T) {
 }
 
 func TestApisixStatusUsesRequestCounters(t *testing.T) {
-	m := newApisixMonitor("", "", 15)
+	m := NewMonitor("", "", 15)
 	for i := range 2 {
 		text := strings.ReplaceAll(string(apisixFixture(i)), "type=\"request\"", "type=\"request\",code=\"500\"")
 		record, _, err := m.sample([]byte(text), time.Unix(1000+int64(i)*10, 0))
@@ -139,13 +148,16 @@ func TestApisixCollectionFailures(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	m := newApisixMonitor(t.TempDir(), server.URL, 5)
-	c := &Collector{apisix: m}
-	defer c.Stop()
-	m.collect(context.Background())
-	first := m.latest
+	m := NewMonitor(t.TempDir(), server.URL, 5)
+	defer m.Stop()
+	m.Collect(context.Background())
+	firstResponse, err := m.Inspect(t.Context(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := firstResponse.Latest
 	for range 20 {
-		if _, err := c.ApisixMonitor(context.Background(), 0); err != nil {
+		if _, err := m.Inspect(context.Background(), 0); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -157,38 +169,58 @@ func TestApisixCollectionFailures(t *testing.T) {
 		state string
 	}{{1, "fetch_failed"}, {2, "no_metrics"}, {3, "parse_failed"}} {
 		mode.Store(check.mode)
-		m.collect(context.Background())
-		resp, err := c.ApisixMonitor(context.Background(), 0)
+		m.Collect(context.Background())
+		resp, err := m.Inspect(context.Background(), 0)
 		if err != nil || resp.State != check.state || resp.Latest != first {
 			t.Fatalf("failure replaced latest: %+v %v", resp, err)
 		}
 	}
 	mode.Store(0)
-	m.collect(context.Background())
-	if m.state != "warming" || m.latest.Epoch == first.Epoch || m.latest.Data.RequestsPerSecond != nil {
+	m.Collect(context.Background())
+	recovered, err := m.Inspect(t.Context(), 0)
+	if err != nil || recovered.State != "warming" || recovered.Latest.Epoch == first.Epoch || recovered.Latest.Data.RequestsPerSecond != nil {
 		t.Fatal("recovery crossed the failed interval")
 	}
 }
 
 func TestApisixHistoryIsolation(t *testing.T) {
 	dir := t.TempDir()
-	m := newApisixMonitor(dir, "https://a.example.invalid/metrics", 0)
-	if m.store == nil {
-		t.Fatal("store unavailable")
+	const url = "https://a.example.invalid/metrics"
+	// Seed a file using the existing target hash and flat JSONL format.
+	target := sha256.Sum256([]byte("apisix\x00" + url))
+	store, err := jsonl.New(dir, jsonl.Naming{Prefix: "apisix", Sep: "_", Suffix: ".jsonl"})
+	if err != nil {
+		t.Fatal(err)
 	}
 	now := time.Now().Unix()
 	for i := range 400 {
-		record := ApisixRecord{Ts: now - 400 + int64(i), Epoch: "old", Data: ApisixValues{RequestsPerSecond: finiteMetricValue(1)}}
-		if err := m.store.append(context.Background(), storedApisixRecord{Target: m.target, ApisixRecord: record}); err != nil {
+		record := MonitorRecord{Ts: now - 400 + int64(i), Epoch: "old", Data: MonitorValues{RequestsPerSecond: new(float64(1))}}
+		if err := store.Append(storedMonitorRecord{Target: hex.EncodeToString(target[:]), MonitorRecord: record}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	m.store.close()
-	m = newApisixMonitor(dir, "https://a.example.invalid/metrics", 0)
-	m.restore(context.Background())
-	c := &Collector{apisix: m}
-	resp, err := c.ApisixMonitor(context.Background(), 3600)
-	if err != nil || resp.Latest == nil || resp.State != "disabled" || !resp.Stale || len(resp.Records) == 0 || len(resp.Records) > samplePoints+1 {
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	m := NewMonitor(dir, url, 0)
+	old := filepath.Join(dir, "apisix_"+time.Now().AddDate(0, 0, -10).Format("2006-01-02")+".jsonl")
+	if err := os.WriteFile(old, []byte("\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m.Start(t.Context())
+	waitForRestoredApisix(t, m)
+	for deadline := time.Now().Add(time.Second); ; {
+		_, err := os.Stat(old)
+		if os.IsNotExist(err) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("expired gateway file was not removed: %v", err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	resp, err := m.Inspect(context.Background(), 3600)
+	if err != nil || resp.Latest == nil || resp.State != "disabled" || !resp.Stale || len(resp.Records) == 0 || len(resp.Records) > 301 {
 		t.Fatalf("disabled history not queryable: %+v %v", resp, err)
 	}
 	seen := make(map[int64]bool)
@@ -203,13 +235,45 @@ func TestApisixHistoryIsolation(t *testing.T) {
 	if !seen[latestBucket] {
 		t.Fatal("latest sample missing from its history bucket")
 	}
-	c.Stop()
-	c.Stop()
-	m = newApisixMonitor(dir, "https://b.example.invalid/metrics", 0)
-	c = &Collector{apisix: m}
-	defer c.Stop()
-	resp, err = c.ApisixMonitor(context.Background(), 3600)
+	m.Stop()
+	m.Stop()
+	m = NewMonitor(dir, "https://b.example.invalid/metrics", 0)
+	defer m.Stop()
+	resp, err = m.Inspect(context.Background(), 3600)
 	if err != nil || resp.Latest != nil || len(resp.Records) != 0 {
 		t.Fatal("history from another target leaked")
 	}
+}
+
+func nearMetric(t *testing.T, value *float64, expected float64) {
+	t.Helper()
+	if value == nil || math.Abs(*value-expected) > 1e-6 {
+		t.Fatalf("got %v, want %g", value, expected)
+	}
+}
+
+func withoutMetricTypes(text []byte) []byte {
+	var lines []string
+	for _, line := range strings.Split(string(text), "\n") {
+		if !strings.HasPrefix(line, "# TYPE") {
+			lines = append(lines, line)
+		}
+	}
+	return []byte(strings.Join(lines, "\n"))
+}
+
+func waitForRestoredApisix(t *testing.T, m *Monitor) {
+	t.Helper()
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		response, err := m.Inspect(t.Context(), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if response.Latest != nil {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("history was not restored")
 }

@@ -4,7 +4,7 @@ import { Component, Prop, Ref, Vue, toNative } from 'vue-facing-decorator'
 import { usePortal } from '@/stores'
 
 import api from '@/service/api'
-import type { CaddyInfo } from '@/service/types'
+import type { CaddyInfo, CaddyMonitorValues } from '@/service/types'
 
 import HttpMonitor from './http-monitor.vue'
 
@@ -13,6 +13,9 @@ class CaddyOverview extends Vue {
     portal = usePortal()
     @Prop({ type: Number, required: true }) readonly range!: number
     @Ref readonly monitorRef!: InstanceType<typeof HttpMonitor>
+
+    readonly inspectMonitor = api.monitorCaddyInspect
+    readonly connectionValue = (reading: CaddyMonitorValues) => reading.inFlightRequests
 
     // ─── 数据属性 ───
     info: CaddyInfo | null = null
@@ -61,7 +64,17 @@ export default toNative(CaddyOverview)
 
 <template>
   <div class="space-y-4">
-    <HttpMonitor v-if="portal.hasPerm('GET /api/monitor/caddy')" ref="monitorRef" source="caddy" :range="range" />
+    <HttpMonitor
+      v-if="portal.hasPerm('GET /api/monitor/caddy')"
+      ref="monitorRef"
+      chart-prefix="caddy"
+      color="#4f46e5"
+      request-label="代理请求速率"
+      connection-label="在途请求"
+      :connection-value="connectionValue"
+      :inspect="inspectMonitor"
+      :range="range"
+    />
     <div v-if="portal.hasPerm('GET /api/caddy/info')" :class="{ 'border-t border-slate-200/70 pt-3': portal.hasPerm('GET /api/monitor/caddy') }" :aria-busy="loading">
       <div v-if="loading" class="flex items-center gap-2 py-1" role="status">
         <div class="spinner-md"></div>

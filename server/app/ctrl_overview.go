@@ -59,7 +59,8 @@ func (app *App) overviewBootstrap(c *gin.Context) {
 			Links:          snapshot.Links,
 		}
 		resp.Probe = app.overviewSvc.Probe(ctx, app.availability.Load().probes)
-		resp.Probe.ApisixMonitor, resp.Probe.CaddyMonitor = app.monitorCollector.GatewaySources()
+		resp.Probe.ApisixMonitor = app.apisixMonitor != nil && app.apisixMonitor.Configured()
+		resp.Probe.CaddyMonitor = app.caddyMonitor != nil && app.caddyMonitor.Configured()
 	}
 
 	respondSuccess(c, "ok", resp)

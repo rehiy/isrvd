@@ -12,6 +12,8 @@ import (
 
 	"isrvd/server/config"
 	"isrvd/server/service/account"
+	"isrvd/server/service/apisix"
+	"isrvd/server/service/caddy"
 	"isrvd/server/service/monitor"
 )
 
@@ -34,9 +36,15 @@ func TestMonitorPermissionsAndAvailability(t *testing.T) {
 	}
 	config.Publish(&cfg)
 	t.Cleanup(func() { config.Publish(previous) })
-	collector := monitor.NewCollector(nil, "", "")
-	defer collector.Stop()
-	app := &App{Engine: gin.New(), routeIndex: map[string]Route{}, accountSvc: &account.Service{}, monitorCollector: collector}
+	app := &App{
+		Engine: gin.New(), routeIndex: map[string]Route{}, accountSvc: &account.Service{},
+		monitorCollector: monitor.NewCollector(nil),
+		apisixMonitor:    apisix.NewMonitor(server.RootDirectory, "", 0),
+		caddyMonitor:     caddy.NewMonitor(server.RootDirectory, "", 0),
+	}
+	defer app.monitorCollector.Stop()
+	defer app.apisixMonitor.Stop()
+	defer app.caddyMonitor.Stop()
 	app.availability.Store(&availableServices{probes: map[string]func(context.Context) bool{}})
 	group := app.Group("/api")
 	group.Use(app.authMiddleware(app.routeIndex), app.permMiddleware(app.routeIndex), app.serviceAvailableMiddleware())

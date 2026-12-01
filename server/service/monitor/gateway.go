@@ -8,6 +8,7 @@ import (
 	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rehiy/libgo/jsonl"
@@ -17,36 +18,83 @@ import (
 )
 
 type gatewaySample interface {
-	sampleIdentity() (int64, string)
+	SampleIdentity() (int64, string)
 }
 
-// gatewayMonitor 管理单个指标端点的采样状态和历史。解析和聚合由各网关实现。
-type gatewayMonitor[T gatewaySample] struct {
+// GatewaySampler 管理单个指标端点的采样状态和历史。解析和聚合由各网关实现。
+type GatewaySampler[T gatewaySample] struct {
 	url, target string
 	interval    int
 	store       *historyStore
-	baseline    metricSnapshot
+	sample      func([]byte, time.Time) (*T, string, error)
+	reset       func()
+	persist     func(string, T) any
 	mu          sync.RWMutex
 	latest      *T
 	state       string
 	attempt     int64
+	lifecycleMu sync.Mutex
+	cancel      context.CancelFunc
+	wg          sync.WaitGroup
+	stopped     atomic.Bool
+	collectMu   sync.Mutex
 }
 
-func newGatewayMonitor[T gatewaySample](dir, prefix, url string, interval int) *gatewayMonitor[T] {
-	m := &gatewayMonitor[T]{url: url, interval: interval, state: "unconfigured"}
+func NewGatewaySampler[T gatewaySample](dir, prefix, url string, interval int,
+	sample func([]byte, time.Time) (*T, string, error), reset func(), persist func(string, T) any,
+) *GatewaySampler[T] {
+	m := &GatewaySampler[T]{
+		url: url, interval: interval, state: "unconfigured", store: newHistoryStore(dir, prefix),
+		sample: sample, reset: reset, persist: persist,
+	}
 	if url != "" {
 		key := sha256.Sum256([]byte(prefix + "\x00" + url))
 		m.target, m.state = hex.EncodeToString(key[:]), "waiting"
-		m.store = newHistoryStore(dir, prefix)
 	}
 	return m
 }
 
-func (m *gatewayMonitor[T]) scan(ctx context.Context, from, to int64, handle func(T, int64)) error {
+func (m *GatewaySampler[T]) Configured() bool {
+	return m != nil && m.url != ""
+}
+
+// Start 恢复本采集器的历史，并启动只处理本前缀的采集与清理任务。
+func (m *GatewaySampler[T]) Start(ctx context.Context) {
+	m.lifecycleMu.Lock()
+	defer m.lifecycleMu.Unlock()
+	if m.cancel != nil || m.stopped.Load() {
+		return
+	}
+	ctx, m.cancel = context.WithCancel(ctx)
+	m.wg.Go(func() { runHistoryCleanup(ctx, m.store.dir, m.store.prefix) })
+	if m.Configured() {
+		m.wg.Go(func() {
+			m.restore(ctx)
+			runSampler(ctx, time.Duration(m.interval)*time.Second, m.Collect)
+		})
+	}
+}
+
+func (m *GatewaySampler[T]) Stop() {
+	m.lifecycleMu.Lock()
+	defer m.lifecycleMu.Unlock()
+	if m.stopped.Swap(true) {
+		return
+	}
+	if m.cancel != nil {
+		m.cancel()
+	}
+	m.wg.Wait()
+	m.collectMu.Lock()
+	defer m.collectMu.Unlock()
+	m.store.close()
+}
+
+func (m *GatewaySampler[T]) scan(ctx context.Context, from, to int64, handle func(T, int64)) error {
 	return m.store.scan(ctx, from, jsonl.StrEq("target", m.target), func(line []byte) bool {
 		var record T
 		if json.Unmarshal(line, &record) == nil {
-			ts, epoch := record.sampleIdentity()
+			ts, epoch := record.SampleIdentity()
 			if epoch != "" && ts >= from && ts <= to {
 				handle(record, ts)
 			}
@@ -55,7 +103,7 @@ func (m *gatewayMonitor[T]) scan(ctx context.Context, from, to int64, handle fun
 	})
 }
 
-func (m *gatewayMonitor[T]) restore(ctx context.Context) {
+func (m *GatewaySampler[T]) restore(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	now := time.Now()
@@ -74,13 +122,18 @@ func (m *gatewayMonitor[T]) restore(ctx context.Context) {
 	}
 	if latest != nil {
 		m.mu.Lock()
-		m.latest = latest // 恢复与首次采样在同一协程内顺序执行。
+		if m.latest == nil {
+			m.latest = latest
+		}
 		m.mu.Unlock()
 	}
 }
 
-func (m *gatewayMonitor[T]) collect(ctx context.Context, sample func([]byte, time.Time) (*T, string, error), persist func(T) any) {
-	if ctx.Err() != nil {
+// Collect 执行一次采样并同步保存成功记录。
+func (m *GatewaySampler[T]) Collect(ctx context.Context) {
+	m.collectMu.Lock()
+	defer m.collectMu.Unlock()
+	if !m.Configured() || m.stopped.Load() || ctx.Err() != nil {
 		return
 	}
 	body, err := prometheus.Fetch(ctx, m.url)
@@ -88,14 +141,14 @@ func (m *gatewayMonitor[T]) collect(ctx context.Context, sample func([]byte, tim
 	var record *T
 	state := "fetch_failed"
 	if err == nil {
-		record, state, err = sample(body, now)
+		record, state, err = m.sample(body, now)
 	}
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || m.stopped.Load() {
 		return
 	}
 	valid := err == nil && record != nil
 	if !valid {
-		m.baseline.previous, m.baseline.at = nil, time.Time{}
+		m.reset()
 	}
 	m.mu.Lock()
 	m.attempt, m.state = now.Unix(), state
@@ -104,12 +157,12 @@ func (m *gatewayMonitor[T]) collect(ctx context.Context, sample func([]byte, tim
 	}
 	m.mu.Unlock()
 	if valid {
-		_ = m.store.append(ctx, persist(*record))
+		_ = m.store.append(ctx, m.persist(m.target, *record))
 	}
 }
 
-// gatewayMonitorResult 与各网关的公开响应结构保持一致，公开类型供 OpenAPI 生成器读取。
-type gatewayMonitorResult[T gatewaySample] struct {
+// GatewayResult 与各网关的公开响应结构保持一致，公开类型供 OpenAPI 生成器读取。
+type GatewayResult[T gatewaySample] struct {
 	Configured    bool   `json:"configured"`
 	Interval      int    `json:"interval"`
 	State         string `json:"state"`
@@ -123,13 +176,13 @@ type gatewayMonitorResult[T gatewaySample] struct {
 	BucketSeconds int64  `json:"bucketSeconds"`
 }
 
-func (m *gatewayMonitor[T]) result(ctx context.Context, since int64) (*gatewayMonitorResult[T], error) {
+func (m *GatewaySampler[T]) Result(ctx context.Context, since int64) (*GatewayResult[T], error) {
 	if since < 0 {
 		return nil, errors.New("监控时间窗口无效")
 	}
 	now := time.Now()
-	resp := &gatewayMonitorResult[T]{
-		Configured: m.url != "", Interval: m.interval, State: "unconfigured",
+	resp := &GatewayResult[T]{
+		Configured: m.Configured(), Interval: m.interval, State: "unconfigured",
 		StorageState: m.store.state(), Stale: true, Records: []T{}, To: now.Unix(),
 	}
 	if !resp.Configured {
@@ -139,8 +192,8 @@ func (m *gatewayMonitor[T]) result(ctx context.Context, since int64) (*gatewayMo
 	resp.Latest, resp.LastAttemptAt, resp.State = m.latest, m.attempt, m.state
 	m.mu.RUnlock()
 	if resp.Latest != nil {
-		ts, _ := (*resp.Latest).sampleIdentity()
-		resp.Stale = ts > resp.To || resp.To-ts > staleAfter(m.interval)
+		ts, _ := (*resp.Latest).SampleIdentity()
+		resp.Stale = ts > resp.To || resp.To-ts > SampleMaxAge(m.interval)
 	}
 	if m.interval <= 0 {
 		resp.State, resp.Stale = "disabled", true
@@ -154,7 +207,7 @@ func (m *gatewayMonitor[T]) result(ctx context.Context, since int64) (*gatewayMo
 	buckets := make([]T, resp.To/resp.BucketSeconds-firstBucket+1)
 	add := func(record T, ts int64) {
 		i := ts/resp.BucketSeconds - firstBucket
-		previous, _ := buckets[i].sampleIdentity()
+		previous, _ := buckets[i].SampleIdentity()
 		if ts >= previous {
 			buckets[i] = record
 		}
@@ -163,14 +216,14 @@ func (m *gatewayMonitor[T]) result(ctx context.Context, since int64) (*gatewayMo
 		return nil, err
 	}
 	if resp.Latest != nil {
-		ts, _ := (*resp.Latest).sampleIdentity()
+		ts, _ := (*resp.Latest).SampleIdentity()
 		if ts >= resp.From && ts <= resp.To {
 			add(*resp.Latest, ts)
 		}
 	}
 	resp.StorageState = m.store.state()
 	resp.Records = slices.DeleteFunc(buckets, func(record T) bool {
-		ts, _ := record.sampleIdentity()
+		ts, _ := record.SampleIdentity()
 		return ts == 0
 	})
 	return resp, ctx.Err()

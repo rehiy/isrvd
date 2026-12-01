@@ -191,9 +191,9 @@ func (c *Collector) ContainersMetricsText(ctx context.Context) ([]byte, error) {
 // minStaleAfter 过期判定的下限（秒）：容器并发采集，一轮耗时可能超过短采集间隔。
 const minStaleAfter = 60
 
-// staleAfter 返回容器记录判定为过期的秒数（3 倍采集间隔，不低于下限）；
+// SampleMaxAge 返回采集记录判定为过期的秒数（3 倍采集间隔，不低于下限）；
 // 采集间隔不合法（采集未启动）时返回 0，表示不过滤。
-func staleAfter(interval int) int64 {
+func SampleMaxAge(interval int) int64 {
 	if interval <= 0 {
 		return 0
 	}

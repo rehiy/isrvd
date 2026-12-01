@@ -65,7 +65,7 @@ func (c *Collector) latestContainerRecords(ctx context.Context, now time.Time) (
 		return nil, ErrMonitorUnavailable
 	}
 	cutoff := historyCutoff(now)
-	if stale := staleAfter(int(c.interval / time.Second)); stale > 0 {
+	if stale := SampleMaxAge(int(c.interval / time.Second)); stale > 0 {
 		cutoff = max(cutoff, now.Unix()-stale)
 	}
 	return c.index.read(ctx, c.ctr, now.Unix(), cutoff)
@@ -176,8 +176,8 @@ func (c *Collector) HistoryByName(ctx context.Context, id, name string, sinceSec
 }
 
 // cleanOldFiles 删除 dir 下所有 *_YYYY-MM-DD.jsonl 中超过 retainDays 天的旧文件
-func cleanOldFiles(dir string) {
-	for _, prefix := range []string{HostPrefix, ContainerPrefix, ApisixPrefix, CaddyPrefix} {
+func cleanOldFiles(dir string, prefixes ...string) {
+	for _, prefix := range prefixes {
 		if err := jsonl.CleanOlderThan(dir, historyNaming(prefix), retainDays); err != nil {
 			logman.Warn("monitor: clean old files failed", "dir", dir, "prefix", prefix, "error", err)
 		}
