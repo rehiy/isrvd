@@ -1,10 +1,8 @@
 package monitor
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
-	"slices"
 	"sync"
 	"time"
 
@@ -69,31 +67,31 @@ func (c *Collector) collectContainers(ctx context.Context) {
 		}
 		return
 	}
-	const containerBatchSize = 4
-	for batch := range slices.Chunk(containers, containerBatchSize) {
-		if ctx.Err() != nil {
+	// 每个采样完成后立即保存并释放名额，慢容器只占用自己的并发名额。
+	const parallelSamples = 4
+	slots := make(chan struct{}, parallelSamples)
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	for _, ct := range containers {
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
 			return
 		}
-		var wg sync.WaitGroup
-		records := make([]*Record, len(batch))
-		for i, ct := range batch {
-			wg.Go(func() {
-				sampleCtx, cancel := context.WithTimeout(ctx, containerSampleTimeout)
-				defer cancel()
-				if record := c.CollectContainerStatNow(sampleCtx, ct.ID); record != nil {
-					record.ContainerID = ct.ID
-					record.Swarm = swarmReplica(ct.Labels)
-					records[i] = record
-				}
-			})
-		}
-		wg.Wait()
-		// JSONL 游标按时间读取，每批按样本时间顺序写入。
-		records = slices.DeleteFunc(records, func(record *Record) bool { return record == nil })
-		slices.SortStableFunc(records, func(a, b *Record) int { return cmp.Compare(a.Ts, b.Ts) })
-		for _, record := range records {
-			_ = c.ctr.append(ctx, record)
-		}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			if ctx.Err() != nil {
+				return
+			}
+			sampleCtx, cancel := context.WithTimeout(ctx, containerSampleTimeout)
+			record := c.CollectContainerStatNow(sampleCtx, ct.ID)
+			cancel()
+			if record != nil {
+				record.ContainerID = ct.ID
+				record.Swarm = swarmReplica(ct.Labels)
+				_ = c.ctr.append(ctx, record)
+			}
+		})
 	}
 }
 

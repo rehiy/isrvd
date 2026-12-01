@@ -188,7 +188,7 @@ func (c *Collector) ContainersMetricsText(ctx context.Context) ([]byte, error) {
 
 // ─── 辅助函数 ───
 
-// minStaleAfter 过期判定的下限（秒）：容器分批采集，一轮耗时可能超过短采集间隔。
+// minStaleAfter 过期判定的下限（秒）：容器并发采集，一轮耗时可能超过短采集间隔。
 const minStaleAfter = 60
 
 // staleAfter 返回容器记录判定为过期的秒数（3 倍采集间隔，不低于下限）；

@@ -11,6 +11,7 @@ import (
 	"github.com/docker/docker/api/types/container"
 	"github.com/rehiy/libgo/jsonl"
 	"github.com/rehiy/libgo/logman"
+	"github.com/tidwall/gjson"
 )
 
 const (
@@ -129,7 +130,11 @@ func (c *Collector) History(ctx context.Context, containerID string, sinceSecond
 	var fullID string
 	ambiguous := false
 	buckets := newRecordBuckets(now, sinceSeconds)
-	err := c.ctr.scan(ctx, &cursor, historyCutoff(now), nil, func(line []byte) bool {
+	matchPrefix := func(line []byte) bool {
+		id := gjson.GetBytes(line, "container_id")
+		return id.Type == gjson.String && strings.HasPrefix(id.Str, containerID)
+	}
+	err := c.ctr.scan(ctx, &cursor, historyCutoff(now), matchPrefix, func(line []byte) bool {
 		var record Record
 		if json.Unmarshal(line, &record) != nil || !validRecord(record) ||
 			record.Ts > buckets.to || !strings.HasPrefix(record.ContainerID, containerID) {
@@ -270,13 +275,12 @@ func readContainerNameSince(ctx context.Context, s *historyStore, name string, s
 		return nil, nil
 	}
 	filter := func(line []byte) bool {
-		var record struct {
-			ContainerID string `json:"container_id"`
-			Data        struct {
-				Name string `json:"name"`
-			} `json:"data"`
+		value := gjson.GetBytes(line, "data.name")
+		if value.Type != gjson.String || strings.TrimPrefix(value.Str, "/") != name {
+			return false
 		}
-		return json.Unmarshal(line, &record) == nil && record.ContainerID != "" && strings.TrimPrefix(record.Data.Name, "/") == name
+		id := gjson.GetBytes(line, "container_id")
+		return id.Type == gjson.String && id.Str != ""
 	}
 	return readHistory(ctx, s, time.Now(), sinceSeconds, filter)
 }

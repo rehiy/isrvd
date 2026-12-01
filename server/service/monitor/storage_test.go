@@ -54,3 +54,23 @@ func TestHostExportReadsExistingHistoryWithoutSampling(t *testing.T) {
 		t.Fatalf("host metrics from persisted history: %s (%v)", metrics, err)
 	}
 }
+
+func TestContainerHistoryByNameReadsRecordsAcrossInstances(t *testing.T) {
+	store := newHistoryStore(t.TempDir(), ContainerPrefix)
+	defer store.close()
+	now := time.Now().Unix()
+	for _, record := range []Record{
+		{Ts: now - 10, ContainerID: "old", Data: []byte(`{"name":"/example"}`)},
+		{Ts: now - 8, ContainerID: "unrelated", Data: []byte(`{"name":"/example-other"}`)},
+		{Ts: now - 6, ContainerID: "new", Data: []byte(`{"name":"example"}`)},
+		{Ts: now - 4, Data: []byte(`{"name":"example"}`)},
+	} {
+		if err := store.append(t.Context(), record); err != nil {
+			t.Fatal(err)
+		}
+	}
+	history, err := readContainerNameSince(t.Context(), store, "/example", 60)
+	if err != nil || len(history) != 2 || history[0].ContainerID != "old" || history[1].ContainerID != "new" {
+		t.Fatalf("same-name history returned %+v (%v)", history, err)
+	}
+}
