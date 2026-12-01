@@ -166,7 +166,7 @@ class SwarmOverview extends Vue {
                 this.historyByNode = historyByNode
                 this.historyReady = historyReady
                 this.services = mergeSwarmHistory(tasks, live.values(), historyByNode.values(), this.services, range, clusterNodes)
-                this.trendFailed = targets.length > 0 && sources.length === 0
+                this.trendFailed = targets.length > 0 && live.size === 0
             }
         } catch {
             if (!request.signal.aborted) {
