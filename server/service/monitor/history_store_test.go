@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/rehiy/libgo/jsonl"
 )
 
 func TestHistoryActualWriteFailureAndRecovery(t *testing.T) {
@@ -40,7 +38,7 @@ func TestHistoryActualWriteFailureAndRecovery(t *testing.T) {
 		t.Fatal("write retry was not bounded")
 	}
 	// A successful read must not erase the pending write failure.
-	if err := m.store.scan(t.Context(), &jsonl.Cursor{}, now-60, nil, func([]byte) bool { return true }); err != nil {
+	if err := m.store.scan(t.Context(), now-60, nil, func([]byte) bool { return true }); err != nil {
 		t.Fatal(err)
 	}
 	if m.store.state() != "failed" {
@@ -65,7 +63,7 @@ func TestHistoryCancellationIsNotStorageFailure(t *testing.T) {
 	defer s.close()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := s.scan(ctx, &jsonl.Cursor{}, 0, nil, func([]byte) bool { return true }); err != context.Canceled {
+	if err := s.scan(ctx, 0, nil, func([]byte) bool { return true }); err != context.Canceled {
 		t.Fatal(err)
 	}
 	if s.state() != "waiting" {
@@ -87,7 +85,7 @@ func TestHistoryCancellationWhileIOBusy(t *testing.T) {
 			done := make(chan error, 1)
 			go func() {
 				if operation == "scan" {
-					done <- s.scan(ctx, &jsonl.Cursor{}, 0, nil, func([]byte) bool { return true })
+					done <- s.scan(ctx, 0, nil, func([]byte) bool { return true })
 				} else {
 					done <- s.append(ctx, struct{}{})
 				}
@@ -120,7 +118,7 @@ func TestHistoryScanDoesNotBlockAppend(t *testing.T) {
 	exited := make(chan struct{})
 	go func() {
 		defer close(exited)
-		done <- store.scan(t.Context(), &jsonl.Cursor{}, now-60, nil, func([]byte) bool {
+		done <- store.scan(t.Context(), now-60, nil, func([]byte) bool {
 			close(started)
 			<-release
 			return true

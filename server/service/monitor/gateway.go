@@ -43,8 +43,7 @@ func newGatewayMonitor[T gatewaySample](dir, prefix, url string, interval int) *
 }
 
 func (m *gatewayMonitor[T]) scan(ctx context.Context, from, to int64, handle func(T, int64)) error {
-	var cursor jsonl.Cursor
-	return m.store.scan(ctx, &cursor, from, jsonl.StrEq("target", m.target), func(line []byte) bool {
+	return m.store.scan(ctx, from, jsonl.StrEq("target", m.target), func(line []byte) bool {
 		var record T
 		if json.Unmarshal(line, &record) == nil {
 			ts, epoch := record.sampleIdentity()

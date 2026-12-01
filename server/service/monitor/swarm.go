@@ -7,8 +7,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/rehiy/libgo/jsonl"
-
 	"isrvd/pkgs/docker"
 )
 
@@ -167,8 +165,7 @@ func readSwarmResourceHistory(ctx context.Context, store *historyStore, owners m
 	width := max(60, (since+119)/120)
 	cutoff := now - since
 	buckets := make(map[int64]map[string]swarmTaskSample)
-	var cursor jsonl.Cursor
-	if err := store.scan(ctx, &cursor, cutoff, nil, func(line []byte) bool {
+	if err := store.scan(ctx, cutoff, nil, func(line []byte) bool {
 		var record Record
 		if json.Unmarshal(line, &record) != nil || record.Ts < cutoff || record.Ts > now {
 			return true

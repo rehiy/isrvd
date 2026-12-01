@@ -24,6 +24,7 @@ type historyStore struct {
 	healthMu    sync.RWMutex
 	initialized bool
 	readFailed  bool
+	offsets     historyOffsets
 }
 
 func newHistoryStore(dir, prefix string) *historyStore {
@@ -112,7 +113,13 @@ func (s *historyStore) reader(ctx context.Context) (*jsonl.Store, error) {
 	return s.store, nil
 }
 
-func (s *historyStore) scan(ctx context.Context, cursor *jsonl.Cursor, cutoff int64, filter jsonl.Filter, handle jsonl.LineHandler) error {
+func (s *historyStore) scan(ctx context.Context, cutoff int64, filter jsonl.Filter, handle jsonl.LineHandler) error {
+	return s.read(ctx, func(store *jsonl.Store) error {
+		return s.offsets.scan(ctx, store, cutoff, filter, handle)
+	})
+}
+
+func (s *historyStore) scanIncremental(ctx context.Context, cursor *jsonl.Cursor, cutoff int64, filter jsonl.Filter, handle jsonl.LineHandler) error {
 	return s.read(ctx, func(store *jsonl.Store) error {
 		return cursor.ScanSince(ctx, store, cutoff, "ts", filter, handle)
 	})

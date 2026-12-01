@@ -88,7 +88,7 @@ func (i *recordIndex) read(ctx context.Context, s *historyStore, now, cutoff int
 		clear(i.latest)
 	}
 	i.cutoff = cutoff
-	err := s.scan(ctx, &i.cursor, cutoff, nil, func(line []byte) bool {
+	err := s.scanIncremental(ctx, &i.cursor, cutoff, nil, func(line []byte) bool {
 		var record statsRecord
 		if json.Unmarshal(line, &record) == nil && record.ContainerID != "" && record.Data != nil &&
 			record.Ts >= i.latest[record.ContainerID].Ts {
@@ -126,7 +126,6 @@ func (c *Collector) History(ctx context.Context, containerID string, sinceSecond
 	}
 
 	// 短 ID 必须在整个保留期内唯一，即使冲突的容器不在请求窗口内。
-	var cursor jsonl.Cursor
 	var fullID string
 	ambiguous := false
 	buckets := newRecordBuckets(now, sinceSeconds)
@@ -134,7 +133,7 @@ func (c *Collector) History(ctx context.Context, containerID string, sinceSecond
 		id := gjson.GetBytes(line, "container_id")
 		return id.Type == gjson.String && strings.HasPrefix(id.Str, containerID)
 	}
-	err := c.ctr.scan(ctx, &cursor, historyCutoff(now), matchPrefix, func(line []byte) bool {
+	err := c.ctr.scan(ctx, historyCutoff(now), matchPrefix, func(line []byte) bool {
 		var record Record
 		if json.Unmarshal(line, &record) != nil || !validRecord(record) ||
 			record.Ts > buckets.to || !strings.HasPrefix(record.ContainerID, containerID) {
@@ -216,8 +215,7 @@ func validRecord(record Record) bool {
 // readHistory 按保留窗口扫描并降采样，每个时间桶保留最新记录。
 func readHistory(ctx context.Context, s *historyStore, now time.Time, since int64, filter jsonl.Filter) ([]Record, error) {
 	buckets := newRecordBuckets(now, since)
-	var cursor jsonl.Cursor
-	err := s.scan(ctx, &cursor, buckets.from, filter, func(line []byte) bool {
+	err := s.scan(ctx, buckets.from, filter, func(line []byte) bool {
 		var record Record
 		if json.Unmarshal(line, &record) == nil && validRecord(record) {
 			buckets.add(record)
