@@ -12,6 +12,7 @@ import (
 	"github.com/docker/docker/api/types/container"
 
 	"isrvd/pkgs/docker"
+	"isrvd/server/internal/monitoring"
 )
 
 func TestSwarmResourcesReadsOnlyLocalRunningTasksOnWorker(t *testing.T) {
@@ -42,17 +43,17 @@ func TestSwarmResourcesReadsOnlyLocalRunningTasksOnWorker(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = client.Close() })
 	dir := t.TempDir()
-	writer := newHistoryStore(dir, ContainerPrefix)
+	writer := monitoring.NewHistoryStore(dir, ContainerPrefix)
 	for _, id := range []string{"running", "stopped", "unmanaged"} {
-		if err := writer.append(t.Context(), statsRecord{Ts: time.Now().Unix(), ContainerID: id, Data: &container.StatsResponse{
+		if err := writer.Append(t.Context(), statsRecord{Ts: time.Now().Unix(), ContainerID: id, Data: &container.StatsResponse{
 			MemoryStats: container.MemoryStats{Usage: 100, Limit: 200},
 		}}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	writer.close()
-	reader := newHistoryStore(dir, ContainerPrefix)
-	t.Cleanup(reader.close)
+	writer.Close()
+	reader := monitoring.NewHistoryStore(dir, ContainerPrefix)
+	t.Cleanup(reader.Close)
 	collector := &Collector{docker: client, ctr: reader, index: newRecordIndex(), interval: 15 * time.Second}
 	result, err := collector.SwarmResources(t.Context(), 300)
 	if err != nil || result.NodeID != "worker" || len(result.Services) != 1 {
@@ -66,7 +67,7 @@ func TestSwarmResourcesReadsOnlyLocalRunningTasksOnWorker(t *testing.T) {
 
 func TestSwarmResourceHistoryUsesLatestSamplePerReplica(t *testing.T) {
 	dir := t.TempDir()
-	writer := newHistoryStore(dir, ContainerPrefix)
+	writer := monitoring.NewHistoryStore(dir, ContainerPrefix)
 	now := time.Now().Truncate(time.Minute).Add(40 * time.Second).Unix()
 	bucket := now / 60 * 60
 	sample := func(id string, ts int64, cpu, memory uint64) statsRecord {
@@ -88,13 +89,13 @@ func TestSwarmResourceHistoryUsesLatestSamplePerReplica(t *testing.T) {
 		sample("replica-a", bucket+15, 35, 120),
 		sample("other-service", bucket+20, 15, 999),
 	} {
-		if err := writer.append(t.Context(), record); err != nil {
+		if err := writer.Append(t.Context(), record); err != nil {
 			t.Fatal(err)
 		}
 	}
-	writer.close()
-	reader := newHistoryStore(dir, ContainerPrefix)
-	t.Cleanup(reader.close)
+	writer.Close()
+	reader := monitoring.NewHistoryStore(dir, ContainerPrefix)
+	t.Cleanup(reader.Close)
 	services := map[string]*SwarmServiceResources{}
 	if err := readSwarmResourceHistory(t.Context(), reader, map[string]*SwarmReplica{
 		"replica-a": {ServiceID: "service", TaskID: "task-a", NodeID: "worker"},

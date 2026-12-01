@@ -1,4 +1,4 @@
-package monitor_test
+package monitoring_test
 
 import (
 	"net/http"

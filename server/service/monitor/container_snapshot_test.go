@@ -5,10 +5,12 @@ import (
 	"time"
 
 	"github.com/docker/docker/api/types/container"
+
+	"isrvd/server/internal/monitoring"
 )
 
 func TestContainerSnapshotReadsOnlyFreshSavedSamples(t *testing.T) {
-	c := &Collector{ctr: newHistoryStore(t.TempDir(), ContainerPrefix), index: newRecordIndex(), interval: 15 * time.Second}
+	c := &Collector{ctr: monitoring.NewHistoryStore(t.TempDir(), ContainerPrefix), index: newRecordIndex(), interval: 15 * time.Second}
 	defer c.Stop()
 
 	now := time.Now().Unix()
@@ -22,7 +24,7 @@ func TestContainerSnapshotReadsOnlyFreshSavedSamples(t *testing.T) {
 		}},
 	}
 	for _, r := range records {
-		if err := c.ctr.append(t.Context(), r); err != nil {
+		if err := c.ctr.Append(t.Context(), r); err != nil {
 			t.Fatal(err)
 		}
 	}

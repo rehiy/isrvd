@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"isrvd/pkgs/prometheus"
-	"isrvd/server/service/monitor"
+	"isrvd/server/internal/monitoring"
 )
 
 const monitorPrefix = "apisix"
@@ -52,14 +52,14 @@ type storedMonitorRecord struct {
 
 // Monitor 独立管理本服务的指标采样，与管理 API 的连接状态无关。
 type Monitor struct {
-	*monitor.GatewaySampler[MonitorRecord]
+	*monitoring.GatewaySampler[MonitorRecord]
 	baseline prometheus.Snapshot
 	interval int
 }
 
 func NewMonitor(dir, url string, interval int) *Monitor {
 	m := &Monitor{interval: interval}
-	m.GatewaySampler = monitor.NewGatewaySampler(dir, monitorPrefix, url, interval, m.sample, m.baseline.Reset,
+	m.GatewaySampler = monitoring.NewGatewaySampler(dir, monitorPrefix, url, interval, m.sample, m.baseline.Reset,
 		func(target string, record MonitorRecord) any {
 			return storedMonitorRecord{Target: target, MonitorRecord: record}
 		})
@@ -129,7 +129,7 @@ func (m *Monitor) sample(text []byte, now time.Time) (*MonitorRecord, string, er
 	if len(series) == 0 && values.ActiveConnections == nil && values.EtcdReachable == nil && values.HealthyUpstreams == nil {
 		return nil, "no_metrics", nil
 	}
-	deltas, period := m.baseline.Update(series, process, now, time.Duration(max(monitor.SampleMaxAge(m.interval), 60))*time.Second)
+	deltas, period := m.baseline.Update(series, process, now, time.Duration(max(monitoring.SampleMaxAge(m.interval), 60))*time.Second)
 	if period > 0 {
 		var requests, statusRequests, failures, ingress, egress, duration, count float64
 		var hasRequests, hasIngress, hasEgress bool
@@ -201,7 +201,7 @@ func (m *Monitor) sample(text []byte, now time.Time) (*MonitorRecord, string, er
 // Inspect 读取 APISIX 最新样本或历史。
 func (m *Monitor) Inspect(ctx context.Context, since int64) (*MonitorResult, error) {
 	if m == nil {
-		return nil, monitor.ErrMonitorUnavailable
+		return nil, monitoring.ErrUnavailable
 	}
 	result, err := m.Result(ctx, since)
 	return (*MonitorResult)(result), err

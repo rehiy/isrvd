@@ -1,4 +1,4 @@
-package monitor
+package monitoring
 
 import (
 	"encoding/json"
@@ -10,9 +10,15 @@ import (
 	"time"
 )
 
+type testHistoryRecord struct {
+	Ts          int64           `json:"ts"`
+	Data        json.RawMessage `json:"data"`
+	ContainerID string          `json:"container_id,omitempty"`
+}
+
 func TestHistoryOffsetsSeekWithoutSkippingOutOfOrderRecords(t *testing.T) {
-	store := newHistoryStore(t.TempDir(), ContainerPrefix)
-	defer store.close()
+	store := NewHistoryStore(t.TempDir(), "ctr")
+	defer store.Close()
 	now := time.Now()
 	date := now.Format("2006-01-02")
 	path := filepath.Join(store.dir, historyNaming(store.prefix).FileName(date))
@@ -28,8 +34,8 @@ func TestHistoryOffsetsSeekWithoutSkippingOutOfOrderRecords(t *testing.T) {
 	readIDs := func() []string {
 		t.Helper()
 		var ids []string
-		err := store.scan(t.Context(), now.Unix()-60, nil, func(line []byte) bool {
-			var record Record
+		err := store.Scan(t.Context(), now.Unix()-60, nil, func(line []byte) bool {
+			var record testHistoryRecord
 			if err := json.Unmarshal(line, &record); err != nil {
 				t.Fatal(err)
 			}
@@ -82,8 +88,8 @@ func TestHistoryOffsetsSeekWithoutSkippingOutOfOrderRecords(t *testing.T) {
 }
 
 func TestHistoryOffsetsAcrossDays(t *testing.T) {
-	store := newHistoryStore(t.TempDir(), HostPrefix)
-	defer store.close()
+	store := NewHistoryStore(t.TempDir(), "host")
+	defer store.Close()
 	now := time.Now()
 	previous := now.AddDate(0, 0, -1)
 	for _, sample := range []struct {
@@ -100,7 +106,7 @@ func TestHistoryOffsetsAcrossDays(t *testing.T) {
 	}
 	for _, cutoff := range []int64{previous.Unix(), previous.Unix() + 1} {
 		count := 0
-		if err := store.scan(t.Context(), cutoff, nil, func([]byte) bool { count++; return true }); err != nil {
+		if err := store.Scan(t.Context(), cutoff, nil, func([]byte) bool { count++; return true }); err != nil {
 			t.Fatal(err)
 		}
 		expected := 80
@@ -119,7 +125,7 @@ func historyLine(t *testing.T, ts int64, id string, padding int) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	line, err := json.Marshal(Record{Ts: ts, Data: data, ContainerID: id})
+	line, err := json.Marshal(testHistoryRecord{Ts: ts, Data: data, ContainerID: id})
 	if err != nil {
 		t.Fatal(err)
 	}

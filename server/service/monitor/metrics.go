@@ -185,17 +185,3 @@ func (c *Collector) ContainersMetricsText(ctx context.Context) ([]byte, error) {
 	w.write("gauge", "isrvd_container_pids", "Number of processes in the container.", pids...)
 	return []byte(w.b.String()), nil
 }
-
-// ─── 辅助函数 ───
-
-// minStaleAfter 过期判定的下限（秒）：容器并发采集，一轮耗时可能超过短采集间隔。
-const minStaleAfter = 60
-
-// SampleMaxAge 返回采集记录判定为过期的秒数（3 倍采集间隔，不低于下限）；
-// 采集间隔不合法（采集未启动）时返回 0，表示不过滤。
-func SampleMaxAge(interval int) int64 {
-	if interval <= 0 {
-		return 0
-	}
-	return max(3*int64(interval), minStaleAfter)
-}

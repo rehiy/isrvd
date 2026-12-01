@@ -1,15 +1,11 @@
 package metrics
 
-import (
-	"testing"
-
-	"isrvd/server/service/monitor"
-)
+import "testing"
 
 func TestStatusPublishesCollectionIndependentlyOfScrapable(t *testing.T) {
-	svc := NewService(false, func() (monitor.CollectionStatus, monitor.CollectionStatus) {
-		return monitor.CollectionStatus{State: "ready", StorageState: "failed"},
-			monitor.CollectionStatus{State: "unavailable", StorageState: "waiting"}
+	svc := NewService(false, func() (CollectionStatus, CollectionStatus) {
+		return CollectionStatus{State: "ready", StorageState: "failed"},
+			CollectionStatus{State: "unavailable", StorageState: "waiting"}
 	})
 	status := svc.Status(t.Context())
 	if len(status) != 4 || status[0].Collection == nil || status[0].Collection.StorageState != "failed" ||

@@ -1,4 +1,4 @@
-package monitor
+package monitoring
 
 import (
 	"bufio"
@@ -35,12 +35,12 @@ type historyOffsets struct {
 
 func (i *historyOffsets) scan(ctx context.Context, s *jsonl.Store, cutoff int64, filter jsonl.Filter, handle jsonl.LineHandler) error {
 	now := time.Now()
-	cutoff = max(cutoff, historyCutoff(now))
+	cutoff = max(cutoff, RetentionCutoff(now))
 	if cutoff > now.Unix() {
 		return ctx.Err()
 	}
 	const dateLayout = "2006-01-02"
-	i.prune(time.Unix(historyCutoff(now), 0).In(now.Location()).Format(dateLayout))
+	i.prune(time.Unix(RetentionCutoff(now), 0).In(now.Location()).Format(dateLayout))
 	from := time.Unix(cutoff, 0).In(now.Location())
 	day := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, from.Location())
 	today := now.Format(dateLayout)

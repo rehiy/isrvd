@@ -7,17 +7,19 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"isrvd/server/internal/monitoring"
 )
 
 func TestContainerHistoryShortIDMustBeUniqueAcrossRetention(t *testing.T) {
 	dir := t.TempDir()
-	collector := &Collector{ctr: newHistoryStore(dir, ContainerPrefix)}
+	collector := &Collector{ctr: monitoring.NewHistoryStore(dir, ContainerPrefix)}
 	t.Cleanup(collector.Stop)
 	now := time.Now()
 	firstID := "abcdef" + strings.Repeat("1", 58)
 	secondID := "abcdef" + strings.Repeat("2", 58)
 	first := Record{Ts: now.Unix(), ContainerID: firstID, Data: []byte(`{"name":"/example"}`)}
-	if err := collector.ctr.append(t.Context(), first); err != nil {
+	if err := collector.ctr.Append(t.Context(), first); err != nil {
 		t.Fatal(err)
 	}
 
@@ -28,7 +30,7 @@ func TestContainerHistoryShortIDMustBeUniqueAcrossRetention(t *testing.T) {
 
 	// Seed a retained legacy JSONL file with a collision outside the query window.
 	yesterday := now.AddDate(0, 0, -1)
-	err = os.WriteFile(filepath.Join(dir, historyNaming(ContainerPrefix).FileName(yesterday.Format("2006-01-02"))),
+	err = os.WriteFile(filepath.Join(dir, ContainerPrefix+"_"+yesterday.Format("2006-01-02")+".jsonl"),
 		[]byte(fmt.Sprintf(`{"ts":%d,"container_id":%q,"data":{"name":"/older"}}`+"\n", yesterday.Unix(), secondID)), 0600)
 	if err != nil {
 		t.Fatal(err)
@@ -43,10 +45,10 @@ func TestContainerHistoryShortIDMustBeUniqueAcrossRetention(t *testing.T) {
 
 func TestHostExportReadsExistingHistoryWithoutSampling(t *testing.T) {
 	dir := t.TempDir()
-	collector := &Collector{host: newHistoryStore(dir, HostPrefix)}
+	collector := &Collector{host: monitoring.NewHistoryStore(dir, HostPrefix)}
 	t.Cleanup(collector.Stop)
 	record := Record{Ts: time.Now().Unix(), Data: []byte(`{"system":{"memoryTotal":256,"memoryUsed":64}}`)}
-	if err := collector.host.append(t.Context(), record); err != nil {
+	if err := collector.host.Append(t.Context(), record); err != nil {
 		t.Fatal(err)
 	}
 	metrics, err := collector.HostMetricsText(t.Context())
@@ -56,8 +58,8 @@ func TestHostExportReadsExistingHistoryWithoutSampling(t *testing.T) {
 }
 
 func TestContainerHistoryByNameReadsRecordsAcrossInstances(t *testing.T) {
-	store := newHistoryStore(t.TempDir(), ContainerPrefix)
-	defer store.close()
+	store := monitoring.NewHistoryStore(t.TempDir(), ContainerPrefix)
+	defer store.Close()
 	now := time.Now().Unix()
 	for _, record := range []Record{
 		{Ts: now - 10, ContainerID: "old", Data: []byte(`{"name":"/example"}`)},
@@ -65,7 +67,7 @@ func TestContainerHistoryByNameReadsRecordsAcrossInstances(t *testing.T) {
 		{Ts: now - 6, ContainerID: "new", Data: []byte(`{"name":"example"}`)},
 		{Ts: now - 4, Data: []byte(`{"name":"example"}`)},
 	} {
-		if err := store.append(t.Context(), record); err != nil {
+		if err := store.Append(t.Context(), record); err != nil {
 			t.Fatal(err)
 		}
 	}

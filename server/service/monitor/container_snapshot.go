@@ -7,6 +7,7 @@ import (
 	"github.com/docker/docker/api/types/container"
 
 	"isrvd/pkgs/docker"
+	"isrvd/server/internal/monitoring"
 )
 
 // ContainerSnapshotResult 是概览使用的同一引擎上的最近容器样本。
@@ -29,11 +30,11 @@ type ContainerSnapshotSample struct {
 // ContainerSnapshot 只读取后台采样，无需请求 Docker。
 func (c *Collector) ContainerSnapshot(ctx context.Context) (*ContainerSnapshotResult, error) {
 	if c == nil {
-		return nil, ErrMonitorUnavailable
+		return nil, monitoring.ErrUnavailable
 	}
 	now := time.Now()
 	result := &ContainerSnapshotResult{
-		Enabled: c.interval > 0, Ts: now.Unix(), MaxAgeSeconds: SampleMaxAge(int(c.interval / time.Second)),
+		Enabled: c.interval > 0, Ts: now.Unix(), MaxAgeSeconds: monitoring.SampleMaxAge(int(c.interval / time.Second)),
 		Samples: []ContainerSnapshotSample{},
 	}
 	if !result.Enabled {

@@ -8,7 +8,7 @@ import (
 // completeMonitorContract adds semantics unavailable from static Go type inference.
 // It only changes monitoring operations and their dedicated schemas.
 func (g *generator) completeMonitorContract(oa *OpenAPI) {
-	if schema, ok := oa.Components.Schemas["monitor.CollectionStatus"].(map[string]any); ok {
+	if schema, ok := oa.Components.Schemas["metrics.CollectionStatus"].(map[string]any); ok {
 		schema["required"] = []string{"state", "storageState", "lastAttemptAt", "lastSuccessAt", "lastSavedAt", "stale"}
 		properties := schema["properties"].(map[string]any)
 		properties["state"].(map[string]any)["enum"] = []string{"disabled", "unavailable", "waiting", "ready", "partial", "no_data", "failed"}

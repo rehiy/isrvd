@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"isrvd/server/internal/monitoring"
 	"isrvd/server/service/metrics"
-	"isrvd/server/service/monitor"
 )
 
 const metricsContentType = "text/plain; version=0.0.4; charset=utf-8"
@@ -67,7 +67,7 @@ func (app *App) metricsStatus(c *gin.Context) {
 
 func respondLocalMetrics(c *gin.Context, data []byte, err error) {
 	switch {
-	case errors.Is(err, monitor.ErrMonitorUnavailable):
+	case errors.Is(err, monitoring.ErrUnavailable):
 		respondError(c, http.StatusServiceUnavailable, err.Error())
 	case err != nil:
 		respondError(c, http.StatusBadGateway, err.Error())
