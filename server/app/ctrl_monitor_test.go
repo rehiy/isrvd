@@ -27,6 +27,7 @@ func TestMonitorPermissionsAndAvailability(t *testing.T) {
 	cfg.Members = map[string]*config.MemberConfig{
 		"apisix-reader":  {Username: "apisix-reader", Permissions: []string{"GET /api/monitor/apisix"}},
 		"caddy-reader":   {Username: "caddy-reader", Permissions: []string{"GET /api/monitor/caddy"}},
+		"swarm-reader":   {Username: "swarm-reader", Permissions: []string{"GET /api/monitor/swarm"}},
 		"metrics-reader": {Username: "metrics-reader", Permissions: []string{"GET /api/metrics/apisix"}},
 	}
 	config.Publish(&cfg)
@@ -50,6 +51,10 @@ func TestMonitorPermissionsAndAvailability(t *testing.T) {
 		{"caddy-reader", "/api/monitor/apisix", http.StatusForbidden},
 		{"apisix-reader", "/api/monitor/apisix", http.StatusOK},
 		{"caddy-reader", "/api/monitor/caddy?since=3600", http.StatusOK},
+		{"caddy-reader", "/api/monitor/swarm", http.StatusForbidden},
+		{"swarm-reader", "/api/monitor/swarm", http.StatusServiceUnavailable},
+		{"swarm-reader", "/api/monitor/swarm?since=21600", http.StatusServiceUnavailable},
+		{"swarm-reader", "/api/monitor/swarm?since=1", http.StatusBadRequest},
 		{"apisix-reader", "/api/monitor/apisix?since=-1", http.StatusBadRequest},
 		{"apisix-reader", "/api/monitor/apisix?since=abc", http.StatusBadRequest},
 		{"apisix-reader", "/api/monitor/apisix?since=1.5", http.StatusBadRequest},

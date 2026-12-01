@@ -33,6 +33,8 @@ export interface SystemProbe {
     copilot: boolean
     apisix: boolean
     caddy: boolean
+    apisixMonitor?: boolean
+    caddyMonitor?: boolean
     docker: boolean
     swarm: boolean
     compose: boolean

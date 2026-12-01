@@ -95,6 +95,7 @@ import type {
     DockerRegistryUpsert,
     // Swarm
     SwarmInfo,
+    SwarmResourcesResult,
     SwarmNodeInfo,
     SwarmNodeDetail,
     SwarmNodeLabelUpdate,
@@ -785,8 +786,8 @@ class ApiService {
         return http.get<SwarmInfo>('swarm/info')
     }
 
-    swarmNodeList() {
-        return http.get<SwarmNodeInfo[]>('swarm/nodes')
+    swarmNodeList(config?: HttpRequestConfig) {
+        return http.get<SwarmNodeInfo[]>('swarm/nodes', config)
     }
 
     swarmJoinToken() {
@@ -834,8 +835,8 @@ class ApiService {
         return http.get<{ logs: string[] }>(`swarm/service/${id}/logs`, { params: { tail }, signal })
     }
 
-    swarmTaskList(serviceID = '') {
-        return http.get<SwarmTask[]>('swarm/tasks', { params: serviceID ? { serviceID } : {} })
+    swarmTaskList(serviceID = '', config?: HttpRequestConfig) {
+        return http.get<SwarmTask[]>('swarm/tasks', { ...config, params: serviceID ? { serviceID } : {} })
     }
 
     // ==================== Compose 部署 ====================
@@ -903,6 +904,10 @@ class ApiService {
 
     monitorCaddyInspect(since = 0, config?: HttpRequestConfig) {
         return http.get<CaddyMonitorResult>('monitor/caddy', { ...config, params: { since } })
+    }
+
+    monitorSwarmInspect(since = 0, config?: HttpRequestConfig) {
+        return http.get<SwarmResourcesResult>('monitor/swarm', { ...config, params: { since } })
     }
 
     // ==================== Cron 计划任务 ====================

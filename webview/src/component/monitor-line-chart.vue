@@ -5,15 +5,18 @@ import { Component, Prop, Ref, Vue, toNative } from 'vue-facing-decorator'
 
 import Chart from '@/helper/chart'
 
+type MonitorLinePoint = number | { x: number; y: number | null } | null
+
 @Component
 class MonitorLineChart extends Vue {
     @Prop({ type: String, required: true }) readonly chartKey!: string
+    @Prop({ type: String, default: '' }) readonly label!: string
     @Ref readonly canvasRef!: HTMLCanvasElement
 
-    private chart: Chart<'line', (number | null)[], string> | null = null
+    private chart: Chart<'line', MonitorLinePoint[], string> | null = null
     waiting = true
 
-    flush(data: ChartData<'line', (number | null)[], string>, options: ChartOptions<'line'>) {
+    flush(data: ChartData<'line', MonitorLinePoint[], string>, options: ChartOptions<'line'>) {
         if (!this.canvasRef?.isConnected) {
             return
         }
@@ -28,7 +31,9 @@ class MonitorLineChart extends Vue {
         } else {
             this.chart = markRaw(new Chart(this.canvasRef, { type: 'line', data: snapshot, options }))
         }
-        this.waiting = !snapshot.labels.length
+        this.waiting = !snapshot.labels.length && !snapshot.datasets.some(dataset =>
+            dataset.data.some(point => typeof point === 'number' || (point !== null && point.y !== null))
+        )
     }
 
     clear() {
@@ -47,7 +52,7 @@ export default toNative(MonitorLineChart)
 
 <template>
   <div class="monitor-chart-box">
-    <canvas ref="canvasRef" class="w-full h-full"></canvas>
+    <canvas ref="canvasRef" class="w-full h-full" :role="label ? 'img' : undefined" :aria-label="label || undefined"></canvas>
     <div v-if="waiting" class="absolute inset-0 flex items-center justify-center">
       <span class="text-xs text-slate-300">{{ $t('等待数据...') }}</span>
     </div>

@@ -72,8 +72,6 @@ const messages: Record<string, string> = {
     '健康检查数据不可用': 'Health-check data unavailable',
     '重启、终止或不健康': 'Restarting, dead or unhealthy',
     '资源占用前三名': 'Top 3 Resource Consumers',
-    '条形表示 Docker 主机 CPU 占比；CPU 100% 表示占用 1 个逻辑核': 'Bars show Docker host CPU share; 100% CPU equals one logical core',
-    '按内存占用排序，条形表示占容器内存上限的比例': 'Sorted by memory usage; bars show the share of each container’s memory limit',
     '主机占比': 'Host share',
     '上限占比': 'Limit share',
     '暂无运行中容器': 'No running containers',

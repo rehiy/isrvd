@@ -146,10 +146,6 @@ export default toNative(Overview)
 
       <!-- Swarm 概览区块 -->
       <section v-if="portal.hasPerm('GET /api/swarm/info')" class="card resource-panel resource-service-swarm">
-        <div class="resource-section-heading mb-4">
-          <span class="row-icon resource-service-icon"><i class="fas fa-circle-nodes"></i></span>
-          <h2 class="resource-section-title">{{ $t('Swarm 集群') }}</h2>
-        </div>
         <SwarmOverview ref="swarmRef" />
       </section>
 
@@ -182,11 +178,10 @@ export default toNative(Overview)
       </section>
     </div>
 
-    <!-- 无任何权限时的空状态 -->
+    <!-- 无可查看模块时的空状态 -->
     <div v-if="!hasAnyBlock" class="flex flex-col items-center justify-center py-16 text-slate-400">
       <i class="fas fa-lock text-4xl mb-4"></i>
       <p class="text-sm font-medium">{{ $t('暂无可查看的模块') }}</p>
-      <p class="text-xs mt-1">{{ $t('当前账号未分配任何模块权限') }}</p>
     </div>
   </div>
 </template>

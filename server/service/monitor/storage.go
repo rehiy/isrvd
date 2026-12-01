@@ -31,6 +31,7 @@ type statsRecord struct {
 	Ts          int64                    `json:"ts"`
 	Data        *container.StatsResponse `json:"data"`
 	ContainerID string                   `json:"container_id"`
+	Swarm       *SwarmReplica            `json:"swarm,omitempty"`
 }
 
 // recordIndex 聚合各容器最后保存记录，文件读取由 JSONL 游标负责。

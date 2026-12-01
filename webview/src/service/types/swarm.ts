@@ -12,6 +12,21 @@ export interface SwarmInfo {
     tasks: number
 }
 
+export interface SwarmResourcePoint {
+    ts: number
+    cpuCores: number
+    memoryBytes: number
+    cpuSamples: number
+    memorySamples: number
+    cpuTasks?: string[]
+    memoryTasks?: string[]
+}
+
+export interface SwarmResourcesResult {
+    nodeID: string
+    services: { id: string; latest: SwarmResourcePoint; history: SwarmResourcePoint[] }[]
+}
+
 // 节点列表项
 export interface SwarmNodeInfo {
     id: string
