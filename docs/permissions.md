@@ -76,6 +76,7 @@ Compose 预览接口另需对应的 `PUT /api/compose/{docker,swarm}/:name` 重�
 | `cron` | `GET /api/cron/jobs` | 计划任务（列出） |
 | `monitor` | `GET /api/monitor/apisix` | APISIX 最新监控采样与历史（独立于管理与指标出口权限） |
 | `monitor` | `GET /api/monitor/caddy` | Caddy 最新监控采样与历史（独立于管理与指标出口权限） |
+| `monitor` | `GET /api/monitor/swarm` | 当前 Docker 引擎的 Swarm 服务资源采样与历史。概览还需 Swarm 信息和任务列表权限。 |
 | `metrics` | `GET /api/metrics/apisix` | 指标（APISIX 指标出口） |
 | `metrics` | `GET /api/metrics/caddy` | 指标（Caddy 指标出口） |
 | `metrics` | `GET /api/metrics/host` | 指标（本机监控指标出口） |

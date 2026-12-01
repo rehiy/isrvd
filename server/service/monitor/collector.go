@@ -25,6 +25,7 @@ type Record struct {
 	Ts          int64           `json:"ts"`                     // 采集时间戳（Unix 秒）
 	Data        json.RawMessage `json:"data"`                   // 原始监控数据（主机或容器）
 	ContainerID string          `json:"container_id,omitempty"` // 仅容器监控有值
+	Swarm       *SwarmReplica   `json:"swarm,omitempty"`        // Swarm 容器采样时的任务身份
 }
 
 // Collector 后台监控采集器，负责定时采集和文件存储
@@ -56,6 +57,14 @@ func NewCollector(dockerRaw *docker.DockerService, apisixURL, caddyURL string) *
 		apisix:   newApisixMonitor(dataDir, apisixURL, cfg.Monitor.Interval),
 		caddy:    newCaddyMonitor(dataDir, caddyURL, cfg.Monitor.Interval),
 	}
+}
+
+// GatewaySources 返回当前采集器已配置的网关指标来源。
+func (c *Collector) GatewaySources() (apisix, caddy bool) {
+	if c == nil {
+		return false, false
+	}
+	return c.apisix != nil && c.apisix.url != "", c.caddy != nil && c.caddy.url != ""
 }
 
 // Start 使用构造时的配置快照启动采集；Stop 后必须创建新实例。
@@ -281,6 +290,7 @@ func (c *Collector) collect(ctx context.Context) {
 			wg.Go(func() {
 				if record := c.CollectContainerStatNow(ctx, ct.ID); record != nil {
 					record.ContainerID = ct.ID
+					record.Swarm = swarmReplica(ct.Labels)
 					records[i] = record
 				}
 			})

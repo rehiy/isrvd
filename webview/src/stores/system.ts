@@ -1,17 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, reactive } from 'vue'
 
-import type { BootstrapData, LinkConfig } from '@/service/types'
-
-interface ServiceAvailability {
-    copilot: boolean
-    apisix: boolean
-    caddy: boolean
-    docker: boolean
-    swarm: boolean
-    compose: boolean
-    node: boolean
-}
+import type { BootstrapData, LinkConfig, SystemProbe } from '@/service/types'
 
 /**
  * 系统 Store
@@ -24,10 +14,12 @@ export const useSystemStore = defineStore('system', () => {
 
     const initialized = ref(false)
     const title = ref('')
-    const serviceAvailability = reactive<ServiceAvailability>({
+    const serviceAvailability = reactive<Required<SystemProbe>>({
         copilot: false,
         apisix: false,
         caddy: false,
+        apisixMonitor: false,
+        caddyMonitor: false,
         docker: false,
         swarm: false,
         compose: false,
@@ -50,6 +42,8 @@ export const useSystemStore = defineStore('system', () => {
                 copilot: probe.copilot || false,
                 apisix: probe.apisix || false,
                 caddy: probe.caddy || false,
+                apisixMonitor: probe.apisixMonitor === true,
+                caddyMonitor: probe.caddyMonitor === true,
                 docker: probe.docker || false,
                 swarm: probe.swarm || false,
                 compose: probe.compose || false,
@@ -69,7 +63,7 @@ export const useSystemStore = defineStore('system', () => {
 
     function hasPerm(module: string, founder: boolean, permissions: string[]): boolean {
         const checkAvailability = (seg: string): boolean => {
-            const key = seg as keyof ServiceAvailability
+            const key = seg as keyof SystemProbe
             return !(key in serviceAvailability && !serviceAvailability[key])
         }
 
@@ -77,6 +71,10 @@ export const useSystemStore = defineStore('system', () => {
             const path = module.split(' ')[1]
             const seg = path?.match(/^\/api\/([^/]+)/)?.[1]
             if (seg && !checkAvailability(seg)) {
+                return false
+            }
+            const gatewayMonitor = path?.match(/^\/api\/monitor\/(apisix|caddy)$/)?.[1]
+            if (gatewayMonitor && !checkAvailability(`${gatewayMonitor}Monitor`)) {
                 return false
             }
             const composeTarget = path?.match(/^\/api\/compose\/(docker|swarm)$/)?.[1]

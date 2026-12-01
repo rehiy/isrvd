@@ -77,7 +77,7 @@ func (g *gateway) mergeBootstrap(ctx context.Context, id string, body []byte) []
 		cfg = map[string]any{}
 		payload["config"] = cfg
 	}
-	probe := map[string]any{"node": false, "copilot": false, "apisix": false, "caddy": false, "docker": false, "swarm": false, "compose": false}
+	probe := map[string]any{"node": false, "copilot": false}
 	local, _ := payload["probe"].(map[string]any)
 	payload["probe"] = probe
 
@@ -108,10 +108,9 @@ func applyNodeBootstrap(cfg, probe, localProbe, remoteCfg, remoteProbe map[strin
 			probe[k] = v
 		}
 	}
-	for _, k := range []string{"apisix", "caddy", "docker", "swarm", "compose"} {
-		if v, ok := remoteProbe[k].(bool); ok {
-			probe[k] = v
-		}
+	for _, k := range []string{"apisix", "caddy", "docker", "swarm", "compose", "apisixMonitor", "caddyMonitor"} {
+		v, _ := remoteProbe[k].(bool)
+		probe[k] = v
 	}
 	if title, ok := remoteCfg["title"].(string); ok {
 		cfg["title"] = title

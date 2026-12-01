@@ -59,6 +59,7 @@ func (app *App) overviewBootstrap(c *gin.Context) {
 			Links:          snapshot.Links,
 		}
 		resp.Probe = app.overviewSvc.Probe(ctx, app.availability.Load().probes)
+		resp.Probe.ApisixMonitor, resp.Probe.CaddyMonitor = app.monitorCollector.GatewaySources()
 	}
 
 	respondSuccess(c, "ok", resp)

@@ -1,0 +1,99 @@
+<script lang="ts">
+import { Component, Prop, Vue, Watch, toNative } from 'vue-facing-decorator'
+
+import api from '@/service/api'
+
+import { containerResourceValues, usagePercent } from '@/helper/monitor'
+
+import ResourceTrendCard from './resource-trend-card.vue'
+
+interface ContainerSample extends ReturnType<typeof containerResourceValues> {
+    ts: number
+}
+
+interface RankedContainer extends ContainerSample {
+    historyID: string
+    name: string
+    path?: string
+}
+
+function trendPoint({ ts, cpuPercent, cpuCores, memoryUsage, memoryLimit }: ContainerSample) {
+    return {
+        ts,
+        cpu: cpuPercent !== null && cpuCores ? cpuPercent / cpuCores : null,
+        memory: memoryUsage !== null && memoryLimit ? usagePercent(memoryUsage, memoryLimit) : null,
+    }
+}
+
+@Component({ components: { ResourceTrendCard } })
+class WorkloadTrend extends Vue {
+    @Prop({ required: true }) readonly container!: RankedContainer
+    @Prop({ required: true }) readonly rank!: number
+    @Prop({ required: true }) readonly range!: number
+    loading = false
+    failed = false
+    private samples = new Map<number, ReturnType<typeof trendPoint>>()
+    points: ReturnType<typeof trendPoint>[] = []
+    private request: AbortController | null = null
+
+    @Watch('range')
+    async load() {
+        this.request?.abort()
+        const request = new AbortController()
+        this.request = request
+        this.failed = false
+        this.loading = true
+        try {
+            const { payload } = await api.overviewMonitor({ type: 'container', id: this.container.historyID, since: this.range }, {
+                signal: request.signal, inlineErrors: true, timeout: 10000,
+            })
+            if (!request.signal.aborted) {
+                for (const record of payload ?? []) {
+                    if (!this.samples.has(record.ts)) {
+                        this.samples.set(record.ts, trendPoint({ ts: record.ts, ...containerResourceValues(record) }))
+                    }
+                }
+            }
+        } catch {
+            if (!request.signal.aborted) {
+                this.failed = true
+            }
+        } finally {
+            if (!request.signal.aborted) {
+                this.loading = false
+                this.updateSample()
+            }
+        }
+    }
+
+    @Watch('container')
+    updateSample() {
+        const latest = trendPoint(this.container)
+        this.samples.set(latest.ts, latest)
+        const cutoff = latest.ts - this.range
+        for (const ts of this.samples.keys()) {
+            if (ts < cutoff) {
+                this.samples.delete(ts)
+            }
+        }
+        this.points = [...this.samples.values()]
+    }
+
+    mounted() {
+        this.updateSample()
+        this.load()
+    }
+
+    beforeUnmount() {
+        this.request?.abort()
+    }
+}
+
+export default toNative(WorkloadTrend)
+</script>
+
+<template>
+  <ResourceTrendCard :name="container.name" :rank="rank" :range="range" :end="container.ts" :points="points" :path="container.path" :loading="loading">
+    <p v-if="failed" class="text-xs text-amber-700" role="status">{{ $t('获取监控数据失败') }}</p>
+  </ResourceTrendCard>
+</template>

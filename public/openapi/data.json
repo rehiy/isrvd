@@ -6723,6 +6723,50 @@
         ]
       }
     },
+    "/monitor/swarm": {
+      "get": {
+        "operationId": "get_monitor_swarm",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "description": "提示信息",
+                      "type": "string"
+                    },
+                    "payload": {
+                      "$ref": "#/components/schemas/monitor.SwarmResourcesResult"
+                    },
+                    "success": {
+                      "description": "请求是否成功",
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "summary": "查询 Swarm 监控",
+        "tags": [
+          "monitor"
+        ]
+      }
+    },
     "/overview/bootstrap": {
       "get": {
         "operationId": "get_overview_bootstrap",
@@ -12115,14 +12159,97 @@
         },
         "type": "object"
       },
+      "monitor.SwarmResourcePoint": {
+        "properties": {
+          "cpuCores": {
+            "description": "cpuCores",
+            "type": "number"
+          },
+          "cpuSamples": {
+            "description": "cpuSamples",
+            "type": "integer"
+          },
+          "cpuTasks": {
+            "description": "cpuTasks",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "memoryBytes": {
+            "description": "memoryBytes",
+            "type": "integer"
+          },
+          "memorySamples": {
+            "description": "memorySamples",
+            "type": "integer"
+          },
+          "memoryTasks": {
+            "description": "memoryTasks",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ts": {
+            "description": "ts",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "monitor.SwarmResourcesResult": {
+        "properties": {
+          "nodeID": {
+            "description": "nodeID",
+            "type": "string"
+          },
+          "services": {
+            "description": "services",
+            "items": {
+              "$ref": "#/components/schemas/monitor.SwarmServiceResources"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "monitor.SwarmServiceResources": {
+        "properties": {
+          "history": {
+            "description": "history",
+            "items": {
+              "$ref": "#/components/schemas/monitor.SwarmResourcePoint"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "id",
+            "type": "string"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/monitor.SwarmResourcePoint",
+            "description": "latest"
+          }
+        },
+        "type": "object"
+      },
       "overview.ProbeResponse": {
         "properties": {
           "apisix": {
             "description": "Apisix 网关是否可用",
             "type": "boolean"
           },
+          "apisixMonitor": {
+            "description": "APISIX 指标来源已配置",
+            "type": "boolean"
+          },
           "caddy": {
             "description": "Caddy 服务是否可用",
+            "type": "boolean"
+          },
+          "caddyMonitor": {
+            "description": "Caddy 指标来源已配置",
             "type": "boolean"
           },
           "compose": {

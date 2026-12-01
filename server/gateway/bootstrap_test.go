@@ -28,31 +28,32 @@ func TestValidWebLink(t *testing.T) {
 
 func TestApplyNodeBootstrapUntrustedValues(t *testing.T) {
 	cfg := map[string]any{
-		"title": "center",
+		"title":          "center",
 		"marketplaceUrl": "https://center.example.com",
 	}
-	probe := map[string]any{"docker": false, "caddy": false}
+	probe := map[string]any{}
 	remoteCfg := map[string]any{
-		"title": "node",
+		"title":          "node",
 		"marketplaceUrl": "javascript:alert(1)",
 	}
 	remoteProbe := map[string]any{
-		"docker": "false",
-		"caddy": true,
-		"swarm": 1,
+		"docker":        "false",
+		"caddy":         true,
+		"swarm":         1,
+		"apisixMonitor": true,
 	}
-	applyNodeBootstrap(cfg, probe, nil, remoteCfg, remoteProbe)
+	applyNodeBootstrap(cfg, probe, map[string]any{"caddyMonitor": true}, remoteCfg, remoteProbe)
 	if cfg["title"] != "node" {
 		t.Fatalf("node title was not applied: %v", cfg["title"])
 	}
 	if cfg["marketplaceUrl"] != "https://center.example.com" {
 		t.Fatalf("invalid node marketplace URL was accepted: %v", cfg["marketplaceUrl"])
 	}
-	if probe["docker"] != false || probe["caddy"] != true {
+	if probe["docker"] != false || probe["caddy"] != true || probe["swarm"] != false {
 		t.Fatalf("boolean probe merge mismatch: %#v", probe)
 	}
-	if _, ok := probe["swarm"]; ok {
-		t.Fatal("non-boolean probe was accepted")
+	if probe["apisixMonitor"] != true || probe["caddyMonitor"] != false {
+		t.Fatalf("monitor availability must come from the node: %#v", probe)
 	}
 }
 

@@ -6,6 +6,7 @@ func init() {
 	Register(langEN, map[string]string{
 		"查询 APISIX 监控": "Query APISIX monitoring",
 		"查询 Caddy 监控":  "Query Caddy monitoring",
+		"查询 Swarm 监控":  "Query Swarm monitoring",
 		"读取网关监控失败":     "Failed to read gateway monitoring",
 
 		// APISIX Consumer Token

@@ -10,13 +10,15 @@ import (
 
 // ProbeResponse 探活响应
 type ProbeResponse struct {
-	Copilot bool `json:"copilot"` // Copilot 服务是否可用
-	Apisix  bool `json:"apisix"`  // Apisix 网关是否可用
-	Caddy   bool `json:"caddy"`   // Caddy 服务是否可用
-	Docker  bool `json:"docker"`  // Docker 引擎是否可用
-	Swarm   bool `json:"swarm"`   // Docker Swarm 是否可用
-	Compose bool `json:"compose"` // Compose 服务是否可用
-	Node    bool `json:"node"`    // 多节点管理是否启用（仅中控模式）
+	Copilot       bool `json:"copilot"`       // Copilot 服务是否可用
+	Apisix        bool `json:"apisix"`        // Apisix 网关是否可用
+	Caddy         bool `json:"caddy"`         // Caddy 服务是否可用
+	Docker        bool `json:"docker"`        // Docker 引擎是否可用
+	Swarm         bool `json:"swarm"`         // Docker Swarm 是否可用
+	Compose       bool `json:"compose"`       // Compose 服务是否可用
+	Node          bool `json:"node"`          // 多节点管理是否启用（仅中控模式）
+	ApisixMonitor bool `json:"apisixMonitor"` // APISIX 指标来源已配置
+	CaddyMonitor  bool `json:"caddyMonitor"`  // Caddy 指标来源已配置
 }
 
 // Probe 服务探活（并发检查，整体 5 秒超时）
