@@ -25,10 +25,12 @@ func TestMonitorPermissionsAndAvailability(t *testing.T) {
 	cfg.Monitor = &config.MonitorConfig{Interval: 0}
 	cfg.THA = &config.THAConfig{Enabled: true, HeaderName: "X-Test-User", TrustedCIDRs: []string{"127.0.0.1/32"}}
 	cfg.Members = map[string]*config.MemberConfig{
-		"apisix-reader":  {Username: "apisix-reader", Permissions: []string{"GET /api/monitor/apisix"}},
-		"caddy-reader":   {Username: "caddy-reader", Permissions: []string{"GET /api/monitor/caddy"}},
-		"swarm-reader":   {Username: "swarm-reader", Permissions: []string{"GET /api/monitor/swarm"}},
-		"metrics-reader": {Username: "metrics-reader", Permissions: []string{"GET /api/metrics/apisix"}},
+		"apisix-reader":   {Username: "apisix-reader", Permissions: []string{"GET /api/monitor/apisix"}},
+		"caddy-reader":    {Username: "caddy-reader", Permissions: []string{"GET /api/monitor/caddy"}},
+		"swarm-reader":    {Username: "swarm-reader", Permissions: []string{"GET /api/monitor/swarm"}},
+		"metrics-reader":  {Username: "metrics-reader", Permissions: []string{"GET /api/metrics/apisix"}},
+		"overview-reader": {Username: "overview-reader", Permissions: []string{"GET /api/overview/monitor"}},
+		"workload-reader": {Username: "workload-reader", Permissions: []string{"GET /api/overview/monitor", "GET /api/docker/containers"}},
 	}
 	config.Publish(&cfg)
 	t.Cleanup(func() { config.Publish(previous) })
@@ -38,7 +40,7 @@ func TestMonitorPermissionsAndAvailability(t *testing.T) {
 	app.availability.Store(&availableServices{probes: map[string]func(context.Context) bool{}})
 	group := app.Group("/api")
 	group.Use(app.authMiddleware(app.routeIndex), app.permMiddleware(app.routeIndex), app.serviceAvailableMiddleware())
-	for _, route := range app.defineMonitorRoutes() {
+	for _, route := range append(app.defineMonitorRoutes(), app.defineOverviewRoutes()...) {
 		app.registerRoute(group, route)
 	}
 	for _, check := range []struct {
@@ -47,6 +49,9 @@ func TestMonitorPermissionsAndAvailability(t *testing.T) {
 	}{
 		{"", "/api/monitor/apisix", http.StatusUnauthorized},
 		{"metrics-reader", "/api/monitor/apisix", http.StatusForbidden},
+		{"metrics-reader", "/api/overview/monitor?type=containers&since=0", http.StatusForbidden},
+		{"overview-reader", "/api/overview/monitor?type=containers&since=0", http.StatusForbidden},
+		{"workload-reader", "/api/overview/monitor?type=containers&since=0", http.StatusOK},
 		{"apisix-reader", "/api/monitor/caddy", http.StatusForbidden},
 		{"caddy-reader", "/api/monitor/apisix", http.StatusForbidden},
 		{"apisix-reader", "/api/monitor/apisix", http.StatusOK},
@@ -78,6 +83,13 @@ func TestMonitorPermissionsAndAvailability(t *testing.T) {
 		}
 		if check.status == http.StatusOK && (!body.Success || body.Message != "查询成功") {
 			t.Fatalf("unexpected success message: %+v", body)
+		}
+		if check.user == "workload-reader" {
+			payload, _ := body.Payload.(map[string]any)
+			samples, hasSamples := payload["samples"].([]any)
+			if payload["enabled"] != false || !hasSamples || len(samples) != 0 {
+				t.Fatalf("unexpected disabled snapshot: %+v", payload)
+			}
 		}
 		if check.status == http.StatusBadRequest && (body.Success || body.Message == "" || body.Message == "监控时间窗口无效") {
 			t.Fatalf("binding error details were lost: %+v", body)

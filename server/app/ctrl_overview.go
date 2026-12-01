@@ -83,13 +83,28 @@ func (app *App) overviewUpgrade(c *gin.Context) {
 
 // overviewMonitor 返回监控数据
 // 查询参数：
-//   - type:  "host"（默认）或 "container"
+//   - type:  "host"（默认）、"container"（单容器）或 "containers"（后台批量样本）
 //   - id:    容器 ID（type=container 时必填）
 //   - name:  容器历史可选，查询同名容器重建前后的记录
 //   - since: 时间窗口（秒），默认 3600；传 0 为实时模式（直接采集当前数据，不写入文件）
 func (app *App) overviewMonitor(c *gin.Context) {
 	if app.monitorCollector == nil {
 		respondError(c, http.StatusServiceUnavailable, "监控采集器未启动")
+		return
+	}
+
+	kind := c.DefaultQuery("type", "host")
+	if kind == "containers" {
+		if err := app.accountSvc.PermCheck(c.GetString("username"), "查询容器列表", http.MethodGet, "/api/docker/containers"); err != nil {
+			respondError(c, http.StatusForbidden, err.Error())
+			return
+		}
+		snapshot, err := app.monitorCollector.ContainerSnapshot(c.Request.Context())
+		if err != nil {
+			respondError(c, http.StatusInternalServerError, "获取监控数据失败")
+			return
+		}
+		respondSuccess(c, "查询成功", snapshot)
 		return
 	}
 
@@ -110,7 +125,7 @@ func (app *App) overviewMonitor(c *gin.Context) {
 	}
 
 	id := ""
-	if c.DefaultQuery("type", "host") == "container" {
+	if kind == "container" {
 		if id = c.Query("id"); id == "" {
 			respondError(c, http.StatusBadRequest, "缺少容器 ID")
 			return

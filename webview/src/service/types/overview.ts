@@ -164,3 +164,19 @@ export interface MonitorContainerRecord {
     container_id?: string
     data: DockerNativeStats | DockerContainerStats
 }
+
+export interface ContainerSnapshotSample {
+    id: string
+    ts: number
+    cpuPercent?: number
+    cpuCores?: number
+    memoryUsage?: number
+    memoryLimit?: number
+}
+
+export interface ContainerSnapshotResult {
+    enabled: boolean
+    ts: number
+    maxAgeSeconds: number
+    samples: ContainerSnapshotSample[]
+}

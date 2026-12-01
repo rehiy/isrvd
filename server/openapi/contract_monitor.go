@@ -94,3 +94,44 @@ func (g *generator) completeMonitorContract(oa *OpenAPI) {
 		}
 	}
 }
+
+// completeContainerSnapshotContract 补齐概览路由按查询模式返回的不同结构。
+func completeContainerSnapshotContract(oa *OpenAPI, schemas map[string]*SchemaInfo) {
+	raw := oa.Paths["/overview/monitor"]["get"]
+	if raw == nil {
+		return
+	}
+	op := raw.(map[string]any)
+	op["description"] = "默认查询本机或指定容器的历史。since=0 实时采集。type=containers 只批量读取后台最新样本，后台采集禁用时返回 enabled=false 和空数组；批量读取另需 GET /api/docker/containers 权限。"
+	parameters := []map[string]any{
+		{"name": "type", "in": "query", "description": "host（默认）、container（单容器）、containers（容器最新样本批量读取）", "schema": map[string]any{"type": "string"}},
+		{"name": "since", "in": "query", "description": "历史秒数，0 表示实时采集，批量模式忽略", "schema": map[string]any{"type": "integer", "default": 3600}},
+		{"name": "id", "in": "query", "description": "单容器模式必填，完整或唯一短 ID", "schema": map[string]any{"type": "string"}},
+		{"name": "name", "in": "query", "description": "仅单容器历史模式可选，用于查询重建前后的同名容器", "schema": map[string]any{"type": "string"}},
+	}
+	op["parameters"] = parameters
+	responses := op["responses"].(map[string]any)
+	responses["403"] = map[string]any{"description": "缺少监控读取权限，或批量模式缺少容器列表权限"}
+	for name, fields := range map[string][]string{
+		"monitor.ContainerSnapshotResult": {"enabled", "ts", "maxAgeSeconds", "samples"},
+		"monitor.ContainerSnapshotSample": {"id", "ts"},
+	} {
+		if schema, ok := oa.Components.Schemas[name].(map[string]any); ok {
+			schema["required"] = fields
+		}
+	}
+	response := responses["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)
+	response["schema"] = map[string]any{
+		"allOf": []any{
+			map[string]any{"$ref": "#/components/schemas/APIResponse"},
+			map[string]any{"type": "object", "properties": map[string]any{
+				"payload": map[string]any{"anyOf": []any{
+					buildDataSchema("monitor.ContainerSnapshotResult", schemas),
+					buildDataSchema("monitor.Record", schemas),
+					buildDataSchema("monitor.[]Record", schemas),
+					map[string]any{"type": "object", "nullable": true, "enum": []any{nil}},
+				}},
+			}},
+		},
+	}
+}

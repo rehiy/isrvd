@@ -7,6 +7,7 @@ import type { HttpRequestConfig } from './client'
 import type {
     // Overview
     BootstrapData,
+    ContainerSnapshotResult,
     SystemVersionInfo,
     MonitorHostRecord,
     MonitorContainerRecord,
@@ -155,6 +156,10 @@ class ApiService {
     overviewMonitor(params?: { type: 'container'; id: string; name?: string; since?: number }, config?: HttpRequestConfig): Promise<{ payload?: MonitorContainerRecord[] }>
     overviewMonitor(params?: { type?: 'host' | 'container'; id?: string; name?: string; since?: number }, config?: HttpRequestConfig): Promise<{ payload?: MonitorHostRecord | MonitorContainerRecord | MonitorHostRecord[] | MonitorContainerRecord[] | null }> {
         return http.get<MonitorHostRecord | MonitorContainerRecord | MonitorHostRecord[] | MonitorContainerRecord[] | null>('overview/monitor', { ...config, params })
+    }
+
+    overviewContainerSnapshot(config?: HttpRequestConfig) {
+        return http.get<ContainerSnapshotResult | MonitorHostRecord>('overview/monitor', { ...config, params: { type: 'containers', since: 0 } })
     }
 
     overviewVersion(config?: AxiosRequestConfig) {

@@ -206,13 +206,8 @@ func readSwarmResourceHistory(ctx context.Context, store *historyStore, owners m
 func swarmResourceSample(record statsRecord) SwarmResourcePoint {
 	point := SwarmResourcePoint{Ts: record.Ts}
 	data := record.Data
-	cpu, previous := data.CPUStats, data.PreCPUStats
-	cores := cpu.OnlineCPUs
-	if cores == 0 {
-		cores = uint32(len(cpu.CPUUsage.PercpuUsage))
-	}
-	if cores > 0 && previous.SystemUsage > 0 && cpu.SystemUsage > previous.SystemUsage && cpu.CPUUsage.TotalUsage >= previous.CPUUsage.TotalUsage {
-		point.CPUCores = float64(cpu.CPUUsage.TotalUsage-previous.CPUUsage.TotalUsage) * float64(cores) / float64(cpu.SystemUsage-previous.SystemUsage)
+	if used, cores, ok := containerCPUUsage(data); ok && cores > 0 {
+		point.CPUCores = used
 		point.CPUSamples = 1
 	}
 	if data.MemoryStats.Limit > 0 || data.MemoryStats.Usage > 0 {

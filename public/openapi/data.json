@@ -6803,52 +6803,38 @@
     },
     "/overview/monitor": {
       "get": {
+        "description": "默认查询本机或指定容器的历史。since=0 实时采集。type=containers 只批量读取后台最新样本，后台采集禁用时返回 enabled=false 和空数组；批量读取另需 GET /api/docker/containers 权限。",
         "operationId": "get_overview_monitor",
         "parameters": [
           {
+            "description": "host（默认）、container（单容器）、containers（容器最新样本批量读取）",
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "历史秒数，0 表示实时采集，批量模式忽略",
             "in": "query",
             "name": "since",
-            "required": false,
             "schema": {
-              "type": "string"
+              "default": 3600,
+              "type": "integer"
             }
           },
           {
-            "in": "query",
-            "name": "type",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
+            "description": "单容器模式必填，完整或唯一短 ID",
             "in": "query",
             "name": "id",
-            "required": false,
             "schema": {
               "type": "string"
             }
           },
           {
-            "in": "query",
-            "name": "type",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "id",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
+            "description": "仅单容器历史模式可选，用于查询重建前后的同名容器",
             "in": "query",
             "name": "name",
-            "required": false,
             "schema": {
               "type": "string"
             }
@@ -6859,11 +6845,46 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse"
+                    },
+                    {
+                      "properties": {
+                        "payload": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/monitor.ContainerSnapshotResult"
+                            },
+                            {
+                              "$ref": "#/components/schemas/monitor.Record"
+                            },
+                            {
+                              "items": {
+                                "$ref": "#/components/schemas/monitor.Record"
+                              },
+                              "type": "array"
+                            },
+                            {
+                              "enum": [
+                                null
+                              ],
+                              "nullable": true,
+                              "type": "object"
+                            }
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
                 }
               }
             },
             "description": "成功"
+          },
+          "403": {
+            "description": "缺少监控读取权限，或批量模式缺少容器列表权限"
           }
         },
         "summary": "获取监控数据",
@@ -12155,6 +12176,107 @@
           "requestsPerSecond": {
             "description": "请求累计计数的区间差分，req/s",
             "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "monitor.ContainerSnapshotResult": {
+        "properties": {
+          "enabled": {
+            "description": "后台采集是否开启",
+            "type": "boolean"
+          },
+          "maxAgeSeconds": {
+            "description": "样本有效期（秒），禁用时为 0",
+            "type": "integer"
+          },
+          "samples": {
+            "description": "可用样本，无样本时为 []",
+            "items": {
+              "$ref": "#/components/schemas/monitor.ContainerSnapshotSample"
+            },
+            "type": "array"
+          },
+          "ts": {
+            "description": "服务端查询时间（Unix 秒）",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "ts",
+          "maxAgeSeconds",
+          "samples"
+        ],
+        "type": "object"
+      },
+      "monitor.ContainerSnapshotSample": {
+        "properties": {
+          "cpuCores": {
+            "description": "Docker 引擎逻辑核数",
+            "type": "integer"
+          },
+          "cpuPercent": {
+            "description": "所用 CPU 核数 × 100",
+            "type": "number"
+          },
+          "id": {
+            "description": "完整容器 ID",
+            "type": "string"
+          },
+          "memoryLimit": {
+            "description": "容器内存上限（字节）",
+            "type": "integer"
+          },
+          "memoryUsage": {
+            "description": "扣除非活跃文件缓存后的字节数",
+            "type": "integer"
+          },
+          "ts": {
+            "description": "采样时间（Unix 秒）",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "ts"
+        ],
+        "type": "object"
+      },
+      "monitor.Record": {
+        "properties": {
+          "container_id": {
+            "description": "仅容器监控有值",
+            "type": "string"
+          },
+          "data": {
+            "description": "原始监控数据（主机或容器）",
+            "type": "object"
+          },
+          "swarm": {
+            "$ref": "#/components/schemas/monitor.SwarmReplica",
+            "description": "Swarm 容器采样时的任务身份"
+          },
+          "ts": {
+            "description": "采集时间戳（Unix 秒）",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "monitor.SwarmReplica": {
+        "properties": {
+          "nodeID": {
+            "description": "nodeID",
+            "type": "string"
+          },
+          "serviceID": {
+            "description": "serviceID",
+            "type": "string"
+          },
+          "taskID": {
+            "description": "taskID",
+            "type": "string"
           }
         },
         "type": "object"
