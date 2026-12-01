@@ -80,6 +80,7 @@ func (g *generator) buildOpenAPI() (*OpenAPI, error) {
 
 	g.completeBasicAuthContract(oa, allSchemas)
 	g.completeMonitorContract(oa)
+	completeContainerSnapshotContract(oa, allSchemas)
 	if err := oa.retainReferencedSchemas(); err != nil {
 		return nil, err
 	}

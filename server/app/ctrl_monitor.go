@@ -6,6 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"isrvd/server/service/apisix"
+	"isrvd/server/service/caddy"
 	"isrvd/server/service/monitor"
 )
 
@@ -47,9 +49,9 @@ func (app *App) monitorApisixInspect(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	var result *monitor.ApisixMonitorResult
+	var result *apisix.MonitorResult
 	var err error
-	result, err = app.monitorCollector.ApisixMonitor(c.Request.Context(), query.Since)
+	result, err = app.apisixMonitor.Inspect(c.Request.Context(), query.Since)
 	if errors.Is(err, monitor.ErrMonitorUnavailable) {
 		respondError(c, http.StatusServiceUnavailable, err.Error())
 		return
@@ -69,9 +71,9 @@ func (app *App) monitorCaddyInspect(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	var result *monitor.CaddyMonitorResult
+	var result *caddy.MonitorResult
 	var err error
-	result, err = app.monitorCollector.CaddyMonitor(c.Request.Context(), query.Since)
+	result, err = app.caddyMonitor.Inspect(c.Request.Context(), query.Since)
 	if errors.Is(err, monitor.ErrMonitorUnavailable) {
 		respondError(c, http.StatusServiceUnavailable, err.Error())
 		return

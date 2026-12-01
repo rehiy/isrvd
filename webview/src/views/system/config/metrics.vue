@@ -5,7 +5,7 @@ import { useConfigStore, usePortal } from '@/stores'
 
 import api from '@/service/api'
 import { absUrl } from '@/service/client'
-import type { MetricsGatewayName, MetricsLocalName, MetricsSourceName, MetricsSourceStatus } from '@/service/types'
+import type { MetricsCollectionStatus, MetricsGatewayName, MetricsLocalName, MetricsSourceName, MetricsSourceStatus } from '@/service/types'
 
 import { copyToClipboard } from '@/helper/dom'
 
@@ -17,6 +17,22 @@ const SOURCES = [
     { name: 'apisix', label: 'APISIX', desc: '请求数、状态码、耗时与响应流量' },
     { name: 'caddy', label: 'Caddy', desc: '请求数、状态码、耗时与响应流量' },
 ] as const
+
+const COLLECTION_LABELS: Record<MetricsCollectionStatus['state'], string> = {
+    disabled: '监控历史采集未开启',
+    unavailable: '采集器不可用',
+    waiting: '等待监控采样',
+    ready: '监控正常',
+    partial: '部分监控指标暂不可用',
+    no_data: '暂无运行中容器',
+    failed: '采样失败',
+}
+
+const STORAGE_LABELS: Record<MetricsCollectionStatus['storageState'], string> = {
+    waiting: '等待存储检查',
+    ready: '历史存储正常',
+    failed: '历史存储异常',
+}
 
 @Component({ components: { ToggleCard } })
 class ConfigMetrics extends Vue {
@@ -55,8 +71,10 @@ class ConfigMetrics extends Vue {
         if (name === 'host') {
             return true
         }
-        const module = name === 'containers' ? 'docker' : name
-        return this.portal.initialized && this.portal.serviceAvailability[module]
+        if (name === 'containers') {
+            return this.portal.initialized && (this.portal.serviceAvailability.docker || this.canReadStatus || this.canReadConfig)
+        }
+        return this.portal.initialized && this.portal.serviceAvailability[name]
             && (!this.statusKnown || this.statuses.some(status => status.name === name && status.available))
     }
 
@@ -72,6 +90,8 @@ class ConfigMetrics extends Vue {
                 local: this.isLocal(source.name),
                 controllable: this.isLocal(source.name) ? this.canEditConfig : !!status && this.canToggle(status),
                 state: this.sourceState(status),
+                collectionLabel: status?.collection && COLLECTION_LABELS[status.collection.state],
+                storageLabel: status?.collection && STORAGE_LABELS[status.collection.storageState],
             }
         })
     }
@@ -178,6 +198,10 @@ class ConfigMetrics extends Vue {
         }
     }
 
+    formatSavedAt(ts: number) {
+        return new Date(ts * 1000).toLocaleString(this.portal.locale)
+    }
+
     async copyEndpoint(url: string) {
         const ok = await copyToClipboard(url)
         this.portal.showNotification(ok ? 'success' : 'error', this.$t(ok ? '已复制' : '复制失败'))
@@ -253,6 +277,23 @@ export default toNative(ConfigMetrics)
           <template v-if="!source.controllable && !(source.local && canReadConfig)" #control></template>
           <div class="space-y-3">
             <p v-if="source.status?.error" class="text-xs text-red-500 break-all">{{ source.status.error }}</p>
+            <dl v-if="source.status?.collection" class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+              <dt class="text-slate-500">{{ $t('采集状态') }}</dt>
+              <dd :class="['failed', 'unavailable', 'partial'].includes(source.status.collection.state) ? 'text-amber-700' : 'text-slate-600'">
+                {{ $t(source.collectionLabel || '等待监控采样') }}
+              </dd>
+              <dt class="text-slate-500">{{ $t('存储状态') }}</dt>
+              <dd :class="source.status.collection.storageState === 'failed' ? 'text-amber-700' : 'text-slate-600'">
+                {{ $t(source.storageLabel || '等待存储检查') }}
+              </dd>
+              <template v-if="source.status.collection.lastSavedAt > 0">
+                <dt class="text-slate-500">{{ $t('最近保存时间') }}</dt>
+                <dd class="text-slate-600 tabular-nums">
+                  {{ formatSavedAt(source.status.collection.lastSavedAt) }}
+                  <span v-if="source.status.collection.stale" class="text-amber-700">{{ $t('监控数据已过期') }}</span>
+                </dd>
+              </template>
+            </dl>
             <div class="flex items-start gap-2">
               <code class="detail-value-mono flex-1 min-w-0">{{ source.url }}</code>
               <button type="button" class="btn-icon-slate flex-shrink-0" :title="$t('复制地址')" :aria-label="$t('复制地址')" :disabled="!source.permitted" @click="copyEndpoint(source.url)">

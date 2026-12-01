@@ -3,7 +3,7 @@
 模块名：`metrics`。始终可用；未配置 Caddy / APISIX Admin 地址时，对应出口返回 404。所有路由需在成员 `permissions` 中逐条授予对应的 `METHOD /api/metrics...` 权限（创始人除外）。
 
 - **指标出口**：`/api/metrics/apisix`、`/api/metrics/caddy` 每次请求直接抓取并原样返回网关指标，不解析、差分、聚合或保存历史；`/api/metrics/host`、`/api/metrics/containers` 导出最后保存的监控记录，不重新采集。各出口独立授权。
-- **范围**：最后保存记录只用于上述两个本机/容器出口；`/api/overview/monitor`、`/api/docker/container/:id/stats` 及实时采集、历史响应不受影响。
+- **范围**：本机与容器的指标出口读取后台保存的记录，监控历史和 Swarm 资源统计也使用这些样本。`/api/overview/monitor?since=0` 和 `/api/docker/container/:id/stats` 仍提供实时采集。
 - **开关**：本机与容器出口默认启用，持久化在 `metrics` 配置分区，仅通过系统配置修改（保存后生效）；禁用只阻止对应出口读取，不影响其他监控、监控日志或告警。Caddy / APISIX 的指标开关是网关自身状态，经 Admin API 由 `PUT /api/caddy/metrics`、`PUT /api/apisix/metrics` 修改（立即生效）。
 - **页面**：系统配置 → 监控指标（`/system/config/metrics`）统一管理监控采集间隔与指标出口，两者互不联动；告警规则与 Webhook 通道位于「告警通知」。内置概览通过独立 `/api/monitor/apisix`、`/api/monitor/caddy` 查询结构化采样与短期历史（见 [overview.md](overview.md#网关监控monitor-模块)），不请求指标原文出口；长周期分析由外部监控系统处理。
 
@@ -64,7 +64,7 @@ scrape_configs:
 
 本机和容器出口未配置开关时默认启用。禁用时在读取记录前返回 503 和统一 JSON 错误 `指标出口已禁用`，不输出指标文本；开关只控制出口读取，不影响后台采集、历史保存或告警。开关与成员抓取权限相互独立。
 
-`/api/metrics/host` 每次请求直接读取最后保存的主机记录，不重新采集。记录的新鲜度由 `monitor.interval` 和存储刷盘决定；后台采集关闭时仅能读取既有记录。尚无保存记录时返回 200 和空文本，存储未就绪返回 503，读取或解析失败返回 502。其余指标均为该记录中的采样值，`isrvd_host_cpu_usage_percent` 为各逻辑核使用率的算术平均，反映采集时刻而非区间平均。出口不输出逐样本时间戳，抓取端可用 `time() - isrvd_host_last_collect_timestamp_seconds` 判断数据是否过期。输出指标（`_total` 为 counter，其余为 gauge）：
+`/api/metrics/host` 每次请求直接读取最后保存的主机记录，不重新采集。记录的新鲜度由 `monitor.interval` 和最近一次成功写入决定；后台采集关闭时仅能读取既有记录。尚无保存记录时返回 200 和空文本，存储未就绪返回 503，读取或解析失败返回 502。其余指标均为该记录中的采样值，`isrvd_host_cpu_usage_percent` 为各逻辑核使用率的算术平均，反映采集时刻而非区间平均。出口不输出逐样本时间戳，抓取端可用 `time() - isrvd_host_last_collect_timestamp_seconds` 判断数据是否过期。输出指标（`_total` 为 counter，其余为 gauge）：
 
 | 指标 | 标签 |
 |------|------|
@@ -78,7 +78,7 @@ scrape_configs:
 | `isrvd_host_gpu_utilization_percent`、`_memory_used_bytes`、`_memory_total_bytes`、`_temperature_celsius` | `gpu` `name`（无 GPU 时不输出） |
 | `isrvd_go_goroutines`、`isrvd_go_memory_alloc_bytes`（堆已分配字节） | isrvd 进程自身，不属于主机 |
 
-`/api/metrics/containers` 从保留文件读取各容器最后一条记录，不请求 Docker Stats / Top；首次抓取恢复保留期内的记录，之后只读取新增行。无记录返回 200 和空文本，存储未就绪返回 503，读取失败返回 502。超过 `max(3 × monitor.interval, 60)` 秒未更新的记录不输出；样本以 `name` 和完整 `id` 标识，不含 `image` 标签：
+`/api/metrics/containers` 从保留文件读取各容器最后一条记录，不请求 Docker Stats / Top；首次抓取从有效窗口所在的日期文件恢复记录，之后只读取新增行；禁用采集时有效窗口为保留期。无记录返回 200 和空文本，存储未就绪返回 503，读取失败返回 502。超过 `max(3 × monitor.interval, 60)` 秒未更新的记录不输出；样本以 `name` 和完整 `id` 标识，不含 `image` 标签：
 
 | 指标 | 标签 | 说明 |
 |------|------|------|
@@ -105,8 +105,8 @@ isrvd_get "/metrics/status"
 
 ```json
 [
-  { "name": "host", "configured": true, "available": true, "enabled": true, "scrapable": true, "url": "/api/metrics/host" },
-  { "name": "containers", "configured": true, "available": false, "enabled": false, "scrapable": false, "url": "/api/metrics/containers" },
+  { "name": "host", "configured": true, "available": true, "enabled": true, "scrapable": true, "url": "/api/metrics/host", "collection": { "state": "ready", "storageState": "ready", "lastAttemptAt": 1780000000, "lastSuccessAt": 1780000000, "lastSavedAt": 1780000000, "stale": false } },
+  { "name": "containers", "configured": true, "available": false, "enabled": false, "scrapable": false, "url": "/api/metrics/containers", "collection": { "state": "unavailable", "storageState": "waiting", "lastAttemptAt": 0, "lastSuccessAt": 0, "lastSavedAt": 0, "stale": false } },
   { "name": "caddy", "configured": true, "available": true, "enabled": true, "scrapable": true, "url": "/api/metrics/caddy" },
   { "name": "apisix", "configured": false, "available": false, "enabled": false, "scrapable": false, "url": "/api/metrics/apisix" }
 ]
@@ -122,6 +122,20 @@ isrvd_get "/metrics/status"
 | `scrapable` | boolean | 本机和容器由 enabled 与 available 推导，不执行采集，不保证实际采集成功；网关实际检查抓取结果 |
 | `url` | string | 所有来源均为 isrvd API 出口路径，不返回上游地址、URL 用户信息或查询凭据；节点和子路径部署需按当前 API 根路径生成出口地址 |
 | `error` | string? | 按请求语言翻译的最近一次检查失败原因；管理接口失败仅返回通用提示，不泄露上游响应或凭据 |
+| `collection` | object? | 本机和容器的后台采集与历史存储状态；网关省略 |
+
+`collection` 仅报告当前采集器的运行状态。查询不会触发采集或读取历史；应用启动或配置重载前写入的记录仍可查询，时间戳不会回填到此状态。
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `state` | string | `disabled` 采集禁用，`unavailable` 采集器未就绪，`waiting` 首轮未完成，`ready` 最近一轮采样成功，`partial` 部分容器采样成功，`no_data` 当前没有容器，`failed` 最近一轮未取得样本或无法列出容器 |
+| `storageState` | string | `waiting` 尚未读写，`ready` 最近读写正常，`failed` 最近读写有失败。写入故障不改变采样状态 |
+| `lastAttemptAt` | integer | 最近一轮采集结束时间，Unix 秒，未完成为 0 |
+| `lastSuccessAt` | integer | 最近取得的样本时间，Unix 秒，未采到为 0 |
+| `lastSavedAt` | integer | 最近成功写入的样本时间，Unix 秒，未保存为 0 |
+| `stale` | boolean | 采集启用且本次运行已有保存记录时，最近保存样本超过 `max(3 × monitor.interval, 60)` 秒或其时间超前 |
+
+监控指标页面分别展示指标出口、采样与存储状态。配置权限或接口状态读取权限可使容器卡片在 Docker 不可用时仍显示。
 
 页面在 bootstrap 完成后、手动刷新、系统配置保存/重载和网关操作后查询状态，不轮询，需 `GET /api/metrics/status` 权限；无此权限时不请求。状态查询失败或开关状态未知时禁止网关开关操作，手动刷新可重试。本机/容器开关以系统配置草稿为准，不依赖状态读取权限；仅有指标权限的用户可操作网关开关，无需系统配置权限。开启本机/容器出口不会自动开启采集，也不保证记录持续更新；外部监控抓取须分别授予各出口权限。
 

@@ -10,6 +10,7 @@ import (
 	"isrvd/pkgs/prometheus"
 	"isrvd/server/config"
 	"isrvd/server/i18n"
+	"isrvd/server/service/monitor"
 )
 
 // 指标来源标识
@@ -35,14 +36,16 @@ type source struct {
 type Service struct {
 	sources             []source
 	containersAvailable bool
+	localCollection     func() (monitor.CollectionStatus, monitor.CollectionStatus)
 }
 
 const statusTimeout = 5 * time.Second
 
 // NewService 创建指标服务；网关通过 AddGateway 登记。
-func NewService(containersAvailable bool) *Service {
+func NewService(containersAvailable bool, localCollection func() (monitor.CollectionStatus, monitor.CollectionStatus)) *Service {
 	return &Service{
 		containersAvailable: containersAvailable,
+		localCollection:     localCollection,
 	}
 }
 
@@ -62,14 +65,15 @@ func (s *Service) Scrape(ctx context.Context, gateway string) ([]byte, error) {
 
 // SourceStatus 单个来源的指标状态
 type SourceStatus struct {
-	Name           string `json:"name"`                     // host / containers / caddy / apisix
-	Configured     bool   `json:"configured"`               // 是否已配置抓取地址；本机与容器始终为 true
-	Available      bool   `json:"available"`                // 本机采集能力或网关管理服务是否可用
-	Enabled        bool   `json:"enabled"`                  // 是否已开启指标
-	EnabledUnknown bool   `json:"enabledUnknown,omitempty"` // 网关开关查询失败，enabled 不代表关闭
-	Scrapable      bool   `json:"scrapable"`                // 本机出口就绪状态或网关抓取检查结果
-	URL            string `json:"url"`                      // 抓取地址
-	Error          string `json:"error,omitempty"`          // 最近一次检查失败的原因
+	Name           string                    `json:"name"`                     // host / containers / caddy / apisix
+	Configured     bool                      `json:"configured"`               // 是否已配置抓取地址；本机与容器始终为 true
+	Available      bool                      `json:"available"`                // 本机采集能力或网关管理服务是否可用
+	Enabled        bool                      `json:"enabled"`                  // 是否已开启指标
+	EnabledUnknown bool                      `json:"enabledUnknown,omitempty"` // 网关开关查询失败，enabled 不代表关闭
+	Scrapable      bool                      `json:"scrapable"`                // 本机出口就绪状态或网关抓取检查结果
+	URL            string                    `json:"url"`                      // 抓取地址
+	Error          string                    `json:"error,omitempty"`          // 最近一次检查失败的原因
+	Collection     *monitor.CollectionStatus `json:"collection,omitempty"`     // 本机或容器的后台采样和存储状态
 }
 
 // Status 固定按 host、containers、caddy、apisix 返回四类来源的指标状态；未配置的网关 Configured 为 false。
@@ -81,12 +85,12 @@ func (s *Service) Status(ctx context.Context) []SourceStatus {
 	wg.Go(func() { apisixStatus = s.gatewayStatus(ctx, GatewayApisix) })
 	caddyStatus := s.gatewayStatus(ctx, GatewayCaddy)
 	wg.Wait()
-	return []SourceStatus{
-		s.localStatus(SourceHost, true),
-		s.localStatus(SourceContainers, s.containersAvailable),
-		caddyStatus,
-		apisixStatus,
+	host, containers := s.localStatus(SourceHost, true), s.localStatus(SourceContainers, s.containersAvailable)
+	if s.localCollection != nil {
+		hostCollection, containerCollection := s.localCollection()
+		host.Collection, containers.Collection = &hostCollection, &containerCollection
 	}
+	return []SourceStatus{host, containers, caddyStatus, apisixStatus}
 }
 
 func (s *Service) localStatus(name string, available bool) SourceStatus {

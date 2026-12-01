@@ -34,10 +34,8 @@ class MonitorPage extends Vue {
     selectedRange = 300  // 默认5分钟
 
     private pollTimer: ReturnType<typeof setInterval> | null = null
-    private destroyed = false
-    private polling = false
+    private request: AbortController | null = null
     private lastDispatchedTs = 0
-    private dataVersion = 0
 
     // ─── Refs ───
     @Ref readonly cpuMemRef!: InstanceType<typeof SystemCpuMem>
@@ -71,25 +69,17 @@ class MonitorPage extends Vue {
         this.goRef?.flushCharts()
     }
 
-    private async fetchRealtime(version = this.dataVersion): Promise<boolean> {
-        const res = await api.overviewMonitor({ type: 'host', since: 0 })
-        if (this.destroyed || version !== this.dataVersion) {
-            return false
-        }
-
-        return !!res.payload && !Array.isArray(res.payload) && this.dispatchData(res.payload as MonitorHostRecord)
+    private async fetchRealtime(signal: AbortSignal): Promise<boolean> {
+        const res = await api.overviewMonitor({ type: 'host', since: 0 }, { signal })
+        return !signal.aborted && !!res.payload && this.dispatchData(res.payload)
     }
 
-    private async loadHistory(version: number) {
+    private async loadHistory(signal: AbortSignal) {
         try {
-            const res = await api.overviewMonitor({ type: 'host', since: this.selectedRange })
-            if (this.destroyed || version !== this.dataVersion) {
-                return
-            }
-            if (Array.isArray(res.payload)) {
-                const sorted = [...res.payload].sort((a, b) => a.ts - b.ts)
-                for (const rec of sorted) {
-                    this.dispatchData(rec)
+            const res = await api.overviewMonitor({ type: 'host', since: this.selectedRange }, { signal })
+            if (!signal.aborted && Array.isArray(res.payload)) {
+                for (const record of res.payload) {
+                    this.dispatchData(record)
                 }
             }
         } catch {
@@ -114,46 +104,41 @@ class MonitorPage extends Vue {
         await this.refresh(true)
     }
 
-    async poll() {
-        if (this.polling) {
+    private async poll() {
+        if (!this.portal.username || document.hidden) {
+            this.stopRequests()
             return
         }
-        if (!this.portal.username) {
-            this.stopPoll()
+        if (this.request) {
             return
         }
-        const version = this.dataVersion
-        this.polling = true
+        const request = new AbortController()
+        this.request = request
         try {
-            const ok = await this.fetchRealtime(version)
-            if (ok) {
+            if (await this.fetchRealtime(request.signal)) {
+                this.ready = true
                 this.updateCharts()
             }
         } catch {
-            // ignore poll error
+            // 实时请求失败时等待下一轮。
         } finally {
-            this.polling = false
+            if (!request.signal.aborted) {
+                this.request = null
+            }
         }
     }
 
-    async handleVisibilityChange() {
+    handleVisibilityChange() {
         if (document.hidden) {
-            this.stopPoll()
-        } else if (this.selectedRange === 300) {
-            await this.refresh(false)
+            this.stopRequests()
+        } else if (this.selectedRange === 300 || this.loading) {
+            void this.refresh(false)
         }
     }
 
-    startPoll() {
-        if (this.destroyed || document.hidden || this.selectedRange !== 300 || this.pollTimer) {
-            return
-        }
-        this.pollTimer = setInterval(() => {
-            this.poll()
-        }, POLL_INTERVAL)
-    }
-
-    stopPoll() {
+    private stopRequests() {
+        this.request?.abort()
+        this.request = null
         if (this.pollTimer) {
             clearInterval(this.pollTimer)
             this.pollTimer = null
@@ -161,44 +146,50 @@ class MonitorPage extends Vue {
     }
 
     private async refresh(reset: boolean) {
-        this.loading = true
-        this.ready = false
-        this.stopPoll()
-        const version = ++this.dataVersion
+        this.stopRequests()
         if (reset) {
             this.clearAllData()
+            this.ready = false
         }
-        await this.loadHistory(version)
-        if (this.destroyed || version !== this.dataVersion) {
+        this.loading = !this.ready
+        if (document.hidden) {
+            return
+        }
+        const request = new AbortController()
+        this.request = request
+        await this.loadHistory(request.signal)
+        if (request.signal.aborted) {
             return
         }
         try {
-            await this.fetchRealtime(version)
+            await this.fetchRealtime(request.signal)
         } catch {
             // 实时请求失败时保留已加载的数据。
         }
-        if (this.destroyed || version !== this.dataVersion) {
+        if (request.signal.aborted) {
             return
         }
+        this.request = null
         this.ready = this.lastDispatchedTs > 0
         this.loading = false
         if (this.ready) {
             this.updateCharts()
         }
-        this.startPoll()
+        if (this.selectedRange === 300) {
+            this.pollTimer = setInterval(() => this.poll(), POLL_INTERVAL)
+        }
     }
 
     // ─── 生命周期 ───
     mounted() {
         // 组件挂载后开始监听页面可见性变化并加载数据
         document.addEventListener('visibilitychange', this.handleVisibilityChange)
-        this.refresh(true)
+        void this.refresh(true)
     }
 
     unmounted() {
         // 组件销毁时清理定时器和事件监听
-        this.destroyed = true
-        this.stopPoll()
+        this.stopRequests()
         document.removeEventListener('visibilitychange', this.handleVisibilityChange)
     }
 }

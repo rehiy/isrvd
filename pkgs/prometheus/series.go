@@ -1,4 +1,4 @@
-package monitor
+package prometheus
 
 import (
 	"bufio"
@@ -15,30 +15,30 @@ import (
 	dto "github.com/prometheus/client_model/go"
 	"github.com/prometheus/common/expfmt"
 	"github.com/prometheus/common/model"
-
-	"isrvd/pkgs/prometheus"
 )
 
-const maxMetricSamples = 20000
+const MaxMetricSamples = 20000
 
-type metricSeries struct {
-	name   string
-	labels []*dto.LabelPair
-	values []float64
-	bounds []float64
+// Series 保存标签及数值，直方图还包含分桶边界。
+type Series struct {
+	Name   string
+	Labels []*dto.LabelPair
+	Values []float64
+	Bounds []float64
 }
 
-type metricSnapshot struct {
-	previous map[string]metricSeries
+// Snapshot 用上一轮样本计算累计量差分，零值可用。
+type Snapshot struct {
+	previous map[string]Series
 	at       time.Time
 	epoch    string
 	process  *float64
 }
 
-// update returns numeric per-series differences without interpreting metric semantics.
-func (p *metricSnapshot) update(series map[string]metricSeries, process *float64, now time.Time, interval int) ([]metricSeries, float64) {
+// Update returns numeric per-series differences without interpreting metric semantics.
+func (p *Snapshot) Update(series map[string]Series, process *float64, now time.Time, maxGap time.Duration) ([]Series, float64) {
 	period := now.Sub(p.at).Seconds()
-	valid := !p.at.IsZero() && period > 0 && period <= float64(max(interval*3, 60))
+	valid := !p.at.IsZero() && period > 0 && period <= maxGap.Seconds()
 	if p.process != nil && process != nil && *p.process != *process {
 		valid = false
 	}
@@ -47,12 +47,12 @@ func (p *metricSnapshot) update(series map[string]metricSeries, process *float64
 	}
 	for key, current := range series {
 		old, ok := p.previous[key]
-		if !ok || !slices.Equal(current.bounds, old.bounds) || len(current.values) != len(old.values) {
+		if !ok || !slices.Equal(current.Bounds, old.Bounds) || len(current.Values) != len(old.Values) {
 			valid = false
 			continue
 		}
-		for i, value := range current.values {
-			if value < old.values[i] {
+		for i, value := range current.Values {
+			if value < old.Values[i] {
 				valid = false
 			}
 		}
@@ -64,15 +64,15 @@ func (p *metricSnapshot) update(series map[string]metricSeries, process *float64
 		}
 		p.epoch = hex.EncodeToString(id[:])
 	}
-	var deltas []metricSeries
+	var deltas []Series
 	if valid {
-		deltas = make([]metricSeries, 0, len(series))
+		deltas = make([]Series, 0, len(series))
 		for key, current := range series {
-			values := slices.Clone(current.values)
+			values := slices.Clone(current.Values)
 			for i := range values {
-				values[i] -= p.previous[key].values[i]
+				values[i] -= p.previous[key].Values[i]
 			}
-			current.values = values
+			current.Values = values
 			deltas = append(deltas, current)
 		}
 	} else {
@@ -82,9 +82,16 @@ func (p *metricSnapshot) update(series map[string]metricSeries, process *float64
 	return deltas, period
 }
 
-// decodeMetrics bounds text decoding and validates only explicitly allowed families.
-func decodeMetrics(text []byte, allowed map[string]string) (map[string]*dto.MetricFamily, error) {
-	if len(text) > prometheus.MaxBodyBytes {
+// Reset drops the counter baseline after a failed or missing sample.
+func (p *Snapshot) Reset() {
+	p.previous, p.at = nil, time.Time{}
+}
+
+func (p *Snapshot) Epoch() string { return p.epoch }
+
+// DecodeMetrics bounds text decoding and validates only explicitly allowed families.
+func DecodeMetrics(text []byte, allowed map[string]string) (map[string]*dto.MetricFamily, error) {
+	if len(text) > MaxBodyBytes {
 		return nil, errors.New("指标响应过大")
 	}
 	var selected bytes.Buffer
@@ -124,7 +131,7 @@ func decodeMetrics(text []byte, allowed map[string]string) (map[string]*dto.Metr
 			continue
 		}
 		lines++
-		if lines > maxMetricSamples {
+		if lines > MaxMetricSamples {
 			return nil, errors.New("指标样本过多")
 		}
 		selected.WriteString(line)
@@ -153,7 +160,7 @@ func decodeMetrics(text []byte, allowed map[string]string) (map[string]*dto.Metr
 	return families, nil
 }
 
-func addHistogram(series map[string]metricSeries, name string, metric *dto.Metric, scale float64, includeBuckets bool) error {
+func AddHistogram(series map[string]Series, name string, metric *dto.Metric, scale float64, includeBuckets bool) error {
 	if metric.Histogram == nil {
 		return errors.New("指标类型无效")
 	}
@@ -177,12 +184,12 @@ func addHistogram(series map[string]metricSeries, name string, metric *dto.Metri
 			values = append(values, float64(h.GetSampleCount()))
 		}
 	}
-	return addMetricSeries(series, name, metric, values, bounds)
+	return AddSeries(series, name, metric, values, bounds)
 }
 
-func addMetricSeries(series map[string]metricSeries, name string, metric *dto.Metric, values, bounds []float64) error {
+func AddSeries(series map[string]Series, name string, metric *dto.Metric, values, bounds []float64) error {
 	for _, value := range values {
-		if finiteMetricValue(value) == nil {
+		if FiniteValue(value) == nil {
 			return errors.New("指标数值无效")
 		}
 	}
@@ -200,11 +207,11 @@ func addMetricSeries(series map[string]metricSeries, name string, metric *dto.Me
 	if _, exists := series[id]; exists {
 		return errors.New("指标序列重复")
 	}
-	series[id] = metricSeries{name: name, labels: labels, values: values, bounds: bounds}
+	series[id] = Series{Name: name, Labels: labels, Values: values, Bounds: bounds}
 	return nil
 }
 
-func metricLabel(labels []*dto.LabelPair, name string) string {
+func Label(labels []*dto.LabelPair, name string) string {
 	for _, label := range labels {
 		if label.GetName() == name {
 			return label.GetValue()
@@ -213,24 +220,24 @@ func metricLabel(labels []*dto.LabelPair, name string) string {
 	return ""
 }
 
-func finiteMetricValue(value float64) *float64 {
+func FiniteValue(value float64) *float64 {
 	if value < 0 || math.IsNaN(value) || math.IsInf(value, 0) {
 		return nil
 	}
 	return &value
 }
 
-func addMetricGauge(target **float64, value float64) {
-	if finiteMetricValue(value) == nil {
+func AddGauge(target **float64, value float64) {
+	if FiniteValue(value) == nil {
 		return
 	}
 	if *target == nil {
 		*target = new(float64)
 	}
-	*target = finiteMetricValue(**target + value)
+	*target = FiniteValue(**target + value)
 }
 
-func metricQuantile(bounds []float64, buckets map[float64]float64, count float64) *float64 {
+func Quantile95(bounds []float64, buckets map[float64]float64, count float64) *float64 {
 	rank := count * 0.95
 	lower, previous := 0.0, 0.0
 	for _, upper := range bounds {
@@ -242,7 +249,7 @@ func metricQuantile(bounds []float64, buckets map[float64]float64, count float64
 			if math.IsInf(upper, 1) {
 				return nil
 			}
-			return finiteMetricValue(lower + (upper-lower)*(rank-previous)/(cumulative-previous))
+			return FiniteValue(lower + (upper-lower)*(rank-previous)/(cumulative-previous))
 		}
 		lower, previous = upper, cumulative
 	}

@@ -34,6 +34,7 @@ server/service/node ──────────→ server/config + server/i18
 server/service/{account,apisix,...} → server/config / pkgs/*
 server/service/{docker,webssh} → server/service/shell（终端桥接复用）
 server/service/{cron,monitor} → server/service/notify（任务失败与资源告警）
+server/service/{apisix,caddy} → server/service/monitor + pkgs/prometheus（独立指标采样）
 server/service/notify ────────→ pkgs/apisix + libgo/certify（证书到期检测，客户端由 app 注入；Caddy 证书经 `notify.CaddyCert` 由 app 适配，notify 不依赖 service/caddy）
 server/app ────────────────→ server/config + server/service/{account,apisix,...} + pkgs/* + server/i18n + public
 server/service/{shell,docker,system} → server/i18n（仅 TC / Translate，i18n 不反向依赖 service）
@@ -348,7 +349,7 @@ docs/
 - `dockerSvc`、`swarmSvc`：根据 Docker 可用性可选初始化
 - `composeSvc`：根据 Docker 可用性可选初始化
 - `cronSvc`：始终初始化，可选依赖 Docker 原生客户端（用于 DOCKER 类型任务）
-- `monitorCollector`：始终创建并启动，reload/退出时停止。已配置地址且初始化失败的 APISIX 和 Caddy 由重载循环定期探活
+- `monitorCollector`：负责主机和容器采样。APISIX、Caddy 指标分别由各自服务包的 `Monitor` 管理，独立于 Admin API 客户端，复用 JSONL 和 Prometheus 基础能力。三个采集器各自启动，在 reload/退出时停止。已配置地址且初始化失败的 Admin API 由重载循环定期探活
 
 ---
 

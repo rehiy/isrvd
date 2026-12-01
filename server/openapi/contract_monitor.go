@@ -6,16 +6,23 @@ import (
 )
 
 // completeMonitorContract adds semantics unavailable from static Go type inference.
-// It only changes the two monitor operations and their dedicated schemas.
+// It only changes monitoring operations and their dedicated schemas.
 func (g *generator) completeMonitorContract(oa *OpenAPI) {
-	for path, name := range map[string]string{"/monitor/apisix": "Apisix", "/monitor/caddy": "Caddy"} {
+	if schema, ok := oa.Components.Schemas["monitor.CollectionStatus"].(map[string]any); ok {
+		schema["required"] = []string{"state", "storageState", "lastAttemptAt", "lastSuccessAt", "lastSavedAt", "stale"}
+		properties := schema["properties"].(map[string]any)
+		properties["state"].(map[string]any)["enum"] = []string{"disabled", "unavailable", "waiting", "ready", "partial", "no_data", "failed"}
+		properties["storageState"].(map[string]any)["enum"] = []string{"waiting", "ready", "failed"}
+	}
+
+	for path, name := range map[string]string{"/monitor/apisix": "apisix", "/monitor/caddy": "caddy"} {
 		op := oa.Paths[path]["get"]
 		if op == nil {
 			continue
 		}
 		operation := op.(map[string]any)
 		operation["description"] = "读取后台最新缓存或最近历史，不抓取上游、不修改网关配置。采样失败仍返回 200 并保留最近成功样本；state 表示采样状态，storageState 独立表示历史读写状态。历史保留最近 3 个自然日，Unix 对齐分桶每桶取最后一点（最多约 301 点），不是窗口平均或全窗口 P95。管理 API 不可用不影响此接口。"
-		if name == "Caddy" {
+		if name == "caddy" {
 			operation["description"] = operation["description"].(string) + " Caddy 仅统计 reverse_proxy handler，不代表全站唯一请求量；在途请求不等于 TCP 连接。"
 		} else {
 			operation["description"] = operation["description"].(string) + " APISIX HTTP 指标仅覆盖启用 Prometheus 插件的流量；活动连接来自 Nginx active，上游健康数为健康检查记录数量。"
@@ -42,7 +49,7 @@ func (g *generator) completeMonitorContract(oa *OpenAPI) {
 			}
 		}
 
-		schema, ok := oa.Components.Schemas["monitor."+name+"MonitorResult"].(map[string]any)
+		schema, ok := oa.Components.Schemas[name+".MonitorResult"].(map[string]any)
 		if !ok {
 			continue
 		}
@@ -69,13 +76,13 @@ func (g *generator) completeMonitorContract(oa *OpenAPI) {
 		properties["storageState"].(map[string]any)["enum"] = []string{"waiting", "ready", "failed"}
 		properties["interval"].(map[string]any)["enum"] = []int{0, 5, 15, 30, 60}
 
-		if record, ok := oa.Components.Schemas["monitor."+name+"Record"].(map[string]any); ok {
+		if record, ok := oa.Components.Schemas[name+".MonitorRecord"].(map[string]any); ok {
 			record["required"] = []string{"ts", "epoch", "data"}
 			recordProperties := record["properties"].(map[string]any)
 			recordProperties["ts"].(map[string]any)["description"] = "成功采样的 Unix 秒"
 			recordProperties["epoch"].(map[string]any)["description"] = "连续性标识；采集器重启、计数重置、标签变化或采集失败/断档后改变，不跨标识连接曲线"
 		}
-		if values, ok := oa.Components.Schemas["monitor."+name+"Values"].(map[string]any); ok {
+		if values, ok := oa.Components.Schemas[name+".MonitorValues"].(map[string]any); ok {
 			values["description"] = "所有数值可缺省：缺省表示未知，不是 0。请求为 0 时延迟和 5xx 比例省略；缺少差分基线时速率省略。P95 为区间直方图估算，不是整个查询窗口 P95。"
 			valueProperties := values["properties"].(map[string]any)
 			for key, description := range map[string]string{
@@ -92,5 +99,46 @@ func (g *generator) completeMonitorContract(oa *OpenAPI) {
 				}
 			}
 		}
+	}
+}
+
+// completeContainerSnapshotContract 补齐概览路由按查询模式返回的不同结构。
+func completeContainerSnapshotContract(oa *OpenAPI, schemas map[string]*SchemaInfo) {
+	raw := oa.Paths["/overview/monitor"]["get"]
+	if raw == nil {
+		return
+	}
+	op := raw.(map[string]any)
+	op["description"] = "默认查询本机或指定容器的历史。since=0 实时采集。type=containers 只批量读取后台最新样本，后台采集禁用时返回 enabled=false 和空数组；批量读取另需 GET /api/docker/containers 权限。"
+	parameters := []map[string]any{
+		{"name": "type", "in": "query", "description": "host（默认）、container（单容器）、containers（容器最新样本批量读取）", "schema": map[string]any{"type": "string"}},
+		{"name": "since", "in": "query", "description": "历史秒数，0 表示实时采集，批量模式忽略", "schema": map[string]any{"type": "integer", "default": 3600}},
+		{"name": "id", "in": "query", "description": "单容器模式必填，完整或唯一短 ID", "schema": map[string]any{"type": "string"}},
+		{"name": "name", "in": "query", "description": "仅单容器历史模式可选，用于查询重建前后的同名容器", "schema": map[string]any{"type": "string"}},
+	}
+	op["parameters"] = parameters
+	responses := op["responses"].(map[string]any)
+	responses["403"] = map[string]any{"description": "缺少监控读取权限，或批量模式缺少容器列表权限"}
+	for name, fields := range map[string][]string{
+		"monitor.ContainerSnapshotResult": {"enabled", "ts", "maxAgeSeconds", "samples"},
+		"monitor.ContainerSnapshotSample": {"id", "ts"},
+	} {
+		if schema, ok := oa.Components.Schemas[name].(map[string]any); ok {
+			schema["required"] = fields
+		}
+	}
+	response := responses["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)
+	response["schema"] = map[string]any{
+		"allOf": []any{
+			map[string]any{"$ref": "#/components/schemas/APIResponse"},
+			map[string]any{"type": "object", "properties": map[string]any{
+				"payload": map[string]any{"anyOf": []any{
+					buildDataSchema("monitor.ContainerSnapshotResult", schemas),
+					buildDataSchema("monitor.Record", schemas),
+					buildDataSchema("monitor.[]Record", schemas),
+					map[string]any{"type": "object", "nullable": true, "enum": []any{nil}},
+				}},
+			}},
+		},
 	}
 }

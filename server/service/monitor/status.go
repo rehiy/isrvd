@@ -61,7 +61,7 @@ func CollectHostStat(ctx context.Context) *HostStat {
 	detail := psutil.Detail(false)
 	detail.DiskPartition, detail.DiskTotal, detail.DiskUsed = filterDiskPartitions(detail.DiskPartition)
 
-	ioCounters, _ := disk.IOCounters()
+	ioCounters, _ := disk.IOCountersWithContext(ctx)
 	diskIO := make([]*DiskIOStat, 0, len(ioCounters))
 
 	for name, counter := range ioCounters {

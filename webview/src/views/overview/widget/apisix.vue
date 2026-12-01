@@ -4,7 +4,7 @@ import { Component, Prop, Ref, Vue, toNative } from 'vue-facing-decorator'
 import { usePortal } from '@/stores'
 
 import api from '@/service/api'
-import type { ApisixInfo } from '@/service/types'
+import type { ApisixInfo, ApisixMonitorValues } from '@/service/types'
 
 import HttpMonitor from './http-monitor.vue'
 
@@ -13,6 +13,9 @@ class ApisixOverview extends Vue {
     portal = usePortal()
     @Prop({ type: Number, required: true }) readonly range!: number
     @Ref readonly monitorRef!: InstanceType<typeof HttpMonitor>
+
+    readonly inspectMonitor = api.monitorApisixInspect
+    readonly connectionValue = (reading: ApisixMonitorValues) => reading.activeConnections
 
     // ─── 数据属性 ───
     info: Partial<ApisixInfo> | null = null
@@ -105,7 +108,23 @@ export default toNative(ApisixOverview)
 
 <template>
   <div class="space-y-4">
-    <HttpMonitor v-if="portal.hasPerm('GET /api/monitor/apisix')" ref="monitorRef" source="apisix" :range="range" />
+    <HttpMonitor
+      v-if="portal.hasPerm('GET /api/monitor/apisix')"
+      ref="monitorRef"
+      chart-prefix="apisix"
+      color="#ea580c"
+      request-label="请求速率"
+      connection-label="活动连接"
+      :connection-value="connectionValue"
+      :inspect="inspectMonitor"
+      :range="range"
+    >
+      <template #details="{ reading }">
+        <p v-if="'healthyUpstreams' in reading && 'unhealthyUpstreams' in reading" class="text-xs text-slate-500">
+          {{ $t('健康上游') }} {{ reading.healthyUpstreams }} / {{ $t('异常上游') }} {{ reading.unhealthyUpstreams }}
+        </p>
+      </template>
+    </HttpMonitor>
     <div v-if="visibleStatCards.length" :class="{ 'border-t border-slate-200/70 pt-3': portal.hasPerm('GET /api/monitor/apisix') }" :aria-busy="loading">
       <div v-if="loading" class="flex items-center gap-2 py-1" role="status">
         <div class="spinner-md"></div>

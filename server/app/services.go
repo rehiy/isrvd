@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -84,9 +85,14 @@ func (app *App) initServices(ctx context.Context) {
 
 	// 指标来源按本代配置固定，与管理 API 的初始化、重试状态无关。
 	cfg := config.Current()
-	app.monitorCollector = monitor.NewCollector(dockerRaw, apisix.MetricsURL(cfg.Apisix), caddy.MetricsURL(cfg.Caddy))
+	monitorDir := filepath.Join(cfg.Server.RootDirectory, "monitor")
+	app.monitorCollector = monitor.NewCollector(dockerRaw)
+	app.apisixMonitor = apisix.NewMonitor(monitorDir, apisix.MetricsURL(cfg.Apisix), cfg.Monitor.Interval)
+	app.caddyMonitor = caddy.NewMonitor(monitorDir, caddy.MetricsURL(cfg.Caddy), cfg.Monitor.Interval)
 	app.publishAvailableServices(ctx, available)
 	app.monitorCollector.Start(ctx)
+	app.apisixMonitor.Start(ctx)
+	app.caddyMonitor.Start(ctx)
 }
 
 // availableServices 发布后不可修改。配置重载与网关重试由同一循环串行写入。
@@ -101,7 +107,7 @@ func (app *App) publishAvailableServices(ctx context.Context, available *availab
 	dockerRaw := app.dockerSvc.Raw()
 	cfg := config.Current()
 	// 指标统一读出口；只登记已配置抓取地址的网关，管理服务不可用时不提供开关状态
-	available.metricsSvc = metrics.NewService(dockerRaw != nil)
+	available.metricsSvc = metrics.NewService(dockerRaw != nil, app.monitorCollector.LocalCollectionStatus)
 	if u := apisix.MetricsURL(cfg.Apisix); u != "" {
 		var status func(context.Context) (bool, error)
 		if available.apisixSvc != nil {
@@ -219,6 +225,12 @@ func (app *App) closeServices() <-chan struct{} {
 	}
 	if app.monitorCollector != nil {
 		app.monitorCollector.Stop()
+	}
+	if app.apisixMonitor != nil {
+		app.apisixMonitor.Stop()
+	}
+	if app.caddyMonitor != nil {
+		app.caddyMonitor.Stop()
 	}
 	if app.faultWatcher != nil {
 		app.faultWatcher.Stop()

@@ -14,6 +14,8 @@ import (
 	"github.com/rehiy/libgo/websocket"
 
 	"isrvd/server/service/account"
+	"isrvd/server/service/apisix"
+	"isrvd/server/service/caddy"
 	"isrvd/server/service/compose"
 	"isrvd/server/service/copilot"
 	"isrvd/server/service/cron"
@@ -62,6 +64,8 @@ type App struct {
 	requestsCancel     context.CancelFunc
 	wsConfig           *websocket.ServerConfig
 	monitorCollector   *monitor.Collector
+	apisixMonitor      *apisix.Monitor
+	caddyMonitor       *caddy.Monitor
 	faultWatcher       *notify.FaultWatcher
 	overviewSvc        *overview.Service
 	configSvc          *system.ConfigService

@@ -1,8 +1,9 @@
-package monitor
+package caddy
 
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -42,7 +43,7 @@ caddy_http_request_duration_seconds_count{handler="reverse_proxy",server="srv0",
 }
 
 func TestCaddyStatistics(t *testing.T) {
-	m := &caddyMonitor{interval: 15}
+	m := NewMonitor("", "", 15)
 	now := time.Unix(1000, 0)
 	first, state, err := m.sample(caddyFixture(0), now)
 	if err != nil || state != "warming" || first.Data.RequestsPerSecond != nil {
@@ -81,7 +82,7 @@ func TestCaddyStatistics(t *testing.T) {
 }
 
 func TestCaddyMissingTypesAndScope(t *testing.T) {
-	m := &caddyMonitor{interval: 15}
+	m := NewMonitor("", "", 15)
 	for i := range 2 {
 		record, _, err := m.sample(withoutMetricTypes(caddyFixture(i)), time.Unix(1000+int64(i)*10, 0))
 		if err != nil || record == nil {
@@ -103,7 +104,7 @@ func TestCaddyMissingTypesAndScope(t *testing.T) {
 }
 
 func TestCaddyStatusUsesResponseHistograms(t *testing.T) {
-	m := &caddyMonitor{interval: 15}
+	m := NewMonitor("", "", 15)
 	for i := range 2 {
 		text := strings.ReplaceAll(string(caddyFixture(i)), "caddy_http_requests_total{handler=\"reverse_proxy\",", "caddy_http_requests_total{code=\"500\",handler=\"reverse_proxy\",")
 		record, _, err := m.sample([]byte(text), time.Unix(1000+int64(i)*10, 0))
@@ -122,13 +123,9 @@ func TestCaddyHistoryReadRecovers(t *testing.T) {
 	if err := os.Mkdir(path, 0700); err != nil {
 		t.Fatal(err)
 	}
-	m := newCaddyMonitor(dir, "https://caddy.example.invalid/metrics", 0)
-	if m.store == nil {
-		t.Fatal("store unavailable")
-	}
-	c := &Collector{caddy: m}
-	defer c.Stop()
-	if _, err := c.CaddyMonitor(context.Background(), 3600); err == nil {
+	m := NewMonitor(dir, "https://caddy.example.invalid/metrics", 0)
+	defer m.Stop()
+	if _, err := m.Inspect(context.Background(), 3600); err == nil {
 		t.Fatal("current history read error was hidden")
 	}
 	if err := os.Remove(path); err != nil {
@@ -137,7 +134,7 @@ func TestCaddyHistoryReadRecovers(t *testing.T) {
 	if err := os.WriteFile(path, []byte("\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	resp, err := c.CaddyMonitor(context.Background(), 3600)
+	resp, err := m.Inspect(context.Background(), 3600)
 	if err != nil || resp.State != "disabled" || resp.StorageState != "ready" {
 		t.Fatalf("startup restore error poisoned subsequent queries: %v", err)
 	}
@@ -156,12 +153,15 @@ func TestCaddyCollectionAndHistory(t *testing.T) {
 	}))
 	defer server.Close()
 	dir := t.TempDir()
-	m := newCaddyMonitor(dir, server.URL, 5)
-	c := &Collector{caddy: m}
-	m.collect(context.Background())
-	first := m.latest
+	m := NewMonitor(dir, server.URL, 5)
+	m.Collect(context.Background())
+	firstResponse, err := m.Inspect(t.Context(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := firstResponse.Latest
 	for range 20 {
-		if _, err := c.CaddyMonitor(context.Background(), 0); err != nil {
+		if _, err := m.Inspect(context.Background(), 0); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -169,30 +169,63 @@ func TestCaddyCollectionAndHistory(t *testing.T) {
 		t.Fatal("queries performed extra scrapes")
 	}
 	failed.Store(true)
-	m.collect(context.Background())
-	resp, err := c.CaddyMonitor(context.Background(), 0)
+	m.Collect(context.Background())
+	resp, err := m.Inspect(context.Background(), 0)
 	if err != nil || resp.State != "fetch_failed" || resp.Latest != first {
 		t.Fatal("failed scrape replaced successful sample")
 	}
 	failed.Store(false)
-	m.collect(context.Background())
-	if m.state != "warming" || m.latest.Epoch == first.Epoch || m.latest.Data.RequestsPerSecond != nil {
+	m.Collect(context.Background())
+	recovered, err := m.Inspect(t.Context(), 0)
+	if err != nil || recovered.State != "warming" || recovered.Latest.Epoch == first.Epoch || recovered.Latest.Data.RequestsPerSecond != nil {
 		t.Fatal("recovery crossed the failed interval")
 	}
-	c.Stop()
-	m = newCaddyMonitor(dir, server.URL, 0)
-	m.restore(context.Background())
-	c = &Collector{caddy: m}
-	resp, err = c.CaddyMonitor(context.Background(), 3600)
+	m.Stop()
+	m = NewMonitor(dir, server.URL, 0)
+	m.Start(t.Context())
+	waitForRestoredCaddy(t, m)
+	resp, err = m.Inspect(context.Background(), 3600)
 	if err != nil || resp.Latest == nil || len(resp.Records) == 0 || resp.State != "disabled" {
 		t.Fatalf("Caddy history unavailable: %+v %v", resp, err)
 	}
-	c.Stop()
-	m = newCaddyMonitor(dir, "https://other.example.invalid/metrics", 0)
-	c = &Collector{caddy: m}
-	defer c.Stop()
-	resp, err = c.CaddyMonitor(context.Background(), 3600)
+	m.Stop()
+	m = NewMonitor(dir, "https://other.example.invalid/metrics", 0)
+	defer m.Stop()
+	resp, err = m.Inspect(context.Background(), 3600)
 	if err != nil || resp.Latest != nil || len(resp.Records) != 0 {
 		t.Fatal("history from another Caddy target leaked")
 	}
+}
+
+func nearMetric(t *testing.T, value *float64, expected float64) {
+	t.Helper()
+	if value == nil || math.Abs(*value-expected) > 1e-6 {
+		t.Fatalf("got %v, want %g", value, expected)
+	}
+}
+
+func withoutMetricTypes(text []byte) []byte {
+	var lines []string
+	for _, line := range strings.Split(string(text), "\n") {
+		if !strings.HasPrefix(line, "# TYPE") {
+			lines = append(lines, line)
+		}
+	}
+	return []byte(strings.Join(lines, "\n"))
+}
+
+func waitForRestoredCaddy(t *testing.T, m *Monitor) {
+	t.Helper()
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		response, err := m.Inspect(t.Context(), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if response.Latest != nil {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("history was not restored")
 }

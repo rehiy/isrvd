@@ -19,7 +19,7 @@ func TestMonitorContractIsCompleteAndScoped(t *testing.T) {
 	if err := json.Unmarshal(data, &oa); err != nil {
 		t.Fatal(err)
 	}
-	for path, name := range map[string]string{"/monitor/apisix": "Apisix", "/monitor/caddy": "Caddy"} {
+	for path, name := range map[string]string{"/monitor/apisix": "apisix", "/monitor/caddy": "caddy"} {
 		op := oa.Paths[path]["get"].(map[string]any)
 		if op["description"] == "" {
 			t.Fatal("operation semantics missing")
@@ -43,7 +43,14 @@ func TestMonitorContractIsCompleteAndScoped(t *testing.T) {
 				t.Fatalf("response %s missing", code)
 			}
 		}
-		schema := oa.Components.Schemas["monitor."+name+"MonitorResult"].(map[string]any)
+		schemaName := name + ".MonitorResult"
+		success := op["responses"].(map[string]any)["200"].(map[string]any)
+		response := success["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
+		payload := response["properties"].(map[string]any)["payload"].(map[string]any)
+		if payload["$ref"] != "#/components/schemas/"+schemaName {
+			t.Fatalf("wrong schema for %s: %+v", path, payload)
+		}
+		schema := oa.Components.Schemas[schemaName].(map[string]any)
 		if len(schema["required"].([]any)) != 10 {
 			t.Fatal("stable required fields missing")
 		}
@@ -58,7 +65,7 @@ func TestMonitorContractIsCompleteAndScoped(t *testing.T) {
 				t.Fatal("optional latest marked required")
 			}
 		}
-		record := oa.Components.Schemas["monitor."+name+"Record"].(map[string]any)
+		record := oa.Components.Schemas[name+".MonitorRecord"].(map[string]any)
 		if len(record["required"].([]any)) != 3 {
 			t.Fatal("sample contract incomplete")
 		}

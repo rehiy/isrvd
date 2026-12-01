@@ -8,6 +8,7 @@ func init() {
 		"查询 Caddy 监控":  "Query Caddy monitoring",
 		"查询 Swarm 监控":  "Query Swarm monitoring",
 		"读取网关监控失败":     "Failed to read gateway monitoring",
+		"获取监控数据失败":     "Failed to read monitoring data",
 
 		// APISIX Consumer Token
 		"读取 APISIX 消费者完整 Token": "Read the full APISIX consumer Token",

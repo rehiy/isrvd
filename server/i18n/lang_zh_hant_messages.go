@@ -137,6 +137,7 @@ func init() {
 		"查询 Caddy 监控":             "查詢 Caddy 監控",
 		"查询 Swarm 监控":             "查詢 Swarm 監控",
 		"读取网关监控失败":                "讀取網關監控失敗",
+		"获取监控数据失败":                "取得監控數據失敗",
 		"读取 APISIX 消费者完整 Token":   "讀取 APISIX 消費者完整 Token",
 		"签发 APISIX 消费者 Token":     "簽發 APISIX 消費者 Token",
 		"消费者不存在":                  "消費者不存在",

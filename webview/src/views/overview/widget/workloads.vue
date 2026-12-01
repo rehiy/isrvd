@@ -12,7 +12,7 @@ import { containerResourceValues, formatMonitorBytes } from '@/helper/monitor'
 import WorkloadTrend from './workload-trend.vue'
 
 interface ContainerReading extends ReturnType<typeof containerResourceValues> {
-    receivedAt: number
+    expiresAt: number
     ts: number
     historyID: string
 }
@@ -34,6 +34,7 @@ class WorkloadsOverview extends Vue {
     readonly trendRanges = [{ label: '5分钟', seconds: 300 }, { label: '1小时', seconds: 3600 }, { label: '6小时', seconds: 21600 }]
     private timer: ReturnType<typeof setInterval> | null = null
     private clockTimer: ReturnType<typeof setInterval> | null = null
+    private snapshotSupported = true
     private readonly lifetime = new AbortController()
 
     get canMonitor() {
@@ -54,7 +55,7 @@ class WorkloadsOverview extends Vue {
         }
         return this.runningContainers.flatMap(container => {
             const reading = this.readings.get(container.id)
-            return reading && this.clock - reading.receivedAt <= 90_000 ? [{ ...container, ...reading }] : []
+            return reading && this.clock <= reading.expiresAt ? [{ ...container, ...reading }] : []
         })
     }
 
@@ -141,41 +142,93 @@ class WorkloadsOverview extends Vue {
 
     async loadReadings() {
         const { signal } = this.lifetime
-        if (!this.canMonitor) {
+        const containers = this.runningContainers
+        if (!this.canMonitor || !containers.length) {
             this.readings.clear()
             return
         }
-        const containers = this.runningContainers
-        const readings = new Map<string, ContainerReading>()
-        let index = 0
-        this.sampling = containers.length > 0
+        this.sampling = true
         try {
-            await Promise.all(Array.from({ length: Math.min(4, containers.length) }, async () => {
-                while (!signal.aborted && !document.hidden && index < containers.length) {
-                    const container = containers[index++]
-                    try {
-                        const { payload } = await api.overviewMonitor({ type: 'container', id: container.id, since: 0 }, { signal, timeout: 5000, inlineErrors: true })
-                        if (!signal.aborted && payload?.data && Number.isFinite(payload.ts)) {
-                            const statsID = 'id' in payload.data ? payload.data.id : undefined
-                            readings.set(container.id, {
-                                receivedAt: performance.now(), ts: payload.ts, historyID: statsID || container.id,
-                                ...containerResourceValues(payload)
-                            })
-                        }
-                    } catch {
-                        if (signal.aborted) {
-                            return
-                        }
-                    }
-                }
-            }))
+            const readings = await this.loadSnapshotReadings(containers, signal)
+                ?? await this.loadLiveReadings(containers, signal)
             if (!signal.aborted) {
                 this.readings = readings
                 this.clock = performance.now()
             }
+        } catch {
+            // 保留尚未过期的已有样本，等待下次刷新。
         } finally {
             this.sampling = false
         }
+    }
+
+    private async loadSnapshotReadings(containers: DockerContainerInfo[], signal: AbortSignal) {
+        if (!this.snapshotSupported) {
+            return null
+        }
+        const { payload } = await api.overviewContainerSnapshot({ signal, timeout: 10000, inlineErrors: true })
+        if (signal.aborted) {
+            return new Map<string, ContainerReading>()
+        }
+        if (!payload) {
+            throw new Error('Missing container snapshot')
+        }
+        // 旧版节点会把未知的 type 作为主机实时监控处理。
+        if ('data' in payload) {
+            this.snapshotSupported = false
+            return null
+        }
+        if (!payload.enabled) {
+            return null
+        }
+        const receivedAt = performance.now()
+        const readings = new Map<string, ContainerReading>()
+        const runningIDs = new Set(containers.map(container => container.id))
+        const ambiguous = new Set<string>()
+        for (const sample of payload.samples) {
+            // 容器列表可能使用 Docker 的 12 位短 ID，历史查询始终使用样本的完整 ID。
+            const id = runningIDs.has(sample.id) ? sample.id : sample.id.slice(0, 12)
+            if (!runningIDs.has(id) || ambiguous.has(id)) {
+                continue
+            }
+            if (readings.has(id)) {
+                readings.delete(id)
+                ambiguous.add(id)
+                continue
+            }
+            const expiresAt = receivedAt + (payload.maxAgeSeconds - Math.max(0, payload.ts - sample.ts)) * 1000
+            readings.set(id, {
+                expiresAt, ts: sample.ts, historyID: sample.id,
+                cpuPercent: sample.cpuPercent ?? null, cpuCores: sample.cpuCores ?? null,
+                memoryUsage: sample.memoryUsage ?? null, memoryLimit: sample.memoryLimit ?? null,
+            })
+        }
+        return readings
+    }
+
+    private async loadLiveReadings(containers: DockerContainerInfo[], signal: AbortSignal) {
+        const readings = new Map<string, ContainerReading>()
+        let index = 0
+        await Promise.all(Array.from({ length: Math.min(4, containers.length) }, async () => {
+            while (!signal.aborted && !document.hidden && index < containers.length) {
+                const container = containers[index++]
+                try {
+                    const { payload } = await api.overviewMonitor({ type: 'container', id: container.id, since: 0 }, { signal, timeout: 5000, inlineErrors: true })
+                    if (!signal.aborted && payload?.data && Number.isFinite(payload.ts)) {
+                        const statsID = 'id' in payload.data ? payload.data.id : undefined
+                        readings.set(container.id, {
+                            expiresAt: performance.now() + 90_000, ts: payload.ts, historyID: statsID || container.id,
+                            ...containerResourceValues(payload)
+                        })
+                    }
+                } catch {
+                    if (signal.aborted) {
+                        return
+                    }
+                }
+            }
+        }))
+        return readings
     }
 
     async load() {
