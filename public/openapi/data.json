@@ -6554,7 +6554,7 @@
                       "type": "string"
                     },
                     "payload": {
-                      "$ref": "#/components/schemas/monitor.ApisixMonitorResult"
+                      "$ref": "#/components/schemas/apisix.MonitorResult"
                     },
                     "success": {
                       "description": "请求是否成功",
@@ -6653,7 +6653,7 @@
                       "type": "string"
                     },
                     "payload": {
-                      "$ref": "#/components/schemas/monitor.CaddyMonitorResult"
+                      "$ref": "#/components/schemas/caddy.MonitorResult"
                     },
                     "success": {
                       "description": "请求是否成功",
@@ -9070,6 +9070,161 @@
         },
         "type": "object"
       },
+      "apisix.MonitorRecord": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/apisix.MonitorValues",
+            "description": "data"
+          },
+          "epoch": {
+            "description": "连续性标识；采集器重启、计数重置、标签变化或采集失败/断档后改变，不跨标识连接曲线",
+            "type": "string"
+          },
+          "ts": {
+            "description": "成功采样的 Unix 秒",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "epoch",
+          "data"
+        ],
+        "type": "object"
+      },
+      "apisix.MonitorResult": {
+        "properties": {
+          "bucketSeconds": {
+            "description": "Unix 对齐历史桶宽（秒），最新缓存查询为 0",
+            "type": "integer"
+          },
+          "configured": {
+            "description": "本代配置是否包含指标端点",
+            "type": "boolean"
+          },
+          "from": {
+            "description": "实际查询窗口起点 Unix 秒，最新缓存查询为 0",
+            "type": "integer"
+          },
+          "interval": {
+            "description": "采集间隔秒数：0 禁用后台采集，但历史仍可查询",
+            "enum": [
+              0,
+              5,
+              15,
+              30,
+              60
+            ],
+            "type": "integer"
+          },
+          "lastAttemptAt": {
+            "description": "最近采样尝试结束的 Unix 秒，尚未尝试为 0",
+            "type": "integer"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/apisix.MonitorRecord",
+            "description": "最新成功采样，尚无成功采样时省略；成功时间使用 latest.ts"
+          },
+          "records": {
+            "description": "按时间升序的历史采样，无数据/最新查询时 []",
+            "items": {
+              "$ref": "#/components/schemas/apisix.MonitorRecord"
+            },
+            "type": "array"
+          },
+          "stale": {
+            "description": "未采到、禁用或样本年龄超过 max(3×interval,60) 秒；与采集失败状态分别判断",
+            "type": "boolean"
+          },
+          "state": {
+            "description": "采样状态；上游离线不会作为整个查询的接口错误",
+            "enum": [
+              "unconfigured",
+              "disabled",
+              "waiting",
+              "warming",
+              "ready",
+              "partial",
+              "no_metrics",
+              "fetch_failed",
+              "parse_failed"
+            ],
+            "type": "string"
+          },
+          "storageState": {
+            "description": "独立历史 IO 状态：waiting 尚未完成恢复/IO，ready 最近读写正常，failed 最近读或写失败；不表示逐样本 fsync 已完成",
+            "enum": [
+              "waiting",
+              "ready",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "description": "查询服务器当前 Unix 秒",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "configured",
+          "interval",
+          "state",
+          "storageState",
+          "lastAttemptAt",
+          "stale",
+          "records",
+          "from",
+          "to",
+          "bucketSeconds"
+        ],
+        "type": "object"
+      },
+      "apisix.MonitorValues": {
+        "description": "所有数值可缺省：缺省表示未知，不是 0。请求为 0 时延迟和 5xx 比例省略；缺少差分基线时速率省略。P95 为区间直方图估算，不是整个查询窗口 P95。",
+        "properties": {
+          "activeConnections": {
+            "description": "APISIX Nginx active 连接数",
+            "type": "number"
+          },
+          "egressBytesPerSecond": {
+            "description": "响应字节区间速率，B/s",
+            "type": "number"
+          },
+          "etcdReachable": {
+            "description": "APISIX etcd 可达性，0/1",
+            "type": "number"
+          },
+          "healthyUpstreams": {
+            "description": "APISIX 健康检查正常记录数",
+            "type": "number"
+          },
+          "http5xxPercent": {
+            "description": "有状态码的响应中 HTTP 5xx 比例，%；不是 handler 错误率",
+            "type": "number"
+          },
+          "ingressBytesPerSecond": {
+            "description": "请求字节区间速率，B/s",
+            "type": "number"
+          },
+          "latencyMs": {
+            "description": "区间平均请求耗时，ms",
+            "type": "number"
+          },
+          "p95LatencyMs": {
+            "description": "区间 P95 耗时估算，ms；分桶不兼容或落入无限桶时省略",
+            "type": "number"
+          },
+          "requestsPerSecond": {
+            "description": "请求累计计数的区间差分，req/s",
+            "type": "number"
+          },
+          "unhealthyUpstreams": {
+            "description": "APISIX 健康检查异常记录数",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
       "apisix.PluginConfig": {
         "properties": {
           "create_time": {
@@ -9580,6 +9735,149 @@
           "servers": {
             "description": "HTTP server 数量",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "caddy.MonitorRecord": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/caddy.MonitorValues",
+            "description": "data"
+          },
+          "epoch": {
+            "description": "连续性标识；采集器重启、计数重置、标签变化或采集失败/断档后改变，不跨标识连接曲线",
+            "type": "string"
+          },
+          "ts": {
+            "description": "成功采样的 Unix 秒",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "epoch",
+          "data"
+        ],
+        "type": "object"
+      },
+      "caddy.MonitorResult": {
+        "properties": {
+          "bucketSeconds": {
+            "description": "Unix 对齐历史桶宽（秒），最新缓存查询为 0",
+            "type": "integer"
+          },
+          "configured": {
+            "description": "本代配置是否包含指标端点",
+            "type": "boolean"
+          },
+          "from": {
+            "description": "实际查询窗口起点 Unix 秒，最新缓存查询为 0",
+            "type": "integer"
+          },
+          "interval": {
+            "description": "采集间隔秒数：0 禁用后台采集，但历史仍可查询",
+            "enum": [
+              0,
+              5,
+              15,
+              30,
+              60
+            ],
+            "type": "integer"
+          },
+          "lastAttemptAt": {
+            "description": "最近采样尝试结束的 Unix 秒，尚未尝试为 0",
+            "type": "integer"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/caddy.MonitorRecord",
+            "description": "最新成功采样，尚无成功采样时省略；成功时间使用 latest.ts"
+          },
+          "records": {
+            "description": "按时间升序的历史采样，无数据/最新查询时 []",
+            "items": {
+              "$ref": "#/components/schemas/caddy.MonitorRecord"
+            },
+            "type": "array"
+          },
+          "stale": {
+            "description": "未采到、禁用或样本年龄超过 max(3×interval,60) 秒；与采集失败状态分别判断",
+            "type": "boolean"
+          },
+          "state": {
+            "description": "采样状态；上游离线不会作为整个查询的接口错误",
+            "enum": [
+              "unconfigured",
+              "disabled",
+              "waiting",
+              "warming",
+              "ready",
+              "partial",
+              "no_metrics",
+              "fetch_failed",
+              "parse_failed"
+            ],
+            "type": "string"
+          },
+          "storageState": {
+            "description": "独立历史 IO 状态：waiting 尚未完成恢复/IO，ready 最近读写正常，failed 最近读或写失败；不表示逐样本 fsync 已完成",
+            "enum": [
+              "waiting",
+              "ready",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "description": "查询服务器当前 Unix 秒",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "configured",
+          "interval",
+          "state",
+          "storageState",
+          "lastAttemptAt",
+          "stale",
+          "records",
+          "from",
+          "to",
+          "bucketSeconds"
+        ],
+        "type": "object"
+      },
+      "caddy.MonitorValues": {
+        "description": "所有数值可缺省：缺省表示未知，不是 0。请求为 0 时延迟和 5xx 比例省略；缺少差分基线时速率省略。P95 为区间直方图估算，不是整个查询窗口 P95。",
+        "properties": {
+          "egressBytesPerSecond": {
+            "description": "响应字节区间速率，B/s",
+            "type": "number"
+          },
+          "http5xxPercent": {
+            "description": "有状态码的响应中 HTTP 5xx 比例，%；不是 handler 错误率",
+            "type": "number"
+          },
+          "inFlightRequests": {
+            "description": "Caddy 处理中的代理请求数，不是 TCP 连接",
+            "type": "number"
+          },
+          "ingressBytesPerSecond": {
+            "description": "请求字节区间速率，B/s",
+            "type": "number"
+          },
+          "latencyMs": {
+            "description": "区间平均请求耗时，ms",
+            "type": "number"
+          },
+          "p95LatencyMs": {
+            "description": "区间 P95 耗时估算，ms；分桶不兼容或落入无限桶时省略",
+            "type": "number"
+          },
+          "requestsPerSecond": {
+            "description": "请求累计计数的区间差分，req/s",
+            "type": "number"
           }
         },
         "type": "object"
@@ -11882,304 +12180,6 @@
           "url": {
             "description": "抓取地址",
             "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "monitor.ApisixMonitorResult": {
-        "properties": {
-          "bucketSeconds": {
-            "description": "Unix 对齐历史桶宽（秒），最新缓存查询为 0",
-            "type": "integer"
-          },
-          "configured": {
-            "description": "本代配置是否包含指标端点",
-            "type": "boolean"
-          },
-          "from": {
-            "description": "实际查询窗口起点 Unix 秒，最新缓存查询为 0",
-            "type": "integer"
-          },
-          "interval": {
-            "description": "采集间隔秒数：0 禁用后台采集，但历史仍可查询",
-            "enum": [
-              0,
-              5,
-              15,
-              30,
-              60
-            ],
-            "type": "integer"
-          },
-          "lastAttemptAt": {
-            "description": "最近采样尝试结束的 Unix 秒，尚未尝试为 0",
-            "type": "integer"
-          },
-          "latest": {
-            "$ref": "#/components/schemas/monitor.ApisixRecord",
-            "description": "最新成功采样，尚无成功采样时省略；成功时间使用 latest.ts"
-          },
-          "records": {
-            "description": "按时间升序的历史采样，无数据/最新查询时 []",
-            "items": {
-              "$ref": "#/components/schemas/monitor.ApisixRecord"
-            },
-            "type": "array"
-          },
-          "stale": {
-            "description": "未采到、禁用或样本年龄超过 max(3×interval,60) 秒；与采集失败状态分别判断",
-            "type": "boolean"
-          },
-          "state": {
-            "description": "采样状态；上游离线不会作为整个查询的接口错误",
-            "enum": [
-              "unconfigured",
-              "disabled",
-              "waiting",
-              "warming",
-              "ready",
-              "partial",
-              "no_metrics",
-              "fetch_failed",
-              "parse_failed"
-            ],
-            "type": "string"
-          },
-          "storageState": {
-            "description": "独立历史 IO 状态：waiting 尚未完成恢复/IO，ready 最近读写正常，failed 最近读或写失败；不表示逐样本 fsync 已完成",
-            "enum": [
-              "waiting",
-              "ready",
-              "failed"
-            ],
-            "type": "string"
-          },
-          "to": {
-            "description": "查询服务器当前 Unix 秒",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "configured",
-          "interval",
-          "state",
-          "storageState",
-          "lastAttemptAt",
-          "stale",
-          "records",
-          "from",
-          "to",
-          "bucketSeconds"
-        ],
-        "type": "object"
-      },
-      "monitor.ApisixRecord": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/monitor.ApisixValues",
-            "description": "data"
-          },
-          "epoch": {
-            "description": "连续性标识；采集器重启、计数重置、标签变化或采集失败/断档后改变，不跨标识连接曲线",
-            "type": "string"
-          },
-          "ts": {
-            "description": "成功采样的 Unix 秒",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "ts",
-          "epoch",
-          "data"
-        ],
-        "type": "object"
-      },
-      "monitor.ApisixValues": {
-        "description": "所有数值可缺省：缺省表示未知，不是 0。请求为 0 时延迟和 5xx 比例省略；缺少差分基线时速率省略。P95 为区间直方图估算，不是整个查询窗口 P95。",
-        "properties": {
-          "activeConnections": {
-            "description": "APISIX Nginx active 连接数",
-            "type": "number"
-          },
-          "egressBytesPerSecond": {
-            "description": "响应字节区间速率，B/s",
-            "type": "number"
-          },
-          "etcdReachable": {
-            "description": "APISIX etcd 可达性，0/1",
-            "type": "number"
-          },
-          "healthyUpstreams": {
-            "description": "APISIX 健康检查正常记录数",
-            "type": "number"
-          },
-          "http5xxPercent": {
-            "description": "有状态码的响应中 HTTP 5xx 比例，%；不是 handler 错误率",
-            "type": "number"
-          },
-          "ingressBytesPerSecond": {
-            "description": "请求字节区间速率，B/s",
-            "type": "number"
-          },
-          "latencyMs": {
-            "description": "区间平均请求耗时，ms",
-            "type": "number"
-          },
-          "p95LatencyMs": {
-            "description": "区间 P95 耗时估算，ms；分桶不兼容或落入无限桶时省略",
-            "type": "number"
-          },
-          "requestsPerSecond": {
-            "description": "请求累计计数的区间差分，req/s",
-            "type": "number"
-          },
-          "unhealthyUpstreams": {
-            "description": "APISIX 健康检查异常记录数",
-            "type": "number"
-          }
-        },
-        "type": "object"
-      },
-      "monitor.CaddyMonitorResult": {
-        "properties": {
-          "bucketSeconds": {
-            "description": "Unix 对齐历史桶宽（秒），最新缓存查询为 0",
-            "type": "integer"
-          },
-          "configured": {
-            "description": "本代配置是否包含指标端点",
-            "type": "boolean"
-          },
-          "from": {
-            "description": "实际查询窗口起点 Unix 秒，最新缓存查询为 0",
-            "type": "integer"
-          },
-          "interval": {
-            "description": "采集间隔秒数：0 禁用后台采集，但历史仍可查询",
-            "enum": [
-              0,
-              5,
-              15,
-              30,
-              60
-            ],
-            "type": "integer"
-          },
-          "lastAttemptAt": {
-            "description": "最近采样尝试结束的 Unix 秒，尚未尝试为 0",
-            "type": "integer"
-          },
-          "latest": {
-            "$ref": "#/components/schemas/monitor.CaddyRecord",
-            "description": "最新成功采样，尚无成功采样时省略；成功时间使用 latest.ts"
-          },
-          "records": {
-            "description": "按时间升序的历史采样，无数据/最新查询时 []",
-            "items": {
-              "$ref": "#/components/schemas/monitor.CaddyRecord"
-            },
-            "type": "array"
-          },
-          "stale": {
-            "description": "未采到、禁用或样本年龄超过 max(3×interval,60) 秒；与采集失败状态分别判断",
-            "type": "boolean"
-          },
-          "state": {
-            "description": "采样状态；上游离线不会作为整个查询的接口错误",
-            "enum": [
-              "unconfigured",
-              "disabled",
-              "waiting",
-              "warming",
-              "ready",
-              "partial",
-              "no_metrics",
-              "fetch_failed",
-              "parse_failed"
-            ],
-            "type": "string"
-          },
-          "storageState": {
-            "description": "独立历史 IO 状态：waiting 尚未完成恢复/IO，ready 最近读写正常，failed 最近读或写失败；不表示逐样本 fsync 已完成",
-            "enum": [
-              "waiting",
-              "ready",
-              "failed"
-            ],
-            "type": "string"
-          },
-          "to": {
-            "description": "查询服务器当前 Unix 秒",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "configured",
-          "interval",
-          "state",
-          "storageState",
-          "lastAttemptAt",
-          "stale",
-          "records",
-          "from",
-          "to",
-          "bucketSeconds"
-        ],
-        "type": "object"
-      },
-      "monitor.CaddyRecord": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/monitor.CaddyValues",
-            "description": "data"
-          },
-          "epoch": {
-            "description": "连续性标识；采集器重启、计数重置、标签变化或采集失败/断档后改变，不跨标识连接曲线",
-            "type": "string"
-          },
-          "ts": {
-            "description": "成功采样的 Unix 秒",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "ts",
-          "epoch",
-          "data"
-        ],
-        "type": "object"
-      },
-      "monitor.CaddyValues": {
-        "description": "所有数值可缺省：缺省表示未知，不是 0。请求为 0 时延迟和 5xx 比例省略；缺少差分基线时速率省略。P95 为区间直方图估算，不是整个查询窗口 P95。",
-        "properties": {
-          "egressBytesPerSecond": {
-            "description": "响应字节区间速率，B/s",
-            "type": "number"
-          },
-          "http5xxPercent": {
-            "description": "有状态码的响应中 HTTP 5xx 比例，%；不是 handler 错误率",
-            "type": "number"
-          },
-          "inFlightRequests": {
-            "description": "Caddy 处理中的代理请求数，不是 TCP 连接",
-            "type": "number"
-          },
-          "ingressBytesPerSecond": {
-            "description": "请求字节区间速率，B/s",
-            "type": "number"
-          },
-          "latencyMs": {
-            "description": "区间平均请求耗时，ms",
-            "type": "number"
-          },
-          "p95LatencyMs": {
-            "description": "区间 P95 耗时估算，ms；分桶不兼容或落入无限桶时省略",
-            "type": "number"
-          },
-          "requestsPerSecond": {
-            "description": "请求累计计数的区间差分，req/s",
-            "type": "number"
           }
         },
         "type": "object"

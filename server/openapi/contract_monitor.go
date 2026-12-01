@@ -99,30 +99,7 @@ func (g *generator) completeMonitorContract(oa *OpenAPI) {
 				}
 			}
 		}
-		publishGatewaySchemas(oa, name, responses)
 	}
-}
-
-// publishGatewaySchemas 保留已有客户端引用的组件名，业务类型可各自维护。
-func publishGatewaySchemas(oa *OpenAPI, source string, responses map[string]any) {
-	const refPrefix = "#/components/schemas/"
-	name := "Apisix"
-	if source == "caddy" {
-		name = "Caddy"
-	}
-	resultName := "monitor." + name + "MonitorResult"
-	recordName := "monitor." + name + "Record"
-	valuesName := "monitor." + name + "Values"
-	schemas := oa.Components.Schemas
-	result := schemas[source+".MonitorResult"].(map[string]any)
-	record := schemas[source+".MonitorRecord"].(map[string]any)
-	schemas[resultName], schemas[recordName], schemas[valuesName] = result, record, schemas[source+".MonitorValues"]
-	fields := result["properties"].(map[string]any)
-	fields["latest"].(map[string]any)["$ref"] = refPrefix + recordName
-	fields["records"].(map[string]any)["items"].(map[string]any)["$ref"] = refPrefix + recordName
-	record["properties"].(map[string]any)["data"].(map[string]any)["$ref"] = refPrefix + valuesName
-	schema := responses["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
-	schema["properties"].(map[string]any)["payload"].(map[string]any)["$ref"] = refPrefix + resultName
 }
 
 // completeContainerSnapshotContract 补齐概览路由按查询模式返回的不同结构。
