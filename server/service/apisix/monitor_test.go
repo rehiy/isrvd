@@ -17,7 +17,7 @@ import (
 
 	"github.com/rehiy/libgo/jsonl"
 
-	"isrvd/pkgs/prometheus"
+	"isrvd/pkgs/monitoring"
 )
 
 func apisixFixture(n int) []byte {
@@ -106,7 +106,7 @@ func TestApisixMissingTypesAndBoundaries(t *testing.T) {
 		"# TYPE apisix_http_status gauge\napisix_http_status 12\n",
 		"apisix_http_status{code=\"200\"} 1\napisix_http_status{code=\"200\"} 2\n",
 		"apisix_http_status{route=\"secret-token\" broken\n",
-		strings.Repeat("apisix_http_status 1\n", prometheus.MaxMetricSamples+1),
+		strings.Repeat("apisix_http_status 1\n", monitoring.MaxMetricSamples+1),
 	} {
 		if _, _, err := m.sample([]byte(text), time.Now()); err == nil || strings.Contains(err.Error(), "secret-token") {
 			t.Fatal("malformed exposition accepted or content leaked")

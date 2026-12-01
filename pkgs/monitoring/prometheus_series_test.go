@@ -1,4 +1,4 @@
-package prometheus
+package monitoring
 
 import (
 	"math"
