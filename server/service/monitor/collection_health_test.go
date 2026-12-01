@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"isrvd/server/internal/monitoring"
+	"isrvd/pkgs/monitoring"
 )
 
 func TestCollectionHealthSeparatesSamplingFromStorage(t *testing.T) {

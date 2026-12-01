@@ -13,8 +13,6 @@ import (
 
 	"github.com/rehiy/libgo/jsonl"
 	"github.com/rehiy/libgo/logman"
-
-	"isrvd/pkgs/prometheus"
 )
 
 type gatewaySample interface {
@@ -136,7 +134,7 @@ func (m *GatewaySampler[T]) Collect(ctx context.Context) {
 	if !m.Configured() || m.stopped.Load() || ctx.Err() != nil {
 		return
 	}
-	body, err := prometheus.Fetch(ctx, m.url)
+	body, err := FetchPrometheus(ctx, m.url)
 	now := time.Now()
 	var record *T
 	state := "fetch_failed"

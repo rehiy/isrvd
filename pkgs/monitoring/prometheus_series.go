@@ -1,4 +1,4 @@
-package prometheus
+package monitoring
 
 import (
 	"bufio"
@@ -91,7 +91,7 @@ func (p *Snapshot) Epoch() string { return p.epoch }
 
 // DecodeMetrics bounds text decoding and validates only explicitly allowed families.
 func DecodeMetrics(text []byte, allowed map[string]string) (map[string]*dto.MetricFamily, error) {
-	if len(text) > MaxBodyBytes {
+	if len(text) > maxPrometheusBodyBytes {
 		return nil, errors.New("指标响应过大")
 	}
 	var selected bytes.Buffer

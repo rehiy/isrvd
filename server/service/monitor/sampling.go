@@ -9,6 +9,7 @@ import (
 
 	"github.com/rehiy/libgo/logman"
 
+	"isrvd/pkgs/docker"
 	"isrvd/server/service/notify"
 )
 
@@ -99,7 +100,7 @@ func (c *Collector) collectContainers(ctx context.Context) {
 			cancel()
 			if record != nil {
 				record.ContainerID = ct.ID
-				record.Swarm = swarmReplica(ct.Labels)
+				record.Swarm = docker.SwarmTaskIdentityFromLabels(ct.Labels)
 				succeeded.Add(1)
 				c.containerHealth.persist(ctx, c.ctr, record)
 			}

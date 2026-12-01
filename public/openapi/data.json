@@ -6747,7 +6747,7 @@
                       "type": "string"
                     },
                     "payload": {
-                      "$ref": "#/components/schemas/monitor.SwarmResourcesResult"
+                      "$ref": "#/components/schemas/swarm.SwarmResourcesResult"
                     },
                     "success": {
                       "description": "请求是否成功",
@@ -11855,6 +11855,23 @@
         },
         "type": "object"
       },
+      "docker.SwarmTaskIdentity": {
+        "properties": {
+          "nodeID": {
+            "description": "nodeID",
+            "type": "string"
+          },
+          "serviceID": {
+            "description": "serviceID",
+            "type": "string"
+          },
+          "taskID": {
+            "description": "taskID",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "docker.VolumeDetail": {
         "properties": {
           "createdAt": {
@@ -12309,104 +12326,12 @@
             "type": "object"
           },
           "swarm": {
-            "$ref": "#/components/schemas/monitor.SwarmReplica",
+            "$ref": "#/components/schemas/docker.SwarmTaskIdentity",
             "description": "Swarm 容器采样时的任务身份"
           },
           "ts": {
             "description": "采集时间戳（Unix 秒）",
             "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "monitor.SwarmReplica": {
-        "properties": {
-          "nodeID": {
-            "description": "nodeID",
-            "type": "string"
-          },
-          "serviceID": {
-            "description": "serviceID",
-            "type": "string"
-          },
-          "taskID": {
-            "description": "taskID",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "monitor.SwarmResourcePoint": {
-        "properties": {
-          "cpuCores": {
-            "description": "cpuCores",
-            "type": "number"
-          },
-          "cpuSamples": {
-            "description": "cpuSamples",
-            "type": "integer"
-          },
-          "cpuTasks": {
-            "description": "cpuTasks",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "memoryBytes": {
-            "description": "memoryBytes",
-            "type": "integer"
-          },
-          "memorySamples": {
-            "description": "memorySamples",
-            "type": "integer"
-          },
-          "memoryTasks": {
-            "description": "memoryTasks",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "ts": {
-            "description": "ts",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "monitor.SwarmResourcesResult": {
-        "properties": {
-          "nodeID": {
-            "description": "nodeID",
-            "type": "string"
-          },
-          "services": {
-            "description": "services",
-            "items": {
-              "$ref": "#/components/schemas/monitor.SwarmServiceResources"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "monitor.SwarmServiceResources": {
-        "properties": {
-          "history": {
-            "description": "history",
-            "items": {
-              "$ref": "#/components/schemas/monitor.SwarmResourcePoint"
-            },
-            "type": "array"
-          },
-          "id": {
-            "description": "id",
-            "type": "string"
-          },
-          "latest": {
-            "$ref": "#/components/schemas/monitor.SwarmResourcePoint",
-            "description": "latest"
           }
         },
         "type": "object"
@@ -12862,6 +12787,81 @@
           "replicas": {
             "description": "副本数",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "swarm.SwarmResourcePoint": {
+        "properties": {
+          "cpuCores": {
+            "description": "cpuCores",
+            "type": "number"
+          },
+          "cpuSamples": {
+            "description": "cpuSamples",
+            "type": "integer"
+          },
+          "cpuTasks": {
+            "description": "cpuTasks",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "memoryBytes": {
+            "description": "memoryBytes",
+            "type": "integer"
+          },
+          "memorySamples": {
+            "description": "memorySamples",
+            "type": "integer"
+          },
+          "memoryTasks": {
+            "description": "memoryTasks",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ts": {
+            "description": "ts",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "swarm.SwarmResourcesResult": {
+        "properties": {
+          "nodeID": {
+            "description": "nodeID",
+            "type": "string"
+          },
+          "services": {
+            "description": "services",
+            "items": {
+              "$ref": "#/components/schemas/swarm.SwarmServiceResources"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "swarm.SwarmServiceResources": {
+        "properties": {
+          "history": {
+            "description": "history",
+            "items": {
+              "$ref": "#/components/schemas/swarm.SwarmResourcePoint"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "id",
+            "type": "string"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/swarm.SwarmResourcePoint",
+            "description": "latest"
           }
         },
         "type": "object"

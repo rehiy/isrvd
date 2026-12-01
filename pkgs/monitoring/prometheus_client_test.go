@@ -1,4 +1,4 @@
-package prometheus
+package monitoring
 
 import (
 	"context"
@@ -22,28 +22,28 @@ func TestFetchSafety(t *testing.T) {
 		case "/destination":
 			redirected = true
 		case "/large":
-			_, _ = io.Copy(w, strings.NewReader(strings.Repeat("x", MaxBodyBytes+1)))
+			_, _ = io.Copy(w, strings.NewReader(strings.Repeat("x", maxPrometheusBodyBytes+1)))
 		default:
 			_, _ = io.WriteString(w, "example_metric 1\n")
 		}
 	}))
 	defer server.Close()
-	data, err := Fetch(context.Background(), server.URL+"/metrics")
+	data, err := FetchPrometheus(context.Background(), server.URL+"/metrics")
 	if err != nil || string(data) != "example_metric 1\n" {
 		t.Fatalf("raw exposition changed: %s %v", data, err)
 	}
-	if _, err := Fetch(context.Background(), server.URL+"/redirect"); err == nil || redirected {
+	if _, err := FetchPrometheus(context.Background(), server.URL+"/redirect"); err == nil || redirected {
 		t.Fatal("redirect followed or accepted")
 	}
-	if _, err := Fetch(context.Background(), server.URL+"/large"); err == nil {
+	if _, err := FetchPrometheus(context.Background(), server.URL+"/large"); err == nil {
 		t.Fatal("unbounded response accepted")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := Fetch(ctx, server.URL+"/?token=private-value"); err == nil || !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "private-value") {
+	if _, err := FetchPrometheus(ctx, server.URL+"/?token=private-value"); err == nil || !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "private-value") {
 		t.Fatal("cancellation lost or URL credential exposed")
 	}
-	if _, err := Fetch(context.Background(), "file:///etc/passwd"); err == nil {
+	if _, err := FetchPrometheus(context.Background(), "file:///etc/passwd"); err == nil {
 		t.Fatal("non-HTTP endpoint accepted")
 	}
 }

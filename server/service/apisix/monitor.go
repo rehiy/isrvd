@@ -6,8 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"isrvd/pkgs/prometheus"
-	"isrvd/server/internal/monitoring"
+	"isrvd/pkgs/monitoring"
 )
 
 const monitorPrefix = "apisix"
@@ -53,7 +52,7 @@ type storedMonitorRecord struct {
 // Monitor 独立管理本服务的指标采样，与管理 API 的连接状态无关。
 type Monitor struct {
 	*monitoring.GatewaySampler[MonitorRecord]
-	baseline prometheus.Snapshot
+	baseline monitoring.Snapshot
 	interval int
 }
 
@@ -72,7 +71,7 @@ func (r MonitorRecord) SampleIdentity() (int64, string) {
 
 // sample owns APISIX metric names, labels and health semantics.
 func (m *Monitor) sample(text []byte, now time.Time) (*MonitorRecord, string, error) {
-	families, err := prometheus.DecodeMetrics(text, map[string]string{
+	families, err := monitoring.DecodeMetrics(text, map[string]string{
 		"process_start_time_seconds": "gauge", "apisix_http_status": "counter", "apisix_bandwidth": "counter",
 		"apisix_http_latency": "histogram", "apisix_nginx_http_current_connections": "gauge",
 		"apisix_etcd_reachable": "gauge", "apisix_upstream_status": "gauge",
@@ -80,31 +79,31 @@ func (m *Monitor) sample(text []byte, now time.Time) (*MonitorRecord, string, er
 	if err != nil {
 		return nil, "parse_failed", err
 	}
-	series := make(map[string]prometheus.Series)
+	series := make(map[string]monitoring.Series)
 	var values MonitorValues
 	var process *float64
 	for name, family := range families {
 		for _, metric := range family.Metric {
 			switch name {
 			case "process_start_time_seconds":
-				process = prometheus.FiniteValue(metric.GetGauge().GetValue())
+				process = monitoring.FiniteValue(metric.GetGauge().GetValue())
 			case "apisix_http_status":
-				err = prometheus.AddSeries(series, name, metric, []float64{metric.GetCounter().GetValue()}, nil)
+				err = monitoring.AddSeries(series, name, metric, []float64{metric.GetCounter().GetValue()}, nil)
 			case "apisix_bandwidth":
-				direction := prometheus.Label(metric.Label, "type")
+				direction := monitoring.Label(metric.Label, "type")
 				if direction == "ingress" || direction == "egress" {
-					err = prometheus.AddSeries(series, name, metric, []float64{metric.GetCounter().GetValue()}, nil)
+					err = monitoring.AddSeries(series, name, metric, []float64{metric.GetCounter().GetValue()}, nil)
 				}
 			case "apisix_http_latency":
-				if prometheus.Label(metric.Label, "type") == "request" {
-					err = prometheus.AddHistogram(series, name, metric, 1, true)
+				if monitoring.Label(metric.Label, "type") == "request" {
+					err = monitoring.AddHistogram(series, name, metric, 1, true)
 				}
 			case "apisix_nginx_http_current_connections":
-				if prometheus.Label(metric.Label, "state") == "active" {
-					prometheus.AddGauge(&values.ActiveConnections, metric.GetGauge().GetValue())
+				if monitoring.Label(metric.Label, "state") == "active" {
+					monitoring.AddGauge(&values.ActiveConnections, metric.GetGauge().GetValue())
 				}
 			case "apisix_etcd_reachable":
-				v := prometheus.FiniteValue(metric.GetGauge().GetValue())
+				v := monitoring.FiniteValue(metric.GetGauge().GetValue())
 				if v != nil && (*v == 0 || *v == 1) && (values.EtcdReachable == nil || *v < *values.EtcdReachable) {
 					values.EtcdReachable = v
 				}
@@ -141,14 +140,14 @@ func (m *Monitor) sample(text []byte, now time.Time) (*MonitorRecord, string, er
 			case "apisix_http_status":
 				requests += delta.Values[0]
 				hasRequests = true
-				if code := prometheus.Label(delta.Labels, "code"); code != "" {
+				if code := monitoring.Label(delta.Labels, "code"); code != "" {
 					statusRequests += delta.Values[0]
 					if strings.HasPrefix(code, "5") {
 						failures += delta.Values[0]
 					}
 				}
 			case "apisix_bandwidth":
-				switch prometheus.Label(delta.Labels, "type") {
+				switch monitoring.Label(delta.Labels, "type") {
 				case "ingress":
 					ingress += delta.Values[0]
 					hasIngress = true
@@ -170,21 +169,21 @@ func (m *Monitor) sample(text []byte, now time.Time) (*MonitorRecord, string, er
 			}
 		}
 		if hasRequests {
-			values.RequestsPerSecond = prometheus.FiniteValue(requests / period)
+			values.RequestsPerSecond = monitoring.FiniteValue(requests / period)
 		}
 		if hasIngress {
-			values.IngressBytesPerSecond = prometheus.FiniteValue(ingress / period)
+			values.IngressBytesPerSecond = monitoring.FiniteValue(ingress / period)
 		}
 		if hasEgress {
-			values.EgressBytesPerSecond = prometheus.FiniteValue(egress / period)
+			values.EgressBytesPerSecond = monitoring.FiniteValue(egress / period)
 		}
 		if statusRequests > 0 {
-			values.HTTP5xxPercent = prometheus.FiniteValue(failures / statusRequests * 100)
+			values.HTTP5xxPercent = monitoring.FiniteValue(failures / statusRequests * 100)
 		}
 		if count > 0 {
-			values.LatencyMs = prometheus.FiniteValue(duration / count)
+			values.LatencyMs = monitoring.FiniteValue(duration / count)
 			if compatible {
-				values.P95LatencyMs = prometheus.Quantile95(bounds, buckets, count)
+				values.P95LatencyMs = monitoring.Quantile95(bounds, buckets, count)
 			}
 		}
 	}

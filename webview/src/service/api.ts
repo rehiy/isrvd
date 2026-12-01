@@ -785,7 +785,7 @@ class ApiService {
         return http.delete<void>(`docker/registry?url=${encodeURIComponent(url)}`)
     }
 
-    // ==================== Docker Swarm 管理相关 ====================
+    // ==================== Docker Swarm ====================
 
     swarmInfo() {
         return http.get<SwarmInfo>('swarm/info')
@@ -901,7 +901,7 @@ class ApiService {
         return http.put<void>(`${name}/metrics`, { enabled })
     }
 
-    // ==================== 网关监控 ====================
+    // ==================== 监控查询 ====================
 
     monitorApisixInspect(since = 0, config?: HttpRequestConfig) {
         return http.get<ApisixMonitorResult>('monitor/apisix', { ...config, params: { since } })

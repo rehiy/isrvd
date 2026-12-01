@@ -6,8 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"isrvd/pkgs/prometheus"
-	"isrvd/server/internal/monitoring"
+	"isrvd/pkgs/monitoring"
 )
 
 const monitorPrefix = "caddy"
@@ -50,7 +49,7 @@ type storedMonitorRecord struct {
 // Monitor 独立管理本服务的指标采样，与管理 API 的连接状态无关。
 type Monitor struct {
 	*monitoring.GatewaySampler[MonitorRecord]
-	baseline prometheus.Snapshot
+	baseline monitoring.Snapshot
 	interval int
 }
 
@@ -69,36 +68,36 @@ func (r MonitorRecord) SampleIdentity() (int64, string) {
 
 // sample selects one handler scope and normalizes Caddy durations to milliseconds.
 func (m *Monitor) sample(text []byte, now time.Time) (*MonitorRecord, string, error) {
-	families, err := prometheus.DecodeMetrics(text, map[string]string{
+	families, err := monitoring.DecodeMetrics(text, map[string]string{
 		"process_start_time_seconds": "gauge", "caddy_http_requests_total": "counter", "caddy_http_requests_in_flight": "gauge",
 		"caddy_http_request_duration_seconds": "histogram", "caddy_http_request_size_bytes": "histogram", "caddy_http_response_size_bytes": "histogram",
 	})
 	if err != nil {
 		return nil, "parse_failed", err
 	}
-	series := make(map[string]prometheus.Series)
+	series := make(map[string]monitoring.Series)
 	var values MonitorValues
 	var process *float64
 	for name, family := range families {
 		for _, metric := range family.Metric {
 			if name == "process_start_time_seconds" {
-				process = prometheus.FiniteValue(metric.GetGauge().GetValue())
+				process = monitoring.FiniteValue(metric.GetGauge().GetValue())
 				continue
 			}
-			if prometheus.Label(metric.Label, "handler") != "reverse_proxy" {
+			if monitoring.Label(metric.Label, "handler") != "reverse_proxy" {
 				continue
 			}
 			switch name {
 			case "caddy_http_requests_total":
-				err = prometheus.AddSeries(series, name, metric, []float64{metric.GetCounter().GetValue()}, nil)
+				err = monitoring.AddSeries(series, name, metric, []float64{metric.GetCounter().GetValue()}, nil)
 			case "caddy_http_requests_in_flight":
-				prometheus.AddGauge(&values.InFlightRequests, metric.GetGauge().GetValue())
+				monitoring.AddGauge(&values.InFlightRequests, metric.GetGauge().GetValue())
 			case "caddy_http_request_duration_seconds":
-				err = prometheus.AddHistogram(series, name, metric, 1000, true)
+				err = monitoring.AddHistogram(series, name, metric, 1000, true)
 			case "caddy_http_request_size_bytes":
-				err = prometheus.AddHistogram(series, name, metric, 1, false)
+				err = monitoring.AddHistogram(series, name, metric, 1, false)
 			case "caddy_http_response_size_bytes":
-				err = prometheus.AddHistogram(series, name, metric, 1, false)
+				err = monitoring.AddHistogram(series, name, metric, 1, false)
 			}
 			if err != nil {
 				return nil, "parse_failed", err
@@ -129,7 +128,7 @@ func (m *Monitor) sample(text []byte, now time.Time) (*MonitorRecord, string, er
 			case "caddy_http_request_duration_seconds":
 				duration += delta.Values[0]
 				count += delta.Values[1]
-				if code := prometheus.Label(delta.Labels, "code"); code != "" {
+				if code := monitoring.Label(delta.Labels, "code"); code != "" {
 					statusRequests += delta.Values[1]
 					if strings.HasPrefix(code, "5") {
 						failures += delta.Values[1]
@@ -146,21 +145,21 @@ func (m *Monitor) sample(text []byte, now time.Time) (*MonitorRecord, string, er
 			}
 		}
 		if hasRequests {
-			values.RequestsPerSecond = prometheus.FiniteValue(requests / period)
+			values.RequestsPerSecond = monitoring.FiniteValue(requests / period)
 		}
 		if hasIngress {
-			values.IngressBytesPerSecond = prometheus.FiniteValue(ingress / period)
+			values.IngressBytesPerSecond = monitoring.FiniteValue(ingress / period)
 		}
 		if hasEgress {
-			values.EgressBytesPerSecond = prometheus.FiniteValue(egress / period)
+			values.EgressBytesPerSecond = monitoring.FiniteValue(egress / period)
 		}
 		if statusRequests > 0 {
-			values.HTTP5xxPercent = prometheus.FiniteValue(failures / statusRequests * 100)
+			values.HTTP5xxPercent = monitoring.FiniteValue(failures / statusRequests * 100)
 		}
 		if count > 0 {
-			values.LatencyMs = prometheus.FiniteValue(duration / count)
+			values.LatencyMs = monitoring.FiniteValue(duration / count)
 			if compatible {
-				values.P95LatencyMs = prometheus.Quantile95(bounds, buckets, count)
+				values.P95LatencyMs = monitoring.Quantile95(bounds, buckets, count)
 			}
 		}
 	}

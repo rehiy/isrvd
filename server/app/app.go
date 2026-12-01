@@ -74,6 +74,7 @@ type App struct {
 	filerSvc           *filer.Service
 	dockerSvc          *docker.Service
 	swarmSvc           *swarm.Service
+	swarmMonitor       *swarm.ResourceMonitor
 	composeSvc         *compose.Service
 	cronSvc            *cron.Service
 	copilotSvc         *copilot.Service
@@ -103,7 +104,8 @@ type Route struct {
 	Audit      AuditLevel      `json:"-"`             // 审计级别，0：按 Method 审计，-1：忽略，1：强制审计
 	QueryToken bool            `json:"-"`             // 允许从 query ?token= 提取 JWT（用于 SSE/文件下载等无法携带 Header 的场景）
 
-	ExplicitGrant bool `json:"explicitGrant,omitempty"` // 成员编辑时须单独勾选
+	AvailabilityModule string `json:"-"`                       // 可用性依赖的模块，默认使用 Module
+	ExplicitGrant      bool   `json:"explicitGrant,omitempty"` // 成员编辑时须单独勾选
 }
 
 // StartApp 启动应用并阻塞到收到退出信号。

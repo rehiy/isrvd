@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"isrvd/pkgs/prometheus"
+	"isrvd/pkgs/monitoring"
 	"isrvd/server/config"
 	"isrvd/server/i18n"
 )
@@ -59,7 +59,7 @@ func (s *Service) Scrape(ctx context.Context, gateway string) ([]byte, error) {
 	if src == nil {
 		return nil, ErrGatewayUnknown
 	}
-	return prometheus.Fetch(ctx, src.url)
+	return monitoring.FetchPrometheus(ctx, src.url)
 }
 
 // CollectionStatus 表示指标 API 中本机与容器的采集健康状态。
@@ -120,7 +120,7 @@ func (s *Service) gatewayStatus(ctx context.Context, name string) SourceStatus {
 	st.Available = src.enabled != nil
 	var wg sync.WaitGroup
 	var scrapeErr error
-	wg.Go(func() { _, scrapeErr = prometheus.Fetch(ctx, src.url) })
+	wg.Go(func() { _, scrapeErr = monitoring.FetchPrometheus(ctx, src.url) })
 	if src.enabled != nil {
 		enabled, err := src.enabled(ctx)
 		st.Enabled = enabled

@@ -87,6 +87,7 @@ func (app *App) initServices(ctx context.Context) {
 	cfg := config.Current()
 	monitorDir := filepath.Join(cfg.Server.RootDirectory, "monitor")
 	app.monitorCollector = monitor.NewCollector(dockerRaw)
+	app.swarmMonitor = swarm.NewResourceMonitor(dockerRaw, app.monitorCollector)
 	app.apisixMonitor = apisix.NewMonitor(monitorDir, apisix.MetricsURL(cfg.Apisix), cfg.Monitor.Interval)
 	app.caddyMonitor = caddy.NewMonitor(monitorDir, caddy.MetricsURL(cfg.Caddy), cfg.Monitor.Interval)
 	app.publishAvailableServices(ctx, available)
@@ -261,12 +262,16 @@ func (app *App) closeServices() <-chan struct{} {
 	return cronDone
 }
 
-// serviceAvailableMiddleware 根据路由 Module 动态检查服务是否可用，不可用返回 503。
+// serviceAvailableMiddleware 根据路由的可用性依赖动态检查服务，不可用返回 503。
 // 匿名/登录即可访问的路由不因可选后端（如未配置 LLM）而拒绝。
 func (app *App) serviceAvailableMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		route, ok := lookupRoute(app.routeIndex, c)
-		if !ok || route.Access == AccessAnon || route.Access == AccessAuth || app.isServiceAvailable(route.Module) {
+		module := route.AvailabilityModule
+		if module == "" {
+			module = route.Module
+		}
+		if !ok || route.Access == AccessAnon || route.Access == AccessAuth || app.isServiceAvailable(module) {
 			c.Next()
 			return
 		}
