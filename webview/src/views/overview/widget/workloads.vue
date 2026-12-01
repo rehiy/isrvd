@@ -149,7 +149,7 @@ class WorkloadsOverview extends Vue {
         }
         this.sampling = true
         try {
-            const readings = await this.loadSnapshotReadings(signal)
+            const readings = await this.loadSnapshotReadings(containers, signal)
                 ?? await this.loadLiveReadings(containers, signal)
             if (!signal.aborted) {
                 this.readings = readings
@@ -162,7 +162,7 @@ class WorkloadsOverview extends Vue {
         }
     }
 
-    private async loadSnapshotReadings(signal: AbortSignal) {
+    private async loadSnapshotReadings(containers: DockerContainerInfo[], signal: AbortSignal) {
         if (!this.snapshotSupported) {
             return null
         }
@@ -183,9 +183,21 @@ class WorkloadsOverview extends Vue {
         }
         const receivedAt = performance.now()
         const readings = new Map<string, ContainerReading>()
+        const runningIDs = new Set(containers.map(container => container.id))
+        const ambiguous = new Set<string>()
         for (const sample of payload.samples) {
+            // 容器列表可能使用 Docker 的 12 位短 ID，历史查询始终使用样本的完整 ID。
+            const id = runningIDs.has(sample.id) ? sample.id : sample.id.slice(0, 12)
+            if (!runningIDs.has(id) || ambiguous.has(id)) {
+                continue
+            }
+            if (readings.has(id)) {
+                readings.delete(id)
+                ambiguous.add(id)
+                continue
+            }
             const expiresAt = receivedAt + (payload.maxAgeSeconds - Math.max(0, payload.ts - sample.ts)) * 1000
-            readings.set(sample.id, {
+            readings.set(id, {
                 expiresAt, ts: sample.ts, historyID: sample.id,
                 cpuPercent: sample.cpuPercent ?? null, cpuCores: sample.cpuCores ?? null,
                 memoryUsage: sample.memoryUsage ?? null, memoryLimit: sample.memoryLimit ?? null,
