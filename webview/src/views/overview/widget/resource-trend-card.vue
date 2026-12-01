@@ -77,7 +77,7 @@ export default toNative(ResourceTrendCard)
 </script>
 
 <template>
-  <article class="card resource-panel h-full space-y-3" :aria-label="name" :aria-busy="loading">
+  <article class="metric-card min-w-0 h-full space-y-3" :aria-label="name" :aria-busy="loading">
     <div class="flex min-w-0 items-center justify-between gap-3">
       <h3 class="item-title-sm min-w-0" :title="name">
         <span class="mr-1 font-semibold tabular-nums">TOP{{ rank }}:</span>

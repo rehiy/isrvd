@@ -353,20 +353,22 @@ export default toNative(SystemOverview)
             <span class="row-icon resource-section-icon"><i class="fas fa-wave-square"></i></span>
             <h2 class="resource-section-title">{{ $t('资源趋势') }}</h2>
           </div>
-          <div class="tab-group">
-            <button
-              v-for="item in ranges" :key="item.seconds" type="button"
-              :class="['tab-btn', range === item.seconds ? 'tab-btn-active text-primary-600' : 'tab-btn-inactive']"
-              :aria-pressed="range === item.seconds"
-              @click="switchRange(item.seconds)"
-            >
-              {{ $t(item.label) }}
-            </button>
+          <div class="ml-auto flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:w-auto sm:justify-end sm:gap-x-6">
+            <div class="flex shrink-0 items-center gap-3 text-xs text-slate-400">
+              <span class="monitor-series"><i class="monitor-series-dot" :style="{ backgroundColor: cpuColor }" aria-hidden="true"></i>CPU</span>
+              <span class="monitor-series"><i class="monitor-series-dot" :style="{ backgroundColor: memoryColor }" aria-hidden="true"></i>{{ $t('内存') }}</span>
+            </div>
+            <div class="tab-group ml-auto shrink-0">
+              <button
+                v-for="item in ranges" :key="item.seconds" type="button"
+                :class="['tab-btn', range === item.seconds ? 'tab-btn-active text-primary-600' : 'tab-btn-inactive']"
+                :aria-pressed="range === item.seconds"
+                @click="switchRange(item.seconds)"
+              >
+                {{ $t(item.label) }}
+              </button>
+            </div>
           </div>
-        </div>
-        <div class="flex shrink-0 gap-4 text-xs font-medium text-slate-600 mt-3">
-          <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full" :style="{ backgroundColor: cpuColor }"></span>CPU</span>
-          <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full" :style="{ backgroundColor: memoryColor }"></span>{{ $t('内存') }}</span>
         </div>
         <div class="relative h-40 sm:h-[10.75rem] xl:h-auto xl:min-h-[10.75rem] xl:flex-1 mt-3">
           <canvas ref="canvas" class="absolute inset-0" role="img" :aria-label="$t('CPU 和内存使用率趋势')"></canvas>
