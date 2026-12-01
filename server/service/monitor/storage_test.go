@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"isrvd/pkgs/monitoring"
+	"isrvd/server/monitoring"
 )
 
 func TestContainerHistoryShortIDMustBeUniqueAcrossRetention(t *testing.T) {

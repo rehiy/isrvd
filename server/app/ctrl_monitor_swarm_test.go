@@ -14,8 +14,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"isrvd/pkgs/docker"
-	"isrvd/pkgs/monitoring"
 	"isrvd/server/config"
+	"isrvd/server/monitoring"
 	"isrvd/server/service/account"
 	"isrvd/server/service/monitor"
 	"isrvd/server/service/swarm"

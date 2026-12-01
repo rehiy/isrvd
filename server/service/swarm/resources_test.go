@@ -13,7 +13,7 @@ import (
 	"github.com/docker/docker/api/types/container"
 
 	"isrvd/pkgs/docker"
-	"isrvd/pkgs/monitoring"
+	"isrvd/server/monitoring"
 )
 
 func TestSwarmResourcesReadsOnlyLocalRunningTasksOnWorker(t *testing.T) {

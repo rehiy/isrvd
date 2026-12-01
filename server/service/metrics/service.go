@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"isrvd/pkgs/monitoring"
 	"isrvd/server/config"
 	"isrvd/server/i18n"
+	"isrvd/server/monitoring"
 )
 
 // 指标来源标识

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"isrvd/pkgs/monitoring"
+	"isrvd/server/monitoring"
 )
 
 const monitorPrefix = "apisix"

@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"isrvd/pkgs/monitoring"
+	"isrvd/server/monitoring"
 )
 
 // CollectionStatus 记录当前采集器的本机或容器采样与历史写入状态。

@@ -34,20 +34,20 @@ server/service/node ──────────→ server/config + server/i18
 server/service/{account,apisix,...} → server/config / pkgs/*
 server/service/{docker,webssh} → server/service/shell（终端桥接复用）
 server/service/{cron,monitor} → server/service/notify（任务失败与资源告警）
-server/service/{apisix,caddy,metrics,monitor,swarm} → pkgs/monitoring（Prometheus 抓取与解析、采样调度、存储与容器采样记录）
-pkgs/monitoring → pkgs/docker（Docker 采样类型）
+server/service/{apisix,caddy,metrics,monitor,swarm} → server/monitoring（Prometheus 抓取与解析、采样调度、存储与容器采样记录）
+server/monitoring → pkgs/docker（Docker 采样类型）
 server/service/notify ────────→ pkgs/apisix + libgo/certify（证书到期检测，客户端由 app 注入；Caddy 证书经 `notify.CaddyCert` 由 app 适配，notify 不依赖 service/caddy）
-server/app ────────────────→ server/config + server/service/{account,apisix,...} + pkgs/* + server/i18n + public
+server/app ────────────────→ server/config + server/service/{account,apisix,...} + server/monitoring + pkgs/* + server/i18n + public
 server/service/{shell,docker,system} → server/i18n（仅 TC / Translate，i18n 不反向依赖 service）
 ```
 
 - `pkgs/`：底层客户端、存储适配、SDK 类型转换及跨服务复用的基础能力；不依赖 `server/service/`、`server/app/`
 - `server/service/{account,apisix,...}`：业务组合、参数校验、稳定 API 类型转换；各服务在 `NewService()` 中直接构造底层客户端；不得依赖 `server/app`，**不得依赖 gin**（需要请求信息时接收 `*http.Request`、`context.Context` 或普通结构体）
-- `pkgs/monitoring/`：Prometheus 指标抓取与解析、时间序列计算、采样调度、按日 JSONL 存储、历史索引及容器采样记录。
+- `server/monitoring/`：服务端共享监控实现，包含 Prometheus 指标抓取与解析、时间序列计算、采样调度、按日 JSONL 存储、历史索引及容器采样记录；不依赖 `server/service/`、`server/app/` 或 gin，各来源业务保留在对应 service 包。
 - `server/app/`：Gin HTTP/WebSocket 入口、路由索引、中间件、服务生命周期与响应封装。本机与容器的采集状态由 app 转成指标出口的数据类型并注入 `metrics`。
 - `server/gateway/`：中控模式的网关（节点管理 API、`/n/<节点ID>/` 转发、受管机隧道入口），以 `http.Handler` 形式由 `cmd/server` 装配；不依赖 `server/app`、`server/config` 与 `server/service/account`（编译期只经 `service/node` 间接依赖 `config`），与账户体系的唯一接缝是 `Options` 里的 `UserHeader`、`TrustIdentity`、`CredentialHeaders`（实现见 `service/account/gateway.go`：`TrustGatewayIdentity` 内部身份头的清理与重建、`GatewayCredentialHeaders` 凭据头清单；center 模式下回环来源的身份头由 `account.Auth` 自行识别，认证中间件不感知模式），网关内不得直接读取配置或调用认证函数；无业务含义的 HTTP 小工具（`RemoteHost`、`IsWebSocket`、`MuxPattern`）统一放在 `pkgs/helper`，不得在各处重复实现；页面一律由 webview 提供；`?token=` 的适用范围与 isrvd 保持一致，由 `cmd/server` 通过 `Options.QueryTokenRoutes`（来自 `app.GatewayRoutes()`）注入，不得在网关里另写一份路由清单；需要转发的业务模块同样由 `cmd/server` 通过 `Options.NodeModules`（同样来自 `app.GatewayRoutes()`，默认全部转发，仅 `app/gateway.go` 的 `centerModules`（`account`、`copilot`）不转发，新增中控专属模块时只改这一处）注入，网关不维护模块白名单；节点管理路由元信息统一由 `service/node.PermissionRoutes()` 提供，中控权限目录与网关注册共用，Gin 路径到 `http.ServeMux` 模式的转换统一用 `helper.MuxPattern`；节点管理及业务转发经 `Options.Authorize`（`app.GatewayAuthorize`，位于 `app/gateway.go`，一次完成认证与路由权限校验）放行，禁止仅以是否登录放行；上游不可达返回 502，不得当作未登录（401）；操作经 `Options.Audit`（`app.Audit()`，写入 app 当前的审计服务，重载后自动指向新实例）按 isrvd 审计基线记录，不得另建 `AuditService` 写同一目录；会随配置重载变化的值（如 `allowedOrigins`）以函数传入、每次读取，不得在启动时固化
 - 节点模块按职责组织：`service/node/node.go` 定义持久化实体 `Node` 与在线响应 `NodeInfo`，`store.go` 只持久化 `Node` 并返回提交快照，`auth.go` 聚合认证、限流与 token 处理，`session.go` 管理会话与传输，`agent.go` 含两端共用的协商协议（版本、`AgentInfo`、能力标识）与受管机常连客户端（隧道流按首字节分流为 HTTP 与端口转发流），`proxy.go` 只负责改写目标并转发、不处理用户凭据（凭据由网关 `withoutCredentials` 在转发前剥离），`portmap.go` 定义端口转发规则与校验，`portmap_wire.go` 是两端共用的线路头部、UDP 分帧与中继工具及受管机侧转发流处理入口，`portmap_listener.go` 是中控侧 TCP/UDP 监听器与规则生命周期（监听范围与地址来自配置文件 `portmap` 分区，由 `config.PortMapConfig` 提供校验与判定，服务创建时读取一次，修改后重启生效）。网关的节点 HTTP/WebSocket 接入、转发、启动数据聚合、中间件、响应分别放在 `gateway/{node,proxy,bootstrap,middleware,response}.go`，`gateway.go` 只负责装配与路由。部署环境配置在 `server/config/cluster.go` 定义、读取与校验，端口转发配置在 `server/config/portmap.go`。
-- `server/openapi/`：OpenAPI 文档生成核心，静态解析 `server/app`、`server/service`、`server/config`、`pkgs` 源码（只读文件，不 import 任何业务包）；入口是 `server/cmd/openapi-gen`（仅参数解析与写文件）。一次 `Generate` 使用独立的 `generator`，状态不得放在包级变量
+- `server/openapi/`：OpenAPI 文档生成核心，静态解析 `server/app`、`server/service`、`server/config`、`server/monitoring`、`pkgs` 源码（只读文件，不 import 任何业务包）；入口是 `server/cmd/openapi-gen`（仅参数解析与写文件）。一次 `Generate` 使用独立的 `generator`，状态不得放在包级变量
 - `server/cmd/server/`：`main.go` 按 `config.Init → run` 初始化并启动；`launch.go` 按环境变量 `ISRVD_MODE`（`server`/`center`/`agent`）装配并调用 `app.StartApp`，是唯一的组装点，业务逻辑不得写在这里。构建与运行一律用包路径 `./server/cmd/server`（含多个文件，不能再用单文件路径）
 
 ### 禁止

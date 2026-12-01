@@ -19,6 +19,14 @@ func TestMonitorContractIsCompleteAndScoped(t *testing.T) {
 	if err := json.Unmarshal(data, &oa); err != nil {
 		t.Fatal(err)
 	}
+	discovery := newGenerator(root, DefaultConfig())
+	discovery.collectServiceTypes()
+	sharedSchemas := discovery.collectAllSchemas()
+	for _, name := range []string{"monitoring.ContainerRecord", "monitoring.ContainerSample"} {
+		if _, ok := sharedSchemas[name]; !ok {
+			t.Fatalf("shared monitoring schema missing: %s", name)
+		}
+	}
 	for path, name := range map[string]string{"/monitor/apisix": "apisix", "/monitor/caddy": "caddy"} {
 		op := oa.Paths[path]["get"].(map[string]any)
 		if op["description"] == "" {

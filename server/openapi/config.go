@@ -26,7 +26,7 @@ func DefaultConfig() *ProjectConfig {
 		CtrlDir:        "server/app",
 		CtrlPrefix:     "ctrl_",
 		ServiceDir:     "server/service",
-		TypeDirs:       []string{"server/config", "pkgs"},
+		TypeDirs:       []string{"server/config", "server/monitoring", "pkgs"},
 		ResponseStruct: "APIResponse",
 		Title:          "isrvd API",
 		Version:        "1.0.0",

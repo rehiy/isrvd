@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"isrvd/pkgs/docker"
-	"isrvd/pkgs/monitoring"
+	"isrvd/server/monitoring"
 )
 
 // ContainerSnapshotResult 是概览使用的同一引擎上的最近容器样本。

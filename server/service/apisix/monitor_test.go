@@ -17,7 +17,7 @@ import (
 
 	"github.com/rehiy/libgo/jsonl"
 
-	"isrvd/pkgs/monitoring"
+	"isrvd/server/monitoring"
 )
 
 func apisixFixture(n int) []byte {

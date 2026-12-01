@@ -6,7 +6,7 @@ import (
 
 	"github.com/docker/docker/api/types/container"
 
-	"isrvd/pkgs/monitoring"
+	"isrvd/server/monitoring"
 )
 
 func TestContainerSnapshotReadsOnlyFreshSavedSamples(t *testing.T) {
