@@ -1,4 +1,4 @@
-package monitor
+package swarm
 
 import (
 	"cmp"
@@ -10,25 +10,6 @@ import (
 	"isrvd/pkgs/docker"
 	"isrvd/server/internal/monitoring"
 )
-
-// SwarmReplica 保存采样时的任务身份，容器更新或删除后仍可归到原服务。
-type SwarmReplica struct {
-	ServiceID string `json:"serviceID"`
-	TaskID    string `json:"taskID"`
-	NodeID    string `json:"nodeID"`
-}
-
-func swarmReplica(labels map[string]string) *SwarmReplica {
-	replica := SwarmReplica{
-		ServiceID: labels["com.docker.swarm.service.id"],
-		TaskID:    labels["com.docker.swarm.task.id"],
-		NodeID:    labels["com.docker.swarm.node.id"],
-	}
-	if replica.ServiceID == "" || replica.TaskID == "" || replica.NodeID == "" {
-		return nil
-	}
-	return &replica
-}
 
 // SwarmResourcePoint 是同一引擎上同服务副本的用量合计。计数区分缺样与零用量。
 type SwarmResourcePoint struct {
@@ -54,12 +35,29 @@ type SwarmResourcesResult struct {
 	Services []SwarmServiceResources `json:"services"`
 }
 
-// SwarmResources 只读已有容器采样，按服务 ID 汇总，支持 Worker。
-func (c *Collector) SwarmResources(ctx context.Context, since int64) (*SwarmResourcesResult, error) {
-	if c == nil || c.docker == nil || c.ctr == nil || c.index == nil {
+// ContainerSamples 为 Swarm 资源查询提供只读容器采样。
+type ContainerSamples interface {
+	LatestContainerSamples(context.Context, time.Time) ([]monitoring.ContainerSample, error)
+	ScanContainerSamples(context.Context, int64, func(monitoring.ContainerRecord)) error
+}
+
+// ResourceMonitor 聚合本地 Docker 引擎上的 Swarm 任务采样，支持 Manager 和 Worker。
+type ResourceMonitor struct {
+	docker  *docker.DockerService
+	samples ContainerSamples
+}
+
+// NewResourceMonitor 由调用方注入 Docker 客户端和容器采样读取器。
+func NewResourceMonitor(dockerRaw *docker.DockerService, samples ContainerSamples) *ResourceMonitor {
+	return &ResourceMonitor{docker: dockerRaw, samples: samples}
+}
+
+// Inspect 只读已有容器采样，按本节点的 Swarm 服务 ID 汇总。
+func (m *ResourceMonitor) Inspect(ctx context.Context, since int64) (*SwarmResourcesResult, error) {
+	if m == nil || m.docker == nil || m.samples == nil {
 		return nil, monitoring.ErrUnavailable
 	}
-	info, err := c.docker.Info(ctx)
+	info, err := m.docker.Info(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -67,14 +65,14 @@ func (c *Collector) SwarmResources(ctx context.Context, since int64) (*SwarmReso
 	if result.NodeID == "" {
 		return result, nil
 	}
-	containers, err := c.docker.ContainerList(ctx, since > 0, `{"label":["com.docker.swarm.service.id"]}`)
+	containers, err := m.docker.ContainerList(ctx, since > 0, `{"label":["com.docker.swarm.service.id"]}`)
 	if err != nil {
 		return nil, err
 	}
-	owners := make(map[string]*SwarmReplica)
-	running := make(map[string]*SwarmReplica)
+	owners := make(map[string]*docker.SwarmTaskIdentity)
+	running := make(map[string]*docker.SwarmTaskIdentity)
 	for _, ct := range containers {
-		replica := swarmReplica(ct.Labels)
+		replica := docker.SwarmTaskIdentityFromLabels(ct.Labels)
 		if replica == nil || replica.NodeID != result.NodeID {
 			continue
 		}
@@ -86,8 +84,8 @@ func (c *Collector) SwarmResources(ctx context.Context, since int64) (*SwarmReso
 
 	services := make(map[string]*SwarmServiceResources)
 	now := time.Now()
-	if c.interval > 0 && len(running) > 0 {
-		latest, err := c.latestContainerRecords(ctx, now)
+	if len(running) > 0 {
+		latest, err := m.samples.LatestContainerSamples(ctx, now)
 		if err != nil {
 			return nil, err
 		}
@@ -104,7 +102,7 @@ func (c *Collector) SwarmResources(ctx context.Context, since int64) (*SwarmReso
 		}
 	}
 	if since > 0 {
-		if err := readSwarmResourceHistory(ctx, c.ctr, owners, services, result.NodeID, now.Unix(), since); err != nil {
+		if err := readSwarmResourceHistory(ctx, m.samples, owners, services, result.NodeID, now.Unix(), since); err != nil {
 			return nil, err
 		}
 	}
@@ -130,7 +128,7 @@ type swarmTaskSample struct {
 	point     SwarmResourcePoint
 }
 
-func keepSwarmSample(samples map[string]swarmTaskSample, replica *SwarmReplica, record statsRecord) {
+func keepSwarmSample(samples map[string]swarmTaskSample, replica *docker.SwarmTaskIdentity, record monitoring.ContainerSample) {
 	if record.Ts >= samples[replica.TaskID].point.Ts {
 		samples[replica.TaskID] = swarmTaskSample{serviceID: replica.ServiceID, point: swarmResourceSample(record)}
 	}
@@ -161,33 +159,31 @@ func sumSwarmSamples(samples map[string]swarmTaskSample) map[string]SwarmResourc
 	return totals
 }
 
-func readSwarmResourceHistory(ctx context.Context, store *monitoring.HistoryStore, owners map[string]*SwarmReplica, services map[string]*SwarmServiceResources, nodeID string, now, since int64) error {
+func readSwarmResourceHistory(ctx context.Context, source ContainerSamples, owners map[string]*docker.SwarmTaskIdentity, services map[string]*SwarmServiceResources, nodeID string, now, since int64) error {
 	// 每个任务每个 Unix 时间桶只保留最新的样本。旧记录按仍可查到的容器标签归档。
 	width := max(60, (since+119)/120)
 	cutoff := now - since
 	buckets := make(map[int64]map[string]swarmTaskSample)
-	if err := store.Scan(ctx, cutoff, nil, func(line []byte) bool {
-		var record Record
-		if json.Unmarshal(line, &record) != nil || record.Ts < cutoff || record.Ts > now {
-			return true
+	if err := source.ScanContainerSamples(ctx, cutoff, func(record monitoring.ContainerRecord) {
+		if record.Ts > now {
+			return
 		}
 		replica := record.Swarm
 		if replica == nil {
 			replica = owners[record.ContainerID]
 		}
 		if replica == nil || replica.NodeID != nodeID || replica.ServiceID == "" || replica.TaskID == "" {
-			return true
+			return
 		}
-		sample := statsRecord{Ts: record.Ts}
+		sample := monitoring.ContainerSample{Ts: record.Ts}
 		if json.Unmarshal(record.Data, &sample.Data) != nil || sample.Data == nil {
-			return true
+			return
 		}
 		bucket := record.Ts / width * width
 		if buckets[bucket] == nil {
 			buckets[bucket] = make(map[string]swarmTaskSample)
 		}
 		keepSwarmSample(buckets[bucket], replica, sample)
-		return true
 	}); err != nil {
 		return err
 	}
@@ -201,10 +197,10 @@ func readSwarmResourceHistory(ctx context.Context, store *monitoring.HistoryStor
 	return ctx.Err()
 }
 
-func swarmResourceSample(record statsRecord) SwarmResourcePoint {
+func swarmResourceSample(record monitoring.ContainerSample) SwarmResourcePoint {
 	point := SwarmResourcePoint{Ts: record.Ts}
 	data := record.Data
-	if used, cores, ok := containerCPUUsage(data); ok && cores > 0 {
+	if used, cores, ok := docker.ContainerCPUUsage(data); ok && cores > 0 {
 		point.CPUCores = used
 		point.CPUSamples = 1
 	}

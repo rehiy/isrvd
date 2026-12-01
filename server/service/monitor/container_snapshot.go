@@ -4,8 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
-
 	"isrvd/pkgs/docker"
 	"isrvd/server/internal/monitoring"
 )
@@ -40,7 +38,7 @@ func (c *Collector) ContainerSnapshot(ctx context.Context) (*ContainerSnapshotRe
 	if !result.Enabled {
 		return result, ctx.Err()
 	}
-	records, err := c.latestContainerRecords(ctx, now)
+	records, err := c.LatestContainerSamples(ctx, now)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +48,7 @@ func (c *Collector) ContainerSnapshot(ctx context.Context) (*ContainerSnapshotRe
 			return nil, err
 		}
 		data := record.Data
-		usedCores, cores, cpuOK := containerCPUUsage(data)
+		usedCores, cores, cpuOK := docker.ContainerCPUUsage(data)
 		sample := ContainerSnapshotSample{
 			ID: record.ContainerID, Ts: record.Ts, CPUCores: cores, MemoryLimit: data.MemoryStats.Limit,
 		}
@@ -63,18 +61,4 @@ func (c *Collector) ContainerSnapshot(ctx context.Context) (*ContainerSnapshotRe
 		result.Samples = append(result.Samples, sample)
 	}
 	return result, nil
-}
-
-// containerCPUUsage 在基线可用时计算占用核数。核数未知时仍可计算比例，供兼容旧样本。
-func containerCPUUsage(data *container.StatsResponse) (used float64, logical uint32, ok bool) {
-	cpu, previous := data.CPUStats, data.PreCPUStats
-	logical = cpu.OnlineCPUs
-	if logical == 0 {
-		logical = uint32(len(cpu.CPUUsage.PercpuUsage))
-	}
-	if previous.SystemUsage == 0 || cpu.SystemUsage <= previous.SystemUsage || cpu.CPUUsage.TotalUsage < previous.CPUUsage.TotalUsage {
-		return 0, logical, false
-	}
-	used = float64(cpu.CPUUsage.TotalUsage-previous.CPUUsage.TotalUsage) * float64(max(logical, 1)) / float64(cpu.SystemUsage-previous.SystemUsage)
-	return used, logical, true
 }

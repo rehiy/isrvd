@@ -50,3 +50,17 @@ func ContainerMemoryUsage(stats container.MemoryStats) uint64 {
 	}
 	return stats.Usage - min(cache, stats.Usage)
 }
+
+// ContainerCPUUsage 在基线可用时计算占用核数。核数未知时仍可计算比例，供兼容旧样本。
+func ContainerCPUUsage(data *container.StatsResponse) (used float64, logical uint32, ok bool) {
+	cpu, previous := data.CPUStats, data.PreCPUStats
+	logical = cpu.OnlineCPUs
+	if logical == 0 {
+		logical = uint32(len(cpu.CPUUsage.PercpuUsage))
+	}
+	if previous.SystemUsage == 0 || cpu.SystemUsage <= previous.SystemUsage || cpu.CPUUsage.TotalUsage < previous.CPUUsage.TotalUsage {
+		return 0, logical, false
+	}
+	used = float64(cpu.CPUUsage.TotalUsage-previous.CPUUsage.TotalUsage) * float64(max(logical, 1)) / float64(cpu.SystemUsage-previous.SystemUsage)
+	return used, logical, true
+}

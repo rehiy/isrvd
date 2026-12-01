@@ -2,7 +2,28 @@
 
 创建服务、扩缩容和强制更新总是启用 registry 查询以解析镜像 tag/digest；仅当服务镜像的 registry host 匹配 `docker.registries[].url` 且该仓库配置了用户名和密码时，才会以 Swarm 原生 registry auth 方式附带认证，便于 Worker 节点拉取私有仓库镜像。Docker Hub 镜像（含 `library/nginx` 这类无 host 形式）不匹配认证。
 
-> Swarm 不可用时 `/swarm/*` 返回 `503`；请求体绑定失败返回 `400`，其余错误（含 `name`、`image` 缺失）返回 `500`。
+> Swarm Manager 不可用时，服务管理路由返回 `503`；请求体绑定失败返回 `400`，其余错误（含 `name`、`image` 缺失）返回 `500`。
+
+## 查询服务资源
+
+```bash
+isrvd_get "/swarm/resources?since=0"
+isrvd_get "/swarm/resources?since=300"
+```
+
+需要 `GET /api/swarm/resources` 权限。接口查询当前 Docker 引擎，可用于 Manager 或 Worker。`since` 可取 `0`（默认，仅最新值）、`300`、`3600`、`21600`。监控复用已保存的容器统计。
+
+`payload.nodeID` 是 Docker Swarm 节点 ID，未加入 Swarm 时为空。`payload.services[]` 每项含 `id`（Swarm 服务 ID）、`latest`（最新聚合）和 `history`（历史聚合，空时为 `[]`）。
+
+| 采样字段 | 含义 |
+|---|---|
+| `ts` | Unix 秒。历史为对齐到 Unix 时间的桶起点，桶宽为 `max(60, ceil(since / 120))` 秒。最新值取参与聚合的样本中最晚的时间。 |
+| `cpuCores` | 副本 CPU 实际占用的逻辑核数之和。 |
+| `memoryBytes` | 副本内存工作集字节数之和。 |
+| `cpuSamples` / `memorySamples` | 进入对应合计的副本数。计数为零表示无样本。 |
+| `cpuTasks` / `memoryTasks` | 各指标参与合计的 Swarm 任务 ID 列表，无样本时省略。 |
+
+最新值仅汇总当前运行副本，并且只读取最近 `max(3 × 采集间隔, 60)` 秒的样本，禁用采集时不提供最新值。历史按采样时记录的服务与任务身份汇总，每个任务在每桶中取最新记录。旧记录可通过仍保留的容器标签补齐身份，容器已删除且旧采样没有保存身份时无法归属。采集器不可用时返回 `503`，历史文件读取失败时返回 `500`。
 
 ## 列出服务
 

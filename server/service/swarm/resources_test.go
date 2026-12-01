@@ -1,6 +1,7 @@
-package monitor
+package swarm
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -42,20 +43,13 @@ func TestSwarmResourcesReadsOnlyLocalRunningTasksOnWorker(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = client.Close() })
-	dir := t.TempDir()
-	writer := monitoring.NewHistoryStore(dir, ContainerPrefix)
+	samples := resourceSamples{}
 	for _, id := range []string{"running", "stopped", "unmanaged"} {
-		if err := writer.Append(t.Context(), statsRecord{Ts: time.Now().Unix(), ContainerID: id, Data: &container.StatsResponse{
+		samples = append(samples, monitoring.ContainerSample{Ts: time.Now().Unix(), ContainerID: id, Data: &container.StatsResponse{
 			MemoryStats: container.MemoryStats{Usage: 100, Limit: 200},
-		}}); err != nil {
-			t.Fatal(err)
-		}
+		}})
 	}
-	writer.Close()
-	reader := monitoring.NewHistoryStore(dir, ContainerPrefix)
-	t.Cleanup(reader.Close)
-	collector := &Collector{docker: client, ctr: reader, index: newRecordIndex(), interval: 15 * time.Second}
-	result, err := collector.SwarmResources(t.Context(), 300)
+	result, err := NewResourceMonitor(client, samples).Inspect(t.Context(), 300)
 	if err != nil || result.NodeID != "worker" || len(result.Services) != 1 {
 		t.Fatalf("worker resources: %+v (%v)", result, err)
 	}
@@ -66,38 +60,29 @@ func TestSwarmResourcesReadsOnlyLocalRunningTasksOnWorker(t *testing.T) {
 }
 
 func TestSwarmResourceHistoryUsesLatestSamplePerReplica(t *testing.T) {
-	dir := t.TempDir()
-	writer := monitoring.NewHistoryStore(dir, ContainerPrefix)
 	now := time.Now().Truncate(time.Minute).Add(40 * time.Second).Unix()
 	bucket := now / 60 * 60
-	sample := func(id string, ts int64, cpu, memory uint64) statsRecord {
-		return statsRecord{Ts: ts, ContainerID: id, Data: &container.StatsResponse{
+	sample := func(id string, ts int64, cpu, memory uint64) monitoring.ContainerSample {
+		return monitoring.ContainerSample{Ts: ts, ContainerID: id, Data: &container.StatsResponse{
 			CPUStats:    container.CPUStats{OnlineCPUs: 4, SystemUsage: 200, CPUUsage: container.CPUUsage{TotalUsage: cpu}},
 			PreCPUStats: container.CPUStats{SystemUsage: 100, CPUUsage: container.CPUUsage{TotalUsage: 10}},
 			MemoryStats: container.MemoryStats{Usage: memory, Limit: 1024, Stats: map[string]uint64{"inactive_file": 20}},
 		}}
 	}
 	retired := sample("deleted-container", bucket-10, 20, 100)
-	retired.Swarm = &SwarmReplica{ServiceID: "service", TaskID: "task-old", NodeID: "worker"}
+	retired.Swarm = &docker.SwarmTaskIdentity{ServiceID: "service", TaskID: "task-old", NodeID: "worker"}
 	foreign := sample("other-node", bucket-8, 40, 200)
-	foreign.Swarm = &SwarmReplica{ServiceID: "service", TaskID: "task-foreign", NodeID: "foreign"}
-	for _, record := range []statsRecord{
+	foreign.Swarm = &docker.SwarmTaskIdentity{ServiceID: "service", TaskID: "task-foreign", NodeID: "foreign"}
+	samples := resourceSamples{
 		retired,
 		foreign,
 		sample("replica-a", bucket+5, 20, 100),
 		sample("replica-b", bucket+8, 10, 200),
 		sample("replica-a", bucket+15, 35, 120),
 		sample("other-service", bucket+20, 15, 999),
-	} {
-		if err := writer.Append(t.Context(), record); err != nil {
-			t.Fatal(err)
-		}
 	}
-	writer.Close()
-	reader := monitoring.NewHistoryStore(dir, ContainerPrefix)
-	t.Cleanup(reader.Close)
 	services := map[string]*SwarmServiceResources{}
-	if err := readSwarmResourceHistory(t.Context(), reader, map[string]*SwarmReplica{
+	if err := readSwarmResourceHistory(t.Context(), samples, map[string]*docker.SwarmTaskIdentity{
 		"replica-a": {ServiceID: "service", TaskID: "task-a", NodeID: "worker"},
 		"replica-b": {ServiceID: "service", TaskID: "task-b", NodeID: "worker"},
 	}, services, "worker", now, 300); err != nil {
@@ -124,9 +109,31 @@ func TestSwarmResourceHistoryUsesLatestSamplePerReplica(t *testing.T) {
 }
 
 func TestSwarmResourceSampleKeepsZeroSeparateFromMissing(t *testing.T) {
-	record := statsRecord{Ts: 10, Data: &container.StatsResponse{MemoryStats: container.MemoryStats{Limit: 100}}}
+	record := monitoring.ContainerSample{Ts: 10, Data: &container.StatsResponse{MemoryStats: container.MemoryStats{Limit: 100}}}
 	point := swarmResourceSample(record)
 	if point.CPUSamples != 0 || point.MemorySamples != 1 || point.MemoryBytes != 0 {
 		t.Fatalf("missing CPU and known zero memory: %+v", point)
 	}
+}
+
+type resourceSamples []monitoring.ContainerSample
+
+func (samples resourceSamples) LatestContainerSamples(context.Context, time.Time) ([]monitoring.ContainerSample, error) {
+	return samples, nil
+}
+
+func (samples resourceSamples) ScanContainerSamples(ctx context.Context, cutoff int64, visit func(monitoring.ContainerRecord)) error {
+	for _, sample := range samples {
+		if sample.Ts < cutoff {
+			continue
+		}
+		data, err := json.Marshal(sample.Data)
+		if err != nil {
+			return err
+		}
+		visit(monitoring.ContainerRecord{
+			Ts: sample.Ts, Data: data, ContainerID: sample.ContainerID, Swarm: sample.Swarm,
+		})
+	}
+	return ctx.Err()
 }

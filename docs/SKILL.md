@@ -63,7 +63,7 @@ Bash 版可在 selector 位置传 `--raw`（例如 `isrvd_post "/copilot/agui" '
 |------|------|------|
 | 概览 | [references/overview.md](references/overview.md) | 启动聚合、服务探测、系统版本、监控数据 |
 | 网关监控 | [references/overview.md](references/overview.md#网关监控monitor-模块) | `/monitor/apisix`、`/monitor/caddy` 最新采样与历史 |
-| Swarm 监控 | [references/overview.md](references/overview.md#swarm-服务监控) | `/monitor/swarm` 服务 CPU 与内存采样及历史 |
+| Swarm 监控 | [references/swarm/services.md](references/swarm/services.md#查询服务资源) | `/swarm/resources` 服务 CPU 与内存采样及历史 |
 | 容器 | [references/docker/containers.md](references/docker/containers.md) | 容器 CRUD、日志、终端 |
 | 镜像 | [references/docker/images.md](references/docker/images.md) | 镜像搜索/拉取/构建/推送 |
 | 网络 | [references/docker/networks.md](references/docker/networks.md) | Docker 网络管理 |
@@ -136,7 +136,7 @@ Bash 版可在 selector 位置传 `--raw`（例如 `isrvd_post "/copilot/agui" '
 │   ├── 系统状态          → references/overview.md
 │   ├── 监控历史数据      → references/overview.md (since=3600|21600|43200|86400)
 │   ├── APISIX/Caddy 请求、流量、延迟趋势 → references/overview.md §网关监控（/monitor/apisix、/monitor/caddy）
-│   ├── Swarm 服务 CPU 与内存趋势 → references/overview.md §Swarm 服务监控（/monitor/swarm）
+│   ├── Swarm 服务 CPU 与内存趋势 → references/swarm/services.md §查询服务资源（/swarm/resources）
 │   ├── 容器/任务/证书故障告警 → references/system/config.md §应用故障告警
 │   ├── 日志             → references/docker/containers.md 或 references/swarm/services.md
 │   ├── 文件管理         → references/system/filer.md

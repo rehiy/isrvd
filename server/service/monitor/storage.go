@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
 	"github.com/rehiy/libgo/jsonl"
 	"github.com/tidwall/gjson"
 
+	"isrvd/pkgs/docker"
 	"isrvd/server/internal/monitoring"
 )
 
@@ -25,17 +25,10 @@ const (
 // Record 通用监控记录（一行 NDJSON）
 // Data 为原始 JSON，存储时不感知具体数据结构
 type Record struct {
-	Ts          int64           `json:"ts"`                     // 采集时间戳（Unix 秒）
-	Data        json.RawMessage `json:"data"`                   // 原始监控数据（主机或容器）
-	ContainerID string          `json:"container_id,omitempty"` // 仅容器监控有值
-	Swarm       *SwarmReplica   `json:"swarm,omitempty"`        // Swarm 容器采样时的任务身份
-}
-
-type statsRecord struct {
-	Ts          int64                    `json:"ts"`
-	Data        *container.StatsResponse `json:"data"`
-	ContainerID string                   `json:"container_id"`
-	Swarm       *SwarmReplica            `json:"swarm,omitempty"`
+	Ts          int64                     `json:"ts"`                     // 采集时间戳（Unix 秒）
+	Data        json.RawMessage           `json:"data"`                   // 原始监控数据（主机或容器）
+	ContainerID string                    `json:"container_id,omitempty"` // 仅容器监控有值
+	Swarm       *docker.SwarmTaskIdentity `json:"swarm,omitempty"`        // Swarm 容器采样时的任务身份
 }
 
 // recordIndex 聚合各容器最后保存记录，文件读取由 JSONL 游标负责。
@@ -43,18 +36,43 @@ type recordIndex struct {
 	gate   chan struct{}
 	cursor jsonl.Cursor
 	cutoff int64
-	latest map[string]statsRecord
+	latest map[string]monitoring.ContainerSample
 }
 
 func newRecordIndex() *recordIndex {
 	return &recordIndex{
 		gate:   make(chan struct{}, 1),
-		latest: make(map[string]statsRecord),
+		latest: make(map[string]monitoring.ContainerSample),
 	}
 }
 
-// latestContainerRecords 供 Prometheus 出口和 Swarm 最新值共用同一增量索引。
-func (c *Collector) latestContainerRecords(ctx context.Context, now time.Time) ([]statsRecord, error) {
+// LatestContainerSamples 返回后台采样开启时仍有效的容器样本。
+func (c *Collector) LatestContainerSamples(ctx context.Context, now time.Time) ([]monitoring.ContainerSample, error) {
+	if c == nil {
+		return nil, monitoring.ErrUnavailable
+	}
+	if c.interval <= 0 {
+		return nil, ctx.Err()
+	}
+	return c.latestContainerRecords(ctx, now)
+}
+
+// ScanContainerSamples 逐条读取自 cutoff 起保存的容器样本。
+func (c *Collector) ScanContainerSamples(ctx context.Context, cutoff int64, visit func(monitoring.ContainerRecord)) error {
+	if c == nil || c.ctr == nil {
+		return monitoring.ErrUnavailable
+	}
+	return c.ctr.Scan(ctx, cutoff, nil, func(line []byte) bool {
+		var record monitoring.ContainerRecord
+		if json.Unmarshal(line, &record) == nil && record.Ts >= cutoff {
+			visit(record)
+		}
+		return true
+	})
+}
+
+// latestContainerRecords 共用同一增量索引，采样关闭时指标出口仍可读取记录。
+func (c *Collector) latestContainerRecords(ctx context.Context, now time.Time) ([]monitoring.ContainerSample, error) {
 	if c == nil || c.index == nil {
 		return nil, monitoring.ErrUnavailable
 	}
@@ -65,7 +83,7 @@ func (c *Collector) latestContainerRecords(ctx context.Context, now time.Time) (
 	return c.index.read(ctx, c.ctr, now.Unix(), cutoff)
 }
 
-func (i *recordIndex) read(ctx context.Context, s *monitoring.HistoryStore, now, cutoff int64) ([]statsRecord, error) {
+func (i *recordIndex) read(ctx context.Context, s *monitoring.HistoryStore, now, cutoff int64) ([]monitoring.ContainerSample, error) {
 	if s == nil {
 		return nil, monitoring.ErrUnavailable
 	}
@@ -83,7 +101,7 @@ func (i *recordIndex) read(ctx context.Context, s *monitoring.HistoryStore, now,
 	}
 	i.cutoff = cutoff
 	err := s.ScanIncremental(ctx, &i.cursor, cutoff, nil, func(line []byte) bool {
-		var record statsRecord
+		var record monitoring.ContainerSample
 		if json.Unmarshal(line, &record) == nil && record.ContainerID != "" && record.Data != nil &&
 			record.Ts >= i.latest[record.ContainerID].Ts {
 			i.latest[record.ContainerID] = record
@@ -94,7 +112,7 @@ func (i *recordIndex) read(ctx context.Context, s *monitoring.HistoryStore, now,
 		return nil, err
 	}
 
-	records := make([]statsRecord, 0, len(i.latest))
+	records := make([]monitoring.ContainerSample, 0, len(i.latest))
 	for id, record := range i.latest {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -105,7 +123,7 @@ func (i *recordIndex) read(ctx context.Context, s *monitoring.HistoryStore, now,
 			records = append(records, record)
 		}
 	}
-	slices.SortFunc(records, func(a, b statsRecord) int { return strings.Compare(a.ContainerID, b.ContainerID) })
+	slices.SortFunc(records, func(a, b monitoring.ContainerSample) int { return strings.Compare(a.ContainerID, b.ContainerID) })
 	return records, ctx.Err()
 }
 

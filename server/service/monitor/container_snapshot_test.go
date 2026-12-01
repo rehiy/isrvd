@@ -14,7 +14,7 @@ func TestContainerSnapshotReadsOnlyFreshSavedSamples(t *testing.T) {
 	defer c.Stop()
 
 	now := time.Now().Unix()
-	records := []statsRecord{
+	records := []monitoring.ContainerSample{
 		{ContainerID: "old", Ts: now - 120, Data: &container.StatsResponse{}},
 		{ContainerID: "unknown", Ts: now, Data: &container.StatsResponse{}},
 		{ContainerID: "current", Ts: now, Data: &container.StatsResponse{

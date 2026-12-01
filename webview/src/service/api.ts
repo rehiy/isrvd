@@ -785,10 +785,14 @@ class ApiService {
         return http.delete<void>(`docker/registry?url=${encodeURIComponent(url)}`)
     }
 
-    // ==================== Docker Swarm 管理相关 ====================
+    // ==================== Docker Swarm ====================
 
     swarmInfo() {
         return http.get<SwarmInfo>('swarm/info')
+    }
+
+    swarmResourcesInspect(since = 0, config?: HttpRequestConfig) {
+        return http.get<SwarmResourcesResult>('swarm/resources', { ...config, params: { since } })
     }
 
     swarmNodeList(config?: HttpRequestConfig) {
@@ -909,10 +913,6 @@ class ApiService {
 
     monitorCaddyInspect(since = 0, config?: HttpRequestConfig) {
         return http.get<CaddyMonitorResult>('monitor/caddy', { ...config, params: { since } })
-    }
-
-    monitorSwarmInspect(since = 0, config?: HttpRequestConfig) {
-        return http.get<SwarmResourcesResult>('monitor/swarm', { ...config, params: { since } })
     }
 
     // ==================== Cron 计划任务 ====================
