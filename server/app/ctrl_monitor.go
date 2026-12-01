@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 
@@ -14,10 +15,75 @@ import (
 
 func (app *App) defineMonitorRoutes() []Route {
 	return []Route{
+		{Method: "GET", Path: "/monitor/host", Handler: app.monitorHostInspect, Module: "monitor", Label: "查询主机监控"},
+		{Method: "GET", Path: "/monitor/container", Handler: app.monitorContainerInspect, Module: "monitor", Label: "查询容器监控"},
+		{Method: "GET", Path: "/monitor/containers", Handler: app.monitorContainersInspect, Module: "monitor", Label: "批量查询容器监控", ExtraPerm: "GET /api/docker/containers"},
 		{Method: "GET", Path: "/monitor/apisix", Handler: app.monitorApisixInspect, Module: "monitor", Label: "查询 APISIX 监控"},
 		{Method: "GET", Path: "/monitor/caddy", Handler: app.monitorCaddyInspect, Module: "monitor", Label: "查询 Caddy 监控"},
 		{Method: "GET", Path: "/monitor/swarm", Handler: app.monitorSwarmInspect, Module: "monitor", Label: "查询 Swarm 监控", AvailabilityModule: "docker"},
 	}
+}
+
+func (app *App) monitorHostInspect(c *gin.Context) {
+	if app.monitorCollector == nil {
+		respondError(c, http.StatusServiceUnavailable, "监控采集器未启动")
+		return
+	}
+	ctx := c.Request.Context()
+	since := monitorHistoryWindow(c)
+	if since == 0 {
+		respondSuccess(c, "ok", app.monitorCollector.CollectHostStatNow(ctx))
+		return
+	}
+	records, err := app.monitorCollector.History(ctx, "", since)
+	respondResult(c, records, err)
+}
+
+func (app *App) monitorContainerInspect(c *gin.Context) {
+	if app.monitorCollector == nil {
+		respondError(c, http.StatusServiceUnavailable, "监控采集器未启动")
+		return
+	}
+	id := c.Query("id")
+	if id == "" {
+		respondError(c, http.StatusBadRequest, "缺少容器 ID")
+		return
+	}
+	ctx := c.Request.Context()
+	since := monitorHistoryWindow(c)
+	if since == 0 {
+		respondSuccess(c, "ok", app.monitorCollector.CollectContainerStatNow(ctx, id))
+		return
+	}
+	if name := c.Query("name"); name != "" {
+		records, err := app.monitorCollector.HistoryByName(ctx, id, name, since)
+		respondResult(c, records, err)
+		return
+	}
+	records, err := app.monitorCollector.History(ctx, id, since)
+	respondResult(c, records, err)
+}
+
+func (app *App) monitorContainersInspect(c *gin.Context) {
+	if app.monitorCollector == nil {
+		respondError(c, http.StatusServiceUnavailable, "监控采集器未启动")
+		return
+	}
+	snapshot, err := app.monitorCollector.ContainerSnapshot(c.Request.Context())
+	if err != nil {
+		respondError(c, http.StatusInternalServerError, "获取监控数据失败")
+		return
+	}
+	respondSuccess(c, "查询成功", snapshot)
+}
+
+// monitorHistoryWindow 保留主机和容器查询的默认窗口及非法值回退规则。
+func monitorHistoryWindow(c *gin.Context) int64 {
+	since, err := strconv.ParseInt(c.DefaultQuery("since", "3600"), 10, 64)
+	if err != nil || since < 0 {
+		return 3600
+	}
+	return since
 }
 
 func (app *App) monitorApisixInspect(c *gin.Context) {

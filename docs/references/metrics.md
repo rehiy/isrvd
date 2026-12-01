@@ -3,7 +3,7 @@
 模块名：`metrics`。始终可用；未配置 Caddy / APISIX Admin 地址时，对应出口返回 404。所有路由需在成员 `permissions` 中逐条授予对应的 `METHOD /api/metrics...` 权限（创始人除外）。
 
 - **指标出口**：`/api/metrics/apisix`、`/api/metrics/caddy` 每次请求直接抓取并原样返回网关指标，不解析、差分、聚合或保存历史；`/api/metrics/host`、`/api/metrics/containers` 导出最后保存的监控记录，不重新采集。各出口独立授权。
-- **范围**：本机与容器的指标出口读取后台保存的记录，监控历史和 Swarm 资源统计也使用这些样本。`/api/overview/monitor?since=0` 和 `/api/docker/container/:id/stats` 仍提供实时采集。
+- **范围**：本机与容器的指标出口读取后台保存的记录，监控历史和 Swarm 资源统计也使用这些样本。`/api/monitor/host?since=0`、`/api/monitor/container?since=0&id=<CONTAINER_ID>` 和 `/api/docker/container/:id/stats` 仍提供实时采集。
 - **开关**：本机与容器出口默认启用，持久化在 `metrics` 配置分区，仅通过系统配置修改（保存后生效）；禁用只阻止对应出口读取，不影响其他监控、监控日志或告警。Caddy / APISIX 的指标开关是网关自身状态，经 Admin API 由 `PUT /api/caddy/metrics`、`PUT /api/apisix/metrics` 修改（立即生效）。
 - **页面**：系统配置 → 监控指标（`/system/config/metrics`）统一管理监控采集间隔与指标出口，两者互不联动；告警规则与 Webhook 通道位于「告警通知」。内置概览通过独立 `/api/monitor/apisix`、`/api/monitor/caddy` 查询结构化采样与短期历史（见 [overview.md](overview.md#网关监控monitor-模块)），不请求指标原文出口；长周期分析由外部监控系统处理。
 

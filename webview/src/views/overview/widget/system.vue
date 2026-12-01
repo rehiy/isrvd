@@ -132,7 +132,7 @@ class SystemOverview extends Vue {
         this.historyState = 'loading'
         let records: MonitorHostRecord[]
         try {
-            const { payload } = await api.overviewMonitor({ since: this.range }, { signal: request.signal })
+            const { payload } = await api.monitorHostInspect({ since: this.range }, { signal: request.signal })
             records = payload ?? []
         } catch {
             if (!request.signal.aborted) {
@@ -154,7 +154,7 @@ class SystemOverview extends Vue {
         this.sampling = true
         let reading: MonitorHostRecord | null
         try {
-            const { payload } = await api.overviewMonitor({ since: 0 }, { signal })
+            const { payload } = await api.monitorHostInspect({ since: 0 }, { signal })
             reading = payload?.data?.system ? payload : null
         } catch {
             reading = null

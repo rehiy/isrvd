@@ -6723,6 +6723,345 @@
         ]
       }
     },
+    "/monitor/container": {
+      "get": {
+        "description": "查询最近历史，默认窗口 3600 秒；since=0 即时采集，不写入历史。非法、负数或溢出的窗口回退为 3600 秒。采集禁用不影响已有历史或即时采集。历史保留最近 3 个自然日，按有效窗口降采样。 容器 ID 必填；传 name 时先核对当前实例名称，再读取同名容器重建前后的历史。Docker 不可用不妨碍按 ID 读取已保存历史，即时采集失败返回 null。",
+        "operationId": "get_monitor_container",
+        "parameters": [
+          {
+            "description": "历史窗口秒数，默认 3600；0 返回即时单条记录或 null，正数返回记录数组。非法值回退为 3600。",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "default": 3600,
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "完整或唯一短容器 ID",
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "仅历史查询可选，关联同名容器重建前后的记录",
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse"
+                    },
+                    {
+                      "properties": {
+                        "payload": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/monitor.Record"
+                            },
+                            {
+                              "items": {
+                                "$ref": "#/components/schemas/monitor.Record"
+                              },
+                              "type": "array"
+                            },
+                            {
+                              "enum": [
+                                null
+                              ],
+                              "nullable": true,
+                              "type": "object"
+                            }
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "缺少容器 ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "未认证"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "缺少本监控来源读取权限或批量读取所需的容器列表权限"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "历史读取失败"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "监控采集器未启动"
+          }
+        },
+        "summary": "查询容器监控",
+        "tags": [
+          "monitor"
+        ]
+      }
+    },
+    "/monitor/containers": {
+      "get": {
+        "description": "批量读取同一引擎的有效后台容器样本，不请求 Docker、不触发采集。采集禁用时返回 enabled=false 和空数组。另需 GET /api/docker/containers 权限。",
+        "operationId": "get_monitor_containers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse"
+                    },
+                    {
+                      "properties": {
+                        "payload": {
+                          "$ref": "#/components/schemas/monitor.ContainerSnapshotResult"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "未认证"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "缺少本监控来源读取权限或批量读取所需的容器列表权限"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "历史读取失败"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "监控采集器未启动"
+          }
+        },
+        "summary": "批量查询容器监控",
+        "tags": [
+          "monitor"
+        ]
+      }
+    },
+    "/monitor/host": {
+      "get": {
+        "description": "查询最近历史，默认窗口 3600 秒；since=0 即时采集，不写入历史。非法、负数或溢出的窗口回退为 3600 秒。采集禁用不影响已有历史或即时采集。历史保留最近 3 个自然日，按有效窗口降采样。",
+        "operationId": "get_monitor_host",
+        "parameters": [
+          {
+            "description": "历史窗口秒数，默认 3600；0 返回即时单条记录或 null，正数返回记录数组。非法值回退为 3600。",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "default": 3600,
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse"
+                    },
+                    {
+                      "properties": {
+                        "payload": {
+                          "anyOf": [
+                            {
+                              "properties": {
+                                "data": {
+                                  "$ref": "#/components/schemas/monitor.HostStat"
+                                },
+                                "ts": {
+                                  "format": "int64",
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "ts",
+                                "data"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "items": {
+                                "properties": {
+                                  "data": {
+                                    "$ref": "#/components/schemas/monitor.HostStat"
+                                  },
+                                  "ts": {
+                                    "format": "int64",
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "ts",
+                                  "data"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            {
+                              "enum": [
+                                null
+                              ],
+                              "nullable": true,
+                              "type": "object"
+                            }
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "未认证"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "缺少本监控来源读取权限或批量读取所需的容器列表权限"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "历史读取失败"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "监控采集器未启动"
+          }
+        },
+        "summary": "查询主机监控",
+        "tags": [
+          "monitor"
+        ]
+      }
+    },
     "/monitor/swarm": {
       "get": {
         "operationId": "get_monitor_swarm",
@@ -6796,98 +7135,6 @@
           }
         },
         "summary": "获取启动数据",
-        "tags": [
-          "overview"
-        ]
-      }
-    },
-    "/overview/monitor": {
-      "get": {
-        "description": "默认查询本机或指定容器的历史。since=0 实时采集。type=containers 只批量读取后台最新样本，后台采集禁用时返回 enabled=false 和空数组；批量读取另需 GET /api/docker/containers 权限。",
-        "operationId": "get_overview_monitor",
-        "parameters": [
-          {
-            "description": "host（默认）、container（单容器）、containers（容器最新样本批量读取）",
-            "in": "query",
-            "name": "type",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "历史秒数，0 表示实时采集，批量模式忽略",
-            "in": "query",
-            "name": "since",
-            "schema": {
-              "default": 3600,
-              "type": "integer"
-            }
-          },
-          {
-            "description": "单容器模式必填，完整或唯一短 ID",
-            "in": "query",
-            "name": "id",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "仅单容器历史模式可选，用于查询重建前后的同名容器",
-            "in": "query",
-            "name": "name",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/APIResponse"
-                    },
-                    {
-                      "properties": {
-                        "payload": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/components/schemas/monitor.ContainerSnapshotResult"
-                            },
-                            {
-                              "$ref": "#/components/schemas/monitor.Record"
-                            },
-                            {
-                              "items": {
-                                "$ref": "#/components/schemas/monitor.Record"
-                              },
-                              "type": "array"
-                            },
-                            {
-                              "enum": [
-                                null
-                              ],
-                              "nullable": true,
-                              "type": "object"
-                            }
-                          ]
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "成功"
-          },
-          "403": {
-            "description": "缺少监控读取权限，或批量模式缺少容器列表权限"
-          }
-        },
-        "summary": "获取监控数据",
         "tags": [
           "overview"
         ]
@@ -12315,6 +12562,83 @@
         ],
         "type": "object"
       },
+      "monitor.DiskIOStat": {
+        "properties": {
+          "name": {
+            "description": "磁盘设备名",
+            "type": "string"
+          },
+          "readBytes": {
+            "description": "累计读取字节数",
+            "type": "integer"
+          },
+          "readCount": {
+            "description": "累计读取次数",
+            "type": "integer"
+          },
+          "writeBytes": {
+            "description": "累计写入字节数",
+            "type": "integer"
+          },
+          "writeCount": {
+            "description": "累计写入次数",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "monitor.GoRuntimeStat": {
+        "properties": {
+          "numCPU": {
+            "description": "可用 CPU 核数",
+            "type": "integer"
+          },
+          "numGoroutine": {
+            "description": "当前 goroutine 数",
+            "type": "integer"
+          },
+          "version": {
+            "description": "Go 版本",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "monitor.HostStat": {
+        "properties": {
+          "diskIO": {
+            "description": "各磁盘 IO 统计",
+            "items": {
+              "$ref": "#/components/schemas/monitor.DiskIOStat"
+            },
+            "type": "array"
+          },
+          "go": {
+            "$ref": "#/components/schemas/monitor.GoRuntimeStat",
+            "description": "Go 运行态统计"
+          },
+          "gpu": {
+            "description": "GPU 统计列表",
+            "items": {
+              "$ref": "#/components/schemas/monitor.SystemGPU"
+            },
+            "type": "array"
+          },
+          "system": {
+            "$ref": "#/components/schemas/psutil.DetailStat",
+            "description": "系统资源明细（CPU/内存/磁盘等）"
+          },
+          "time": {
+            "description": "系统当前本地时间",
+            "type": "string"
+          },
+          "timezone": {
+            "description": "系统当前时区",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "monitor.Record": {
         "properties": {
           "container_id": {
@@ -12332,6 +12656,51 @@
           "ts": {
             "description": "采集时间戳（Unix 秒）",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "monitor.SystemGPU": {
+        "properties": {
+          "deviceKey": {
+            "description": "设备标识",
+            "type": "string"
+          },
+          "fanSpeed": {
+            "description": "风扇转速（%）",
+            "type": "integer"
+          },
+          "index": {
+            "description": "GPU 索引",
+            "type": "integer"
+          },
+          "memoryTotal": {
+            "description": "总显存（字节）",
+            "type": "integer"
+          },
+          "memoryUsed": {
+            "description": "已用显存（字节）",
+            "type": "integer"
+          },
+          "name": {
+            "description": "GPU 名称",
+            "type": "string"
+          },
+          "powerUsage": {
+            "description": "功耗（W）",
+            "type": "number"
+          },
+          "temperature": {
+            "description": "温度（℃）",
+            "type": "integer"
+          },
+          "utilization": {
+            "description": "GPU 利用率（0-100）",
+            "type": "number"
+          },
+          "vendor": {
+            "description": "厂商",
+            "type": "string"
           }
         },
         "type": "object"
@@ -12400,6 +12769,150 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "psutil.CPUProcessor": {
+        "properties": {
+          "coreId": {
+            "description": "封装内物理核心 ID；须与 packageId 一起使用，未知为 null",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "description": "系统逻辑处理器 ID",
+            "type": "integer"
+          },
+          "model": {
+            "type": "string"
+          },
+          "packageId": {
+            "description": "系统封装 ID；0 有效，未知为 null",
+            "nullable": true,
+            "type": "string"
+          },
+          "vendor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "packageId",
+          "coreId",
+          "model",
+          "vendor"
+        ],
+        "type": "object"
+      },
+      "psutil.CPUStat": {
+        "properties": {
+          "logicalCPUs": {
+            "description": "系统报告的逻辑处理器总数；未知为 null",
+            "nullable": true,
+            "type": "integer"
+          },
+          "models": {
+            "description": "非空型号去重，不表示封装数",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "packages": {
+            "description": "系统报告的逻辑处理器所涉及的封装数，不含空插槽和不可见封装；拓扑不完整时未知",
+            "nullable": true,
+            "type": "integer"
+          },
+          "physicalCores": {
+            "description": "物理核心总数；无法确认时未知",
+            "nullable": true,
+            "type": "integer"
+          },
+          "processors": {
+            "description": "Linux 可识别的逻辑处理器；其他平台或无数据时为空数组",
+            "items": {
+              "$ref": "#/components/schemas/psutil.CPUProcessor"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "models",
+          "packages",
+          "physicalCores",
+          "logicalCPUs",
+          "processors"
+        ],
+        "type": "object"
+      },
+      "psutil.DetailStat": {
+        "description": "系统资源明细，其他字段见 monitor 主机监控接口文档",
+        "properties": {
+          "cpu": {
+            "$ref": "#/components/schemas/psutil.CPUStat"
+          },
+          "cpuCore": {
+            "type": "integer"
+          },
+          "cpuCoreLogic": {
+            "type": "integer"
+          },
+          "cpuPercent": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "netInterface": {
+            "items": {
+              "$ref": "#/components/schemas/psutil.NetInterface"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "cpu"
+        ],
+        "type": "object"
+      },
+      "psutil.NetInterface": {
+        "properties": {
+          "bytesRecv": {
+            "description": "累计接收字节数",
+            "type": "integer"
+          },
+          "bytesSent": {
+            "description": "累计发送字节数",
+            "type": "integer"
+          },
+          "dropin": {
+            "type": "integer"
+          },
+          "dropout": {
+            "type": "integer"
+          },
+          "ipv4List": {
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "ipv6List": {
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "bytesRecv",
+          "bytesSent"
+        ],
         "type": "object"
       },
       "ssh.websshSFTPChmod": {

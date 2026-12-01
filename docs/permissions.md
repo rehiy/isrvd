@@ -34,7 +34,9 @@ Compose 预览接口另需对应的 `PUT /api/compose/{docker,swarm}/:name` 重�
 | `node` | `DELETE /api/node/:id` | 删除节点 |
 | `node` | `PUT /api/node/:id/portmap` | 配置节点端口转发（等同于访问节点网络内任意地址，且转发连接不经 isrvd 认证，建议仅创始人） |
 | `overview` | `GET /api/overview/version` | 系统概览（版本信息） |
-| `overview` | `GET /api/overview/monitor` | 系统概览（监控数据；批量容器样本另需 `GET /api/docker/containers`） |
+| `monitor` | `GET /api/monitor/host` | 主机实时数据与历史 |
+| `monitor` | `GET /api/monitor/container` | 单容器实时数据与历史 |
+| `monitor` | `GET /api/monitor/containers` | 容器后台样本；另需 `GET /api/docker/containers` |
 | `overview` | `POST /api/overview/upgrade` | 系统概览（在线升级） |
 | `system` | `GET /api/system/config` | 系统设置（获取配置） |
 | `system` | `PUT /api/system/config` | 系统设置（保存配置） |

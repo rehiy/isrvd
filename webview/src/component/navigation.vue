@@ -170,7 +170,7 @@ export default toNative(NavigationBar)
         <span v-if="!collapsed">{{ $t('资源概览') }}</span>
       </router-link>
       <!-- 本机管理折叠子菜单 -->
-      <div v-if="portal.hasPerm('GET /api/overview/monitor') || portal.hasPerm('GET /api/filer/files') || portal.hasPerm('GET /api/local/processes') || portal.hasPerm('GET /api/shell')">
+      <div v-if="portal.hasPerm('GET /api/monitor/host') || portal.hasPerm('GET /api/filer/files') || portal.hasPerm('GET /api/local/processes') || portal.hasPerm('GET /api/shell')">
         <!-- 折叠状态只显示图标，点击展开侧边栏 -->
         <button v-if="collapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('local') }" :title="$t('本机管理')" @click.stop="toggleMenu('local')">
           <i class="fas fa-computer"></i>
@@ -183,7 +183,7 @@ export default toNative(NavigationBar)
             <i class="fas fa-chevron-down ml-auto text-xs transition-transform duration-200" :class="{ 'rotate-180': expanded.has('local') }"></i>
           </button>
           <div v-show="expanded.has('local')" class="mt-1 ml-4 pl-3 border-l-2 border-slate-200 space-y-1">
-            <router-link v-if="portal.hasPerm('GET /api/overview/monitor')" to="/local/monitor" class="nav-link" :class="{ 'nav-link-active': isActive('/local/monitor') }">
+            <router-link v-if="portal.hasPerm('GET /api/monitor/host')" to="/local/monitor" class="nav-link" :class="{ 'nav-link-active': isActive('/local/monitor') }">
               <i class="fas fa-desktop"></i>
               <span>{{ $t('系统监控') }}</span>
             </router-link>

@@ -4,6 +4,9 @@ package i18n
 
 func init() {
 	Register(langEN, map[string]string{
+		"查询主机监控":       "Query host monitoring",
+		"查询容器监控":       "Query container monitoring",
+		"批量查询容器监控":     "Query container monitoring snapshots",
 		"查询 APISIX 监控": "Query APISIX monitoring",
 		"查询 Caddy 监控":  "Query Caddy monitoring",
 		"查询 Swarm 监控":  "Query Swarm monitoring",

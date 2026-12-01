@@ -24,7 +24,7 @@ const routes: RouteRecordRaw[] = [
     path: '/local/monitor',
     name: 'local-monitor',
     component: () => import('@/views/local/monitor.vue'),
-    meta: { title: '系统监控', permissions: ['GET /api/overview/monitor'] }
+    meta: { title: '系统监控', permissions: ['GET /api/monitor/host'] }
   },
   {
     path: '/local/process',

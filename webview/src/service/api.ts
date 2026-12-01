@@ -7,10 +7,11 @@ import type { HttpRequestConfig } from './client'
 import type {
     // Overview
     BootstrapData,
-    ContainerSnapshotResult,
     SystemVersionInfo,
+    // Monitor
     MonitorHostRecord,
     MonitorContainerRecord,
+    ContainerSnapshotResult,
     // Local
     SystemProcessList,
     // System
@@ -148,18 +149,6 @@ class ApiService {
 
     overviewBootstrap() {
         return http.get<BootstrapData>('overview/bootstrap')
-    }
-
-    overviewMonitor(params: { type?: 'host'; id?: string; since: 0 }, config?: HttpRequestConfig): Promise<{ payload?: MonitorHostRecord | null }>
-    overviewMonitor(params: { type: 'container'; id: string; since: 0 }, config?: HttpRequestConfig): Promise<{ payload?: MonitorContainerRecord | null }>
-    overviewMonitor(params?: { type?: 'host'; id?: string; since?: number }, config?: HttpRequestConfig): Promise<{ payload?: MonitorHostRecord[] }>
-    overviewMonitor(params?: { type: 'container'; id: string; name?: string; since?: number }, config?: HttpRequestConfig): Promise<{ payload?: MonitorContainerRecord[] }>
-    overviewMonitor(params?: { type?: 'host' | 'container'; id?: string; name?: string; since?: number }, config?: HttpRequestConfig): Promise<{ payload?: MonitorHostRecord | MonitorContainerRecord | MonitorHostRecord[] | MonitorContainerRecord[] | null }> {
-        return http.get<MonitorHostRecord | MonitorContainerRecord | MonitorHostRecord[] | MonitorContainerRecord[] | null>('overview/monitor', { ...config, params })
-    }
-
-    overviewContainerSnapshot(config?: HttpRequestConfig) {
-        return http.get<ContainerSnapshotResult | MonitorHostRecord>('overview/monitor', { ...config, params: { type: 'containers', since: 0 } })
     }
 
     overviewVersion(config?: AxiosRequestConfig) {
@@ -903,6 +892,22 @@ class ApiService {
 
     // ==================== 监控查询 ====================
 
+    monitorHostInspect(params: { since: 0 }, config?: HttpRequestConfig): Promise<{ payload?: MonitorHostRecord | null }>
+    monitorHostInspect(params?: { since?: number }, config?: HttpRequestConfig): Promise<{ payload?: MonitorHostRecord[] }>
+    monitorHostInspect(params?: { since?: number }, config?: HttpRequestConfig): Promise<{ payload?: MonitorHostRecord | MonitorHostRecord[] | null }> {
+        return http.get<MonitorHostRecord | MonitorHostRecord[] | null>('monitor/host', { ...config, params })
+    }
+
+    monitorContainerInspect(params: { id: string; since: 0 }, config?: HttpRequestConfig): Promise<{ payload?: MonitorContainerRecord | null }>
+    monitorContainerInspect(params: { id: string; name?: string; since?: number }, config?: HttpRequestConfig): Promise<{ payload?: MonitorContainerRecord[] }>
+    monitorContainerInspect(params: { id: string; name?: string; since?: number }, config?: HttpRequestConfig): Promise<{ payload?: MonitorContainerRecord | MonitorContainerRecord[] | null }> {
+        return http.get<MonitorContainerRecord | MonitorContainerRecord[] | null>('monitor/container', { ...config, params })
+    }
+
+    monitorContainersInspect(config?: HttpRequestConfig) {
+        return http.get<ContainerSnapshotResult>('monitor/containers', config)
+    }
+
     monitorApisixInspect(since = 0, config?: HttpRequestConfig) {
         return http.get<ApisixMonitorResult>('monitor/apisix', { ...config, params: { since } })
     }
@@ -996,7 +1001,7 @@ class ApiService {
     // ==================== Node 节点管理 ====================
 
     nodeHostSample(id: string, signal: AbortSignal) {
-        return this.overviewMonitor({ since: 0 }, {
+        return this.monitorHostInspect({ since: 0 }, {
             baseURL: nodePath(id) + 'api/',
             signal,
             timeout: 5000,

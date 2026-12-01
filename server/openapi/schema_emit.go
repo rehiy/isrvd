@@ -281,7 +281,7 @@ var externalSchemas = map[string]map[string]any{
 	"caddy.Handler": {"type": "object"},
 	"psutil.DetailStat": {
 		"type":        "object",
-		"description": "系统资源明细，其他字段见 overview 接口文档",
+		"description": "系统资源明细，其他字段见 monitor 主机监控接口文档",
 		"required":    []string{"cpu"},
 		"properties": map[string]any{
 			"cpu":          map[string]any{"$ref": "#/components/schemas/psutil.CPUStat"},

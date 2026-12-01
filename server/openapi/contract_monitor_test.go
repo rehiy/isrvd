@@ -89,3 +89,79 @@ func TestMonitorContractIsCompleteAndScoped(t *testing.T) {
 		t.Fatal("monitor patch changed unrelated schemas")
 	}
 }
+
+func TestResourceMonitorContract(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := Generate(root, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var oa OpenAPI
+	if err := json.Unmarshal(data, &oa); err != nil {
+		t.Fatal(err)
+	}
+	if oa.Paths["/overview/monitor"] != nil {
+		t.Fatal("monitoring must not be exposed by overview")
+	}
+	for _, source := range []string{"host", "container", "containers"} {
+		op, ok := oa.Paths["/monitor/"+source]["get"].(map[string]any)
+		if !ok || op["description"] == "" {
+			t.Fatalf("missing %s operation", source)
+		}
+		parameters := map[string]map[string]any{}
+		for _, entry := range op["parameters"].([]any) {
+			parameter := entry.(map[string]any)
+			parameters[parameter["name"].(string)] = parameter
+		}
+		if parameters["type"] != nil {
+			t.Fatal("source dispatch parameter must not remain")
+		}
+		if source == "containers" {
+			if len(parameters) != 0 {
+				t.Fatal("snapshot must have no query parameters")
+			}
+		} else {
+			window := parameters["since"]["schema"].(map[string]any)
+			if window["default"] != float64(3600) || window["minimum"] != float64(0) || window["format"] != "int64" {
+				t.Fatalf("invalid history window: %+v", window)
+			}
+			if source == "container" && (parameters["id"]["required"] != true || parameters["name"] == nil) {
+				t.Fatal("container identity contract incomplete")
+			}
+			if source == "host" && (parameters["id"] != nil || parameters["name"] != nil) {
+				t.Fatal("host must not accept container identity parameters")
+			}
+		}
+		responses := op["responses"].(map[string]any)
+		for _, status := range []string{"200", "401", "403", "500", "503"} {
+			if responses[status] == nil {
+				t.Fatalf("%s response missing for %s", status, source)
+			}
+		}
+		if source == "container" && responses["400"] == nil {
+			t.Fatal("missing container ID response missing")
+		}
+		schema := responses["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
+		payload := schema["allOf"].([]any)[1].(map[string]any)["properties"].(map[string]any)["payload"].(map[string]any)
+		if source == "containers" {
+			if payload["$ref"] != "#/components/schemas/monitor.ContainerSnapshotResult" || payload["anyOf"] != nil {
+				t.Fatalf("snapshot response contains non-snapshot payload: %+v", payload)
+			}
+		} else {
+			variants := payload["anyOf"].([]any)
+			if len(variants) != 3 || variants[1].(map[string]any)["type"] != "array" || variants[2].(map[string]any)["nullable"] != true {
+				t.Fatalf("history/realtime response incomplete: %+v", variants)
+			}
+			if source == "host" {
+				record := variants[0].(map[string]any)
+				stat := record["properties"].(map[string]any)["data"].(map[string]any)
+				if stat["$ref"] != "#/components/schemas/monitor.HostStat" || oa.Components.Schemas["monitor.HostStat"] == nil {
+					t.Fatal("host stat schema missing")
+				}
+			}
+		}
+	}
+}

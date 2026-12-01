@@ -1,4 +1,4 @@
-// Package overview 提供系统概览业务服务（统计 + 探测）。
+// Package overview 提供启动探测、版本检查和程序升级服务。
 package overview
 
 // Service 概览业务服务

@@ -205,7 +205,7 @@ kill -HUP $(pgrep isrvd)
 
 ```bash
 isrvd_get "/overview/bootstrap"
-isrvd_get "/overview/monitor?type=host&since=3600"
+isrvd_get "/monitor/host?since=3600"
 isrvd_get "/docker/containers"
 isrvd_get "/swarm/services"
 ```

@@ -40,37 +40,41 @@ isrvd_get "/overview/version"
 
 ---
 
-## 监控数据
+## 监控数据（monitor 模块）
+
+资源概览页面使用独立 `monitor` 接口；`overview` API 只负责启动信息、版本和升级，不再承载监控数据或使用 `type` 参数分发。
 
 ```bash
 # 主机监控（实时模式）
-isrvd_get "/overview/monitor?type=host&since=0"
+isrvd_get "/monitor/host?since=0"
 
 # 主机监控（历史数据）
-isrvd_get "/overview/monitor?type=host&since=3600"   # 最近1小时
-isrvd_get "/overview/monitor?type=host&since=21600"  # 最近6小时
-isrvd_get "/overview/monitor?type=host&since=43200"  # 最近12小时
-isrvd_get "/overview/monitor?type=host&since=86400"  # 最近24小时
+isrvd_get "/monitor/host?since=3600"   # 最近1小时
+isrvd_get "/monitor/host?since=21600"  # 最近6小时
+isrvd_get "/monitor/host?since=43200"  # 最近12小时
+isrvd_get "/monitor/host?since=86400"  # 最近24小时
 
 # 容器监控
-isrvd_get "/overview/monitor?type=container&since=3600&id=<CONTAINER_ID>"
+isrvd_get "/monitor/container?since=3600&id=<CONTAINER_ID>"
+isrvd_get "/monitor/container?since=0&id=<CONTAINER_ID>"
 
 # 批量读取容器后台最新样本
-isrvd_get "/overview/monitor?type=containers&since=0"
+isrvd_get "/monitor/containers"
 ```
 
-前端 `/local/monitor` 入口按 `GET /api/overview/monitor` 权限显示。
+主机与单容器查询分别需要 `GET /api/monitor/host`、`GET /api/monitor/container` 权限；两者独立，与网关监控和指标出口权限互不替代。前端 `/local/monitor` 入口按主机监控权限显示。
 
-**查询参数：**
+不自动迁移成员授权，新监控权限需按需手动配置。旧接口已移除，中控与受管节点应同步升级。
+
+**主机与单容器查询参数：**
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `type` | string | | `host`（默认）、`container`（单容器）或 `containers`（批量样本）；其他值按 `host` 处理 |
-| `since` | number | | 时间范围（秒），默认 `3600`：`0`=实时模式，其他任意正整数为历史窗口（常用 `3600`/`21600`/`43200`/`86400`）；非数字或负数按 `3600` 处理 |
-| `id` | string | 条件 | `type=container` 时必填（缺失返回 400），完整 ID 或唯一短 ID |
+| `since` | number | | 时间范围（秒），默认 `3600`：`0`=实时模式，其他任意正整数为历史窗口（常用 `3600`/`21600`/`43200`/`86400`）；非法、负数或溢出按 `3600` 处理 |
+| `id` | string | 单容器必填 | `/monitor/container` 缺失 ID 返回 400，接受完整 ID 或唯一短 ID；主机查询不使用此参数 |
 | `name` | string | | 仅容器历史查询可选；先核对当前 ID 与名称一致，再查询同节点同名容器重建前后的原始记录。不传时仍按实例 ID 查询，`since=0` 行为不变 |
 
-批量模式同时需要 `GET /api/overview/monitor` 和 `GET /api/docker/containers` 权限，忽略 `since`、`id` 和 `name`。它从已保存样本读取数据，不调用 Docker。响应 `payload` 包含：
+批量路由 `/monitor/containers` 同时需要 `GET /api/monitor/containers` 和 `GET /api/docker/containers` 权限，无查询参数。它只读取同一引擎已保存的有效样本，不调用 Docker 或触发采集。响应 `payload` 包含：
 
 | 字段 | 类型 | 说明 |
 |------|------|------|

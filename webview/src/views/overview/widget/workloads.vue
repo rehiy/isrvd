@@ -34,11 +34,10 @@ class WorkloadsOverview extends Vue {
     readonly trendRanges = [{ label: '5分钟', seconds: 300 }, { label: '1小时', seconds: 3600 }, { label: '6小时', seconds: 21600 }]
     private timer: ReturnType<typeof setInterval> | null = null
     private clockTimer: ReturnType<typeof setInterval> | null = null
-    private snapshotSupported = true
     private readonly lifetime = new AbortController()
 
     get canMonitor() {
-        return this.portal.hasPerm('GET /api/overview/monitor')
+        return this.portal.hasPerm('GET /api/monitor/container') || this.portal.hasPerm('GET /api/monitor/containers')
     }
 
     get canInspect() {
@@ -163,20 +162,15 @@ class WorkloadsOverview extends Vue {
     }
 
     private async loadSnapshotReadings(containers: DockerContainerInfo[], signal: AbortSignal) {
-        if (!this.snapshotSupported) {
+        if (!this.portal.hasPerm('GET /api/monitor/containers')) {
             return null
         }
-        const { payload } = await api.overviewContainerSnapshot({ signal, timeout: 10000, inlineErrors: true })
+        const { payload } = await api.monitorContainersInspect({ signal, timeout: 10000, inlineErrors: true })
         if (signal.aborted) {
             return new Map<string, ContainerReading>()
         }
         if (!payload) {
             throw new Error('Missing container snapshot')
-        }
-        // 旧版节点会把未知的 type 作为主机实时监控处理。
-        if ('data' in payload) {
-            this.snapshotSupported = false
-            return null
         }
         if (!payload.enabled) {
             return null
@@ -208,12 +202,15 @@ class WorkloadsOverview extends Vue {
 
     private async loadLiveReadings(containers: DockerContainerInfo[], signal: AbortSignal) {
         const readings = new Map<string, ContainerReading>()
+        if (!this.portal.hasPerm('GET /api/monitor/container')) {
+            return readings
+        }
         let index = 0
         await Promise.all(Array.from({ length: Math.min(4, containers.length) }, async () => {
             while (!signal.aborted && !document.hidden && index < containers.length) {
                 const container = containers[index++]
                 try {
-                    const { payload } = await api.overviewMonitor({ type: 'container', id: container.id, since: 0 }, { signal, timeout: 5000, inlineErrors: true })
+                    const { payload } = await api.monitorContainerInspect({ id: container.id, since: 0 }, { signal, timeout: 5000, inlineErrors: true })
                     if (!signal.aborted && payload?.data && Number.isFinite(payload.ts)) {
                         const statsID = 'id' in payload.data ? payload.data.id : undefined
                         readings.set(container.id, {

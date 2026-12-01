@@ -101,11 +101,11 @@ class ContainerStats extends Vue {
     }
 
     async loadHistory(generation = this.generation) {
-        if (!this.portal.hasPerm('GET /api/overview/monitor')) {
+        if (!this.portal.hasPerm('GET /api/monitor/container')) {
             return
         }
         try {
-            const res = await api.overviewMonitor({ type: 'container', id: this.containerId, name: this.container?.name, since: 3600 })
+            const res = await api.monitorContainerInspect({ id: this.containerId, name: this.container?.name, since: 3600 })
             if (this.destroyed || generation !== this.generation) {
                 return
             }

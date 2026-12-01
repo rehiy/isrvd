@@ -48,7 +48,7 @@ class Overview extends Vue {
     }
 
     get canViewHost() {
-        return this.portal.hasPerm('GET /api/overview/monitor')
+        return this.portal.hasPerm('GET /api/monitor/host')
     }
 
     get canViewWorkloads() {

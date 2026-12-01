@@ -1,6 +1,8 @@
 <script lang="ts">
 import { Component, Prop, Vue, Watch, toNative } from 'vue-facing-decorator'
 
+import { usePortal } from '@/stores'
+
 import api from '@/service/api'
 
 import { containerResourceValues, usagePercent } from '@/helper/monitor'
@@ -41,13 +43,16 @@ class WorkloadTrend extends Vue {
 
     @Watch('range')
     async load() {
+        if (!usePortal().hasPerm('GET /api/monitor/container')) {
+            return
+        }
         this.request?.abort()
         const request = new AbortController()
         this.request = request
         this.failed = false
         this.loading = true
         try {
-            const { payload } = await api.overviewMonitor({ type: 'container', id: this.container.historyID, since: this.range }, {
+            const { payload } = await api.monitorContainerInspect({ id: this.container.historyID, since: this.range }, {
                 signal: request.signal, inlineErrors: true, timeout: 10000,
             })
             if (!request.signal.aborted) {
