@@ -8,14 +8,15 @@ import (
 
 	"isrvd/pkgs/docker"
 	"isrvd/server/config"
+	"isrvd/server/internal/monitoring"
 )
 
 // Collector 管理主机和容器采集任务及历史存储的生命周期。
 type Collector struct {
 	dataDir  string
 	docker   *docker.DockerService
-	host     *historyStore
-	ctr      *historyStore
+	host     *monitoring.HistoryStore
+	ctr      *monitoring.HistoryStore
 	index    *recordIndex
 	interval time.Duration
 
@@ -34,8 +35,8 @@ func NewCollector(dockerRaw *docker.DockerService) *Collector {
 	return &Collector{
 		dataDir:  dataDir,
 		docker:   dockerRaw,
-		host:     newHistoryStore(dataDir, HostPrefix),
-		ctr:      newHistoryStore(dataDir, ContainerPrefix),
+		host:     monitoring.NewHistoryStore(dataDir, HostPrefix),
+		ctr:      monitoring.NewHistoryStore(dataDir, ContainerPrefix),
 		index:    newRecordIndex(),
 		interval: time.Duration(cfg.Monitor.Interval) * time.Second,
 	}
@@ -51,13 +52,13 @@ func (c *Collector) Start(ctx context.Context) {
 	ctx, c.cancel = context.WithCancel(ctx)
 	if c.interval > 0 {
 		if c.host != nil {
-			c.wg.Go(func() { runSampler(ctx, c.interval, c.collectHost) })
+			c.wg.Go(func() { monitoring.RunSampler(ctx, c.interval, c.collectHost) })
 		}
 		if c.docker != nil {
-			c.wg.Go(func() { runSampler(ctx, c.interval, c.collectContainers) })
+			c.wg.Go(func() { monitoring.RunSampler(ctx, c.interval, c.collectContainers) })
 		}
 	}
-	c.wg.Go(func() { runHistoryCleanup(ctx, c.dataDir, HostPrefix, ContainerPrefix) })
+	c.wg.Go(func() { monitoring.RunHistoryCleanup(ctx, c.dataDir, HostPrefix, ContainerPrefix) })
 }
 
 // Stop 停止采集协程并关闭存储。
@@ -73,55 +74,6 @@ func (c *Collector) Stop() {
 		c.cancel = nil
 	}
 	c.wg.Wait()
-	c.host.close()
-	c.ctr.close()
-}
-
-func runHistoryCleanup(ctx context.Context, dir string, prefixes ...string) {
-	if ctx.Err() != nil {
-		return
-	}
-	cleanOldFiles(dir, prefixes...)
-	timer := time.NewTimer(time.Until(nextCleanup(time.Now())))
-	defer timer.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-timer.C:
-			cleanOldFiles(dir, prefixes...)
-			timer.Reset(time.Until(nextCleanup(time.Now())))
-		}
-	}
-}
-
-// ─── 辅助函数 ───
-
-func runSampler(ctx context.Context, interval time.Duration, sample func(context.Context)) {
-	if interval <= 0 || ctx.Err() != nil {
-		return
-	}
-	sample(ctx)
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			if ctx.Err() == nil {
-				sample(ctx)
-			}
-		}
-	}
-}
-
-// nextCleanup 每天 00:05 清理，给日期轮转保留 5 分钟余量。
-func nextCleanup(now time.Time) time.Time {
-	year, month, day := now.Date()
-	next := time.Date(year, month, day, 0, 5, 0, 0, now.Location())
-	if !next.After(now) {
-		next = time.Date(year, month, day+1, 0, 5, 0, 0, now.Location())
-	}
-	return next
+	c.host.Close()
+	c.ctr.Close()
 }

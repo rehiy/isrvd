@@ -1,4 +1,4 @@
-package monitor
+package monitoring
 
 import (
 	"context"
@@ -28,14 +28,14 @@ func TestHistoryActualWriteFailureAndRecovery(t *testing.T) {
 	}
 	m := NewGatewaySampler[testGatewayRecord](dir, "apisix", "https://apisix.example.invalid/metrics", 5, nil, nil, nil)
 	defer m.Stop()
-	if m.store.store != nil || m.store.state() != "waiting" {
+	if m.store.store != nil || m.store.State() != "waiting" {
 		t.Fatal("constructor performed history IO")
 	}
 	now := time.Now().Unix()
 	record := testStoredGatewayRecord{Target: m.target, testGatewayRecord: testGatewayRecord{Ts: now, Epoch: "sample"}}
 	m.latest = &record.testGatewayRecord
 	m.state = "ready"
-	if err := m.store.append(context.Background(), record); err == nil || m.store.state() != "failed" {
+	if err := m.store.Append(context.Background(), record); err == nil || m.store.State() != "failed" {
 		t.Fatal("filesystem write error was hidden by buffering")
 	}
 	resp, err := m.Result(context.Background(), 0)
@@ -45,18 +45,18 @@ func TestHistoryActualWriteFailureAndRecovery(t *testing.T) {
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.store.append(context.Background(), record); err == nil {
+	if err := m.store.Append(context.Background(), record); err == nil {
 		t.Fatal("write retry was not bounded")
 	}
 	// A successful read must not erase the pending write failure.
-	if err := m.store.scan(t.Context(), now-60, nil, func([]byte) bool { return true }); err != nil {
+	if err := m.store.Scan(t.Context(), now-60, nil, func([]byte) bool { return true }); err != nil {
 		t.Fatal(err)
 	}
-	if m.store.state() != "failed" {
+	if m.store.State() != "failed" {
 		t.Fatal("read masked the write failure")
 	}
 	m.store.nextWrite = time.Time{}
-	if err := m.store.append(context.Background(), record); err != nil || m.store.state() != "ready" {
+	if err := m.store.Append(context.Background(), record); err != nil || m.store.State() != "ready" {
 		t.Fatalf("write did not recover: %v", err)
 	}
 	resp, err = m.Result(context.Background(), 60)
@@ -64,20 +64,20 @@ func TestHistoryActualWriteFailureAndRecovery(t *testing.T) {
 		t.Fatalf("persisted history unavailable: %+v %v", resp, err)
 	}
 	m.Stop()
-	if err := m.store.append(context.Background(), record); err == nil {
+	if err := m.store.Append(context.Background(), record); err == nil {
 		t.Fatal("closed history store reopened")
 	}
 }
 
 func TestHistoryCancellationIsNotStorageFailure(t *testing.T) {
-	s := newHistoryStore(t.TempDir(), "caddy")
-	defer s.close()
+	s := NewHistoryStore(t.TempDir(), "caddy")
+	defer s.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := s.scan(ctx, 0, nil, func([]byte) bool { return true }); err != context.Canceled {
+	if err := s.Scan(ctx, 0, nil, func([]byte) bool { return true }); err != context.Canceled {
 		t.Fatal(err)
 	}
-	if s.state() != "waiting" {
+	if s.State() != "waiting" {
 		t.Fatal("cancelled request changed storage health")
 	}
 }
@@ -85,20 +85,20 @@ func TestHistoryCancellationIsNotStorageFailure(t *testing.T) {
 func TestHistoryCancellationWhileIOBusy(t *testing.T) {
 	for _, operation := range []string{"scan", "append"} {
 		t.Run(operation, func(t *testing.T) {
-			s := newHistoryStore(t.TempDir(), "caddy")
+			s := NewHistoryStore(t.TempDir(), "caddy")
 			s.gate <- struct{}{}
 			defer func() {
 				<-s.gate
-				s.close()
+				s.Close()
 			}()
 			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 			defer cancel()
 			done := make(chan error, 1)
 			go func() {
 				if operation == "scan" {
-					done <- s.scan(ctx, 0, nil, func([]byte) bool { return true })
+					done <- s.Scan(ctx, 0, nil, func([]byte) bool { return true })
 				} else {
-					done <- s.append(ctx, struct{}{})
+					done <- s.Append(ctx, struct{}{})
 				}
 			}()
 			select {
@@ -109,7 +109,7 @@ func TestHistoryCancellationWhileIOBusy(t *testing.T) {
 			case <-time.After(time.Second):
 				t.Fatal("cancelled request remained blocked by another IO")
 			}
-			if s.state() != "waiting" || s.store != nil {
+			if s.State() != "waiting" || s.store != nil {
 				t.Fatal("cancelled wait performed IO or changed storage health")
 			}
 		})
@@ -117,11 +117,11 @@ func TestHistoryCancellationWhileIOBusy(t *testing.T) {
 }
 
 func TestHistoryScanDoesNotBlockAppend(t *testing.T) {
-	store := newHistoryStore(t.TempDir(), HostPrefix)
-	defer store.close()
+	store := NewHistoryStore(t.TempDir(), "host")
+	defer store.Close()
 	now := time.Now().Unix()
-	record := Record{Ts: now, Data: []byte("{}")}
-	if err := store.append(t.Context(), record); err != nil {
+	record := testHistoryRecord{Ts: now, Data: []byte("{}")}
+	if err := store.Append(t.Context(), record); err != nil {
 		t.Fatal(err)
 	}
 	started, release := make(chan struct{}), make(chan struct{})
@@ -129,7 +129,7 @@ func TestHistoryScanDoesNotBlockAppend(t *testing.T) {
 	exited := make(chan struct{})
 	go func() {
 		defer close(exited)
-		done <- store.scan(t.Context(), now-60, nil, func([]byte) bool {
+		done <- store.Scan(t.Context(), now-60, nil, func([]byte) bool {
 			close(started)
 			<-release
 			return true
@@ -148,7 +148,7 @@ func TestHistoryScanDoesNotBlockAppend(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
-	if err := store.append(ctx, record); err != nil {
+	if err := store.Append(ctx, record); err != nil {
 		t.Fatalf("scan blocked append: %v", err)
 	}
 }

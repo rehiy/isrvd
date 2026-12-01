@@ -6,11 +6,14 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"isrvd/server/internal/monitoring"
 )
 
 func TestCollectionHealthSeparatesSamplingFromStorage(t *testing.T) {
-	store := newHistoryStore(t.TempDir(), HostPrefix)
-	defer store.close()
+	dir := t.TempDir()
+	store := monitoring.NewHistoryStore(dir, HostPrefix)
+	t.Cleanup(store.Close)
 	c := &Collector{host: store, interval: 5 * time.Second}
 	host, containers := c.LocalCollectionStatus()
 	if host.State != "waiting" || host.StorageState != "waiting" || containers.State != "unavailable" {
@@ -18,7 +21,7 @@ func TestCollectionHealthSeparatesSamplingFromStorage(t *testing.T) {
 	}
 
 	now := time.Now()
-	path := filepath.Join(store.dir, historyNaming(HostPrefix).FileName(now.Format("2006-01-02")))
+	path := filepath.Join(dir, HostPrefix+"_"+now.Format("2006-01-02")+".jsonl")
 	if err := os.Mkdir(path, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +37,10 @@ func TestCollectionHealthSeparatesSamplingFromStorage(t *testing.T) {
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	store.nextWrite = time.Time{}
+	// 写入重试由历史存储包验证，此处用新实例检查健康状态。
+	store = monitoring.NewHistoryStore(dir, HostPrefix)
+	t.Cleanup(store.Close)
+	c.host = store
 	c.hostHealth.persist(t.Context(), store, record)
 	host = c.hostHealth.snapshot(record.Ts+61, c.interval, true, store)
 	if host.StorageState != "ready" || host.LastSavedAt != record.Ts || !host.Stale {

@@ -1,4 +1,4 @@
-package monitor
+package monitoring
 
 import (
 	"context"
@@ -25,7 +25,7 @@ type gatewaySample interface {
 type GatewaySampler[T gatewaySample] struct {
 	url, target string
 	interval    int
-	store       *historyStore
+	store       *HistoryStore
 	sample      func([]byte, time.Time) (*T, string, error)
 	reset       func()
 	persist     func(string, T) any
@@ -44,7 +44,7 @@ func NewGatewaySampler[T gatewaySample](dir, prefix, url string, interval int,
 	sample func([]byte, time.Time) (*T, string, error), reset func(), persist func(string, T) any,
 ) *GatewaySampler[T] {
 	m := &GatewaySampler[T]{
-		url: url, interval: interval, state: "unconfigured", store: newHistoryStore(dir, prefix),
+		url: url, interval: interval, state: "unconfigured", store: NewHistoryStore(dir, prefix),
 		sample: sample, reset: reset, persist: persist,
 	}
 	if url != "" {
@@ -66,11 +66,11 @@ func (m *GatewaySampler[T]) Start(ctx context.Context) {
 		return
 	}
 	ctx, m.cancel = context.WithCancel(ctx)
-	m.wg.Go(func() { runHistoryCleanup(ctx, m.store.dir, m.store.prefix) })
+	m.wg.Go(func() { RunHistoryCleanup(ctx, m.store.dir, m.store.prefix) })
 	if m.Configured() {
 		m.wg.Go(func() {
 			m.restore(ctx)
-			runSampler(ctx, time.Duration(m.interval)*time.Second, m.Collect)
+			RunSampler(ctx, time.Duration(m.interval)*time.Second, m.Collect)
 		})
 	}
 }
@@ -87,11 +87,11 @@ func (m *GatewaySampler[T]) Stop() {
 	m.wg.Wait()
 	m.collectMu.Lock()
 	defer m.collectMu.Unlock()
-	m.store.close()
+	m.store.Close()
 }
 
 func (m *GatewaySampler[T]) scan(ctx context.Context, from, to int64, handle func(T, int64)) error {
-	return m.store.scan(ctx, from, jsonl.StrEq("target", m.target), func(line []byte) bool {
+	return m.store.Scan(ctx, from, jsonl.StrEq("target", m.target), func(line []byte) bool {
 		var record T
 		if json.Unmarshal(line, &record) == nil {
 			ts, epoch := record.SampleIdentity()
@@ -109,7 +109,7 @@ func (m *GatewaySampler[T]) restore(ctx context.Context) {
 	now := time.Now()
 	var latest *T
 	var latestTS int64
-	err := m.scan(ctx, historyCutoff(now), now.Unix(), func(record T, ts int64) {
+	err := m.scan(ctx, RetentionCutoff(now), now.Unix(), func(record T, ts int64) {
 		if ts >= latestTS {
 			latest, latestTS = &record, ts
 		}
@@ -157,7 +157,7 @@ func (m *GatewaySampler[T]) Collect(ctx context.Context) {
 	}
 	m.mu.Unlock()
 	if valid {
-		_ = m.store.append(ctx, m.persist(m.target, *record))
+		_ = m.store.Append(ctx, m.persist(m.target, *record))
 	}
 }
 
@@ -183,7 +183,7 @@ func (m *GatewaySampler[T]) Result(ctx context.Context, since int64) (*GatewayRe
 	now := time.Now()
 	resp := &GatewayResult[T]{
 		Configured: m.Configured(), Interval: m.interval, State: "unconfigured",
-		StorageState: m.store.state(), Stale: true, Records: []T{}, To: now.Unix(),
+		StorageState: m.store.State(), Stale: true, Records: []T{}, To: now.Unix(),
 	}
 	if !resp.Configured {
 		return resp, ctx.Err()
@@ -201,8 +201,8 @@ func (m *GatewaySampler[T]) Result(ctx context.Context, since int64) (*GatewayRe
 	if since == 0 {
 		return resp, ctx.Err()
 	}
-	resp.From = historyFrom(now, min(since, retainDays*86400))
-	resp.BucketSeconds = bucketWidth(resp.From, resp.To)
+	resp.From = WindowStart(now, min(since, RetainDays*86400))
+	resp.BucketSeconds = BucketWidth(resp.From, resp.To)
 	firstBucket := resp.From / resp.BucketSeconds
 	buckets := make([]T, resp.To/resp.BucketSeconds-firstBucket+1)
 	add := func(record T, ts int64) {
@@ -221,7 +221,7 @@ func (m *GatewaySampler[T]) Result(ctx context.Context, since int64) (*GatewayRe
 			add(*resp.Latest, ts)
 		}
 	}
-	resp.StorageState = m.store.state()
+	resp.StorageState = m.store.State()
 	resp.Records = slices.DeleteFunc(buckets, func(record T) bool {
 		ts, _ := record.SampleIdentity()
 		return ts == 0

@@ -11,13 +11,14 @@ import (
 	"time"
 
 	"isrvd/pkgs/docker"
+	"isrvd/server/internal/monitoring"
 )
 
 func TestDisabledCollectorPrunesLocalHistory(t *testing.T) {
 	dir := t.TempDir()
 	old := time.Now().AddDate(0, 0, -10).Format("2006-01-02")
 	for _, prefix := range []string{HostPrefix, ContainerPrefix, "apisix", "caddy"} {
-		if err := os.WriteFile(filepath.Join(dir, historyNaming(prefix).FileName(old)), []byte("\n"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, prefix+"_"+old+".jsonl"), []byte("\n"), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -26,11 +27,11 @@ func TestDisabledCollectorPrunesLocalHistory(t *testing.T) {
 	c.Start(t.Context())
 	deadline := time.Now().Add(time.Second)
 	for time.Now().Before(deadline) {
-		_, host := os.Stat(filepath.Join(dir, historyNaming(HostPrefix).FileName(old)))
-		_, container := os.Stat(filepath.Join(dir, historyNaming(ContainerPrefix).FileName(old)))
+		_, host := os.Stat(filepath.Join(dir, HostPrefix+"_"+old+".jsonl"))
+		_, container := os.Stat(filepath.Join(dir, ContainerPrefix+"_"+old+".jsonl"))
 		if os.IsNotExist(host) && os.IsNotExist(container) {
 			for _, prefix := range []string{"apisix", "caddy"} {
-				if _, err := os.Stat(filepath.Join(dir, historyNaming(prefix).FileName(old))); err != nil {
+				if _, err := os.Stat(filepath.Join(dir, prefix+"_"+old+".jsonl")); err != nil {
 					t.Fatalf("local collector touched %s history: %v", prefix, err)
 				}
 			}
@@ -63,8 +64,8 @@ func TestHostSamplingContinuesWhileDockerIsBlocked(t *testing.T) {
 	defer client.Close()
 	dir := t.TempDir()
 	collector := &Collector{
-		dataDir: dir, docker: client, host: newHistoryStore(dir, HostPrefix),
-		ctr: newHistoryStore(dir, ContainerPrefix), interval: 15 * time.Second,
+		dataDir: dir, docker: client, host: monitoring.NewHistoryStore(dir, HostPrefix),
+		ctr: monitoring.NewHistoryStore(dir, ContainerPrefix), interval: 15 * time.Second,
 	}
 	defer collector.Stop()
 	collector.Start(t.Context())
@@ -120,7 +121,7 @@ func TestContainerSamplingDoesNotWaitForSlowPeer(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.Close()
-	collector := &Collector{docker: client, ctr: newHistoryStore(t.TempDir(), ContainerPrefix)}
+	collector := &Collector{docker: client, ctr: monitoring.NewHistoryStore(t.TempDir(), ContainerPrefix)}
 	defer collector.Stop()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})

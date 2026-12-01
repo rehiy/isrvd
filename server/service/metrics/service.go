@@ -10,7 +10,6 @@ import (
 	"isrvd/pkgs/prometheus"
 	"isrvd/server/config"
 	"isrvd/server/i18n"
-	"isrvd/server/service/monitor"
 )
 
 // 指标来源标识
@@ -36,13 +35,13 @@ type source struct {
 type Service struct {
 	sources             []source
 	containersAvailable bool
-	localCollection     func() (monitor.CollectionStatus, monitor.CollectionStatus)
+	localCollection     func() (CollectionStatus, CollectionStatus)
 }
 
 const statusTimeout = 5 * time.Second
 
 // NewService 创建指标服务；网关通过 AddGateway 登记。
-func NewService(containersAvailable bool, localCollection func() (monitor.CollectionStatus, monitor.CollectionStatus)) *Service {
+func NewService(containersAvailable bool, localCollection func() (CollectionStatus, CollectionStatus)) *Service {
 	return &Service{
 		containersAvailable: containersAvailable,
 		localCollection:     localCollection,
@@ -63,17 +62,27 @@ func (s *Service) Scrape(ctx context.Context, gateway string) ([]byte, error) {
 	return prometheus.Fetch(ctx, src.url)
 }
 
+// CollectionStatus 表示指标 API 中本机与容器的采集健康状态。
+type CollectionStatus struct {
+	State         string `json:"state"`         // disabled / unavailable / waiting / ready / partial / no_data / failed
+	StorageState  string `json:"storageState"`  // waiting / ready / failed
+	LastAttemptAt int64  `json:"lastAttemptAt"` // 最近一轮采样完成时间（Unix 秒），未完成为 0
+	LastSuccessAt int64  `json:"lastSuccessAt"` // 最近取到的样本时间（Unix 秒），未成功为 0
+	LastSavedAt   int64  `json:"lastSavedAt"`   // 本次采集器最近写入的样本时间（Unix 秒），未写入为 0
+	Stale         bool   `json:"stale"`         // 本轮运行期间最后一次保存的样本已过期
+}
+
 // SourceStatus 单个来源的指标状态
 type SourceStatus struct {
-	Name           string                    `json:"name"`                     // host / containers / caddy / apisix
-	Configured     bool                      `json:"configured"`               // 是否已配置抓取地址；本机与容器始终为 true
-	Available      bool                      `json:"available"`                // 本机采集能力或网关管理服务是否可用
-	Enabled        bool                      `json:"enabled"`                  // 是否已开启指标
-	EnabledUnknown bool                      `json:"enabledUnknown,omitempty"` // 网关开关查询失败，enabled 不代表关闭
-	Scrapable      bool                      `json:"scrapable"`                // 本机出口就绪状态或网关抓取检查结果
-	URL            string                    `json:"url"`                      // 抓取地址
-	Error          string                    `json:"error,omitempty"`          // 最近一次检查失败的原因
-	Collection     *monitor.CollectionStatus `json:"collection,omitempty"`     // 本机或容器的后台采样和存储状态
+	Name           string            `json:"name"`                     // host / containers / caddy / apisix
+	Configured     bool              `json:"configured"`               // 是否已配置抓取地址；本机与容器始终为 true
+	Available      bool              `json:"available"`                // 本机采集能力或网关管理服务是否可用
+	Enabled        bool              `json:"enabled"`                  // 是否已开启指标
+	EnabledUnknown bool              `json:"enabledUnknown,omitempty"` // 网关开关查询失败，enabled 不代表关闭
+	Scrapable      bool              `json:"scrapable"`                // 本机出口就绪状态或网关抓取检查结果
+	URL            string            `json:"url"`                      // 抓取地址
+	Error          string            `json:"error,omitempty"`          // 最近一次检查失败的原因
+	Collection     *CollectionStatus `json:"collection,omitempty"`     // 本机或容器的后台采样和存储状态
 }
 
 // Status 固定按 host、containers、caddy、apisix 返回四类来源的指标状态；未配置的网关 Configured 为 false。

@@ -1,4 +1,4 @@
-package monitor
+package monitoring
 
 import (
 	"context"
@@ -12,9 +12,12 @@ import (
 
 const historyRetryInterval = 30 * time.Second
 
-// historyStore owns one file prefix. Writes run on the caller's background task,
+// ErrUnavailable 表示采集器或历史存储不可用。
+var ErrUnavailable = errors.New("监控采集器未启动")
+
+// HistoryStore owns one file prefix. Writes run on the caller's background task,
 // without a second asynchronous queue hiding filesystem failures.
-type historyStore struct {
+type HistoryStore struct {
 	dir, prefix string
 	gate        chan struct{}
 	store       *jsonl.Store
@@ -27,13 +30,13 @@ type historyStore struct {
 	offsets     historyOffsets
 }
 
-func newHistoryStore(dir, prefix string) *historyStore {
-	return &historyStore{dir: dir, prefix: prefix, gate: make(chan struct{}, 1)}
+func NewHistoryStore(dir, prefix string) *HistoryStore {
+	return &HistoryStore{dir: dir, prefix: prefix, gate: make(chan struct{}, 1)}
 }
 
-func (s *historyStore) open() error {
+func (s *HistoryStore) open() error {
 	if s.closed {
-		return ErrMonitorUnavailable
+		return ErrUnavailable
 	}
 	if s.store == nil {
 		store, err := jsonl.New(s.dir, historyNaming(s.prefix),
@@ -46,7 +49,7 @@ func (s *historyStore) open() error {
 	return nil
 }
 
-func (s *historyStore) append(ctx context.Context, record any) error {
+func (s *HistoryStore) Append(ctx context.Context, record any) error {
 	select {
 	case s.gate <- struct{}{}:
 		defer func() { <-s.gate }()
@@ -57,7 +60,7 @@ func (s *historyStore) append(ctx context.Context, record any) error {
 		return err
 	}
 	if s.closed {
-		return ErrMonitorUnavailable
+		return ErrUnavailable
 	}
 	if time.Now().Before(s.nextWrite) {
 		return s.writeErr
@@ -81,15 +84,15 @@ func (s *historyStore) append(ctx context.Context, record any) error {
 
 // read only holds the gate while obtaining the store. JSONL readers open their
 // own file descriptors and only consume complete lines from a file snapshot.
-func (s *historyStore) read(ctx context.Context, read func(*jsonl.Store) error) error {
+func (s *HistoryStore) read(ctx context.Context, read func(*jsonl.Store) error) error {
 	if s == nil {
-		return ErrMonitorUnavailable
+		return ErrUnavailable
 	}
 	store, err := s.reader(ctx)
 	if err == nil {
 		err = read(store)
 	}
-	if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, ErrMonitorUnavailable) {
+	if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, ErrUnavailable) {
 		s.healthMu.Lock()
 		s.initialized, s.readFailed = true, err != nil
 		s.healthMu.Unlock()
@@ -97,7 +100,23 @@ func (s *historyStore) read(ctx context.Context, read func(*jsonl.Store) error) 
 	return err
 }
 
-func (s *historyStore) reader(ctx context.Context) (*jsonl.Store, error) {
+// ReadLatest 跨保留日期读取最后一条符合条件的记录。
+func ReadLatest[T any](ctx context.Context, s *HistoryStore, filter jsonl.Filter) (*T, error) {
+	var latest *T
+	err := s.read(ctx, func(store *jsonl.Store) error {
+		records, err := store.DecodeTailDays[T](RetainDays, 1, filter)
+		if len(records) != 0 {
+			latest = &records[0]
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return latest, ctx.Err()
+}
+
+func (s *HistoryStore) reader(ctx context.Context) (*jsonl.Store, error) {
 	select {
 	case s.gate <- struct{}{}:
 		defer func() { <-s.gate }()
@@ -113,19 +132,19 @@ func (s *historyStore) reader(ctx context.Context) (*jsonl.Store, error) {
 	return s.store, nil
 }
 
-func (s *historyStore) scan(ctx context.Context, cutoff int64, filter jsonl.Filter, handle jsonl.LineHandler) error {
+func (s *HistoryStore) Scan(ctx context.Context, cutoff int64, filter jsonl.Filter, handle jsonl.LineHandler) error {
 	return s.read(ctx, func(store *jsonl.Store) error {
 		return s.offsets.scan(ctx, store, cutoff, filter, handle)
 	})
 }
 
-func (s *historyStore) scanIncremental(ctx context.Context, cursor *jsonl.Cursor, cutoff int64, filter jsonl.Filter, handle jsonl.LineHandler) error {
+func (s *HistoryStore) ScanIncremental(ctx context.Context, cursor *jsonl.Cursor, cutoff int64, filter jsonl.Filter, handle jsonl.LineHandler) error {
 	return s.read(ctx, func(store *jsonl.Store) error {
 		return cursor.ScanSince(ctx, store, cutoff, "ts", filter, handle)
 	})
 }
 
-func (s *historyStore) state() string {
+func (s *HistoryStore) State() string {
 	if s == nil {
 		return "waiting"
 	}
@@ -140,7 +159,7 @@ func (s *historyStore) state() string {
 	return "waiting"
 }
 
-func (s *historyStore) close() {
+func (s *HistoryStore) Close() {
 	if s == nil {
 		return
 	}
@@ -152,7 +171,7 @@ func (s *historyStore) close() {
 	}
 }
 
-func (s *historyStore) closeStore() {
+func (s *HistoryStore) closeStore() {
 	if s.store == nil {
 		return
 	}

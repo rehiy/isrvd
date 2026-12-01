@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"isrvd/pkgs/docker"
+	"isrvd/server/internal/monitoring"
 )
 
 // SwarmReplica 保存采样时的任务身份，容器更新或删除后仍可归到原服务。
@@ -56,7 +57,7 @@ type SwarmResourcesResult struct {
 // SwarmResources 只读已有容器采样，按服务 ID 汇总，支持 Worker。
 func (c *Collector) SwarmResources(ctx context.Context, since int64) (*SwarmResourcesResult, error) {
 	if c == nil || c.docker == nil || c.ctr == nil || c.index == nil {
-		return nil, ErrMonitorUnavailable
+		return nil, monitoring.ErrUnavailable
 	}
 	info, err := c.docker.Info(ctx)
 	if err != nil {
@@ -160,12 +161,12 @@ func sumSwarmSamples(samples map[string]swarmTaskSample) map[string]SwarmResourc
 	return totals
 }
 
-func readSwarmResourceHistory(ctx context.Context, store *historyStore, owners map[string]*SwarmReplica, services map[string]*SwarmServiceResources, nodeID string, now, since int64) error {
+func readSwarmResourceHistory(ctx context.Context, store *monitoring.HistoryStore, owners map[string]*SwarmReplica, services map[string]*SwarmServiceResources, nodeID string, now, since int64) error {
 	// 每个任务每个 Unix 时间桶只保留最新的样本。旧记录按仍可查到的容器标签归档。
 	width := max(60, (since+119)/120)
 	cutoff := now - since
 	buckets := make(map[int64]map[string]swarmTaskSample)
-	if err := store.scan(ctx, cutoff, nil, func(line []byte) bool {
+	if err := store.Scan(ctx, cutoff, nil, func(line []byte) bool {
 		var record Record
 		if json.Unmarshal(line, &record) != nil || record.Ts < cutoff || record.Ts > now {
 			return true
