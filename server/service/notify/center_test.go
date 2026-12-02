@@ -37,7 +37,8 @@ func TestAlertLifecycle(t *testing.T) {
 		t.Fatalf("recover: %v, muted=%v", err, muted)
 	}
 	rows, err = listAlerts(root, "recovered", 10)
-	if err != nil || len(rows) != 1 || rows[0].SilencedUntil != 0 {
+	if err != nil || len(rows) != 1 || rows[0].SilencedUntil != 0 ||
+		rows[0].InitialEvent.Event != "container.alert" || rows[0].InitialEvent.ID != first.revision {
 		t.Fatalf("recovered: %+v, %v", rows, err)
 	}
 	event.Event, event.Timestamp = "container.alert", 105
@@ -63,5 +64,23 @@ func TestAlertIndependentEvents(t *testing.T) {
 	rows, err := listAlerts(root, "event", 2)
 	if err != nil || len(rows) != 2 || rows[0].ID == rows[1].ID || rows[0].UpdatedAt != 2 {
 		t.Fatalf("events: %+v, %v", rows, err)
+	}
+}
+
+
+func TestAlertRetentionKeepsOpenRecords(t *testing.T) {
+	rows := make([]AlertRecord, 0, alertRecordLimit+2)
+	for i := 0; i <= alertHistoryLimit; i++ {
+		rows = append(rows, AlertRecord{State: "recovered"})
+	}
+	for i := 0; i <= alertActiveLimit; i++ {
+		rows = append(rows, AlertRecord{State: "open"})
+	}
+	rows = trimAlertRecords(rows)
+	if len(rows) != alertRecordLimit {
+		t.Fatalf("expected %d records, got %d", alertRecordLimit, len(rows))
+	}
+	if rows[alertHistoryLimit].State != "open" {
+		t.Fatal("history evicted active records")
 	}
 }

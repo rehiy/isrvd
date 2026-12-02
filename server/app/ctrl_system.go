@@ -73,7 +73,10 @@ func (app *App) systemAuditLogList(c *gin.Context) {
 
 func (app *App) systemAlertList(c *gin.Context) {
 	state := c.Query("state")
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "100"))
+	limit, err := strconv.Atoi(c.DefaultQuery("limit", "100"))
+	if err != nil || limit <= 0 {
+		limit = 100
+	}
 	logs, err := notify.AlertList(state, limit)
 	if err != nil {
 		respondError(c, http.StatusInternalServerError, "读取告警记录失败")

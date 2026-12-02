@@ -31,6 +31,7 @@ class Alerts extends Vue {
     private request: AbortController | null = null
     state: AlertState | '' = ''
     searchText = ''
+    visibleCount = 100
     loading = false
     failed = false
     busy = ''
@@ -52,6 +53,10 @@ class Alerts extends Vue {
             (!keyword || [row.event.title, row.event.message, row.event.event, row.key, row.acknowledgedBy, row.nodeName]
                 .some(value => value.toLowerCase().includes(keyword)))
         )
+    }
+
+    get visibleRows() {
+        return this.filteredRows.slice(0, this.visibleCount)
     }
 
     get openCount() {
@@ -130,7 +135,7 @@ class Alerts extends Vue {
         const sources: AlertSource[] = [{ id: localId, name: localName }]
         const unavailable: string[] = []
         try {
-            const response = await api.systemAlertList({ limit: 500 }, { signal: request.signal, timeout: 10000 })
+            const response = await api.systemAlertList({ limit: 1000 }, { signal: request.signal, timeout: 10000 })
             const rows: NodeAlert[] = (response.payload || []).map(row => ({ ...row, nodeId: localId, nodeName: localName }))
             if (this.aggregate && !request.signal.aborted) {
                 await this.portal.nodeLoad(true)
@@ -145,7 +150,7 @@ class Alerts extends Vue {
                     for (let i = 0; i < online.length && !request.signal.aborted; i += concurrency) {
                         await Promise.all(online.slice(i, i + concurrency).map(async node => {
                             try {
-                                const result = await api.systemAlertList({ limit: 500 }, {
+                                const result = await api.systemAlertList({ limit: 1000 }, {
                                     baseURL: nodePath(node.id) + 'api/',
                                     signal: request.signal,
                                     timeout: 5000,
@@ -163,6 +168,7 @@ class Alerts extends Vue {
             }
             if (!request.signal.aborted) {
                 this.rows = rows.sort((a, b) => b.updatedAt - a.updatedAt)
+                this.visibleCount = 100
                 this.sources = sources
                 this.unavailable = unavailable
                 if (this.sourceFilter !== 'all' && !sources.some(source => source.id === this.sourceFilter)) {
@@ -288,7 +294,7 @@ export default toNative(Alerts)
       </div>
     </div>
     <div v-else class="space-y-3">
-      <div v-for="row in filteredRows" :key="rowKey(row)" class="card-body">
+      <div v-for="row in visibleRows" :key="rowKey(row)" class="card-body">
         <div class="flex flex-col gap-3 md:flex-row md:justify-between">
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2 mb-1">
@@ -325,7 +331,15 @@ export default toNative(Alerts)
             <p>{{ $t('通知结果') }}: {{ $t('成功') }} {{ row.delivery.succeeded }} · {{ $t('失败') }} {{ row.delivery.failed }} · {{ $t('等待') }} {{ row.delivery.pending }} · {{ $t('跳过') }} {{ row.delivery.skipped }}</p>
           </div>
           <pre class="text-xs bg-slate-50 rounded p-3 overflow-auto whitespace-pre-wrap break-all">{{ JSON.stringify(row.event.data, null, 2) }}</pre>
+          <template v-if="row.initialEvent && row.initialEvent.id !== row.event.id">
+            <p class="font-medium">{{ $t('首次告警') }}</p>
+            <p class="break-all">{{ row.initialEvent.title }} · {{ row.initialEvent.message }}</p>
+            <pre class="text-xs bg-slate-50 rounded p-3 overflow-auto whitespace-pre-wrap break-all">{{ JSON.stringify(row.initialEvent.data, null, 2) }}</pre>
+          </template>
         </div>
+      </div>
+      <div v-if="visibleRows.length < filteredRows.length" class="flex justify-center">
+        <button class="btn btn-secondary" @click="visibleCount += 100">{{ $t('加载更多') }}</button>
       </div>
     </div>
   </div>

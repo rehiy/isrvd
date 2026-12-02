@@ -180,20 +180,23 @@ export interface SystemConfigUpdateResult {
 export type AlertState = 'open' | 'recovered' | 'closed' | 'event'
 export type AlertAction = 'ack' | 'silence' | 'unsilence' | 'close'
 
+export interface AlertEvent {
+    id?: string
+    alertId?: string
+    source: string
+    event: string
+    level: string
+    title: string
+    message: string
+    timestamp: number
+    data: Record<string, unknown>
+}
+
 export interface AlertRecord {
     id: string
     key: string
-    event: {
-        id?: string
-        alertId?: string
-        source: string
-        event: string
-        level: string
-        title: string
-        message: string
-        timestamp: number
-        data: Record<string, unknown>
-    }
+    event: AlertEvent
+    initialEvent?: AlertEvent
     state: AlertState
     firstSeen: number
     updatedAt: number

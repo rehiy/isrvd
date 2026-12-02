@@ -4075,6 +4075,10 @@ const messages: Record<string, string> = {
     '未能读取节点事件': 'イベントを取得できないノード',
     // View Resource
     '查看资源': 'リソースを表示',
+    // Initial Alert
+    '首次告警': '初回アラート',
+    // Load More
+    '加载更多': 'さらに読み込む',
 }
 
 const language: LanguageModule = {

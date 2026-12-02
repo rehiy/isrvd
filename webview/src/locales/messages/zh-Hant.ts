@@ -2160,6 +2160,8 @@ const messages: Record<string, string> = {
     '节点列表加载失败': '節點列表加載失敗',
     '未能读取节点事件': '未能讀取節點事件',
     '查看资源': '查看資源',
+    '首次告警': '首次告警',
+    '加载更多': '加載更多',
 }
 
 const language: LanguageModule = {

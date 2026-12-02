@@ -18,6 +18,8 @@ import (
 
 const (
 	alertHistoryLimit = 500
+	alertActiveLimit  = 500
+	alertRecordLimit  = alertHistoryLimit + alertActiveLimit
 	alertHistoryFile  = "events.json"
 )
 
@@ -32,6 +34,7 @@ type AlertRecord struct {
 	ID             string        `json:"id"`
 	Key            string        `json:"key"`
 	Event          Event         `json:"event"`
+	InitialEvent   Event         `json:"initialEvent"`
 	State          string        `json:"state"`
 	FirstSeen      int64         `json:"firstSeen"`
 	UpdatedAt      int64         `json:"updatedAt"`
@@ -97,9 +100,7 @@ func alertStore(root string, update func([]AlertRecord) ([]AlertRecord, error)) 
 	if err != nil {
 		return nil, err
 	}
-	if len(rows) > alertHistoryLimit {
-		rows = rows[:alertHistoryLimit]
-	}
+	rows = trimAlertRecords(rows)
 	encoded, err := json.Marshal(rows)
 	if err != nil {
 		return nil, err
@@ -108,6 +109,27 @@ func alertStore(root string, update func([]AlertRecord) ([]AlertRecord, error)) 
 		return nil, err
 	}
 	return rows, nil
+}
+
+// trimAlertRecords 独立限制未恢复和历史记录，避免历史事件挤掉未恢复告警。
+func trimAlertRecords(rows []AlertRecord) []AlertRecord {
+	result := rows[:0]
+	active, history := 0, 0
+	for _, row := range rows {
+		if row.State == "open" {
+			if active >= alertActiveLimit {
+				continue
+			}
+			active++
+		} else {
+			if history >= alertHistoryLimit {
+				continue
+			}
+			history++
+		}
+		result = append(result, row)
+	}
+	return result
 }
 
 // recordAlert 将同一资源的连续告警合并，恢复后再次告警使用新的 ID。
@@ -132,6 +154,10 @@ func recordAlert(root, key string, event Event, deliveries int) (*alertDeliveryR
 			}
 			row.ID, row.FirstSeen, row.Count = old.ID, old.FirstSeen, old.Count+1
 			row.AcknowledgedAt, row.AcknowledgedBy = old.AcknowledgedAt, old.AcknowledgedBy
+			row.InitialEvent = old.InitialEvent
+			if row.InitialEvent.Event == "" {
+				row.InitialEvent = old.Event
+			}
 			if !recovering {
 				row.SilencedUntil = old.SilencedUntil
 				suppressed = old.SilencedUntil > event.Timestamp
@@ -140,6 +166,9 @@ func recordAlert(root, key string, event Event, deliveries int) (*alertDeliveryR
 			break
 		}
 		row.Event.ID, row.Event.AlertID = revision, row.ID
+		if row.InitialEvent.Event == "" {
+			row.InitialEvent = row.Event
+		}
 		row.Delivery = AlertDelivery{Pending: deliveries, Suppressed: suppressed}
 		if suppressed {
 			row.Delivery.Pending = 0
@@ -222,8 +251,8 @@ func listAlerts(root, state string, limit int) ([]AlertRecord, error) {
 	if err != nil {
 		return nil, err
 	}
-	if limit <= 0 || limit > alertHistoryLimit {
-		limit = alertHistoryLimit
+	if limit <= 0 || limit > alertRecordLimit {
+		limit = alertRecordLimit
 	}
 	result := make([]AlertRecord, 0, min(limit, len(rows)))
 	for _, row := range rows {

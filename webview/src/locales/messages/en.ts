@@ -2160,6 +2160,8 @@ const messages: Record<string, string> = {
     '节点列表加载失败': 'Failed to load nodes',
     '未能读取节点事件': 'Unable to read events from nodes',
     '查看资源': 'View Resource',
+    '首次告警': 'Initial Alert',
+    '加载更多': 'Load More',
 }
 
 const language: LanguageModule = {
