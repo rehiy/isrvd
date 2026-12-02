@@ -33,9 +33,10 @@ func newNodeStore(root string) (*nodeStore, error) {
 		return nil, err
 	}
 	items = slices.DeleteFunc(items, func(item *Node) bool { return item == nil })
-	// 只加载已指定监听地址的转发规则。
 	for _, item := range items {
-		item.PortMaps = slices.DeleteFunc(item.PortMaps, func(rule PortMap) bool { return rule.Bind == "" })
+		for i, rule := range item.PortMaps {
+			item.PortMaps[i].Bind = rule.bindAddress()
+		}
 	}
 	return &nodeStore{root: root, ts: ts, items: items}, nil
 }

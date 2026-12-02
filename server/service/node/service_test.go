@@ -52,7 +52,7 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	}
 	seed(rootA, []*Node{
 		{ID: "keep", Name: "old keep", Status: StatusActive, TokenHash: "same-token"},
-		{ID: "change", Name: "old change", Status: StatusActive, TokenHash: "old-token", PortMaps: []PortMap{legacyRule, oldRule}},
+		{ID: "change", Name: "old change", Status: StatusActive, TokenHash: "old-token", PortMaps: []PortMap{legacyRule}},
 		{ID: "pending", Status: StatusActive, TokenHash: "pending-token"},
 	})
 	svc, err := NewService(cfgA)
@@ -61,7 +61,7 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	}
 	t.Cleanup(svc.Close)
 	if rules := svc.nodes.byID("change").PortMaps; len(rules) != 1 || rules[0] != oldRule {
-		t.Fatalf("only rules with an explicit bind address should load: %+v", rules)
+		t.Fatalf("saved rule without bind should use loopback: %+v", rules)
 	}
 	kept := &nodeConn{nodeID: "keep", tokenHash: "same-token"}
 	changed := &nodeConn{nodeID: "change", tokenHash: "old-token"}
@@ -69,7 +69,7 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	svc.conns["keep"], svc.conns["change"], svc.connecting["pending"] = kept, changed, pending
 	listener := svc.listeners[key]
 	if listener == nil || listener.nodeID != "change" {
-		t.Fatal("saved port map did not restore its specified bind address")
+		t.Fatal("saved port map did not restore a loopback listener")
 	}
 
 	pathB := filepath.Join(rootB, nodeListFile)
@@ -144,8 +144,14 @@ func TestNodePortMapRebindRollsBackListener(t *testing.T) {
 		_, err := svc.NodePortMapUpdate(id, &PortMapRequest{PortMaps: rules})
 		return err
 	}
-	if err := update(original); err != nil {
+	withoutBind := original
+	withoutBind.Bind = ""
+	if err := update(withoutBind); err != nil {
 		t.Fatal(err)
+	}
+	listener := svc.listeners[original.key()]
+	if listener == nil || listener.closer.(net.Listener).Addr().String() != original.key().address() {
+		t.Fatal("a rule without bind must listen on IPv4 loopback")
 	}
 
 	wildcard, blocked := original, original

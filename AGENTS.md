@@ -295,7 +295,7 @@ docs/
 - `PUT /api/system/config` 使用 `system.ConfigPatch` 按分区提交：为 nil 的分区跳过更新，支持保留的密钥字段留空时沿用原值
 - 应用故障告警阈值由 `config.ValidateNotifyUpdate` 严格校验 API 提交，`config.FaultAlertNormalize` 兼容旧配置；两者共用阈值规则，`0` 或缺省使用默认值，旧配置的越界值回退默认值且不自动开启告警
 - 多节点部署仅通过环境变量 `ISRVD_MODE`、`ISRVD_CENTER_URL`、`ISRVD_NODE_TOKEN` 传入，由 `config.Init` 读取并通过 `config.Cluster()` 返回副本；不持久化到 YAML/etcd，不由配置 API 管理，修改后重启生效
-- 中控端口转发通过 `PUT /api/node/:id/portmap` 按节点整体替换。每条规则指定协议、监听 IP 和端口，持久化到节点记录。Docker 容器端口发布由安装脚本的 `--publish` 管理。
+- 中控端口转发通过 `PUT /api/node/:id/portmap` 按节点整体替换。每条规则指定协议和端口，可选监听 IP 默认 `127.0.0.1`，持久化到节点记录。Docker 容器端口发布由安装脚本的 `--publish` 管理。
 - `Server` 必须作为 `config.Server` 结构体统一访问，禁止重新展开为 `config.Debug`、`config.ListenAddr` 等包级散变量
 - 镜像仓库 `DockerRegistry`（含 `Name`、`URL`、`Username`、`Password`、`Description`）
 - 远程 Docker：`DockerConfig.TLS`（`DockerTLSConfig`，证书与私钥为 PEM 文本，不使用文件路径，以便随 etcd 配置同步）；`pkgs/docker.TLSConfig.Config(host)` 是唯一的校验与构造入口（`NewDockerService` 与 `system.dockerTLSMerge` 共用）；`DockerService.Remote()` 由 `Host` 地址决定（`tcp://` 且非回环，与 TLS 无关），为真时自身容器识别只用 overlay 路径、不按 IP/主机名匹配，并跳过 bind 源的本机检查

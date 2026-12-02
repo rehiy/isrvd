@@ -108,7 +108,7 @@ bash <(curl -fsSL https://jscdn.rehi.org/gh/rehiy/isrvd/scripts/isrvd-docker.sh)
 
 系统服务安装在解压前完成密钥、组件镜像和归档预检；后续失败或可捕获中断会回滚本次创建的二进制、链接、服务及所属容器，保留组件数据，允许重新安装。组件更新若因强制终止留下 `isrvd-组件-update-backup`，后续更新会在停服前中止；请确认备份归属并手动恢复，或运行 `isrvd-system.sh uninstall` 清理所属正常及备份容器后重装。内置 `slim` / `latest` / `caddy` / `apisix` 标签必须匹配对应的端口布局；安装及更新都会拒绝不一致的 `--variant`，自定义标签可显式指定布局。
 
-脚本从安装器环境读取 `ISRVD_MODE`（默认 `server`，可选 `center`、`agent`），请在执行 `install` 前导出；受管机还需导出 `ISRVD_CENTER_URL` 和 `ISRVD_NODE_TOKEN`。安装时这些值会写入仅 root 可读的 systemd drop-in（`installer.conf`）或传入 Docker 容器。中控可直接为可用端口创建转发规则，每条规则指定自己的监听 IP。从宿主机访问 Docker 中控的转发端口时，将该规则的监听 IP 设为 `0.0.0.0`，并通过 `install --publish` 或 `update --publish` 发布所需端口。使用新版脚本升级时，省略 `--publish` 会保留已发布的额外端口映射。Docker 受管机不发布 8080 端口。更新时保留已安装的角色；如需更换角色，请重建 Docker 容器，或修改 systemd 环境后重启。
+脚本从安装器环境读取 `ISRVD_MODE`（默认 `server`，可选 `center`、`agent`），请在执行 `install` 前导出；受管机还需导出 `ISRVD_CENTER_URL` 和 `ISRVD_NODE_TOKEN`。安装时这些值会写入仅 root 可读的 systemd drop-in（`installer.conf`）或传入 Docker 容器。中控可直接为可用端口创建转发规则，每条规则可指定监听 IP，默认使用中控本机的 `127.0.0.1`。从宿主机访问 Docker 中控的转发端口时，将该规则的监听 IP 设为 `0.0.0.0`，并通过 `install --publish` 或 `update --publish` 发布所需端口。使用新版脚本升级时，省略 `--publish` 会保留已发布的额外端口映射。Docker 受管机不发布 8080 端口。更新时保留已安装的角色；如需更换角色，请重建 Docker 容器，或修改 systemd 环境后重启。
 
 ### 准备网络
 

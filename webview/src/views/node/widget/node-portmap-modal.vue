@@ -42,7 +42,7 @@ class NodePortMapModal extends Vue {
     }
 
     get invalid() {
-        return !this.nodeId || !this.bind.trim() || !this.listen || !this.target.trim()
+        return !this.nodeId || !this.listen || !this.target.trim()
     }
 
     // ─── 方法 ───
@@ -127,8 +127,8 @@ export default toNative(NodePortMapModal)
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div class="min-w-0">
-          <label for="portmap-bind" class="form-label">{{ $t('监听地址') }} <span class="text-red-500">*</span></label>
-          <input id="portmap-bind" v-model="bind" type="text" required class="input font-mono" />
+          <label for="portmap-bind" class="form-label">{{ $t('监听地址') }}</label>
+          <input id="portmap-bind" v-model="bind" type="text" placeholder="127.0.0.1" class="input font-mono" />
           <p class="form-help">{{ $t('例如：') }}<code>127.0.0.1</code> / <code>::1</code></p>
         </div>
 

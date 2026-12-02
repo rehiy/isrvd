@@ -20,7 +20,7 @@ import (
 type PortMap struct {
 	Name   string `yaml:"name,omitempty" json:"name,omitempty"` // 备注
 	Proto  string `yaml:"proto" json:"proto"`                   // tcp / udp
-	Bind   string `yaml:"bind" json:"bind"`                     // 中控监听 IP
+	Bind   string `yaml:"bind" json:"bind"`                     // 中控监听 IP，留空默认 127.0.0.1
 	Listen int    `yaml:"listen" json:"listen"`                 // 中控监听端口
 	Target string `yaml:"target" json:"target"`                 // 节点侧目标 host:port，host 缺省为 127.0.0.1
 }
@@ -117,8 +117,15 @@ type portKey struct {
 	port  int
 }
 
+func (f PortMap) bindAddress() string {
+	if bind := strings.TrimSpace(f.Bind); bind != "" {
+		return bind
+	}
+	return "127.0.0.1"
+}
+
 func (f PortMap) key() portKey {
-	bind, _ := netip.ParseAddr(strings.TrimSpace(f.Bind))
+	bind, _ := netip.ParseAddr(f.bindAddress())
 	return portKey{proto: f.Proto, bind: bind.Unmap(), port: f.Listen}
 }
 
