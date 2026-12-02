@@ -8,8 +8,7 @@ import type { LanguageModule } from '../types'
  */
 
 const messages: Record<string, string> = {
-    'Swarm 部署请求已提交': 'Swarm deployment request submitted',
-    '最近一次 Swarm 部署': 'Latest Swarm deployment',
+    '部署结果': 'Deployment result',
     '已提交': 'Submitted',
     '滚动中': 'Rolling out',
     '结果未确认': 'Result unconfirmed',

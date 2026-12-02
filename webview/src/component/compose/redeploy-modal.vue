@@ -4,7 +4,7 @@ import { Component, Prop, Vue, Watch, toNative } from 'vue-facing-decorator'
 import { useLocaleStore, usePortal, useSwarmDeploymentStore } from '@/stores'
 
 import api from '@/service/api'
-import type { ComposeDeployTarget, ComposeHistoryInfo, ComposeRedeployPreview } from '@/service/types'
+import type { ComposeDeployResult, ComposeDeployTarget, ComposeHistoryInfo, ComposeRedeployPreview } from '@/service/types'
 
 import ComposeEditor from '@/component/compose/compose-editor.vue'
 import BaseModal from '@/component/modal.vue'
@@ -271,21 +271,24 @@ class RedeployModal extends Vue {
                 }
                 return
             }
+            let deploymentResult: ComposeDeployResult | undefined
             if (this.target === 'docker') {
                 await api.composeDockerRedeploy(this.resolvedName, data)
             } else {
                 this.deployment.reset()
                 const response = await api.composeSwarmRedeploy(this.resolvedName, data)
-                if (response.payload && session === this.portal.sessionVersion) {
-                    this.deployment.record(response.payload, session)
-                }
+                deploymentResult = response.payload
             }
             if (session !== this.portal.sessionVersion) {
                 return
             }
-            this.portal.showNotification(this.target === 'swarm' ? 'info' : 'success', this.successMessage)
             if (generation === this.loadGeneration) {
                 this.isOpen = false
+            }
+            if (this.target === 'swarm') {
+                this.deployment.record(deploymentResult, session, this.resolvedName)
+            } else {
+                this.portal.showNotification('success', this.successMessage)
             }
             this.$emit('success')
         } finally {

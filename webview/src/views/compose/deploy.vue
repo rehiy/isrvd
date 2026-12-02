@@ -46,6 +46,10 @@ class ComposeDeploy extends Vue {
         return this.target === 'swarm' ? this.$t('Swarm 服务') : this.$t('单机容器')
     }
 
+    get canOpenDeployment(): boolean {
+        return this.target === 'swarm' && !!this.deployment.latest && !this.portal.hasPerm('GET /api/swarm/services')
+    }
+
     get canSubmit(): boolean {
         if (!this.portal.initialized || this.loading || !this.portal.hasPerm(`POST /api/compose/${this.target}`)) return false
         try {
@@ -136,10 +140,7 @@ class ComposeDeploy extends Vue {
             }
             const projectName = res.payload?.projectName || ''
             if (target === 'swarm') {
-                if (res.payload) {
-                    this.deployment.record(res.payload, session)
-                }
-                this.portal.showNotification('info', this.$t('Swarm 部署请求已提交'))
+                this.deployment.record(res.payload, session)
                 if (this.portal.hasPerm('GET /api/swarm/services')) {
                     await this.$router.push('/swarm/services')
                 }
@@ -188,6 +189,9 @@ export default toNative(ComposeDeploy)
             </div>
           </div>
           <div class="action-group">
+            <button v-if="canOpenDeployment" type="button" class="btn btn-secondary" @click="deployment.isOpen = true">
+              <i class="fas fa-file-lines"></i>{{ $t('部署结果') }}
+            </button>
             <button type="button" :disabled="loading" class="btn btn-secondary" @click="resetForm()">
               <i class="fas fa-rotate-left"></i>{{ $t('清空') }}
             </button>
@@ -209,6 +213,9 @@ export default toNative(ComposeDeploy)
             </div>
           </div>
           <div class="action-group-sm">
+            <button v-if="canOpenDeployment" type="button" class="btn btn-secondary btn-square" :title="$t('部署结果')" :aria-label="$t('部署结果')" @click="deployment.isOpen = true">
+              <i class="fas fa-file-lines text-sm" aria-hidden="true"></i>
+            </button>
             <button type="button" :disabled="loading" class="btn btn-secondary btn-square" :title="$t('清空')" @click="resetForm()">
               <i class="fas fa-rotate-left"></i>
             </button>

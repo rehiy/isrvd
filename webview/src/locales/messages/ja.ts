@@ -14,8 +14,7 @@ import type { LanguageModule } from '../types'
  */
 
 const messages: Record<string, string> = {
-    'Swarm 部署请求已提交': 'Swarm のデプロイ要求を送信しました',
-    '最近一次 Swarm 部署': '直近の Swarm デプロイ',
+    '部署结果': 'デプロイ結果',
     '已提交': '送信済み',
     '滚动中': 'ロールアウト中',
     '结果未确认': '結果未確認',

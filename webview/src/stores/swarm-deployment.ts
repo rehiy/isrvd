@@ -1,22 +1,30 @@
 import { defineStore } from 'pinia'
-import { shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 
 import type { ComposeDeployResult, SwarmDeployment } from '@/service/types'
 
-type Submission = { projectName: string, session: number, at: number } & SwarmDeployment
+type Submission = { projectName: string, session: number, at: number, supported: boolean } & SwarmDeployment
 
 export const useSwarmDeploymentStore = defineStore('swarm-deployment', () => {
     const latest = shallowRef<Submission | null>(null)
 
-    function record(result: ComposeDeployResult, session: number) {
-        latest.value = result.deployment
-            ? { projectName: result.projectName, session, at: Date.now(), services: result.deployment.services }
-            : null
+    const isOpen = ref(false)
+
+    function record(result: ComposeDeployResult | undefined, session: number, fallbackName = '') {
+        latest.value = {
+            projectName: result?.projectName || fallbackName,
+            session,
+            at: Date.now(),
+            supported: !!result?.deployment,
+            services: result?.deployment?.services || [],
+        }
+        isOpen.value = true
     }
 
     function reset() {
+        isOpen.value = false
         latest.value = null
     }
 
-    return { latest, record, reset }
+    return { latest, isOpen, record, reset }
 })

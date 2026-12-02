@@ -6,13 +6,15 @@ import { usePortal, useSwarmDeploymentStore } from '@/stores'
 import api from '@/service/api'
 import type { SwarmDeploymentStatus } from '@/service/types'
 
+import BaseModal from '@/component/modal.vue'
+
 const interval = 3000
 const observationWindow = 5 * 60 * 1000
 const parallel = 4
 
 type State = SwarmDeploymentStatus['state']
 
-@Component({})
+@Component({ components: { BaseModal } })
 class DeploymentStatus extends Vue {
     portal = usePortal()
     deployment = useSwarmDeploymentStore()
@@ -20,6 +22,7 @@ class DeploymentStatus extends Vue {
     statusByID: Record<string, SwarmDeploymentStatus> = {}
     stopped = false
     checking = false
+    mountedForModal = false
 
     private timer?: ReturnType<typeof setTimeout>
     private request?: AbortController
@@ -30,14 +33,21 @@ class DeploymentStatus extends Vue {
         return latest?.session === this.portal.sessionVersion ? latest : null
     }
 
+    get isOpen() {
+        return this.mountedForModal && !!this.submission && this.deployment.isOpen
+    }
+
+    set isOpen(open: boolean) {
+        this.deployment.isOpen = open
+    }
+
     get canRead() {
         return this.portal.hasPerm('GET /api/swarm/service/:id')
     }
 
     get state(): State {
         const services = this.submission?.services || []
-        if (!services.length) return 'succeeded'
-        if (!this.canRead) return 'submitted'
+        if (!this.submission?.supported || !services.length || !this.canRead) return 'submitted'
         const states = services.map(({ id }) => this.statusByID[id]?.state || 'submitted')
         if (states.includes('failed')) return 'failed'
         if (states.includes('unknown')) return 'unknown'
@@ -59,10 +69,10 @@ class DeploymentStatus extends Vue {
 
     tone(state: State) {
         switch (state) {
-            case 'succeeded': return 'bg-emerald-50 text-emerald-700'
-            case 'failed': return 'bg-red-50 text-red-700'
-            case 'rolling': return 'bg-blue-50 text-blue-700'
-            default: return 'bg-slate-100 text-slate-600'
+            case 'succeeded': return 'text-emerald-600 font-medium'
+            case 'failed': return 'text-red-500 font-medium'
+            case 'rolling': return 'text-amber-600 font-medium'
+            default: return 'text-slate-500'
         }
     }
 
@@ -85,11 +95,18 @@ class DeploymentStatus extends Vue {
     }
 
     mounted() {
+        this.mountedForModal = true
         this.reset()
     }
 
     beforeUnmount() {
         this.cancel()
+    }
+
+    @Watch('isOpen')
+    onOpenChange(open: boolean) {
+        if (open) void this.refresh()
+        else this.cancel()
     }
 
     @Watch('submission')
@@ -111,7 +128,7 @@ class DeploymentStatus extends Vue {
 
     async refresh(manual = false) {
         const submission = this.submission
-        if (!submission || !this.canRead || this.request) return
+        if (!submission?.supported || !this.isOpen || !this.canRead || this.request) return
         clearTimeout(this.timer)
         if (manual) this.until = Date.now() + observationWindow
         const pending = submission.services.filter(({ id }) => manual || !this.terminal(this.statusByID[id]))
@@ -121,7 +138,7 @@ class DeploymentStatus extends Vue {
         this.request = request
         this.checking = true
         this.stopped = false
-        const isCurrent = () => !request.signal.aborted && this.submission === submission && this.canRead
+        const isCurrent = () => !request.signal.aborted && this.submission === submission && this.isOpen && this.canRead
         const unavailable = { state: 'unknown', reason: 'unavailable', desired: 0, running: 0 } as const
         try {
             for (let start = 0; start < pending.length && isCurrent(); start += parallel) {
@@ -156,29 +173,34 @@ export default toNative(DeploymentStatus)
 </script>
 
 <template>
-  <section v-if="submission" class="card mb-4" aria-live="polite">
-    <div class="card-body">
-      <div class="flex flex-wrap items-center gap-2">
-        <h2 class="font-semibold text-slate-800">{{ $t('最近一次 Swarm 部署') }} · {{ submission.projectName }}</h2>
-        <span v-if="submission.services.length" class="badge-sm" :class="tone(state)">{{ label(state) }}</span>
-        <button v-if="canRead && submission.services.length" type="button" class="btn btn-secondary ml-auto" :disabled="checking" @click="refresh(true)">
-          <i :class="checking ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'"></i>{{ $t('刷新') }}
-        </button>
+  <BaseModal v-model="isOpen" :title="$t('部署结果')" :subtitle="submission?.projectName" :show-confirm="false">
+    <template #header-actions>
+      <button v-if="canRead && submission?.services.length" type="button" class="btn-icon-sm" :disabled="checking" :aria-label="$t('刷新')" :title="$t('刷新')" @click="refresh(true)">
+        <i class="fas fa-rotate text-sm" :class="{ 'fa-spin': checking }" aria-hidden="true"></i>
+      </button>
+    </template>
+
+    <div v-if="submission" aria-live="polite" class="space-y-4">
+      <div class="detail-value">
+        <span class="mr-2 text-slate-500">{{ $t('状态') }}</span>
+        <span :class="tone(state)">{{ label(state) }}</span>
+        <p v-if="submission.supported && canRead && submission.services.length" class="form-help">{{ $t('结果依据 Swarm 调度状态，不代表应用健康检查通过') }}</p>
       </div>
-      <p v-if="!submission.services.length" class="form-help">{{ $t('本次没有需要观察的服务变更') }}</p>
+
+      <p v-if="!submission.supported" class="form-help">{{ $t('暂时无法读取部署结果') }}</p>
+      <p v-else-if="!submission.services.length" class="form-help">{{ $t('本次没有需要观察的服务变更') }}</p>
       <p v-else-if="!canRead" class="form-help">{{ $t('当前账号无权查看 Swarm 部署结果') }}</p>
-      <template v-else>
-        <p class="form-help">{{ $t('结果依据 Swarm 调度状态，不代表应用健康检查通过') }}</p>
-        <ul class="mt-2 space-y-1">
-          <li v-for="service in submission.services" :key="service.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span class="font-medium break-all">{{ service.name }}</span>
-            <span class="badge-sm" :class="tone(statusByID[service.id]?.state || 'submitted')">{{ label(statusByID[service.id]?.state || 'submitted') }}</span>
-            <span v-if="statusByID[service.id] && statusByID[service.id].state !== 'unknown'" class="text-slate-600">{{ $t('运行任务 {0}/{1}', statusByID[service.id].running, statusByID[service.id].desired) }}</span>
-            <span v-if="reason(statusByID[service.id])" class="text-slate-600">{{ reason(statusByID[service.id]) }}</span>
-          </li>
-        </ul>
-        <p v-if="stopped" class="form-help">{{ $t('已停止自动刷新，可手动查询最新结果') }}</p>
-      </template>
+      <ul v-else class="divide-y divide-slate-200">
+        <li v-for="service in submission.services" :key="service.id" class="py-3 first:pt-0 last:pb-0">
+          <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+            <span class="font-medium text-slate-800 wrap-anywhere">{{ service.name }}</span>
+            <span :class="tone(statusByID[service.id]?.state || 'submitted')">{{ label(statusByID[service.id]?.state || 'submitted') }}</span>
+          </div>
+          <p v-if="statusByID[service.id] && statusByID[service.id].state !== 'unknown'" class="item-subtitle">{{ $t('运行任务 {0}/{1}', statusByID[service.id].running, statusByID[service.id].desired) }}</p>
+          <p v-if="reason(statusByID[service.id])" class="form-help">{{ reason(statusByID[service.id]) }}</p>
+        </li>
+      </ul>
+      <p v-if="stopped" class="form-help">{{ $t('已停止自动刷新，可手动查询最新结果') }}</p>
     </div>
-  </section>
+  </BaseModal>
 </template>

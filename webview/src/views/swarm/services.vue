@@ -1,7 +1,7 @@
 <script lang="ts">
 import { Component, Ref, Vue, toNative } from 'vue-facing-decorator'
 
-import { usePortal } from '@/stores'
+import { usePortal, useSwarmDeploymentStore } from '@/stores'
 
 import api from '@/service/api'
 import type { SwarmServiceInfo } from '@/service/types'
@@ -18,6 +18,7 @@ import ScaleModal from './widget/service-scale-modal.vue'
 })
 class Services extends Vue {
     portal = usePortal()
+    deployment = useSwarmDeploymentStore()
 
     // ─── Refs ───
     @Ref readonly scaleModalRef!: InstanceType<typeof ScaleModal>
@@ -137,6 +138,9 @@ export default toNative(Services)
           </div>
           <div class="action-group">
             <PageSearch v-model="searchText" search-key="swarm-services" :placeholder="$t('请输入搜索关键词...')" focus-color="emerald" type-to-search />
+            <button v-if="deployment.latest" class="btn btn-secondary" @click="deployment.isOpen = true">
+              <i class="fas fa-file-lines"></i>{{ $t('部署结果') }}
+            </button>
             <button class="btn btn-secondary" @click="loadServices">
               <i class="fas fa-rotate"></i>{{ $t('刷新') }}
             </button>
@@ -157,6 +161,9 @@ export default toNative(Services)
             </div>
           </div>
           <div class="action-group-sm">
+            <button v-if="deployment.latest" class="btn btn-secondary btn-square" :title="$t('部署结果')" :aria-label="$t('部署结果')" @click="deployment.isOpen = true">
+              <i class="fas fa-file-lines text-sm" aria-hidden="true"></i>
+            </button>
             <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadServices">
               <i class="fas fa-rotate text-sm"></i>
             </button>
@@ -169,8 +176,6 @@ export default toNative(Services)
       <div class="mobile-search">
         <PageSearch v-model="searchText" search-key="swarm-services" :placeholder="$t('请输入搜索关键词...')" width-class="w-full" focus-color="emerald" />
       </div>
-
-      <SwarmDeploymentStatus />
 
       <div v-if="loading" class="card-body">
         <div class="empty-state">
@@ -316,6 +321,7 @@ export default toNative(Services)
 
     <ScaleModal ref="scaleModalRef" @success="handleScaleSuccess" />
     <CreateServiceModal ref="createServiceModalRef" @success="handleCreateSuccess" />
+    <SwarmDeploymentStatus />
     <ServiceEditModal ref="editServiceModalRef" @success="handleEditSuccess" />
   </div>
 </template>
