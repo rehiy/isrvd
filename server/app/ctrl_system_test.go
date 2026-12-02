@@ -90,6 +90,13 @@ func TestSystemConfigReadAndWriteContract(t *testing.T) {
 	if fallback["server"] == nil || fallback["config"] != nil {
 		t.Fatal("without a stored snapshot the response must be the unwrapped runtime config")
 	}
+	initial := request(http.MethodPut, "", `{"baseRevision":"","server":{"title":"first saved draft"}}`, http.StatusOK)
+	if len(initial["revision"]) == 0 {
+		t.Fatal("first PUT did not establish a saved revision")
+	}
+	if conflict := request(http.MethodPut, "", `{"baseRevision":"","server":{"title":"stale first draft"}}`, http.StatusConflict); string(conflict["code"]) != `"revision_conflict"` {
+		t.Fatalf("expected a revision conflict for a second first save, got %s", conflict["code"])
+	}
 
 	const jwt = "testing-jwt-fixture-longer-than-32"
 	const dataKey = "testing-data-fixture-longer-than-32"
@@ -167,7 +174,7 @@ links:
 		t.Fatal("old out-of-range thresholds must be readable as defaults")
 	}
 
-	const patch = `{
+	patch := `{"baseRevision":` + string(read["savedRevision"]) + `,
 		"server":{"title":"saved","jwtSecret":"  ","dataSecret":"should-not-replace"},
 		"oidc":{"clientSecret":""},
 		"copilot":{"model":"new-model"},
@@ -190,7 +197,9 @@ links:
 		bytes.Equal(pending["savedRevision"], pending["runningRevision"]) {
 		t.Fatal("stored-only save should not be reported as active")
 	}
-	request(http.MethodPut, "", patch, http.StatusConflict)
+	if conflict := request(http.MethodPut, "", `{"server":{"title":"pending"}}`, http.StatusConflict); conflict["code"] != nil {
+		t.Fatalf("reload pending must be distinguishable from a revision conflict: %s", conflict["code"])
+	}
 	if got := config.Current().Server.Title; got != "original" {
 		t.Errorf("PUT changed the running snapshot before reload: %q", got)
 	}
@@ -220,7 +229,17 @@ links:
 	if !bytes.Equal(active["savedRevision"], save["revision"]) || !bytes.Equal(active["runningRevision"], save["revision"]) {
 		t.Fatal("reload did not make the saved revision active")
 	}
-	later := request(http.MethodPut, "", `{"server":{"title":"next"}}`, http.StatusOK)
+	beforeConflict, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if conflict := request(http.MethodPut, "", `{"baseRevision":`+string(read["savedRevision"])+`,"server":{"title":"stale"}}`, http.StatusConflict); string(conflict["code"]) != `"revision_conflict"` {
+		t.Fatalf("expected a revision conflict for an outdated draft, got %s", conflict["code"])
+	}
+	if afterConflict, err := os.ReadFile(filename); err != nil || !bytes.Equal(afterConflict, beforeConflict) {
+		t.Fatalf("revision conflict modified persisted configuration: %v", err)
+	}
+	later := request(http.MethodPut, "", `{"baseRevision":`+string(active["savedRevision"])+`,"server":{"title":"next"}}`, http.StatusOK)
 	if len(later["revision"]) == 0 || bytes.Equal(later["revision"], save["revision"]) {
 		t.Fatal("subsequent changed save did not have its own revision")
 	}

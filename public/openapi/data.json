@@ -8918,7 +8918,7 @@
         ]
       },
       "put": {
-        "description": "返回已保存版本，不表示配置已安装。",
+        "description": "可选 baseRevision 为编辑前的 savedRevision，空字符串表示尚未持久化。携带该字段时在同一写锁内校验版本，成功返回本次已保存版本。",
         "operationId": "put_system_config",
         "requestBody": {
           "content": {
@@ -8958,11 +8958,34 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse"
+                    },
+                    {
+                      "properties": {
+                        "payload": {
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "revision_conflict"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
                 }
               }
             },
-            "description": "已有配置等待切换，请稍后重试"
+            "description": "草稿版本冲突（payload.code=revision_conflict），或已有配置等待切换"
           }
         },
         "summary": "保存系统配置",
@@ -13497,6 +13520,10 @@
           "apisix": {
             "$ref": "#/components/schemas/config.ApisixConfig",
             "description": "APISIX 配置（Admin 密钥留空保留）"
+          },
+          "baseRevision": {
+            "description": "草稿读取的已保存版本，空字符串表示首次保存",
+            "type": "string"
           },
           "caddy": {
             "$ref": "#/components/schemas/config.CaddyConfig",
