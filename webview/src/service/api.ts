@@ -104,6 +104,7 @@ import type {
     SwarmNodeDetail,
     SwarmNodeLabelUpdate,
     SwarmServiceInfo,
+    SwarmDeploymentService,
     SwarmServiceDetail,
     SwarmTask,
     SwarmCreateService,
@@ -811,8 +812,18 @@ class ApiService {
         return http.get<SwarmServiceInfo[]>('swarm/services')
     }
 
-    swarmServiceInspect(id: string) {
-        return http.get<SwarmServiceDetail>(`swarm/service/${id}`)
+    swarmServiceInspect(id: string, deployment?: SwarmDeploymentService, signal?: AbortSignal) {
+        return http.get<SwarmServiceDetail>(`swarm/service/${encodeURIComponent(id)}`, deployment ? {
+            params: {
+                deployment: deployment.token,
+                waitForUpdate: deployment.waitForUpdate ? 'true' : undefined,
+                previousUpdate: deployment.previousUpdate || undefined,
+                previousToken: deployment.previousToken || undefined,
+            },
+            inlineErrors: true,
+            timeout: 10000,
+            signal,
+        } : undefined)
     }
 
     swarmServiceAction(id: string, action: string, replicas?: number) {

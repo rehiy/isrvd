@@ -1,3 +1,5 @@
+import type { SwarmDeploymentStatus } from './compose'
+
 import type { ComposeConfigDetail } from './compose'
 
 // ─── Docker Swarm ───
@@ -100,6 +102,7 @@ export interface SwarmServiceDetail extends SwarmServiceSpec {
     createdAt: string
     updatedAt: string
     updateState?: string
+    deployment?: SwarmDeploymentStatus
     updateMessage?: string
 }
 

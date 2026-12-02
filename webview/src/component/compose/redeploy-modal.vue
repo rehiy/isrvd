@@ -1,7 +1,7 @@
 <script lang="ts">
 import { Component, Prop, Vue, Watch, toNative } from 'vue-facing-decorator'
 
-import { useLocaleStore, usePortal } from '@/stores'
+import { useLocaleStore, usePortal, useSwarmDeploymentStore } from '@/stores'
 
 import api from '@/service/api'
 import type { ComposeDeployTarget, ComposeHistoryInfo, ComposeRedeployPreview } from '@/service/types'
@@ -24,6 +24,7 @@ class RedeployModal extends Vue {
 
     portal = usePortal()
     locale = useLocaleStore()
+    deployment = useSwarmDeploymentStore()
     isOpen = false
     modalLoading = false
     composeContent = ''
@@ -106,7 +107,7 @@ class RedeployModal extends Vue {
 
     historyLabel(record: ComposeHistoryInfo) {
         const actions = { snapshot: this.$t('变更前'), deploy: this.$t('部署'), redeploy: this.$t('重部署') }
-        return `${new Date(record.time).toLocaleString(this.locale.meta.tag, { hour12: false })} · ${actions[record.action]} · ${record.success ? this.$t('成功') : this.$t('失败')}${record.hasSnapshot ? '' : this.$t(' · 无快照')}`
+        return `${new Date(record.time).toLocaleString(this.locale.meta.tag, { hour12: false })} · ${actions[record.action]} · ${record.success ? (this.target === 'swarm' && record.action !== 'snapshot' ? this.$t('已提交') : this.$t('成功')) : this.$t('失败')}${record.hasSnapshot ? '' : this.$t(' · 无快照')}`
     }
 
     get composeWarning() {
@@ -246,6 +247,7 @@ class RedeployModal extends Vue {
             return
         }
         const generation = this.loadGeneration
+        const session = this.portal.sessionVersion
         const data = {
             content: this.composeContent,
             envContent: this.envTouched ? this.envContent : undefined
@@ -272,9 +274,16 @@ class RedeployModal extends Vue {
             if (this.target === 'docker') {
                 await api.composeDockerRedeploy(this.resolvedName, data)
             } else {
-                await api.composeSwarmRedeploy(this.resolvedName, data)
+                this.deployment.reset()
+                const response = await api.composeSwarmRedeploy(this.resolvedName, data)
+                if (response.payload && session === this.portal.sessionVersion) {
+                    this.deployment.record(response.payload, session)
+                }
             }
-            this.portal.showNotification('success', this.successMessage)
+            if (session !== this.portal.sessionVersion) {
+                return
+            }
+            this.portal.showNotification(this.target === 'swarm' ? 'info' : 'success', this.successMessage)
             if (generation === this.loadGeneration) {
                 this.isOpen = false
             }

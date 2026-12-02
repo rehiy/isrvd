@@ -6,6 +6,7 @@ import { usePortal } from '@/stores'
 import api from '@/service/api'
 import type { SwarmServiceInfo } from '@/service/types'
 
+import SwarmDeploymentStatus from '@/component/compose/swarm-deployment-status.vue'
 import PageSearch from '@/component/page-search.vue'
 
 import CreateServiceModal from './widget/service-create-modal.vue'
@@ -13,7 +14,7 @@ import ServiceEditModal from './widget/service-edit-modal.vue'
 import ScaleModal from './widget/service-scale-modal.vue'
 
 @Component({
-    components: { PageSearch, ScaleModal, CreateServiceModal, ServiceEditModal }
+    components: { PageSearch, ScaleModal, CreateServiceModal, ServiceEditModal, SwarmDeploymentStatus }
 })
 class Services extends Vue {
     portal = usePortal()
@@ -168,6 +169,8 @@ export default toNative(Services)
       <div class="mobile-search">
         <PageSearch v-model="searchText" search-key="swarm-services" :placeholder="$t('请输入搜索关键词...')" width-class="w-full" focus-color="emerald" />
       </div>
+
+      <SwarmDeploymentStatus />
 
       <div v-if="loading" class="card-body">
         <div class="empty-state">

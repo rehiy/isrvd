@@ -375,3 +375,24 @@ isrvd_put "/compose/swarm/<NAME>" "$(jq -n --arg content "$(cat stack.yml)" '{co
 ```bash
 isrvd_put "/compose/swarm/<NAME>" '{"serviceName":"<SERVICE_NAME>","image":"<NEW_IMAGE>"}'
 ```
+
+### Swarm 部署结果
+
+Swarm 首次部署和重部署的 HTTP 成功只表示 Docker 已接受请求。返回值新增
+`deployment.services`，列出实际创建或更新的服务及其本次部署标识；未变更或已移除的服务不纳入观察。
+在「Swarm → 服务」可查看本次浏览器会话最近一次提交的分服务结果：已提交、滚动中、成功、失败，
+或结果未确认。成功表示 Swarm 报告滚动完成（如适用）且任务数达到期望，不等于业务健康检查通过。
+回滚仍表示本次发布失败；首次启动失败的任务可能被 Swarm 重试，页面会继续观察。
+自动刷新最多持续五分钟，可手动查询。页面离开、登录会话变化时停止请求；整页刷新不会保留这张结果卡，
+部署历史依旧保存「是否提交成功」和配置快照，不保存最终调度结果。
+
+结果查询复用 `GET /api/swarm/service/:id` 权限；有提交权限但没有该读权限时，仅提示已提交。
+将部署响应条目中的 `token` 映射到 `deployment` 查询参数，其余同名参数可按返回值传入：
+
+```bash
+isrvd_get "/swarm/service/<ID>?deployment=<TOKEN>"
+```
+
+重部署条目如带有 `waitForUpdate: true`、`previousUpdate`、`previousToken`，应同时传入（对查询值做 URL 编码），以排除旧一轮更新及辨认回滚。
+响应附带 `deployment.state`（`submitted`、`rolling`、`succeeded`、`failed`、`unknown`）、
+`running`、`desired`，以及可选的 `reason`。服务被后续变更覆盖时不会把新任务计为本次成功。

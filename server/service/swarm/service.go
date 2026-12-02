@@ -131,12 +131,13 @@ type ServiceSpec struct {
 // ServiceDetail 服务详情（完整视图）。
 type ServiceDetail struct {
 	ServiceSpec
-	ID            string `json:"id"`                      // 服务 ID
-	RunningTasks  int    `json:"runningTasks"`            // 运行中的任务数
-	CreatedAt     string `json:"createdAt"`               // 创建时间
-	UpdatedAt     string `json:"updatedAt"`               // 更新时间
-	UpdateState   string `json:"updateState,omitempty"`   // Docker Engine 更新状态
-	UpdateMessage string `json:"updateMessage,omitempty"` // Docker Engine 更新描述
+	ID            string            `json:"id"`                      // 服务 ID
+	RunningTasks  int               `json:"runningTasks"`            // 运行中的任务数
+	CreatedAt     string            `json:"createdAt"`               // 创建时间
+	UpdatedAt     string            `json:"updatedAt"`               // 更新时间
+	UpdateState   string            `json:"updateState,omitempty"`   // Docker Engine 更新状态
+	UpdateMessage string            `json:"updateMessage,omitempty"` // Docker Engine 更新描述
+	Deployment    *DeploymentStatus `json:"deployment,omitempty"`    // 查询 Compose 部署时返回
 }
 
 // ServiceInspect 获取服务详情

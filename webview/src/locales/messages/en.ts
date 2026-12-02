@@ -8,6 +8,22 @@ import type { LanguageModule } from '../types'
  */
 
 const messages: Record<string, string> = {
+    'Swarm 部署请求已提交': 'Swarm deployment request submitted',
+    '最近一次 Swarm 部署': 'Latest Swarm deployment',
+    '已提交': 'Submitted',
+    '滚动中': 'Rolling out',
+    '结果未确认': 'Result unconfirmed',
+    'Swarm 已暂停更新': 'Swarm paused the update',
+    'Swarm 已触发回滚': 'Swarm triggered a rollback',
+    '任务启动失败，Swarm 可能会重试': 'Task startup failed; Swarm may retry',
+    '该服务已被其他变更覆盖': 'This service was superseded by another change',
+    '未找到服务': 'Service not found',
+    '暂时无法读取部署结果': 'Deployment result is temporarily unavailable',
+    '本次没有需要观察的服务变更': 'No service changes to watch',
+    '当前账号无权查看 Swarm 部署结果': 'Your account cannot view Swarm deployment results',
+    '结果依据 Swarm 调度状态，不代表应用健康检查通过': 'Reported by the Swarm scheduler; this is not an application health check',
+    '运行任务 {0}/{1}': 'Running tasks {0}/{1}',
+    '已停止自动刷新，可手动查询最新结果': 'Auto-refresh stopped. Refresh to check the latest result.',
     '需单独勾选': 'Select individually',
     '获取网关监控失败': 'Failed to load gateway monitoring',
     '监控历史存储异常，实时采样仍可用；请检查数据目录与磁盘空间。': 'Monitoring history storage failed. Live samples remain available; check the data directory and disk space.',

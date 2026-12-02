@@ -122,14 +122,45 @@ func TestSwarmComposeDelegatesImagePull(t *testing.T) {
 			t.Fatalf("image = %q, want %s@%s", got, image, digest)
 		}
 	}
-	if _, err := svc.SwarmDeploy(ctx, DeployRequest{Content: content, ForcePull: true}); err != nil {
+	first, err := svc.SwarmDeploy(ctx, DeployRequest{Content: content, ForcePull: true})
+	if err != nil {
 		t.Fatalf("Swarm deploy: %v", err)
 	}
 	assertImage(firstDigest)
-	if _, err := svc.SwarmRedeploy(ctx, "example", RedeployRequest{Content: &content, ForcePull: true}); err != nil {
+	checkReceipt := func(result *DeployResult) SwarmDeploymentService {
+		t.Helper()
+		if result.Deployment == nil || len(result.Deployment.Services) != 1 {
+			t.Fatalf("expected one deployment receipt, got %+v", result.Deployment)
+		}
+		receipt := result.Deployment.Services[0]
+		service, err := swarmClient.ServiceInspectRaw(ctx, "test-service")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if receipt.ID != service.ID || receipt.Name != service.Spec.Name || receipt.Token == "" || receipt.Token != service.Spec.Labels[swarmUpdateTokenLabel] {
+			t.Fatalf("receipt does not identify the service mutation: %+v", receipt)
+		}
+		return receipt
+	}
+	createReceipt := checkReceipt(first)
+	if createReceipt.WaitForUpdate {
+		t.Fatal("first deployment must not wait for a rolling update to begin")
+	}
+
+	second, err := svc.SwarmRedeploy(ctx, "example", RedeployRequest{Content: &content, ForcePull: true})
+	if err != nil {
 		t.Fatalf("Swarm redeploy: %v", err)
 	}
 	assertImage(secondDigest)
+	updateReceipt := checkReceipt(second)
+	if !updateReceipt.WaitForUpdate || updateReceipt.PreviousToken != createReceipt.Token || updateReceipt.Token == createReceipt.Token {
+		t.Fatalf("redeploy must identify a fresh rollout, got %+v", updateReceipt)
+	}
+
+	noChange, err := svc.SwarmRedeploy(ctx, "example", RedeployRequest{Content: &content})
+	if err != nil || noChange.Deployment == nil || len(noChange.Deployment.Services) != 0 {
+		t.Fatalf("unchanged services must not be tracked: %+v, %v", noChange, err)
+	}
 	standalone := strings.Replace(content, "name: example", "name: standalone", 1)
 	if _, err := svc.DockerDeploy(ctx, DeployRequest{Content: standalone, ForcePull: true}); err == nil || !strings.Contains(err.Error(), pullError) {
 		t.Fatalf("Docker deploy should pre-pull the image, got %v", err)

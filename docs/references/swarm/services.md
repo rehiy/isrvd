@@ -49,7 +49,7 @@ isrvd_get "/swarm/services"
 isrvd_get "/swarm/service/<SVC_ID>"
 ```
 
-返回完整 `ServiceDetail`，在列表字段基础上额外包含：`env、args、networks、mounts、labels、constraints`。
+返回完整 `ServiceDetail`，在列表字段基础上额外包含：`env、args、networks、mounts、labels、constraints`。携带 Compose 返回的 `deployment` 关联参数时，还可读取[本次部署的调度结果](../compose.md#swarm-部署结果)。
 
 ## 创建服务
 

@@ -8540,6 +8540,38 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "deployment",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "waitForUpdate",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "previousUpdate",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "previousToken",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10311,6 +10343,10 @@
       },
       "compose.DeployResult": {
         "properties": {
+          "deployment": {
+            "$ref": "#/components/schemas/compose.SwarmDeployment",
+            "description": "Swarm 部署结果查询凭据"
+          },
           "installDir": {
             "description": "项目落盘目录",
             "type": "string"
@@ -10412,6 +10448,47 @@
           "service": {
             "description": "service",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "compose.SwarmDeployment": {
+        "properties": {
+          "services": {
+            "description": "空列表表示没有需要观察的服务",
+            "items": {
+              "$ref": "#/components/schemas/compose.SwarmDeploymentService"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "compose.SwarmDeploymentService": {
+        "properties": {
+          "id": {
+            "description": "完整服务 ID",
+            "type": "string"
+          },
+          "name": {
+            "description": "服务名称",
+            "type": "string"
+          },
+          "previousToken": {
+            "description": "更新前的关联标识，用于识别 Swarm 自动回滚",
+            "type": "string"
+          },
+          "previousUpdate": {
+            "description": "上一轮更新开始时间，用于排除旧状态",
+            "type": "string"
+          },
+          "token": {
+            "description": "变更关联标识，不是访问凭据",
+            "type": "string"
+          },
+          "waitForUpdate": {
+            "description": "任务模板变化，必须观察新一轮滚动更新",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -13038,6 +13115,27 @@
         ],
         "type": "object"
       },
+      "swarm.DeploymentStatus": {
+        "properties": {
+          "desired": {
+            "description": "Engine's expected task count",
+            "type": "integer"
+          },
+          "reason": {
+            "description": "paused, rollback, task, superseded, unavailable, missing",
+            "type": "string"
+          },
+          "running": {
+            "description": "Engine's running task count",
+            "type": "integer"
+          },
+          "state": {
+            "description": "submitted, rolling, succeeded, failed, unknown",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "swarm.NodeDetail": {
         "properties": {
           "addr": {
@@ -13166,6 +13264,10 @@
           "createdAt": {
             "description": "创建时间",
             "type": "string"
+          },
+          "deployment": {
+            "$ref": "#/components/schemas/swarm.DeploymentStatus",
+            "description": "查询 Compose 部署时返回"
           },
           "id": {
             "description": "服务 ID",

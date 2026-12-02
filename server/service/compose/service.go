@@ -61,9 +61,10 @@ type DeployRequest struct {
 
 // DeployResult 部署结果
 type DeployResult struct {
-	ProjectName string   `json:"projectName"`          // 实际使用的项目名
-	Items       []string `json:"items"`                // 创建或重建的容器/服务列表
-	InstallDir  string   `json:"installDir,omitempty"` // 项目落盘目录
+	ProjectName string           `json:"projectName"`          // 实际使用的项目名
+	Items       []string         `json:"items"`                // 创建或重建的容器/服务列表
+	InstallDir  string           `json:"installDir,omitempty"` // 项目落盘目录
+	Deployment  *SwarmDeployment `json:"deployment,omitempty"` // Swarm 部署结果查询凭据
 }
 
 // ConfigDetail Compose 配置详情。

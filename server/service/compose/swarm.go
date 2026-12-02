@@ -2,8 +2,6 @@ package compose
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,13 +19,14 @@ import (
 
 	"isrvd/pkgs/compose"
 	"isrvd/pkgs/docker"
+	"isrvd/server/internal/swarmrollout"
 )
 
 const (
+	// Tracks a Compose change without modifying its task template.
+	swarmUpdateTokenLabel = swarmrollout.TokenLabel
 	// swarmServiceRemoveTimeout 等待旧服务从集群状态中彻底消失的超时时间。
 	swarmServiceRemoveTimeout = 10 * time.Second
-	// swarmUpdateTokenLabel 跟踪本次应用更新，仅用于核对状态与回滚资格。
-	swarmUpdateTokenLabel = "io.isrvd.compose.update-token"
 )
 
 // SwarmDeploy 部署新的 Swarm Compose 项目。
@@ -39,6 +38,7 @@ func (s *Service) SwarmDeploy(ctx context.Context, req DeployRequest) (*DeployRe
 		return nil, err
 	}
 	defer s.deploymentMu.Unlock()
+	deployment := newSwarmDeployment()
 	result, err := s.projectDeploy(ctx, req, "Restore swarm compose env after failed deploy", func(project *types.Project) ([]string, error) {
 		for _, svc := range project.Services {
 			if _, err := compose.ServiceToSwarmSpec(project, svc); err != nil {
@@ -50,9 +50,10 @@ func (s *Service) SwarmDeploy(ctx context.Context, req DeployRequest) (*DeployRe
 				return nil, err
 			}
 		}
-		return s.swarmServicesCreate(ctx, project)
+		return s.swarmServicesCreate(ctx, project, deployment)
 	})
 	if err == nil {
+		result.Deployment = deployment
 		logman.Info("Swarm compose deployed", "name", result.ProjectName, "dir", result.InstallDir)
 		s.historyFinish(ctx, "swarm", result.ProjectName, "deploy", true)
 	}
@@ -215,13 +216,14 @@ func (s *Service) SwarmRedeploy(ctx context.Context, name string, req RedeployRe
 	if err := compose.ProjectSave(content, installDir); err != nil {
 		return nil, rollback(err)
 	}
-	items, err := s.swarmServicesReconcile(ctx, project, oldProject, oldServices, req.ForcePull)
+	deployment := newSwarmDeployment()
+	items, err := s.swarmServicesReconcile(ctx, project, oldProject, oldServices, req.ForcePull, deployment)
 	if err != nil {
 		return nil, rollback(err)
 	}
 
 	logman.Info("Swarm compose redeployed", "name", name)
-	return &DeployResult{ProjectName: name, Items: items, InstallDir: installDir}, nil
+	return &DeployResult{ProjectName: name, Items: items, InstallDir: installDir, Deployment: deployment}, nil
 }
 
 // swarmProjectName 允许以服务名或项目名读取原始项目与部署历史。
@@ -255,7 +257,7 @@ func (s *Service) swarmProjectName(ctx context.Context, name, root string) (stri
 // ─── 内部方法 ───
 
 // swarmServicesCreate 批量创建 project 中的所有 Swarm 服务，失败时回滚已创建的服务。
-func (s *Service) swarmServicesCreate(ctx context.Context, project *types.Project) (_ []string, resultErr error) {
+func (s *Service) swarmServicesCreate(ctx context.Context, project *types.Project, deployment *SwarmDeployment) (_ []string, resultErr error) {
 	networks, err := s.ensureNetworks(ctx, project, "overlay")
 	defer s.rollbackNetworks(ctx, networks, &resultErr)
 	if err != nil {
@@ -279,35 +281,44 @@ func (s *Service) swarmServicesCreate(ctx context.Context, project *types.Projec
 	}
 
 	for _, svc := range project.Services {
-		id, name, err := s.swarmServiceCreate(ctx, project, svc)
+		service, err := s.swarmServiceCreate(ctx, project, svc)
 		if err != nil {
 			if rollbackErr := rollback(); rollbackErr != nil {
 				return nil, fmt.Errorf("%w; 服务状态可能未知，请检查运行态; 清理已创建服务失败: %v", err, rollbackErr)
 			}
 			return nil, fmt.Errorf("%w; 服务状态可能未知，请检查运行态", err)
 		}
-		createdIDs = append(createdIDs, id)
-		items = append(items, fmt.Sprintf("%s (%s)", name, docker.ShortID(id)))
-		logman.Info("Swarm service deployed", "service", svc.Name, "id", docker.ShortID(id))
+		createdIDs = append(createdIDs, service.ID)
+		deployment.Services = append(deployment.Services, service)
+		items = append(items, fmt.Sprintf("%s (%s)", service.Name, docker.ShortID(service.ID)))
+		logman.Info("Swarm service deployed", "service", svc.Name, "id", docker.ShortID(service.ID))
 	}
 	return items, nil
 }
 
 // swarmServiceCreate 根据 compose service 创建对应 Swarm 服务。
-func (s *Service) swarmServiceCreate(ctx context.Context, project *types.Project, svc types.ServiceConfig) (string, string, error) {
+func (s *Service) swarmServiceCreate(ctx context.Context, project *types.Project, svc types.ServiceConfig) (SwarmDeploymentService, error) {
 	spec, err := compose.ServiceToSwarmSpec(project, svc)
 	if err != nil {
-		return "", "", err
+		return SwarmDeploymentService{}, err
+	}
+	return s.swarmCreateTracked(ctx, spec)
+}
+
+func (s *Service) swarmCreateTracked(ctx context.Context, spec swarm.ServiceSpec) (SwarmDeploymentService, error) {
+	token, err := swarmDeploymentToken(&spec)
+	if err != nil {
+		return SwarmDeploymentService{}, err
 	}
 	id, err := s.swarm.ServiceCreate(ctx, spec)
 	if err != nil {
-		return "", "", fmt.Errorf("创建服务 %s 失败: %w", spec.Name, err)
+		return SwarmDeploymentService{}, fmt.Errorf("创建服务 %s 失败: %w", spec.Name, err)
 	}
-	return id, spec.Name, nil
+	return SwarmDeploymentService{ID: id, Name: spec.Name, Token: token}, nil
 }
 
 // swarmServicesReconcile 原地更新已有服务，按旧项目范围删除移除的服务。
-func (s *Service) swarmServicesReconcile(ctx context.Context, project, original *types.Project, old map[string]swarm.Service, forcePull bool) (_ []string, resultErr error) {
+func (s *Service) swarmServicesReconcile(ctx context.Context, project, original *types.Project, old map[string]swarm.Service, forcePull bool, deployment *SwarmDeployment) (_ []string, resultErr error) {
 	names := make([]string, 0, len(project.Services))
 	specs := make(map[string]swarm.ServiceSpec, len(project.Services))
 	unchanged := make(map[string]bool, len(project.Services))
@@ -377,15 +388,10 @@ func (s *Service) swarmServicesReconcile(ctx context.Context, project, original 
 		id := ""
 		if previous, ok := old[name]; ok {
 			id = previous.ID
-			var tokenBytes [16]byte
-			if _, err := rand.Read(tokenBytes[:]); err != nil {
-				return nil, withRollback(fmt.Errorf("生成更新标识失败: %w", err))
+			token, err := swarmDeploymentToken(&spec)
+			if err != nil {
+				return nil, withRollback(err)
 			}
-			token := hex.EncodeToString(tokenBytes[:])
-			if spec.Labels == nil {
-				spec.Labels = map[string]string{}
-			}
-			spec.Labels[swarmUpdateTokenLabel] = token
 			if err := s.swarm.ServiceUpdate(ctx, previous, spec, forcePull, swarm.RegistryAuthFromSpec); err != nil {
 				cleanupCtx, cancel := cleanupContext(ctx)
 				observed, inspectErr := s.swarm.ServiceInspectRaw(cleanupCtx, id)
@@ -413,13 +419,20 @@ func (s *Service) swarmServicesReconcile(ctx context.Context, project, original 
 				return nil, withRollback(fmt.Errorf("服务 %s 更新后状态已变化，未回滚该服务，请检查运行态", name))
 			}
 			updated = append(updated, serviceUpdate{before: previous, after: after})
+			deployment.Services = append(deployment.Services, SwarmDeploymentService{
+				ID: id, Name: name, Token: token,
+				WaitForUpdate:  swarmrollout.RequiresUpdate(previous.Spec, after.Spec),
+				PreviousUpdate: swarmrollout.StartedAt(previous.UpdateStatus),
+				PreviousToken:  previous.Spec.Labels[swarmUpdateTokenLabel],
+			})
 		} else {
-			var err error
-			id, err = s.swarm.ServiceCreate(ctx, spec)
+			service, err := s.swarmCreateTracked(ctx, spec)
 			if err != nil {
-				return nil, withRollback(fmt.Errorf("创建服务 %s 失败: %w; 服务状态可能未知，请检查运行态", name, err))
+				return nil, withRollback(fmt.Errorf("服务状态可能未知，请检查运行态: %w", err))
 			}
+			id = service.ID
 			created = append(created, id)
+			deployment.Services = append(deployment.Services, service)
 		}
 		items = append(items, fmt.Sprintf("%s (%s)", name, docker.ShortID(id)))
 	}

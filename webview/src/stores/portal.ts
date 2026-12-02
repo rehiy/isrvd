@@ -11,6 +11,7 @@ import { useAuthStore } from './auth'
 import { useConfigStore } from './config'
 import { useLocaleStore } from './locale'
 import { useNodeStore } from './node'
+import { useSwarmDeploymentStore } from './swarm-deployment'
 import { useSystemStore } from './system'
 import { useUIStore } from './ui'
 
@@ -34,6 +35,7 @@ export const usePortalStore = defineStore('portal', () => {
     watch(() => authStore.sessionVersion, () => {
         nodeStore.reset()
         useConfigStore().reset()
+        useSwarmDeploymentStore().reset()
         uiStore.closeConfirm()
     }, { flush: 'sync' })
 

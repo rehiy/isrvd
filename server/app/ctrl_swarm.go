@@ -97,6 +97,16 @@ func (app *App) swarmServiceList(c *gin.Context) {
 
 func (app *App) swarmServiceInspect(c *gin.Context) {
 	id := c.Param("id")
+	if token := c.Query("deployment"); token != "" {
+		query := swarm.DeploymentQuery{
+			Token: token, WaitForUpdate: c.Query("waitForUpdate") == "true",
+			PreviousUpdate: c.Query("previousUpdate"), PreviousToken: c.Query("previousToken"),
+		}
+		result, err := app.swarmSvc.ServiceDeployment(c.Request.Context(), id, query)
+		c.Header("Cache-Control", "no-store")
+		respondResult(c, result, err)
+		return
+	}
 	result, err := app.swarmSvc.ServiceInspect(c.Request.Context(), id)
 	respondResultMsg(c, "获取服务详情成功", result, err)
 }

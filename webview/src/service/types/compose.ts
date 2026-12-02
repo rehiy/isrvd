@@ -49,6 +49,7 @@ export interface ComposeDeployResult {
     target: ComposeDeployTarget
     projectName: string     // 实际使用的项目名
     items: string[]
+    deployment?: SwarmDeployment
     installDir?: string     // 仅 docker 落盘时返回
 }
 
@@ -59,4 +60,24 @@ export interface ComposeMarketplacePick {
     name: string
     compose: string
     initURL?: string
+}
+
+export interface SwarmDeploymentService {
+    id: string
+    name: string
+    token: string
+    waitForUpdate?: boolean
+    previousUpdate?: string
+    previousToken?: string
+}
+
+export interface SwarmDeployment {
+    services: SwarmDeploymentService[]
+}
+
+export interface SwarmDeploymentStatus {
+    state: 'submitted' | 'rolling' | 'succeeded' | 'failed' | 'unknown'
+    reason?: 'paused' | 'rollback' | 'task' | 'superseded' | 'unavailable' | 'missing'
+    running: number
+    desired: number
 }

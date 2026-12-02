@@ -2,20 +2,22 @@
 import * as yaml from 'js-yaml'
 import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
 
-import { usePortal } from '@/stores'
+import { usePortal, useSwarmDeploymentStore } from '@/stores'
 
 import api from '@/service/api'
 import type { ComposeDeployTarget, ComposeMarketplacePick } from '@/service/types'
 
 import ComposeEditor from '@/component/compose/compose-editor.vue'
+import SwarmDeploymentStatus from '@/component/compose/swarm-deployment-status.vue'
 
 import { takeMarketplacePick } from './marketplace-pick'
 
 @Component({
-    components: { ComposeEditor }
+    components: { ComposeEditor, SwarmDeploymentStatus }
 })
 class ComposeDeploy extends Vue {
     portal = usePortal()
+    deployment = useSwarmDeploymentStore()
     @Prop({ type: String, required: true }) readonly target!: ComposeDeployTarget
 
     // ─── 数据属性 ───
@@ -112,7 +114,9 @@ class ComposeDeploy extends Vue {
         }
 
         const target = this.target
+        const session = this.portal.sessionVersion
         this.loading = true
+        if (target === 'swarm') this.deployment.reset()
         try {
             const res = target === 'swarm'
                 ? await api.composeSwarmDeploy({
@@ -127,21 +131,28 @@ class ComposeDeploy extends Vue {
                     initURL: this.initURL.trim() || undefined,
                     initFile: this.initFile ?? undefined,
                 })
+            if (session !== this.portal.sessionVersion) {
+                return
+            }
             const projectName = res.payload?.projectName || ''
-            const created = res.payload?.items || []
-            const label = target === 'swarm' ? this.$t('服务') : this.$t('容器')
-            this.portal.showNotification('success', this.$t('{0} 部署成功，已创建 {1} 个{2}', projectName, created.length, label))
-
-            // 成功后跳转到对应列表页
             if (target === 'swarm') {
-                this.$router.push('/swarm/services')
+                if (res.payload) {
+                    this.deployment.record(res.payload, session)
+                }
+                this.portal.showNotification('info', this.$t('Swarm 部署请求已提交'))
+                if (this.portal.hasPerm('GET /api/swarm/services')) {
+                    await this.$router.push('/swarm/services')
+                }
             } else {
-                this.$router.push('/docker/containers')
+                const created = res.payload?.items || []
+                this.portal.showNotification('success', this.$t('{0} 部署成功，已创建 {1} 个{2}', projectName, created.length, this.$t('容器')))
+                await this.$router.push('/docker/containers')
             }
         } catch {
             // 错误由 axios 拦截器统一弹窗
+        } finally {
+            this.loading = false
         }
-        this.loading = false
     }
 
     resetForm() {
@@ -208,6 +219,8 @@ export default toNative(ComposeDeploy)
           </div>
         </div>
       </div>
+
+      <SwarmDeploymentStatus v-if="target === 'swarm' && !portal.hasPerm('GET /api/swarm/services')" />
 
       <!-- 表单 -->
       <div class="card-body space-y-4">

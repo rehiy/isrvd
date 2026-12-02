@@ -93,7 +93,7 @@ func (app *App) composeSwarmDeploy(c *gin.Context) {
 		return
 	}
 	result, err := app.composeSvc.SwarmDeploy(c.Request.Context(), req)
-	respondResultMsg(c, "部署成功", result, err)
+	respondResultMsg(c, "部署请求已提交", result, err)
 }
 
 func (app *App) composeDockerRedeploy(c *gin.Context) {
