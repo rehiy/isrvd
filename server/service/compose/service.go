@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,20 +22,31 @@ import (
 	"isrvd/server/i18n"
 )
 
-// Service Compose 部署业务服务
-type Service struct {
-	docker       *docker.DockerService
-	swarm        *swarm.SwarmService
-	deploymentMu sync.Mutex
-	historyMu    sync.Mutex
+// HTTPDoer 是部署附件下载使用的客户端。
+type HTTPDoer interface {
+	Do(*http.Request) (*http.Response, error)
 }
 
-// NewService 创建 Compose 业务服务。dockerRaw/swarmRaw 由调用方注入，swarmRaw 可为 nil。
-func NewService(dockerRaw *docker.DockerService, swarmRaw *swarm.SwarmService) (*Service, error) {
+// Service Compose 部署业务服务。
+type Service struct {
+	docker         *docker.DockerService
+	swarm          *swarm.SwarmService
+	attachmentHTTP HTTPDoer
+	deploymentMu   sync.Mutex
+	historyMu      sync.Mutex
+}
+
+// NewService 创建 Compose 业务服务。swarmRaw 或 attachmentHTTP 可为 nil，分别禁用 Swarm 或 URL 下载。
+func NewService(dockerRaw *docker.DockerService, swarmRaw *swarm.SwarmService, attachmentHTTP HTTPDoer) (*Service, error) {
 	if dockerRaw == nil {
 		return nil, fmt.Errorf("docker 服务未初始化")
 	}
-	return &Service{docker: dockerRaw, swarm: swarmRaw}, nil
+	return &Service{docker: dockerRaw, swarm: swarmRaw, attachmentHTTP: attachmentHTTP}, nil
+}
+
+// ValidateProjectName 校验部署或查阅使用的 Compose 项目名称。
+func ValidateProjectName(name string) error {
+	return compose.ValidateProjectName(name)
 }
 
 // DeployRequest 部署请求
@@ -129,6 +141,34 @@ func (s *Service) imagesEnsure(ctx context.Context, project *types.Project, forc
 	return nil
 }
 
+// prepareAttachments 优先使用上传附件；未上传时才使用注入的 HTTP 客户端。
+func (s *Service) prepareAttachments(ctx context.Context, installDir string, req DeployRequest) (func() error, error) {
+	if req.InitFile == nil && req.InitURL == "" {
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	if req.InitFile != nil {
+		return compose.ExtractInitArchive(ctx, installDir, req.InitFile)
+	}
+	if s.attachmentHTTP == nil {
+		return nil, errors.New("下载附加文件失败")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, req.InitURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	response, err := s.attachmentHTTP.Do(request)
+	if err != nil {
+		return nil, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("下载附加文件失败: HTTP %d", response.StatusCode)
+	}
+	return compose.ExtractInitArchive(ctx, installDir, response.Body)
+}
+
 // projectDeploy 统一准备部署目录与配置，并在部署失败时还原原有 .env。
 func (s *Service) projectDeploy(ctx context.Context, req DeployRequest, rollbackMessage string, deploy func(*types.Project) ([]string, error)) (*DeployResult, error) {
 	root := s.docker.ContainerRoot()
@@ -186,7 +226,7 @@ func (s *Service) projectDeploy(ctx context.Context, req DeployRequest, rollback
 	} else if !errors.Is(err, os.ErrExist) {
 		return nil, fmt.Errorf("创建安装目录失败: %w", err)
 	}
-	removeAttachments, err = compose.InitFilesHandle(ctx, installDir, compose.InitPayload{URL: req.InitURL, File: req.InitFile})
+	removeAttachments, err = s.prepareAttachments(ctx, installDir, req)
 	if err != nil {
 		return nil, err
 	}

@@ -72,7 +72,7 @@ func (app *App) initServices(ctx context.Context) {
 
 	// Docker 不可用时 app.dockerSvc 为 nil，Raw() 对 nil 接收者安全并返回 nil
 	dockerRaw := app.dockerSvc.Raw()
-	if app.composeSvc, err = compose.NewService(dockerRaw, app.swarmSvc.Raw()); err != nil {
+	if app.composeSvc, err = compose.NewService(dockerRaw, app.swarmSvc.Raw(), http.DefaultClient); err != nil {
 		logman.Warn("Compose service unavailable", "error", err)
 	} else {
 		available.markReady("compose", app.composeSvc.CheckAvailability)

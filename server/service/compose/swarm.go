@@ -23,8 +23,12 @@ import (
 	"isrvd/pkgs/docker"
 )
 
-// swarmServiceRemoveTimeout 等待旧服务从集群状态中彻底消失的超时时间
-const swarmServiceRemoveTimeout = 10 * time.Second
+const (
+	// swarmServiceRemoveTimeout 等待旧服务从集群状态中彻底消失的超时时间。
+	swarmServiceRemoveTimeout = 10 * time.Second
+	// swarmUpdateTokenLabel 跟踪本次应用更新，仅用于核对状态与回滚资格。
+	swarmUpdateTokenLabel = "io.isrvd.compose.update-token"
+)
 
 // SwarmDeploy 部署新的 Swarm Compose 项目。
 func (s *Service) SwarmDeploy(ctx context.Context, req DeployRequest) (*DeployResult, error) {
@@ -101,7 +105,7 @@ func (s *Service) SwarmInspect(ctx context.Context, name string, forceRuntime bo
 			if err != nil {
 				return "", err
 			}
-			part, err := compose.ProjectFromSwarmInspect(current, installDir)
+			part, err := swarmRuntimeProject(current, installDir)
 			if err != nil {
 				return "", err
 			}
@@ -119,6 +123,19 @@ func (s *Service) SwarmInspect(ctx context.Context, name string, forceRuntime bo
 		detail.standaloneID = standaloneID
 	}
 	return detail, err
+}
+
+func swarmRuntimeProject(service swarm.Service, installDir string) (*types.Project, error) {
+	project, err := compose.ProjectFromSwarmInspect(service, installDir)
+	if err != nil {
+		return nil, err
+	}
+	for _, config := range project.Services {
+		if config.Deploy != nil {
+			delete(config.Deploy.Labels, swarmUpdateTokenLabel)
+		}
+	}
+	return project, nil
 }
 
 // SwarmRedeploy 更新 Swarm Compose 项目。
@@ -368,7 +385,7 @@ func (s *Service) swarmServicesReconcile(ctx context.Context, project, original 
 			if spec.Labels == nil {
 				spec.Labels = map[string]string{}
 			}
-			spec.Labels[compose.SwarmUpdateTokenLabel] = token
+			spec.Labels[swarmUpdateTokenLabel] = token
 			if err := s.swarm.ServiceUpdate(ctx, previous, spec, forcePull, swarm.RegistryAuthFromSpec); err != nil {
 				cleanupCtx, cancel := cleanupContext(ctx)
 				observed, inspectErr := s.swarm.ServiceInspectRaw(cleanupCtx, id)
@@ -451,7 +468,7 @@ func swarmServiceSpecMatches(original *types.Project, name string, spec swarm.Se
 }
 
 func swarmUpdateConfirmed(before swarm.ServiceSpec, after swarm.Service, token string) bool {
-	return after.Spec.Labels[compose.SwarmUpdateTokenLabel] == token && swarmPreviousSpecMatches(before, after.PreviousSpec)
+	return after.Spec.Labels[swarmUpdateTokenLabel] == token && swarmPreviousSpecMatches(before, after.PreviousSpec)
 }
 
 // swarmPreviousSpecMatches 仅在 Docker 确认前一个 spec 就是快照时才允许自动回滚。

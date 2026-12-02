@@ -13,7 +13,6 @@ const (
 	ComposeServiceLabel         = "com.docker.compose.service"
 	ComposeContainerNumberLabel = "com.docker.compose.container-number"
 	ComposeOneoffLabel          = "com.docker.compose.oneoff"
-	SwarmUpdateTokenLabel       = "io.isrvd.compose.update-token"
 )
 
 // ProjectNetworks 按实际名称保留项目网络的归属与驱动。具名 network_mode 引用现有网络。

@@ -105,7 +105,6 @@ func ProjectFromSwarmInspect(svc swarm.Service, containerDir string) (*types.Pro
 	}
 	if composeSvc.Deploy != nil {
 		composeSvc.Deploy.Labels = maps.Clone(spec.Labels)
-		delete(composeSvc.Deploy.Labels, SwarmUpdateTokenLabel)
 		if spec.EndpointSpec != nil {
 			composeSvc.Deploy.EndpointMode = string(spec.EndpointSpec.Mode)
 		}

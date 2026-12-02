@@ -13,6 +13,7 @@ import (
 	"github.com/docker/docker/api/types/registry"
 	dockerswarm "github.com/docker/docker/api/types/swarm"
 
+	pkgCompose "isrvd/pkgs/compose"
 	"isrvd/pkgs/docker"
 	"isrvd/pkgs/swarm"
 	"isrvd/server/config"
@@ -105,7 +106,7 @@ func TestSwarmComposeDelegatesImagePull(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = dockerClient.Close() })
 	swarmClient := swarm.NewSwarmService(dockerClient.Client(), func(string) string { return auth })
-	svc, err := NewService(dockerClient, swarmClient)
+	svc, err := NewService(dockerClient, swarmClient, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,5 +133,30 @@ func TestSwarmComposeDelegatesImagePull(t *testing.T) {
 	standalone := strings.Replace(content, "name: example", "name: standalone", 1)
 	if _, err := svc.DockerDeploy(ctx, DeployRequest{Content: standalone, ForcePull: true}); err == nil || !strings.Contains(err.Error(), pullError) {
 		t.Fatalf("Docker deploy should pre-pull the image, got %v", err)
+	}
+}
+
+func TestSwarmRuntimeProjectFiltersOnlyUpdateToken(t *testing.T) {
+	service := dockerswarm.Service{Spec: dockerswarm.ServiceSpec{
+		Annotations:  dockerswarm.Annotations{Name: "app", Labels: map[string]string{swarmUpdateTokenLabel: "update", "example.label": "public"}},
+		TaskTemplate: dockerswarm.TaskSpec{ContainerSpec: &dockerswarm.ContainerSpec{Image: "alpine"}},
+	}}
+	raw, err := pkgCompose.ProjectFromSwarmInspect(service, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := raw.Services["app"].Deploy.Labels[swarmUpdateTokenLabel]; got != "update" {
+		t.Fatalf("SDK conversion must preserve labels, update label = %q", got)
+	}
+	filtered, err := swarmRuntimeProject(service, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	labels := filtered.Services["app"].Deploy.Labels
+	if _, exists := labels[swarmUpdateTokenLabel]; exists || labels["example.label"] != "public" {
+		t.Fatalf("unexpected runtime Compose labels: %v", labels)
+	}
+	if service.Spec.Labels[swarmUpdateTokenLabel] != "update" {
+		t.Fatal("runtime Compose projection mutated the source service")
 	}
 }

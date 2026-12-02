@@ -6,7 +6,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	pkgCompose "isrvd/pkgs/compose"
 	"isrvd/server/config"
 	"isrvd/server/service/compose"
 )
@@ -157,7 +156,7 @@ func (app *App) composeRedeployPreview(c *gin.Context, target string) {
 
 func composeNameParam(c *gin.Context) (string, bool) {
 	name := c.Param("name")
-	if err := pkgCompose.ValidateProjectName(name); err != nil {
+	if err := compose.ValidateProjectName(name); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return "", false
 	}

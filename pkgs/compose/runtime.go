@@ -5,14 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
-	"time"
 
 	"github.com/docker/docker/api/types/container"
-	"github.com/rehiy/libgo/request"
 
 	"isrvd/pkgs/helper"
 )
@@ -25,12 +22,6 @@ const (
 )
 
 var safeProjectName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
-
-// InitPayload 描述 Compose 部署前需要解压到安装目录的附加运行文件。
-type InitPayload struct {
-	URL  string    // 附加运行文件 zip 的下载地址
-	File io.Reader // 附加运行文件流（multipart 上传）
-}
 
 // ==================== Project names ====================
 
@@ -176,26 +167,12 @@ func EnvApply(installDir string, envContent *string) error {
 	return EnvEnsure(installDir)
 }
 
-// InitFilesHandle 下载或读取附加包，解压新增文件并返回失败时的清理函数。
-func InitFilesHandle(ctx context.Context, installDir string, payload InitPayload) (func() error, error) {
-	if payload.File == nil && payload.URL == "" {
-		return nil, nil
-	}
-	const maximumBytes = 512 << 20
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-	defer cancel()
-	var source = payload.File
-	if source == nil {
-		response, err := (&request.Client{Method: http.MethodGet, Url: payload.URL}).DoContext(ctx, http.DefaultClient)
-		if err != nil {
-			return nil, err
-		}
-		defer response.Body.Close()
-		if response.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("下载附加文件失败: HTTP %d", response.StatusCode)
-		}
-		source = response.Body
-	}
+// ExtractInitArchive 有界地解压附加 ZIP 流，不覆盖已有文件，并返回清理函数。
+func ExtractInitArchive(ctx context.Context, installDir string, source io.Reader) (func() error, error) {
+	return extractInitArchive(ctx, installDir, source, 512<<20)
+}
+
+func extractInitArchive(ctx context.Context, installDir string, source io.Reader, maximumBytes int64) (func() error, error) {
 	temp, err := os.CreateTemp("", "compose-init-*.zip")
 	if err != nil {
 		return nil, err
@@ -208,7 +185,7 @@ func InitFilesHandle(ctx context.Context, installDir string, payload InitPayload
 	if n > maximumBytes {
 		return nil, fmt.Errorf("附加文件大小超过限制")
 	}
-	return helper.ExtractZIP(ctx, temp.Name(), installDir, false, maximumBytes)
+	return helper.ExtractZIP(ctx, temp.Name(), installDir, false, uint64(maximumBytes))
 }
 
 // ==================== Content mutation ====================

@@ -1,6 +1,8 @@
 package compose
 
 import (
+	"archive/zip"
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -130,5 +132,33 @@ func TestEnvRejectsSymlink(t *testing.T) {
 	contents, err := os.ReadFile(external)
 	if err != nil || string(contents) != "external" {
 		t.Fatalf("symlink target modified: data=%q, err=%v", contents, err)
+	}
+}
+
+func TestExtractInitArchiveBounds(t *testing.T) {
+	const limit = 1024
+	var archive bytes.Buffer
+	writer := zip.NewWriter(&archive)
+	file, err := writer.Create("example.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.Write(bytes.Repeat([]byte{'x'}, limit+1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if archive.Len() >= limit {
+		t.Fatal("compressed fixture must fit the limit")
+	}
+	dir := t.TempDir()
+	for _, data := range [][]byte{bytes.Repeat([]byte{'x'}, limit+1), archive.Bytes()} {
+		if _, err := extractInitArchive(t.Context(), dir, bytes.NewReader(data), limit); err == nil {
+			t.Fatal("oversized archive accepted")
+		}
+		if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
+			t.Fatalf("oversized archive persisted files: %v (%v)", entries, err)
+		}
 	}
 }
