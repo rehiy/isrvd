@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"isrvd/pkgs/caddy"
+	"isrvd/pkgs/prometheus"
 	"isrvd/server/config"
 )
 
@@ -18,6 +19,11 @@ func MetricsURL(cfg *config.CaddyConfig) string {
 		return ""
 	}
 	return strings.TrimRight(cfg.AdminURL, "/") + "/metrics"
+}
+
+// ScrapeMetrics 读取指标原文，不获取管理配置或修改网关开关。
+func ScrapeMetrics(ctx context.Context, url string) ([]byte, error) {
+	return prometheus.FetchPrometheus(ctx, url)
 }
 
 // MetricsStatus 返回全部 HTTP server 是否都已启用指标。

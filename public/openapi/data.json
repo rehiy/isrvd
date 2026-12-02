@@ -6554,7 +6554,7 @@
                       "type": "string"
                     },
                     "payload": {
-                      "$ref": "#/components/schemas/apisix.MonitorResult"
+                      "$ref": "#/components/schemas/monitor.ApisixMonitorResult"
                     },
                     "success": {
                       "description": "请求是否成功",
@@ -6653,7 +6653,7 @@
                       "type": "string"
                     },
                     "payload": {
-                      "$ref": "#/components/schemas/caddy.MonitorResult"
+                      "$ref": "#/components/schemas/monitor.CaddyMonitorResult"
                     },
                     "success": {
                       "description": "请求是否成功",
@@ -6965,7 +6965,7 @@
                             {
                               "properties": {
                                 "data": {
-                                  "$ref": "#/components/schemas/monitor.HostStat"
+                                  "$ref": "#/components/schemas/local.HostStat"
                                 },
                                 "ts": {
                                   "format": "int64",
@@ -6982,7 +6982,7 @@
                               "items": {
                                 "properties": {
                                   "data": {
-                                    "$ref": "#/components/schemas/monitor.HostStat"
+                                    "$ref": "#/components/schemas/local.HostStat"
                                   },
                                   "ts": {
                                     "format": "int64",
@@ -9339,93 +9339,6 @@
         ],
         "type": "object"
       },
-      "apisix.MonitorResult": {
-        "properties": {
-          "bucketSeconds": {
-            "description": "Unix 对齐历史桶宽（秒），最新缓存查询为 0",
-            "type": "integer"
-          },
-          "configured": {
-            "description": "本代配置是否包含指标端点",
-            "type": "boolean"
-          },
-          "from": {
-            "description": "实际查询窗口起点 Unix 秒，最新缓存查询为 0",
-            "type": "integer"
-          },
-          "interval": {
-            "description": "采集间隔秒数：0 禁用后台采集，但历史仍可查询",
-            "enum": [
-              0,
-              5,
-              15,
-              30,
-              60
-            ],
-            "type": "integer"
-          },
-          "lastAttemptAt": {
-            "description": "最近采样尝试结束的 Unix 秒，尚未尝试为 0",
-            "type": "integer"
-          },
-          "latest": {
-            "$ref": "#/components/schemas/apisix.MonitorRecord",
-            "description": "最新成功采样，尚无成功采样时省略；成功时间使用 latest.ts"
-          },
-          "records": {
-            "description": "按时间升序的历史采样，无数据/最新查询时 []",
-            "items": {
-              "$ref": "#/components/schemas/apisix.MonitorRecord"
-            },
-            "type": "array"
-          },
-          "stale": {
-            "description": "未采到、禁用或样本年龄超过 max(3×interval,60) 秒；与采集失败状态分别判断",
-            "type": "boolean"
-          },
-          "state": {
-            "description": "采样状态；上游离线不会作为整个查询的接口错误",
-            "enum": [
-              "unconfigured",
-              "disabled",
-              "waiting",
-              "warming",
-              "ready",
-              "partial",
-              "no_metrics",
-              "fetch_failed",
-              "parse_failed"
-            ],
-            "type": "string"
-          },
-          "storageState": {
-            "description": "独立历史 IO 状态：waiting 尚未完成恢复/IO，ready 最近读写正常，failed 最近读或写失败；不表示逐样本 fsync 已完成",
-            "enum": [
-              "waiting",
-              "ready",
-              "failed"
-            ],
-            "type": "string"
-          },
-          "to": {
-            "description": "查询服务器当前 Unix 秒",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "configured",
-          "interval",
-          "state",
-          "storageState",
-          "lastAttemptAt",
-          "stale",
-          "records",
-          "from",
-          "to",
-          "bucketSeconds"
-        ],
-        "type": "object"
-      },
       "apisix.MonitorValues": {
         "description": "所有数值可缺省：缺省表示未知，不是 0。请求为 0 时延迟和 5xx 比例省略；缺少差分基线时速率省略。P95 为区间直方图估算，不是整个查询窗口 P95。",
         "properties": {
@@ -10005,93 +9918,6 @@
           "ts",
           "epoch",
           "data"
-        ],
-        "type": "object"
-      },
-      "caddy.MonitorResult": {
-        "properties": {
-          "bucketSeconds": {
-            "description": "Unix 对齐历史桶宽（秒），最新缓存查询为 0",
-            "type": "integer"
-          },
-          "configured": {
-            "description": "本代配置是否包含指标端点",
-            "type": "boolean"
-          },
-          "from": {
-            "description": "实际查询窗口起点 Unix 秒，最新缓存查询为 0",
-            "type": "integer"
-          },
-          "interval": {
-            "description": "采集间隔秒数：0 禁用后台采集，但历史仍可查询",
-            "enum": [
-              0,
-              5,
-              15,
-              30,
-              60
-            ],
-            "type": "integer"
-          },
-          "lastAttemptAt": {
-            "description": "最近采样尝试结束的 Unix 秒，尚未尝试为 0",
-            "type": "integer"
-          },
-          "latest": {
-            "$ref": "#/components/schemas/caddy.MonitorRecord",
-            "description": "最新成功采样，尚无成功采样时省略；成功时间使用 latest.ts"
-          },
-          "records": {
-            "description": "按时间升序的历史采样，无数据/最新查询时 []",
-            "items": {
-              "$ref": "#/components/schemas/caddy.MonitorRecord"
-            },
-            "type": "array"
-          },
-          "stale": {
-            "description": "未采到、禁用或样本年龄超过 max(3×interval,60) 秒；与采集失败状态分别判断",
-            "type": "boolean"
-          },
-          "state": {
-            "description": "采样状态；上游离线不会作为整个查询的接口错误",
-            "enum": [
-              "unconfigured",
-              "disabled",
-              "waiting",
-              "warming",
-              "ready",
-              "partial",
-              "no_metrics",
-              "fetch_failed",
-              "parse_failed"
-            ],
-            "type": "string"
-          },
-          "storageState": {
-            "description": "独立历史 IO 状态：waiting 尚未完成恢复/IO，ready 最近读写正常，failed 最近读或写失败；不表示逐样本 fsync 已完成",
-            "enum": [
-              "waiting",
-              "ready",
-              "failed"
-            ],
-            "type": "string"
-          },
-          "to": {
-            "description": "查询服务器当前 Unix 秒",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "configured",
-          "interval",
-          "state",
-          "storageState",
-          "lastAttemptAt",
-          "stale",
-          "records",
-          "from",
-          "to",
-          "bucketSeconds"
         ],
         "type": "object"
       },
@@ -11406,6 +11232,39 @@
         },
         "type": "object"
       },
+      "docker.ContainerSnapshotSample": {
+        "properties": {
+          "cpuCores": {
+            "description": "Docker 引擎逻辑核数",
+            "type": "integer"
+          },
+          "cpuPercent": {
+            "description": "所用 CPU 核数 × 100",
+            "type": "number"
+          },
+          "id": {
+            "description": "完整容器 ID",
+            "type": "string"
+          },
+          "memoryLimit": {
+            "description": "容器内存上限（字节）",
+            "type": "integer"
+          },
+          "memoryUsage": {
+            "description": "扣除非活跃文件缓存后的字节数",
+            "type": "integer"
+          },
+          "ts": {
+            "description": "采样时间（Unix 秒）",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "ts"
+        ],
+        "type": "object"
+      },
       "docker.ContainerSpec": {
         "properties": {
           "autoRemove": {
@@ -12398,6 +12257,128 @@
         ],
         "type": "object"
       },
+      "local.DiskIOStat": {
+        "properties": {
+          "name": {
+            "description": "磁盘设备名",
+            "type": "string"
+          },
+          "readBytes": {
+            "description": "累计读取字节数",
+            "type": "integer"
+          },
+          "readCount": {
+            "description": "累计读取次数",
+            "type": "integer"
+          },
+          "writeBytes": {
+            "description": "累计写入字节数",
+            "type": "integer"
+          },
+          "writeCount": {
+            "description": "累计写入次数",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "local.GoRuntimeStat": {
+        "properties": {
+          "numCPU": {
+            "description": "可用 CPU 核数",
+            "type": "integer"
+          },
+          "numGoroutine": {
+            "description": "当前 goroutine 数",
+            "type": "integer"
+          },
+          "version": {
+            "description": "Go 版本",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "local.HostStat": {
+        "properties": {
+          "diskIO": {
+            "description": "各磁盘 IO 统计",
+            "items": {
+              "$ref": "#/components/schemas/local.DiskIOStat"
+            },
+            "type": "array"
+          },
+          "go": {
+            "$ref": "#/components/schemas/local.GoRuntimeStat",
+            "description": "Go 运行态统计"
+          },
+          "gpu": {
+            "description": "GPU 统计列表",
+            "items": {
+              "$ref": "#/components/schemas/local.SystemGPU"
+            },
+            "type": "array"
+          },
+          "system": {
+            "$ref": "#/components/schemas/psutil.DetailStat",
+            "description": "系统资源明细（CPU/内存/磁盘等）"
+          },
+          "time": {
+            "description": "系统当前本地时间",
+            "type": "string"
+          },
+          "timezone": {
+            "description": "系统当前时区",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "local.SystemGPU": {
+        "properties": {
+          "deviceKey": {
+            "description": "设备标识",
+            "type": "string"
+          },
+          "fanSpeed": {
+            "description": "风扇转速（%）",
+            "type": "integer"
+          },
+          "index": {
+            "description": "GPU 索引",
+            "type": "integer"
+          },
+          "memoryTotal": {
+            "description": "总显存（字节）",
+            "type": "integer"
+          },
+          "memoryUsed": {
+            "description": "已用显存（字节）",
+            "type": "integer"
+          },
+          "name": {
+            "description": "GPU 名称",
+            "type": "string"
+          },
+          "powerUsage": {
+            "description": "功耗（W）",
+            "type": "number"
+          },
+          "temperature": {
+            "description": "温度（℃）",
+            "type": "integer"
+          },
+          "utilization": {
+            "description": "GPU 利用率（0-100）",
+            "type": "number"
+          },
+          "vendor": {
+            "description": "厂商",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "local.localProcessKill": {
         "properties": {
           "force": {
@@ -12407,7 +12388,222 @@
         },
         "type": "object"
       },
-      "metrics.CollectionStatus": {
+      "metrics.SourceStatus": {
+        "properties": {
+          "available": {
+            "description": "本机采集能力或网关管理服务是否可用",
+            "type": "boolean"
+          },
+          "collection": {
+            "$ref": "#/components/schemas/monitor.CollectionStatus",
+            "description": "本机或容器的后台采样和存储状态"
+          },
+          "configured": {
+            "description": "是否已配置抓取地址；本机与容器始终为 true",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "是否已开启指标",
+            "type": "boolean"
+          },
+          "enabledUnknown": {
+            "description": "网关开关查询失败，enabled 不代表关闭",
+            "type": "boolean"
+          },
+          "error": {
+            "description": "最近一次检查失败的原因",
+            "type": "string"
+          },
+          "name": {
+            "description": "host / containers / caddy / apisix",
+            "type": "string"
+          },
+          "scrapable": {
+            "description": "本机出口就绪状态或网关抓取检查结果",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "抓取地址",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "monitor.ApisixMonitorResult": {
+        "properties": {
+          "bucketSeconds": {
+            "description": "Unix 对齐历史桶宽（秒），最新缓存查询为 0",
+            "type": "integer"
+          },
+          "configured": {
+            "description": "本代配置是否包含指标端点",
+            "type": "boolean"
+          },
+          "from": {
+            "description": "实际查询窗口起点 Unix 秒，最新缓存查询为 0",
+            "type": "integer"
+          },
+          "interval": {
+            "description": "采集间隔秒数：0 禁用后台采集，但历史仍可查询",
+            "enum": [
+              0,
+              5,
+              15,
+              30,
+              60
+            ],
+            "type": "integer"
+          },
+          "lastAttemptAt": {
+            "description": "最近采样尝试结束的 Unix 秒，尚未尝试为 0",
+            "type": "integer"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/apisix.MonitorRecord",
+            "description": "最新成功采样，尚无成功采样时省略；成功时间使用 latest.ts"
+          },
+          "records": {
+            "description": "按时间升序的历史采样，无数据/最新查询时 []",
+            "items": {
+              "$ref": "#/components/schemas/apisix.MonitorRecord"
+            },
+            "type": "array"
+          },
+          "stale": {
+            "description": "未采到、禁用或样本年龄超过 max(3×interval,60) 秒；与采集失败状态分别判断",
+            "type": "boolean"
+          },
+          "state": {
+            "description": "采样状态；上游离线不会作为整个查询的接口错误",
+            "enum": [
+              "unconfigured",
+              "disabled",
+              "waiting",
+              "warming",
+              "ready",
+              "partial",
+              "no_metrics",
+              "fetch_failed",
+              "parse_failed"
+            ],
+            "type": "string"
+          },
+          "storageState": {
+            "description": "独立历史 IO 状态：waiting 尚未完成恢复/IO，ready 最近读写正常，failed 最近读或写失败；不表示逐样本 fsync 已完成",
+            "enum": [
+              "waiting",
+              "ready",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "description": "查询服务器当前 Unix 秒",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "configured",
+          "interval",
+          "state",
+          "storageState",
+          "lastAttemptAt",
+          "stale",
+          "records",
+          "from",
+          "to",
+          "bucketSeconds"
+        ],
+        "type": "object"
+      },
+      "monitor.CaddyMonitorResult": {
+        "properties": {
+          "bucketSeconds": {
+            "description": "Unix 对齐历史桶宽（秒），最新缓存查询为 0",
+            "type": "integer"
+          },
+          "configured": {
+            "description": "本代配置是否包含指标端点",
+            "type": "boolean"
+          },
+          "from": {
+            "description": "实际查询窗口起点 Unix 秒，最新缓存查询为 0",
+            "type": "integer"
+          },
+          "interval": {
+            "description": "采集间隔秒数：0 禁用后台采集，但历史仍可查询",
+            "enum": [
+              0,
+              5,
+              15,
+              30,
+              60
+            ],
+            "type": "integer"
+          },
+          "lastAttemptAt": {
+            "description": "最近采样尝试结束的 Unix 秒，尚未尝试为 0",
+            "type": "integer"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/caddy.MonitorRecord",
+            "description": "最新成功采样，尚无成功采样时省略；成功时间使用 latest.ts"
+          },
+          "records": {
+            "description": "按时间升序的历史采样，无数据/最新查询时 []",
+            "items": {
+              "$ref": "#/components/schemas/caddy.MonitorRecord"
+            },
+            "type": "array"
+          },
+          "stale": {
+            "description": "未采到、禁用或样本年龄超过 max(3×interval,60) 秒；与采集失败状态分别判断",
+            "type": "boolean"
+          },
+          "state": {
+            "description": "采样状态；上游离线不会作为整个查询的接口错误",
+            "enum": [
+              "unconfigured",
+              "disabled",
+              "waiting",
+              "warming",
+              "ready",
+              "partial",
+              "no_metrics",
+              "fetch_failed",
+              "parse_failed"
+            ],
+            "type": "string"
+          },
+          "storageState": {
+            "description": "独立历史 IO 状态：waiting 尚未完成恢复/IO，ready 最近读写正常，failed 最近读或写失败；不表示逐样本 fsync 已完成",
+            "enum": [
+              "waiting",
+              "ready",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "description": "查询服务器当前 Unix 秒",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "configured",
+          "interval",
+          "state",
+          "storageState",
+          "lastAttemptAt",
+          "stale",
+          "records",
+          "from",
+          "to",
+          "bucketSeconds"
+        ],
+        "type": "object"
+      },
+      "monitor.CollectionStatus": {
         "properties": {
           "lastAttemptAt": {
             "description": "最近一轮采样完成时间（Unix 秒），未完成为 0",
@@ -12458,47 +12654,6 @@
         ],
         "type": "object"
       },
-      "metrics.SourceStatus": {
-        "properties": {
-          "available": {
-            "description": "本机采集能力或网关管理服务是否可用",
-            "type": "boolean"
-          },
-          "collection": {
-            "$ref": "#/components/schemas/metrics.CollectionStatus",
-            "description": "本机或容器的后台采样和存储状态"
-          },
-          "configured": {
-            "description": "是否已配置抓取地址；本机与容器始终为 true",
-            "type": "boolean"
-          },
-          "enabled": {
-            "description": "是否已开启指标",
-            "type": "boolean"
-          },
-          "enabledUnknown": {
-            "description": "网关开关查询失败，enabled 不代表关闭",
-            "type": "boolean"
-          },
-          "error": {
-            "description": "最近一次检查失败的原因",
-            "type": "string"
-          },
-          "name": {
-            "description": "host / containers / caddy / apisix",
-            "type": "string"
-          },
-          "scrapable": {
-            "description": "本机出口就绪状态或网关抓取检查结果",
-            "type": "boolean"
-          },
-          "url": {
-            "description": "抓取地址",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "monitor.ContainerSnapshotResult": {
         "properties": {
           "enabled": {
@@ -12512,7 +12667,7 @@
           "samples": {
             "description": "可用样本，无样本时为 []",
             "items": {
-              "$ref": "#/components/schemas/monitor.ContainerSnapshotSample"
+              "$ref": "#/components/schemas/docker.ContainerSnapshotSample"
             },
             "type": "array"
           },
@@ -12527,116 +12682,6 @@
           "maxAgeSeconds",
           "samples"
         ],
-        "type": "object"
-      },
-      "monitor.ContainerSnapshotSample": {
-        "properties": {
-          "cpuCores": {
-            "description": "Docker 引擎逻辑核数",
-            "type": "integer"
-          },
-          "cpuPercent": {
-            "description": "所用 CPU 核数 × 100",
-            "type": "number"
-          },
-          "id": {
-            "description": "完整容器 ID",
-            "type": "string"
-          },
-          "memoryLimit": {
-            "description": "容器内存上限（字节）",
-            "type": "integer"
-          },
-          "memoryUsage": {
-            "description": "扣除非活跃文件缓存后的字节数",
-            "type": "integer"
-          },
-          "ts": {
-            "description": "采样时间（Unix 秒）",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "ts"
-        ],
-        "type": "object"
-      },
-      "monitor.DiskIOStat": {
-        "properties": {
-          "name": {
-            "description": "磁盘设备名",
-            "type": "string"
-          },
-          "readBytes": {
-            "description": "累计读取字节数",
-            "type": "integer"
-          },
-          "readCount": {
-            "description": "累计读取次数",
-            "type": "integer"
-          },
-          "writeBytes": {
-            "description": "累计写入字节数",
-            "type": "integer"
-          },
-          "writeCount": {
-            "description": "累计写入次数",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "monitor.GoRuntimeStat": {
-        "properties": {
-          "numCPU": {
-            "description": "可用 CPU 核数",
-            "type": "integer"
-          },
-          "numGoroutine": {
-            "description": "当前 goroutine 数",
-            "type": "integer"
-          },
-          "version": {
-            "description": "Go 版本",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "monitor.HostStat": {
-        "properties": {
-          "diskIO": {
-            "description": "各磁盘 IO 统计",
-            "items": {
-              "$ref": "#/components/schemas/monitor.DiskIOStat"
-            },
-            "type": "array"
-          },
-          "go": {
-            "$ref": "#/components/schemas/monitor.GoRuntimeStat",
-            "description": "Go 运行态统计"
-          },
-          "gpu": {
-            "description": "GPU 统计列表",
-            "items": {
-              "$ref": "#/components/schemas/monitor.SystemGPU"
-            },
-            "type": "array"
-          },
-          "system": {
-            "$ref": "#/components/schemas/psutil.DetailStat",
-            "description": "系统资源明细（CPU/内存/磁盘等）"
-          },
-          "time": {
-            "description": "系统当前本地时间",
-            "type": "string"
-          },
-          "timezone": {
-            "description": "系统当前时区",
-            "type": "string"
-          }
-        },
         "type": "object"
       },
       "monitor.Record": {
@@ -12656,51 +12701,6 @@
           "ts": {
             "description": "采集时间戳（Unix 秒）",
             "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "monitor.SystemGPU": {
-        "properties": {
-          "deviceKey": {
-            "description": "设备标识",
-            "type": "string"
-          },
-          "fanSpeed": {
-            "description": "风扇转速（%）",
-            "type": "integer"
-          },
-          "index": {
-            "description": "GPU 索引",
-            "type": "integer"
-          },
-          "memoryTotal": {
-            "description": "总显存（字节）",
-            "type": "integer"
-          },
-          "memoryUsed": {
-            "description": "已用显存（字节）",
-            "type": "integer"
-          },
-          "name": {
-            "description": "GPU 名称",
-            "type": "string"
-          },
-          "powerUsage": {
-            "description": "功耗（W）",
-            "type": "number"
-          },
-          "temperature": {
-            "description": "温度（℃）",
-            "type": "integer"
-          },
-          "utilization": {
-            "description": "GPU 利用率（0-100）",
-            "type": "number"
-          },
-          "vendor": {
-            "description": "厂商",
-            "type": "string"
           }
         },
         "type": "object"

@@ -7,9 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"isrvd/server/monitoring"
-	"isrvd/server/service/apisix"
-	"isrvd/server/service/caddy"
+	"isrvd/server/service/monitor"
 	"isrvd/server/service/swarm"
 )
 
@@ -94,10 +92,10 @@ func (app *App) monitorApisixInspect(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	var result *apisix.MonitorResult
+	var result *monitor.ApisixMonitorResult
 	var err error
 	result, err = app.apisixMonitor.Inspect(c.Request.Context(), query.Since)
-	if errors.Is(err, monitoring.ErrUnavailable) {
+	if errors.Is(err, monitor.ErrUnavailable) {
 		respondError(c, http.StatusServiceUnavailable, err.Error())
 		return
 	}
@@ -116,10 +114,10 @@ func (app *App) monitorCaddyInspect(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	var result *caddy.MonitorResult
+	var result *monitor.CaddyMonitorResult
 	var err error
 	result, err = app.caddyMonitor.Inspect(c.Request.Context(), query.Since)
-	if errors.Is(err, monitoring.ErrUnavailable) {
+	if errors.Is(err, monitor.ErrUnavailable) {
 		respondError(c, http.StatusServiceUnavailable, err.Error())
 		return
 	}
@@ -141,7 +139,7 @@ func (app *App) monitorSwarmInspect(c *gin.Context) {
 	var result *swarm.SwarmResourcesResult
 	var err error
 	result, err = app.swarmMonitor.Inspect(c.Request.Context(), query.Since)
-	if errors.Is(err, monitoring.ErrUnavailable) {
+	if errors.Is(err, monitor.ErrUnavailable) {
 		respondError(c, http.StatusServiceUnavailable, err.Error())
 		return
 	}

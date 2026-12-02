@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/url"
 
+	"isrvd/pkgs/prometheus"
 	"isrvd/server/config"
 )
 
@@ -29,6 +30,11 @@ func MetricsURL(cfg *config.ApisixConfig) string {
 		return ""
 	}
 	return u.Scheme + "://" + net.JoinHostPort(u.Hostname(), "9091") + "/apisix/prometheus/metrics"
+}
+
+// ScrapeMetrics 读取本代配置的指标原文，不使用或探测 Admin API。
+func ScrapeMetrics(ctx context.Context, url string) ([]byte, error) {
+	return prometheus.FetchPrometheus(ctx, url)
 }
 
 // MetricsStatus 返回 prometheus 插件是否已通过任意 Global Rule 对全部路由启用

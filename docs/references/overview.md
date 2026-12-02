@@ -181,7 +181,7 @@ Swarm 服务的本地采样和历史同样通过监控路由 `/monitor/swarm` �
 
 必须自行启用网关指标，查询不会修改网关配置。APISIX 仅覆盖启用 Prometheus 插件的流量。Caddy 仅汇总 `handler=reverse_proxy`，不含静态文件与重定向；复杂代理链可能多次执行 handler，不能解释为全站唯一请求数。缺少本版本支持的指标时返回 `partial` 或 `no_metrics`，不要用 0 代替。
 
-APISIX 和 Caddy 独立存写，分别使用 `server.rootDirectory/monitor/apisix_YYYY-MM-DD.jsonl`、`caddy_YYYY-MM-DD.jsonl`；各自恢复和查询自己的记录，并按内部目标标识过滤，切换指标地址后不混用历史。响应分别为 `apisix.MonitorResult`、`caddy.MonitorResult`：Caddy 不返回 APISIX 连接/健康字段，APISIX 不返回 Caddy 在途请求字段。每代启动后台以 5 秒扫描预算恢复历史，不在全局重载临界区扫描文件；请求取消和恢复超时不记为存储故障。采集禁用后仍恢复历史并独立清理旧文件，最新卡片不把旧采样当作当前值。历史写入在各自采集任务中同步完成（无第二个异步队列，不逐样本 fsync），故障至少间隔 30 秒尝试重开；读成功不能清除写故障，成功写入后恢复。失败期间不缓存待写样本，可能留下历史缺口。该接口不提供精确全窗口统计；需要长周期分析时使用外部 Prometheus。
+APISIX 和 Caddy 独立存写，分别使用 `server.rootDirectory/monitor/apisix_YYYY-MM-DD.jsonl`、`caddy_YYYY-MM-DD.jsonl`；各自恢复和查询自己的记录，并按内部目标标识过滤，切换指标地址后不混用历史。响应分别为 `monitor.ApisixMonitorResult`、`monitor.CaddyMonitorResult`：Caddy 不返回 APISIX 连接/健康字段，APISIX 不返回 Caddy 在途请求字段。每代启动后台以 5 秒扫描预算恢复历史，不在全局重载临界区扫描文件；请求取消和恢复超时不记为存储故障。采集禁用后仍恢复历史并独立清理旧文件，最新卡片不把旧采样当作当前值。历史写入在各自采集任务中同步完成（无第二个异步队列，不逐样本 fsync），故障至少间隔 30 秒尝试重开；读成功不能清除写故障，成功写入后恢复。失败期间不缓存待写样本，可能留下历史缺口。该接口不提供精确全窗口统计；需要长周期分析时使用外部 Prometheus。
 
 ---
 

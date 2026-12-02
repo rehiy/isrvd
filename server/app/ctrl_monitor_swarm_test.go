@@ -15,7 +15,6 @@ import (
 
 	"isrvd/pkgs/docker"
 	"isrvd/server/config"
-	"isrvd/server/monitoring"
 	"isrvd/server/service/account"
 	"isrvd/server/service/monitor"
 	"isrvd/server/service/swarm"
@@ -59,18 +58,18 @@ func TestMonitorSwarmRouteOnWorker(t *testing.T) {
 	t.Cleanup(func() { config.Publish(previous) })
 
 	// 使用原有的 JSONL 字段，保留已删除容器的任务身份。
-	history := monitoring.NewHistoryStore(filepath.Join(server.RootDirectory, "monitor"), monitor.ContainerPrefix)
+	history := monitor.NewHistoryStore(filepath.Join(server.RootDirectory, "monitor"), monitor.ContainerPrefix)
 	record := json.RawMessage(fmt.Sprintf(`{"ts":%d,"container_id":"removed","data":{"memory_stats":{"usage":100,"limit":200}},"swarm":{"serviceID":"service","taskID":"task","nodeID":"worker"}}`, time.Now().Unix()))
 	if err := history.Append(t.Context(), record); err != nil {
 		t.Fatal(err)
 	}
 	history.Close()
 
-	collector := monitor.NewCollector(client)
+	collector := monitor.NewCollector(client, nil)
 	t.Cleanup(collector.Stop)
 	app := &App{
 		Engine: gin.New(), routeIndex: map[string]Route{}, accountSvc: &account.Service{},
-		swarmMonitor: swarm.NewResourceMonitor(client, collector),
+		swarmMonitor: monitor.NewSwarmResourceMonitor(client, collector),
 	}
 	group := app.Group("/api")
 	group.Use(app.authMiddleware(app.routeIndex), app.permMiddleware(app.routeIndex), app.serviceAvailableMiddleware())

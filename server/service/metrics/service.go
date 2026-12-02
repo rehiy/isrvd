@@ -9,7 +9,7 @@ import (
 
 	"isrvd/server/config"
 	"isrvd/server/i18n"
-	"isrvd/server/monitoring"
+	"isrvd/server/service/monitor"
 )
 
 // 指标来源标识
@@ -27,6 +27,7 @@ var ErrGatewayUnknown = errors.New("未知的网关")
 type source struct {
 	name    string
 	url     string
+	scrape  func(context.Context, string) ([]byte, error)
 	enabled func(ctx context.Context) (bool, error) // 查询网关指标是否已开启；网关管理服务不可用时为 nil
 }
 
@@ -35,13 +36,13 @@ type source struct {
 type Service struct {
 	sources             []source
 	containersAvailable bool
-	localCollection     func() (CollectionStatus, CollectionStatus)
+	localCollection     func() (monitor.CollectionStatus, monitor.CollectionStatus)
 }
 
 const statusTimeout = 5 * time.Second
 
 // NewService 创建指标服务；网关通过 AddGateway 登记。
-func NewService(containersAvailable bool, localCollection func() (CollectionStatus, CollectionStatus)) *Service {
+func NewService(containersAvailable bool, localCollection func() (monitor.CollectionStatus, monitor.CollectionStatus)) *Service {
 	return &Service{
 		containersAvailable: containersAvailable,
 		localCollection:     localCollection,
@@ -49,8 +50,8 @@ func NewService(containersAvailable bool, localCollection func() (CollectionStat
 }
 
 // AddGateway 登记一个已配置抓取地址的网关。enabled 必须响应 context 取消，为 nil 时仅报告抓取结果。
-func (s *Service) AddGateway(name, url string, enabled func(ctx context.Context) (bool, error)) {
-	s.sources = append(s.sources, source{name: name, url: url, enabled: enabled})
+func (s *Service) AddGateway(name, url string, scrape func(context.Context, string) ([]byte, error), enabled func(ctx context.Context) (bool, error)) {
+	s.sources = append(s.sources, source{name: name, url: url, scrape: scrape, enabled: enabled})
 }
 
 // Scrape 抓取指定网关的指标原文，原样返回。
@@ -59,30 +60,20 @@ func (s *Service) Scrape(ctx context.Context, gateway string) ([]byte, error) {
 	if src == nil {
 		return nil, ErrGatewayUnknown
 	}
-	return monitoring.FetchPrometheus(ctx, src.url)
-}
-
-// CollectionStatus 表示指标 API 中本机与容器的采集健康状态。
-type CollectionStatus struct {
-	State         string `json:"state"`         // disabled / unavailable / waiting / ready / partial / no_data / failed
-	StorageState  string `json:"storageState"`  // waiting / ready / failed
-	LastAttemptAt int64  `json:"lastAttemptAt"` // 最近一轮采样完成时间（Unix 秒），未完成为 0
-	LastSuccessAt int64  `json:"lastSuccessAt"` // 最近取到的样本时间（Unix 秒），未成功为 0
-	LastSavedAt   int64  `json:"lastSavedAt"`   // 本次采集器最近写入的样本时间（Unix 秒），未写入为 0
-	Stale         bool   `json:"stale"`         // 本轮运行期间最后一次保存的样本已过期
+	return src.scrape(ctx, src.url)
 }
 
 // SourceStatus 单个来源的指标状态
 type SourceStatus struct {
-	Name           string            `json:"name"`                     // host / containers / caddy / apisix
-	Configured     bool              `json:"configured"`               // 是否已配置抓取地址；本机与容器始终为 true
-	Available      bool              `json:"available"`                // 本机采集能力或网关管理服务是否可用
-	Enabled        bool              `json:"enabled"`                  // 是否已开启指标
-	EnabledUnknown bool              `json:"enabledUnknown,omitempty"` // 网关开关查询失败，enabled 不代表关闭
-	Scrapable      bool              `json:"scrapable"`                // 本机出口就绪状态或网关抓取检查结果
-	URL            string            `json:"url"`                      // 抓取地址
-	Error          string            `json:"error,omitempty"`          // 最近一次检查失败的原因
-	Collection     *CollectionStatus `json:"collection,omitempty"`     // 本机或容器的后台采样和存储状态
+	Name           string                    `json:"name"`                     // host / containers / caddy / apisix
+	Configured     bool                      `json:"configured"`               // 是否已配置抓取地址；本机与容器始终为 true
+	Available      bool                      `json:"available"`                // 本机采集能力或网关管理服务是否可用
+	Enabled        bool                      `json:"enabled"`                  // 是否已开启指标
+	EnabledUnknown bool                      `json:"enabledUnknown,omitempty"` // 网关开关查询失败，enabled 不代表关闭
+	Scrapable      bool                      `json:"scrapable"`                // 本机出口就绪状态或网关抓取检查结果
+	URL            string                    `json:"url"`                      // 抓取地址
+	Error          string                    `json:"error,omitempty"`          // 最近一次检查失败的原因
+	Collection     *monitor.CollectionStatus `json:"collection,omitempty"`     // 本机或容器的后台采样和存储状态
 }
 
 // Status 固定按 host、containers、caddy、apisix 返回四类来源的指标状态；未配置的网关 Configured 为 false。
@@ -120,7 +111,7 @@ func (s *Service) gatewayStatus(ctx context.Context, name string) SourceStatus {
 	st.Available = src.enabled != nil
 	var wg sync.WaitGroup
 	var scrapeErr error
-	wg.Go(func() { _, scrapeErr = monitoring.FetchPrometheus(ctx, src.url) })
+	wg.Go(func() { _, scrapeErr = src.scrape(ctx, src.url) })
 	if src.enabled != nil {
 		enabled, err := src.enabled(ctx)
 		st.Enabled = enabled

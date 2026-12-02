@@ -16,8 +16,6 @@ import (
 
 	"isrvd/server/config"
 	"isrvd/server/service/account"
-	"isrvd/server/service/apisix"
-	"isrvd/server/service/caddy"
 	"isrvd/server/service/monitor"
 )
 
@@ -45,9 +43,9 @@ func TestMonitorPermissionsAndAvailability(t *testing.T) {
 	t.Cleanup(func() { config.Publish(previous) })
 	app := &App{
 		Engine: gin.New(), routeIndex: map[string]Route{}, accountSvc: &account.Service{},
-		monitorCollector: monitor.NewCollector(nil),
-		apisixMonitor:    apisix.NewMonitor(server.RootDirectory, "", 0),
-		caddyMonitor:     caddy.NewMonitor(server.RootDirectory, "", 0),
+		monitorCollector: monitor.NewCollector(nil, nil),
+		apisixMonitor:    monitor.NewApisixMonitor(server.RootDirectory, "", 0),
+		caddyMonitor:     monitor.NewCaddyMonitor(server.RootDirectory, "", 0),
 	}
 	defer app.monitorCollector.Stop()
 	defer app.apisixMonitor.Stop()
@@ -177,7 +175,7 @@ func TestResourceMonitorHistoryWithoutDocker(t *testing.T) {
 	cfg.Monitor = &config.MonitorConfig{Interval: 0}
 	config.Publish(&cfg)
 	t.Cleanup(func() { config.Publish(previous) })
-	app := &App{monitorCollector: monitor.NewCollector(nil)}
+	app := &App{monitorCollector: monitor.NewCollector(nil, nil)}
 	t.Cleanup(app.monitorCollector.Stop)
 	app.Engine = gin.New()
 	for _, route := range app.defineMonitorRoutes() {

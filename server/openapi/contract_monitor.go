@@ -8,21 +8,21 @@ import (
 // completeMonitorContract adds semantics unavailable from static Go type inference.
 // It only changes monitoring operations and their dedicated schemas.
 func (g *generator) completeMonitorContract(oa *OpenAPI) {
-	if schema, ok := oa.Components.Schemas["metrics.CollectionStatus"].(map[string]any); ok {
+	if schema, ok := oa.Components.Schemas["monitor.CollectionStatus"].(map[string]any); ok {
 		schema["required"] = []string{"state", "storageState", "lastAttemptAt", "lastSuccessAt", "lastSavedAt", "stale"}
 		properties := schema["properties"].(map[string]any)
 		properties["state"].(map[string]any)["enum"] = []string{"disabled", "unavailable", "waiting", "ready", "partial", "no_data", "failed"}
 		properties["storageState"].(map[string]any)["enum"] = []string{"waiting", "ready", "failed"}
 	}
 
-	for path, name := range map[string]string{"/monitor/apisix": "apisix", "/monitor/caddy": "caddy"} {
+	for path, name := range map[string]string{"/monitor/apisix": "Apisix", "/monitor/caddy": "Caddy"} {
 		op := oa.Paths[path]["get"]
 		if op == nil {
 			continue
 		}
 		operation := op.(map[string]any)
 		operation["description"] = "读取后台最新缓存或最近历史，不抓取上游、不修改网关配置。采样失败仍返回 200 并保留最近成功样本；state 表示采样状态，storageState 独立表示历史读写状态。历史保留最近 3 个自然日，Unix 对齐分桶每桶取最后一点（最多约 301 点），不是窗口平均或全窗口 P95。管理 API 不可用不影响此接口。"
-		if name == "caddy" {
+		if name == "Caddy" {
 			operation["description"] = operation["description"].(string) + " Caddy 仅统计 reverse_proxy handler，不代表全站唯一请求量；在途请求不等于 TCP 连接。"
 		} else {
 			operation["description"] = operation["description"].(string) + " APISIX HTTP 指标仅覆盖启用 Prometheus 插件的流量；活动连接来自 Nginx active，上游健康数为健康检查记录数量。"
@@ -49,7 +49,7 @@ func (g *generator) completeMonitorContract(oa *OpenAPI) {
 			}
 		}
 
-		schema, ok := oa.Components.Schemas[name+".MonitorResult"].(map[string]any)
+		schema, ok := oa.Components.Schemas["monitor."+name+"MonitorResult"].(map[string]any)
 		if !ok {
 			continue
 		}
@@ -76,13 +76,13 @@ func (g *generator) completeMonitorContract(oa *OpenAPI) {
 		properties["storageState"].(map[string]any)["enum"] = []string{"waiting", "ready", "failed"}
 		properties["interval"].(map[string]any)["enum"] = []int{0, 5, 15, 30, 60}
 
-		if record, ok := oa.Components.Schemas[name+".MonitorRecord"].(map[string]any); ok {
+		if record, ok := oa.Components.Schemas[map[string]string{"Apisix": "apisix", "Caddy": "caddy"}[name]+".MonitorRecord"].(map[string]any); ok {
 			record["required"] = []string{"ts", "epoch", "data"}
 			recordProperties := record["properties"].(map[string]any)
 			recordProperties["ts"].(map[string]any)["description"] = "成功采样的 Unix 秒"
 			recordProperties["epoch"].(map[string]any)["description"] = "连续性标识；采集器重启、计数重置、标签变化或采集失败/断档后改变，不跨标识连接曲线"
 		}
-		if values, ok := oa.Components.Schemas[name+".MonitorValues"].(map[string]any); ok {
+		if values, ok := oa.Components.Schemas[map[string]string{"Apisix": "apisix.MonitorValues", "Caddy": "caddy.MonitorValues"}[name]].(map[string]any); ok {
 			values["description"] = "所有数值可缺省：缺省表示未知，不是 0。请求为 0 时延迟和 5xx 比例省略；缺少差分基线时速率省略。P95 为区间直方图估算，不是整个查询窗口 P95。"
 			valueProperties := values["properties"].(map[string]any)
 			for key, description := range map[string]string{
@@ -124,7 +124,7 @@ func completeResourceMonitorContract(oa *OpenAPI, schemas map[string]*SchemaInfo
 			record := buildDataSchema("monitor.Record", schemas)
 			if source == "host" {
 				record = map[string]any{"type": "object", "required": []string{"ts", "data"}, "properties": map[string]any{
-					"ts": map[string]any{"type": "integer", "format": "int64"}, "data": buildDataSchema("monitor.HostStat", schemas),
+					"ts": map[string]any{"type": "integer", "format": "int64"}, "data": buildDataSchema("local.HostStat", schemas),
 				}}
 			} else {
 				op["description"] = op["description"].(string) + " 容器 ID 必填；传 name 时先核对当前实例名称，再读取同名容器重建前后的历史。Docker 不可用不妨碍按 ID 读取已保存历史，即时采集失败返回 null。"
@@ -161,7 +161,7 @@ func completeResourceMonitorContract(oa *OpenAPI, schemas map[string]*SchemaInfo
 	}
 	for name, fields := range map[string][]string{
 		"monitor.ContainerSnapshotResult": {"enabled", "ts", "maxAgeSeconds", "samples"},
-		"monitor.ContainerSnapshotSample": {"id", "ts"},
+		"docker.ContainerSnapshotSample":  {"id", "ts"},
 	} {
 		if schema, ok := oa.Components.Schemas[name].(map[string]any); ok {
 			schema["required"] = fields

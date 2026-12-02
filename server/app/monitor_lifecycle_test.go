@@ -7,8 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"isrvd/server/service/apisix"
-	"isrvd/server/service/caddy"
+	"isrvd/server/service/monitor"
 )
 
 func TestGatewayMonitorsStopAndReadHistoryIndependently(t *testing.T) {
@@ -28,8 +27,8 @@ func TestGatewayMonitorsStopAndReadHistoryIndependently(t *testing.T) {
 	defer caddyServer.Close()
 
 	dir := t.TempDir()
-	a := apisix.NewMonitor(dir, apisixServer.URL, 15)
-	b := caddy.NewMonitor(dir, caddyServer.URL, 15)
+	a := monitor.NewApisixMonitor(dir, apisixServer.URL, 15)
+	b := monitor.NewCaddyMonitor(dir, caddyServer.URL, 15)
 	defer a.Stop()
 	defer b.Stop()
 	a.Start(t.Context())

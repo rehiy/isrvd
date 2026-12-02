@@ -22,12 +22,12 @@ func TestMonitorContractIsCompleteAndScoped(t *testing.T) {
 	discovery := newGenerator(root, DefaultConfig())
 	discovery.collectServiceTypes()
 	sharedSchemas := discovery.collectAllSchemas()
-	for _, name := range []string{"monitoring.ContainerRecord", "monitoring.ContainerSample"} {
+	for _, name := range []string{"monitor.Record", "docker.ContainerSample"} {
 		if _, ok := sharedSchemas[name]; !ok {
 			t.Fatalf("shared monitoring schema missing: %s", name)
 		}
 	}
-	for path, name := range map[string]string{"/monitor/apisix": "apisix", "/monitor/caddy": "caddy"} {
+	for path, name := range map[string]string{"/monitor/apisix": "Apisix", "/monitor/caddy": "Caddy"} {
 		op := oa.Paths[path]["get"].(map[string]any)
 		if op["description"] == "" {
 			t.Fatal("operation semantics missing")
@@ -51,7 +51,7 @@ func TestMonitorContractIsCompleteAndScoped(t *testing.T) {
 				t.Fatalf("response %s missing", code)
 			}
 		}
-		schemaName := name + ".MonitorResult"
+		schemaName := "monitor." + name + "MonitorResult"
 		success := op["responses"].(map[string]any)["200"].(map[string]any)
 		response := success["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
 		payload := response["properties"].(map[string]any)["payload"].(map[string]any)
@@ -73,7 +73,7 @@ func TestMonitorContractIsCompleteAndScoped(t *testing.T) {
 				t.Fatal("optional latest marked required")
 			}
 		}
-		record := oa.Components.Schemas[name+".MonitorRecord"].(map[string]any)
+		record := oa.Components.Schemas[map[string]string{"Apisix": "apisix.MonitorRecord", "Caddy": "caddy.MonitorRecord"}[name]].(map[string]any)
 		if len(record["required"].([]any)) != 3 {
 			t.Fatal("sample contract incomplete")
 		}
@@ -158,7 +158,7 @@ func TestResourceMonitorContract(t *testing.T) {
 			if source == "host" {
 				record := variants[0].(map[string]any)
 				stat := record["properties"].(map[string]any)["data"].(map[string]any)
-				if stat["$ref"] != "#/components/schemas/monitor.HostStat" || oa.Components.Schemas["monitor.HostStat"] == nil {
+				if stat["$ref"] != "#/components/schemas/local.HostStat" || oa.Components.Schemas["local.HostStat"] == nil {
 					t.Fatal("host stat schema missing")
 				}
 			}

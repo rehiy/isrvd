@@ -86,10 +86,12 @@ func (app *App) initServices(ctx context.Context) {
 	// 指标来源按本代配置固定，与管理 API 的初始化、重试状态无关。
 	cfg := config.Current()
 	monitorDir := filepath.Join(cfg.Server.RootDirectory, "monitor")
-	app.monitorCollector = monitor.NewCollector(dockerRaw)
-	app.swarmMonitor = swarm.NewResourceMonitor(dockerRaw, app.monitorCollector)
-	app.apisixMonitor = apisix.NewMonitor(monitorDir, apisix.MetricsURL(cfg.Apisix), cfg.Monitor.Interval)
-	app.caddyMonitor = caddy.NewMonitor(monitorDir, caddy.MetricsURL(cfg.Caddy), cfg.Monitor.Interval)
+	app.monitorCollector = monitor.NewCollector(dockerRaw, func(cpu, memory, disk float64) {
+		notify.CheckHost(&notify.HostUsage{CPUPercent: cpu, MemoryPercent: memory, DiskPercent: disk})
+	})
+	app.swarmMonitor = monitor.NewSwarmResourceMonitor(dockerRaw, app.monitorCollector)
+	app.apisixMonitor = monitor.NewApisixMonitor(monitorDir, apisix.MetricsURL(cfg.Apisix), cfg.Monitor.Interval)
+	app.caddyMonitor = monitor.NewCaddyMonitor(monitorDir, caddy.MetricsURL(cfg.Caddy), cfg.Monitor.Interval)
 	app.publishAvailableServices(ctx, available)
 	app.monitorCollector.Start(ctx)
 	app.apisixMonitor.Start(ctx)
@@ -108,24 +110,20 @@ func (app *App) publishAvailableServices(ctx context.Context, available *availab
 	dockerRaw := app.dockerSvc.Raw()
 	cfg := config.Current()
 	// 指标统一读出口；只登记已配置抓取地址的网关，管理服务不可用时不提供开关状态
-	readCollection := app.monitorCollector.LocalCollectionStatus
-	available.metricsSvc = metrics.NewService(dockerRaw != nil, func() (metrics.CollectionStatus, metrics.CollectionStatus) {
-		host, containers := readCollection()
-		return metricsCollectionStatus(host), metricsCollectionStatus(containers)
-	})
+	available.metricsSvc = metrics.NewService(dockerRaw != nil, app.monitorCollector.LocalCollectionStatus)
 	if u := apisix.MetricsURL(cfg.Apisix); u != "" {
 		var status func(context.Context) (bool, error)
 		if available.apisixSvc != nil {
 			status = available.apisixSvc.MetricsStatus
 		}
-		available.metricsSvc.AddGateway(metrics.GatewayApisix, u, status)
+		available.metricsSvc.AddGateway(metrics.GatewayApisix, u, apisix.ScrapeMetrics, status)
 	}
 	if u := caddy.MetricsURL(cfg.Caddy); u != "" {
 		var status func(context.Context) (bool, error)
 		if available.caddySvc != nil {
 			status = available.caddySvc.MetricsStatus
 		}
-		available.metricsSvc.AddGateway(metrics.GatewayCaddy, u, status)
+		available.metricsSvc.AddGateway(metrics.GatewayCaddy, u, caddy.ScrapeMetrics, status)
 	}
 	app.availability.Store(available)
 
@@ -149,17 +147,6 @@ func (app *App) publishAvailableServices(ctx context.Context, available *availab
 	}
 	app.faultWatcher = notify.NewFaultWatcher(cfg.Notify, sources, app.faultWatcher)
 	app.faultWatcher.Start(ctx)
-}
-
-func metricsCollectionStatus(status monitor.CollectionStatus) metrics.CollectionStatus {
-	return metrics.CollectionStatus{
-		State:         status.State,
-		StorageState:  status.StorageState,
-		LastAttemptAt: status.LastAttemptAt,
-		LastSuccessAt: status.LastSuccessAt,
-		LastSavedAt:   status.LastSavedAt,
-		Stale:         status.Stale,
-	}
 }
 
 // initProbedServices 并行初始化需要访问外部服务的模块，探活共用 5 秒预算。

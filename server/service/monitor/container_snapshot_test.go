@@ -6,15 +6,18 @@ import (
 
 	"github.com/docker/docker/api/types/container"
 
-	"isrvd/server/monitoring"
+	dockerSvc "isrvd/server/service/docker"
 )
 
 func TestContainerSnapshotReadsOnlyFreshSavedSamples(t *testing.T) {
-	c := &Collector{ctr: monitoring.NewHistoryStore(t.TempDir(), ContainerPrefix), index: newRecordIndex(), interval: 15 * time.Second}
+	c := &Collector{
+		dockerMonitor: dockerMonitor{ctr: NewHistoryStore(t.TempDir(), ContainerPrefix), index: newContainerSampleIndex()},
+		interval:      15 * time.Second,
+	}
 	defer c.Stop()
 
 	now := time.Now().Unix()
-	records := []monitoring.ContainerSample{
+	records := []dockerSvc.ContainerSample{
 		{ContainerID: "old", Ts: now - 120, Data: &container.StatsResponse{}},
 		{ContainerID: "unknown", Ts: now, Data: &container.StatsResponse{}},
 		{ContainerID: "current", Ts: now, Data: &container.StatsResponse{

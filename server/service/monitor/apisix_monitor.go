@@ -1,0 +1,49 @@
+package monitor
+
+import (
+	"context"
+	"isrvd/server/service/apisix"
+	"time"
+)
+
+const apisixPrefix = "apisix"
+
+type ApisixMonitorResult struct {
+	Configured    bool                   `json:"configured"`
+	Interval      int                    `json:"interval"`
+	State         string                 `json:"state"`
+	StorageState  string                 `json:"storageState"`
+	LastAttemptAt int64                  `json:"lastAttemptAt"`
+	Stale         bool                   `json:"stale"`
+	Latest        *apisix.MonitorRecord  `json:"latest,omitempty"`
+	Records       []apisix.MonitorRecord `json:"records"`
+	From          int64                  `json:"from"`
+	To            int64                  `json:"to"`
+	BucketSeconds int64                  `json:"bucketSeconds"`
+}
+
+type storedApisixMonitorRecord struct {
+	Target string `json:"target"`
+	apisix.MonitorRecord
+}
+
+type ApisixMonitor struct {
+	*GatewaySampler[apisix.MonitorRecord]
+}
+
+func NewApisixMonitor(dir, url string, interval int) *ApisixMonitor {
+	converter := apisix.NewMonitorConverter(time.Duration(max(SampleMaxAge(interval), 60)) * time.Second)
+	return &ApisixMonitor{NewGatewaySampler(dir, apisixPrefix, url, interval, apisix.ScrapeMetrics, converter.Sample, converter.Reset,
+		func(target string, record apisix.MonitorRecord) any {
+			return storedApisixMonitorRecord{Target: target, MonitorRecord: record}
+		})}
+}
+
+// Inspect 读取 APISIX 最新样本或历史。
+func (m *ApisixMonitor) Inspect(ctx context.Context, since int64) (*ApisixMonitorResult, error) {
+	if m == nil {
+		return nil, ErrUnavailable
+	}
+	result, err := m.Result(ctx, since)
+	return (*ApisixMonitorResult)(result), err
+}
