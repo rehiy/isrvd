@@ -23,7 +23,7 @@ func TestSwarmResourceHistoryUsesLatestSamplePerReplica(t *testing.T) {
 	}
 	retired := sample("deleted-container", bucket-10, 20, 100)
 	retired.Swarm = &docker.SwarmTaskIdentity{ServiceID: "service", TaskID: "task-old", NodeID: "worker"}
-	foreign := sample("other-node", bucket-8, 40, 200)
+	foreign := sample("replica-a", bucket-8, 40, 200)
 	foreign.Swarm = &docker.SwarmTaskIdentity{ServiceID: "service", TaskID: "task-foreign", NodeID: "foreign"}
 	samples := []svcDocker.ContainerSample{
 		retired,
@@ -38,6 +38,16 @@ func TestSwarmResourceHistoryUsesLatestSamplePerReplica(t *testing.T) {
 		{ID: "replica-b", Labels: map[string]string{"com.docker.swarm.service.id": "service", "com.docker.swarm.node.id": "worker", "com.docker.swarm.task.id": "task-b"}},
 	}}
 	converter := NewResourceConverter(source, now, 300)
+	for index, want := range []bool{true, false, true, true, true, false} {
+		sample := samples[index]
+		nodeID := ""
+		if sample.Swarm != nil {
+			nodeID = sample.Swarm.NodeID
+		}
+		if got := converter.MayMatchHistory(sample.ContainerID, nodeID); got != want {
+			t.Errorf("history match for %q: got %v, want %v", sample.ContainerID, got, want)
+		}
+	}
 	for _, sample := range samples {
 		converter.AddHistory(sample)
 	}

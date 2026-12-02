@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/rehiy/libgo/jsonl"
+	"github.com/tidwall/gjson"
 
 	"isrvd/server/service/docker"
 )
@@ -51,12 +52,25 @@ func (c *Collector) LatestContainerSamples(ctx context.Context, now time.Time) (
 	return c.LatestSavedContainerSamples(ctx, now)
 }
 
-// ScanContainerSamples 逐条读取自 cutoff 起保存的类型化容器样本。
-func (c *Collector) ScanContainerSamples(ctx context.Context, cutoff int64, visit func(ContainerSample)) error {
+// ContainerSampleFilter 根据已保存的 Swarm 节点 ID 或旧记录的容器 ID 筛选候选样本。
+type ContainerSampleFilter func(containerID, swarmNodeID string) bool
+
+// ScanContainerSamples 逐条读取自 cutoff 起保存且通过 match 的容器样本。
+func (c *Collector) ScanContainerSamples(ctx context.Context, cutoff int64, match ContainerSampleFilter, visit func(ContainerSample)) error {
 	if c == nil || c.ctr == nil {
 		return ErrUnavailable
 	}
-	return c.ctr.Scan(ctx, cutoff, nil, func(line []byte) bool {
+	var filter jsonl.Filter
+	if match != nil {
+		filter = func(line []byte) bool {
+			// 新记录只提取节点 ID。旧记录再按容器 ID 匹配，归属由解码后的样本确认。
+			if nodeID := gjson.GetBytes(line, "swarm.nodeID").Str; nodeID != "" {
+				return match("", nodeID)
+			}
+			return match(gjson.GetBytes(line, "container_id").Str, "")
+		}
+	}
+	return c.ctr.Scan(ctx, cutoff, filter, func(line []byte) bool {
 		if sample, ok := decodeContainerSample(line); ok && sample.Ts >= cutoff {
 			visit(sample)
 		}

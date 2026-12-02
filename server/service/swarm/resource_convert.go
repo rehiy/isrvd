@@ -73,8 +73,16 @@ func (c *ResourceConverter) AddLatest(record svcDocker.ContainerSample) {
 	}
 }
 
+// MayMatchHistory 用已保存的节点 ID 或当前容器标签预筛选历史记录。
+func (c *ResourceConverter) MayMatchHistory(containerID, swarmNodeID string) bool {
+	if swarmNodeID != "" {
+		return swarmNodeID == c.nodeID
+	}
+	return c.owners[containerID] != nil
+}
+
 func (c *ResourceConverter) AddHistory(record svcDocker.ContainerSample) {
-	if c.since <= 0 || record.Ts > c.now || record.Ts < c.now-c.since || record.Data == nil {
+	if c.since <= 0 || record.Ts < c.now-c.since || record.Ts > c.now || record.Data == nil {
 		return
 	}
 	replica := record.Swarm

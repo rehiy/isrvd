@@ -108,8 +108,9 @@ func PreviewStored(force bool) (*Snapshot, error) {
 }
 
 var (
-	ErrReloadPending = errors.New("配置正在重载，请稍后重试")
-	preparedReload   *PreparedReload // 受 updateMu 保护
+	ErrReloadPending    = errors.New("配置正在重载，请稍后重试")
+	ErrRevisionConflict = errors.New("配置版本已变化，请复制草稿后重载")
+	preparedReload      *PreparedReload // 受 updateMu 保护
 )
 
 // PublishStored 读取并发布同一个持久化快照，避免覆盖并发 Update 的结果。
@@ -174,7 +175,7 @@ func Update(mutator func(*Snapshot) error, afterPublish ...func(*Snapshot)) erro
 	updateMu.Lock()
 	defer updateMu.Unlock()
 
-	candidate, err := updateSnapshot(mutator)
+	candidate, err := updateSnapshot(nil, mutator)
 	if err != nil {
 		return err
 	}
@@ -187,12 +188,12 @@ func Update(mutator func(*Snapshot) error, afterPublish ...func(*Snapshot)) erro
 	return nil
 }
 
-// UpdateStored 更新持久化配置并返回本次提交的版本，由服务重载统一生效。
-func UpdateStored(mutator func(*Snapshot) error) (string, error) {
+// UpdateStored 更新持久化配置并返回提交版本。非 nil 的 baseRevision 校验已保存版本，空字符串表示尚未保存。
+func UpdateStored(baseRevision *string, mutator func(*Snapshot) error) (string, error) {
 	updateMu.Lock()
 	defer updateMu.Unlock()
 
-	snapshot, err := updateSnapshot(mutator)
+	snapshot, err := updateSnapshot(baseRevision, mutator)
 	if err != nil {
 		return "", err
 	}
@@ -286,14 +287,24 @@ func configRevision(data []byte) string {
 }
 
 // updateSnapshot 在调用方持有 updateMu 时校验基线、构建并保存候选，不发布快照。
-func updateSnapshot(mutator func(*Snapshot) error) (*Snapshot, error) {
+func updateSnapshot(baseRevision *string, mutator func(*Snapshot) error) (*Snapshot, error) {
 	if preparedReload != nil {
 		return nil, ErrReloadPending
 	}
 	runtimeSnapshot := Current()
-	base, err := readSnapshot(true)
+	// 先比较草稿读取时的原始版本；冲突时不写入配置或迁移结果。
+	base, err := readSnapshot(baseRevision == nil)
 	if err != nil {
 		return nil, err
+	}
+	if baseRevision != nil {
+		savedRevision := ""
+		if base != nil {
+			savedRevision = base.Revision()
+		}
+		if *baseRevision != savedRevision {
+			return nil, ErrRevisionConflict
+		}
 	}
 	if base == nil {
 		base = runtimeSnapshot

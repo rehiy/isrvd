@@ -170,7 +170,7 @@ class ApiService {
         })
     }
 
-    systemConfigUpdate(data: Partial<AllConfig>) {
+    systemConfigUpdate(data: Partial<AllConfig> & { baseRevision?: string }) {
         return http.put<SystemConfigUpdateResult>('system/config', data)
     }
 

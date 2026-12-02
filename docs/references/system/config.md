@@ -141,7 +141,9 @@ isrvd_get "/system/config"
 
 ## 更新配置
 
-> 先通过 `isrvd_get "/system/config"` 获取当前值，按需修改后提交，不要硬编码配置内容。需要 `PUT /api/system/config` 路由权限。
+> 先通过 `isrvd_get "/system/config?stored=true"` 获取当前配置，按需修改后提交。需要 `PUT /api/system/config` 路由权限。
+
+提交时可带上读取草稿时的 `savedRevision` 作为顶层 `baseRevision`。尚无持久化配置时，读取接口返回运行配置，首次提交的 `baseRevision` 传空字符串。版本不一致时返回 `409`，响应的 `payload.code` 为 `revision_conflict`。配置页会保留草稿，此时应先保留自己的修改，再重新读取并合并。省略 `baseRevision` 的调用继续按原有的分区保存规则处理。
 
 ```bash
 isrvd_put "/system/config" '<CURRENT_CONFIG_WITH_CHANGES>'

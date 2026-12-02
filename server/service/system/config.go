@@ -10,6 +10,8 @@ import (
 
 // ConfigPatch 是系统配置的分区级写入补丁；nil 分区不更新，已有密钥留空时保留。
 type ConfigPatch struct {
+	BaseRevision *string `json:"baseRevision,omitempty"` // 草稿读取的已保存版本，空字符串表示首次保存
+
 	Server      *config.ServerConfig      `json:"server"`      // 服务配置（JWT 密钥留空保留）
 	Password    *config.PasswordConfig    `json:"password"`    // 密码登录配置
 	Passkey     *config.PasskeyConfig     `json:"passkey"`     // Passkey 认证配置
@@ -50,7 +52,7 @@ func (s *ConfigService) ConfigUpdate(req ConfigPatch) (string, error) {
 		return "", err
 	}
 
-	revision, err := config.UpdateStored(func(draft *config.Snapshot) error {
+	revision, err := config.UpdateStored(req.BaseRevision, func(draft *config.Snapshot) error {
 		oldRoot := draft.Server.RootDirectory
 		newRoot := oldRoot
 		if req.Server != nil {

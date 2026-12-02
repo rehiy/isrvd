@@ -12,6 +12,7 @@ import type {
     OIDCConfig,
     PasskeyConfig,
     ServerConfig,
+    SystemConfigResult,
 } from '@/service/types'
 
 /** 配置分区，对应后端 AllConfig 的顶层字段 */
@@ -30,7 +31,7 @@ export interface ConfigGroupMeta {
 
 interface ConfigSaveResult {
     status: 'applied' | 'mismatch' | 'unconfirmed'
-    config?: AllConfig
+    saved?: SystemConfigResult
 }
 
 const RELOAD_STATUSES = [502, 503]
@@ -174,9 +175,17 @@ export const useConfigStore = defineStore('config', () => {
     }
 
     let generation = 0
+    let baseRevision: string | undefined
 
-    function applySavedConfig(payload: AllConfig) {
-        applyPayload(payload)
+    function applySavedConfig(payload: AllConfig | SystemConfigResult) {
+        if ('config' in payload) {
+            applyPayload(payload.config)
+            baseRevision = payload.savedRevision
+        } else {
+            // 未持久化配置时，后端返回运行配置，首次保存的基线为空。
+            applyPayload(payload)
+            baseRevision = ''
+        }
         baseline.value = clone(draft.value)
         loaded.value = true
     }
@@ -198,7 +207,7 @@ export const useConfigStore = defineStore('config', () => {
             if (!payload) {
                 throw new Error(useLocaleStore().t('加载系统配置失败'))
             }
-            applySavedConfig('config' in payload ? payload.config : payload)
+            applySavedConfig(payload)
         } catch (e) {
             if (requestGeneration !== generation) {
                 return
@@ -217,7 +226,7 @@ export const useConfigStore = defineStore('config', () => {
         const deadline = performance.now() + timeout
         const signal = AbortSignal.timeout(timeout)
         const isCurrent = () => requestGeneration === generation && !signal.aborted && performance.now() < deadline
-        let config: AllConfig | undefined
+        let saved: SystemConfigResult | undefined
         while (isCurrent()) {
             try {
                 const res = await api.systemConfig({ signal, silentStatuses: revision ? RELOAD_STATUSES : undefined })
@@ -230,19 +239,19 @@ export const useConfigStore = defineStore('config', () => {
                     break
                 }
                 if (!revision) {
-                    config = payload.config
+                    saved = payload
                     break
                 }
                 const { savedRevision, runningRevision } = payload
                 if (typeof savedRevision !== 'string' || !savedRevision) {
                     break
                 }
-                config = payload.config
+                saved = payload
                 if (savedRevision !== revision) {
-                    return { status: 'mismatch', config }
+                    return { status: 'mismatch', saved }
                 }
                 if (runningRevision === revision) {
-                    return { status: 'applied', config }
+                    return { status: 'applied', saved }
                 }
             } catch (e) {
                 if (!isCurrent()) {
@@ -262,7 +271,7 @@ export const useConfigStore = defineStore('config', () => {
             }
             await new Promise(resolve => setTimeout(resolve, delay))
         }
-        return { status: 'unconfirmed', config }
+        return { status: 'unconfirmed', saved }
     }
 
     /** 一次提交有改动的分区，区分保存与生效。 */
@@ -278,7 +287,7 @@ export const useConfigStore = defineStore('config', () => {
         saving.value = true
         error.value = ''
         try {
-            const res = await api.systemConfigUpdate(payload)
+            const res = await api.systemConfigUpdate({ ...payload, baseRevision })
             if (requestGeneration !== generation) {
                 return
             }
@@ -290,8 +299,8 @@ export const useConfigStore = defineStore('config', () => {
             if (requestGeneration !== generation) {
                 return
             }
-            if (result.config) {
-                applySavedConfig(result.config)
+            if (result.saved) {
+                applySavedConfig(result.saved)
             } else {
                 // 未读到可信的保存快照：保留草稿，要求重新加载后再编辑。
                 loaded.value = false
@@ -319,6 +328,7 @@ export const useConfigStore = defineStore('config', () => {
 
     function reset() {
         generation++
+        baseRevision = undefined
         loading.value = false
         saving.value = false
         draft.value = defaultConfig()

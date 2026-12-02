@@ -241,10 +241,19 @@ func completeSystemConfigContract(oa *OpenAPI, schemas map[string]*SchemaInfo) {
 		}}
 	}
 	if put, ok := routes["put"].(map[string]any); ok {
-		put["description"] = "返回已保存版本，不表示配置已安装。"
+		put["description"] = "可选 baseRevision 为编辑前的 savedRevision，空字符串表示尚未持久化。携带该字段时在同一写锁内校验版本，成功返回本次已保存版本。"
 		put["responses"].(map[string]any)["409"] = map[string]any{
-			"description": "已有配置等待切换，请稍后重试",
-			"content":     map[string]any{"application/json": map[string]any{"schema": map[string]any{"$ref": "#/components/schemas/APIResponse"}}},
+			"description": "草稿版本冲突（payload.code=revision_conflict），或已有配置等待切换",
+			"content": map[string]any{"application/json": map[string]any{"schema": map[string]any{
+				"allOf": []any{
+					map[string]any{"$ref": "#/components/schemas/APIResponse"},
+					map[string]any{"type": "object", "properties": map[string]any{"payload": map[string]any{
+						"type": "object", "required": []string{"code"}, "properties": map[string]any{
+							"code": map[string]any{"type": "string", "enum": []string{"revision_conflict"}},
+						},
+					}}},
+				},
+			}}},
 		}
 	}
 }

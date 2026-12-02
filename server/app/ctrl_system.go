@@ -43,6 +43,9 @@ func (app *App) systemConfigUpdate(c *gin.Context) {
 	if err != nil {
 		status := http.StatusInternalServerError
 		switch {
+		case errors.Is(err, config.ErrRevisionConflict):
+			respondErrorPayload(c, http.StatusConflict, err.Error(), map[string]string{"code": "revision_conflict"})
+			return
 		case errors.Is(err, config.ErrReloadPending):
 			status = http.StatusConflict
 		case errors.Is(err, config.ErrInvalidNotifyConfig), errors.Is(err, config.ErrInvalidClusterConfig), errors.Is(err, config.ErrInvalidPortMapConfig):

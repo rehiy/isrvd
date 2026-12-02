@@ -11,7 +11,7 @@ import (
 // ContainerSamples 为 Swarm 资源查询提供只读容器采样。
 type ContainerSamples interface {
 	LatestContainerSamples(context.Context, time.Time) ([]ContainerSample, error)
-	ScanContainerSamples(context.Context, int64, func(ContainerSample)) error
+	ScanContainerSamples(context.Context, int64, ContainerSampleFilter, func(ContainerSample)) error
 }
 
 // SwarmResourceMonitor 聚合本地 Docker 引擎上的 Swarm 任务采样，支持 Manager 和 Worker。
@@ -52,7 +52,7 @@ func (m *SwarmResourceMonitor) Inspect(ctx context.Context, since int64) (*swarm
 		}
 	}
 	if since > 0 {
-		err := m.samples.ScanContainerSamples(ctx, now.Unix()-since, converter.AddHistory)
+		err := m.samples.ScanContainerSamples(ctx, now.Unix()-since, converter.MayMatchHistory, converter.AddHistory)
 		if err != nil {
 			return nil, err
 		}
