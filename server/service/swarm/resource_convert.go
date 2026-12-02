@@ -74,14 +74,11 @@ func (c *ResourceConverter) AddLatest(record svcDocker.ContainerSample) {
 }
 
 func (c *ResourceConverter) AddHistory(record svcDocker.ContainerSample) {
-	if c.since <= 0 || record.Ts > c.now || record.Ts < c.now-c.since || record.Data == nil {
+	if record.Data == nil {
 		return
 	}
-	replica := record.Swarm
+	replica := c.historyTask(record.Ts, record.ContainerID, record.Swarm)
 	if replica == nil {
-		replica = c.owners[record.ContainerID]
-	}
-	if replica == nil || replica.NodeID != c.nodeID || replica.ServiceID == "" || replica.TaskID == "" {
 		return
 	}
 	bucket := record.Ts / c.width * c.width
@@ -89,6 +86,24 @@ func (c *ResourceConverter) AddHistory(record svcDocker.ContainerSample) {
 		c.buckets[bucket] = make(map[string]swarmTaskSample)
 	}
 	keepSwarmSample(c.buckets[bucket], replica, record)
+}
+
+// MatchesHistory 判断已保存的记录是否属于本节点可用于汇总的任务。
+func (c *ResourceConverter) MatchesHistory(ts int64, containerID string, task *docker.SwarmTaskIdentity) bool {
+	return c.historyTask(ts, containerID, task) != nil
+}
+
+func (c *ResourceConverter) historyTask(ts int64, containerID string, task *docker.SwarmTaskIdentity) *docker.SwarmTaskIdentity {
+	if c.since <= 0 || ts < c.now-c.since || ts > c.now {
+		return nil
+	}
+	if task == nil {
+		task = c.owners[containerID]
+	}
+	if task == nil || task.NodeID != c.nodeID || task.ServiceID == "" || task.TaskID == "" {
+		return nil
+	}
+	return task
 }
 
 func (c *ResourceConverter) Result() *SwarmResourcesResult {

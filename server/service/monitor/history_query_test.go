@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"isrvd/pkgs/docker"
 )
 
 func TestContainerHistoryShortIDMustBeUniqueAcrossRetention(t *testing.T) {
@@ -74,12 +76,24 @@ func TestScanContainerSamplesDecodesLegacyAndSwarmRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	var samples []ContainerSample
-	err := collector.ScanContainerSamples(t.Context(), now.Unix(), func(sample ContainerSample) { samples = append(samples, sample) })
+	err := collector.ScanContainerSamples(t.Context(), now.Unix(), nil, func(sample ContainerSample) { samples = append(samples, sample) })
 	if err != nil || len(samples) != 2 {
 		t.Fatalf("unexpected container samples: %+v (%v)", samples, err)
 	}
 	if samples[0].ContainerID != "legacy" || samples[0].Data.Name != "/legacy" || samples[0].Swarm != nil ||
 		samples[1].ContainerID != "swarm" || samples[1].Swarm == nil || samples[1].Swarm.TaskID != "task" {
 		t.Fatalf("container sample fields changed: %+v", samples)
+	}
+
+	samples = nil
+	var sawMissingStats bool
+	err = collector.ScanContainerSamples(t.Context(), now.Unix(), func(ts int64, id string, task *docker.SwarmTaskIdentity) bool {
+		if id == "bad" {
+			sawMissingStats = true
+		}
+		return ts == now.Unix() && task != nil && task.NodeID == "node"
+	}, func(sample ContainerSample) { samples = append(samples, sample) })
+	if err != nil || !sawMissingStats || len(samples) != 1 || samples[0].ContainerID != "swarm" {
+		t.Fatalf("expected metadata filtering before Stats decoding: visited invalid Stats metadata=%v, samples=%+v (%v)", sawMissingStats, samples, err)
 	}
 }

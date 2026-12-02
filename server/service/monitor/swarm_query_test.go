@@ -64,9 +64,9 @@ func (samples resourceSamples) LatestContainerSamples(context.Context, time.Time
 	return samples, nil
 }
 
-func (samples resourceSamples) ScanContainerSamples(ctx context.Context, cutoff int64, visit func(ContainerSample)) error {
+func (samples resourceSamples) ScanContainerSamples(ctx context.Context, cutoff int64, match ContainerSampleFilter, visit func(ContainerSample)) error {
 	for _, sample := range samples {
-		if sample.Ts >= cutoff {
+		if sample.Ts >= cutoff && (match == nil || match(sample.Ts, sample.ContainerID, sample.Swarm)) {
 			visit(sample)
 		}
 	}

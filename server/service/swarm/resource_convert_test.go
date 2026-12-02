@@ -38,6 +38,12 @@ func TestSwarmResourceHistoryUsesLatestSamplePerReplica(t *testing.T) {
 		{ID: "replica-b", Labels: map[string]string{"com.docker.swarm.service.id": "service", "com.docker.swarm.node.id": "worker", "com.docker.swarm.task.id": "task-b"}},
 	}}
 	converter := NewResourceConverter(source, now, 300)
+	for index, want := range []bool{true, false, true, true, true, false} {
+		sample := samples[index]
+		if got := converter.MatchesHistory(sample.Ts, sample.ContainerID, sample.Swarm); got != want {
+			t.Errorf("history match for %q: got %v, want %v", sample.ContainerID, got, want)
+		}
+	}
 	for _, sample := range samples {
 		converter.AddHistory(sample)
 	}
