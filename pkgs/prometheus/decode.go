@@ -4,10 +4,11 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"strings"
+
 	dto "github.com/prometheus/client_model/go"
 	"github.com/prometheus/common/expfmt"
 	"github.com/prometheus/common/model"
-	"strings"
 )
 
 const MaxMetricSamples = 20000

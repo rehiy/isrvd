@@ -13,6 +13,9 @@ import (
 	"github.com/rehiy/libgo/httpd"
 	"github.com/rehiy/libgo/websocket"
 
+	"isrvd/public"
+	"isrvd/server/config"
+	"isrvd/server/i18n"
 	"isrvd/server/service/account"
 	"isrvd/server/service/compose"
 	"isrvd/server/service/copilot"
@@ -26,10 +29,6 @@ import (
 	"isrvd/server/service/swarm"
 	"isrvd/server/service/system"
 	"isrvd/server/service/webssh"
-
-	"isrvd/public"
-	"isrvd/server/config"
-	"isrvd/server/i18n"
 )
 
 const APINamespace = "/api"

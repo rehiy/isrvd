@@ -4,12 +4,13 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	dto "github.com/prometheus/client_model/go"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	dto "github.com/prometheus/client_model/go"
 )
 
 // Series 保存标签及数值，直方图还包含分桶边界。

@@ -1,10 +1,11 @@
 package apisix
 
 import (
-	"isrvd/pkgs/prometheus"
 	"slices"
 	"strings"
 	"time"
+
+	"isrvd/pkgs/prometheus"
 )
 
 type MonitorValues struct {

@@ -7,9 +7,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	pkgCompose "isrvd/pkgs/compose"
-	"isrvd/server/service/compose"
-
 	"isrvd/server/config"
+	"isrvd/server/service/compose"
 )
 
 // defineComposeRoutes 定义 Compose 模块路由

@@ -2,8 +2,9 @@ package monitor
 
 import (
 	"context"
-	"isrvd/server/service/caddy"
 	"time"
+
+	"isrvd/server/service/caddy"
 )
 
 const caddyPrefix = "caddy"

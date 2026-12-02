@@ -1,10 +1,12 @@
 package monitor
 
 import (
-	"github.com/rehiy/libgo/psutil"
-	"isrvd/server/service/local"
 	"reflect"
 	"testing"
+
+	"github.com/rehiy/libgo/psutil"
+
+	"isrvd/server/service/local"
 )
 
 func TestHostUsageConsumerPreservesUnknownAndPercentages(t *testing.T) {

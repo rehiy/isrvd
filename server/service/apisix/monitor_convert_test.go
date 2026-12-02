@@ -2,11 +2,12 @@ package apisix
 
 import (
 	"fmt"
-	"isrvd/pkgs/prometheus"
 	"math"
 	"strings"
 	"testing"
 	"time"
+
+	"isrvd/pkgs/prometheus"
 )
 
 func nearMetric(t *testing.T, value *float64, expected float64) {

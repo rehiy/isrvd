@@ -1,10 +1,11 @@
 package caddy
 
 import (
-	"isrvd/pkgs/prometheus"
 	"slices"
 	"strings"
 	"time"
+
+	"isrvd/pkgs/prometheus"
 )
 
 type MonitorValues struct {

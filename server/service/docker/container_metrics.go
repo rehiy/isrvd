@@ -2,9 +2,10 @@ package docker
 
 import (
 	"context"
+	"strings"
+
 	"isrvd/pkgs/docker"
 	"isrvd/pkgs/prometheus"
-	"strings"
 )
 
 // ContainerMetricsText 只转换已保存的样本，不访问 Docker。

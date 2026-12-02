@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"isrvd/server/service/apisix"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,6 +14,8 @@ import (
 	"time"
 
 	"github.com/rehiy/libgo/jsonl"
+
+	"isrvd/server/service/apisix"
 )
 
 func apisixFixture(n int) []byte {

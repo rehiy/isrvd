@@ -12,6 +12,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/rehiy/libgo/logman"
 
+	"isrvd/public"
+	"isrvd/server/config"
 	"isrvd/server/i18n"
 	"isrvd/server/service/account"
 	"isrvd/server/service/apisix"
@@ -29,9 +31,6 @@ import (
 	"isrvd/server/service/swarm"
 	"isrvd/server/service/system"
 	"isrvd/server/service/webssh"
-
-	"isrvd/public"
-	"isrvd/server/config"
 )
 
 // initServices 初始化/刷新所有业务服务

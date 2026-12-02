@@ -1,12 +1,13 @@
 package metrics
 
 import (
-	"isrvd/server/config"
-	"isrvd/server/service/monitor"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"isrvd/server/config"
+	"isrvd/server/service/monitor"
 )
 
 func TestHostExportReadsExistingHistoryWithoutSampling(t *testing.T) {
