@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"isrvd/pkgs/docker"
 )
 
 func TestContainerHistoryShortIDMustBeUniqueAcrossRetention(t *testing.T) {
@@ -87,13 +85,13 @@ func TestScanContainerSamplesDecodesLegacyAndSwarmRecords(t *testing.T) {
 
 	samples = nil
 	var sawMissingStats bool
-	err = collector.ScanContainerSamples(t.Context(), now.Unix(), func(ts int64, id string, task *docker.SwarmTaskIdentity) bool {
+	err = collector.ScanContainerSamples(t.Context(), now.Unix(), func(id, nodeID string) bool {
 		if id == "bad" {
 			sawMissingStats = true
 		}
-		return ts == now.Unix() && task != nil && task.NodeID == "node"
+		return id == "legacy" || nodeID == "node"
 	}, func(sample ContainerSample) { samples = append(samples, sample) })
-	if err != nil || !sawMissingStats || len(samples) != 1 || samples[0].ContainerID != "swarm" {
+	if err != nil || !sawMissingStats || len(samples) != 2 || samples[0].ContainerID != "legacy" || samples[1].ContainerID != "swarm" {
 		t.Fatalf("expected metadata filtering before Stats decoding: visited invalid Stats metadata=%v, samples=%+v (%v)", sawMissingStats, samples, err)
 	}
 }

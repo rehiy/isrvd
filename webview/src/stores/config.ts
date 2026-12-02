@@ -6,7 +6,6 @@ import { useLocaleStore } from './locale'
 
 import { nodeLocation } from '@/helper/node'
 import api from '@/service/api'
-import type { APIResponse } from '@/service/client'
 import type {
     AllConfig,
     NotifyConfig,
@@ -316,11 +315,6 @@ export const useConfigStore = defineStore('config', () => {
             return result.status
         } catch (e) {
             if (requestGeneration !== generation) {
-                return
-            }
-            if (isAxiosError<APIResponse<{ code: string }>>(e) &&
-                e.response?.status === 409 && e.response.data?.payload?.code === 'revision_conflict') {
-                // 请求拦截器已提示冲突。保留草稿和原始基线。
                 return
             }
             error.value = e instanceof Error ? e.message : useLocaleStore().t('保存系统配置失败')

@@ -2,23 +2,22 @@ package monitor
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/rehiy/libgo/jsonl"
+	"github.com/tidwall/gjson"
 
-	"isrvd/pkgs/docker"
-	svcDocker "isrvd/server/service/docker"
+	"isrvd/server/service/docker"
 )
 
 // ContainerSnapshotResult 是概览使用的同一引擎上的最近容器样本。
 type ContainerSnapshotResult struct {
-	Enabled       bool                                `json:"enabled"`       // 后台采集是否开启
-	Ts            int64                               `json:"ts"`            // 服务端查询时间（Unix 秒）
-	MaxAgeSeconds int64                               `json:"maxAgeSeconds"` // 样本有效期（秒），禁用时为 0
-	Samples       []svcDocker.ContainerSnapshotSample `json:"samples"`       // 可用样本，无样本时为 []
+	Enabled       bool                             `json:"enabled"`       // 后台采集是否开启
+	Ts            int64                            `json:"ts"`            // 服务端查询时间（Unix 秒）
+	MaxAgeSeconds int64                            `json:"maxAgeSeconds"` // 样本有效期（秒），禁用时为 0
+	Samples       []docker.ContainerSnapshotSample `json:"samples"`       // 可用样本，无样本时为 []
 }
 
 // ContainerSnapshot 只读取后台采样，无需请求 Docker。
@@ -29,7 +28,7 @@ func (c *Collector) ContainerSnapshot(ctx context.Context) (*ContainerSnapshotRe
 	now := time.Now()
 	result := &ContainerSnapshotResult{
 		Enabled: c.interval > 0, Ts: now.Unix(), MaxAgeSeconds: SampleMaxAge(int(c.interval / time.Second)),
-		Samples: []svcDocker.ContainerSnapshotSample{},
+		Samples: []docker.ContainerSnapshotSample{},
 	}
 	if !result.Enabled {
 		return result, ctx.Err()
@@ -38,7 +37,7 @@ func (c *Collector) ContainerSnapshot(ctx context.Context) (*ContainerSnapshotRe
 	if err != nil {
 		return nil, err
 	}
-	result.Samples, err = svcDocker.ProjectContainerSamples(ctx, records)
+	result.Samples, err = docker.ProjectContainerSamples(ctx, records)
 	return result, err
 }
 
@@ -53,8 +52,8 @@ func (c *Collector) LatestContainerSamples(ctx context.Context, now time.Time) (
 	return c.LatestSavedContainerSamples(ctx, now)
 }
 
-// ContainerSampleFilter 根据记录身份决定是否解码容器统计。
-type ContainerSampleFilter func(ts int64, containerID string, swarm *docker.SwarmTaskIdentity) bool
+// ContainerSampleFilter 根据已保存的 Swarm 节点 ID 或旧记录的容器 ID 筛选候选样本。
+type ContainerSampleFilter func(containerID, swarmNodeID string) bool
 
 // ScanContainerSamples 逐条读取自 cutoff 起保存且通过 match 的容器样本。
 func (c *Collector) ScanContainerSamples(ctx context.Context, cutoff int64, match ContainerSampleFilter, visit func(ContainerSample)) error {
@@ -64,13 +63,11 @@ func (c *Collector) ScanContainerSamples(ctx context.Context, cutoff int64, matc
 	var filter jsonl.Filter
 	if match != nil {
 		filter = func(line []byte) bool {
-			// 只读取记录信封，跳过开销较大的 Docker Stats 字段。
-			var identity struct {
-				Ts          int64                     `json:"ts"`
-				ContainerID string                    `json:"container_id"`
-				Swarm       *docker.SwarmTaskIdentity `json:"swarm"`
+			// 新记录只提取节点 ID。旧记录再按容器 ID 匹配，归属由解码后的样本确认。
+			if nodeID := gjson.GetBytes(line, "swarm.nodeID").Str; nodeID != "" {
+				return match("", nodeID)
 			}
-			return json.Unmarshal(line, &identity) == nil && match(identity.Ts, identity.ContainerID, identity.Swarm)
+			return match(gjson.GetBytes(line, "container_id").Str, "")
 		}
 	}
 	return c.ctr.Scan(ctx, cutoff, filter, func(line []byte) bool {

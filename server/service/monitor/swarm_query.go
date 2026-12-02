@@ -52,7 +52,7 @@ func (m *SwarmResourceMonitor) Inspect(ctx context.Context, since int64) (*swarm
 		}
 	}
 	if since > 0 {
-		err := m.samples.ScanContainerSamples(ctx, now.Unix()-since, converter.MatchesHistory, converter.AddHistory)
+		err := m.samples.ScanContainerSamples(ctx, now.Unix()-since, converter.MayMatchHistory, converter.AddHistory)
 		if err != nil {
 			return nil, err
 		}
