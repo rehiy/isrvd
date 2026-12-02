@@ -22,7 +22,6 @@ type ConfigView struct {
 	Monitor     *config.MonitorConfig     `json:"monitor"`     // 监控配置
 	Metrics     *config.MetricsConfig     `json:"metrics"`     // 本机与容器指标出口配置
 	Marketplace *config.MarketplaceConfig `json:"marketplace"` // 应用市场配置
-	PortMap     *config.PortMapConfig     `json:"portmap"`     // 中控端口映射（端口转发）配置，仅 center 模式使用，修改后需重启生效
 	Links       []*config.LinkConfig      `json:"links"`       // 导航链接列表
 }
 
@@ -122,7 +121,6 @@ func projectConfig(snapshot *config.Snapshot, agent bool) (*ConfigView, error) {
 		Monitor:     snapshot.Monitor,
 		Metrics:     snapshot.Metrics,
 		Marketplace: snapshot.Marketplace,
-		PortMap:     snapshot.PortMap,
 		Links:       snapshot.Links,
 	}
 	if value := snapshot.Server; value != nil {

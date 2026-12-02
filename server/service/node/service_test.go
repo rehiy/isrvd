@@ -2,6 +2,7 @@ package node
 
 import (
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -9,7 +10,8 @@ import (
 	"isrvd/server/config"
 )
 
-func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
+func initNodeTestConfig(t *testing.T) {
+	t.Helper()
 	original := config.Current()
 	t.Cleanup(func() { config.Publish(original) })
 	t.Setenv("ISRVD_CONFIG", filepath.Join(t.TempDir(), "config.yml"))
@@ -17,11 +19,24 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = config.Close() })
+}
+
+func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
+	initNodeTestConfig(t)
 	rootA, rootB := t.TempDir(), t.TempDir()
 	cfgA := &config.Snapshot{Server: &config.ServerConfig{RootDirectory: rootA}}
 	cfgB := &config.Snapshot{Server: &config.ServerConfig{RootDirectory: rootB}}
-	oldRule := PortMap{Proto: ProtoTCP, Listen: 10000, Target: "127.0.0.1:80"}
-	key := portKey{oldRule.Proto, oldRule.Listen}
+	probe, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldRule := PortMap{Proto: ProtoTCP, Bind: "127.0.0.1", Listen: probe.Addr().(*net.TCPAddr).Port, Target: "127.0.0.1:80"}
+	if err := probe.Close(); err != nil {
+		t.Fatal(err)
+	}
+	key := oldRule.key()
+	legacyRule := oldRule
+	legacyRule.Bind = ""
 	seed := func(root string, records []*Node) {
 		t.Helper()
 		ts, err := config.OpenDataAt[[]*Node](nodeListFile, root)
@@ -37,7 +52,7 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	}
 	seed(rootA, []*Node{
 		{ID: "keep", Name: "old keep", Status: StatusActive, TokenHash: "same-token"},
-		{ID: "change", Name: "old change", Status: StatusActive, TokenHash: "old-token", PortMaps: []PortMap{oldRule}},
+		{ID: "change", Name: "old change", Status: StatusActive, TokenHash: "old-token", PortMaps: []PortMap{legacyRule}},
 		{ID: "pending", Status: StatusActive, TokenHash: "pending-token"},
 	})
 	svc, err := NewService(cfgA)
@@ -45,14 +60,17 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(svc.Close)
+	if rules := svc.nodes.byID("change").PortMaps; len(rules) != 1 || rules[0] != oldRule {
+		t.Fatalf("saved rule without bind should use loopback: %+v", rules)
+	}
 	kept := &nodeConn{nodeID: "keep", tokenHash: "same-token"}
 	changed := &nodeConn{nodeID: "change", tokenHash: "old-token"}
 	pending := svc.nodes.byID("pending")
 	svc.conns["keep"], svc.conns["change"], svc.connecting["pending"] = kept, changed, pending
-	closer := &testPortCloser{}
-	listener := &portListener{nodeID: "change", proto: oldRule.Proto, port: oldRule.Listen, closer: closer}
-	listener.target.Store(&oldRule.Target)
-	svc.listeners[key] = listener
+	listener := svc.listeners[key]
+	if listener == nil || listener.nodeID != "change" {
+		t.Fatal("saved port map did not restore a loopback listener")
+	}
 
 	pathB := filepath.Join(rootB, nodeListFile)
 	if err := os.WriteFile(pathB, []byte("["), 0600); err != nil {
@@ -65,7 +83,7 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	if err := svc.ApplyConfig(cfgB); err == nil {
 		t.Fatal("malformed node file should reject reconfiguration")
 	}
-	if svc.nodes.root != rootA || svc.conns["change"] != changed || svc.connecting["pending"] != pending || svc.listeners[key] != listener || closer.closed {
+	if svc.nodes.root != rootA || svc.conns["change"] != changed || svc.connecting["pending"] != pending || svc.listeners[key] != listener || listener.closed {
 		t.Fatal("failed application detached existing service state")
 	}
 	if err := os.Remove(pathB); err != nil {
@@ -79,7 +97,7 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	if err := svc.ApplyConfig(cfgB); err != nil {
 		t.Fatal(err)
 	}
-	if svc.nodes.root != rootB || svc.conns["keep"] != kept || svc.connecting["pending"] != nil || svc.listeners[key] != nil || !closer.closed {
+	if svc.nodes.root != rootB || svc.conns["keep"] != kept || svc.connecting["pending"] != nil || svc.listeners[key] != nil || !listener.closed {
 		t.Fatal("successful application did not reconcile node service state")
 	}
 	if _, err := svc.connFor("change"); !errors.Is(err, errOffline) {
@@ -96,9 +114,61 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	}
 }
 
-type testPortCloser struct{ closed bool }
+func TestNodePortMapRebindRollsBackListener(t *testing.T) {
+	initNodeTestConfig(t)
+	svc, err := NewService(&config.Snapshot{Server: &config.ServerConfig{RootDirectory: t.TempDir()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(svc.Close)
+	node, err := svc.NodeCreate(&NodeRequest{Name: "rebind"})
+	if err != nil {
+		t.Fatal(err)
+	}
 
-func (c *testPortCloser) Close() error {
-	c.closed = true
-	return nil
+	occupied, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = occupied.Close() })
+	probe, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := PortMap{Proto: ProtoTCP, Bind: "127.0.0.1", Listen: probe.Addr().(*net.TCPAddr).Port, Target: "127.0.0.1:80"}
+	if err := probe.Close(); err != nil {
+		t.Fatal(err)
+	}
+	id := node.Node.ID
+	update := func(rules ...PortMap) error {
+		_, err := svc.NodePortMapUpdate(id, &PortMapRequest{PortMaps: rules})
+		return err
+	}
+	withoutBind := original
+	withoutBind.Bind = ""
+	if err := update(withoutBind); err != nil {
+		t.Fatal(err)
+	}
+	listener := svc.listeners[original.key()]
+	if listener == nil || listener.closer.(net.Listener).Addr().String() != original.key().address() {
+		t.Fatal("a rule without bind must listen on IPv4 loopback")
+	}
+
+	wildcard, blocked := original, original
+	wildcard.Bind = "0.0.0.0"
+	blocked.Listen = occupied.Addr().(*net.TCPAddr).Port
+	if err := update(wildcard, blocked); err == nil {
+		t.Fatal("expected the occupied listener to fail")
+	}
+	rules := svc.nodes.byID(id).PortMaps
+	if len(rules) != 1 || rules[0] != original || svc.listeners[original.key()] == nil || svc.listeners[wildcard.key()] != nil {
+		t.Fatalf("failed rebind did not restore the previous state: %+v", rules)
+	}
+
+	if err := update(wildcard); err != nil {
+		t.Fatal(err)
+	}
+	if svc.listeners[wildcard.key()] == nil || svc.listeners[original.key()] != nil {
+		t.Fatal("successful update did not replace the original listener")
+	}
 }

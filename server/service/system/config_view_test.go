@@ -51,7 +51,7 @@ func TestConfigViewJSON(t *testing.T) {
 		`"notify":{"webhooks":[null,{"name":"hook","url":"https://webhook.test/path?token=editable","template":"{}"}],"rules":[null,{"metric":"cpu","threshold":90,"duration":3}],"events":{"containerEnabled":false,"cronEnabled":true,"certificateEnabled":false,"nodeEnabled":false,"restartThreshold":3,"restartWindow":300,"certificateDays":14}},` +
 		`"apisix":{"adminUrl":"https://apisix.test","metricsUrl":"******"},"caddy":{"adminUrl":""},` +
 		`"docker":{"host":"tcp://docker.test:2376","tls":{"enabled":true,"skipVerify":false,"ca":"ca","cert":"client-cert"},"containerRoot":"/config/containers","registries":[null,{"name":"example","description":"demo","url":"registry.test","username":"user"}]},` +
-		`"monitor":{"interval":30},"metrics":{"hostEnabled":true,"containersEnabled":false},"marketplace":{"url":""},"portmap":null,"links":[null,{"label":"Example","url":"https://example.test","icon":""}]}`
+		`"monitor":{"interval":30},"metrics":{"hostEnabled":true,"containersEnabled":false},"marketplace":{"url":""},"links":[null,{"label":"Example","url":"https://example.test","icon":""}]}`
 	if string(got) != want {
 		t.Fatalf("configuration JSON changed: got\n%s\nwant\n%s", got, want)
 	}

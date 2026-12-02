@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net"
 	"slices"
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -21,8 +20,7 @@ const (
 // portListener 中控上一条正在监听的转发规则。目标可在规则更新时原地替换，监听不中断。
 type portListener struct {
 	nodeID string
-	proto  string
-	port   int
+	key    portKey
 	target atomic.Pointer[string]
 	closer interface{ Close() error }
 
@@ -87,10 +85,10 @@ func closePortFlows(conns map[net.Conn]struct{}, sessions map[string]*udpSession
 	}
 }
 
-// NodePortMapUpdate 整体替换节点的端口转发规则。先确认新增端口可监听，再持久化，最后撤销被移除的监听；
-// 任一步失败都回滚，不会出现「已保存但未生效」。
+// NodePortMapUpdate 整体替换节点的端口转发规则。新增监听成功后提交；
+// 修改到重叠地址时先释放旧监听，失败时尝试恢复。
 func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, error) {
-	rules, err := normalizePortMaps(req.PortMaps, s.portmap)
+	rules, err := normalizePortMaps(req.PortMaps)
 	if err != nil {
 		return nil, err
 	}
@@ -116,31 +114,49 @@ func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, 
 			continue
 		}
 		for _, f := range other.PortMaps {
-			if slices.ContainsFunc(rules, func(r PortMap) bool { return r.Proto == f.Proto && r.Listen == f.Listen }) {
-				return nil, fmt.Errorf("监听端口 %d/%s 已被节点 %s 使用", f.Listen, f.Proto, other.Name)
+			key := f.key()
+			if slices.ContainsFunc(rules, func(r PortMap) bool { return key.overlaps(r.key()) }) {
+				return nil, fmt.Errorf("监听地址 %s/%s 已被节点 %s 使用", key.address(), key.proto, other.Name)
 			}
 		}
 	}
 
 	var started []portKey
-	rollback := func() {
+	var released []PortMap
+	committed := false
+	defer func() {
+		if committed {
+			return
+		}
 		for _, key := range started {
 			s.portmapStop(key)
 		}
+		for _, old := range released {
+			if err := s.portmapStart(id, old); err != nil {
+				logger.Warn("恢复端口转发失败", "node", id, "listen", old.key().address(), "proto", old.Proto, "error", err)
+			}
+		}
+	}()
+	keep := make(map[portKey]bool, len(rules))
+	for _, rule := range rules {
+		keep[rule.key()] = true
 	}
-	keep := map[portKey]bool{}
 	for _, r := range rules {
-		key := portKey{r.Proto, r.Listen}
-		keep[key] = true
+		key := r.key()
 		if l := s.listeners[key]; l != nil {
 			if l.nodeID != id {
-				rollback()
-				return nil, fmt.Errorf("监听端口 %d/%s 已被占用", r.Listen, r.Proto)
+				return nil, fmt.Errorf("监听地址 %s/%s 已被占用", key.address(), key.proto)
 			}
 			continue
 		}
+		for _, old := range n.PortMaps {
+			oldKey := old.key()
+			if l := s.listeners[oldKey]; l != nil && l.nodeID == id && !keep[oldKey] && key.overlaps(oldKey) {
+				s.portmapStop(oldKey)
+				released = append(released, old)
+			}
+		}
 		if err := s.portmapStart(id, r); err != nil {
-			rollback()
 			return nil, err
 		}
 		started = append(started, key)
@@ -154,9 +170,9 @@ func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, 
 		return nil
 	})
 	if err != nil {
-		rollback()
 		return nil, fmt.Errorf("保存端口转发失败: %w", err)
 	}
+	committed = true
 
 	for key, l := range s.listeners {
 		if l.nodeID == id && !keep[key] {
@@ -164,7 +180,7 @@ func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, 
 		}
 	}
 	for _, r := range rules {
-		s.listeners[portKey{r.Proto, r.Listen}].replaceTarget(r.Target)
+		s.listeners[r.key()].replaceTarget(r.Target)
 	}
 	logger.Info("端口转发已更新", "id", id, "count", len(rules))
 	s.mu.RLock()
@@ -194,15 +210,11 @@ func (s *Service) restorePortMaps(nodes []*Node) {
 			continue
 		}
 		for _, f := range n.PortMaps {
-			if !s.portmap.PortAllowed(f.Listen) {
-				logger.Warn("端口转发未启用或端口超出允许范围，已跳过", "node", n.ID, "listen", f.Listen, "proto", f.Proto)
-				continue
-			}
-			if s.listeners[portKey{f.Proto, f.Listen}] != nil {
+			if s.listeners[f.key()] != nil {
 				continue
 			}
 			if err := s.portmapStart(n.ID, f); err != nil {
-				logger.Warn("恢复端口转发失败", "node", n.ID, "listen", f.Listen, "proto", f.Proto, "error", err)
+				logger.Warn("恢复端口转发失败", "node", n.ID, "listen", f.key().address(), "proto", f.Proto, "error", err)
 			}
 		}
 	}
@@ -210,19 +222,30 @@ func (s *Service) restorePortMaps(nodes []*Node) {
 
 // portmapStart 开始监听一条规则，调用方须持有 listenMu。
 func (s *Service) portmapStart(nodeID string, f PortMap) error {
-	addr := net.JoinHostPort(s.portmap.BindAddr(), strconv.Itoa(f.Listen))
-	l := &portListener{nodeID: nodeID, proto: f.Proto, port: f.Listen, conns: map[net.Conn]struct{}{}, sessions: map[string]*udpSession{}}
+	if err := validateListenPort(f.Listen); err != nil {
+		return err
+	}
+	key := f.key()
+	if !key.bind.IsValid() {
+		return errPortMapBind
+	}
+	family := "6"
+	if key.bind.Is4() {
+		family = "4"
+	}
+	addr := key.address()
+	l := &portListener{nodeID: nodeID, key: key, conns: map[net.Conn]struct{}{}, sessions: map[string]*udpSession{}}
 	l.target.Store(new(f.Target))
 	switch f.Proto {
 	case ProtoTCP:
-		ln, err := net.Listen("tcp", addr)
+		ln, err := net.Listen(ProtoTCP+family, addr)
 		if err != nil {
 			return fmt.Errorf("监听 %s/tcp 失败: %w", addr, err)
 		}
 		l.closer = ln
 		go s.acceptTCP(ln, l)
 	case ProtoUDP:
-		pc, err := net.ListenPacket("udp", addr)
+		pc, err := net.ListenPacket(ProtoUDP+family, addr)
 		if err != nil {
 			return fmt.Errorf("监听 %s/udp 失败: %w", addr, err)
 		}
@@ -231,7 +254,7 @@ func (s *Service) portmapStart(nodeID string, f PortMap) error {
 	default:
 		return errors.New("转发协议只能是 tcp 或 udp")
 	}
-	s.listeners[portKey{f.Proto, f.Listen}] = l
+	s.listeners[key] = l
 	logger.Info("端口转发已监听", "node", nodeID, "listen", addr, "proto", f.Proto, "target", f.Target)
 	return nil
 }
@@ -241,7 +264,7 @@ func (s *Service) portmapStop(key portKey) {
 	if l := s.listeners[key]; l != nil {
 		delete(s.listeners, key)
 		l.close()
-		logger.Info("端口转发已停止", "node", l.nodeID, "listen", l.port, "proto", l.proto)
+		logger.Info("端口转发已停止", "node", l.nodeID, "listen", key.address(), "proto", key.proto)
 	}
 }
 
@@ -260,7 +283,7 @@ func (s *Service) portmapOpen(l *portListener, target *string) (net.Conn, error)
 	if err != nil {
 		return nil, err
 	}
-	if err := writePortMapHeader(stream, l.proto, *target); err != nil {
+	if err := writePortMapHeader(stream, l.key.proto, *target); err != nil {
 		_ = stream.Close()
 		return nil, err
 	}

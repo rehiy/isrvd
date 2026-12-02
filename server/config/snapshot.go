@@ -33,7 +33,6 @@ type Snapshot struct {
 	Monitor     *MonitorConfig           `yaml:"monitor"`
 	Metrics     *MetricsConfig           `yaml:"metrics"`
 	Marketplace *MarketplaceConfig       `yaml:"marketplace"`
-	PortMap     *PortMapConfig           `yaml:"portmap,omitempty"`
 	Links       []*LinkConfig            `yaml:"links"`
 	Members     map[string]*MemberConfig `yaml:"members"`
 	revision    string
@@ -78,7 +77,6 @@ func buildSnapshot(conf *Config) (*Snapshot, error) {
 		Monitor:     cloned.Monitor,
 		Metrics:     cloned.Metrics,
 		Marketplace: cloned.Marketplace,
-		PortMap:     cloned.PortMap,
 		Links:       cloned.Links,
 		Members:     make(map[string]*MemberConfig, len(cloned.Members)),
 	}
@@ -148,9 +146,6 @@ func validateSnapshot(snapshot *Snapshot) error {
 			return err
 		}
 	}
-	if err := validatePortMap(snapshot.PortMap); err != nil {
-		return err
-	}
 	if snapshot.Password.Disabled && !snapshot.Passkey.Enabled && !snapshot.OIDC.Enabled && !snapshot.THA.Enabled {
 		return fmt.Errorf("至少需要启用一种登录方式")
 	}
@@ -213,10 +208,6 @@ func normalizeSnapshot(snapshot *Snapshot) error {
 	}
 	if snapshot.Marketplace == nil {
 		snapshot.Marketplace = &MarketplaceConfig{}
-	}
-	if snapshot.PortMap != nil {
-		snapshot.PortMap.Range = strings.TrimSpace(snapshot.PortMap.Range)
-		snapshot.PortMap.Bind = strings.TrimSpace(snapshot.PortMap.Bind)
 	}
 	if snapshot.Members == nil {
 		snapshot.Members = map[string]*MemberConfig{}

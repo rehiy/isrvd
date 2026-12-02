@@ -28,6 +28,7 @@ class NodePortMapModal extends Vue {
     nodeId = ''
     name = ''
     proto: 'tcp' | 'udp' = 'tcp'
+    bind = '127.0.0.1'
     listen: number | null = null
     target = ''
 
@@ -51,6 +52,7 @@ class NodePortMapModal extends Vue {
         this.nodeId = item?.node.id || this.nodeOptions[0]?.id || ''
         this.name = item?.name || ''
         this.proto = item?.proto || 'tcp'
+        this.bind = item?.bind ?? '127.0.0.1'
         this.listen = item?.listen ?? null
         this.target = item?.target || ''
         this.isOpen = true
@@ -71,6 +73,7 @@ class NodePortMapModal extends Vue {
             const entry = {
                 name: this.name.trim() || undefined,
                 proto: this.proto,
+                bind: this.bind.trim(),
                 listen: Number(this.listen),
                 target: this.normalizeTarget(this.target)
             }
@@ -124,16 +127,22 @@ export default toNative(NodePortMapModal)
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div class="min-w-0">
-          <label class="form-label">{{ $t('中控监听端口') }} <span class="text-red-500">*</span></label>
-          <input v-model.number="listen" type="number" min="1" max="65535" required class="input" />
-          <p class="form-help">{{ $t('须在中控配置 portmap.range 允许的范围内') }} · {{ $t('例如：') }}<code>20022</code></p>
+          <label for="portmap-bind" class="form-label">{{ $t('监听地址') }}</label>
+          <input id="portmap-bind" v-model="bind" type="text" placeholder="127.0.0.1" class="input font-mono" />
+          <p class="form-help">{{ $t('例如：') }}<code>127.0.0.1</code> / <code>::1</code></p>
         </div>
 
         <div class="min-w-0">
-          <label class="form-label">{{ $t('节点目标地址') }} <span class="text-red-500">*</span></label>
-          <input v-model="target" type="text" maxlength="200" required class="input font-mono" />
-          <p class="form-help">{{ $t('host:port；只填端口时默认指向节点本机 127.0.0.1') }} · {{ $t('例如：') }}<code>127.0.0.1:22</code></p>
+          <label for="portmap-listen" class="form-label">{{ $t('中控监听端口') }} <span class="text-red-500">*</span></label>
+          <input id="portmap-listen" v-model.number="listen" type="number" min="1" max="65535" required class="input" />
+          <p class="form-help">{{ $t('例如：') }}<code>20022</code></p>
         </div>
+      </div>
+
+      <div>
+        <label for="portmap-target" class="form-label">{{ $t('节点目标地址') }} <span class="text-red-500">*</span></label>
+        <input id="portmap-target" v-model="target" type="text" maxlength="200" required class="input font-mono" />
+        <p class="form-help">{{ $t('host:port；只填端口时默认指向节点本机 127.0.0.1') }} · {{ $t('例如：') }}<code>127.0.0.1:22</code></p>
       </div>
 
       <div>

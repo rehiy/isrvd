@@ -17,6 +17,9 @@ export const portmapPatch = async (nodeId: string, fn: (list: NodePortMap[]) => 
     return true
 }
 
-/** 规则在节点内的唯一标识：同一协议下监听端口全局唯一 */
-export const portmapIs = (a: NodePortMap, b: Pick<NodePortMap, 'proto' | 'listen'>): boolean =>
-    a.proto === b.proto && a.listen === b.listen
+/** 监听规则按协议、IP 和端口定位。 */
+export const portmapIs = (a: NodePortMap, b: NodePortMap): boolean =>
+    a.proto === b.proto && a.bind === b.bind && a.listen === b.listen
+
+export const portmapAddress = (rule: NodePortMap): string =>
+    rule.bind.includes(':') ? `[${rule.bind}]:${rule.listen}` : `${rule.bind}:${rule.listen}`

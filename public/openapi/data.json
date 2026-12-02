@@ -10772,19 +10772,6 @@
         },
         "type": "object"
       },
-      "config.PortMapConfig": {
-        "properties": {
-          "bind": {
-            "description": "监听地址（IP），默认 127.0.0.1；对外开放须显式设为 0.0.0.0 等地址",
-            "type": "string"
-          },
-          "range": {
-            "description": "允许分配的监听端口范围，如 20000-20999 或单个端口；留空表示不启用",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "config.ServerConfig": {
         "properties": {
           "allowedOrigins": {
@@ -13572,10 +13559,6 @@
             "$ref": "#/components/schemas/config.PasswordConfig",
             "description": "密码登录配置"
           },
-          "portmap": {
-            "$ref": "#/components/schemas/config.PortMapConfig",
-            "description": "中控端口映射（端口转发）配置，仅 center 模式使用，修改后需重启生效"
-          },
           "server": {
             "$ref": "#/components/schemas/config.ServerConfig",
             "description": "服务配置（JWT 密钥留空保留）"
@@ -13648,10 +13631,6 @@
           "password": {
             "$ref": "#/components/schemas/config.PasswordConfig",
             "description": "密码登录配置"
-          },
-          "portmap": {
-            "$ref": "#/components/schemas/config.PortMapConfig",
-            "description": "中控端口映射（端口转发）配置，仅 center 模式使用，修改后需重启生效"
           },
           "server": {
             "$ref": "#/components/schemas/system.ServerConfigView",

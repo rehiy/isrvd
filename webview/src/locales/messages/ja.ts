@@ -3949,8 +3949,8 @@ const messages: Record<string, string> = {
     '转发规则已保存': '転送ルールを保存しました',
     // Forwarding rule deleted
     '转发规则已删除': '転送ルールを削除しました',
-    // Delete the forwarding rule for listen port <strong class="text-slate-900">{1}/{2}</strong> on node <strong class="text-slate-900">{0}</strong>? Established connections will be closed immediately.
-    '确定要删除节点 <strong class="text-slate-900">{0}</strong> 上监听端口 <strong class="text-slate-900">{1}/{2}</strong> 的转发规则吗？已建立的连接会被立即断开。': 'ノード <strong class="text-slate-900">{0}</strong> のリッスンポート <strong class="text-slate-900">{1}/{2}</strong> の転送ルールを削除しますか？確立済みの接続は直ちに切断されます。',
+    // Delete the forwarding rule for listen address <strong class="text-slate-900">{1}/{2}</strong> on node <strong class="text-slate-900">{0}</strong>? Established connections will be closed immediately.
+    '确定要删除节点 <strong class="text-slate-900">{0}</strong> 上监听地址 <strong class="text-slate-900">{1}/{2}</strong> 的转发规则吗？已建立的连接会被立即断开。': 'ノード <strong class="text-slate-900">{0}</strong> のリッスンアドレス <strong class="text-slate-900">{1}/{2}</strong> の転送ルールを削除しますか？確立済みの接続は直ちに切断されます。',
     // The center listens on the given port and connects through the tunnel to a target on the node. TCP and UDP are supported.
     '中控监听指定端口，经隧道连接到节点上的目标地址，支持 TCP 与 UDP。': 'コントローラーが指定ポートで待ち受け、トンネル経由でノード上の転送先に接続します。TCP と UDP に対応しています。',
     // Forwarded connections bypass isrvd authentication; the target application is responsible for it. Do not forward services without authentication.
@@ -3959,8 +3959,6 @@ const messages: Record<string, string> = {
     '所属节点': '対象ノード',
     // Center Listen Port
     '中控监听端口': 'コントローラーのリッスンポート',
-    // Must be within the range allowed by portmap.range in the center config file
-    '须在中控配置 portmap.range 允许的范围内': 'コントローラーの設定 portmap.range で許可された範囲内にしてください',
     // Node Target Address
     '节点目标地址': 'ノード側の転送先アドレス',
     // host:port; a bare port points to 127.0.0.1 on the node

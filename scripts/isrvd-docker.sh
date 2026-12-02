@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # isrvd 全容器化安装与管理；系统服务部署请使用 isrvd-system.sh。
-# 用法: isrvd-docker.sh install [--data PATH] [--tag TAG] [--variant slim|caddy|apisix] [--cn|--global|--auto]
+# 用法: isrvd-docker.sh install [--data PATH] [--tag TAG] [--variant slim|caddy|apisix] [--publish PORT] [--cn|--global|--auto]
 
 SERVICE_NAME="isrvd"
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
@@ -16,6 +16,7 @@ DOCKER_TAG=""
 DOCKER_IMAGE=""
 DEPLOYMENT_ENV=()
 DEPLOYMENT_MODE=""
+PORTMAP_PUBLISH=()
 DOWNLOAD_TMP_FILE=""
 RELEASE_AREA=""
 RELEASE_COUNTRY=""
@@ -79,6 +80,12 @@ parse_options() {
                 [ "$#" -ge 2 ] && [ -n "$2" ] || fail "--data requires a value"
                 [ -z "$data" ] || fail "Specify --data only once"
                 data="$2"
+                shift
+                ;;
+            --publish)
+                [ "$command" = install ] || [ "$command" = update ] || fail "--publish requires install or update"
+                [ "$#" -ge 2 ] && [ -n "$2" ] || fail "--publish requires a Docker port mapping"
+                PORTMAP_PUBLISH+=("$2")
                 shift
                 ;;
             --tag|--variant)
@@ -249,34 +256,34 @@ ensure_swarm_and_network() {
     fi
 }
 
-portmap_range() {
-    local image="$1" file="$DATA_DIR/conf/isrvd.yml"
-    [ -f "$file" ] || return 0
-    timeout 15s docker run --rm --network none -v "$file:/tmp/isrvd-config.yml:ro" \
-        --entrypoint /usr/local/bin/isrvd "$image" --portmap-range /tmp/isrvd-config.yml
-}
-
-deployment_portmap_range() {
-    local entry
-    for entry in "${DEPLOYMENT_ENV[@]}"; do
-        if [ "$entry" = ISRVD_MODE=center ]; then
-            portmap_range "$1"
-            return
+# 升级时保留中控已有的额外 Docker 端口发布，镜像自己的入口由 run_isrvd_container 重建。
+restore_portmap_publish() {
+    local variant="$1" bindings container_port host_ip host_port
+    bindings=$(docker inspect --format '{{range $port, $list := .HostConfig.PortBindings}}{{range $list}}{{printf "%s|%s|%s\n" $port .HostIp .HostPort}}{{end}}{{end}}' "$SERVICE_NAME") \
+        || fail "Cannot read the previous center port mappings"
+    while IFS='|' read -r container_port host_ip host_port; do
+        case "$variant:$container_port:$host_port" in
+            *::|*:8080/tcp:8080|caddy:80/tcp:80|caddy:443/tcp:443|apisix:9080/tcp:80|apisix:9443/tcp:443) continue ;;
+        esac
+        if [ -n "$host_ip" ]; then
+            [[ "$host_ip" != *:* ]] || host_ip="[$host_ip]"
+            PORTMAP_PUBLISH+=("$host_ip:$host_port:$container_port")
+        else
+            PORTMAP_PUBLISH+=("${host_port:+$host_port:}$container_port")
         fi
-    done
+    done <<< "$bindings"
 }
 
 run_isrvd_container() {
-    local variant="$1" image="$2" range="$3" mode=server entry
+    local variant="$1" image="$2" entry
     local ports=() environment=()
     for entry in "${DEPLOYMENT_ENV[@]}"; do
         environment+=(-e "$entry")
-        case "$entry" in ISRVD_MODE=*) mode="${entry#*=}" ;; esac
     done
-    [ "$mode" = agent ] || ports+=(-p 8080:8080)
-    if [ "$mode" = center ]; then
-        [ -z "$range" ] || ports+=(-p "$range:$range" -p "$range:$range/udp")
-    fi
+    [ "$DEPLOYMENT_MODE" = agent ] || ports+=(-p 8080:8080)
+    for entry in "${PORTMAP_PUBLISH[@]}"; do
+        ports+=(-p "$entry")
+    done
     case "$variant" in
         caddy)  ports+=(-p 80:80 -p 443:443) ;;
         apisix) ports+=(-p 80:9080 -p 443:9443) ;;
@@ -304,6 +311,7 @@ container_started() {
 install() {
     [ ! -e "$SERVICE_FILE" ] && [ ! -d "$INSTALL_DIR" ] || fail "System service already installed; use isrvd-system.sh to manage it"
     prepare_deployment_env
+    [ "$DEPLOYMENT_MODE" = center ] || [ "${#PORTMAP_PUBLISH[@]}" -eq 0 ] || fail "--publish requires center mode"
     ensure_docker_ready
     ! container_exists "$SERVICE_NAME" || fail "Container already exists; use update"
     ensure_swarm_and_network
@@ -313,9 +321,7 @@ install() {
     echo "  Image:   $DOCKER_IMAGE"
     mkdir -p "$DATA_DIR"
     docker pull "$DOCKER_IMAGE"
-    local port_range
-    port_range=$(deployment_portmap_range "$DOCKER_IMAGE") || fail "Cannot read the center portmap range"
-    run_isrvd_container "$DOCKER_VARIANT" "$DOCKER_IMAGE" "$port_range"
+    run_isrvd_container "$DOCKER_VARIANT" "$DOCKER_IMAGE"
     container_started || fail "isrvd container exited unexpectedly"
     cat <<EOF
 [info] Installation complete
@@ -330,7 +336,7 @@ EOF
         echo "  Web UI:    http://127.0.0.1:8080"
     fi
     if [ "$DEPLOYMENT_MODE" = center ]; then
-        echo "  Portmap:   Set portmap.range and portmap.bind: 0.0.0.0 in the config, then run update"
+        echo "  Portmap:   Set the rule’s listen IP to 0.0.0.0 and publish the required Docker ports with update --publish"
     fi
 }
 
@@ -366,7 +372,7 @@ cleanup_legacy_config() {
 }
 
 update() {
-    local old_image variant previous_variant entry environment tag port_range
+    local old_image variant previous_variant entry environment tag
     local backup="$SERVICE_NAME-update-backup"
     has_docker && docker info >/dev/null 2>&1 || fail "Docker is unavailable"
     container_exists "$SERVICE_NAME" || fail "Not installed; use install first (system service deployments use isrvd-system.sh)"
@@ -375,11 +381,17 @@ update() {
     restore_data_dir
     environment=$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$SERVICE_NAME") \
         || fail "Cannot read the previous isrvd container environment"
+    DEPLOYMENT_MODE=server
     while IFS= read -r entry; do
         case "$entry" in
-            ISRVD_MODE=*|ISRVD_CENTER_URL=*|ISRVD_NODE_TOKEN=*) DEPLOYMENT_ENV+=("$entry") ;;
+            ISRVD_MODE=*)
+                DEPLOYMENT_MODE="${entry#*=}"
+                DEPLOYMENT_ENV+=("$entry")
+                ;;
+            ISRVD_CENTER_URL=*|ISRVD_NODE_TOKEN=*) DEPLOYMENT_ENV+=("$entry") ;;
         esac
     done <<< "$environment"
+    [ "$DEPLOYMENT_MODE" = center ] || [ "${#PORTMAP_PUBLISH[@]}" -eq 0 ] || fail "--publish requires center mode"
     old_image=$(docker inspect --format '{{.Config.Image}}' "$SERVICE_NAME")
     previous_variant=$(docker inspect --format '{{index .Config.Labels "io.isrvd.variant"}}' "$SERVICE_NAME")
     case "$previous_variant" in
@@ -407,14 +419,16 @@ update() {
     print_banner "Docker Updater"
     echo "  Image:   $DOCKER_IMAGE"
     docker pull "$DOCKER_IMAGE"
-    port_range=$(deployment_portmap_range "$DOCKER_IMAGE") || fail "Cannot read the center portmap range"
+    if [ "$DEPLOYMENT_MODE" = center ] && [ "${#PORTMAP_PUBLISH[@]}" -eq 0 ]; then
+        restore_portmap_publish "$previous_variant"
+    fi
     docker rename "$SERVICE_NAME" "$backup"
     if ! docker stop "$backup"; then
         docker rename "$backup" "$SERVICE_NAME"
         fail "Cannot stop the previous container"
     fi
     if preserve_apisix_data "$backup" "$previous_variant" && migrate_legacy_config "$variant" \
-        && run_isrvd_container "$variant" "$DOCKER_IMAGE" "$port_range" && container_started; then
+        && run_isrvd_container "$variant" "$DOCKER_IMAGE" && container_started; then
         docker rm "$backup"
         cleanup_legacy_config "$variant"
         echo "[info] Docker deployment updated: $DOCKER_IMAGE"
@@ -445,8 +459,8 @@ uninstall() {
 
 print_usage() {
     cat <<EOF
-Usage: $0 install [--data PATH] [--tag TAG] [--variant slim|caddy|apisix] [--cn|--global|--auto]
-       $0 update [--tag TAG] [--variant slim|caddy|apisix] [--cn|--global|--auto]
+Usage: $0 install [--data PATH] [--tag TAG] [--variant slim|caddy|apisix] [--publish PORT] [--cn|--global|--auto]
+       $0 update [--tag TAG] [--variant slim|caddy|apisix] [--publish PORT] [--cn|--global|--auto]
        $0 uninstall
 
 Fully containerized deployment only. For systemd + component containers, use isrvd-system.sh.
@@ -461,8 +475,10 @@ Install reads exported environment variables:
   ISRVD_MODE          server (default), center, or agent
   ISRVD_CENTER_URL    Required for agent
   ISRVD_NODE_TOKEN    Required for agent
-Agents do not publish 8080. Centers publish portmap.range (TCP/UDP) from the config;
-also set portmap.bind: 0.0.0.0 and run update.
+Agents do not publish 8080. For center port forwarding, set the rule’s listen IP to 0.0.0.0
+and pass Docker mappings with repeatable --publish (e.g. --publish 20022:20022).
+Update preserves existing extra mappings when --publish is omitted. Specify the
+full list of extra mappings when updating with --publish.
 --data PATH selects all installer-managed persistent files on install (default: /srv/isrvd), mounted at /data.
 Layout: conf/isrvd.yml, caddy/{caddy.json,config}, etcd/, apisix/{apisix.yaml,conf,cert,logs}.
 Without --data, a legacy /srv/data with conf/isrvd.yml is reused if /srv/isrvd has none.
