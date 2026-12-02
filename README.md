@@ -38,7 +38,7 @@ A lightweight operations panel built with Go + Vue 3. It integrates file managem
 | Swarm | Cluster info, nodes, services, tasks; service logs, forced update, join token management |
 | Compose | File editing, Docker Compose / Swarm Stack deploy and redeploy, up to 10 deployment records with encrypted config snapshots, redeploy from historical config |
 | Member Management | Multiple users, isolated home directories, route-level permissions, API tokens, TOTP two-factor and passwordless Passkey login |
-| System Management | Grouped configuration, operation audit log, resource and application failure alerts with Webhook notifications, OIDC integration, proxy header authentication |
+| System Management | Grouped configuration, operation audit log, resource and application failure alerts, event center, and Webhook notifications, OIDC integration, proxy header authentication |
 | Mobile | Responsive layout adapted for mobile devices |
 
 ## Tech Stack

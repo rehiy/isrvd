@@ -293,6 +293,6 @@ isrvd_get "/system/audit/logs?username=<USERNAME>"
 - `GET /api/system/alerts?state=open&limit=100`：查询最近的告警记录。state 可省略，或为 open、recovered、closed、event；limit 最大 500，默认 100。
 - `POST /api/system/alerts/{id}/{action}`：确认（ack）、静默一小时（silence）、解除静默（unsilence）、人工关闭（close）。无请求体；写操作按系统路由权限校验并审计。
 
-每条记录包含 id、key、event（最新事件）、state、firstSeen、updatedAt、count、acknowledgedAt、acknowledgedBy、silencedUntil、delivery、revision。时间均为 Unix 秒。delivery 记录最近一次事件的 pending、succeeded、failed、skipped 及 suppressed；进程意外退出时 pending 可能未完成。确认和人工关闭不改变资源实际状态；恢复事件由检测器产生，静默仅抑制后续同一事件的告警通知，不阻止记录更新或恢复通知。
+每条记录包含 id、key、event（最新事件）、state、firstSeen、updatedAt、count、acknowledgedAt、acknowledgedBy、silencedUntil、delivery、revision。时间均为 Unix 秒。delivery 记录最近一次事件的 pending、succeeded、failed、skipped 及 suppressed；进程意外退出时 pending 可能未完成。Webhook JSON 增加 id（单次事件 ID）和 alertId（生命周期 ID），临时 HTTP 429、502、503、504 在原投递时限内最多重试一次，重试沿用同一 id；不对连接中断等结果不确定的请求自动重试。接收端可按 id 去重。确认和人工关闭不改变资源实际状态；恢复事件由检测器产生，静默仅抑制后续同一事件的告警通知，不阻止记录更新或恢复通知。
 
 已启用的主机资源、容器故障、证书到期、计划任务失败、节点离线规则即使没有 Webhook 也记录事件。事件保存在当前节点的数据目录 `alerts/events.json`，原子更新，最多保留最近 500 条生命周期记录（同一资源连续告警合并，恢复后再次告警生成新记录）。中控本身记录节点离线事件；切换节点可查询各节点自己的事件。检测器进程重启、资源删除或规则移除后，未收到恢复事件的历史记录仍显示最后观测状态，可人工关闭；这不是实时健康探测。

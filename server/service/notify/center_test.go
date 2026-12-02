@@ -27,7 +27,8 @@ func TestAlertLifecycle(t *testing.T) {
 	deliveryFinished(first, "failed")
 	rows, err := listAlerts(root, "open", 10)
 	if err != nil || len(rows) != 1 || rows[0].Count != 2 || rows[0].AcknowledgedBy != "operator" ||
-		rows[0].Delivery.Skipped != 2 || rows[0].Delivery.Failed != 0 {
+		rows[0].Delivery.Skipped != 2 || rows[0].Delivery.Failed != 0 ||
+		rows[0].Event.AlertID != first.id || rows[0].Event.ID != second.revision {
 		t.Fatalf("open: %+v, %v", rows, err)
 	}
 	event.Event, event.Timestamp = "container.recover", 104

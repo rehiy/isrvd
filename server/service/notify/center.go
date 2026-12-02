@@ -139,6 +139,7 @@ func recordAlert(root, key string, event Event, deliveries int) (*alertDeliveryR
 			rows = append(rows[:i], rows[i+1:]...)
 			break
 		}
+		row.Event.ID, row.Event.AlertID = revision, row.ID
 		row.Delivery = AlertDelivery{Pending: deliveries, Suppressed: suppressed}
 		if suppressed {
 			row.Delivery.Pending = 0
@@ -175,6 +176,7 @@ func publishAlert(hooks []*config.WebhookConfig, key string, evt *Event) {
 		logman.Warn("persist alert failed", "error", err)
 	} else {
 		event.delivery = ref
+		event.ID, event.AlertID = ref.revision, ref.id
 	}
 	if !suppressed {
 		sendTo(hooks, key, &event)

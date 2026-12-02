@@ -43,6 +43,8 @@ type webhookDelivery struct {
 
 // Event 告警事件，同时作为通用 JSON 载荷与模板渲染的数据源
 type Event struct {
+	ID        string         `json:"id,omitempty"`      // 单次事件 ID，重试沿用
+	AlertID   string         `json:"alertId,omitempty"` // 告警生命周期 ID
 	Source    string         `json:"source"`    // 来源标识，固定为 isrvd
 	Event     string         `json:"event"`     // 事件类型，如 resource.alert / resource.recover
 	Level     string         `json:"level"`     // 级别：warning / critical / info
@@ -133,6 +135,21 @@ func sendQueued(queue [2]string, pending chan webhookDelivery, delivery webhookD
 		outcome := "skipped"
 		if ctx.Err() == nil {
 			outcome = sendOne(ctx, delivery.hook, &delivery.event)
+			if outcome == "retry" {
+				outcome = "failed"
+				timer := time.NewTimer(time.Second)
+				select {
+				case <-timer.C:
+					if ctx.Err() == nil {
+						outcome = sendOne(ctx, delivery.hook, &delivery.event)
+						if outcome == "retry" {
+							outcome = "failed"
+						}
+					}
+				case <-ctx.Done():
+				}
+				timer.Stop()
+			}
 		}
 		deliveryFinished(delivery.event.delivery, outcome)
 		cancel()
@@ -156,7 +173,7 @@ var webhookClient = &http.Client{
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
-// sendOne 向单个 Webhook 发送；失败仅记录日志，不影响其他通道。
+// sendOne 向单个 Webhook 发送；仅明确的临时 HTTP 失败允许重试。
 // Webhook 地址由管理员在后台配置，属于可信输入，不做内网地址等 SSRF 校验。
 func sendOne(ctx context.Context, hook *config.WebhookConfig, evt *Event) string {
 	target, err := validateWebhookURL(hook.URL)
@@ -185,6 +202,10 @@ func sendOne(ctx context.Context, hook *config.WebhookConfig, evt *Event) string
 	defer resp.Body.Close()
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		logman.Warn("发送告警失败", "webhook", hook.Name, "status", resp.StatusCode)
+		switch resp.StatusCode {
+		case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+			return "retry"
+		}
 		return "failed"
 	}
 	return "success"

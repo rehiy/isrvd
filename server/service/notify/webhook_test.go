@@ -143,3 +143,39 @@ func TestWebhookExpiredPendingIsSkipped(t *testing.T) {
 		t.Fatal("expired queued event was sent")
 	}
 }
+
+
+func TestWebhookRetriesTransientStatusOnce(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		want   int
+	}{
+		{http.StatusServiceUnavailable, 2},
+		{http.StatusTooManyRequests, 2},
+		{http.StatusBadRequest, 1},
+	} {
+		t.Run(fmt.Sprint(tc.status), func(t *testing.T) {
+			calls := 0
+			setupWebhookTest(t, func(r *http.Request) (*http.Response, error) {
+				calls++
+				var event Event
+				if err := json.NewDecoder(r.Body).Decode(&event); err != nil {
+					return nil, err
+				}
+				if event.ID != "event-id" || event.AlertID != "alert-id" {
+					t.Error("event identity changed on delivery")
+				}
+				resp, err := webhookResponse()
+				resp.StatusCode = tc.status
+				return resp, err
+			})
+			sendTo([]*config.WebhookConfig{{URL: "https://webhook.example.test"}}, "resource", &Event{
+				ID: "event-id", AlertID: "alert-id",
+			})
+			sendsWG.Wait()
+			if calls != tc.want {
+				t.Fatalf("got %d deliveries, want %d", calls, tc.want)
+			}
+		})
+	}
+}
