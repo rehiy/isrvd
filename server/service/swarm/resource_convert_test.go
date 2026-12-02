@@ -1,19 +1,21 @@
 package swarm
 
 import (
-	"github.com/docker/docker/api/types/container"
-	"isrvd/pkgs/docker"
-	dockerSvc "isrvd/server/service/docker"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/docker/docker/api/types/container"
+
+	"isrvd/pkgs/docker"
+	svcDocker "isrvd/server/service/docker"
 )
 
 func TestSwarmResourceHistoryUsesLatestSamplePerReplica(t *testing.T) {
 	now := time.Now().Truncate(time.Minute).Add(40 * time.Second).Unix()
 	bucket := now / 60 * 60
-	sample := func(id string, ts int64, cpu, memory uint64) dockerSvc.ContainerSample {
-		return dockerSvc.ContainerSample{Ts: ts, ContainerID: id, Data: &container.StatsResponse{
+	sample := func(id string, ts int64, cpu, memory uint64) svcDocker.ContainerSample {
+		return svcDocker.ContainerSample{Ts: ts, ContainerID: id, Data: &container.StatsResponse{
 			CPUStats:    container.CPUStats{OnlineCPUs: 4, SystemUsage: 200, CPUUsage: container.CPUUsage{TotalUsage: cpu}},
 			PreCPUStats: container.CPUStats{SystemUsage: 100, CPUUsage: container.CPUUsage{TotalUsage: 10}},
 			MemoryStats: container.MemoryStats{Usage: memory, Limit: 1024, Stats: map[string]uint64{"inactive_file": 20}},
@@ -23,7 +25,7 @@ func TestSwarmResourceHistoryUsesLatestSamplePerReplica(t *testing.T) {
 	retired.Swarm = &docker.SwarmTaskIdentity{ServiceID: "service", TaskID: "task-old", NodeID: "worker"}
 	foreign := sample("other-node", bucket-8, 40, 200)
 	foreign.Swarm = &docker.SwarmTaskIdentity{ServiceID: "service", TaskID: "task-foreign", NodeID: "foreign"}
-	samples := []dockerSvc.ContainerSample{
+	samples := []svcDocker.ContainerSample{
 		retired,
 		foreign,
 		sample("replica-a", bucket+5, 20, 100),
@@ -64,7 +66,7 @@ func TestSwarmResourceHistoryUsesLatestSamplePerReplica(t *testing.T) {
 }
 
 func TestSwarmResourceSampleKeepsZeroSeparateFromMissing(t *testing.T) {
-	record := dockerSvc.ContainerSample{Ts: 10, Data: &container.StatsResponse{MemoryStats: container.MemoryStats{Limit: 100}}}
+	record := svcDocker.ContainerSample{Ts: 10, Data: &container.StatsResponse{MemoryStats: container.MemoryStats{Limit: 100}}}
 	point := swarmResourceSample(record)
 	if point.CPUSamples != 0 || point.MemorySamples != 1 || point.MemoryBytes != 0 {
 		t.Fatalf("missing CPU and known zero memory: %+v", point)

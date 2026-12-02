@@ -12,7 +12,7 @@ import (
 	"github.com/docker/docker/api/types/container"
 
 	"isrvd/pkgs/docker"
-	dockerSvc "isrvd/server/service/docker"
+	svcDocker "isrvd/server/service/docker"
 )
 
 func TestSwarmResourcesReadsOnlyLocalRunningTasksOnWorker(t *testing.T) {
@@ -44,7 +44,7 @@ func TestSwarmResourcesReadsOnlyLocalRunningTasksOnWorker(t *testing.T) {
 	t.Cleanup(func() { _ = client.Close() })
 	samples := resourceSamples{}
 	for _, id := range []string{"running", "stopped", "unmanaged"} {
-		samples = append(samples, dockerSvc.ContainerSample{Ts: time.Now().Unix(), ContainerID: id, Data: &container.StatsResponse{
+		samples = append(samples, svcDocker.ContainerSample{Ts: time.Now().Unix(), ContainerID: id, Data: &container.StatsResponse{
 			MemoryStats: container.MemoryStats{Usage: 100, Limit: 200},
 		}})
 	}
@@ -58,9 +58,9 @@ func TestSwarmResourcesReadsOnlyLocalRunningTasksOnWorker(t *testing.T) {
 	}
 }
 
-type resourceSamples []dockerSvc.ContainerSample
+type resourceSamples []svcDocker.ContainerSample
 
-func (samples resourceSamples) LatestContainerSamples(context.Context, time.Time) ([]dockerSvc.ContainerSample, error) {
+func (samples resourceSamples) LatestContainerSamples(context.Context, time.Time) ([]svcDocker.ContainerSample, error) {
 	return samples, nil
 }
 

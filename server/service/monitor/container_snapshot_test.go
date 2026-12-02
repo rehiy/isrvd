@@ -6,7 +6,7 @@ import (
 
 	"github.com/docker/docker/api/types/container"
 
-	dockerSvc "isrvd/server/service/docker"
+	"isrvd/server/service/docker"
 )
 
 func TestContainerSnapshotReadsOnlyFreshSavedSamples(t *testing.T) {
@@ -17,7 +17,7 @@ func TestContainerSnapshotReadsOnlyFreshSavedSamples(t *testing.T) {
 	defer c.Stop()
 
 	now := time.Now().Unix()
-	records := []dockerSvc.ContainerSample{
+	records := []docker.ContainerSample{
 		{ContainerID: "old", Ts: now - 120, Data: &container.StatsResponse{}},
 		{ContainerID: "unknown", Ts: now, Data: &container.StatsResponse{}},
 		{ContainerID: "current", Ts: now, Data: &container.StatsResponse{

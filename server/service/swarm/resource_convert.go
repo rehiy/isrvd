@@ -2,9 +2,10 @@ package swarm
 
 import (
 	"cmp"
-	"isrvd/pkgs/docker"
-	dockerSvc "isrvd/server/service/docker"
 	"slices"
+
+	"isrvd/pkgs/docker"
+	svcDocker "isrvd/server/service/docker"
 )
 
 // SwarmResourcePoint 是同一引擎上同服务副本的用量合计。计数区分缺样与零用量。
@@ -61,7 +62,7 @@ func NewResourceConverter(source *LocalTaskSource, now, since int64) *ResourceCo
 
 func (c *ResourceConverter) NeedsLatest() bool { return len(c.running) > 0 }
 
-func (c *ResourceConverter) AddLatest(record dockerSvc.ContainerSample) {
+func (c *ResourceConverter) AddLatest(record svcDocker.ContainerSample) {
 	if record.Data == nil {
 		return
 	}
@@ -72,7 +73,7 @@ func (c *ResourceConverter) AddLatest(record dockerSvc.ContainerSample) {
 	}
 }
 
-func (c *ResourceConverter) AddHistory(record dockerSvc.ContainerSample) {
+func (c *ResourceConverter) AddHistory(record svcDocker.ContainerSample) {
 	if c.since <= 0 || record.Ts > c.now || record.Ts < c.now-c.since || record.Data == nil {
 		return
 	}
@@ -125,7 +126,7 @@ type swarmTaskSample struct {
 	point     SwarmResourcePoint
 }
 
-func keepSwarmSample(samples map[string]swarmTaskSample, replica *docker.SwarmTaskIdentity, record dockerSvc.ContainerSample) {
+func keepSwarmSample(samples map[string]swarmTaskSample, replica *docker.SwarmTaskIdentity, record svcDocker.ContainerSample) {
 	if record.Ts >= samples[replica.TaskID].point.Ts {
 		samples[replica.TaskID] = swarmTaskSample{serviceID: replica.ServiceID, point: swarmResourceSample(record)}
 	}
@@ -156,7 +157,7 @@ func sumSwarmSamples(samples map[string]swarmTaskSample) map[string]SwarmResourc
 	return totals
 }
 
-func swarmResourceSample(record dockerSvc.ContainerSample) SwarmResourcePoint {
+func swarmResourceSample(record svcDocker.ContainerSample) SwarmResourcePoint {
 	point := SwarmResourcePoint{Ts: record.Ts}
 	data := record.Data
 	if used, cores, ok := docker.ContainerCPUUsage(data); ok && cores > 0 {

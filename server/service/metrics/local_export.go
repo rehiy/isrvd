@@ -3,11 +3,12 @@ package metrics
 import (
 	"context"
 	"encoding/json"
+	"time"
+
 	"isrvd/pkgs/prometheus"
-	dockerSvc "isrvd/server/service/docker"
+	"isrvd/server/service/docker"
 	"isrvd/server/service/local"
 	"isrvd/server/service/monitor"
-	"time"
 )
 
 // HostMetricsText 直接将最后保存的主机记录渲染为指标文本。
@@ -31,5 +32,5 @@ func ContainersMetricsText(ctx context.Context, c *monitor.Collector) ([]byte, e
 	if err != nil {
 		return nil, err
 	}
-	return dockerSvc.ContainerMetricsText(ctx, records)
+	return docker.ContainerMetricsText(ctx, records)
 }
