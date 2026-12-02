@@ -164,3 +164,13 @@ export interface AllConfig {
     marketplace: MarketplaceConfig
     links: LinkConfig[]
 }
+
+export interface SystemConfigResult {
+    config: AllConfig
+    savedRevision?: string
+    runningRevision?: string
+}
+
+export interface SystemConfigUpdateResult {
+    revision: string
+}

@@ -79,15 +79,16 @@ class ConfigLayout extends Vue {
             return
         }
         const session = this.portal.sessionVersion
-        const saved = await this.config.saveAll()
-        if (!saved || session !== this.portal.sessionVersion) {
+        const result = await this.config.saveAll(() => this.portal.refresh(AbortSignal.timeout(5_000)))
+        if (!result || session !== this.portal.sessionVersion) {
             return
         }
-        if (this.config.loaded) {
-            await this.portal.refresh()
-        }
-        if (session === this.portal.sessionVersion) {
-            this.portal.showNotification('success', this.$t('配置已保存，部分设置需重启生效'))
+        if (result === 'applied') {
+            this.portal.showNotification('success', this.$t('配置已保存并加载，部分设置仍需重启生效'))
+        } else if (result === 'mismatch') {
+            this.portal.showNotification('warning', this.$t('当前保存的配置版本与本次提交不一致'))
+        } else {
+            this.portal.showNotification('warning', this.$t('配置已保存，但尚未确认生效'))
         }
     }
 
@@ -123,7 +124,7 @@ export default toNative(ConfigLayout)
           <button v-if="canView" type="button" class="btn btn-secondary" :disabled="config.loading || config.saving" :aria-busy="config.loading" @click="reloadConfig">
             <i :class="config.loading ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'"></i>{{ $t('重新加载') }}
           </button>
-          <button v-if="canUpdate" type="submit" form="config-form" class="btn btn-indigo rounded-xl whitespace-nowrap" :disabled="!config.loaded || config.saving || config.loading">
+          <button v-if="canUpdate" type="submit" form="config-form" class="btn btn-indigo rounded-xl whitespace-nowrap" :disabled="!config.loaded || config.saving || config.loading" :aria-busy="config.saving">
             <i v-if="config.saving" class="fas fa-spinner fa-spin"></i>
             <i v-else class="fas fa-save"></i>
             <span>{{ $t('保存') }}</span>
@@ -145,7 +146,7 @@ export default toNative(ConfigLayout)
           <button v-if="canView" type="button" class="btn btn-secondary btn-square" :title="$t('重新加载')" :disabled="config.loading || config.saving" :aria-busy="config.loading" @click="reloadConfig">
             <i :class="config.loading ? 'fas fa-spinner fa-spin text-sm' : 'fas fa-rotate text-sm'"></i>
           </button>
-          <button v-if="canUpdate" type="submit" form="config-form" class="btn btn-indigo btn-square" :title="$t('保存')" :disabled="!config.loaded || config.saving || config.loading">
+          <button v-if="canUpdate" type="submit" form="config-form" class="btn btn-indigo btn-square" :title="$t('保存')" :disabled="!config.loaded || config.saving || config.loading" :aria-busy="config.saving">
             <i v-if="config.saving" class="fas fa-spinner fa-spin text-sm"></i>
             <i v-else class="fas fa-save text-sm"></i>
           </button>

@@ -3987,8 +3987,12 @@ const messages: Record<string, string> = {
     '运行模式': '実行モード',
     // Center mode
     '中控模式': 'コントローラーモード',
-    // Config saved; some settings require a restart
-    '配置已保存，部分设置需重启生效': '設定を保存しました。一部の設定は再起動後に反映されます',
+    // Configuration saved and loaded. Some settings still require a restart.
+    '配置已保存并加载，部分设置仍需重启生效': '設定を保存して読み込みました。一部の設定は再起動後に反映されます。',
+    // Configuration saved, but it has not been confirmed as active.
+    '配置已保存，但尚未确认生效': '設定を保存しましたが、反映されたことはまだ確認できていません。',
+    // The currently saved configuration revision does not match this submission.
+    '当前保存的配置版本与本次提交不一致': '現在保存されている設定のリビジョンは、今回送信したものと一致しません。',
     // The token is shown only when created. Save it securely; it does not expire and permits only one client online.
     'token 仅在创建时显示，请妥善保存；长期有效，仅允许一个客户端在线。': 'トークンは作成時にのみ表示されます。安全に保管してください。有効期限はなく、オンラインにできるクライアントは 1 つだけです。',
 

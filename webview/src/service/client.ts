@@ -25,8 +25,11 @@ export interface HttpBlobClient {
 
 export type NotificationType = 'success' | 'error' | 'warning' | 'info'
 
-// 跨节点后台读请求由区块处理错误；节点侧 401 不代表中控会话失效。
-export type HttpRequestConfig = AxiosRequestConfig & { inlineErrors?: boolean }
+export type HttpRequestConfig = AxiosRequestConfig & {
+    // 跨节点后台读请求由区块处理错误；节点侧 401 不代表中控会话失效。
+    inlineErrors?: boolean
+    silentStatuses?: readonly number[]
+}
 
 // API 使用相对 baseURL，业务接口只传模块路径
 const axiosInstance = axios.create({ baseURL: 'api/' })
@@ -103,7 +106,9 @@ export const interceptors = (
             throw error
         }
         const tracked = checkSession(error.config)
-        if ((error.config as HttpRequestConfig | undefined)?.inlineErrors) {
+        const config = error.config as HttpRequestConfig | undefined
+        const status = error.response?.status
+        if (config?.inlineErrors || (status !== undefined && config?.silentStatuses?.includes(status))) {
             throw error
         }
         let message = ''

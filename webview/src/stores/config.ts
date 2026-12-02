@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
@@ -27,6 +28,15 @@ export interface ConfigGroupMeta {
     sections: ConfigSection[]
 }
 
+interface ConfigSaveResult {
+    status: 'applied' | 'mismatch' | 'unconfirmed'
+    config?: AllConfig
+}
+
+const RELOAD_STATUSES = [502, 503]
+const RELOAD_POLL_INTERVAL = 500
+const RELOAD_CONFIRM_TIMEOUT = 15_000
+const LEGACY_READBACK_TIMEOUT = 5_000
 const viewingNode = Boolean(nodeLocation().id)
 
 /** 配置分组导航定义：顺序即展示顺序 */
@@ -165,33 +175,30 @@ export const useConfigStore = defineStore('config', () => {
 
     let generation = 0
 
-    /** 读取已保存配置并刷新草稿基线。 */
-    async function load(afterSave = false) {
-        if (loading.value) {
+    function applySavedConfig(payload: AllConfig) {
+        applyPayload(payload)
+        baseline.value = clone(draft.value)
+        loaded.value = true
+    }
+
+    /** 读取已保存配置，兼容忽略 stored 参数的旧节点。 */
+    async function load() {
+        if (loading.value || saving.value) {
             return
         }
         const requestGeneration = generation
         loading.value = true
         error.value = ''
         try {
-            let res = await api.systemConfig(afterSave)
-            if (afterSave && res.success === false && requestGeneration === generation) {
-                // 刚保存时服务可能正在重载，给这次回读一次重试机会。
-                await new Promise(resolve => setTimeout(resolve, 300))
-                if (requestGeneration === generation) {
-                    res = await api.systemConfig()
-                }
-            }
+            const res = await api.systemConfig()
             if (requestGeneration !== generation) {
                 return
             }
-            const payload = res.payload
-            if (!payload || (afterSave && !('config' in payload))) {
+            const payload = res?.success && res.payload
+            if (!payload) {
                 throw new Error(useLocaleStore().t('加载系统配置失败'))
             }
-            applyPayload('config' in payload ? payload.config : payload)
-            baseline.value = clone(draft.value)
-            loaded.value = true
+            applySavedConfig('config' in payload ? payload.config : payload)
         } catch (e) {
             if (requestGeneration !== generation) {
                 return
@@ -205,36 +212,101 @@ export const useConfigStore = defineStore('config', () => {
         }
     }
 
-    /** 一次提交有改动的配置分区，返回持久化结果。 */
-    async function saveAll() {
+    async function readBack(revision: string | undefined, requestGeneration: number): Promise<ConfigSaveResult> {
+        const timeout = revision ? RELOAD_CONFIRM_TIMEOUT : LEGACY_READBACK_TIMEOUT
+        const deadline = performance.now() + timeout
+        const signal = AbortSignal.timeout(timeout)
+        const isCurrent = () => requestGeneration === generation && !signal.aborted && performance.now() < deadline
+        let config: AllConfig | undefined
+        while (isCurrent()) {
+            try {
+                const res = await api.systemConfig({ signal, silentStatuses: revision ? RELOAD_STATUSES : undefined })
+                if (!isCurrent()) {
+                    break
+                }
+                const payload = res?.success && res.payload
+                // 裸响应可能是旧节点的运行快照，不能覆盖刚提交的草稿。
+                if (!payload || !('config' in payload) || !payload.config) {
+                    break
+                }
+                if (!revision) {
+                    config = payload.config
+                    break
+                }
+                const { savedRevision, runningRevision } = payload
+                if (typeof savedRevision !== 'string' || !savedRevision) {
+                    break
+                }
+                config = payload.config
+                if (savedRevision !== revision) {
+                    return { status: 'mismatch', config }
+                }
+                if (runningRevision === revision) {
+                    return { status: 'applied', config }
+                }
+            } catch (e) {
+                if (!isCurrent()) {
+                    break
+                }
+                if (!isAxiosError(e)) {
+                    throw e
+                }
+                const status = e.response?.status
+                if (!revision || status === undefined || !RELOAD_STATUSES.includes(status)) {
+                    break
+                }
+            }
+            const delay = Math.min(RELOAD_POLL_INTERVAL, deadline - performance.now())
+            if (delay <= 0) {
+                break
+            }
+            await new Promise(resolve => setTimeout(resolve, delay))
+        }
+        return { status: 'unconfirmed', config }
+    }
+
+    /** 一次提交有改动的分区，区分保存与生效。 */
+    async function saveAll(onApplied: () => Promise<void>): Promise<ConfigSaveResult['status'] | undefined> {
         if (!loaded.value || loading.value || saving.value) {
-            return false
+            return
         }
         const payload = changedPayload()
         if (Object.keys(payload).length === 0) {
-            return false
+            return
         }
         const requestGeneration = generation
         saving.value = true
         error.value = ''
-        let persisted = false
         try {
-            await api.systemConfigUpdate(payload)
+            const res = await api.systemConfigUpdate(payload)
             if (requestGeneration !== generation) {
-                return false
+                return
             }
-            persisted = true
-            // 已保存快照包含归一化结果，并已脱敏。
-            await load(true)
-            return requestGeneration === generation
+            if (res?.success !== true) {
+                throw new Error(useLocaleStore().t('保存系统配置失败'))
+            }
+            const revision = typeof res.payload?.revision === 'string' ? res.payload.revision : undefined
+            const result = await readBack(revision, requestGeneration)
+            if (requestGeneration !== generation) {
+                return
+            }
+            if (result.config) {
+                applySavedConfig(result.config)
+            } else {
+                // 未读到可信的保存快照：保留草稿，要求重新加载后再编辑。
+                loaded.value = false
+                error.value = useLocaleStore().t('加载系统配置失败')
+            }
+            if (result.status === 'applied') {
+                await onApplied()
+            }
+            if (requestGeneration !== generation) {
+                return
+            }
+            return result.status
         } catch (e) {
             if (requestGeneration !== generation) {
-                return false
-            }
-            if (persisted) {
-                // 保留草稿，等重新读取成功后再允许下一次保存。
-                loaded.value = false
-                return true
+                return
             }
             error.value = e instanceof Error ? e.message : useLocaleStore().t('保存系统配置失败')
             throw e

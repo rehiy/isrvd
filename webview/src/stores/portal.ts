@@ -48,14 +48,15 @@ export const usePortalStore = defineStore('portal', () => {
         await loadBootstrap(true)
     }
 
-    async function loadBootstrap(clearOnEmpty = false) {
+    async function loadBootstrap(clearOnEmpty = false, signal?: AbortSignal) {
         systemStore.initialized = false
         const request = ++bootstrapRequest
         const sessionVersion = authStore.sessionVersion
-        const isCurrent = () => request === bootstrapRequest && authStore.sessionVersion === sessionVersion
+        const isLatest = () => request === bootstrapRequest
+        const isCurrent = () => isLatest() && authStore.sessionVersion === sessionVersion
         try {
-            const res = await api.overviewBootstrap()
-            if (!isCurrent()) {
+            const res = await api.overviewBootstrap(signal ? { signal, headers: { 'Cache-Control': 'no-cache' } } : undefined)
+            if (!isCurrent() || signal?.aborted) {
                 return
             }
             if (res?.payload) {
@@ -65,12 +66,14 @@ export const usePortalStore = defineStore('portal', () => {
                 clearAuth()
             }
         } catch (e) {
-            if (!isCurrent()) {
-                return
+            if (isCurrent() && !signal?.aborted) {
+                console.error('Portal bootstrap failed:', e)
             }
-            console.error('Portal bootstrap failed:', e)
+        } finally {
+            if (isLatest()) {
+                systemStore.initialized = true
+            }
         }
-        systemStore.initialized = true
     }
 
     // ─── 登出：清理认证并重置页面级配置草稿（避免残留未提交的密钥）───
@@ -105,7 +108,7 @@ export const usePortalStore = defineStore('portal', () => {
     return {
         // Portal 方法
         initialize,
-        refresh: () => loadBootstrap(),
+        refresh: (signal?: AbortSignal) => loadBootstrap(false, signal),
 
         // Auth Store 状态（响应式）
         authMode: authRefs.authMode,

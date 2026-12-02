@@ -17,6 +17,8 @@ import type {
     // System
     AllConfig,
     AuditLog,
+    SystemConfigResult,
+    SystemConfigUpdateResult,
     // Account
     AuthLogin,
     AuthLoginResult,
@@ -147,8 +149,8 @@ import type {
 class ApiService {
     // ==================== Overview 系统概览 ====================
 
-    overviewBootstrap() {
-        return http.get<BootstrapData>('overview/bootstrap')
+    overviewBootstrap(config?: AxiosRequestConfig) {
+        return http.get<BootstrapData>('overview/bootstrap', config)
     }
 
     overviewVersion(config?: AxiosRequestConfig) {
@@ -161,15 +163,15 @@ class ApiService {
 
     // ==================== System 系统相关 ====================
 
-    systemConfig(acceptReload = false) {
-        return http.get<AllConfig | { config: AllConfig }>('system/config', {
+    systemConfig(config?: HttpRequestConfig) {
+        return http.get<AllConfig | SystemConfigResult>('system/config', {
+            ...config,
             params: { stored: true },
-            ...(acceptReload ? { validateStatus: (status: number) => status === 200 || status === 503 } : {}),
         })
     }
 
     systemConfigUpdate(data: Partial<AllConfig>) {
-        return http.put<void>('system/config', data)
+        return http.put<SystemConfigUpdateResult>('system/config', data)
     }
 
     systemAuditLogs(params?: { username?: string; limit?: number }) {
