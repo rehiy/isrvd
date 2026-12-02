@@ -81,7 +81,7 @@ isrvd_post "/filer/rename" '{"path":"<OLD_PATH>","target":"<TARGET_DIR>/<NAME>"}
 isrvd_post "/filer/rename" '{"path":"<OLD_PATH>","target":"/<TARGET_DIR>/<NAME>"}'
 ```
 
-`target` 由后端解析并校验用户目录边界；目标父目录不存在时会自动创建，越界路径会被拒绝。
+`target` 由后端解析并校验用户目录边界；目标父目录不存在时会自动创建。越界路径，以及源或目标指向主目录的请求，均返回 `403`。
 
 ## 删除
 

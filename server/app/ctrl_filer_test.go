@@ -1,29 +1,33 @@
 package app
 
 import (
-	"path/filepath"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+
+	"github.com/gin-gonic/gin"
+
+	"isrvd/server/config"
+	"isrvd/server/service/filer"
 )
 
 func TestFilerHomeRootGuard(t *testing.T) {
-	home := filepath.Join(t.TempDir(), "share")
-	tests := []struct {
-		path string
-		root bool
-	}{
-		{".", true},
-		{"/", true},
-		{"nested/..", true},
-		{"/nested/..", true},
-		{"nested/file.txt", false},
-		{"file.txt", false},
-		{"nested", false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.path, func(t *testing.T) {
-			absPath := filepath.Join(home, tt.path)
-			if got := isFilerHomeRoot(absPath, home); got != tt.root {
-				t.Errorf("path %q resolves to %q: root=%v, want %v", tt.path, absPath, got, tt.root)
+	previous := config.Current()
+	snapshot := *previous
+	snapshot.Members = map[string]*config.MemberConfig{"member": {HomeDirectory: t.TempDir()}}
+	config.Publish(&snapshot)
+	t.Cleanup(func() { config.Publish(previous) })
+
+	app := &App{filerSvc: filer.NewService()}
+	for _, path := range []string{".", "/", "nested/..", "/nested/.."} {
+		t.Run(path, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequest(http.MethodDelete, "/?path="+path, nil)
+			c.Set("username", "member")
+			app.filerFileDelete(c)
+			if w.Code != http.StatusForbidden {
+				t.Fatalf("response = %d %s", w.Code, w.Body)
 			}
 		})
 	}

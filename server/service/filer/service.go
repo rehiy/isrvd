@@ -43,17 +43,28 @@ type FileInfo struct {
 	ModTime    time.Time `json:"modTime"`              // 最后修改时间
 }
 
-// AbsPath 解析用户相对路径为绝对路径，并防止目录遍历和符号链接逃逸
-// 安全策略：解析所有符号链接后，验证实际路径仍在 home 目录内
-func (s *Service) AbsPath(username, path string) (string, error) {
+var (
+	ErrPathOutsideHome = errors.New("路径越界，拒绝访问")
+	ErrHomeArchive     = errors.New("不允许删除或压缩文件管理根目录")
+	ErrHomeRename      = errors.New("不允许重命名文件管理根目录")
+)
+
+func memberHome(username string) string {
 	snapshot := config.Current()
-	home := filepath.Clean(filepath.Join(snapshot.Server.RootDirectory, "share"))
 	if username != "" {
 		if member, ok := snapshot.Members[username]; ok {
-			home = filepath.Clean(member.HomeDirectory)
+			return filepath.Clean(member.HomeDirectory)
 		}
 	}
+	return filepath.Clean(filepath.Join(snapshot.Server.RootDirectory, "share"))
+}
 
+// AbsPath 解析用户相对路径为绝对路径，并防止目录遍历和符号链接逃逸。
+func (s *Service) AbsPath(username, path string) (string, error) {
+	return resolvePath(memberHome(username), username, path)
+}
+
+func resolvePath(home, username, path string) (string, error) {
 	// 构建请求的绝对路径
 	abs := filepath.Clean(filepath.Join(home, path))
 
@@ -85,11 +96,11 @@ func (s *Service) AbsPath(username, path string) (string, error) {
 	rel, err := filepath.Rel(homeReal, realPath)
 	if err != nil {
 		logman.Warn("Path escape attempt", "username", username, "path", path, "realPath", realPath, "error", err)
-		return "", fmt.Errorf("路径越界，拒绝访问")
+		return "", ErrPathOutsideHome
 	}
 	if rel == ".." || filepath.IsAbs(rel) || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		logman.Warn("Path escape attempt", "username", username, "path", path, "realPath", realPath, "home", homeReal)
-		return "", fmt.Errorf("路径越界，拒绝访问")
+		return "", ErrPathOutsideHome
 	}
 
 	return abs, nil
@@ -230,19 +241,93 @@ func (s *Service) FileMkdir(absPath string) error {
 	return os.Mkdir(absPath, 0755)
 }
 
-// FileDelete 删除文件或目录
-func (s *Service) FileDelete(absPath string) error {
-	return os.RemoveAll(absPath)
+func scopedHome(username string) (string, error) {
+	member := config.Current().Members[username]
+	if member == nil || member.HomeDirectory == "" {
+		return "", ErrPathOutsideHome
+	}
+	return filepath.Clean(member.HomeDirectory), nil
 }
 
-// FileRename 重命名或移动文件
-// 当目标父目录不存在时会自动创建（0755）。如果后续 rename 失败，已创建的空目录不会被清理。
-// 调用方需保证 targetPath 已通过 AbsPath 校验，确保不越界。
-func (s *Service) FileRename(absPath, targetPath string) error {
-	if err := os.MkdirAll(filepath.Dir(targetPath), 0755); err != nil {
+func scopedPath(home, username, path string, rootErr error) (string, error) {
+	rel, err := filepath.Rel(home, filepath.Join(home, path))
+	if err != nil || !filepath.IsLocal(rel) {
+		return "", ErrPathOutsideHome
+	}
+	if rel == "." {
+		return "", rootErr
+	}
+	if _, err := resolvePath(home, username, rel); err != nil {
+		return "", err
+	}
+	homeReal, err := filepath.EvalSymlinks(home)
+	if err != nil {
+		return "", err
+	}
+
+	// os.Root 不跟随绝对符号链接。只解析已有的父目录，保留末级及待创建的路径分量。
+	parent, suffix := filepath.Dir(rel), filepath.Base(rel)
+	for {
+		resolved, err := filepath.EvalSymlinks(filepath.Join(homeReal, parent))
+		if err == nil {
+			dir, err := filepath.Rel(homeReal, resolved)
+			if err != nil || !filepath.IsLocal(dir) {
+				return "", ErrPathOutsideHome
+			}
+			return filepath.Join(dir, suffix), nil
+		}
+		if !errors.Is(err, os.ErrNotExist) || parent == "." {
+			return "", err
+		}
+		suffix = filepath.Join(filepath.Base(parent), suffix)
+		parent = filepath.Dir(parent)
+	}
+}
+
+// FileDelete 删除成员目录内的文件，不允许删除成员根目录。
+func (s *Service) FileDelete(username, path string) error {
+	home, err := scopedHome(username)
+	if err != nil {
 		return err
 	}
-	return os.Rename(absPath, targetPath)
+	name, err := scopedPath(home, username, path, ErrHomeArchive)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return root.RemoveAll(name)
+}
+
+// FileRename 移动成员目录内的文件。相对目标从原路径所在目录解析，斜杠开头的目标从成员目录解析。
+func (s *Service) FileRename(username, path, target string) error {
+	home, err := scopedHome(username)
+	if err != nil {
+		return err
+	}
+	name, err := scopedPath(home, username, path, ErrHomeRename)
+	if err != nil {
+		return err
+	}
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(filepath.Dir(path), target)
+	}
+	targetName, err := scopedPath(home, username, target, ErrHomeRename)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err := root.MkdirAll(filepath.Dir(targetName), 0755); err != nil {
+		return err
+	}
+	return root.Rename(name, targetName)
 }
 
 // FileChmod 修改文件权限
@@ -279,9 +364,22 @@ func (s *Service) DirSize(ctx context.Context, absPath string) (int64, error) {
 	return size, ctx.Err()
 }
 
-// FileZip 压缩文件或目录
-func (s *Service) FileZip(ctx context.Context, absPath string) error {
-	return helper.CreateZIP(ctx, absPath)
+// FileZip 在成员目录内创建压缩包，不允许压缩成员根目录。
+func (s *Service) FileZip(ctx context.Context, username, path string) error {
+	home, err := scopedHome(username)
+	if err != nil {
+		return err
+	}
+	name, err := scopedPath(home, username, path, ErrHomeArchive)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return helper.CreateRootZIP(ctx, root, name)
 }
 
 // FileUnzip 解压 zip 文件

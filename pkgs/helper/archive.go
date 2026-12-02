@@ -150,13 +150,27 @@ func CreateZIP(ctx context.Context, source string) error {
 		return err
 	}
 	defer root.Close()
-	return WriteRootFile(ctx, root, filepath.Base(source)+".zip", false, func(out io.Writer) error {
+	return CreateRootZIP(ctx, root, filepath.Base(source))
+}
+
+// CreateRootZIP 压缩根目录内的 source，在它的同级目录原子发布 ZIP。
+func CreateRootZIP(ctx context.Context, root *os.Root, source string) error {
+	parent := filepath.Dir(source)
+	return WriteRootFile(ctx, root, source+".zip", false, func(out io.Writer) error {
+		info, err := root.Lstat(source)
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() && !info.Mode().IsRegular() {
+			return fmt.Errorf("不支持的 ZIP 文件类型: %s", filepath.Base(source))
+		}
 		archive := zip.NewWriter(out)
-		err := filepath.WalkDir(source, func(filename string, entry fs.DirEntry, walkErr error) error {
+		err = fs.WalkDir(root.FS(), filepath.ToSlash(source), func(filename string, _ fs.DirEntry, walkErr error) error {
 			if err := errors.Join(ctx.Err(), walkErr); err != nil {
 				return err
 			}
-			info, err := entry.Info()
+			filename = filepath.FromSlash(filename)
+			info, err := root.Lstat(filename)
 			if err != nil {
 				return err
 			}
@@ -181,7 +195,7 @@ func CreateZIP(ctx context.Context, source string) error {
 			if err != nil || info.IsDir() {
 				return err
 			}
-			file, err := root.Open(name)
+			file, err := root.Open(filename)
 			if err != nil {
 				return err
 			}

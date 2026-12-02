@@ -14,6 +14,7 @@ import (
 
 	"isrvd/pkgs/helper"
 	"isrvd/server/config"
+	"isrvd/server/service/filer"
 )
 
 // defineFilerRoutes 定义 Filer 模块路由（RESTful）
@@ -93,13 +94,8 @@ func (app *App) filerFileDelete(c *gin.Context) {
 		return
 	}
 
-	absPath, ok := app.filerNonRootPath(c, req.Path)
-	if !ok {
-		return
-	}
-
-	if err := app.filerSvc.FileDelete(absPath); err != nil {
-		respondError(c, http.StatusInternalServerError, "无法删除文件")
+	if err := app.filerSvc.FileDelete(c.GetString("username"), req.Path); err != nil {
+		respondFilerMutationError(c, err, "无法删除文件")
 		return
 	}
 	respondSuccess(c, "文件删除成功", nil)
@@ -215,22 +211,8 @@ func (app *App) filerFileRename(c *gin.Context) {
 		return
 	}
 
-	absPath, ok := app.filerAbsPath(c, req.Path)
-	if !ok {
-		return
-	}
-
-	target := req.Target
-	if !filepath.IsAbs(target) {
-		target = filepath.Join(filepath.Dir(req.Path), target)
-	}
-	targetPath, ok := app.filerAbsPath(c, target)
-	if !ok {
-		return
-	}
-
-	if err := app.filerSvc.FileRename(absPath, targetPath); err != nil {
-		respondError(c, http.StatusInternalServerError, "无法重命名文件")
+	if err := app.filerSvc.FileRename(c.GetString("username"), req.Path, req.Target); err != nil {
+		respondFilerMutationError(c, err, "无法重命名文件")
 		return
 	}
 	respondSuccess(c, "文件重命名成功", nil)
@@ -344,14 +326,8 @@ func (app *App) filerFileZip(c *gin.Context) {
 		return
 	}
 
-	absPath, ok := app.filerNonRootPath(c, req.Path)
-	if !ok {
-		return
-	}
-
-	if err := app.filerSvc.FileZip(c.Request.Context(), absPath); err != nil {
-		logman.Error("Create zip failed", "path", absPath, "error", err)
-		respondError(c, http.StatusInternalServerError, "无法创建压缩文件")
+	if err := app.filerSvc.FileZip(c.Request.Context(), c.GetString("username"), req.Path); err != nil {
+		respondFilerMutationError(c, err, "无法创建压缩文件")
 		return
 	}
 	respondSuccess(c, "压缩文件创建成功", nil)
@@ -417,26 +393,14 @@ func bindFilerContent(c *gin.Context, app *App) (string, []byte, bool) {
 	return path, []byte(req.Content), true
 }
 
-// isFilerHomeRoot 防止把成员文件管理根目录作为可删除对象，或在其父目录生成 ZIP。
-func isFilerHomeRoot(absPath, home string) bool {
-	return filepath.Clean(absPath) == filepath.Clean(home)
-}
-
-func (app *App) filerNonRootPath(c *gin.Context, path string) (string, bool) {
-	absPath, ok := app.filerAbsPath(c, path)
-	if !ok {
-		return "", false
-	}
-	home, err := app.filerSvc.AbsPath(c.GetString("username"), ".")
-	if err != nil {
+func respondFilerMutationError(c *gin.Context, err error, message string) {
+	switch {
+	case errors.Is(err, filer.ErrPathOutsideHome), errors.Is(err, filer.ErrHomeArchive), errors.Is(err, filer.ErrHomeRename):
 		respondError(c, http.StatusForbidden, err.Error())
-		return "", false
+	default:
+		logman.Error("Filer mutation failed", "error", err)
+		respondError(c, http.StatusInternalServerError, message)
 	}
-	if isFilerHomeRoot(absPath, home) {
-		respondError(c, http.StatusForbidden, "不允许删除或压缩文件管理根目录")
-		return "", false
-	}
-	return absPath, true
 }
 
 func (app *App) filerAbsPath(c *gin.Context, path string) (string, bool) {
