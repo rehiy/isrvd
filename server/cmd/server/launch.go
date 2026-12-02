@@ -46,17 +46,20 @@ func runCenter() error {
 	// 先初始化 gin（模式与日志输出），网关内的 gin 路由随之生效；app 再次调用时复用同一实例
 	httpd.Engine(snapshot.Server.Debug)
 
-	nodes, err := node.NewService(snapshot)
-	if err != nil {
-		return err
-	}
+	// 先占用管理入口端口，再恢复已保存的端口转发。
 	public, err := net.Listen("tcp", snapshot.Server.ListenAddr)
 	if err != nil {
 		return fmt.Errorf("监听 %s 失败: %w", snapshot.Server.ListenAddr, err)
 	}
+	defer public.Close()
 	private, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return fmt.Errorf("监听回环端口失败: %w", err)
+	}
+	defer private.Close()
+	nodes, err := node.NewService(snapshot)
+	if err != nil {
+		return err
 	}
 
 	queryTokenRoutes, nodeModules := app.GatewayRoutes()

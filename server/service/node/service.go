@@ -178,7 +178,7 @@ func (s *Service) dropNode(id string, change func() error) error {
 }
 
 // ApplyConfig 仅由中控的配置发布回调调用。候选存储加载失败时不改变任何节点状态。
-// portmap 的监听地址和范围仍需重启生效。
+// portmap 的监听地址仍需重启生效。
 func (s *Service) ApplyConfig(snapshot *config.Snapshot) error {
 	root := snapshot.Server.RootDirectory
 	s.listenMu.Lock()

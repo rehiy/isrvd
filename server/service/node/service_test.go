@@ -2,6 +2,7 @@ package node
 
 import (
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -20,7 +21,14 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	rootA, rootB := t.TempDir(), t.TempDir()
 	cfgA := &config.Snapshot{Server: &config.ServerConfig{RootDirectory: rootA}}
 	cfgB := &config.Snapshot{Server: &config.ServerConfig{RootDirectory: rootB}}
-	oldRule := PortMap{Proto: ProtoTCP, Listen: 10000, Target: "127.0.0.1:80"}
+	probe, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldRule := PortMap{Proto: ProtoTCP, Listen: probe.Addr().(*net.TCPAddr).Port, Target: "127.0.0.1:80"}
+	if err := probe.Close(); err != nil {
+		t.Fatal(err)
+	}
 	key := portKey{oldRule.Proto, oldRule.Listen}
 	seed := func(root string, records []*Node) {
 		t.Helper()
@@ -49,10 +57,10 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	changed := &nodeConn{nodeID: "change", tokenHash: "old-token"}
 	pending := svc.nodes.byID("pending")
 	svc.conns["keep"], svc.conns["change"], svc.connecting["pending"] = kept, changed, pending
-	closer := &testPortCloser{}
-	listener := &portListener{nodeID: "change", proto: oldRule.Proto, port: oldRule.Listen, closer: closer}
-	listener.target.Store(&oldRule.Target)
-	svc.listeners[key] = listener
+	listener := svc.listeners[key]
+	if listener == nil || listener.nodeID != "change" {
+		t.Fatal("saved port map was not restored without port range configuration")
+	}
 
 	pathB := filepath.Join(rootB, nodeListFile)
 	if err := os.WriteFile(pathB, []byte("["), 0600); err != nil {
@@ -65,7 +73,7 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	if err := svc.ApplyConfig(cfgB); err == nil {
 		t.Fatal("malformed node file should reject reconfiguration")
 	}
-	if svc.nodes.root != rootA || svc.conns["change"] != changed || svc.connecting["pending"] != pending || svc.listeners[key] != listener || closer.closed {
+	if svc.nodes.root != rootA || svc.conns["change"] != changed || svc.connecting["pending"] != pending || svc.listeners[key] != listener || listener.closed {
 		t.Fatal("failed application detached existing service state")
 	}
 	if err := os.Remove(pathB); err != nil {
@@ -79,7 +87,7 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	if err := svc.ApplyConfig(cfgB); err != nil {
 		t.Fatal(err)
 	}
-	if svc.nodes.root != rootB || svc.conns["keep"] != kept || svc.connecting["pending"] != nil || svc.listeners[key] != nil || !closer.closed {
+	if svc.nodes.root != rootB || svc.conns["keep"] != kept || svc.connecting["pending"] != nil || svc.listeners[key] != nil || !listener.closed {
 		t.Fatal("successful application did not reconcile node service state")
 	}
 	if _, err := svc.connFor("change"); !errors.Is(err, errOffline) {
@@ -94,11 +102,4 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	if svc.attach(&nodeConn{nodeID: "pending"}, pending) {
 		t.Fatal("invalidated handshake attached after the old root was restored")
 	}
-}
-
-type testPortCloser struct{ closed bool }
-
-func (c *testPortCloser) Close() error {
-	c.closed = true
-	return nil
 }

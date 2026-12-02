@@ -59,7 +59,7 @@ etcd 配置监听在首次连接、重连后重新读取最新状态，读取失
 | `metrics` | 本机与容器 Prometheus 出口开关（`hostEnabled` / `containersEnabled`；缺省 true，false 关闭出口，不影响其他监控或告警） |
 | `notify` | Webhook 通道、CPU/内存/磁盘规则，以及容器异常、任务失败、网关证书到期和受管节点离线告警；默认关闭应用故障告警 |
 | `marketplace` | 应用市场地址 |
-| `portmap` | 中控端口转发（`range` 监听端口范围 / `bind` 监听地址；仅 center 模式使用，修改后重启生效；与 Docker 容器端口映射无关） |
+| `portmap` | 中控端口转发（`bind` 监听地址；仅 center 模式使用，修改后重启生效；与 Docker 容器端口映射无关） |
 | `links` | 自定义快捷链接（名称、URL、图标） |
 | `members` | 用户账号、家目录、Founder 标记、路由权限、Passkey 与 TOTP 信息 |
 
@@ -132,7 +132,7 @@ isrvd_get "/system/config"
 | monitor | object | `{interval}`（采集间隔秒数；未配置或非法值表示禁用） |
 | metrics | object | `{hostEnabled, containersEnabled}`（缺省 true；false 关闭对应 Prometheus 出口，不影响其他监控或告警） |
 | marketplace | object | `{url}` |
-| portmap | object | `{range, bind}`（中控端口转发，与 Docker 容器端口映射无关；`range` 如 `20000-20999` 或单个端口，留空不启用；`bind` 为监听 IP，默认 `127.0.0.1`；格式无效返回 `400`；修改后重启生效） |
+| portmap | object | `{bind}`（中控端口转发，与 Docker 容器端口映射无关；`bind` 为监听 IP，默认 `127.0.0.1`；格式无效返回 `400`；修改后重启生效） |
 | links | object[] | `{label, url, icon}` |
 
 > `schema.version` 由系统维护，`members` 请用 `/account/member*` 接口，二者均不通过该接口返回或修改。

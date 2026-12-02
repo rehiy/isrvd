@@ -126,7 +126,7 @@ export default toNative(NodePortMapModal)
         <div class="min-w-0">
           <label class="form-label">{{ $t('中控监听端口') }} <span class="text-red-500">*</span></label>
           <input v-model.number="listen" type="number" min="1" max="65535" required class="input" />
-          <p class="form-help">{{ $t('须在中控配置 portmap.range 允许的范围内') }} · {{ $t('例如：') }}<code>20022</code></p>
+          <p class="form-help">{{ $t('例如：') }}<code>20022</code></p>
         </div>
 
         <div class="min-w-0">

@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
-
-	"isrvd/server/config"
 )
 
 // 端口转发：中控监听 Listen，经隧道在受管机上连接 Target，双向中继 TCP 字节流或 UDP 数据报。
@@ -38,8 +36,8 @@ const (
 	maxTargetLen = 200
 )
 
-// normalizePortMaps 校验并规整规则；监听端口须在中控配置 portmap.range 允许的范围内。
-func normalizePortMaps(in []PortMap, allow *config.PortMapConfig) ([]PortMap, error) {
+// normalizePortMaps 校验并规整规则。
+func normalizePortMaps(in []PortMap) ([]PortMap, error) {
 	if len(in) > maxPortMaps {
 		return nil, fmt.Errorf("每个节点最多 %d 条转发规则", maxPortMaps)
 	}
@@ -54,12 +52,8 @@ func normalizePortMaps(in []PortMap, allow *config.PortMapConfig) ([]PortMap, er
 		if f.Proto != ProtoTCP && f.Proto != ProtoUDP {
 			return nil, errors.New("转发协议只能是 tcp 或 udp")
 		}
-		if !allow.Enabled() {
-			return nil, errors.New("中控未启用端口转发，请在配置文件 portmap.range 中设置后重启")
-		}
-		if !allow.PortAllowed(f.Listen) {
-			lo, hi := allow.PortRange()
-			return nil, fmt.Errorf("监听端口 %d 不在允许范围 %d-%d 内", f.Listen, lo, hi)
+		if err := validateListenPort(f.Listen); err != nil {
+			return nil, err
 		}
 		target, err := normalizeTarget(f.Target)
 		if err != nil {
@@ -74,6 +68,13 @@ func normalizePortMaps(in []PortMap, allow *config.PortMapConfig) ([]PortMap, er
 		out = append(out, f)
 	}
 	return out, nil
+}
+
+func validateListenPort(port int) error {
+	if port < 1 || port > 65535 {
+		return errors.New("监听端口须为 1–65535")
+	}
+	return nil
 }
 
 // hostPattern 目标主机名（IP 另行用 net.ParseIP 校验）

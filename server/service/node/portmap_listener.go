@@ -90,7 +90,7 @@ func closePortFlows(conns map[net.Conn]struct{}, sessions map[string]*udpSession
 // NodePortMapUpdate 整体替换节点的端口转发规则。先确认新增端口可监听，再持久化，最后撤销被移除的监听；
 // 任一步失败都回滚，不会出现「已保存但未生效」。
 func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, error) {
-	rules, err := normalizePortMaps(req.PortMaps, s.portmap)
+	rules, err := normalizePortMaps(req.PortMaps)
 	if err != nil {
 		return nil, err
 	}
@@ -194,10 +194,6 @@ func (s *Service) restorePortMaps(nodes []*Node) {
 			continue
 		}
 		for _, f := range n.PortMaps {
-			if !s.portmap.PortAllowed(f.Listen) {
-				logger.Warn("端口转发未启用或端口超出允许范围，已跳过", "node", n.ID, "listen", f.Listen, "proto", f.Proto)
-				continue
-			}
 			if s.listeners[portKey{f.Proto, f.Listen}] != nil {
 				continue
 			}
@@ -210,6 +206,9 @@ func (s *Service) restorePortMaps(nodes []*Node) {
 
 // portmapStart 开始监听一条规则，调用方须持有 listenMu。
 func (s *Service) portmapStart(nodeID string, f PortMap) error {
+	if err := validateListenPort(f.Listen); err != nil {
+		return err
+	}
 	addr := net.JoinHostPort(s.portmap.BindAddr(), strconv.Itoa(f.Listen))
 	l := &portListener{nodeID: nodeID, proto: f.Proto, port: f.Listen, conns: map[net.Conn]struct{}{}, sessions: map[string]*udpSession{}}
 	l.target.Store(new(f.Target))
