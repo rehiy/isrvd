@@ -85,7 +85,7 @@ func closePortFlows(conns map[net.Conn]struct{}, sessions map[string]*udpSession
 	}
 }
 
-// NodePortMapUpdate 整体替换节点的端口转发规则。新增监听成功后提交；
+// NodePortMapUpdate 整体替换节点的端口转发规则。先绑定端口，保存成功后开始转发。
 // 修改到重叠地址时先释放旧监听，失败时尝试恢复。
 func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, error) {
 	rules, err := normalizePortMaps(req.PortMaps)
@@ -121,15 +121,15 @@ func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, 
 		}
 	}
 
-	var started []portKey
+	var pending []*portListener
 	var released []PortMap
 	committed := false
 	defer func() {
 		if committed {
 			return
 		}
-		for _, key := range started {
-			s.portmapStop(key)
+		for _, listener := range pending {
+			listener.close()
 		}
 		for _, old := range released {
 			if err := s.portmapStart(id, old); err != nil {
@@ -156,10 +156,11 @@ func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, 
 				released = append(released, old)
 			}
 		}
-		if err := s.portmapStart(id, r); err != nil {
+		listener, err := bindPortMap(id, r)
+		if err != nil {
 			return nil, err
 		}
-		started = append(started, key)
+		pending = append(pending, listener)
 	}
 
 	updated, err := s.nodes.update(id, func(m *Node) error {
@@ -178,6 +179,9 @@ func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, 
 		if l.nodeID == id && !keep[key] {
 			s.portmapStop(key)
 		}
+	}
+	for _, listener := range pending {
+		s.activatePortMap(listener)
 	}
 	for _, r := range rules {
 		s.listeners[r.key()].replaceTarget(r.Target)
@@ -222,12 +226,22 @@ func (s *Service) restorePortMaps(nodes []*Node) {
 
 // portmapStart 开始监听一条规则，调用方须持有 listenMu。
 func (s *Service) portmapStart(nodeID string, f PortMap) error {
-	if err := validateListenPort(f.Listen); err != nil {
+	listener, err := bindPortMap(nodeID, f)
+	if err != nil {
 		return err
+	}
+	s.activatePortMap(listener)
+	return nil
+}
+
+// bindPortMap 预留套接字，转发由 activatePortMap 启动。
+func bindPortMap(nodeID string, f PortMap) (*portListener, error) {
+	if err := validateListenPort(f.Listen); err != nil {
+		return nil, err
 	}
 	key := f.key()
 	if !key.bind.IsValid() {
-		return errPortMapBind
+		return nil, errPortMapBind
 	}
 	family := "6"
 	if key.bind.Is4() {
@@ -240,23 +254,31 @@ func (s *Service) portmapStart(nodeID string, f PortMap) error {
 	case ProtoTCP:
 		ln, err := net.Listen(ProtoTCP+family, addr)
 		if err != nil {
-			return fmt.Errorf("监听 %s/tcp 失败: %w", addr, err)
+			return nil, fmt.Errorf("监听 %s/tcp 失败: %w", addr, err)
 		}
 		l.closer = ln
-		go s.acceptTCP(ln, l)
 	case ProtoUDP:
 		pc, err := net.ListenPacket(ProtoUDP+family, addr)
 		if err != nil {
-			return fmt.Errorf("监听 %s/udp 失败: %w", addr, err)
+			return nil, fmt.Errorf("监听 %s/udp 失败: %w", addr, err)
 		}
 		l.closer = pc
-		go s.serveUDP(pc, l)
 	default:
-		return errors.New("转发协议只能是 tcp 或 udp")
+		return nil, errors.New("转发协议只能是 tcp 或 udp")
 	}
-	s.listeners[key] = l
-	logger.Info("端口转发已监听", "node", nodeID, "listen", addr, "proto", f.Proto, "target", f.Target)
-	return nil
+	return l, nil
+}
+
+// activatePortMap 安装已保存的规则并开始转发，调用方须持有 listenMu。
+func (s *Service) activatePortMap(l *portListener) {
+	s.listeners[l.key] = l
+	switch socket := l.closer.(type) {
+	case net.Listener:
+		go s.acceptTCP(socket, l)
+	case net.PacketConn:
+		go s.serveUDP(socket, l)
+	}
+	logger.Info("端口转发已监听", "node", l.nodeID, "listen", l.key.address(), "proto", l.key.proto, "target", l.targetAddr())
 }
 
 // portmapStop 停止监听并断开其连接，调用方须持有 listenMu。

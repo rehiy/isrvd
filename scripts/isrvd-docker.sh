@@ -17,6 +17,7 @@ DOCKER_IMAGE=""
 DEPLOYMENT_ENV=()
 DEPLOYMENT_MODE=""
 PORTMAP_PUBLISH=()
+CLEAR_PORTMAP_PUBLISH=false
 DOWNLOAD_TMP_FILE=""
 RELEASE_AREA=""
 RELEASE_COUNTRY=""
@@ -88,6 +89,10 @@ parse_options() {
                 PORTMAP_PUBLISH+=("$2")
                 shift
                 ;;
+            --clear-publish)
+                [ "$command" = update ] || fail "--clear-publish is only valid for update"
+                CLEAR_PORTMAP_PUBLISH=true
+                ;;
             --tag|--variant)
                 [ "$command" = install ] || [ "$command" = update ] || fail "Image options require install or update"
                 [ "$#" -ge 2 ] && [ -n "$2" ] || fail "$1 requires a value"
@@ -108,6 +113,9 @@ parse_options() {
         shift
     done
     if [ "$command" != install ]; then
+        if [ "$CLEAR_PORTMAP_PUBLISH" = true ] && [ "${#PORTMAP_PUBLISH[@]}" -gt 0 ]; then
+            fail "--clear-publish cannot be used with --publish"
+        fi
         if [ -n "$DOCKER_TAG" ] && [ -n "$DOCKER_VARIANT" ]; then
             validate_image_layout "$DOCKER_TAG" "$DOCKER_VARIANT"
         fi
@@ -391,7 +399,10 @@ update() {
             ISRVD_CENTER_URL=*|ISRVD_NODE_TOKEN=*) DEPLOYMENT_ENV+=("$entry") ;;
         esac
     done <<< "$environment"
-    [ "$DEPLOYMENT_MODE" = center ] || [ "${#PORTMAP_PUBLISH[@]}" -eq 0 ] || fail "--publish requires center mode"
+    if [ "$DEPLOYMENT_MODE" != center ]; then
+        [ "${#PORTMAP_PUBLISH[@]}" -eq 0 ] || fail "--publish requires center mode"
+        [ "$CLEAR_PORTMAP_PUBLISH" = false ] || fail "--clear-publish requires center mode"
+    fi
     old_image=$(docker inspect --format '{{.Config.Image}}' "$SERVICE_NAME")
     previous_variant=$(docker inspect --format '{{index .Config.Labels "io.isrvd.variant"}}' "$SERVICE_NAME")
     case "$previous_variant" in
@@ -419,7 +430,7 @@ update() {
     print_banner "Docker Updater"
     echo "  Image:   $DOCKER_IMAGE"
     docker pull "$DOCKER_IMAGE"
-    if [ "$DEPLOYMENT_MODE" = center ] && [ "${#PORTMAP_PUBLISH[@]}" -eq 0 ]; then
+    if [ "$DEPLOYMENT_MODE" = center ] && [ "$CLEAR_PORTMAP_PUBLISH" = false ] && [ "${#PORTMAP_PUBLISH[@]}" -eq 0 ]; then
         restore_portmap_publish "$previous_variant"
     fi
     docker rename "$SERVICE_NAME" "$backup"
@@ -460,7 +471,7 @@ uninstall() {
 print_usage() {
     cat <<EOF
 Usage: $0 install [--data PATH] [--tag TAG] [--variant slim|caddy|apisix] [--publish PORT] [--cn|--global|--auto]
-       $0 update [--tag TAG] [--variant slim|caddy|apisix] [--publish PORT] [--cn|--global|--auto]
+       $0 update [--tag TAG] [--variant slim|caddy|apisix] [--publish PORT | --clear-publish] [--cn|--global|--auto]
        $0 uninstall
 
 Fully containerized deployment only. For systemd + component containers, use isrvd-system.sh.
@@ -477,8 +488,9 @@ Install reads exported environment variables:
   ISRVD_NODE_TOKEN    Required for agent
 Agents do not publish 8080. For center port forwarding, set the rule’s listen IP to 0.0.0.0
 and pass Docker mappings with repeatable --publish (e.g. --publish 20022:20022).
-Update preserves existing extra mappings when --publish is omitted. Specify the
-full list of extra mappings when updating with --publish.
+Update preserves existing extra mappings by default. Use --publish to specify
+the full list of extra mappings, or --clear-publish to remove them all.
+The built-in Web and gateway port mappings are kept.
 --data PATH selects all installer-managed persistent files on install (default: /srv/isrvd), mounted at /data.
 Layout: conf/isrvd.yml, caddy/{caddy.json,config}, etcd/, apisix/{apisix.yaml,conf,cert,logs}.
 Without --data, a legacy /srv/data with conf/isrvd.yml is reused if /srv/isrvd has none.

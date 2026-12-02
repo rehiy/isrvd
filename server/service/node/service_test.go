@@ -2,11 +2,15 @@ package node
 
 import (
 	"errors"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 
+	"isrvd/pkgs/cstore"
 	"isrvd/server/config"
 )
 
@@ -170,5 +174,104 @@ func TestNodePortMapRebindRollsBackListener(t *testing.T) {
 	}
 	if svc.listeners[wildcard.key()] == nil || svc.listeners[original.key()] != nil {
 		t.Fatal("successful update did not replace the original listener")
+	}
+}
+
+type pendingPortMapStore struct {
+	cstore.Store
+	saving  chan struct{}
+	resume  chan struct{}
+	saveErr error
+}
+
+func (s *pendingPortMapStore) Get(string) ([]byte, error) { return nil, nil }
+
+func (s *pendingPortMapStore) CheckAndSet(string, []byte, []byte) error {
+	close(s.saving)
+	<-s.resume
+	return s.saveErr
+}
+
+func TestNodePortMapWaitsForPersistence(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		saveErr error
+	}{
+		{name: "commit"},
+		{name: "rollback", saveErr: errors.New("write failed")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			backend := &pendingPortMapStore{saving: make(chan struct{}), resume: make(chan struct{}), saveErr: tc.saveErr}
+			ts := cstore.NewTypedWith[[]*Node](backend, nodeListFile)
+			if _, err := ts.Get(); err != nil {
+				t.Fatal(err)
+			}
+			svc := &Service{
+				nodes:     &nodeStore{ts: ts, items: []*Node{{ID: "node", Status: StatusActive}}},
+				listeners: make(map[portKey]*portListener),
+			}
+			t.Cleanup(svc.Close)
+			resume := sync.OnceFunc(func() { close(backend.resume) })
+			t.Cleanup(resume)
+
+			probe, err := net.Listen("tcp4", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			rule := PortMap{Proto: ProtoTCP, Bind: "127.0.0.1", Listen: probe.Addr().(*net.TCPAddr).Port, Target: "127.0.0.1:80"}
+			if err := probe.Close(); err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan error, 1)
+			go func() {
+				_, err := svc.NodePortMapUpdate("node", &PortMapRequest{PortMaps: []PortMap{rule}})
+				done <- err
+			}()
+			select {
+			case <-backend.saving:
+			case err := <-done:
+				t.Fatalf("update did not reach persistence: %v", err)
+			case <-time.After(3 * time.Second):
+				t.Fatal("update did not reach persistence")
+			}
+			addr := rule.key().address()
+			client, err := net.DialTimeout("tcp4", addr, time.Second)
+			if err != nil {
+				t.Fatalf("port was not reserved before saving: %v", err)
+			}
+			defer client.Close()
+
+			var readByte [1]byte
+			if err := client.SetReadDeadline(time.Now().Add(150 * time.Millisecond)); err != nil {
+				t.Fatal(err)
+			}
+			var readErr net.Error
+			// An active forwarder would accept the connection and close it because the node is offline.
+			if _, err := client.Read(readByte[:]); !errors.As(err, &readErr) || !readErr.Timeout() {
+				t.Fatalf("listener handled traffic before persistence completed: %v", err)
+			}
+
+			resume()
+			if err := <-done; !errors.Is(err, tc.saveErr) {
+				t.Fatalf("save outcome: got %v, want %v", err, tc.saveErr)
+			}
+			if tc.saveErr != nil {
+				probe, err := net.Listen("tcp4", addr)
+				if err != nil {
+					t.Fatalf("failed save did not release the port: %v", err)
+				}
+				probe.Close()
+				if svc.listeners[rule.key()] != nil || len(svc.nodes.byID("node").PortMaps) != 0 {
+					t.Fatal("failed save installed a rule")
+				}
+				return
+			}
+			if err := client.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := client.Read(readByte[:]); !errors.Is(err, io.EOF) {
+				t.Fatalf("listener did not handle the connection after saving: %v", err)
+			}
+		})
 	}
 }
