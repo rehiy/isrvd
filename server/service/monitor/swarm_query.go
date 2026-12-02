@@ -2,18 +2,16 @@ package monitor
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	"isrvd/pkgs/docker"
-	svcDocker "isrvd/server/service/docker"
 	"isrvd/server/service/swarm"
 )
 
 // ContainerSamples 为 Swarm 资源查询提供只读容器采样。
 type ContainerSamples interface {
-	LatestContainerSamples(context.Context, time.Time) ([]svcDocker.ContainerSample, error)
-	ScanContainerSamples(context.Context, int64, func(Record)) error
+	LatestContainerSamples(context.Context, time.Time) ([]ContainerSample, error)
+	ScanContainerSamples(context.Context, int64, func(ContainerSample)) error
 }
 
 // SwarmResourceMonitor 聚合本地 Docker 引擎上的 Swarm 任务采样，支持 Manager 和 Worker。
@@ -54,12 +52,7 @@ func (m *SwarmResourceMonitor) Inspect(ctx context.Context, since int64) (*swarm
 		}
 	}
 	if since > 0 {
-		err := m.samples.ScanContainerSamples(ctx, now.Unix()-since, func(record Record) {
-			sample := svcDocker.ContainerSample{Ts: record.Ts, ContainerID: record.ContainerID, Swarm: record.Swarm}
-			if json.Unmarshal(record.Data, &sample.Data) == nil {
-				converter.AddHistory(sample)
-			}
-		})
+		err := m.samples.ScanContainerSamples(ctx, now.Unix()-since, converter.AddHistory)
 		if err != nil {
 			return nil, err
 		}

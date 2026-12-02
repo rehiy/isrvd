@@ -3,8 +3,18 @@ package docker
 import (
 	"context"
 
+	"github.com/docker/docker/api/types/container"
+
 	"isrvd/pkgs/docker"
 )
+
+// ContainerSample 是 Docker 容器采样的数据与归属类型。
+type ContainerSample struct {
+	Ts          int64                     `json:"ts"`
+	Data        *container.StatsResponse  `json:"data"`
+	ContainerID string                    `json:"container_id"`
+	Swarm       *docker.SwarmTaskIdentity `json:"swarm,omitempty"`
+}
 
 type ContainerSnapshotSample struct {
 	ID          string   `json:"id"`                    // 完整容器 ID

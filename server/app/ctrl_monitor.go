@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -22,6 +23,44 @@ func (app *App) defineMonitorRoutes() []Route {
 	}
 }
 
+type monitorRecordResponse struct {
+	Ts          int64                 `json:"ts"`
+	Data        json.RawMessage       `json:"data"`
+	ContainerID string                `json:"container_id,omitempty"`
+	Swarm       *monitorSwarmIdentity `json:"swarm,omitempty"`
+}
+
+type monitorSwarmIdentity struct {
+	ServiceID string `json:"serviceID"`
+	TaskID    string `json:"taskID"`
+	NodeID    string `json:"nodeID"`
+}
+
+// monitorRecordPayload 保留历史原始载荷中的未知字段，但不直接发送存储记录。
+func monitorRecordPayload(record *monitor.Record) *monitorRecordResponse {
+	if record == nil {
+		return nil
+	}
+	response := &monitorRecordResponse{Ts: record.Ts, Data: record.Data, ContainerID: record.ContainerID}
+	if record.Swarm != nil {
+		response.Swarm = &monitorSwarmIdentity{
+			ServiceID: record.Swarm.ServiceID, TaskID: record.Swarm.TaskID, NodeID: record.Swarm.NodeID,
+		}
+	}
+	return response
+}
+
+func monitorHistoryPayload(records []monitor.Record) []monitorRecordResponse {
+	if records == nil {
+		return nil
+	}
+	payload := make([]monitorRecordResponse, len(records))
+	for i := range records {
+		payload[i] = *monitorRecordPayload(&records[i])
+	}
+	return payload
+}
+
 func (app *App) monitorHostInspect(c *gin.Context) {
 	if app.monitorCollector == nil {
 		respondError(c, http.StatusServiceUnavailable, "监控采集器未启动")
@@ -30,11 +69,11 @@ func (app *App) monitorHostInspect(c *gin.Context) {
 	ctx := c.Request.Context()
 	since := monitorHistoryWindow(c)
 	if since == 0 {
-		respondSuccess(c, "ok", app.monitorCollector.CollectHostStatNow(ctx))
+		respondSuccess(c, "ok", monitorRecordPayload(app.monitorCollector.CollectHostStatNow(ctx)))
 		return
 	}
 	records, err := app.monitorCollector.History(ctx, "", since)
-	respondResult(c, records, err)
+	respondResult(c, monitorHistoryPayload(records), err)
 }
 
 func (app *App) monitorContainerInspect(c *gin.Context) {
@@ -50,16 +89,16 @@ func (app *App) monitorContainerInspect(c *gin.Context) {
 	ctx := c.Request.Context()
 	since := monitorHistoryWindow(c)
 	if since == 0 {
-		respondSuccess(c, "ok", app.monitorCollector.CollectContainerStatNow(ctx, id))
+		respondSuccess(c, "ok", monitorRecordPayload(app.monitorCollector.CollectContainerStatNow(ctx, id)))
 		return
 	}
 	if name := c.Query("name"); name != "" {
 		records, err := app.monitorCollector.HistoryByName(ctx, id, name, since)
-		respondResult(c, records, err)
+		respondResult(c, monitorHistoryPayload(records), err)
 		return
 	}
 	records, err := app.monitorCollector.History(ctx, id, since)
-	respondResult(c, records, err)
+	respondResult(c, monitorHistoryPayload(records), err)
 }
 
 func (app *App) monitorContainersInspect(c *gin.Context) {

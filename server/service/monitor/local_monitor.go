@@ -26,7 +26,11 @@ type Collector struct {
 
 // NewCollector 注入原始 Docker 来源及可选主机用量消费者，回调在 Start 前固定。
 func NewCollector(dockerRaw *docker.DockerService, onHost func(cpuPercent, memoryPercent, diskPercent float64)) *Collector {
-	cfg := config.Current()
+	return NewCollectorWithConfig(config.Current(), dockerRaw, onHost)
+}
+
+// NewCollectorWithConfig 使用装配方选定的快照创建采集器。
+func NewCollectorWithConfig(cfg *config.Snapshot, dockerRaw *docker.DockerService, onHost func(cpuPercent, memoryPercent, diskPercent float64)) *Collector {
 	dataDir := filepath.Join(cfg.Server.RootDirectory, "monitor")
 	return &Collector{
 		hostMonitor:   newHostMonitor(dataDir, onHost),

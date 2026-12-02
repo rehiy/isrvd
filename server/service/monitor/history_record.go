@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 
 	"isrvd/pkgs/docker"
+	svcDocker "isrvd/server/service/docker"
+	"isrvd/server/service/local"
 )
 
 const (
@@ -20,4 +22,33 @@ type Record struct {
 	Data        json.RawMessage           `json:"data"`                   // 原始监控数据（主机或容器）
 	ContainerID string                    `json:"container_id,omitempty"` // 仅容器监控有值
 	Swarm       *docker.SwarmTaskIdentity `json:"swarm,omitempty"`        // Swarm 容器采样时的任务身份
+}
+
+// HostSample 是已解码的主机采样。
+type HostSample struct {
+	Ts   int64
+	Data *local.HostStat
+}
+
+// ContainerSample 是指标、容器概览与 Swarm 聚合共享的容器采样。
+type ContainerSample = svcDocker.ContainerSample
+
+func decodeRecord(line []byte) (Record, bool) {
+	var record Record
+	err := json.Unmarshal(line, &record)
+	return record, err == nil && record.Ts > 0 && len(record.Data) > 0 && string(record.Data) != "null"
+}
+
+func decodeHostSample(record Record) (*HostSample, error) {
+	var stat local.HostStat
+	if err := json.Unmarshal(record.Data, &stat); err != nil {
+		return nil, err
+	}
+	return &HostSample{Ts: record.Ts, Data: &stat}, nil
+}
+
+func decodeContainerSample(line []byte) (ContainerSample, bool) {
+	var sample ContainerSample
+	err := json.Unmarshal(line, &sample)
+	return sample, err == nil && sample.Ts > 0 && sample.Data != nil
 }

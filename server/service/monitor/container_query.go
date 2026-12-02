@@ -2,8 +2,11 @@ package monitor
 
 import (
 	"context"
-	"encoding/json"
+	"slices"
+	"strings"
 	"time"
+
+	"github.com/rehiy/libgo/jsonl"
 
 	"isrvd/server/service/docker"
 )
@@ -38,32 +41,31 @@ func (c *Collector) ContainerSnapshot(ctx context.Context) (*ContainerSnapshotRe
 }
 
 // LatestContainerSamples 返回后台采样开启时仍有效的容器样本。
-func (c *Collector) LatestContainerSamples(ctx context.Context, now time.Time) ([]docker.ContainerSample, error) {
+func (c *Collector) LatestContainerSamples(ctx context.Context, now time.Time) ([]ContainerSample, error) {
 	if c == nil {
 		return nil, ErrUnavailable
 	}
 	if c.interval <= 0 {
 		return nil, ctx.Err()
 	}
-	return c.LatestContainerRecords(ctx, now)
+	return c.LatestSavedContainerSamples(ctx, now)
 }
 
-// ScanContainerSamples 逐条读取自 cutoff 起保存的容器样本。
-func (c *Collector) ScanContainerSamples(ctx context.Context, cutoff int64, visit func(Record)) error {
+// ScanContainerSamples 逐条读取自 cutoff 起保存的类型化容器样本。
+func (c *Collector) ScanContainerSamples(ctx context.Context, cutoff int64, visit func(ContainerSample)) error {
 	if c == nil || c.ctr == nil {
 		return ErrUnavailable
 	}
 	return c.ctr.Scan(ctx, cutoff, nil, func(line []byte) bool {
-		var record Record
-		if json.Unmarshal(line, &record) == nil && record.Ts >= cutoff {
-			visit(record)
+		if sample, ok := decodeContainerSample(line); ok && sample.Ts >= cutoff {
+			visit(sample)
 		}
 		return true
 	})
 }
 
-// LatestContainerRecords 共用同一增量索引，采样关闭时指标出口仍可读取记录。
-func (c *Collector) LatestContainerRecords(ctx context.Context, now time.Time) ([]docker.ContainerSample, error) {
+// LatestSavedContainerSamples 共用同一增量索引，采样关闭时仍可读取保存的样本。
+func (c *Collector) LatestSavedContainerSamples(ctx context.Context, now time.Time) ([]ContainerSample, error) {
 	if c == nil || c.index == nil {
 		return nil, ErrUnavailable
 	}
@@ -72,4 +74,62 @@ func (c *Collector) LatestContainerRecords(ctx context.Context, now time.Time) (
 		cutoff = max(cutoff, now.Unix()-stale)
 	}
 	return c.index.read(ctx, c.ctr, now.Unix(), cutoff)
+}
+
+// containerSampleIndex 聚合各容器最后保存记录，文件读取由 JSONL 游标负责。
+type containerSampleIndex struct {
+	gate   chan struct{}
+	cursor jsonl.Cursor
+	cutoff int64
+	latest map[string]ContainerSample
+}
+
+func newContainerSampleIndex() *containerSampleIndex {
+	return &containerSampleIndex{
+		gate:   make(chan struct{}, 1),
+		latest: make(map[string]ContainerSample),
+	}
+}
+
+func (i *containerSampleIndex) read(ctx context.Context, s *HistoryStore, now, cutoff int64) ([]ContainerSample, error) {
+	if s == nil {
+		return nil, ErrUnavailable
+	}
+	select {
+	case i.gate <- struct{}{}:
+		defer func() { <-i.gate }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+
+	// 时钟回拨时，增量游标需要重新覆盖此前已跳过的时间。
+	if i.cutoff > cutoff {
+		i.cursor = jsonl.Cursor{}
+		clear(i.latest)
+	}
+	i.cutoff = cutoff
+	err := s.ScanIncremental(ctx, &i.cursor, cutoff, nil, func(line []byte) bool {
+		if record, ok := decodeContainerSample(line); ok && record.ContainerID != "" &&
+			record.Ts >= i.latest[record.ContainerID].Ts {
+			i.latest[record.ContainerID] = record
+		}
+		return true
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	records := make([]ContainerSample, 0, len(i.latest))
+	for id, record := range i.latest {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if record.Ts < cutoff {
+			delete(i.latest, id)
+		} else if record.Ts <= now {
+			records = append(records, record)
+		}
+	}
+	slices.SortFunc(records, func(a, b ContainerSample) int { return strings.Compare(a.ContainerID, b.ContainerID) })
+	return records, ctx.Err()
 }

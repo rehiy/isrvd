@@ -8,12 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"isrvd/pkgs/docker"
 	"isrvd/server/config"
 	"isrvd/server/service/account"
 	"isrvd/server/service/monitor"
@@ -155,8 +157,11 @@ func TestResourceMonitorHistoryWithoutDocker(t *testing.T) {
 	now := time.Now()
 	id := strings.Repeat("a", 64)
 	for prefix, record := range map[string]monitor.Record{
-		monitor.HostPrefix:      {Ts: now.Unix() - 5, Data: json.RawMessage(`{"system":{"hostName":"test-host"}}`)},
-		monitor.ContainerPrefix: {Ts: now.Unix() - 5, ContainerID: id, Data: json.RawMessage(`{"name":"/test-container"}`)},
+		monitor.HostPrefix: {Ts: now.Unix() - 5, Data: json.RawMessage(`{"system":{"hostName":"test-host"},"legacyField":true}`)},
+		monitor.ContainerPrefix: {
+			Ts: now.Unix() - 5, ContainerID: id, Data: json.RawMessage(`{"name":"/test-container","legacyField":true}`),
+			Swarm: &docker.SwarmTaskIdentity{ServiceID: "service", TaskID: "task", NodeID: "node"},
+		},
 	} {
 		data, err := json.Marshal(record)
 		if err != nil {
@@ -212,13 +217,43 @@ func TestResourceMonitorHistoryWithoutDocker(t *testing.T) {
 			continue
 		}
 		var body struct {
-			Payload []monitor.Record `json:"payload"`
+			Payload []map[string]json.RawMessage `json:"payload"`
 		}
 		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 			t.Fatal(err)
 		}
-		if len(body.Payload) != 1 || body.Payload[0].ContainerID != check.containerID {
+		if len(body.Payload) != 1 || string(body.Payload[0]["ts"]) != strconv.FormatInt(now.Unix()-5, 10) {
 			t.Fatalf("%s: unexpected records: %+v", check.path, body.Payload)
+		}
+		point := body.Payload[0]
+		if !strings.Contains(string(point["data"]), `"legacyField":true`) {
+			t.Fatalf("%s: history dropped an unmodeled data field: %s", check.path, point["data"])
+		}
+		if check.containerID == "" {
+			if len(point) != 2 {
+				t.Fatalf("%s: host record should omit container and Swarm fields: %s", check.path, response.Body.String())
+			}
+		} else {
+			var swarm map[string]string
+			if err := json.Unmarshal(point["swarm"], &swarm); err != nil ||
+				len(point) != 4 || string(point["container_id"]) != strconv.Quote(check.containerID) ||
+				len(swarm) != 3 || swarm["serviceID"] != "service" || swarm["taskID"] != "task" || swarm["nodeID"] != "node" {
+				t.Fatalf("%s: unexpected container record: %s (%v)", check.path, response.Body.String(), err)
+			}
+		}
+	}
+	for path, want := range map[string]string{
+		"/api/monitor/container?id=" + id + "&since=0":         "null",
+		"/api/monitor/container?id=" + strings.Repeat("b", 64): "[]",
+		"/api/monitor/container?id=missing":                    "null",
+	} {
+		response := httptest.NewRecorder()
+		app.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		var body struct {
+			Payload json.RawMessage `json:"payload"`
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil || response.Code != http.StatusOK || string(body.Payload) != want {
+			t.Fatalf("%s: want payload %s, got %d %s (%v)", path, want, response.Code, response.Body.String(), err)
 		}
 	}
 	app.monitorCollector.Stop()

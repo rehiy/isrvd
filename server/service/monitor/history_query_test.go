@@ -60,3 +60,26 @@ func TestContainerHistoryByNameReadsRecordsAcrossInstances(t *testing.T) {
 		t.Fatalf("same-name history returned %+v (%v)", history, err)
 	}
 }
+
+func TestScanContainerSamplesDecodesLegacyAndSwarmRecords(t *testing.T) {
+	dir := t.TempDir()
+	collector := &Collector{dockerMonitor: dockerMonitor{ctr: NewHistoryStore(dir, ContainerPrefix)}}
+	t.Cleanup(collector.Stop)
+	now := time.Now()
+	records := fmt.Sprintf(`{"ts":%d,"container_id":"legacy","data":{"name":"/legacy"}}
+{"ts":%d,"container_id":"bad","data":null}
+{"ts":%d,"container_id":"swarm","swarm":{"serviceID":"service","taskID":"task","nodeID":"node"},"data":{"name":"/swarm"}}
+`, now.Unix(), now.Unix(), now.Unix())
+	if err := os.WriteFile(filepath.Join(dir, ContainerPrefix+"_"+now.Format("2006-01-02")+".jsonl"), []byte(records), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var samples []ContainerSample
+	err := collector.ScanContainerSamples(t.Context(), now.Unix(), func(sample ContainerSample) { samples = append(samples, sample) })
+	if err != nil || len(samples) != 2 {
+		t.Fatalf("unexpected container samples: %+v (%v)", samples, err)
+	}
+	if samples[0].ContainerID != "legacy" || samples[0].Data.Name != "/legacy" || samples[0].Swarm != nil ||
+		samples[1].ContainerID != "swarm" || samples[1].Swarm == nil || samples[1].Swarm.TaskID != "task" {
+		t.Fatalf("container sample fields changed: %+v", samples)
+	}
+}

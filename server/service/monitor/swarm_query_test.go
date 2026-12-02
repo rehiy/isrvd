@@ -64,18 +64,11 @@ func (samples resourceSamples) LatestContainerSamples(context.Context, time.Time
 	return samples, nil
 }
 
-func (samples resourceSamples) ScanContainerSamples(ctx context.Context, cutoff int64, visit func(Record)) error {
+func (samples resourceSamples) ScanContainerSamples(ctx context.Context, cutoff int64, visit func(ContainerSample)) error {
 	for _, sample := range samples {
-		if sample.Ts < cutoff {
-			continue
+		if sample.Ts >= cutoff {
+			visit(sample)
 		}
-		data, err := json.Marshal(sample.Data)
-		if err != nil {
-			return err
-		}
-		visit(Record{
-			Ts: sample.Ts, Data: data, ContainerID: sample.ContainerID, Swarm: sample.Swarm,
-		})
 	}
 	return ctx.Err()
 }

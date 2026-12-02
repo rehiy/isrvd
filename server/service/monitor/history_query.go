@@ -2,7 +2,6 @@ package monitor
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -31,9 +30,8 @@ func (c *Collector) History(ctx context.Context, containerID string, sinceSecond
 		return id.Type == gjson.String && strings.HasPrefix(id.Str, containerID)
 	}
 	err := c.ctr.Scan(ctx, RetentionCutoff(now), matchPrefix, func(line []byte) bool {
-		var record Record
-		if json.Unmarshal(line, &record) != nil || !validRecord(record) ||
-			record.Ts > buckets.to || !strings.HasPrefix(record.ContainerID, containerID) {
+		record, ok := decodeRecord(line)
+		if !ok || record.Ts > buckets.to || !strings.HasPrefix(record.ContainerID, containerID) {
 			return true
 		}
 		if fullID != "" && fullID != record.ContainerID {
@@ -72,30 +70,29 @@ func (c *Collector) HistoryByName(ctx context.Context, id, name string, sinceSec
 	return readContainerHistoryByName(ctx, c.ctr, name, sinceSeconds)
 }
 
-// LatestHostRecord 只读取保留期内最后保存的有效主机记录。
-func (c *Collector) LatestHostRecord(ctx context.Context) (*Record, error) {
+// LatestHostSample 只读取保留期内最后保存的主机样本，不触发采集。
+func (c *Collector) LatestHostSample(ctx context.Context) (*HostSample, error) {
 	if c == nil {
 		return nil, ErrUnavailable
 	}
 	now := time.Now().Unix()
-	return ReadLatest[Record](ctx, c.host, func(line []byte) bool {
-		var record Record
-		return json.Unmarshal(line, &record) == nil && validRecord(record) && record.ContainerID == "" && record.Ts <= now
+	record, err := ReadLatest[Record](ctx, c.host, func(line []byte) bool {
+		record, ok := decodeRecord(line)
+		return ok && record.ContainerID == "" && record.Ts <= now
 	})
+	if err != nil || record == nil {
+		return nil, err
+	}
+	return decodeHostSample(*record)
 }
 
 // ─── 辅助函数 ───
-
-func validRecord(record Record) bool {
-	return record.Ts > 0 && len(record.Data) > 0 && string(record.Data) != "null"
-}
 
 // readRecordHistory 按保留窗口扫描并降采样，每个时间桶保留最新记录。
 func readRecordHistory(ctx context.Context, s *HistoryStore, now time.Time, since int64, filter jsonl.Filter) ([]Record, error) {
 	buckets := newRecordBuckets(now, since)
 	err := s.Scan(ctx, buckets.from, filter, func(line []byte) bool {
-		var record Record
-		if json.Unmarshal(line, &record) == nil && validRecord(record) {
+		if record, ok := decodeRecord(line); ok {
 			buckets.add(record)
 		}
 		return true

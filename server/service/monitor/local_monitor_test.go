@@ -6,11 +6,15 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/rehiy/libgo/psutil"
+
 	"isrvd/pkgs/docker"
+	"isrvd/server/service/local"
 )
 
 func TestDisabledCollectorPrunesLocalHistory(t *testing.T) {
@@ -84,7 +88,7 @@ func TestHostSamplingContinuesWhileDockerIsBlocked(t *testing.T) {
 		case <-listFinished:
 			t.Fatal("host sample was not available while Docker was blocked")
 		case <-ticker.C:
-			record, err := collector.LatestHostRecord(t.Context())
+			record, err := collector.LatestHostSample(t.Context())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -158,4 +162,22 @@ func TestLocalMonitorStopWaitsForBothSourcesBeforeClosingHistory(t *testing.T) {
 	if collector.cancel != nil {
 		t.Fatal("stopped local monitor restarted")
 	}
+}
+
+func TestHostUsageConsumerPreservesUnknownAndPercentages(t *testing.T) {
+	var usages [][3]float64
+	collector := &Collector{hostMonitor: hostMonitor{onHost: func(cpu, memory, disk float64) {
+		usages = append(usages, [3]float64{cpu, memory, disk})
+	}}}
+	collector.publishHostUsage(nil)
+	collector.publishHostUsage(&local.HostStat{})
+	collector.publishHostUsage(&local.HostStat{System: &psutil.DetailStat{}})
+	collector.publishHostUsage(&local.HostStat{System: &psutil.DetailStat{
+		SummaryStat: &psutil.SummaryStat{CpuPercent: []float64{20, 40}, MemoryUsed: 25, MemoryTotal: 100},
+		DiskUsed:    50, DiskTotal: 200,
+	}})
+	if !reflect.DeepEqual(usages, [][3]float64{{-1, -1, -1}, {30, 25, 25}}) {
+		t.Fatalf("unexpected usage consumer values: %v", usages)
+	}
+	(&Collector{}).publishHostUsage(&local.HostStat{System: &psutil.DetailStat{}})
 }
