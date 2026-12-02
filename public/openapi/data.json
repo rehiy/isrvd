@@ -8869,6 +8869,7 @@
     },
     "/system/config": {
       "get": {
+        "description": "默认返回运行中配置。stored=true 且已有持久化配置时返回配置及其已保存、运行版本；两者相等表示该配置已安装。",
         "operationId": "get_system_config",
         "parameters": [
           {
@@ -8885,22 +8886,26 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "message": {
-                      "description": "提示信息",
-                      "type": "string"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse"
                     },
-                    "payload": {
-                      "additionalProperties": true,
-                      "description": "任意 JSON 对象",
+                    {
+                      "properties": {
+                        "payload": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/system.ConfigView"
+                            },
+                            {
+                              "$ref": "#/components/schemas/system.StoredConfigView"
+                            }
+                          ]
+                        }
+                      },
                       "type": "object"
-                    },
-                    "success": {
-                      "description": "请求是否成功",
-                      "type": "boolean"
                     }
-                  },
-                  "type": "object"
+                  ]
                 }
               }
             },
@@ -8913,12 +8918,13 @@
         ]
       },
       "put": {
+        "description": "返回已保存版本，不表示配置已安装。",
         "operationId": "put_system_config",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/system.AllConfig"
+                "$ref": "#/components/schemas/system.ConfigPatch"
               }
             }
           },
@@ -8929,11 +8935,34 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse"
+                  "properties": {
+                    "message": {
+                      "description": "提示信息",
+                      "type": "string"
+                    },
+                    "payload": {
+                      "$ref": "#/components/schemas/system.ConfigSaveResult"
+                    },
+                    "success": {
+                      "description": "请求是否成功",
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
                 }
               }
             },
             "description": "成功"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "已有配置等待切换，请稍后重试"
           }
         },
         "summary": "保存系统配置",
@@ -10459,7 +10488,7 @@
             "type": "string"
           },
           "password": {
-            "description": "登录密码：GET 响应由 ConfigAll 脱敏清空；PUT 时为空表示按 url+username 匹配保留原值，非空则更新（修改 url/username 会导致匹配不到旧值，需重新填写密码）",
+            "description": "登录密码：系统配置 GET 不返回；PUT 时为空表示按 url+username 匹配保留原值，非空则更新（修改 url/username 会导致匹配不到旧值，需重新填写密码）",
             "type": "string"
           },
           "url": {
@@ -13450,11 +13479,24 @@
         },
         "type": "object"
       },
-      "system.AllConfig": {
+      "system.ApisixConfigView": {
+        "properties": {
+          "adminUrl": {
+            "description": "APISIX Admin API 地址",
+            "type": "string"
+          },
+          "metricsUrl": {
+            "description": "指标地址；含凭据时显示 ******",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "system.ConfigPatch": {
         "properties": {
           "apisix": {
             "$ref": "#/components/schemas/config.ApisixConfig",
-            "description": "APISIX 配置（AdminKey：响应脱敏 / 请求空保留）"
+            "description": "APISIX 配置（Admin 密钥留空保留）"
           },
           "caddy": {
             "$ref": "#/components/schemas/config.CaddyConfig",
@@ -13462,11 +13504,11 @@
           },
           "copilot": {
             "$ref": "#/components/schemas/config.CopilotConfig",
-            "description": "Copilot LLM 配置（APIKey：响应脱敏 / 请求空保留）"
+            "description": "Copilot LLM 配置（API 密钥留空保留）"
           },
           "docker": {
             "$ref": "#/components/schemas/config.DockerConfig",
-            "description": "Docker 配置（registry.Password：响应脱敏 / 请求空保留）"
+            "description": "Docker 配置（仓库密码和 TLS 私钥留空时可保留）"
           },
           "links": {
             "description": "导航链接列表",
@@ -13493,7 +13535,7 @@
           },
           "oidc": {
             "$ref": "#/components/schemas/config.OIDCConfig",
-            "description": "OIDC 配置（ClientSecret：响应脱敏 / 请求空保留）"
+            "description": "OIDC 配置（客户端密钥留空保留）"
           },
           "passkey": {
             "$ref": "#/components/schemas/config.PasskeyConfig",
@@ -13509,11 +13551,300 @@
           },
           "server": {
             "$ref": "#/components/schemas/config.ServerConfig",
-            "description": "服务配置（JWTSecret：响应脱敏 / 请求空保留）"
+            "description": "服务配置（JWT 密钥留空保留）"
           },
           "tha": {
             "$ref": "#/components/schemas/config.THAConfig",
             "description": "代理 Header 认证配置"
+          }
+        },
+        "type": "object"
+      },
+      "system.ConfigSaveResult": {
+        "properties": {
+          "revision": {
+            "description": "本次持久化提交的版本",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "system.ConfigView": {
+        "properties": {
+          "apisix": {
+            "$ref": "#/components/schemas/system.ApisixConfigView",
+            "description": "APISIX 配置"
+          },
+          "caddy": {
+            "$ref": "#/components/schemas/config.CaddyConfig",
+            "description": "Caddy 配置"
+          },
+          "copilot": {
+            "$ref": "#/components/schemas/system.CopilotConfigView",
+            "description": "Copilot LLM 配置"
+          },
+          "docker": {
+            "$ref": "#/components/schemas/system.DockerConfigView",
+            "description": "Docker 配置"
+          },
+          "links": {
+            "description": "导航链接列表",
+            "items": {
+              "$ref": "#/components/schemas/config.LinkConfig"
+            },
+            "type": "array"
+          },
+          "marketplace": {
+            "$ref": "#/components/schemas/config.MarketplaceConfig",
+            "description": "应用市场配置"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/config.MetricsConfig",
+            "description": "本机与容器指标出口配置"
+          },
+          "monitor": {
+            "$ref": "#/components/schemas/config.MonitorConfig",
+            "description": "监控配置"
+          },
+          "notify": {
+            "$ref": "#/components/schemas/system.NotifyConfigView",
+            "description": "告警通知配置"
+          },
+          "oidc": {
+            "$ref": "#/components/schemas/system.OIDCConfigView",
+            "description": "OIDC 配置"
+          },
+          "passkey": {
+            "$ref": "#/components/schemas/config.PasskeyConfig",
+            "description": "Passkey 认证配置"
+          },
+          "password": {
+            "$ref": "#/components/schemas/config.PasswordConfig",
+            "description": "密码登录配置"
+          },
+          "portmap": {
+            "$ref": "#/components/schemas/config.PortMapConfig",
+            "description": "中控端口映射（端口转发）配置，仅 center 模式使用，修改后需重启生效"
+          },
+          "server": {
+            "$ref": "#/components/schemas/system.ServerConfigView",
+            "description": "服务配置"
+          },
+          "tha": {
+            "$ref": "#/components/schemas/config.THAConfig",
+            "description": "代理 Header 认证配置"
+          }
+        },
+        "type": "object"
+      },
+      "system.CopilotConfigView": {
+        "properties": {
+          "baseUrl": {
+            "description": "LLM API 基础地址（OpenAI 兼容）",
+            "type": "string"
+          },
+          "model": {
+            "description": "模型名称",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "system.DockerConfigView": {
+        "properties": {
+          "containerRoot": {
+            "description": "容器数据根目录",
+            "type": "string"
+          },
+          "host": {
+            "description": "Docker 连接地址",
+            "type": "string"
+          },
+          "registries": {
+            "description": "镜像仓库配置列表",
+            "items": {
+              "$ref": "#/components/schemas/system.DockerRegistryView"
+            },
+            "type": "array"
+          },
+          "tls": {
+            "$ref": "#/components/schemas/system.DockerTLSConfigView",
+            "description": "远程 daemon 的 TLS 连接参数"
+          }
+        },
+        "type": "object"
+      },
+      "system.DockerRegistryView": {
+        "properties": {
+          "description": {
+            "description": "仓库描述（可选）",
+            "type": "string"
+          },
+          "name": {
+            "description": "仓库名称（用于显示）",
+            "type": "string"
+          },
+          "url": {
+            "description": "仓库地址",
+            "type": "string"
+          },
+          "username": {
+            "description": "用户名（可选）",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "system.DockerTLSConfigView": {
+        "properties": {
+          "ca": {
+            "description": "校验服务端证书的 CA（PEM）；留空使用系统根证书",
+            "type": "string"
+          },
+          "cert": {
+            "description": "客户端证书（PEM）",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "是否启用 TLS（Host 必须为 tcp:// 地址）",
+            "type": "boolean"
+          },
+          "skipVerify": {
+            "description": "不校验服务端证书，仅用于测试环境",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "system.NotifyConfigView": {
+        "properties": {
+          "events": {
+            "$ref": "#/components/schemas/config.FaultAlertConfig",
+            "description": "应用故障告警配置"
+          },
+          "rules": {
+            "description": "资源告警规则",
+            "items": {
+              "$ref": "#/components/schemas/config.AlertRule"
+            },
+            "type": "array"
+          },
+          "webhooks": {
+            "description": "Webhook 通道列表",
+            "items": {
+              "$ref": "#/components/schemas/system.WebhookConfigView"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "system.OIDCConfigView": {
+        "properties": {
+          "clientId": {
+            "description": "OIDC 客户端 ID",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "是否启用 OIDC 登录",
+            "type": "boolean"
+          },
+          "issuerUrl": {
+            "description": "OIDC 提供者 Issuer 地址",
+            "type": "string"
+          },
+          "loginLabel": {
+            "description": "OIDC 登录按钮自定义名称，留空时使用默认文案",
+            "type": "string"
+          },
+          "redirectUrl": {
+            "description": "回调地址",
+            "type": "string"
+          },
+          "scopes": {
+            "description": "请求的 Scope 列表",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "usernameClaim": {
+            "description": "从哪个 claim 提取用户名（如 sub、email、preferred_username）",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "system.ServerConfigView": {
+        "properties": {
+          "allowedOrigins": {
+            "description": "允许的 Origin 列表，支持通配符 *",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "debug": {
+            "description": "是否启用调试模式",
+            "type": "boolean"
+          },
+          "jwtExpiration": {
+            "description": "JWT 过期时间（秒），默认 86400",
+            "type": "integer"
+          },
+          "listenAddr": {
+            "description": "监听地址（如 :8080）",
+            "type": "string"
+          },
+          "maxUploadSize": {
+            "description": "文件上传最大大小（字节），默认 100MB",
+            "type": "integer"
+          },
+          "openapi": {
+            "description": "是否对外提供 OpenAPI 文档（/openapi/），默认关闭",
+            "type": "boolean"
+          },
+          "rootDirectory": {
+            "description": "根目录路径",
+            "type": "string"
+          },
+          "title": {
+            "description": "浏览器标签页标题，仅登录后展示；留空使用 iSrvd",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "system.StoredConfigView": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/system.ConfigView",
+            "description": "config"
+          },
+          "runningRevision": {
+            "description": "runningRevision",
+            "type": "string"
+          },
+          "savedRevision": {
+            "description": "savedRevision",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "system.WebhookConfigView": {
+        "properties": {
+          "name": {
+            "description": "通道名称",
+            "type": "string"
+          },
+          "template": {
+            "description": "请求体模板，留空则发送通用 JSON",
+            "type": "string"
+          },
+          "url": {
+            "description": "接收地址（现有表单支持编辑完整地址）",
+            "type": "string"
           }
         },
         "type": "object"

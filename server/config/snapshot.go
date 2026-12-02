@@ -36,7 +36,11 @@ type Snapshot struct {
 	PortMap     *PortMapConfig           `yaml:"portmap,omitempty"`
 	Links       []*LinkConfig            `yaml:"links"`
 	Members     map[string]*MemberConfig `yaml:"members"`
+	revision    string
 }
+
+// Revision 标识当前进程读取或保存的配置版本；没有持久化版本时为空。
+func (s *Snapshot) Revision() string { return s.revision }
 
 func init() {
 	snapshot, err := buildSnapshot(&Config{})

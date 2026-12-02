@@ -916,7 +916,7 @@ func init() {
 		"重新部署 Swarm Stack 应用":      "Redeploy Swarm Stack application",
 		"用户名不存在":                   "username does not exist",
 		"上传成功":                     "uploaded",
-		"%w：重启次数为 1–10000，窗口为 30–86400 秒，证书提前天数为 1–3650；0 使用默认值": "%w: restart count must be 1-10000, window 30-86400 seconds, certificate reminder days 1-3650; 0 means default",
+		"故障告警配置无效：重启次数为 %d–%d，窗口为 %d–%d 秒，证书提前天数为 %d–%d；0 使用默认值": "fault alert config is invalid: restart count must be %d-%d, window %d-%d seconds, certificate reminder days %d-%d; 0 means default",
 		"%w；回滚：%s": "%w; rollback: %s",
 		// ─── pkgs 底层包与终端输出 ───
 		"APISIX 路由详情响应缺少有效的 value 对象":           "APISIX route details response is missing a valid value object",

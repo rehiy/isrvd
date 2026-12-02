@@ -1,6 +1,8 @@
 package config
 
 import (
+	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 )
@@ -110,22 +112,57 @@ func normalizeMonitor(monitor *MonitorConfig) *MonitorConfig {
 	return monitor
 }
 
-// FaultAlertNormalize 填充默认阈值；不自动开启告警。
+// ErrInvalidNotifyConfig 表示提交的应用故障告警阈值无效。
+var ErrInvalidNotifyConfig = errors.New("故障告警配置无效")
+
+const (
+	restartThresholdMin     = 1
+	restartThresholdMax     = 10000
+	restartThresholdDefault = 3
+	restartWindowMin        = 30
+	restartWindowMax        = 86400
+	restartWindowDefault    = 300
+	certificateDaysMin      = 1
+	certificateDaysMax      = 3650
+	certificateDaysDefault  = 14
+)
+
+// ValidateNotifyUpdate 校验显式提交的应用故障告警；0 或缺省表示使用默认值。
+func ValidateNotifyUpdate(value *NotifyConfig) error {
+	if value == nil || value.Events == nil {
+		return nil
+	}
+	events := value.Events
+	if !validFaultAlertInput(events.RestartThreshold, restartThresholdMin, restartThresholdMax) ||
+		!validFaultAlertInput(events.RestartWindow, restartWindowMin, restartWindowMax) ||
+		!validFaultAlertInput(events.CertificateDays, certificateDaysMin, certificateDaysMax) {
+		return fmt.Errorf("%w：重启次数为 %d–%d，窗口为 %d–%d 秒，证书提前天数为 %d–%d；0 使用默认值",
+			ErrInvalidNotifyConfig, restartThresholdMin, restartThresholdMax, restartWindowMin, restartWindowMax, certificateDaysMin, certificateDaysMax)
+	}
+	return nil
+}
+
+// FaultAlertNormalize 兼容旧配置中的缺省或越界阈值；不自动开启告警。
 func FaultAlertNormalize(events *FaultAlertConfig) FaultAlertConfig {
 	var result FaultAlertConfig
 	if events != nil {
 		result = *events
 	}
-	if result.RestartThreshold <= 0 || result.RestartThreshold > 10000 {
-		result.RestartThreshold = 3
-	}
-	if result.RestartWindow < 30 || result.RestartWindow > 86400 {
-		result.RestartWindow = 300
-	}
-	if result.CertificateDays <= 0 || result.CertificateDays > 3650 {
-		result.CertificateDays = 14
-	}
+	result.RestartThreshold = normalizeFaultAlertValue(result.RestartThreshold, restartThresholdMin, restartThresholdMax, restartThresholdDefault)
+	result.RestartWindow = normalizeFaultAlertValue(result.RestartWindow, restartWindowMin, restartWindowMax, restartWindowDefault)
+	result.CertificateDays = normalizeFaultAlertValue(result.CertificateDays, certificateDaysMin, certificateDaysMax, certificateDaysDefault)
 	return result
+}
+
+func validFaultAlertInput(value, minValue, maxValue int) bool {
+	return value == 0 || value >= minValue && value <= maxValue
+}
+
+func normalizeFaultAlertValue(value, minValue, maxValue, defaultValue int) int {
+	if value == 0 || !validFaultAlertInput(value, minValue, maxValue) {
+		return defaultValue
+	}
+	return value
 }
 
 // normalizeNotify 保证应用故障配置完整，并保留旧配置的关闭状态。

@@ -213,7 +213,7 @@ type DockerRegistry struct {
 	Description string `yaml:"description" json:"description"`     // 仓库描述（可选）
 	URL         string `yaml:"url" json:"url"`                     // 仓库地址，如 registry.example.com
 	Username    string `yaml:"username" json:"username"`           // 用户名（可选）
-	Password    string `yaml:"password" json:"password,omitempty"` // 登录密码：GET 响应由 ConfigAll 脱敏清空；PUT 时为空表示按 url+username 匹配保留原值，非空则更新（修改 url/username 会导致匹配不到旧值，需重新填写密码）
+	Password    string `yaml:"password" json:"password,omitempty"` // 登录密码：系统配置 GET 不返回；PUT 时为空表示按 url+username 匹配保留原值，非空则更新（修改 url/username 会导致匹配不到旧值，需重新填写密码）
 }
 
 // 应用市场配置

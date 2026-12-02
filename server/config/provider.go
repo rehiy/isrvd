@@ -2,6 +2,11 @@ package config
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"reflect"
@@ -81,25 +86,84 @@ func OpenDataAt[T any](file, root string) (*cstore.TypedStore[T], error) {
 	return cstore.NewTypedWith[T](dataStore, file), nil
 }
 
+// OpenDataWithIdentityAt 打开指定根目录的业务存储，并返回用于进程内协调的文档身份。
+func OpenDataWithIdentityAt[T any](file, root string) (*cstore.TypedStore[T], string, error) {
+	dataStore, err := cstore.OpenData(store, root)
+	if err != nil {
+		return nil, "", err
+	}
+	identity, err := cstore.DataIdentity(dataStore, file)
+	if err != nil {
+		return nil, "", err
+	}
+	return cstore.NewTypedWith[T](dataStore, file), identity, nil
+}
+
 // HasStoredChanges 检查持久化配置是否需要重新发布。
 func HasStoredChanges() (bool, error) {
 	updateMu.Lock()
 	defer updateMu.Unlock()
-	snapshot, err := readStoredCandidate(false)
+	snapshot, err := readStoredCandidate(false, true)
 	return snapshot != nil, err
 }
+
+// PreviewStored 读取候选快照，不发布配置或写入迁移结果。
+// 外部探活可使用候选，但应用前仍需以实际发布的快照为准。
+func PreviewStored(force bool) (*Snapshot, error) {
+	updateMu.Lock()
+	defer updateMu.Unlock()
+	return readStoredCandidate(force, false)
+}
+
+var (
+	ErrReloadPending = errors.New("配置正在重载，请稍后重试")
+	preparedReload   *PreparedReload // 受 updateMu 保护
+)
 
 // PublishStored 读取并发布同一个持久化快照，避免覆盖并发 Update 的结果。
 func PublishStored(force bool) (*Snapshot, error) {
 	updateMu.Lock()
 	defer updateMu.Unlock()
-	snapshot, err := readStoredCandidate(force)
+	if preparedReload != nil {
+		return nil, ErrReloadPending
+	}
+	snapshot, err := readStoredCandidate(force, true)
 	Publish(snapshot)
 	return snapshot, err
 }
 
-func readStoredCandidate(force bool) (*Snapshot, error) {
-	snapshot, err := readSnapshot(true)
+// PreparedReload 保留一个已经复核、可以安装的配置候选。
+type PreparedReload struct{ snapshot *Snapshot }
+
+// ReservePrepared 先复核候选，再保留切换权，不持锁等待正在处理的请求。
+// 不匹配时返回最新候选，调用方可在旧代继续服务时重新准备。
+func ReservePrepared(force bool, ready func(*Snapshot) bool) (*Snapshot, *PreparedReload, error) {
+	updateMu.Lock()
+	defer updateMu.Unlock()
+	if preparedReload != nil {
+		return nil, nil, ErrReloadPending
+	}
+	snapshot, err := readStoredCandidate(force, true)
+	if err != nil || snapshot == nil || !ready(snapshot) {
+		return snapshot, nil, err
+	}
+	preparedReload = &PreparedReload{snapshot: snapshot}
+	return snapshot, preparedReload, nil
+}
+
+// Publish 由装配方在旧请求结束后调用；保留权持续到安装完成。
+func (p *PreparedReload) Publish() { Publish(p.snapshot) }
+
+func (p *PreparedReload) Release() {
+	updateMu.Lock()
+	defer updateMu.Unlock()
+	if preparedReload == p {
+		preparedReload = nil
+	}
+}
+
+func readStoredCandidate(force, saveMigration bool) (*Snapshot, error) {
+	snapshot, err := readSnapshot(saveMigration)
 	if err != nil || snapshot == nil || !force && reflect.DeepEqual(snapshot, Current()) {
 		return nil, err
 	}
@@ -131,21 +195,30 @@ func Update(mutator func(*Snapshot) error, afterPublish ...func(*Snapshot)) erro
 	return nil
 }
 
-// UpdateStored 更新持久化配置但不发布运行时快照，由服务重载统一生效。
-func UpdateStored(mutator func(*Snapshot) error) error {
+// UpdateStored 更新持久化配置并返回本次提交的版本，由服务重载统一生效。
+func UpdateStored(mutator func(*Snapshot) error) (string, error) {
 	updateMu.Lock()
 	defer updateMu.Unlock()
 
-	_, err := updateSnapshot(mutator)
-	return err
+	snapshot, err := updateSnapshot(mutator)
+	if err != nil {
+		return "", err
+	}
+	return snapshot.Revision(), nil
 }
 
 // Stored 读取持久化配置供配置页编辑，不写入迁移结果或发布运行时快照。
 func Stored() (*Snapshot, error) {
+	stored, _, err := StoredAndRunning()
+	return stored, err
+}
+
+// StoredAndRunning 返回同一次配置读取时的持久化和运行快照。
+func StoredAndRunning() (stored, running *Snapshot, err error) {
 	updateMu.Lock()
 	defer updateMu.Unlock()
-
-	return readSnapshot(false)
+	stored, err = readSnapshot(false)
+	return stored, Current(), err
 }
 
 // ─── 辅助函数 ───
@@ -178,6 +251,7 @@ func readSnapshot(saveMigration bool) (*Snapshot, error) {
 		return nil, fmt.Errorf("构建配置快照失败: %w", err)
 	}
 	if !saveMigration {
+		snapshot.revision = configRevision(raw)
 		return snapshot, nil
 	}
 	if conf.Server == nil || conf.Server.JWTSecret != snapshot.Server.JWTSecret {
@@ -199,13 +273,31 @@ func readSnapshot(saveMigration bool) (*Snapshot, error) {
 		if err := document.Set(data); err != nil {
 			return nil, fmt.Errorf("配置迁移保存失败: %w", err)
 		}
+		raw = data
 		logman.Info("配置已自动更新（配置迁移）")
 	}
+	snapshot.revision = configRevision(raw)
 	return snapshot, nil
+}
+
+// 版本仅可在同一次进程运行中比较，不能用来推测配置中的密钥。
+var revisionKey = sync.OnceValue(func() []byte {
+	key := make([]byte, sha256.Size)
+	_, _ = rand.Read(key) // 当前 Go 版本在系统随机源失败时终止进程。
+	return key
+})
+
+func configRevision(data []byte) string {
+	mac := hmac.New(sha256.New, revisionKey())
+	_, _ = mac.Write(data)
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 // updateSnapshot 在调用方持有 updateMu 时校验基线、构建并保存候选，不发布快照。
 func updateSnapshot(mutator func(*Snapshot) error) (*Snapshot, error) {
+	if preparedReload != nil {
+		return nil, ErrReloadPending
+	}
 	runtimeSnapshot := Current()
 	base, err := readSnapshot(true)
 	if err != nil {
@@ -213,8 +305,12 @@ func updateSnapshot(mutator func(*Snapshot) error) (*Snapshot, error) {
 	}
 	if base == nil {
 		base = runtimeSnapshot
-	} else if !reflect.DeepEqual(base, runtimeSnapshot) {
-		return nil, fmt.Errorf("配置正在重载，请稍后重试")
+	} else {
+		stored, running := *base, *runtimeSnapshot
+		stored.revision, running.revision = "", ""
+		if !reflect.DeepEqual(&stored, &running) {
+			return nil, ErrReloadPending
+		}
 	}
 	if mutator == nil {
 		return nil, fmt.Errorf("配置更新函数不能为空")
@@ -290,6 +386,7 @@ func persistSnapshot(snapshot *Snapshot) error {
 	if err := document.Set(data); err != nil {
 		return fmt.Errorf("保存配置失败: %w", err)
 	}
+	snapshot.revision = configRevision(data)
 	return nil
 }
 

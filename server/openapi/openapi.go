@@ -81,6 +81,7 @@ func (g *generator) buildOpenAPI() (*OpenAPI, error) {
 	g.completeBasicAuthContract(oa, allSchemas)
 	g.completeMonitorContract(oa)
 	completeResourceMonitorContract(oa, allSchemas)
+	completeSystemConfigContract(oa, allSchemas)
 	if err := oa.retainReferencedSchemas(); err != nil {
 		return nil, err
 	}
@@ -223,6 +224,29 @@ func (g *generator) buildOperation(r RouteDef, allSchemas map[string]*SchemaInfo
 	}
 
 	return op
+}
+
+func completeSystemConfigContract(oa *OpenAPI, schemas map[string]*SchemaInfo) {
+	routes := oa.Paths["/system/config"]
+	if get, ok := routes["get"].(map[string]any); ok {
+		get["description"] = "默认返回运行中配置。stored=true 且已有持久化配置时返回配置及其已保存、运行版本；两者相等表示该配置已安装。"
+		responses := get["responses"].(map[string]any)
+		response := responses["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)
+		response["schema"] = map[string]any{"allOf": []any{
+			map[string]any{"$ref": "#/components/schemas/APIResponse"},
+			map[string]any{"type": "object", "properties": map[string]any{"payload": map[string]any{"anyOf": []any{
+				buildDataSchema("system.ConfigView", schemas),
+				buildDataSchema("system.StoredConfigView", schemas),
+			}}}},
+		}}
+	}
+	if put, ok := routes["put"].(map[string]any); ok {
+		put["description"] = "返回已保存版本，不表示配置已安装。"
+		put["responses"].(map[string]any)["409"] = map[string]any{
+			"description": "已有配置等待切换，请稍后重试",
+			"content":     map[string]any{"application/json": map[string]any{"schema": map[string]any{"$ref": "#/components/schemas/APIResponse"}}},
+		}
+	}
 }
 
 // buildResponseSchema 根据 RouteDef 生成响应 schema
