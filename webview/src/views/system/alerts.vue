@@ -7,19 +7,38 @@ import api from '@/service/api'
 import type { AlertAction, AlertRecord, AlertState } from '@/service/types'
 
 import { formatLocalDateTime } from '@/helper/format'
+import { nodePath } from '@/helper/node'
 
 import PageSearch from '@/component/page-search.vue'
+
+interface NodeAlert extends AlertRecord {
+    nodeId: string
+    nodeName: string
+}
+
+interface AlertSource {
+    id: string
+    name: string
+}
 
 @Component({ components: { PageSearch } })
 class Alerts extends Vue {
     portal = usePortal()
-    rows: AlertRecord[] = []
+    rows: NodeAlert[] = []
+    sources: AlertSource[] = []
+    sourceFilter = 'all'
+    unavailable: string[] = []
+    private request: AbortController | null = null
     state: AlertState | '' = ''
     searchText = ''
     loading = false
     failed = false
     busy = ''
     expanded = new Set<string>()
+
+    get aggregate() {
+        return !this.portal.currentNodeId && this.portal.hasPerm('GET /api/node/nodes')
+    }
 
     get canAct() {
         return this.portal.hasPerm('POST /api/system/alerts/:id/:action')
@@ -29,7 +48,8 @@ class Alerts extends Vue {
         const keyword = this.searchText.trim().toLowerCase()
         return this.rows.filter(row =>
             (!this.state || row.state === this.state) &&
-            (!keyword || [row.event.title, row.event.message, row.event.event, row.key, row.acknowledgedBy]
+            (this.sourceFilter === 'all' || row.nodeId === this.sourceFilter) &&
+            (!keyword || [row.event.title, row.event.message, row.event.event, row.key, row.acknowledgedBy, row.nodeName]
                 .some(value => value.toLowerCase().includes(keyword)))
         )
     }
@@ -72,30 +92,113 @@ class Alerts extends Vue {
         }
     }
 
+    rowKey(row: NodeAlert) {
+        return row.nodeId + ':' + row.id
+    }
+
+    resourceUrl(row: NodeAlert) {
+        const kind = row.event.event.split('.')[0]
+        const data = row.event.data
+        let path = ''
+        if (kind === 'resource' && this.portal.hasPerm('GET /api/monitor/host')) {
+            path = '/local/monitor'
+        } else if (kind === 'container' && this.portal.hasPerm('GET /api/docker/container/:id') && typeof data.containerId === 'string') {
+            path = '/docker/container/' + encodeURIComponent(data.containerId)
+        } else if (kind === 'certificate' && data.provider === 'apisix' && this.portal.hasPerm('GET /api/apisix/ssls')) {
+            path = '/apisix/ssls'
+        } else if (kind === 'certificate' && data.provider === 'caddy' && this.portal.hasPerm('GET /api/caddy/certs')) {
+            path = '/caddy/certs'
+        } else if (kind === 'cron' && this.portal.hasPerm('GET /api/cron/jobs')) {
+            path = '/cron/jobs'
+        } else if (kind === 'node' && this.portal.hasPerm('GET /api/node/nodes')) {
+            path = '/node/access'
+        }
+        return path ? nodePath(row.nodeId) + '#' + path : ''
+    }
+
     async loadAlerts() {
         if (this.loading) {
             return
         }
         this.loading = true
         this.failed = false
+        const request = new AbortController()
+        this.request = request
+        const localId = this.portal.currentNodeId
+        const localName = this.portal.nodes.find(node => node.id === localId)?.name ||
+            this.$t(this.aggregate ? '中控' : localId ? '节点' : '本机')
+        const sources: AlertSource[] = [{ id: localId, name: localName }]
+        const unavailable: string[] = []
         try {
-            const response = await api.systemAlertList({ limit: 500 })
-            this.rows = response.payload || []
+            const response = await api.systemAlertList({ limit: 500 }, { signal: request.signal, timeout: 10000 })
+            const rows: NodeAlert[] = (response.payload || []).map(row => ({ ...row, nodeId: localId, nodeName: localName }))
+            if (this.aggregate && !request.signal.aborted) {
+                await this.portal.nodeLoad(true)
+                if (this.portal.nodesLoadFailed) {
+                    unavailable.push(this.$t('节点列表加载失败'))
+                } else {
+                    const nodes = this.portal.nodes.filter(node => node.status === 'active')
+                    sources.push(...nodes.map(node => ({ id: node.id, name: node.name })))
+                    unavailable.push(...nodes.filter(node => !node.online).map(node => node.name))
+                    const online = nodes.filter(node => node.online)
+                    const concurrency = 4
+                    for (let i = 0; i < online.length && !request.signal.aborted; i += concurrency) {
+                        await Promise.all(online.slice(i, i + concurrency).map(async node => {
+                            try {
+                                const result = await api.systemAlertList({ limit: 500 }, {
+                                    baseURL: nodePath(node.id) + 'api/',
+                                    signal: request.signal,
+                                    timeout: 5000,
+                                    inlineErrors: true
+                                })
+                                rows.push(...(result.payload || []).map(row => ({ ...row, nodeId: node.id, nodeName: node.name })))
+                            } catch {
+                                if (!request.signal.aborted) {
+                                    unavailable.push(node.name)
+                                }
+                            }
+                        }))
+                    }
+                }
+            }
+            if (!request.signal.aborted) {
+                this.rows = rows.sort((a, b) => b.updatedAt - a.updatedAt)
+                this.sources = sources
+                this.unavailable = unavailable
+                if (this.sourceFilter !== 'all' && !sources.some(source => source.id === this.sourceFilter)) {
+                    this.sourceFilter = 'all'
+                }
+            }
         } catch {
-            this.failed = true
+            if (!request.signal.aborted) {
+                this.rows = []
+                this.failed = true
+            }
         } finally {
+            this.request = null
             this.loading = false
         }
     }
 
-    async act(row: AlertRecord, action: AlertAction) {
+    async act(row: NodeAlert, action: AlertAction) {
         if (this.busy || !this.canAct) {
             return
         }
-        this.busy = row.id
+        this.busy = this.rowKey(row)
+        const remote = row.nodeId !== this.portal.currentNodeId
         try {
-            await api.systemAlertAction(row.id, action)
+            await api.systemAlertAction(row.id, action, remote ? {
+                baseURL: nodePath(row.nodeId) + 'api/',
+                timeout: 10000,
+                inlineErrors: true
+            } : undefined)
             await this.loadAlerts()
+        } catch (error) {
+            if (remote) {
+                this.portal.showNotification('error', this.$t('请求失败'))
+            } else {
+                throw error
+            }
         } finally {
             this.busy = ''
         }
@@ -103,6 +206,10 @@ class Alerts extends Vue {
 
     mounted() {
         this.loadAlerts()
+    }
+
+    unmounted() {
+        this.request?.abort()
     }
 }
 
@@ -152,7 +259,14 @@ export default toNative(Alerts)
         <option value="closed">{{ $t('人工关闭') }}</option>
         <option value="event">{{ $t('事件') }}</option>
       </select>
+      <select v-if="aggregate" v-model="sourceFilter" class="select-sm" :aria-label="$t('节点')">
+        <option value="all">{{ $t('全部节点') }}</option>
+        <option v-for="source in sources" :key="source.id" :value="source.id">{{ source.name }}</option>
+      </select>
     </div>
+    <p v-if="unavailable.length" class="text-sm text-amber-600 mb-3">
+      {{ $t('未能读取节点事件') }}: {{ unavailable.join(', ') }}
+    </p>
 
     <div v-if="loading" class="card-body">
       <div class="empty-state">
@@ -174,12 +288,13 @@ export default toNative(Alerts)
       </div>
     </div>
     <div v-else class="space-y-3">
-      <div v-for="row in filteredRows" :key="row.id" class="card-body">
+      <div v-for="row in filteredRows" :key="rowKey(row)" class="card-body">
         <div class="flex flex-col gap-3 md:flex-row md:justify-between">
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2 mb-1">
               <span class="badge-sm" :class="levelClass(row)">{{ stateLabel(row.state) }}</span>
               <code class="text-xs text-slate-500">{{ row.event.event }}</code>
+              <span v-if="aggregate" class="badge-sm bg-slate-100 text-slate-600">{{ row.nodeName }}</span>
               <span v-if="row.acknowledgedAt" class="badge-sm bg-emerald-100 text-emerald-700">{{ $t('已确认') }}</span>
               <span v-if="isSilenced(row)" class="badge-sm bg-slate-100 text-slate-600">{{ $t('静默') }}</span>
             </div>
@@ -188,7 +303,8 @@ export default toNative(Alerts)
             <p class="text-xs text-slate-500 mt-2">{{ $t('时间') }}: {{ formatTime(row.updatedAt) }} · {{ $t('次数') }}: {{ row.count }}</p>
           </div>
           <div class="flex flex-wrap items-start gap-2">
-            <button class="btn btn-secondary" @click="toggleDetails(row.id)">
+            <a v-if="resourceUrl(row)" :href="resourceUrl(row)" class="btn btn-secondary">{{ $t('查看资源') }}</a>
+            <button class="btn btn-secondary" @click="toggleDetails(rowKey(row))">
               {{ $t('详情') }}
             </button>
             <template v-if="canAct">
@@ -201,7 +317,7 @@ export default toNative(Alerts)
             </template>
           </div>
         </div>
-        <div v-if="expanded.has(row.id)" class="mt-3 pt-3 border-t border-slate-200 space-y-2 text-sm">
+        <div v-if="expanded.has(rowKey(row))" class="mt-3 pt-3 border-t border-slate-200 space-y-2 text-sm">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <p>{{ $t('首次发生') }}: {{ formatTime(row.firstSeen) }}</p>
             <p>{{ $t('已确认') }}: {{ row.acknowledgedBy || '—' }} {{ formatTime(row.acknowledgedAt) }}</p>

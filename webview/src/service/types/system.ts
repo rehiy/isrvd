@@ -184,6 +184,8 @@ export interface AlertRecord {
     id: string
     key: string
     event: {
+        id?: string
+        alertId?: string
         source: string
         event: string
         level: string

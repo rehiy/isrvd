@@ -177,12 +177,12 @@ class ApiService {
         return http.put<SystemConfigUpdateResult>('system/config', data)
     }
 
-    systemAlertList(params?: { state?: AlertState; limit?: number }) {
-        return http.get<AlertRecord[]>('system/alerts', { params })
+    systemAlertList(params?: { state?: AlertState; limit?: number }, config?: HttpRequestConfig) {
+        return http.get<AlertRecord[]>('system/alerts', { ...config, params })
     }
 
-    systemAlertAction(id: string, action: AlertAction) {
-        return http.post(`system/alerts/${encodeURIComponent(id)}/${action}`, {})
+    systemAlertAction(id: string, action: AlertAction, config?: HttpRequestConfig) {
+        return http.post(`system/alerts/${encodeURIComponent(id)}/${action}`, {}, config)
     }
 
     systemAuditLogs(params?: { username?: string; limit?: number }) {

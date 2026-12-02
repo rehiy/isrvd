@@ -2156,6 +2156,10 @@ const messages: Record<string, string> = {
     '通知结果': 'Delivery Results',
     '等待': 'Pending',
     '跳过': 'Skipped',
+    '全部节点': 'All Nodes',
+    '节点列表加载失败': 'Failed to load nodes',
+    '未能读取节点事件': 'Unable to read events from nodes',
+    '查看资源': 'View Resource',
 }
 
 const language: LanguageModule = {

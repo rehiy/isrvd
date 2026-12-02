@@ -4067,6 +4067,14 @@ const messages: Record<string, string> = {
     '等待': '保留中',
     // Skipped
     '跳过': 'スキップ済み',
+    // All Nodes
+    '全部节点': 'すべてのノード',
+    // Failed to load nodes
+    '节点列表加载失败': 'ノード一覧の読み込みに失敗',
+    // Unable to read events from nodes
+    '未能读取节点事件': 'イベントを取得できないノード',
+    // View Resource
+    '查看资源': 'リソースを表示',
 }
 
 const language: LanguageModule = {
