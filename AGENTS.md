@@ -155,6 +155,30 @@ docs/
 
 ## 5) 后端编码规范（Go）
 
+### import 分组与排序（强制）
+
+- 自有 Go 源码（含测试）按 **标准库 → 第三方包 → 当前模块本地包 `isrvd/...`** 排列；不存在的类别省略，相邻非空类别之间空一行。同一类别不因业务模块、目录或第三方域名额外拆组。
+- 标准库以项目目标 Go 工具链的 `go list std` 为准；第三方包包括所有非标准库、非当前模块的依赖，不仅是 `github.com/...`，也包括 `golang.org/x/...`、`go.opentelemetry.io/...` 等。
+- 分组后由 `gofmt` 按导入路径排序；`gofmt` 不会自动建立上述三类分组，不能以格式化通过代替分组检查。保持已有别名及 `_`、`.` 导入，不借格式整理改名或修改业务代码。
+- 只有一个包的单行 import 保持单行；cgo 的 `import "C"` 及紧邻的前置注释、`#cgo` 指令保持原位，普通 import 另按上述规则分组。
+- 生成文件与第三方源码不手工整理；需要改变时修改生成器或上游来源。不得将 `node_modules`、`vendor` 或构建输出纳入自有源码的批量格式整理。
+
+### import 别名（强制）
+
+- 默认不加别名：包声明名可直接使用时不写别名，能写 `docker.ContainerSample` 就不要写 `dockerSvc "..."`。
+- 只有四种情况允许加别名：
+  1. 包声明名与同文件内其他导入同名，如 `isrvd/pkgs/docker` 与 `isrvd/server/service/docker`、`isrvd/pkgs/swarm` 与 `github.com/docker/docker/api/types/swarm`、同一上游的两个 `service` 子包；
+  2. 包声明名与当前包同名，如 `package apisix` 内导入 `isrvd/pkgs/apisix`、`package gpu` 内导入 `github.com/jaypipes/ghw/pkg/gpu`；
+  3. 包声明名与标准库同名词冲突，如 `.../tencentcloud/common/errors`（声明为 `errors`，与标准库 `errors` 冲突）；
+  4. 包声明名不可直接使用，如 `github.com/prometheus/client_model/go` 声明的是 `io_prometheus_client`。
+- 必须加别名时按「来源前缀 + 包语义」命名，同一来源的前缀全仓一致，全小写、不加下划线，禁用 `a`、`ac`、`th` 这类单字母或无业务含义的缩写：
+  - `isrvd/pkgs/*` → `pkg<Name>`：`pkgApisix`、`pkgCaddy`、`pkgCompose`、`pkgSwarm`
+  - `isrvd/server/service/*` → `svc<Name>`：`svcDocker`
+  - 外部上游同名包 → 上游项目名或上游目录名：`dockerswarm`、`ghwgpu`、`openapiutil`、`teautil`、`tchttp`、`tcerrors`
+- 声明名不可用时沿用生态既有短名，不另造新词：`client_model/go` 固定用 `dto`；`crypto/rand` 在以随机为语义的文件中固定用 `crand`，避免与 `math/rand` 混读。
+- 同一文件内同一上游的多个子包，别名要成体系且互相可区分，不得出现两个语义相同的别名指向不同包。
+- 改别名必须同步改完所有引用点；不得用 `.` 导入或 `_` 导入绕过同名冲突。
+
 ### HTTP 与响应
 
 - 状态码用 `net/http` 常量；HTTP JSON 响应统一走 `server/app/response.go` 的 `respondSuccess`、`respondError`、`respondResult`
