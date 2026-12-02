@@ -14,6 +14,13 @@ import (
 	"isrvd/server/i18n"
 )
 
+func translateResponse(c *gin.Context, message string) string {
+	if c == nil || c.Request == nil {
+		return i18n.Translate(i18n.Default, message)
+	}
+	return i18n.TC(c.Request.Context(), message)
+}
+
 const maxEditableJSONBytes int64 = 32 << 20
 
 // APIResponse 通用API响应结构
@@ -27,7 +34,7 @@ type APIResponse struct {
 func respondSuccess(c *gin.Context, message string, data any) {
 	c.JSON(http.StatusOK, APIResponse{
 		Success: true,
-		Message: i18n.T(c, message),
+		Message: translateResponse(c, message),
 		Payload: data,
 	})
 }
@@ -39,7 +46,7 @@ func respondError(c *gin.Context, statusCode int, message string) {
 	}
 	c.JSON(statusCode, APIResponse{
 		Success: false,
-		Message: i18n.T(c, message),
+		Message: translateResponse(c, message),
 	})
 }
 

@@ -10,7 +10,16 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"isrvd/pkgs/helper"
+	"isrvd/server/i18n"
 )
+
+// languageMiddleware 将协商后的语言写入普通请求 context。
+func languageMiddleware(c *gin.Context) {
+	c.Request = c.Request.WithContext(i18n.WithLanguage(c.Request.Context(), i18n.Negotiate(c.Request)))
+	// 查询参数已经体现在 URL 中，缓存只需额外按请求头区分。
+	c.Writer.Header().Add("Vary", "Accept-Language")
+	c.Next()
+}
 
 // serviceLifecycleMiddleware 固定一次请求使用的服务代际，并在重载时取消长请求。
 func (app *App) serviceLifecycleMiddleware() gin.HandlerFunc {

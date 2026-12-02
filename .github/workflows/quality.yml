@@ -31,6 +31,8 @@ jobs:
       - run: python3 -m pip install -r scripts/requirements.txt
       - run: python3 scripts/check-go-locales.py --strict
       - run: python3 scripts/gen-zh-hant.py --check
+      - name: Check Go dependency boundaries
+        run: python3 scripts/check-go-imports.py
       - name: Compile all packages
         run: go test ./...
       - name: Static analysis

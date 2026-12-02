@@ -12,8 +12,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-
-	"github.com/gin-gonic/gin"
 )
 
 const (
@@ -103,21 +101,15 @@ func Translate(lang Lang, message string) string {
 	return out.String()
 }
 
-// Middleware 解析请求语言并写入请求 context，供 T / TC 使用。
-func Middleware() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		lang := negotiate(c.Request)
-		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), ctxKey{}, lang))
-		// 缓存必须按请求头区分（查询参数已体现在 URL 中）
-		c.Writer.Header().Add("Vary", langHeader)
-		c.Next()
-	}
-}
-
 // ctxKey 请求 context 中存放语言的键
 type ctxKey struct{}
 
-// FromContext 返回 context 携带的语言；未经过中间件时返回 Default。
+// WithLanguage 在 context 中记录协商后的语言。
+func WithLanguage(ctx context.Context, lang Lang) context.Context {
+	return context.WithValue(ctx, ctxKey{}, lang)
+}
+
+// FromContext 返回 context 携带的语言；未记录语言时返回 Default。
 func FromContext(ctx context.Context) Lang {
 	if ctx != nil {
 		if lang, ok := ctx.Value(ctxKey{}).(Lang); ok && Known(lang) {
@@ -127,26 +119,18 @@ func FromContext(ctx context.Context) Lang {
 	return Default
 }
 
-// TC 按 context 携带的语言翻译提示文案，用于拿不到 gin.Context 的服务层。
+// TC 按 context 携带的语言翻译提示文案。
 func TC(ctx context.Context, message string) string {
 	return Translate(FromContext(ctx), message)
 }
 
-// T 按请求语言翻译提示文案，未命中词典时返回原文。
-func T(c *gin.Context, message string) string {
-	if c == nil || c.Request == nil {
-		return Translate(Default, message)
-	}
-	return TC(c.Request.Context(), message)
-}
-
-// TR 按请求语言翻译提示文案，用于没有 gin.Context 的原生 http.Handler（中控网关、受管机代理）。
+// TR 按原生 HTTP 请求协商出的语言翻译提示文案，无需预先写入 context。
 func TR(r *http.Request, message string) string {
-	return Translate(negotiate(r), message)
+	return Translate(Negotiate(r), message)
 }
 
-// negotiate 语言协商：?lang= → Accept-Language
-func negotiate(r *http.Request) Lang {
+// Negotiate 按 ?lang= → Accept-Language 的顺序选择请求语言。
+func Negotiate(r *http.Request) Lang {
 	if value := r.URL.Query().Get(langQuery); value != "" {
 		return Parse(value)
 	}
