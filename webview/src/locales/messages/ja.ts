@@ -4033,6 +4033,40 @@ const messages: Record<string, string> = {
     '复制地址': 'アドレスをコピー',
     // Scrape permission for this endpoint has not been granted
     '未授予此出口的抓取权限': 'このエンドポイントの取得権限が付与されていません',
+    // Event Center
+    '事件中心': 'イベントセンター',
+    // Alert Records
+    '告警记录': 'アラート履歴',
+    // Unresolved
+    '未恢复': '未復旧',
+    // Recovered
+    '已恢复': '復旧済み',
+    // Manually Closed
+    '人工关闭': '手動で終了',
+    // Event
+    '事件': 'イベント',
+    // Unacknowledged
+    '未确认': '未確認',
+    // Acknowledged
+    '已确认': '確認済み',
+    // Silenced
+    '静默': '通知停止中',
+    // Silence for One Hour
+    '静默一小时': '1 時間通知を停止',
+    // Unsilence
+    '解除静默': '通知停止を解除',
+    // No Alert Records
+    '暂无告警记录': 'アラート履歴なし',
+    // Count
+    '次数': '回数',
+    // First Occurrence
+    '首次发生': '初回発生',
+    // Delivery Results
+    '通知结果': '通知結果',
+    // Pending
+    '等待': '保留中',
+    // Skipped
+    '跳过': 'スキップ済み',
 }
 
 const language: LanguageModule = {

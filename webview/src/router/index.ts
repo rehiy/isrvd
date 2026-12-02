@@ -390,6 +390,12 @@ const routes: RouteRecordRaw[] = [
     ]
   },
   {
+    path: '/system/alerts',
+    name: 'system-alerts',
+    component: () => import('@/views/system/alerts.vue'),
+    meta: { title: '事件中心', permissions: ['GET /api/system/alerts'] }
+  },
+  {
     path: '/system/audit/logs',
     name: 'system-audit-logs',
     component: () => import('@/views/system/audit-logs.vue'),

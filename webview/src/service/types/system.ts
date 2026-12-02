@@ -174,3 +174,37 @@ export interface SystemConfigResult {
 export interface SystemConfigUpdateResult {
     revision: string
 }
+
+// ─── 事件与告警 ───
+
+export type AlertState = 'open' | 'recovered' | 'closed' | 'event'
+export type AlertAction = 'ack' | 'silence' | 'unsilence' | 'close'
+
+export interface AlertRecord {
+    id: string
+    key: string
+    event: {
+        source: string
+        event: string
+        level: string
+        title: string
+        message: string
+        timestamp: number
+        data: Record<string, unknown>
+    }
+    state: AlertState
+    firstSeen: number
+    updatedAt: number
+    count: number
+    acknowledgedAt: number
+    acknowledgedBy: string
+    silencedUntil: number
+    delivery: {
+        pending: number
+        succeeded: number
+        failed: number
+        skipped: number
+        suppressed: boolean
+    }
+    revision: string
+}

@@ -2139,6 +2139,23 @@ const messages: Record<string, string> = {
     '状态未查询': 'Status not checked',
     '复制地址': 'Copy address',
     '未授予此出口的抓取权限': 'Scrape permission for this endpoint has not been granted',
+    '事件中心': 'Event Center',
+    '告警记录': 'Alert Records',
+    '未恢复': 'Unresolved',
+    '已恢复': 'Recovered',
+    '人工关闭': 'Manually Closed',
+    '事件': 'Event',
+    '未确认': 'Unacknowledged',
+    '已确认': 'Acknowledged',
+    '静默': 'Silenced',
+    '静默一小时': 'Silence for One Hour',
+    '解除静默': 'Unsilence',
+    '暂无告警记录': 'No Alert Records',
+    '次数': 'Count',
+    '首次发生': 'First Occurrence',
+    '通知结果': 'Delivery Results',
+    '等待': 'Pending',
+    '跳过': 'Skipped',
 }
 
 const language: LanguageModule = {

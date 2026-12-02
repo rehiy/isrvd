@@ -17,6 +17,9 @@ import type {
     // System
     AllConfig,
     AuditLog,
+    AlertRecord,
+    AlertState,
+    AlertAction,
     SystemConfigResult,
     SystemConfigUpdateResult,
     // Account
@@ -172,6 +175,14 @@ class ApiService {
 
     systemConfigUpdate(data: Partial<AllConfig> & { baseRevision?: string }) {
         return http.put<SystemConfigUpdateResult>('system/config', data)
+    }
+
+    systemAlertList(params?: { state?: AlertState; limit?: number }) {
+        return http.get<AlertRecord[]>('system/alerts', { params })
+    }
+
+    systemAlertAction(id: string, action: AlertAction) {
+        return http.post(`system/alerts/${encodeURIComponent(id)}/${action}`, {})
     }
 
     systemAuditLogs(params?: { username?: string; limit?: number }) {

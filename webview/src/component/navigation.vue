@@ -443,6 +443,12 @@ export default toNative(NavigationBar)
         <span v-if="!collapsed">{{ $t('计划任务') }}</span>
       </router-link>
 
+      <!-- 事件中心 -->
+      <router-link v-if="portal.hasPerm('GET /api/system/alerts')" to="/system/alerts" class="nav-link" active-class="nav-link-active" :title="collapsed ? $t('事件中心') : ''">
+        <i class="fas fa-bell"></i>
+        <span v-if="!collapsed">{{ $t('事件中心') }}</span>
+      </router-link>
+
       <!-- 操作审计 -->
       <router-link v-if="portal.hasPerm('GET /api/system/audit/logs')" to="/system/audit/logs" class="nav-link" active-class="nav-link-active" :title="collapsed ? $t('操作审计') : ''">
         <i class="fas fa-clipboard-list"></i>
