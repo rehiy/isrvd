@@ -26,12 +26,46 @@ func newFileStore(baseDir string) (*FileStore, error) {
 	if baseDir == "" {
 		return nil, fmt.Errorf("cstore/file: baseDir 不能为空")
 	}
-	abs, err := filepath.Abs(baseDir)
+	dir, err := CanonicalDirectory(baseDir)
 	if err != nil {
 		return nil, fmt.Errorf("cstore/file: 解析路径失败: %w", err)
 	}
-	lock, _ := fileLocks.LoadOrStore(abs, &sync.RWMutex{})
-	return &FileStore{baseDir: abs, mu: lock.(*sync.RWMutex)}, nil
+	lock, _ := fileLocks.LoadOrStore(dir, &sync.RWMutex{})
+	return &FileStore{baseDir: dir, mu: lock.(*sync.RWMutex)}, nil
+}
+
+// CanonicalDirectory 返回目录的绝对路径，解析现存的符号链接，并允许尚未创建的目录后缀。
+func CanonicalDirectory(path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	for prefix := abs; ; prefix = filepath.Dir(prefix) {
+		resolved, err := filepath.EvalSymlinks(prefix)
+		if err == nil {
+			info, err := os.Stat(resolved)
+			if err != nil {
+				return "", err
+			}
+			if !info.IsDir() {
+				return "", fmt.Errorf("%q 不是目录", prefix)
+			}
+			suffix, err := filepath.Rel(prefix, abs)
+			if err != nil {
+				return "", err
+			}
+			return filepath.Join(resolved, suffix), nil
+		}
+		if !errors.Is(err, os.ErrNotExist) || filepath.Dir(prefix) == prefix {
+			return "", err
+		}
+		// 已存在的悬空链接不是可以直接拼回的缺失目录。
+		if _, statErr := os.Lstat(prefix); statErr == nil {
+			return "", err
+		} else if !errors.Is(statErr, os.ErrNotExist) {
+			return "", statErr
+		}
+	}
 }
 
 // Get 读取 key 对应文件内容，文件不存在时返回 nil, nil。

@@ -64,6 +64,90 @@ func TestFileStoreAtomicUpdatesAndPermissions(t *testing.T) {
 	}
 }
 
+func TestFileStoreDirectoryAliases(t *testing.T) {
+	dir := t.TempDir()
+	alias := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(dir, alias); err != nil {
+		if errors.Is(err, os.ErrPermission) {
+			t.Skipf("symbolic links unavailable: %v", err)
+		}
+		t.Fatal(err)
+	}
+	first, err := newFileStore(filepath.Join(alias, "new", "dir"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := newFileStore(filepath.Join(dir, "new", "dir"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.mu != second.mu {
+		t.Fatal("directory alias has a different write lock")
+	}
+	key := "cron.yml"
+	firstID, err := DataIdentity(first, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondID, err := DataIdentity(second, key)
+	if err != nil || firstID != secondID {
+		t.Fatalf("directory alias has a different identity: %q, %q, %v", firstID, secondID, err)
+	}
+	if err := first.Set(key, []byte("written through directory alias")); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := second.Get(key); err != nil || string(data) != "written through directory alias" {
+		t.Fatalf("write did not reach the canonical directory: %q, %v", data, err)
+	}
+
+	target := filepath.Join(dir, "target.yml")
+	if err := os.WriteFile(target, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(first.baseDir, "link.yml")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.Set("link.yml", []byte("updated")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.Readlink(link); err != nil || got != target {
+		t.Fatalf("file write replaced the symbolic link: %q, %v", got, err)
+	}
+	if data, err := os.ReadFile(target); err != nil || string(data) != "updated" {
+		t.Fatalf("file write did not reach the symbolic link target: %q, %v", data, err)
+	}
+}
+
+func TestCanonicalDirectoryRejectsInvalidPaths(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "file")
+	if err := os.WriteFile(file, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{file, filepath.Join(file, "child")} {
+		if _, err := CanonicalDirectory(path); err == nil {
+			t.Errorf("accepted non-directory %q", path)
+		}
+	}
+	loop := filepath.Join(dir, "loop")
+	if err := os.Symlink(loop, loop); err != nil {
+		if errors.Is(err, os.ErrPermission) {
+			t.Skipf("symbolic links unavailable: %v", err)
+		}
+		t.Fatal(err)
+	}
+	dangling := filepath.Join(dir, "dangling")
+	if err := os.Symlink(filepath.Join(dir, "missing"), dangling); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{loop, filepath.Join(loop, "missing"), dangling, filepath.Join(dangling, "child")} {
+		if got, err := CanonicalDirectory(path); err == nil {
+			t.Errorf("accepted broken symbolic link %q as %q", path, got)
+		}
+	}
+}
+
 func TestDocumentRejectsStaleAndInvalidReads(t *testing.T) {
 	store, err := newFileStore(t.TempDir())
 	if err != nil {

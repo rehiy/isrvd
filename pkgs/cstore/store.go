@@ -104,6 +104,23 @@ func OpenData(source Store, rootDir string) (Store, error) {
 	}
 }
 
+// DataIdentity 标识同一进程中的业务数据文档，不包含凭据或回退目录。
+// 派生自同一配置存储的 etcd 连接共用身份。
+func DataIdentity(store Store, key string) (string, error) {
+	switch s := store.(type) {
+	case *FileStore:
+		name, err := s.path(key)
+		if err != nil {
+			return "", err
+		}
+		return "file:" + name, nil
+	case *EtcdStore:
+		return fmt.Sprintf("etcd:%p:%s", s.client, s.etcdKey(key)), nil
+	default:
+		return "", fmt.Errorf("cstore: 无法标识业务数据存储: %T", store)
+	}
+}
+
 // OpenWithKey 根据完整文件路径或 etcd URI 创建 Store，并返回对应的 key。
 // 调用方无需自行解析 URI，直接将 ISRVD_CONFIG 等环境变量传入即可。
 //
