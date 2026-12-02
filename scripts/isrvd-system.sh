@@ -1134,7 +1134,7 @@ Install reads and persists exported environment variables:
 Installation failures roll back new service files and containers, preserving component data.
 Interrupted component updates block further updates; restore backups or use uninstall to remove owned backups.
 Updates preserve the installed component key, role and actual bind mounts; inconsistent data paths abort before stopping components.
-Changing --data in an install command does not migrate an existing deployment. Center port forwarding listens on portmap.bind in $CONFIG_FILE (loopback by default).
+Changing --data in an install command does not migrate an existing deployment.
 
 Config: $DATA_DIR/conf/isrvd.yml; data: $DATA_DIR.
 $INSTALL_DIR/config.yml is a compatibility link for new installations.

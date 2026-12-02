@@ -6,6 +6,7 @@ import { usePortal } from '@/stores'
 import type { NodePortMapInfo } from '@/service/types'
 
 import { enterNodePage, nodeStatus } from '@/helper/node'
+import { portmapAddress } from '@/helper/portmap'
 
 import PageSearch from '@/component/page-search.vue'
 
@@ -37,7 +38,7 @@ class NodePortMaps extends Vue {
             return this.items
         }
         return this.items.filter(item =>
-            [String(item.listen), item.proto, item.target, item.name, item.node.name]
+            [this.listenAddress(item), item.proto, item.target, item.name, item.node.name]
                 .some(value => (value || '').toLowerCase().includes(keyword))
         )
     }
@@ -68,8 +69,12 @@ class NodePortMaps extends Vue {
         return nodeStatus(item.node).cls
     }
 
+    listenAddress(item: NodePortMapInfo) {
+        return portmapAddress(item)
+    }
+
     itemKey(item: NodePortMapInfo) {
-        return `${item.node.id}/${item.proto}/${item.listen}`
+        return `${item.node.id}/${item.proto}/${this.listenAddress(item)}`
     }
 
     // ─── 操作 ───
@@ -179,7 +184,7 @@ export default toNative(NodePortMaps)
         <table class="w-full border-collapse">
           <thead>
             <tr class="bg-slate-100 border-b border-slate-200">
-              <th class="th">{{ $t('监听端口') }}</th>
+              <th class="th">{{ $t('监听地址') }}</th>
               <th class="w-24 th">{{ $t('协议') }}</th>
               <th class="th">{{ $t('节点') }}</th>
               <th class="th">{{ $t('目标地址') }}</th>
@@ -194,7 +199,7 @@ export default toNative(NodePortMaps)
                     <i class="fas fa-right-left text-white text-sm"></i>
                   </div>
                   <div class="min-w-0">
-                    <span class="item-title font-mono">{{ item.listen }}</span>
+                    <span class="item-title font-mono">{{ listenAddress(item) }}</span>
                     <span v-if="item.name" class="item-subtitle">{{ item.name }}</span>
                   </div>
                 </div>
@@ -223,7 +228,7 @@ export default toNative(NodePortMaps)
               <i class="fas fa-right-left text-white text-base"></i>
             </div>
             <div class="min-w-0">
-              <span class="item-title-sm font-mono">{{ item.listen }}</span>
+              <span class="item-title-sm font-mono">{{ listenAddress(item) }}</span>
               <span v-if="item.name" class="item-subtitle">{{ item.name }}</span>
             </div>
           </div>

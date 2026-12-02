@@ -26,9 +26,8 @@ type Service struct {
 
 	authLimit *rateLimiter // 令牌认证：按来源 IP 限制失败次数
 
-	portmap   *config.PortMapConfig     // 启动时读取的 portmap 配置，修改配置文件后需重启生效
 	listenMu  sync.Mutex                // 串行化端口转发的监听变更；加锁顺序：listenMu → mu
-	listeners map[portKey]*portListener // 协议与端口 → 正在监听的转发规则
+	listeners map[portKey]*portListener // 协议、地址与端口 → 正在监听的转发规则
 }
 
 // NewService 创建中控侧节点服务；节点表保存在业务数据存储中（后端见 config.OpenData）
@@ -42,7 +41,6 @@ func NewService(snapshot *config.Snapshot) (*Service, error) {
 		conns:      map[string]*nodeConn{},
 		connecting: map[string]*Node{},
 		authLimit:  &rateLimiter{hits: map[string][]time.Time{}},
-		portmap:    snapshot.PortMap,
 		listeners:  map[portKey]*portListener{},
 	}
 	s.portmapRestore()
@@ -178,7 +176,6 @@ func (s *Service) dropNode(id string, change func() error) error {
 }
 
 // ApplyConfig 仅由中控的配置发布回调调用。候选存储加载失败时不改变任何节点状态。
-// portmap 的监听地址仍需重启生效。
 func (s *Service) ApplyConfig(snapshot *config.Snapshot) error {
 	root := snapshot.Server.RootDirectory
 	s.listenMu.Lock()
@@ -215,7 +212,7 @@ func (s *Service) ApplyConfig(snapshot *config.Snapshot) error {
 	for key, listener := range s.listeners {
 		n := byID[listener.nodeID]
 		if n == nil || n.Status == StatusRevoked || !slices.ContainsFunc(n.PortMaps, func(rule PortMap) bool {
-			return rule.Proto == key.proto && rule.Listen == key.port && rule.Target == listener.targetAddr()
+			return rule.key() == key && rule.Target == listener.targetAddr()
 		}) {
 			s.portmapStop(key)
 		}

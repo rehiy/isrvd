@@ -336,7 +336,7 @@ EOF
         echo "  Web UI:    http://127.0.0.1:8080"
     fi
     if [ "$DEPLOYMENT_MODE" = center ]; then
-        echo "  Portmap:   Set portmap.bind: 0.0.0.0 and publish the required Docker ports with update --publish"
+        echo "  Portmap:   Set the rule’s listen IP to 0.0.0.0 and publish the required Docker ports with update --publish"
     fi
 }
 
@@ -475,7 +475,7 @@ Install reads exported environment variables:
   ISRVD_MODE          server (default), center, or agent
   ISRVD_CENTER_URL    Required for agent
   ISRVD_NODE_TOKEN    Required for agent
-Agents do not publish 8080. For center port forwarding, set portmap.bind: 0.0.0.0
+Agents do not publish 8080. For center port forwarding, set the rule’s listen IP to 0.0.0.0
 and pass Docker mappings with repeatable --publish (e.g. --publish 20022:20022).
 Update preserves existing extra mappings when --publish is omitted. Specify the
 full list of extra mappings when updating with --publish.

@@ -4,13 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 )
 
-// 端口转发：中控监听 Listen，经隧道在受管机上连接 Target，双向中继 TCP 字节流或 UDP 数据报。
+// 端口转发：中控监听 Bind:Listen，经隧道在受管机上连接 Target，双向中继 TCP 字节流或 UDP 数据报。
 // 本文件只含规则模型与校验；线路格式与中继工具见 portmap_wire.go，中控监听见 portmap_listener.go，
 // 受管机侧处理同在 portmap_wire.go。
 
@@ -18,6 +20,7 @@ import (
 type PortMap struct {
 	Name   string `yaml:"name,omitempty" json:"name,omitempty"` // 备注
 	Proto  string `yaml:"proto" json:"proto"`                   // tcp / udp
+	Bind   string `yaml:"bind" json:"bind"`                     // 中控监听 IP
 	Listen int    `yaml:"listen" json:"listen"`                 // 中控监听端口
 	Target string `yaml:"target" json:"target"`                 // 节点侧目标 host:port，host 缺省为 127.0.0.1
 }
@@ -41,7 +44,6 @@ func normalizePortMaps(in []PortMap) ([]PortMap, error) {
 	if len(in) > maxPortMaps {
 		return nil, fmt.Errorf("每个节点最多 %d 条转发规则", maxPortMaps)
 	}
-	seen := map[portKey]bool{}
 	out := make([]PortMap, 0, len(in))
 	for _, f := range in {
 		f.Name = strings.TrimSpace(f.Name)
@@ -55,16 +57,19 @@ func normalizePortMaps(in []PortMap) ([]PortMap, error) {
 		if err := validateListenPort(f.Listen); err != nil {
 			return nil, err
 		}
+		key := f.key()
+		if !key.bind.IsValid() {
+			return nil, errPortMapBind
+		}
+		f.Bind = key.bind.String()
+		if slices.ContainsFunc(out, func(rule PortMap) bool { return key.overlaps(rule.key()) }) {
+			return nil, fmt.Errorf("监听地址 %q 重复", key.address()+"/"+key.proto)
+		}
 		target, err := normalizeTarget(f.Target)
 		if err != nil {
 			return nil, err
 		}
 		f.Target = target
-		key := portKey{f.Proto, f.Listen}
-		if seen[key] {
-			return nil, fmt.Errorf("监听端口 %d/%s 重复", f.Listen, f.Proto)
-		}
-		seen[key] = true
 		out = append(out, f)
 	}
 	return out, nil
@@ -103,8 +108,26 @@ func normalizeTarget(target string) (string, error) {
 	return out, nil
 }
 
-// portKey 监听端口的唯一标识：同一协议下的端口
+var errPortMapBind = errors.New("监听地址必须是 IPv4 或 IPv6 地址")
+
+// portKey 标识一个监听套接字。
 type portKey struct {
 	proto string
+	bind  netip.Addr
 	port  int
+}
+
+func (f PortMap) key() portKey {
+	bind, _ := netip.ParseAddr(strings.TrimSpace(f.Bind))
+	return portKey{proto: f.Proto, bind: bind.Unmap(), port: f.Listen}
+}
+
+func (k portKey) address() string {
+	return net.JoinHostPort(k.bind.String(), strconv.Itoa(k.port))
+}
+
+// overlaps 判断同地址族的通配地址冲突，套接字也按地址族分别监听。
+func (k portKey) overlaps(other portKey) bool {
+	return k.proto == other.proto && k.port == other.port && k.bind.Is4() == other.bind.Is4() &&
+		(k.bind == other.bind || k.bind.IsUnspecified() || other.bind.IsUnspecified())
 }

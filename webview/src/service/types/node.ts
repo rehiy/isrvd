@@ -1,7 +1,8 @@
-// 端口转发规则：中控监听 listen，经隧道连到节点侧 target
+// 端口转发规则：中控监听 bind:listen，经隧道连到节点侧 target
 export interface NodePortMap {
     name?: string
     proto: 'tcp' | 'udp'
+    bind: string // 中控监听 IP
     listen: number // 中控监听端口
     target: string // 节点侧目标 host:port，host 缺省为 127.0.0.1
 }

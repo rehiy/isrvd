@@ -377,7 +377,6 @@ func persistSnapshot(snapshot *Snapshot) error {
 		Monitor:     snapshot.Monitor,
 		Metrics:     snapshot.Metrics,
 		Marketplace: snapshot.Marketplace,
-		PortMap:     snapshot.PortMap,
 		Links:       snapshot.Links,
 		Members:     members,
 	}

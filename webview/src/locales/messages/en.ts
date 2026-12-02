@@ -2091,7 +2091,7 @@ const messages: Record<string, string> = {
     '节点或转发规则已不存在，请刷新后重试': 'The node or forwarding rule no longer exists. Refresh and try again',
     '转发规则已保存': 'Forwarding rule saved',
     '转发规则已删除': 'Forwarding rule deleted',
-    '确定要删除节点 <strong class="text-slate-900">{0}</strong> 上监听端口 <strong class="text-slate-900">{1}/{2}</strong> 的转发规则吗？已建立的连接会被立即断开。': 'Delete the forwarding rule for listen port <strong class="text-slate-900">{1}/{2}</strong> on node <strong class="text-slate-900">{0}</strong>? Established connections will be closed immediately.',
+    '确定要删除节点 <strong class="text-slate-900">{0}</strong> 上监听地址 <strong class="text-slate-900">{1}/{2}</strong> 的转发规则吗？已建立的连接会被立即断开。': 'Delete the forwarding rule for listen address <strong class="text-slate-900">{1}/{2}</strong> on node <strong class="text-slate-900">{0}</strong>? Established connections will be closed immediately.',
     '中控监听指定端口，经隧道连接到节点上的目标地址，支持 TCP 与 UDP。': 'The center listens on the given port and connects through the tunnel to a target on the node. TCP and UDP are supported.',
     '转发的连接不经过 isrvd 认证，鉴权由目标应用负责；请勿转发无认证的服务。': 'Forwarded connections bypass isrvd authentication; the target application is responsible for it. Do not forward services without authentication.',
     '所属节点': 'Node',

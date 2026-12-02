@@ -950,7 +950,7 @@
                 }
             }
             if (s.method !== 'script-binary') notes.push(t('挂载 Docker socket 相当于授予宿主机高权限，请勿向不可信用户开放管理界面。', 'Mounting the Docker socket grants elevated access to the host. Do not expose the management interface to untrusted users.'));
-            if (s.role === 'center') notes.push(t('从宿主机访问中控转发端口时，设置 <code>portmap.bind: 0.0.0.0</code>，再通过安装脚本的 <code>--publish</code> 或 Docker 的 <code>-p</code> 发布所需端口。', 'To reach forwarded ports from the host, set <code>portmap.bind: 0.0.0.0</code> and publish the required ports with the installer’s <code>--publish</code> or Docker’s <code>-p</code>.'));
+            if (s.role === 'center') notes.push(t('从宿主机访问中控转发端口时，将对应转发规则的监听地址设为 <code>0.0.0.0</code>，再通过安装脚本的 <code>--publish</code> 或 Docker 的 <code>-p</code> 发布所需端口。', 'To reach forwarded ports from the host, set the rule’s listen IP to <code>0.0.0.0</code> and publish the required ports with the installer’s <code>--publish</code> or Docker’s <code>-p</code>.'));
             if (s.role === 'agent') notes.push(t('节点令牌只用于接入中控，请勿外泄；吊销后受管机会立即断开。', 'The node token is only for connecting to the controller. Keep it secret; revocation immediately disconnects the agent.'));
             else notes.push(t('登录后立即修改默认账号 admin 的密码。', 'Change the default admin account password immediately after signing in.'));
             return notes;

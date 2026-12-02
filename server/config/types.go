@@ -23,7 +23,6 @@ type Config struct {
 	Monitor     *MonitorConfig     `yaml:"monitor,omitempty"`     // 监控配置
 	Metrics     *MetricsConfig     `yaml:"metrics,omitempty"`     // 本机与容器指标出口配置
 	Marketplace *MarketplaceConfig `yaml:"marketplace,omitempty"` // 应用市场配置
-	PortMap     *PortMapConfig     `yaml:"portmap,omitempty"`     // 中控端口映射（端口转发）配置，仅 center 模式使用
 	Links       []*LinkConfig      `yaml:"links"`                 // 工具栏链接列表
 	Members     []*MemberConfig    `yaml:"members"`               // 成员列表
 }

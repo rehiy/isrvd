@@ -59,7 +59,6 @@ etcd 配置监听在首次连接、重连后重新读取最新状态，读取失
 | `metrics` | 本机与容器 Prometheus 出口开关（`hostEnabled` / `containersEnabled`；缺省 true，false 关闭出口，不影响其他监控或告警） |
 | `notify` | Webhook 通道、CPU/内存/磁盘规则，以及容器异常、任务失败、网关证书到期和受管节点离线告警；默认关闭应用故障告警 |
 | `marketplace` | 应用市场地址 |
-| `portmap` | 中控端口转发（`bind` 监听地址；仅 center 模式使用，修改后重启生效；与 Docker 容器端口映射无关） |
 | `links` | 自定义快捷链接（名称、URL、图标） |
 | `members` | 用户账号、家目录、Founder 标记、路由权限、Passkey 与 TOTP 信息 |
 
@@ -85,7 +84,7 @@ kill -HUP $(pgrep isrvd)
 2. 确认可安装后取消进行中请求的 context（包括长连接、SSE、WebSocket），等待旧请求退出，再切换各业务服务
 3. 新代安装完成后恢复请求。`PUT /api/system/config` 返回 `payload.revision`，表示已保存；当 `GET /api/system/config?stored=true` 返回的 `payload.savedRevision` 和 `payload.runningRevision` 均与之相等时，表示已安装该配置。版本仅在同一进程运行期间可比较，不保证外部模块可用，也不代表重启项已生效
 
-重载持有锁期间，新请求不排队，直接返回 `503`，`message` 为 `服务正在重载`，客户端应稍后重试。`allowedOrigins`、`rootDirectory` 随重载生效；`server.listenAddr`、`server.debug`、`portmap` 与部署环境变量需重启。
+重载持有锁期间，新请求不排队，直接返回 `503`，`message` 为 `服务正在重载`，客户端应稍后重试。`allowedOrigins`、`rootDirectory` 随重载生效；`server.listenAddr`、`server.debug` 与部署环境变量需重启。
 
 ### 服务不可用时的行为
 
@@ -132,7 +131,6 @@ isrvd_get "/system/config"
 | monitor | object | `{interval}`（采集间隔秒数；未配置或非法值表示禁用） |
 | metrics | object | `{hostEnabled, containersEnabled}`（缺省 true；false 关闭对应 Prometheus 出口，不影响其他监控或告警） |
 | marketplace | object | `{url}` |
-| portmap | object | `{bind}`（中控端口转发，与 Docker 容器端口映射无关；`bind` 为监听 IP，默认 `127.0.0.1`；格式无效返回 `400`；修改后重启生效） |
 | links | object[] | `{label, url, icon}` |
 
 > `schema.version` 由系统维护，`members` 请用 `/account/member*` 接口，二者均不通过该接口返回或修改。
@@ -155,7 +153,7 @@ isrvd_put "/system/config" '<CURRENT_CONFIG_WITH_CHANGES>'
 
 「监控指标」页面（`/system/config/metrics`）管理 `monitor` 采集间隔与 `metrics` 出口开关，两者互不联动且随「保存」提交；`notify` 通道和告警规则位于「告警通知」页面（`/system/config/alert`）。仅有指标权限的用户不读取系统配置，也不能查看或修改采集与告警配置。
 
-状态码：`400` 为通知阈值非法、`portmap` 非法、受管模式启用 THA；其余校验失败（JWT 密钥不足 32 字符、Passkey/OIDC/Docker TLS 校验失败、关闭全部登录方式、配置正在重载等）返回 `500`。
+状态码：`400` 为通知阈值非法、受管模式启用 THA；其余校验失败（JWT 密钥不足 32 字符、Passkey/OIDC/Docker TLS 校验失败、关闭全部登录方式、配置正在重载等）返回 `500`。
 
 配置说明：
 

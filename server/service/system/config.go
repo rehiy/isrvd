@@ -25,7 +25,6 @@ type ConfigPatch struct {
 	Monitor     *config.MonitorConfig     `json:"monitor"`     // 监控配置
 	Metrics     *config.MetricsConfig     `json:"metrics"`     // 本机与容器指标出口配置
 	Marketplace *config.MarketplaceConfig `json:"marketplace"` // 应用市场配置
-	PortMap     *config.PortMapConfig     `json:"portmap"`     // 中控端口映射（端口转发）配置，仅 center 模式使用，修改后需重启生效
 	Links       []*config.LinkConfig      `json:"links"`       // 导航链接列表
 }
 
@@ -144,9 +143,6 @@ func (s *ConfigService) ConfigUpdate(req ConfigPatch) (string, error) {
 		}
 		if req.Marketplace != nil {
 			draft.Marketplace = req.Marketplace
-		}
-		if req.PortMap != nil {
-			draft.PortMap = req.PortMap
 		}
 		if req.Links != nil {
 			draft.Links = req.Links

@@ -2091,7 +2091,7 @@ const messages: Record<string, string> = {
     '节点或转发规则已不存在，请刷新后重试': '節點或轉發規則已不存在，請刷新後重試',
     '转发规则已保存': '轉發規則已保存',
     '转发规则已删除': '轉發規則已刪除',
-    '确定要删除节点 <strong class="text-slate-900">{0}</strong> 上监听端口 <strong class="text-slate-900">{1}/{2}</strong> 的转发规则吗？已建立的连接会被立即断开。': '確定要刪除節點 <strong class="text-slate-900">{0}</strong> 上監聽端口 <strong class="text-slate-900">{1}/{2}</strong> 的轉發規則嗎？已建立的連接會被立即斷開。',
+    '确定要删除节点 <strong class="text-slate-900">{0}</strong> 上监听地址 <strong class="text-slate-900">{1}/{2}</strong> 的转发规则吗？已建立的连接会被立即断开。': '確定要刪除節點 <strong class="text-slate-900">{0}</strong> 上監聽地址 <strong class="text-slate-900">{1}/{2}</strong> 的轉發規則嗎？已建立的連接會被立即斷開。',
     '中控监听指定端口，经隧道连接到节点上的目标地址，支持 TCP 与 UDP。': '中控監聽指定端口，經隧道連接到節點上的目標地址，支持 TCP 與 UDP。',
     '转发的连接不经过 isrvd 认证，鉴权由目标应用负责；请勿转发无认证的服务。': '轉發的連接不經過 isrvd 認證，鑑權由目標應用負責；請勿轉發無認證的服務。',
     '所属节点': '所屬節點',
