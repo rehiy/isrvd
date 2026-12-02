@@ -4065,6 +4065,7 @@ const messages: Record<string, string> = {
     '通知结果': '通知結果',
     // Pending
     '等待': '保留中',
+    '结果未知': '結果不明',
     // Skipped
     '跳过': 'スキップ済み',
     // All Nodes

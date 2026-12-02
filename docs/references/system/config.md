@@ -228,8 +228,8 @@ isrvd_put "/system/config" "$notify_config"
 - 计划任务每次失败执行发送一次 `cron.failed`，只包含任务名称、ID、执行 ID 和耗时；通知不含脚本、输出或原始错误，具体失败原因在执行历史查看。
 - 证书每小时检测一次，同一证书每天最多提醒一次；过期时升级为 `critical`，续期至提醒窗口外发送恢复通知。APISIX 禁用证书不检测，Caddy 仅检测可读取的文件、PEM 或缓存证书。
 - Caddy 文件及缓存证书按路径关联告警，PEM 证书按主题、SAN 集合与公钥算法关联；通知中的 `certificateId` 使用当前 API 列表的 Key。
-- 启用 `nodeEnabled` 并配置 Webhook 后，每 30 秒检查已激活节点的隧道状态；连续离线约 90–120 秒发送 `node.alert`，恢复在线发送一次 `node.recover`。待接入、已吊销、已删除节点不产生告警。
-- 无通知通道时不启动容器和证书探测，受管节点也不发送告警；关闭监控历史采集不影响这些故障告警。
+- 启用 `nodeEnabled` 后，每 30 秒检查已激活节点的隧道状态；连续离线约 90–120 秒发送 `node.alert`，恢复在线发送一次 `node.recover`。待接入、已吊销、已删除节点不产生告警。
+- 没有通知通道时，已启用的规则仍会检测并记录告警。关闭监控历史采集不影响这些故障告警。
 - 同一资源、节点或证书发往同一 Webhook 地址的告警与恢复事件按发送顺序处理。其他告警和地址可以并行。
 - SIGTERM/SIGINT 后 HTTP 关闭宽限期 5 秒，后续服务关闭最多等待 5 秒，最后等待 Webhook 1 秒。
 
@@ -293,6 +293,6 @@ isrvd_get "/system/audit/logs?username=<USERNAME>"
 - `GET /api/system/alerts?state=open&limit=100`：查询最近的告警记录。state 可省略，或为 open、recovered、closed、event；limit 最大 1000，默认 100。
 - `POST /api/system/alerts/{id}/{action}`：确认（ack）、静默一小时（silence）、解除静默（unsilence）、人工关闭（close）。无请求体；写操作按系统路由权限校验并审计。
 
-每条记录包含 id、key、event（最新事件）、initialEvent（首次事件）、state、firstSeen、updatedAt、count、acknowledgedAt、acknowledgedBy、silencedUntil、delivery、revision。时间均为 Unix 秒。delivery 记录最近一次事件的 pending、succeeded、failed、skipped 及 suppressed；进程意外退出时 pending 可能未完成。Webhook JSON 增加 id（单次事件 ID）和 alertId（生命周期 ID），临时 HTTP 429、502、503、504 在原投递时限内最多重试一次，重试沿用同一 id；不对连接中断等结果不确定的请求自动重试。接收端可按 id 去重。确认和人工关闭不改变资源实际状态；恢复事件由检测器产生，静默仅抑制后续同一事件的告警通知，不阻止记录更新或恢复通知。
+每条记录包含 id、key、event（最新事件）、initialEvent（首次事件）、state、firstSeen、updatedAt、count、acknowledgedAt、acknowledgedBy、silencedUntil、delivery、revision。时间均为 Unix 秒。delivery 记录最近一次事件的 pending、succeeded、failed、skipped 及 suppressed。超过约一分钟仍未记录结果的投递在查询时计入 unknown（结果未知），后续收到结果时仍可更新。unknown 为 0 时省略。Webhook JSON 增加 id（单次事件 ID）和 alertId（生命周期 ID），临时 HTTP 429、502、503、504 在原投递时限内最多重试一次，重试沿用同一 id；不对连接中断等结果不确定的请求自动重试。接收端可按 id 去重。确认和人工关闭不改变资源实际状态；恢复事件由检测器产生，静默仅抑制后续同一事件的告警通知，不阻止记录更新或恢复通知。
 
-已启用的主机资源、容器故障、证书到期、计划任务失败、节点离线规则即使没有 Webhook 也记录事件。事件保存在当前节点的数据目录 `alerts/events.json`，原子更新，分别最多保留 500 条未恢复记录和 500 条历史记录，超过各自上限时淘汰该类最早更新的记录（同一资源连续告警合并，恢复后再次告警生成新记录）。中控本身记录节点离线事件；中控事件中心在有节点列表权限时，通过现有隧道有界并发查询在线节点（并发 4，每节点最多 1000 条），对离线或不可达节点显示不可读取提示，不当成无告警。节点视角仅显示本节点事件。跨节点处置复用原有业务路由与权限，实际操作人以中控审计日志为准，受管机记录的确认人是本地代理身份。资源跳转按相应业务权限显示。检测器进程重启、资源删除或规则移除后，未收到恢复事件的历史记录仍显示最后观测状态，可人工关闭；这不是实时健康探测。
+已启用的主机资源、容器故障、证书到期、计划任务失败、节点离线规则即使没有 Webhook 也记录事件。关联告警写入失败时，只要下次检测仍观察到相应变化，就会重新尝试写入，随后投递 Webhook。计划任务失败等单次事件在写入失败时仍尝试投递。事件保存在当前节点的数据目录 `alerts/events.json`，原子更新，分别最多保留 500 条未恢复记录和 500 条历史记录，超过各自上限时淘汰该类最早更新的记录（同一资源连续告警合并，恢复后再次告警生成新记录）。中控本身记录节点离线事件；中控事件中心在有节点列表权限时，通过现有隧道有界并发查询在线节点（并发 4，每节点最多 1000 条），本机记录读取失败时仍查询受管节点，页面会列出失败或离线的数据源。节点视角仅显示本节点事件。跨节点处置复用原有业务路由与权限，实际操作人以中控审计日志为准，受管机记录的确认人是本地代理身份。资源跳转按相应业务权限显示。检测器进程重启、资源删除或规则移除后，未收到恢复事件的历史记录仍显示最后观测状态，可人工关闭；这不是实时健康探测。

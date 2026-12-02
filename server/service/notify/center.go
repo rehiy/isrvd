@@ -49,6 +49,7 @@ type AlertRecord struct {
 // AlertDelivery 只记录最近一次事件的投递统计，不保存通知地址或密钥。
 type AlertDelivery struct {
 	Pending    int  `json:"pending"`
+	Unknown    int  `json:"unknown,omitempty"` // 超过投递时限后仍未记录结果
 	Succeeded  int  `json:"succeeded"`
 	Failed     int  `json:"failed"`
 	Skipped    int  `json:"skipped"`
@@ -182,11 +183,9 @@ func recordAlert(root, key string, event Event, deliveries int) (*alertDeliveryR
 	return &alertDeliveryRef{root: root, id: row.ID, revision: revision}, suppressed, nil
 }
 
-// publishAlert 先记录事件，再调用原有通知队列；未配置 Webhook 也保留事件。
-func publishAlert(hooks []*config.WebhookConfig, key string, evt *Event) {
-	if evt == nil {
-		return
-	}
+// publishAlert 返回事件是否已写入。关联告警写入失败时交给检测器重试，
+// 一次性事件仍尽力投递，以便接收端能收到无法重试的事件。
+func publishAlert(hooks []*config.WebhookConfig, key string, evt *Event) bool {
 	event := *evt
 	if event.Timestamp == 0 {
 		event.Timestamp = time.Now().Unix()
@@ -202,7 +201,10 @@ func publishAlert(hooks []*config.WebhookConfig, key string, evt *Event) {
 	}
 	ref, suppressed, err := recordAlert(alertRoot(), key, event, deliveries)
 	if err != nil {
-		logman.Warn("persist alert failed", "error", err)
+		logman.Warn("persist alert failed", "event", event.Event, "key", key, "error", err)
+		if key != "" {
+			return false
+		}
 	} else {
 		event.delivery = ref
 		event.ID, event.AlertID = ref.revision, ref.id
@@ -210,6 +212,7 @@ func publishAlert(hooks []*config.WebhookConfig, key string, evt *Event) {
 	if !suppressed {
 		sendTo(hooks, key, &event)
 	}
+	return err == nil
 }
 
 // deliveryFinished 使用事件版本防止旧投递结果覆盖更新后的告警状态。
@@ -255,9 +258,14 @@ func listAlerts(root, state string, limit int) ([]AlertRecord, error) {
 		limit = alertRecordLimit
 	}
 	result := make([]AlertRecord, 0, min(limit, len(rows)))
+	// 留出一个投递窗口用于写入或排队。仅在读取时转换，迟到的结果仍可正常保存。
+	expiredBefore := time.Now().Add(-2 * webhookMaxAge).Unix()
 	for _, row := range rows {
 		if state != "" && row.State != state {
 			continue
+		}
+		if row.Event.Timestamp < expiredBefore {
+			row.Delivery.Unknown, row.Delivery.Pending = row.Delivery.Pending, 0
 		}
 		result = append(result, row)
 		if len(result) == limit {

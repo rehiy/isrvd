@@ -2155,6 +2155,7 @@ const messages: Record<string, string> = {
     '首次发生': 'First Occurrence',
     '通知结果': 'Delivery Results',
     '等待': 'Pending',
+    '结果未知': 'Outcome Unknown',
     '跳过': 'Skipped',
     '全部节点': 'All Nodes',
     '节点列表加载失败': 'Failed to load nodes',

@@ -206,6 +206,7 @@ export interface AlertRecord {
     silencedUntil: number
     delivery: {
         pending: number
+        unknown?: number
         succeeded: number
         failed: number
         skipped: number

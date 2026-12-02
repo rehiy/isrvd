@@ -77,7 +77,8 @@ func (app *App) systemAlertList(c *gin.Context) {
 	if err != nil || limit <= 0 {
 		limit = 100
 	}
-	logs, err := notify.AlertList(state, limit)
+	var logs []notify.AlertRecord
+	logs, err = notify.AlertList(state, limit)
 	if err != nil {
 		respondError(c, http.StatusInternalServerError, "读取告警记录失败")
 		return

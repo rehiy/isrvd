@@ -3,12 +3,24 @@ package notify
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"testing"
 
 	"isrvd/server/config"
 )
 
+func useTempAlertStore(t *testing.T) {
+	t.Helper()
+	previous := config.Current()
+	snapshot, server := *previous, *previous.Server
+	server.RootDirectory = t.TempDir()
+	snapshot.Server = &server
+	config.Publish(&snapshot)
+	t.Cleanup(func() { config.Publish(previous) })
+}
+
 func TestHostAlertsInheritOnlyActiveRules(t *testing.T) {
+	useTempAlertStore(t)
 	cpu := config.AlertRule{Metric: MetricCPU, Threshold: 80, Duration: 2}
 	memory := config.AlertRule{Metric: MetricMemory, Threshold: 90, Duration: 1}
 	cfg := &config.NotifyConfig{Rules: []*config.AlertRule{&cpu, &memory, nil, &cpu}}
@@ -55,6 +67,7 @@ func TestHostAlertsInheritOnlyActiveRules(t *testing.T) {
 }
 
 func TestHostAlertsUseNewChannelWithoutRepeatingAlert(t *testing.T) {
+	useTempAlertStore(t)
 	deliveries := make(chan string, 8)
 	setupWebhookTest(t, func(r *http.Request) (*http.Response, error) {
 		var event Event
@@ -84,4 +97,49 @@ func TestHostAlertsUseNewChannelWithoutRepeatingAlert(t *testing.T) {
 	}
 	current.Check(&HostUsage{CPUPercent: 79})
 	awaitWebhook(t, deliveries, "new.example.test:resource.recover")
+}
+
+func TestHostAlertsRetryPersistenceOnNextSample(t *testing.T) {
+	useTempAlertStore(t)
+	root := alertRoot()
+	blocked := root + ".blocked"
+	over := &HostUsage{CPUPercent: 85}
+	under := &HostUsage{CPUPercent: 75}
+	rule := &config.AlertRule{Metric: MetricCPU, Threshold: 80, Duration: 2}
+	alerts := NewHostAlerts(&config.NotifyConfig{Rules: []*config.AlertRule{rule}}, nil)
+
+	alerts.Check(over)
+	if err := os.WriteFile(root, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	alerts.Check(over)
+	if err := os.Remove(root); err != nil {
+		t.Fatal(err)
+	}
+	alerts.Check(over)
+	alerts.Check(over)
+	open, err := AlertList("open", 10)
+	if err != nil || len(open) != 1 || open[0].Count != 1 {
+		t.Fatalf("after store recovery: open=%+v err=%v", open, err)
+	}
+
+	if err := os.Rename(root, blocked); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(root, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	alerts.Check(under)
+	if err := os.Remove(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(blocked, root); err != nil {
+		t.Fatal(err)
+	}
+	alerts.Check(under)
+	alerts.Check(under)
+	recovered, err := AlertList("recovered", 10)
+	if err != nil || len(recovered) != 1 || recovered[0].ID != open[0].ID || recovered[0].Count != 2 {
+		t.Fatalf("after retrying recovery: records=%+v err=%v", recovered, err)
+	}
 }

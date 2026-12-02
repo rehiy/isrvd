@@ -8841,11 +8841,15 @@
             }
           },
           {
+            "description": "最大返回条数。无效值回退为 100，超过 1000 时按 1000 处理。",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
-              "type": "string"
+              "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
             }
           }
         ],
@@ -8854,7 +8858,23 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse"
+                  "properties": {
+                    "message": {
+                      "description": "提示信息",
+                      "type": "string"
+                    },
+                    "payload": {
+                      "items": {
+                        "$ref": "#/components/schemas/notify.AlertRecord"
+                      },
+                      "type": "array"
+                    },
+                    "success": {
+                      "description": "请求是否成功",
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
                 }
               }
             },
@@ -12831,6 +12851,133 @@
           "ts": {
             "description": "采集时间戳（Unix 秒）",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "notify.AlertDelivery": {
+        "properties": {
+          "failed": {
+            "description": "failed",
+            "type": "integer"
+          },
+          "pending": {
+            "description": "pending",
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "skipped",
+            "type": "integer"
+          },
+          "succeeded": {
+            "description": "succeeded",
+            "type": "integer"
+          },
+          "suppressed": {
+            "description": "suppressed",
+            "type": "boolean"
+          },
+          "unknown": {
+            "description": "超过投递时限后仍未记录结果",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "notify.AlertRecord": {
+        "properties": {
+          "acknowledgedAt": {
+            "description": "acknowledgedAt",
+            "type": "integer"
+          },
+          "acknowledgedBy": {
+            "description": "acknowledgedBy",
+            "type": "string"
+          },
+          "count": {
+            "description": "count",
+            "type": "integer"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/notify.AlertDelivery",
+            "description": "delivery"
+          },
+          "event": {
+            "$ref": "#/components/schemas/notify.Event",
+            "description": "event"
+          },
+          "firstSeen": {
+            "description": "firstSeen",
+            "type": "integer"
+          },
+          "id": {
+            "description": "id",
+            "type": "string"
+          },
+          "initialEvent": {
+            "$ref": "#/components/schemas/notify.Event",
+            "description": "initialEvent"
+          },
+          "key": {
+            "description": "key",
+            "type": "string"
+          },
+          "revision": {
+            "description": "revision",
+            "type": "string"
+          },
+          "silencedUntil": {
+            "description": "silencedUntil",
+            "type": "integer"
+          },
+          "state": {
+            "description": "state",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "updatedAt",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "notify.Event": {
+        "properties": {
+          "alertId": {
+            "description": "告警生命周期 ID",
+            "type": "string"
+          },
+          "data": {
+            "description": "事件相关数据",
+            "type": "object"
+          },
+          "event": {
+            "description": "事件类型，如 resource.alert / resource.recover",
+            "type": "string"
+          },
+          "id": {
+            "description": "单次事件 ID，重试沿用",
+            "type": "string"
+          },
+          "level": {
+            "description": "级别：warning / critical / info",
+            "type": "string"
+          },
+          "message": {
+            "description": "详细描述",
+            "type": "string"
+          },
+          "source": {
+            "description": "来源标识，固定为 isrvd",
+            "type": "string"
+          },
+          "timestamp": {
+            "description": "触发时间（Unix 秒）",
+            "type": "integer"
+          },
+          "title": {
+            "description": "标题",
+            "type": "string"
           }
         },
         "type": "object"

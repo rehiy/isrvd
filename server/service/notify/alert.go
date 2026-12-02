@@ -78,24 +78,18 @@ func (a *HostAlerts) Check(usage *HostUsage) {
 			continue
 		}
 		state := a.states[rule]
-		var event string
 		if value >= rule.Threshold {
-			if !state.firing {
-				state.exceed++
-				if state.exceed >= max(rule.Duration, 1) {
-					state.firing = true
-					event = "resource.alert"
-				}
-			}
-		} else {
 			if state.firing {
-				event = "resource.recover"
+				continue
 			}
-			state = ruleState{}
-		}
-		a.states[rule] = state
-		if event != "" {
-			publishAlert(a.webhooks, "resource:"+alertRuleKey(&rule), buildEvent(event, &rule, value))
+			duration := max(rule.Duration, 1)
+			state.exceed = min(state.exceed+1, duration)
+			if state.exceed == duration {
+				state.firing = publishAlert(a.webhooks, "resource:"+alertRuleKey(&rule), buildEvent("resource.alert", &rule, value))
+			}
+			a.states[rule] = state
+		} else if !state.firing || publishAlert(a.webhooks, "resource:"+alertRuleKey(&rule), buildEvent("resource.recover", &rule, value)) {
+			a.states[rule] = ruleState{}
 		}
 	}
 }

@@ -82,6 +82,7 @@ func (g *generator) buildOpenAPI() (*OpenAPI, error) {
 	g.completeMonitorContract(oa)
 	completeResourceMonitorContract(oa, allSchemas)
 	completeSystemConfigContract(oa, allSchemas)
+	completeSystemAlertsContract(oa)
 	if err := oa.retainReferencedSchemas(); err != nil {
 		return nil, err
 	}
@@ -254,6 +255,20 @@ func completeSystemConfigContract(oa *OpenAPI, schemas map[string]*SchemaInfo) {
 					}}},
 				},
 			}}},
+		}
+	}
+}
+
+func completeSystemAlertsContract(oa *OpenAPI) {
+	get, ok := oa.Paths["/system/alerts"]["get"].(map[string]any)
+	if !ok {
+		return
+	}
+	parameters, _ := get["parameters"].([]map[string]any)
+	for _, parameter := range parameters {
+		if parameter["name"] == "limit" {
+			parameter["schema"] = map[string]any{"type": "integer", "minimum": 1, "maximum": 1000, "default": 100}
+			parameter["description"] = "最大返回条数。无效值回退为 100，超过 1000 时按 1000 处理。"
 		}
 	}
 }

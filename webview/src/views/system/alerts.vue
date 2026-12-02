@@ -132,11 +132,31 @@ class Alerts extends Vue {
         const localId = this.portal.currentNodeId
         const localName = this.portal.nodes.find(node => node.id === localId)?.name ||
             this.$t(this.aggregate ? '中控' : localId ? '节点' : '本机')
-        const sources: AlertSource[] = [{ id: localId, name: localName }]
+        const localSource: AlertSource = { id: localId, name: localName }
+        const sources = [localSource]
         const unavailable: string[] = []
+        const rows: NodeAlert[] = []
+        let loaded = 0
+        const loadSource = async (source: AlertSource) => {
+            const remote = source.id !== localId
+            try {
+                const result = await api.systemAlertList({ limit: 1000 }, {
+                    baseURL: remote ? nodePath(source.id) + 'api/' : undefined,
+                    signal: request.signal,
+                    timeout: remote ? 5000 : 10000,
+                    inlineErrors: remote,
+                    silentStatuses: [500]
+                })
+                rows.push(...(result.payload || []).map(row => ({ ...row, nodeId: source.id, nodeName: source.name })))
+                loaded++
+            } catch {
+                if (!request.signal.aborted && this.aggregate) {
+                    unavailable.push(source.name)
+                }
+            }
+        }
         try {
-            const response = await api.systemAlertList({ limit: 1000 }, { signal: request.signal, timeout: 10000 })
-            const rows: NodeAlert[] = (response.payload || []).map(row => ({ ...row, nodeId: localId, nodeName: localName }))
+            const local = loadSource(localSource)
             if (this.aggregate && !request.signal.aborted) {
                 await this.portal.nodeLoad(true)
                 if (this.portal.nodesLoadFailed) {
@@ -148,25 +168,13 @@ class Alerts extends Vue {
                     const online = nodes.filter(node => node.online)
                     const concurrency = 4
                     for (let i = 0; i < online.length && !request.signal.aborted; i += concurrency) {
-                        await Promise.all(online.slice(i, i + concurrency).map(async node => {
-                            try {
-                                const result = await api.systemAlertList({ limit: 1000 }, {
-                                    baseURL: nodePath(node.id) + 'api/',
-                                    signal: request.signal,
-                                    timeout: 5000,
-                                    inlineErrors: true
-                                })
-                                rows.push(...(result.payload || []).map(row => ({ ...row, nodeId: node.id, nodeName: node.name })))
-                            } catch {
-                                if (!request.signal.aborted) {
-                                    unavailable.push(node.name)
-                                }
-                            }
-                        }))
+                        await Promise.all(online.slice(i, i + concurrency).map(loadSource))
                     }
                 }
             }
+            await local
             if (!request.signal.aborted) {
+                this.failed = loaded === 0
                 this.rows = rows.sort((a, b) => b.updatedAt - a.updatedAt)
                 this.visibleCount = 100
                 this.sources = sources
@@ -174,11 +182,6 @@ class Alerts extends Vue {
                 if (this.sourceFilter !== 'all' && !sources.some(source => source.id === this.sourceFilter)) {
                     this.sourceFilter = 'all'
                 }
-            }
-        } catch {
-            if (!request.signal.aborted) {
-                this.rows = []
-                this.failed = true
             }
         } finally {
             this.request = null
@@ -328,7 +331,11 @@ export default toNative(Alerts)
             <p>{{ $t('首次发生') }}: {{ formatTime(row.firstSeen) }}</p>
             <p>{{ $t('已确认') }}: {{ row.acknowledgedBy || '—' }} {{ formatTime(row.acknowledgedAt) }}</p>
             <p>{{ $t('静默') }}: {{ formatTime(row.silencedUntil) }}</p>
-            <p>{{ $t('通知结果') }}: {{ $t('成功') }} {{ row.delivery.succeeded }} · {{ $t('失败') }} {{ row.delivery.failed }} · {{ $t('等待') }} {{ row.delivery.pending }} · {{ $t('跳过') }} {{ row.delivery.skipped }}</p>
+            <p>
+              {{ $t('通知结果') }}: {{ $t('成功') }} {{ row.delivery.succeeded }} · {{ $t('失败') }} {{ row.delivery.failed }} ·
+              {{ $t('等待') }} {{ row.delivery.pending }} · {{ $t('跳过') }} {{ row.delivery.skipped }}
+              <template v-if="row.delivery.unknown"> · {{ $t('结果未知') }} {{ row.delivery.unknown }}</template>
+            </p>
           </div>
           <pre class="text-xs bg-slate-50 rounded p-3 overflow-auto whitespace-pre-wrap break-all">{{ JSON.stringify(row.event.data, null, 2) }}</pre>
           <template v-if="row.initialEvent && row.initialEvent.id !== row.event.id">

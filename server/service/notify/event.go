@@ -13,12 +13,12 @@ func NodeAlertsEnabled() bool {
 	return cfg != nil && cfg.Events != nil && cfg.Events.NodeEnabled
 }
 
-// NodeStatusNotify 复用已配置 Webhook 通道发送中控节点离线与恢复事件。
+// NodeStatusNotify 记录并投递中控节点离线与恢复事件，返回事件是否已写入。
 // 节点观察与去重在 node 服务中完成，通知层不依赖节点模块。
-func NodeStatusNotify(id, name string, recovered bool, offline time.Duration) {
+func NodeStatusNotify(id, name string, recovered bool, offline time.Duration) bool {
 	cfg := config.Current().Notify
 	if cfg == nil || cfg.Events == nil || !cfg.Events.NodeEnabled {
-		return
+		return false
 	}
 	event, level := "node.alert", "warning"
 	title := fmt.Sprintf("节点 %s 已离线", name)
@@ -28,7 +28,7 @@ func NodeStatusNotify(id, name string, recovered bool, offline time.Duration) {
 		title = fmt.Sprintf("节点 %s 已恢复上线", name)
 		message = fmt.Sprintf("受管节点 %s 已重新上线，离线约 %d 秒", name, int64(offline.Seconds()))
 	}
-	publishAlert(snapshotWebhooks(cfg), "node:"+id, &Event{
+	return publishAlert(snapshotWebhooks(cfg), "node:"+id, &Event{
 		Event: event, Level: level, Title: title, Message: message,
 		Data: map[string]any{"nodeId": id, "nodeName": name, "offlineSeconds": int64(offline.Seconds())},
 	})

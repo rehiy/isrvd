@@ -321,9 +321,13 @@ func (g *generator) analyzeRespondData(dataArg ast.Expr, r *RouteDef, state *han
 	if ident, ok := dataArg.(*ast.Ident); ok {
 		typeName, ok := state.varTypes[ident.Name]
 		if ok && typeName != "" {
+			schemaType := typeName
+			if item, ok := strings.CutPrefix(typeName, "[]"); ok && strings.Contains(item, ".") {
+				schemaType = strings.TrimPrefix(item, "*")
+				typeName = g.resolveReturnType(state.filename, "", typeName)
+			}
 			r.ResponseBodyType = typeName
-			// 确保类型 schema 被解析到缓存
-			g.resolveStructSchema(typeName, state.localTypes, state.filename)
+			g.resolveStructSchema(schemaType, state.localTypes, state.filename)
 		}
 		return
 	}

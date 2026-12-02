@@ -3,6 +3,7 @@ package notify
 import (
 	"errors"
 	"testing"
+	"time"
 )
 
 func TestAlertLifecycle(t *testing.T) {
@@ -67,7 +68,6 @@ func TestAlertIndependentEvents(t *testing.T) {
 	}
 }
 
-
 func TestAlertRetentionKeepsOpenRecords(t *testing.T) {
 	rows := make([]AlertRecord, 0, alertRecordLimit+2)
 	for i := 0; i <= alertHistoryLimit; i++ {
@@ -82,5 +82,36 @@ func TestAlertRetentionKeepsOpenRecords(t *testing.T) {
 	}
 	if rows[alertHistoryLimit].State != "open" {
 		t.Fatal("history evicted active records")
+	}
+}
+
+func TestAlertListReportsExpiredDeliveryAsUnknown(t *testing.T) {
+	root := t.TempDir()
+	now := time.Now()
+	expired, _, err := recordAlert(root, "", Event{Event: "cron.failed", Timestamp: now.Add(-time.Hour).Unix()}, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := recordAlert(root, "", Event{Event: "cron.failed", Timestamp: now.Unix()}, 1); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := listAlerts(root, "", 2)
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("reopened alert store: rows=%+v err=%v", rows, err)
+	}
+	if want := (AlertDelivery{Pending: 1}); rows[0].Delivery != want {
+		t.Fatalf("active delivery: got %+v want %+v", rows[0].Delivery, want)
+	}
+	if want := (AlertDelivery{Unknown: 2}); rows[1].Delivery != want {
+		t.Fatalf("expired delivery: got %+v want %+v", rows[1].Delivery, want)
+	}
+
+	deliveryFinished(expired, "success")
+	rows, err = listAlerts(root, "", 2)
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("after recording result: rows=%+v err=%v", rows, err)
+	}
+	if want := (AlertDelivery{Unknown: 1, Succeeded: 1}); rows[1].Delivery != want {
+		t.Fatalf("updated delivery: got %+v want %+v", rows[1].Delivery, want)
 	}
 }
