@@ -17,8 +17,7 @@ var logger = logman.Named("node")
 
 // Service 中控侧节点服务
 type Service struct {
-	nodes          *nodeStore
-	failedSnapshot *config.Snapshot // listenMu 保护，下一次配置发布后重试
+	nodes *nodeStore // 应用配置时在 listenMu 与 mu 下替换，读指针持有任一锁
 
 	mu         sync.RWMutex
 	conns      map[string]*nodeConn // 节点 ID → 当前在线会话
@@ -33,8 +32,8 @@ type Service struct {
 }
 
 // NewService 创建中控侧节点服务；节点表保存在业务数据存储中（后端见 config.OpenData）
-func NewService() (*Service, error) {
-	nodes, err := newNodeStore()
+func NewService(snapshot *config.Snapshot) (*Service, error) {
+	nodes, err := newNodeStore(snapshot.Server.RootDirectory)
 	if err != nil {
 		return nil, fmt.Errorf("初始化节点存储失败: %w", err)
 	}
@@ -43,14 +42,14 @@ func NewService() (*Service, error) {
 		conns:      map[string]*nodeConn{},
 		connecting: map[string]*Node{},
 		authLimit:  &rateLimiter{hits: map[string][]time.Time{}},
-		portmap:    config.Current().PortMap,
+		portmap:    snapshot.PortMap,
 		listeners:  map[portKey]*portListener{},
 	}
 	s.portmapRestore()
 	return s, nil
 }
 
-// Close 关闭全部在线会话与端口转发监听，应在应用退出或重载时调用
+// Close 关闭全部在线会话与端口转发监听，应在中控退出时调用。
 func (s *Service) Close() {
 	s.listenMu.Lock()
 	defer s.listenMu.Unlock()
@@ -70,13 +69,14 @@ func (s *Service) Close() {
 
 // NodeList 列出全部节点，附带在线状态
 func (s *Service) NodeList() []*NodeInfo {
-	s.RefreshNodes()
+	s.mu.RLock()
 	list := s.nodes.list()
-	slices.SortFunc(list, func(a, b *Node) int { return a.CreatedAt.Compare(b.CreatedAt) })
 	result := make([]*NodeInfo, len(list))
 	for i, n := range list {
 		result[i] = s.nodeInfo(n)
 	}
+	s.mu.RUnlock()
+	slices.SortFunc(result, func(a, b *NodeInfo) int { return a.CreatedAt.Compare(b.CreatedAt) })
 	return result
 }
 
@@ -88,7 +88,6 @@ type NodeCreateResult struct {
 
 // NodeCreate 创建待接入节点，令牌由密码学随机数采样为 86 个字母数字字符。
 func (s *Service) NodeCreate(req *NodeRequest) (*NodeCreateResult, error) {
-	s.RefreshNodes()
 	name, err := req.name()
 	if err != nil {
 		return nil, err
@@ -98,6 +97,8 @@ func (s *Service) NodeCreate(req *NodeRequest) (*NodeCreateResult, error) {
 		Name: name, Status: StatusPending,
 		CreatedAt: time.Now(), TokenHash: hashToken(token),
 	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	if err := s.nodes.insert(n); err != nil {
 		return nil, fmt.Errorf("创建节点失败: %w", err)
 	}
@@ -107,11 +108,12 @@ func (s *Service) NodeCreate(req *NodeRequest) (*NodeCreateResult, error) {
 
 // NodeUpdate 重命名节点
 func (s *Service) NodeUpdate(id string, req *NodeRequest) (*NodeInfo, error) {
-	s.RefreshNodes()
 	name, err := req.name()
 	if err != nil {
 		return nil, err
 	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	n, err := s.nodes.update(id, func(n *Node) error {
 		n.Name = name
 		return nil
@@ -153,7 +155,6 @@ func (s *Service) NodeDelete(id string) error {
 
 // dropNode 在 s.mu 内执行 change（吊销或删除记录），成功后断开在线会话并撤销该节点的端口转发监听。
 func (s *Service) dropNode(id string, change func() error) error {
-	s.RefreshNodes()
 	s.listenMu.Lock()
 	defer s.listenMu.Unlock()
 	s.mu.Lock()
@@ -163,6 +164,7 @@ func (s *Service) dropNode(id string, change func() error) error {
 	}
 	c := s.conns[id]
 	delete(s.conns, id)
+	delete(s.connecting, id)
 	s.mu.Unlock()
 	if c != nil {
 		c.close()
@@ -175,36 +177,27 @@ func (s *Service) dropNode(id string, change func() error) error {
 	return nil
 }
 
-// RefreshNodes 切换数据目录时核对现有会话、握手与监听。
-func (s *Service) RefreshNodes() {
-	snapshot := config.Current()
+// ApplyConfig 仅由中控的配置发布回调调用。候选存储加载失败时不改变任何节点状态。
+// portmap 的监听地址和范围仍需重启生效。
+func (s *Service) ApplyConfig(snapshot *config.Snapshot) error {
 	root := snapshot.Server.RootDirectory
-	if s.nodes.sameRoot(root) {
-		return
-	}
 	s.listenMu.Lock()
 	defer s.listenMu.Unlock()
-	snapshot = config.Current()
-	root = snapshot.Server.RootDirectory
-	if s.nodes.sameRoot(root) || s.failedSnapshot == snapshot {
-		return
+	if s.closed || s.nodes.root == root {
+		return nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed {
-		return
-	}
-	nodes, err := s.nodes.switchRoot(root)
+	next, err := newNodeStore(root)
 	if err != nil {
-		s.failedSnapshot = snapshot
-		logger.Warn("加载新节点目录失败", "root", root, "error", err)
-		return
+		return err
 	}
-	s.failedSnapshot = nil
+	nodes := next.list()
 	byID := make(map[string]*Node, len(nodes))
 	for _, n := range nodes {
 		byID[n.ID] = n
 	}
+	s.nodes = next
 	for id, c := range s.conns {
 		n := byID[id]
 		if n == nil || n.Status != StatusActive || n.TokenHash != c.tokenHash {
@@ -228,4 +221,5 @@ func (s *Service) RefreshNodes() {
 		}
 	}
 	s.restorePortMaps(nodes)
+	return nil
 }

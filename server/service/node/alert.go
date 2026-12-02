@@ -13,11 +13,12 @@ func (s *Service) AlertWatch(ctx context.Context, enabled func() bool, emit func
 	}
 	const interval = 30 * time.Second
 	const offlineDelay = 90 * time.Second
+	type alertIdentity struct{ id, tokenHash string }
 	type alertState struct {
 		since  time.Time
 		firing bool
 	}
-	states := make(map[string]*alertState)
+	states := make(map[alertIdentity]*alertState)
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
@@ -29,22 +30,23 @@ func (s *Service) AlertWatch(ctx context.Context, enabled func() bool, emit func
 			clear(states)
 		} else {
 			now := time.Now()
-			seen := make(map[string]bool)
+			seen := make(map[alertIdentity]bool)
 			for _, n := range s.NodeList() {
 				if n.Status != StatusActive {
 					continue
 				}
-				seen[n.ID] = true
-				state := states[n.ID]
+				key := alertIdentity{n.ID, n.TokenHash}
+				seen[key] = true
+				state := states[key]
 				if n.Online {
 					if state != nil && state.firing {
 						emit(n.ID, n.Name, true, now.Sub(state.since))
 					}
-					delete(states, n.ID)
+					delete(states, key)
 					continue
 				}
 				if state == nil {
-					states[n.ID] = &alertState{since: now}
+					states[key] = &alertState{since: now}
 				} else if !state.firing && now.Sub(state.since) >= offlineDelay {
 					state.firing = true
 					emit(n.ID, n.Name, false, now.Sub(state.since))

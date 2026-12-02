@@ -44,58 +44,76 @@ func (b *jobOutputBuffer) String() string {
 	return truncateJobOutput(value)
 }
 
-// runJob 执行指定 ID 的任务
+type taskKey struct {
+	database string
+	id       string
+}
+
+// jobRun 固定任务副本和接受它的执行器，跨代时仍使用原 Docker、日志和通知配置。
+type jobRun struct {
+	key      taskKey
+	job      *Job
+	executor *Service
+	ctx      context.Context
+	cancel   context.CancelFunc
+}
+
+// runJob 执行指定调度条目的任务。
 func (s *Service) runJob(id string, entryID *cron.EntryID) {
-	job, ctx, err := s.prepareRun(id, entryID)
+	run, err := s.prepareRun(id, entryID)
 	if errors.Is(err, ErrJobRunning) {
 		logger.Info("Cron job skipped because previous run is active", "id", id)
 		return
 	}
-	if err != nil {
-		return
+	if err == nil {
+		run.execute()
 	}
-	s.executeJob(ctx, job)
 }
 
-// prepareRun 在同一把锁内接受任务、建立取消上下文并阻止同一任务重入。
-func (s *Service) prepareRun(id string, entryID *cron.EntryID) (*Job, context.Context, error) {
+// prepareRun 接受当前代的任务，并在同一任务库的所有代际间防重。
+func (s *Service) prepareRun(id string, entryID *cron.EntryID) (*jobRun, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
-		return nil, nil, fmt.Errorf("cron scheduler stopped")
+		return nil, fmt.Errorf("cron scheduler stopped")
+	}
+	if err := s.ctx.Err(); err != nil {
+		return nil, err
 	}
 	job, ok := s.jobs[id]
 	if !ok {
-		return nil, nil, fmt.Errorf("job not found: %s", id)
+		return nil, fmt.Errorf("job not found: %s", id)
 	}
 	if entryID != nil && s.entries[id] != *entryID {
-		return nil, nil, errors.New("cron entry replaced")
-	}
-	if _, running := s.running[id]; running {
-		return nil, nil, ErrJobRunning
-	}
-	if _, running := activeJobs.LoadOrStore(id, struct{}{}); running {
-		return nil, nil, ErrJobRunning
+		return nil, errors.New("cron entry replaced")
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
-	s.running[id] = cancel
-	s.workers.Add(1)
-	return cloneJob(job), ctx, nil
-}
-
-func (s *Service) finishRun(id string) {
-	s.mu.Lock()
-	if cancel, ok := s.running[id]; ok {
-		cancel()
-		delete(s.running, id)
+	run := &jobRun{
+		key:      taskKey{database: s.store.database, id: id},
+		job:      cloneJob(job),
+		executor: s,
+		ctx:      ctx,
+		cancel:   cancel,
 	}
-	s.mu.Unlock()
-	activeJobs.Delete(id)
-	s.workers.Done()
+	if _, running := s.runtime.active.LoadOrStore(run.key, run); running {
+		cancel()
+		return nil, ErrJobRunning
+	}
+	s.workers.Add(1)
+	return run, nil
 }
 
-func (s *Service) executeJob(ctx context.Context, job *Job) {
-	defer s.finishRun(job.ID)
+func (run *jobRun) finish() {
+	run.cancel()
+	s := run.executor
+	if s.runtime.active.CompareAndDelete(run.key, run) {
+		s.workers.Done()
+	}
+}
+
+func (run *jobRun) execute() {
+	defer run.finish()
+	s, ctx, job := run.executor, run.ctx, run.job
 
 	start := time.Now()
 	logger.Info("Cron job running", "id", job.ID, "name", job.Name)

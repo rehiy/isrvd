@@ -40,12 +40,18 @@ type FaultSources struct {
 		ContainerList(context.Context, bool, ...string) ([]container.Summary, error)
 		ContainerInspect(context.Context, string) (container.InspectResponse, error)
 	} `json:"-"`
-	Caddy interface {
-		CertList(context.Context) ([]CaddyCert, bool, error)
-	} `json:"-"`
-	Apisix interface {
-		SSLList(context.Context) ([]apisix.SSL, error)
-	} `json:"-"`
+	Caddy  CaddyFaultSource  `json:"-"`
+	Apisix ApisixFaultSource `json:"-"`
+	// Gateways 读取当前代际的可用客户端；网关恢复不需要重启检测器。
+	Gateways func() (CaddyFaultSource, ApisixFaultSource) `json:"-"`
+}
+
+type CaddyFaultSource interface {
+	CertList(context.Context) ([]CaddyCert, bool, error)
+}
+
+type ApisixFaultSource interface {
+	SSLList(context.Context) ([]apisix.SSL, error)
 }
 
 // FaultWatcher 独立于监控日志的应用故障检测器。
@@ -58,6 +64,7 @@ type FaultWatcher struct {
 	webhooks     []*config.WebhookConfig
 	cancel       context.CancelFunc
 	done         chan struct{}
+	wake         chan struct{}
 }
 
 // NewFaultWatcher 在前一实例已停止后继承其去重状态。
@@ -98,30 +105,54 @@ func (w *FaultWatcher) Start(ctx context.Context) {
 	}
 	ctx, w.cancel = context.WithCancel(ctx)
 	w.done = make(chan struct{})
+	w.wake = make(chan struct{}, 1)
 	go func() {
 		defer close(w.done)
 		ticker := time.NewTicker(faultPollInterval)
 		defer ticker.Stop()
-		nextCertificates := time.Time{}
-		for {
-			if ctx.Err() != nil {
-				return
-			}
+		var nextCaddy, nextApisix time.Time
+		pollDocker := true
+		for ctx.Err() == nil {
 			now := time.Now()
-			if w.options.ContainerEnabled && w.sources.Docker != nil {
+			if pollDocker && w.options.ContainerEnabled && w.sources.Docker != nil {
 				w.pollContainers(ctx, now)
 			}
-			if w.options.CertificateEnabled && !now.Before(nextCertificates) {
-				w.pollCertificates(ctx, now)
-				nextCertificates = now.Add(certificatePollInterval)
+			if w.options.CertificateEnabled && ctx.Err() == nil {
+				caddy, apisix := w.sources.Caddy, w.sources.Apisix
+				if w.sources.Gateways != nil {
+					caddy, apisix = w.sources.Gateways()
+				}
+				if caddy != nil && !now.Before(nextCaddy) {
+					w.pollCaddyCertificates(ctx, now, caddy)
+					nextCaddy = now.Add(certificatePollInterval)
+				}
+				if apisix != nil && !now.Before(nextApisix) && ctx.Err() == nil {
+					w.pollApisixCertificates(ctx, now, apisix)
+					nextApisix = now.Add(certificatePollInterval)
+				}
 			}
 			select {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
+				pollDocker = true
+			case <-w.wake:
+				pollDocker = false
 			}
 		}
 	}()
+}
+
+// Wake makes newly available certificate sources visible without restarting the watcher.
+// Like Start and Stop, it is called by the serial service lifecycle.
+func (w *FaultWatcher) Wake() {
+	if w == nil || w.wake == nil {
+		return
+	}
+	select {
+	case w.wake <- struct{}{}:
+	default:
+	}
 }
 
 // Stop 取消检测并等待当前探测退出，重载时不留下重复检测协程。
@@ -242,51 +273,56 @@ func (w *FaultWatcher) checkContainer(id, name string, info container.InspectRes
 	sendTo(w.webhooks, "container:"+id, evt)
 }
 
-func (w *FaultWatcher) pollCertificates(parent context.Context, now time.Time) {
-	if w.sources.Caddy != nil {
-		ctx, cancel := context.WithTimeout(parent, faultProbeTimeout)
-		list, complete, err := w.sources.Caddy.CertList(ctx)
-		cancel()
-		if err == nil && parent.Err() == nil {
-			certs := make([]certificateExpiry, 0, len(list))
-			for _, cert := range list {
-				key := cert.AlertKey
-				id := cert.Key
-				if id == "" {
-					id = key
-				}
-				expiry := certificateExpiry{id: id, key: key, subject: cert.Subject}
-				if cert.NotAfter != nil {
-					expiry.notAfter = *cert.NotAfter
-				}
-				certs = append(certs, expiry)
-			}
-			w.checkCertificates("caddy", certs, now, complete)
-		} else if err != nil && parent.Err() == nil {
-			logman.Warn("fault watcher: list Caddy certificates failed", "error", err)
+func (w *FaultWatcher) pollCaddyCertificates(parent context.Context, now time.Time, source CaddyFaultSource) {
+	ctx, cancel := context.WithTimeout(parent, faultProbeTimeout)
+	list, complete, err := source.CertList(ctx)
+	cancel()
+	if parent.Err() != nil {
+		return
+	}
+	if err != nil {
+		logman.Warn("fault watcher: list Caddy certificates failed", "error", err)
+		return
+	}
+	certs := make([]certificateExpiry, 0, len(list))
+	for _, cert := range list {
+		key := cert.AlertKey
+		id := cert.Key
+		if id == "" {
+			id = key
+		}
+		expiry := certificateExpiry{id: id, key: key, subject: cert.Subject}
+		if cert.NotAfter != nil {
+			expiry.notAfter = *cert.NotAfter
+		}
+		certs = append(certs, expiry)
+	}
+	w.checkCertificates("caddy", certs, now, complete)
+}
+
+func (w *FaultWatcher) pollApisixCertificates(parent context.Context, now time.Time, source ApisixFaultSource) {
+	ctx, cancel := context.WithTimeout(parent, faultProbeTimeout)
+	list, err := source.SSLList(ctx)
+	cancel()
+	if parent.Err() != nil {
+		return
+	}
+	if err != nil {
+		logman.Warn("fault watcher: list APISIX certificates failed", "error", err)
+		return
+	}
+	certs := make([]certificateExpiry, 0, len(list))
+	for _, ssl := range list {
+		if ssl.Status != nil && *ssl.Status == 0 {
+			continue
+		}
+		if cert := certify.PEMParse([]byte(ssl.Cert)); cert != nil {
+			certs = append(certs, certificateExpiry{id: ssl.ID, subject: strings.Join(ssl.Snis, ", "), notAfter: cert.NotAfter})
+		} else {
+			certs = append(certs, certificateExpiry{id: ssl.ID})
 		}
 	}
-	if w.sources.Apisix != nil && parent.Err() == nil {
-		ctx, cancel := context.WithTimeout(parent, faultProbeTimeout)
-		list, err := w.sources.Apisix.SSLList(ctx)
-		cancel()
-		if err == nil && parent.Err() == nil {
-			certs := make([]certificateExpiry, 0, len(list))
-			for _, ssl := range list {
-				if ssl.Status != nil && *ssl.Status == 0 {
-					continue
-				}
-				if cert := certify.PEMParse([]byte(ssl.Cert)); cert != nil {
-					certs = append(certs, certificateExpiry{id: ssl.ID, subject: strings.Join(ssl.Snis, ", "), notAfter: cert.NotAfter})
-				} else {
-					certs = append(certs, certificateExpiry{id: ssl.ID})
-				}
-			}
-			w.checkCertificates("apisix", certs, now, true)
-		} else if err != nil && parent.Err() == nil {
-			logman.Warn("fault watcher: list APISIX certificates failed", "error", err)
-		}
-	}
+	w.checkCertificates("apisix", certs, now, true)
 }
 
 type certificateExpiry struct {

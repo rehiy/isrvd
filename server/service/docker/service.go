@@ -17,10 +17,9 @@ type Service struct {
 }
 
 // NewService 创建 Docker 业务服务
-func NewService() (*Service, error) {
-	snapshot := config.Current()
+func NewService(cfg *config.DockerConfig) (*Service, error) {
 	var registries []*docker.RegistryConfig
-	for _, reg := range snapshot.Docker.Registries {
+	for _, reg := range cfg.Registries {
 		if reg == nil {
 			continue
 		}
@@ -34,14 +33,14 @@ func NewService() (*Service, error) {
 	}
 
 	var tlsConfig *docker.TLSConfig
-	if t := snapshot.Docker.TLS; t != nil && t.Enabled {
+	if t := cfg.TLS; t != nil && t.Enabled {
 		tlsConfig = &docker.TLSConfig{SkipVerify: t.SkipVerify, CA: t.CA, Cert: t.Cert, Key: t.Key}
 	}
 
 	svc, err := docker.NewDockerService(&docker.DockerConfig{
-		Host:          snapshot.Docker.Host,
+		Host:          cfg.Host,
 		TLS:           tlsConfig,
-		ContainerRoot: snapshot.Docker.ContainerRoot,
+		ContainerRoot: cfg.ContainerRoot,
 		Registries:    registries,
 
 		ContainerGuard: selfContainerGuard,

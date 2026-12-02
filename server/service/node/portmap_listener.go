@@ -90,7 +90,6 @@ func closePortFlows(conns map[net.Conn]struct{}, sessions map[string]*udpSession
 // NodePortMapUpdate 整体替换节点的端口转发规则。先确认新增端口可监听，再持久化，最后撤销被移除的监听；
 // 任一步失败都回滚，不会出现「已保存但未生效」。
 func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, error) {
-	s.RefreshNodes()
 	rules, err := normalizePortMaps(req.PortMaps, s.portmap)
 	if err != nil {
 		return nil, err
@@ -168,6 +167,8 @@ func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, 
 		s.listeners[portKey{r.Proto, r.Listen}].replaceTarget(r.Target)
 	}
 	logger.Info("端口转发已更新", "id", id, "count", len(rules))
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	return s.nodeInfo(updated), nil
 }
 
@@ -245,16 +246,21 @@ func (s *Service) portmapStop(key portKey) {
 }
 
 // portmapOpen 在节点的隧道上开一条转发流并发送头部；节点离线或隧道不可用时返回错误。
-func (s *Service) portmapOpen(l *portListener, target string) (net.Conn, error) {
-	c, err := s.connFor(l.nodeID)
-	if err != nil {
-		return nil, err
+func (s *Service) portmapOpen(l *portListener, target *string) (net.Conn, error) {
+	s.mu.RLock()
+	l.mu.Lock()
+	valid := !l.closed && l.target.Load() == target
+	l.mu.Unlock()
+	c := s.conns[l.nodeID]
+	s.mu.RUnlock()
+	if !valid || c == nil {
+		return nil, errOffline
 	}
 	stream, err := c.sess.Open()
 	if err != nil {
 		return nil, err
 	}
-	if err := writePortMapHeader(stream, l.proto, target); err != nil {
+	if err := writePortMapHeader(stream, l.proto, *target); err != nil {
 		_ = stream.Close()
 		return nil, err
 	}
@@ -281,7 +287,7 @@ func (s *Service) acceptTCP(ln net.Listener, l *portListener) {
 		go func() {
 			defer l.untrack(c)
 			defer c.Close()
-			stream, err := s.portmapOpen(l, *target)
+			stream, err := s.portmapOpen(l, target)
 			if err != nil {
 				return
 			}
@@ -358,7 +364,7 @@ func (s *Service) serveUDP(pc net.PacketConn, l *portListener) {
 			if count >= udpMaxSessions {
 				continue
 			}
-			stream, err := s.portmapOpen(l, *target)
+			stream, err := s.portmapOpen(l, target)
 			if err != nil {
 				continue
 			}

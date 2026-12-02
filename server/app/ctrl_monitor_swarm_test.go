@@ -68,8 +68,11 @@ func TestMonitorSwarmRouteOnWorker(t *testing.T) {
 	collector := monitor.NewCollector(client, nil)
 	t.Cleanup(collector.Stop)
 	app := &App{
-		Engine: gin.New(), routeIndex: map[string]Route{}, accountSvc: &account.Service{},
-		swarmMonitor: monitor.NewSwarmResourceMonitor(client, collector),
+		Engine: gin.New(), routeIndex: map[string]Route{},
+		serviceGeneration: &serviceGeneration{
+			accountSvc:   &account.Service{},
+			swarmMonitor: monitor.NewSwarmResourceMonitor(client, collector),
+		},
 	}
 	group := app.Group("/api")
 	group.Use(app.authMiddleware(app.routeIndex), app.permMiddleware(app.routeIndex), app.serviceAvailableMiddleware())

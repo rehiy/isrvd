@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -41,38 +42,78 @@ type JobLog struct {
 // 任务配置：cron.yml（yaml，存储后端见 config.OpenData）
 // 执行日志：rootDirectory/cron/YYYY-MM-DD.jsonl （所有任务合并、按天滚动）
 type Store struct {
-	ts      *cstore.TypedStore[[]*Job]
-	rootDir string // 创建该服务代际时的根目录
-	dataDir string // 日志目录绝对路径
+	ts       *cstore.TypedStore[[]*Job]
+	rootDir  string // 创建该服务代际时的根目录
+	database string // 持久化任务库身份
+	dataDir  string // 创建该服务代际时解析出的日志目录，同时用作共享日志键
 
-	logStore *jsonl.Store
+	runtime   *Runtime
+	logStore  *jsonl.Store
+	closeOnce sync.Once
+	closeErr  error
 }
 
-// NewStore 创建绑定指定根目录的计划任务存储。
-func NewStore(rootDir string) *Store {
-	ts, err := config.OpenDataAt[[]*Job]("cron.yml", rootDir)
+const taskFile = "cron.yml"
+
+func newStore(rootDir string, runtime *Runtime) *Store {
+	ts, database, err := config.OpenDataWithIdentityAt[[]*Job](taskFile, rootDir)
 	if err != nil {
 		logger.Warn("Cron config store init failed", "dir", rootDir, "error", err)
 	}
 	s := &Store{
-		ts:      ts,
-		rootDir: rootDir,
-		dataDir: filepath.Join(rootDir, "cron"),
+		ts:       ts,
+		rootDir:  rootDir,
+		database: database,
+		runtime:  runtime,
 	}
+	logDir := filepath.Join(rootDir, "cron")
+	s.dataDir, err = cstore.CanonicalDirectory(logDir)
+	if err == nil {
+		s.logStore, err = runtime.acquireLogs(s.dataDir)
+	}
+	if err != nil {
+		logger.Warn("Cron log store init failed", "dir", logDir, "error", err)
+	}
+	return s
+}
 
-	store, err := jsonl.New(
-		s.dataDir,
-		cronLogNaming(),
+type sharedLogStore struct {
+	store *jsonl.Store
+	refs  int
+}
+
+func (r *Runtime) acquireLogs(dir string) (*jsonl.Store, error) {
+	r.logsMu.Lock()
+	defer r.logsMu.Unlock()
+	if shared := r.logs[dir]; shared != nil {
+		shared.refs++
+		return shared.store, nil
+	}
+	store, err := jsonl.New(dir, cronLogNaming(),
 		jsonl.WithBufferSize(4096),
 		jsonl.WithFlushInterval(time.Second),
 		jsonl.WithAsync(cronLogChannel),
 	)
 	if err != nil {
-		logger.Warn("Cron log store init failed", "dir", s.dataDir, "error", err)
-	} else {
-		s.logStore = store
+		return nil, err
 	}
-	return s
+	if r.logs == nil {
+		r.logs = make(map[string]*sharedLogStore)
+	}
+	r.logs[dir] = &sharedLogStore{store: store, refs: 1}
+	return store, nil
+}
+
+func (r *Runtime) releaseLogs(dir string) error {
+	r.logsMu.Lock()
+	defer r.logsMu.Unlock()
+	shared := r.logs[dir]
+	shared.refs--
+	if shared.refs > 0 {
+		return nil
+	}
+	delete(r.logs, dir)
+	return shared.store.Close()
 }
 
 // LoadJobs 从 cron.yml 加载任务列表，WorkDir 转为绝对路径。
@@ -157,17 +198,22 @@ func (s *Store) LoadJobLogs(id string, limit int) []*JobLog {
 
 // CleanOld 清理超过保留天数的日志文件
 func (s *Store) CleanOld() {
+	if s.logStore == nil {
+		return
+	}
 	if err := jsonl.CleanOlderThan(s.dataDir, cronLogNaming(), cronLogRetainDays); err != nil {
 		logger.Warn("清理计划任务日志失败", "error", err)
 	}
 }
 
-// Close 关闭日志文件句柄并刷盘
+// Close 释放本代日志存储引用；最后一个持有者关闭文件并刷盘。
 func (s *Store) Close() error {
-	if s.logStore == nil {
-		return nil
-	}
-	return s.logStore.Close()
+	s.closeOnce.Do(func() {
+		if s.logStore != nil {
+			s.closeErr = s.runtime.releaseLogs(s.dataDir)
+		}
+	})
+	return s.closeErr
 }
 
 // ─── 辅助函数 ───

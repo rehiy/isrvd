@@ -99,14 +99,6 @@ func OpenDataWithIdentityAt[T any](file, root string) (*cstore.TypedStore[T], st
 	return cstore.NewTypedWith[T](dataStore, file), identity, nil
 }
 
-// HasStoredChanges 检查持久化配置是否需要重新发布。
-func HasStoredChanges() (bool, error) {
-	updateMu.Lock()
-	defer updateMu.Unlock()
-	snapshot, err := readStoredCandidate(false, true)
-	return snapshot != nil, err
-}
-
 // PreviewStored 读取候选快照，不发布配置或写入迁移结果。
 // 外部探活可使用候选，但应用前仍需以实际发布的快照为准。
 func PreviewStored(force bool) (*Snapshot, error) {

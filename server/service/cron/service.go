@@ -23,8 +23,18 @@ import (
 var (
 	logger        = logman.Named("cron")
 	ErrJobRunning = errors.New("任务正在运行")
-	activeJobs    sync.Map
 )
+
+// Runtime 由应用装配持有，协调同一任务库的跨代执行。
+// 不同应用装配不共享运行状态。
+type Runtime struct {
+	active sync.Map // taskKey → *jobRun
+	logsMu sync.Mutex
+	logs   map[string]*sharedLogStore // 按日志目录串行追加，直到最后一代任务结束
+}
+
+// NewRuntime 创建不与其他应用装配共享任何状态的运行时。
+func NewRuntime() *Runtime { return &Runtime{} }
 
 // Job 计划任务业务类型
 type Job struct {
@@ -50,9 +60,9 @@ type Service struct {
 	jobs          map[string]*Job         // jobID → Job 映射
 	skipped       []*Job                  // 加载时校验失败而未启用的任务，原样保留并随保存写回
 	entries       map[string]cron.EntryID // jobID → cron entry ID 映射
-	ctx           context.Context
+	ctx           context.Context         // 执行任务使用应用生命周期，而不使用调度器生命周期
 	cancel        context.CancelFunc
-	running       map[string]context.CancelFunc
+	runtime       *Runtime
 	closeOnce     sync.Once
 	closeDone     chan struct{}
 	workers       sync.WaitGroup // 任务执行与日志清理共用等待组
@@ -61,22 +71,19 @@ type Service struct {
 	mu            sync.RWMutex // 保护任务、调度条目和关闭状态
 }
 
-// NewService 创建计划任务服务并启动调度器。dockerRaw 由调用方注入，为 nil 时禁用 DOCKER 类型任务。
-func NewService(parent context.Context, dockerRaw *docker.DockerService) *Service {
-	if parent == nil {
-		parent = context.Background()
-	}
+// NewService 创建绑定该代配置的调度器。各代必须注入同一个非 nil runtime，
+// 以及应用生命周期 context；dockerRaw 为 nil 时禁用 DOCKER 类型任务。
+func NewService(parent context.Context, snapshot *config.Snapshot, dockerRaw *docker.DockerService, runtime *Runtime) *Service {
 	cleanCtx, cleanCancel := context.WithCancel(parent)
-	snapshot := config.Current()
 	s := &Service{
 		jobs:          make(map[string]*Job),
 		entries:       make(map[string]cron.EntryID),
 		cron:          cron.New(),
-		store:         NewStore(snapshot.Server.RootDirectory),
+		store:         newStore(snapshot.Server.RootDirectory, runtime),
 		docker:        dockerRaw,
 		ctx:           parent,
 		cancel:        cleanCancel,
-		running:       make(map[string]context.CancelFunc),
+		runtime:       runtime,
 		closeDone:     make(chan struct{}),
 		failureNotify: notify.JobFailureNotifier(snapshot.Notify),
 	}
@@ -376,11 +383,11 @@ func (s *Service) JobStatusPatch(id string, enabled bool) error {
 
 // JobRun 立即触发一次任务（异步执行）
 func (s *Service) JobRun(id string) error {
-	job, ctx, err := s.prepareRun(id, nil)
+	run, err := s.prepareRun(id, nil)
 	if err != nil {
 		return err
 	}
-	go s.executeJob(ctx, job)
+	go run.execute()
 	return nil
 }
 

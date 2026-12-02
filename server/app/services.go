@@ -6,7 +6,9 @@ import (
 	"maps"
 	"net/http"
 	"path/filepath"
+	"reflect"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -32,71 +34,33 @@ import (
 	"isrvd/server/service/webssh"
 )
 
-// initServices 初始化/刷新所有业务服务
-// 依赖外部服务（apisix/caddy/docker）初始化失败时对应字段为 nil，由 serviceAvailableMiddleware 返回 503
-func (app *App) initServices(ctx context.Context) {
-	available := &availableServices{probes: map[string]func(context.Context) bool{}}
-	app.overviewSvc = overview.NewService()
-	app.configSvc = system.NewConfigService()
-	app.auditSvc = system.NewAuditService()
-	app.accountSvc = account.NewService()
-	app.filerSvc = filer.NewService()
-	app.shellSvc = shell.NewService()
-
-	app.copilotSvc = copilot.NewService()
-	if spec, err := public.Efs.ReadFile("openapi/data.json"); err != nil {
-		logman.Warn("copilot catalog unavailable", "error", err)
-	} else if err := app.copilotSvc.LoadOpenAPI(spec); err != nil {
-		logman.Warn("copilot catalog invalid", "error", err)
-	}
-
-	var err error
-	if app.websshSvc, err = webssh.NewService(); err != nil {
-		logman.Warn("WebSSH service unavailable", "error", err)
-	} else {
-		available.markReady("ssh", nil) // 本地存储，无需探活
-	}
-
-	// 中控模式：节点管理由进程内的网关提供（不在本路由表中），这里只向前端声明该能力已启用，
-	// 前端据此显示节点切换与节点管理页面
-	if config.IsCenter() {
-		available.markReady("node", func(context.Context) bool { return true })
-	}
-
-	if app.dockerSvc, err = docker.NewService(); err != nil {
-		logman.Warn("Docker service unavailable", "error", err)
-	} else {
-		available.markReady("docker", app.dockerSvc.CheckAvailability)
-	}
-	app.initProbedServices(ctx, available)
-
-	// Docker 不可用时 app.dockerSvc 为 nil，Raw() 对 nil 接收者安全并返回 nil
-	dockerRaw := app.dockerSvc.Raw()
-	if app.composeSvc, err = compose.NewService(dockerRaw, app.swarmSvc.Raw(), http.DefaultClient); err != nil {
-		logman.Warn("Compose service unavailable", "error", err)
-	} else {
-		available.markReady("compose", app.composeSvc.CheckAvailability)
-	}
-
-	// Cron 任务跨服务重载继续执行，仅在整个进程生命周期结束时取消。
-	app.cronSvc = cron.NewService(app.lifecycleCtx, dockerRaw)
-
-	// 指标来源按本代配置固定，与管理 API 的初始化、重试状态无关。
-	cfg := config.Current()
-	monitorDir := filepath.Join(cfg.Server.RootDirectory, "monitor")
-	app.monitorCollector = monitor.NewCollector(dockerRaw, func(cpu, memory, disk float64) {
-		notify.CheckHost(&notify.HostUsage{CPUPercent: cpu, MemoryPercent: memory, DiskPercent: disk})
-	})
-	app.swarmMonitor = monitor.NewSwarmResourceMonitor(dockerRaw, app.monitorCollector)
-	app.apisixMonitor = monitor.NewApisixMonitor(monitorDir, apisix.MetricsURL(cfg.Apisix), cfg.Monitor.Interval)
-	app.caddyMonitor = monitor.NewCaddyMonitor(monitorDir, caddy.MetricsURL(cfg.Caddy), cfg.Monitor.Interval)
-	app.publishAvailableServices(ctx, available)
-	app.monitorCollector.Start(ctx)
-	app.apisixMonitor.Start(ctx)
-	app.caddyMonitor.Start(ctx)
+// serviceGeneration owns the resources and immutable settings installed together at startup or reload.
+type serviceGeneration struct {
+	cfg              *config.Snapshot
+	ctx              context.Context
+	cancel           context.CancelFunc
+	availability     atomic.Pointer[availableServices]
+	monitorCollector *monitor.Collector
+	apisixMonitor    *monitor.ApisixMonitor
+	caddyMonitor     *monitor.CaddyMonitor
+	faultWatcher     *notify.FaultWatcher
+	hostAlerts       *notify.HostAlerts
+	overviewSvc      *overview.Service
+	configSvc        *system.ConfigService
+	auditSvc         *system.AuditService
+	accountSvc       *account.Service
+	filerSvc         *filer.Service
+	dockerSvc        *docker.Service
+	swarmSvc         *swarm.Service
+	swarmMonitor     *monitor.SwarmResourceMonitor
+	composeSvc       *compose.Service
+	cronSvc          *cron.Service
+	copilotSvc       *copilot.Service
+	shellSvc         *shell.Service
+	websshSvc        *webssh.Service
 }
 
-// availableServices 发布后不可修改。配置重载与网关重试由同一循环串行写入。
+// availableServices is cloned before publishing changes; only the lifecycle loop writes it.
 type availableServices struct {
 	apisixSvc  *apisix.Service
 	caddySvc   *caddy.Service
@@ -104,61 +68,138 @@ type availableServices struct {
 	probes     map[string]func(context.Context) bool
 }
 
-func (app *App) publishAvailableServices(ctx context.Context, available *availableServices) {
-	dockerRaw := app.dockerSvc.Raw()
-	cfg := config.Current()
-	// 指标统一读出口；只登记已配置抓取地址的网关，管理服务不可用时不提供开关状态
-	available.metricsSvc = metrics.NewService(dockerRaw != nil, app.monitorCollector.LocalCollectionStatus)
-	if u := apisix.MetricsURL(cfg.Apisix); u != "" {
-		var status func(context.Context) (bool, error)
-		if available.apisixSvc != nil {
-			status = available.apisixSvc.MetricsStatus
-		}
-		available.metricsSvc.AddGateway(metrics.GatewayApisix, u, apisix.ScrapeMetrics, status)
-	}
-	if u := caddy.MetricsURL(cfg.Caddy); u != "" {
-		var status func(context.Context) (bool, error)
-		if available.caddySvc != nil {
-			status = available.caddySvc.MetricsStatus
-		}
-		available.metricsSvc.AddGateway(metrics.GatewayCaddy, u, caddy.ScrapeMetrics, status)
-	}
-	app.availability.Store(available)
+const serviceProbeTimeout = 5 * time.Second
 
-	// 注入可用服务，故障检测独立于监控日志采集。
+// prepareServices probes independent clients before stopping the old generation or blocking requests.
+func prepareServices(parent context.Context, cfg *config.Snapshot) *serviceGeneration {
+	g := &serviceGeneration{cfg: cfg}
+	g.ctx, g.cancel = context.WithCancel(parent)
+	available := &availableServices{probes: map[string]func(context.Context) bool{}}
+	var err error
+	if g.dockerSvc, err = docker.NewService(cfg.Docker); err != nil {
+		logman.Warn("Docker service unavailable", "error", err)
+	} else {
+		available.markReady("docker", g.dockerSvc.CheckAvailability)
+	}
+	g.probeServices(available)
+	g.availability.Store(available)
+	return g
+}
+
+// matchesProbedConfig only compares the settings read by prepareServices.
+func (g *serviceGeneration) matchesProbedConfig(cfg *config.Snapshot) bool {
+	return reflect.DeepEqual(g.cfg.Docker, cfg.Docker) && reflect.DeepEqual(g.cfg.Apisix, cfg.Apisix) && reflect.DeepEqual(g.cfg.Caddy, cfg.Caddy)
+}
+
+func (app *App) startServices(previous *serviceGeneration) {
+	g := app.serviceGeneration
+	available := g.availability.Load()
+	g.overviewSvc = overview.NewService()
+	g.configSvc = system.NewConfigService()
+	g.auditSvc = system.NewAuditService()
+	g.accountSvc = account.NewService()
+	g.filerSvc = filer.NewService()
+	g.shellSvc = shell.NewService()
+	g.copilotSvc = copilot.NewService()
+	if spec, err := public.Efs.ReadFile("openapi/data.json"); err != nil {
+		logman.Warn("copilot catalog unavailable", "error", err)
+	} else if err := g.copilotSvc.LoadOpenAPI(spec); err != nil {
+		logman.Warn("copilot catalog invalid", "error", err)
+	}
+
+	var err error
+	if g.websshSvc, err = webssh.NewService(); err != nil {
+		logman.Warn("WebSSH service unavailable", "error", err)
+	} else {
+		available.markReady("ssh", nil)
+	}
+	if config.IsCenter() {
+		available.markReady("node", func(context.Context) bool { return true })
+	}
+
+	dockerRaw := g.dockerSvc.Raw()
+	if g.composeSvc, err = compose.NewService(dockerRaw, g.swarmSvc.Raw(), http.DefaultClient); err != nil {
+		logman.Warn("Compose service unavailable", "error", err)
+	} else {
+		available.markReady("compose", g.composeSvc.CheckAvailability)
+	}
+	cfg := g.cfg
+	g.cronSvc = cron.NewService(app.lifecycleCtx, cfg, dockerRaw, app.cronRuntime)
+	var previousHostAlerts *notify.HostAlerts
+	if previous != nil {
+		previousHostAlerts = previous.hostAlerts
+	}
+	g.hostAlerts = notify.NewHostAlerts(cfg.Notify, previousHostAlerts)
+	monitorDir := filepath.Join(cfg.Server.RootDirectory, "monitor")
+	g.monitorCollector = monitor.NewCollectorWithConfig(cfg, dockerRaw, func(cpu, memory, disk float64) {
+		g.hostAlerts.Check(&notify.HostUsage{CPUPercent: cpu, MemoryPercent: memory, DiskPercent: disk})
+	})
+	g.swarmMonitor = monitor.NewSwarmResourceMonitor(dockerRaw, g.monitorCollector)
+	g.apisixMonitor = monitor.NewApisixMonitor(monitorDir, apisix.MetricsURL(cfg.Apisix), cfg.Monitor.Interval)
+	g.caddyMonitor = monitor.NewCaddyMonitor(monitorDir, caddy.MetricsURL(cfg.Caddy), cfg.Monitor.Interval)
+	available.metricsSvc = g.newMetricsService()
+	g.availability.Store(available)
+
 	sources := notify.FaultSources{
-		DockerKey: cfg.Docker.Host,
-		CaddyKey:  cfg.Caddy.AdminURL,
-		ApisixKey: cfg.Apisix.AdminURL,
+		DockerKey: cfg.Docker.Host, CaddyKey: cfg.Caddy.AdminURL, ApisixKey: cfg.Apisix.AdminURL,
+		Gateways: g.faultGateways,
 	}
 	if dockerRaw != nil {
 		sources.Docker = dockerRaw
 	}
-	if available.caddySvc != nil {
-		sources.Caddy = caddyCertSource{available.caddySvc}
+	var previousWatcher *notify.FaultWatcher
+	if previous != nil {
+		previousWatcher = previous.faultWatcher
 	}
-	if available.apisixSvc != nil {
-		sources.Apisix = available.apisixSvc
-	}
-	if app.faultWatcher != nil {
-		app.faultWatcher.Stop()
-	}
-	app.faultWatcher = notify.NewFaultWatcher(cfg.Notify, sources, app.faultWatcher)
-	app.faultWatcher.Start(ctx)
+	g.faultWatcher = notify.NewFaultWatcher(cfg.Notify, sources, previousWatcher)
+	g.faultWatcher.Start(g.ctx)
+	g.monitorCollector.Start(g.ctx)
+	g.apisixMonitor.Start(g.ctx)
+	g.caddyMonitor.Start(g.ctx)
 }
 
-// initProbedServices 并行初始化需要访问外部服务的模块，探活共用 5 秒预算。
-func (app *App) initProbedServices(ctx context.Context, available *availableServices) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+func (g *serviceGeneration) newMetricsService() *metrics.Service {
+	service := metrics.NewService(g.dockerSvc.Raw() != nil, g.monitorCollector.LocalCollectionStatus)
+	if u := apisix.MetricsURL(g.cfg.Apisix); u != "" {
+		service.AddDynamicGateway(metrics.GatewayApisix, u, apisix.ScrapeMetrics, func() func(context.Context) (bool, error) {
+			if svc := g.availability.Load().apisixSvc; svc != nil {
+				return svc.MetricsStatus
+			}
+			return nil
+		})
+	}
+	if u := caddy.MetricsURL(g.cfg.Caddy); u != "" {
+		service.AddDynamicGateway(metrics.GatewayCaddy, u, caddy.ScrapeMetrics, func() func(context.Context) (bool, error) {
+			if svc := g.availability.Load().caddySvc; svc != nil {
+				return svc.MetricsStatus
+			}
+			return nil
+		})
+	}
+	return service
+}
+
+func (g *serviceGeneration) faultGateways() (caddySource notify.CaddyFaultSource, apisixSource notify.ApisixFaultSource) {
+	available := g.availability.Load()
+	if available.caddySvc != nil {
+		caddySource = caddyCertSource{available.caddySvc}
+	}
+	if available.apisixSvc != nil {
+		apisixSource = available.apisixSvc
+	}
+	return
+}
+
+func (g *serviceGeneration) probeServices(available *availableServices) {
+	ctx, cancel := context.WithTimeout(g.ctx, serviceProbeTimeout)
 	defer cancel()
 
 	var wg sync.WaitGroup
 	var apisixErr, caddyErr, swarmErr error
-	wg.Go(func() { available.apisixSvc, apisixErr = apisix.NewService(ctx) })
-	wg.Go(func() { available.caddySvc, caddyErr = caddy.NewService(ctx) })
-	app.swarmSvc = nil
-	if dockerRaw := app.dockerSvc.Raw(); dockerRaw != nil {
-		wg.Go(func() { app.swarmSvc, swarmErr = swarm.NewService(ctx, dockerRaw) })
+	wg.Go(func() { available.apisixSvc, apisixErr = apisix.NewServiceWithConfig(ctx, g.cfg.Apisix) })
+	wg.Go(func() { available.caddySvc, caddyErr = caddy.NewServiceWithConfig(ctx, g.cfg.Caddy) })
+	if raw := g.dockerSvc.Raw(); raw != nil {
+		wg.Go(func() { g.swarmSvc, swarmErr = swarm.NewService(ctx, raw) })
 	}
 	wg.Wait()
 
@@ -174,30 +215,29 @@ func (app *App) initProbedServices(ctx context.Context, available *availableServ
 	}
 	if swarmErr != nil {
 		logman.Warn("Swarm service unavailable", "error", swarmErr)
-	} else if app.swarmSvc != nil {
-		available.markReady("swarm", app.swarmSvc.CheckAvailability)
+	} else if g.swarmSvc != nil {
+		available.markReady("swarm", g.swarmSvc.CheckAvailability)
 	}
 }
 
-// retryGateways 只重试已配置、初始化失败的网关。
-func (app *App) retryGateways(ctx context.Context) {
-	current := app.availability.Load()
-	cfg := config.Current()
-	wantApisix := current.apisixSvc == nil && cfg.Apisix.AdminURL != ""
-	wantCaddy := current.caddySvc == nil && cfg.Caddy.AdminURL != ""
+// retryGateways publishes recovered clients without rebuilding metrics or interrupting fault polling.
+func (g *serviceGeneration) retryGateways(ctx context.Context) {
+	current := g.availability.Load()
+	wantApisix := current.apisixSvc == nil && g.cfg.Apisix.AdminURL != ""
+	wantCaddy := current.caddySvc == nil && g.cfg.Caddy.AdminURL != ""
 	if !wantApisix && !wantCaddy {
 		return
 	}
-	probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	probeCtx, cancel := context.WithTimeout(ctx, serviceProbeTimeout)
 	defer cancel()
 	var apisixSvc *apisix.Service
 	var caddySvc *caddy.Service
 	var wg sync.WaitGroup
 	if wantApisix {
-		wg.Go(func() { apisixSvc, _ = apisix.NewService(probeCtx) })
+		wg.Go(func() { apisixSvc, _ = apisix.NewServiceWithConfig(probeCtx, g.cfg.Apisix) })
 	}
 	if wantCaddy {
-		wg.Go(func() { caddySvc, _ = caddy.NewService(probeCtx) })
+		wg.Go(func() { caddySvc, _ = caddy.NewServiceWithConfig(probeCtx, g.cfg.Caddy) })
 	}
 	wg.Wait()
 	if ctx.Err() != nil || apisixSvc == nil && caddySvc == nil {
@@ -213,38 +253,48 @@ func (app *App) retryGateways(ctx context.Context) {
 		available.caddySvc = caddySvc
 		available.markReady("caddy", caddySvc.CheckAvailability)
 	}
-	app.publishAvailableServices(app.servicesCtx, &available)
+	g.availability.Store(&available)
+	g.faultWatcher.Wake()
 }
 
-// closeServices 释放所有有状态服务持有的资源，并返回旧计划任务全部结束的信号。
-func (app *App) closeServices() <-chan struct{} {
+// closeServices stops generation-owned workers. Previously accepted Cron jobs may still hold the Docker client.
+func (g *serviceGeneration) closeServices() <-chan struct{} {
+	g.cancel()
 	closed := make(chan struct{})
 	close(closed)
 	var cronDone <-chan struct{} = closed
-	if app.cronSvc != nil {
-		cronDone = app.cronSvc.Close()
+	if g.cronSvc != nil {
+		cronDone = g.cronSvc.Close()
 	}
-	if app.monitorCollector != nil {
-		app.monitorCollector.Stop()
+	if g.monitorCollector != nil {
+		g.monitorCollector.Stop()
 	}
-	if app.apisixMonitor != nil {
-		app.apisixMonitor.Stop()
+	if g.apisixMonitor != nil {
+		g.apisixMonitor.Stop()
 	}
-	if app.caddyMonitor != nil {
-		app.caddyMonitor.Stop()
+	if g.caddyMonitor != nil {
+		g.caddyMonitor.Stop()
 	}
-	if app.faultWatcher != nil {
-		app.faultWatcher.Stop()
+	if g.faultWatcher != nil {
+		g.faultWatcher.Stop()
 	}
-	if app.accountSvc != nil {
-		app.accountSvc.Close()
+	if g.accountSvc != nil {
+		g.accountSvc.Close()
 	}
-	if app.auditSvc != nil {
-		if err := app.auditSvc.Close(); err != nil {
+	if g.auditSvc != nil {
+		if err := g.auditSvc.Close(); err != nil {
 			logman.Warn("close audit service failed", "error", err)
 		}
 	}
 	return cronDone
+}
+
+func (g *serviceGeneration) closeDocker() {
+	if dockerRaw := g.dockerSvc.Raw(); dockerRaw != nil {
+		if err := dockerRaw.Close(); err != nil {
+			logman.Warn("close Docker service failed", "error", err)
+		}
+	}
 }
 
 // serviceAvailableMiddleware 根据路由的可用性依赖动态检查服务，不可用返回 503。
@@ -261,18 +311,14 @@ func (app *App) serviceAvailableMiddleware() gin.HandlerFunc {
 			return
 		}
 		c.Abort()
-		// 操作名与提示都按请求语言翻译：先译操作名，再用 %s 套入「服务不可用」
 		respondError(c, http.StatusServiceUnavailable,
 			fmt.Sprintf(translateResponse(c, "%s服务不可用"), translateResponse(c, route.Label)))
 	}
 }
 
 // optionalModules 依赖外部服务、初始化失败时整体不可用的模块。
-// 新增此类模块时：在此登记，并在 initServices 构造成功后调用 markReady。
 var optionalModules = map[string]bool{"ssh": true, "node": true, "apisix": true, "caddy": true, "docker": true, "swarm": true, "compose": true}
 
-// markReady 标记可选模块已就绪并登记探活函数（probe 为 nil 表示无需探活）。
-// 登记了未在 optionalModules 声明的模块会被忽略可用性判断，因此这里直接告警。
 func (available *availableServices) markReady(module string, probe func(context.Context) bool) {
 	if !optionalModules[module] {
 		logman.Warn("module not declared in optionalModules", "module", module)
@@ -280,15 +326,14 @@ func (available *availableServices) markReady(module string, probe func(context.
 	available.probes[module] = probe
 }
 
-// isServiceAvailable 检查指定模块的服务是否可用
-func (app *App) isServiceAvailable(module string) bool {
+func (g *serviceGeneration) isServiceAvailable(module string) bool {
 	if module == "copilot" {
-		return config.Current().Copilot.BaseURL != ""
+		return g.cfg.Copilot.BaseURL != ""
 	}
 	if !optionalModules[module] {
 		return true
 	}
-	_, ready := app.availability.Load().probes[module]
+	_, ready := g.availability.Load().probes[module]
 	return ready
 }
 

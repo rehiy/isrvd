@@ -2,18 +2,149 @@ package app
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/rehiy/libgo/websocket"
 
 	"isrvd/server/config"
+	"isrvd/server/service/cron"
+	"isrvd/server/service/metrics"
+	"isrvd/server/service/notify"
 )
 
 type gatewayProbeTransport func(*http.Request) (*http.Response, error)
 
 func (f gatewayProbeTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	return f(r)
+}
+
+func TestReloadProbesBeforeInterruptingRequests(t *testing.T) {
+	previous := config.Current()
+	t.Cleanup(func() { config.Publish(previous) })
+	dir := t.TempDir()
+	filename := filepath.Join(dir, "config.yml")
+	t.Setenv("ISRVD_CONFIG", filename)
+	t.Setenv("ISRVD_MODE", config.ModeServer)
+	writeConfig := func(host string) {
+		t.Helper()
+		data := fmt.Sprintf("schema:\n  version: 2\nserver:\n  rootDirectory: %q\n  jwtSecret: test-jwt-key-at-least-thirty-two-bytes\n  dataSecret: test-data-key-at-least-thirty-two-bytes\ndocker:\n  host: unix://%s\napisix:\n  adminUrl: https://%s\nmonitor:\n  interval: 0\n", dir, filepath.Join(dir, "docker.sock"), host)
+		if err := os.WriteFile(filename, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeConfig("old.example.test")
+	if err := config.Init(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := config.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	oldCfg := config.Current()
+	transport := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = transport })
+	probing := make(chan struct{})
+	continueProbe := make(chan struct{})
+	probingLatest := make(chan struct{})
+	continueLatest := make(chan struct{})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	http.DefaultTransport = gatewayProbeTransport(func(r *http.Request) (*http.Response, error) {
+		var ready, proceed chan struct{}
+		switch r.URL.Host {
+		case "candidate.example.test":
+			ready, proceed = probing, continueProbe
+		case "latest.example.test":
+			ready, proceed = probingLatest, continueLatest
+		}
+		if ready != nil {
+			close(ready)
+			select {
+			case <-proceed:
+			case <-r.Context().Done():
+				return nil, r.Context().Err()
+			}
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"list":[]}`)), Header: make(http.Header)}, nil
+	})
+	oldCtx, stopOld := context.WithCancel(ctx)
+	app := &App{
+		lifecycleCtx: ctx, cronRuntime: cron.NewRuntime(), wsConfig: &websocket.ServerConfig{},
+		serviceGeneration: &serviceGeneration{cfg: oldCfg, ctx: oldCtx, cancel: stopOld},
+	}
+	app.resetRequestContext()
+	writeConfig("candidate.example.test")
+	done := make(chan struct{})
+	go func() { defer close(done); app.reload(ctx, false) }()
+	defer func() {
+		cancel()
+		<-done
+		app.retireServices(app.serviceGeneration)
+		app.cleanupWG.Wait()
+		select {
+		case <-config.ReloadCh:
+		default:
+		}
+	}()
+	select {
+	case <-probing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("candidate was not probed")
+	}
+	request := app.tryLockRequestServices()
+	if request == nil {
+		t.Fatal("preflight blocked requests")
+	}
+	app.servicesMu.RUnlock()
+	if config.Current() != oldCfg {
+		t.Fatal("candidate was published before its probe finished")
+	}
+	writeConfig("latest.example.test")
+	close(continueProbe)
+	select {
+	case <-probingLatest:
+	case <-time.After(5 * time.Second):
+		t.Fatal("latest candidate was not probed")
+	}
+	if retained := app.tryLockRequestServices(); retained != request {
+		if retained != nil {
+			app.servicesMu.RUnlock()
+		}
+		t.Fatal("rejecting a stale candidate canceled or replaced the old request context")
+	}
+	defer func() {
+		if request != nil {
+			app.servicesMu.RUnlock()
+		}
+	}()
+	close(continueLatest)
+	select {
+	case <-request.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("accepted reload did not cancel the old request")
+	}
+	if err := config.Update(func(*config.Snapshot) error { return nil }); !errors.Is(err, config.ErrReloadPending) {
+		t.Fatalf("configuration write during request drain returned %v", err)
+	}
+	app.servicesMu.RUnlock()
+	request = nil
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("reload did not finish")
+	}
+	if got := app.cfg.Apisix.AdminURL; got != "https://latest.example.test" || app.cfg != config.Current() {
+		t.Fatalf("installed a stale candidate: %q", got)
+	}
 }
 
 func TestRetryGatewaysPublishesIndependentSuccess(t *testing.T) {
@@ -39,9 +170,15 @@ func TestRetryGatewaysPublishesIndependentSuccess(t *testing.T) {
 				}
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 			})
-			app := &App{servicesCtx: t.Context()}
-			app.availability.Store(&availableServices{probes: map[string]func(context.Context) bool{}})
+			app := &serviceGeneration{cfg: &cfg}
+			watcher := notify.NewFaultWatcher(cfg.Notify, notify.FaultSources{}, nil)
+			metricService := metrics.NewService(false, nil)
+			app.faultWatcher = watcher
+			app.availability.Store(&availableServices{metricsSvc: metricService, probes: map[string]func(context.Context) bool{}})
 			app.retryGateways(t.Context())
+			if app.availability.Load().metricsSvc != metricService || app.faultWatcher != watcher {
+				t.Fatal("recovery replaced an existing worker")
+			}
 			if !app.isServiceAvailable(healthy) {
 				t.Fatal("successful gateway was discarded by sibling timeout")
 			}
@@ -55,7 +192,7 @@ func TestRetryGatewaysPublishesIndependentSuccess(t *testing.T) {
 		http.DefaultTransport = gatewayProbeTransport(func(r *http.Request) (*http.Response, error) {
 			return nil, r.Context().Err()
 		})
-		app := &App{servicesCtx: t.Context()}
+		app := &serviceGeneration{cfg: &cfg}
 		initial := &availableServices{probes: map[string]func(context.Context) bool{}}
 		app.availability.Store(initial)
 		ctx, cancel := context.WithCancel(t.Context())

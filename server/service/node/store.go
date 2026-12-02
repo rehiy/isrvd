@@ -23,43 +23,17 @@ type nodeStore struct {
 	items []*Node
 }
 
-func newNodeStore() (*nodeStore, error) {
-	root := config.Current().Server.RootDirectory
-	ts, items, err := openNodes(root)
-	if err != nil {
-		return nil, err
-	}
-	return &nodeStore{root: root, ts: ts, items: items}, nil
-}
-
-func openNodes(root string) (*cstore.TypedStore[[]*Node], []*Node, error) {
+func newNodeStore(root string) (*nodeStore, error) {
 	ts, err := config.OpenDataAt[[]*Node](nodeListFile, root)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	items, err := ts.Get()
 	if err != nil {
-		return nil, nil, err
-	}
-	return ts, slices.DeleteFunc(items, func(item *Node) bool { return item == nil }), nil
-}
-
-func (s *nodeStore) sameRoot(root string) bool {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.root == root
-}
-
-// switchRoot 仅在新目录加载成功时替换存储，并返回新节点表。
-func (s *nodeStore) switchRoot(root string) ([]*Node, error) {
-	ts, items, err := openNodes(root)
-	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	s.root, s.ts, s.items = root, ts, items
-	s.mu.Unlock()
-	return items, nil
+	items = slices.DeleteFunc(items, func(item *Node) bool { return item == nil })
+	return &nodeStore{root: root, ts: ts, items: items}, nil
 }
 
 // list 返回全部条目副本

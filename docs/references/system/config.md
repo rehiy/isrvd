@@ -81,10 +81,9 @@ kill -HUP $(pgrep isrvd)
 
 ### 触发行为
 
-1. 取消进行中请求的 context（长连接、SSE、WebSocket 会被中断，即使随后读取配置失败、继续沿用旧配置，已断开的连接也不会恢复）
-2. 重新从配置源加载配置；读取或校验失败时拒绝本次重载，继续使用旧配置
-3. 重新初始化各业务服务（含镜像仓库、APISIX、Caddy 与 Docker 客户端）
-4. 服务恢复可用后，对应 API 立即生效
+1. 读取、校验并探测候选配置，旧服务继续处理请求；读取失败或候选被替换时，不中断旧请求
+2. 确认可安装后取消进行中请求的 context（包括长连接、SSE、WebSocket），等待旧请求退出，再切换各业务服务
+3. 新代安装完成后恢复请求。`PUT /api/system/config` 返回 `payload.revision`，表示已保存；当 `GET /api/system/config?stored=true` 返回的 `payload.savedRevision` 和 `payload.runningRevision` 均与之相等时，表示已安装该配置。版本仅在同一进程运行期间可比较，不保证外部模块可用，也不代表重启项已生效
 
 重载持有锁期间，新请求不排队，直接返回 `503`，`message` 为 `服务正在重载`，客户端应稍后重试。`allowedOrigins`、`rootDirectory` 随重载生效；`server.listenAddr`、`server.debug`、`portmap` 与部署环境变量需重启。
 

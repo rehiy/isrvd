@@ -2,6 +2,7 @@ package notify
 
 import (
 	"fmt"
+	"math"
 	"sync"
 
 	"isrvd/server/config"
@@ -21,10 +22,41 @@ type ruleState struct {
 	firing bool
 }
 
-var (
-	statesMu sync.Mutex
-	states   = map[string]*ruleState{}
-)
+// HostAlerts 保存当前采集代的主机规则、发送通道及运行状态。
+type HostAlerts struct {
+	mu       sync.Mutex
+	states   map[config.AlertRule]ruleState
+	rules    []config.AlertRule
+	webhooks []*config.WebhookConfig
+}
+
+// NewHostAlerts 继承仍存在的完整规则状态；规则删除、改动或全部停用时丢弃对应状态。
+// 仅更换发送通道（甚至暂时无通道）不会重置仍启用的规则。装配应先停止旧采集器。
+func NewHostAlerts(cfg *config.NotifyConfig, previous *HostAlerts) *HostAlerts {
+	a := &HostAlerts{states: make(map[config.AlertRule]ruleState), webhooks: snapshotWebhooks(cfg)}
+	if cfg == nil {
+		return a
+	}
+	if previous != nil {
+		previous.mu.Lock()
+		defer previous.mu.Unlock()
+	}
+	for _, rule := range cfg.Rules {
+		if rule == nil || !(rule.Threshold > 0) || math.IsInf(rule.Threshold, 0) {
+			continue
+		}
+		if _, exists := a.states[*rule]; exists {
+			continue
+		}
+		a.rules = append(a.rules, *rule)
+		var state ruleState
+		if previous != nil {
+			state = previous.states[*rule]
+		}
+		a.states[*rule] = state
+	}
+	return a
+}
 
 // HostUsage 主机资源使用率，由监控采集数据换算而来
 type HostUsage struct {
@@ -33,74 +65,38 @@ type HostUsage struct {
 	DiskPercent   float64 // 磁盘使用率（%）
 }
 
-// CheckHost 按配置规则检查主机资源使用率，触发或恢复时发送告警
-func CheckHost(usage *HostUsage) {
-	notify := config.Current().Notify
-	if notify == nil || len(notify.Rules) == 0 || usage == nil {
+// Check 按构造时的规则检查主机资源使用率，触发或恢复时发送告警。
+func (a *HostAlerts) Check(usage *HostUsage) {
+	if usage == nil {
 		return
 	}
-
-	activeKeys := make(map[string]struct{}, len(notify.Rules))
-	for _, rule := range notify.Rules {
-		if rule != nil {
-			activeKeys[alertRuleKey(rule)] = struct{}{}
-		}
-	}
-	statesMu.Lock()
-	for key := range states {
-		if _, active := activeKeys[key]; !active {
-			delete(states, key)
-		}
-	}
-	statesMu.Unlock()
-
-	webhooks := snapshotWebhooks(notify)
-	for _, rule := range notify.Rules {
-		if rule == nil {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, rule := range a.rules {
+		value := metricValue(rule.Metric, usage)
+		if value < 0 || math.IsNaN(value) {
 			continue
 		}
-		checkRule(alertRuleKey(rule), rule, usage, webhooks)
-	}
-}
-
-// checkRule 检查单条规则；状态变更时发送通知
-func checkRule(key string, rule *config.AlertRule, usage *HostUsage, webhooks []*config.WebhookConfig) {
-	value := metricValue(rule.Metric, usage)
-	if value < 0 || rule.Threshold <= 0 {
-		return
-	}
-
-	duration := rule.Duration
-	if duration <= 0 {
-		duration = 1
-	}
-
-	statesMu.Lock()
-	st := states[key]
-	if st == nil {
-		st = &ruleState{}
-		states[key] = st
-	}
-
-	switch {
-	case value >= rule.Threshold:
-		st.exceed++
-		if st.firing || st.exceed < duration {
-			statesMu.Unlock()
-			return
+		state := a.states[rule]
+		var event string
+		if value >= rule.Threshold {
+			if !state.firing {
+				state.exceed++
+				if state.exceed >= max(rule.Duration, 1) {
+					state.firing = true
+					event = "resource.alert"
+				}
+			}
+		} else {
+			if state.firing {
+				event = "resource.recover"
+			}
+			state = ruleState{}
 		}
-		st.firing = true
-		sendTo(webhooks, "resource:"+key, buildEvent("resource.alert", rule, value))
-		statesMu.Unlock()
-	case st.firing:
-		// 已回落到阈值以下，发送恢复通知
-		st.firing = false
-		st.exceed = 0
-		sendTo(webhooks, "resource:"+key, buildEvent("resource.recover", rule, value))
-		statesMu.Unlock()
-	default:
-		st.exceed = 0
-		statesMu.Unlock()
+		a.states[rule] = state
+		if event != "" {
+			sendTo(a.webhooks, "resource:"+alertRuleKey(&rule), buildEvent(event, &rule, value))
+		}
 	}
 }
 
@@ -134,9 +130,9 @@ func buildEvent(event string, rule *config.AlertRule, value float64) *Event {
 
 // ─── 辅助函数 ───
 
-// alertRuleKey 使用规则内容生成状态键，避免依赖易变的数组下标。
+// alertRuleKey 为同一规则的告警和恢复生成发送队列键。
 func alertRuleKey(rule *config.AlertRule) string {
-	return fmt.Sprintf("%s:%.6f:%d", rule.Metric, rule.Threshold, rule.Duration)
+	return fmt.Sprintf("%s:%g:%d", rule.Metric, rule.Threshold, rule.Duration)
 }
 
 // metricValue 取指定指标的当前值，未知指标返回 -1

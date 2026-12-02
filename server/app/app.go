@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -15,19 +14,8 @@ import (
 
 	"isrvd/public"
 	"isrvd/server/config"
-	"isrvd/server/service/account"
-	"isrvd/server/service/compose"
-	"isrvd/server/service/copilot"
 	"isrvd/server/service/cron"
-	"isrvd/server/service/docker"
-	"isrvd/server/service/filer"
-	"isrvd/server/service/monitor"
-	"isrvd/server/service/notify"
 	"isrvd/server/service/overview"
-	"isrvd/server/service/shell"
-	"isrvd/server/service/swarm"
-	"isrvd/server/service/system"
-	"isrvd/server/service/webssh"
 )
 
 const APINamespace = "/api"
@@ -47,35 +35,17 @@ const (
 // App 应用实例，持有各业务服务
 type App struct {
 	*gin.Engine
+	*serviceGeneration
 	servicesMu         sync.RWMutex
-	availability       atomic.Pointer[availableServices]
 	requestCtxMu       sync.RWMutex
 	cleanupWG          sync.WaitGroup
+	cronRuntime        *cron.Runtime
 	lifecycleCtx       context.Context
 	lifecycleCancel    context.CancelFunc
-	servicesCtx        context.Context
-	servicesCancel     context.CancelFunc
-	afterConfigReload  func()
+	afterConfigReload  func(*config.Snapshot)
 	requestsCtx        context.Context
 	requestsCancel     context.CancelFunc
 	wsConfig           *websocket.ServerConfig
-	monitorCollector   *monitor.Collector
-	apisixMonitor      *monitor.ApisixMonitor
-	caddyMonitor       *monitor.CaddyMonitor
-	faultWatcher       *notify.FaultWatcher
-	overviewSvc        *overview.Service
-	configSvc          *system.ConfigService
-	auditSvc           *system.AuditService
-	accountSvc         *account.Service
-	filerSvc           *filer.Service
-	dockerSvc          *docker.Service
-	swarmSvc           *swarm.Service
-	swarmMonitor       *monitor.SwarmResourceMonitor
-	composeSvc         *compose.Service
-	cronSvc            *cron.Service
-	copilotSvc         *copilot.Service
-	shellSvc           *shell.Service
-	websshSvc          *webssh.Service
 	gatewayPermissions *http.ServeMux
 	gatewayRouteIndex  map[string]Route
 	routeIndex         map[string]Route // METHOD+完整路径 → 路由索引
@@ -112,18 +82,17 @@ type Route struct {
 //
 // 运行模式取自 config.Cluster()。受管机的请求只会经中控隧道到达，来源已由中控校验并去掉了
 // Origin，因此放行空 Origin；带 Origin 的请求（浏览器直接访问回环端口）仍按 allowedOrigins 校验。
-func StartApp(listener net.Listener, afterConfigReload func()) {
+func StartApp(listener net.Listener, afterConfigReload func(*config.Snapshot)) {
 	lifecycleCtx, lifecycleCancel := context.WithCancel(context.Background())
-	servicesCtx, servicesCancel := context.WithCancel(lifecycleCtx)
+	cfg := config.Current()
 	app := &App{
-		Engine:            httpd.Engine(config.Current().Server.Debug),
+		Engine:            httpd.Engine(cfg.Server.Debug),
 		lifecycleCtx:      lifecycleCtx,
 		lifecycleCancel:   lifecycleCancel,
-		servicesCtx:       servicesCtx,
-		servicesCancel:    servicesCancel,
+		cronRuntime:       cron.NewRuntime(),
 		afterConfigReload: afterConfigReload,
 		wsConfig: &websocket.ServerConfig{
-			AllowedOrigins:   config.Current().Server.AllowedOrigins,
+			AllowedOrigins:   cfg.Server.AllowedOrigins,
 			AllowEmptyOrigin: config.IsAgent(),
 		},
 		routeIndex: make(map[string]Route),
@@ -135,7 +104,8 @@ func StartApp(listener net.Listener, afterConfigReload func()) {
 	// 操作的真实客户端 IP 以中控网关的审计记录为准。
 	_ = app.SetTrustedProxies(nil)
 
-	app.initServices(app.servicesCtx)
+	app.serviceGeneration = prepareServices(lifecycleCtx, cfg)
+	app.startServices(nil)
 	app.initRoutes()
 
 	// 路由与权限索引完整初始化后才对网关发布，避免启动期间并发读写索引。

@@ -49,7 +49,7 @@ func (app *App) watchReload(server *http.Server, listener net.Listener) {
 			if ctx.Err() != nil {
 				return
 			}
-			app.reload(force)
+			app.reload(ctx, force)
 		}
 	}()
 
@@ -130,16 +130,9 @@ func (app *App) shutdown(server *http.Server, reloadDone <-chan struct{}) {
 		<-upgradeDone
 		<-reloadDone
 		app.servicesMu.Lock()
-		cronDone := app.closeServices()
-		dockerSvc := app.dockerSvc
+		app.retireServices(app.serviceGeneration)
 		app.servicesMu.Unlock()
-		app.cleanupWG.Go(func() { <-cronDone })
 		app.cleanupWG.Wait()
-		if dockerRaw := dockerSvc.Raw(); dockerRaw != nil {
-			if err := dockerRaw.Close(); err != nil {
-				logman.Warn("Docker service close failed", "error", err)
-			}
-		}
 	}()
 
 	serviceTimer := time.NewTimer(5 * time.Second)
@@ -167,54 +160,68 @@ func (app *App) shutdown(server *http.Server, reloadDone <-chan struct{}) {
 	}
 }
 
-// reload 等待当前请求结束后读取并发布同一份配置候选，再重建服务。
-func (app *App) reload(force bool) {
-	// 先过滤相同的配置通知，避免取消正在运行的请求。取得服务锁后按最新存储状态发布。
-	if !force {
-		changed, err := config.HasStoredChanges()
+// reload probes optional backends before interrupting requests. Storage is rechecked at publication.
+func (app *App) reload(ctx context.Context, force bool) {
+	candidate, err := config.PreviewStored(force)
+	for ctx.Err() == nil {
 		if err != nil {
 			logman.Error("config reload rejected, keeping previous runtime", "error", err)
 			return
 		}
-		if !changed {
+		if candidate == nil {
 			return
 		}
+		g := prepareServices(ctx, candidate)
+		if ctx.Err() != nil {
+			g.cancel()
+			g.closeDocker()
+			return
+		}
+		candidate, err = app.installServices(g, force)
+		if candidate != nil && err == nil {
+			continue // A different endpoint was saved during probing; prepare it outside the request lock.
+		}
+		if err != nil {
+			logman.Error("config reload rejected, keeping previous runtime", "error", err)
+		}
+		return
 	}
+}
+
+// installServices returns the newest candidate if it needs different prepared clients.
+func (app *App) installServices(g *serviceGeneration, force bool) (*config.Snapshot, error) {
+	candidate, prepared, err := config.ReservePrepared(force, g.matchesProbedConfig)
+	if prepared == nil {
+		g.cancel()
+		g.closeDocker()
+		return candidate, err
+	}
+
 	app.cancelServiceRequests()
 	app.servicesMu.Lock()
 	defer app.servicesMu.Unlock()
-
-	candidate, err := config.PublishStored(force)
-	if err != nil {
-		logman.Error("config reload rejected, keeping previous runtime", "error", err)
-		app.resetRequestContext()
-		return
-	}
-	if candidate == nil {
-		app.resetRequestContext()
-		return
-	}
+	defer app.resetRequestContext()
+	defer prepared.Release()
+	prepared.Publish()
+	g.cancel()
+	g.ctx, g.cancel = context.WithCancel(app.lifecycleCtx)
+	g.cfg = candidate
 	app.wsConfig.AllowedOrigins = slices.Clone(candidate.Server.AllowedOrigins)
 	if app.afterConfigReload != nil {
-		app.afterConfigReload()
+		app.afterConfigReload(candidate)
 	}
+	previous := app.serviceGeneration
+	app.retireServices(previous)
+	app.serviceGeneration = g
+	app.startServices(previous)
+	logman.Info("reload complete")
+	return nil, nil
+}
 
-	oldDockerRaw := app.dockerSvc.Raw()
-	if app.servicesCancel != nil {
-		app.servicesCancel()
-	}
-	cronDone := app.closeServices()
+func (app *App) retireServices(g *serviceGeneration) {
+	cronDone := g.closeServices()
 	app.cleanupWG.Go(func() {
 		<-cronDone
-		if oldDockerRaw != nil {
-			if err := oldDockerRaw.Close(); err != nil {
-				logman.Warn("old Docker service close failed", "error", err)
-			}
-		}
+		g.closeDocker()
 	})
-
-	app.servicesCtx, app.servicesCancel = context.WithCancel(app.lifecycleCtx)
-	app.initServices(app.servicesCtx)
-	app.resetRequestContext()
-	logman.Info("reload complete")
 }

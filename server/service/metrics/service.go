@@ -25,10 +25,10 @@ var ErrGatewayUnknown = errors.New("未知的网关")
 
 // source 一个可被抓取的网关指标来源，由网关所在模块登记；本包不感知具体网关。
 type source struct {
-	name    string
-	url     string
-	scrape  func(context.Context, string) ([]byte, error)
-	enabled func(ctx context.Context) (bool, error) // 查询网关指标是否已开启；网关管理服务不可用时为 nil
+	name   string
+	url    string
+	scrape func(context.Context, string) ([]byte, error)
+	status func() func(context.Context) (bool, error) // 管理服务不可用时返回 nil
 }
 
 // Service 指标统一读出口：本机与容器出口开关、网关指标透传与状态汇总。
@@ -50,8 +50,13 @@ func NewService(containersAvailable bool, localCollection func() (monitor.Collec
 }
 
 // AddGateway 登记一个已配置抓取地址的网关。enabled 必须响应 context 取消，为 nil 时仅报告抓取结果。
-func (s *Service) AddGateway(name, url string, scrape func(context.Context, string) ([]byte, error), enabled func(ctx context.Context) (bool, error)) {
-	s.sources = append(s.sources, source{name: name, url: url, scrape: scrape, enabled: enabled})
+func (s *Service) AddGateway(name, url string, scrape func(context.Context, string) ([]byte, error), enabled func(context.Context) (bool, error)) {
+	s.AddDynamicGateway(name, url, scrape, func() func(context.Context) (bool, error) { return enabled })
+}
+
+// AddDynamicGateway 登记指标来源；每次查询状态时解析当前可用的管理客户端。
+func (s *Service) AddDynamicGateway(name, url string, scrape func(context.Context, string) ([]byte, error), status func() func(context.Context) (bool, error)) {
+	s.sources = append(s.sources, source{name: name, url: url, scrape: scrape, status: status})
 }
 
 // Scrape 抓取指定网关的指标原文，原样返回。
@@ -108,12 +113,13 @@ func (s *Service) gatewayStatus(ctx context.Context, name string) SourceStatus {
 		return st
 	}
 	st.Configured = true
-	st.Available = src.enabled != nil
+	status := src.status()
+	st.Available = status != nil
 	var wg sync.WaitGroup
 	var scrapeErr error
 	wg.Go(func() { _, scrapeErr = src.scrape(ctx, src.url) })
-	if src.enabled != nil {
-		enabled, err := src.enabled(ctx)
+	if status != nil {
+		enabled, err := status(ctx)
 		st.Enabled = enabled
 		if err != nil {
 			st.EnabledUnknown = true

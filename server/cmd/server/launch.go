@@ -46,7 +46,7 @@ func runCenter() error {
 	// 先初始化 gin（模式与日志输出），网关内的 gin 路由随之生效；app 再次调用时复用同一实例
 	httpd.Engine(snapshot.Server.Debug)
 
-	nodes, err := node.NewService()
+	nodes, err := node.NewService(snapshot)
 	if err != nil {
 		return err
 	}
@@ -90,7 +90,11 @@ func runCenter() error {
 		defer close(alertsDone)
 		nodes.AlertWatch(alertCtx, notify.NodeAlertsEnabled, notify.NodeStatusNotify)
 	}()
-	app.StartApp(private, nodes.RefreshNodes) // 阻塞到收到退出信号
+	app.StartApp(private, func(next *config.Snapshot) {
+		if err := nodes.ApplyConfig(next); err != nil {
+			logman.Warn("加载新节点目录失败，保留原节点状态", "root", next.Server.RootDirectory, "error", err)
+		}
+	}) // 阻塞到收到退出信号
 
 	stopAlerts()
 	<-alertsDone

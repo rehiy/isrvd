@@ -113,11 +113,11 @@ func (s *Service) Serve(ctx context.Context, ws io.ReadWriteCloser, remote strin
 	}
 	conn := newNodeConn(n.ID, sess)
 	conn.negotiate(ctx)
-	if !s.attach(conn, n.TokenHash) {
+	if !s.attach(conn, n) {
 		conn.close()
 		return
 	}
-	s.syncInfo(n, conn.info)
+	s.syncInfo(n, conn)
 	logger.Info("节点已上线", "id", n.ID, "name", n.Name, "remote", remote)
 	go conn.pingLoop()
 
@@ -130,12 +130,18 @@ func (s *Service) Serve(ctx context.Context, ws io.ReadWriteCloser, remote strin
 }
 
 // syncInfo 把节点上报的主机名与平台信息写入记录，名称始终由用户维护。
-func (s *Service) syncInfo(n *Node, info *AgentInfo) {
+func (s *Service) syncInfo(n *Node, c *nodeConn) {
+	info := c.info
 	if info == nil {
 		return
 	}
 	hostname, osName, arch := clip(info.Hostname, 128), clip(info.OS, 64), clip(info.Arch, 64)
 	if n.Hostname == hostname && n.OS == osName && n.Arch == arch {
+		return
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.conns[n.ID] != c {
 		return
 	}
 	if _, err := s.nodes.update(n.ID, func(m *Node) error {
@@ -150,15 +156,17 @@ func (s *Service) syncInfo(n *Node, info *AgentInfo) {
 }
 
 // attach 在吊销/删除使用的同一把锁内复核令牌与状态，再登记在线会话。
-func (s *Service) attach(c *nodeConn, tokenHash string) bool {
-	s.RefreshNodes()
+func (s *Service) attach(c *nodeConn, pending *Node) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	n := s.nodes.byID(c.nodeID)
-	if s.closed || n == nil || n.Status != StatusActive || n.TokenHash != tokenHash || s.conns[c.nodeID] != nil {
+	if s.closed || s.connecting[c.nodeID] != pending || s.conns[c.nodeID] != nil {
 		return false
 	}
-	c.tokenHash = tokenHash
+	n := s.nodes.byID(c.nodeID)
+	if n == nil || n.Status != StatusActive || n.TokenHash != pending.TokenHash {
+		return false
+	}
+	c.tokenHash = pending.TokenHash
 	s.conns[c.nodeID] = c
 	delete(s.connecting, c.nodeID)
 	return true
@@ -176,10 +184,9 @@ func (s *Service) detach(c *nodeConn) {
 
 // connFor 返回在线会话，并说明不可用的原因
 func (s *Service) connFor(id string) (*nodeConn, error) {
-	s.RefreshNodes()
 	s.mu.RLock()
+	defer s.mu.RUnlock()
 	c := s.conns[id]
-	s.mu.RUnlock()
 	if c != nil {
 		return c, nil
 	}
@@ -189,12 +196,10 @@ func (s *Service) connFor(id string) (*nodeConn, error) {
 	return nil, errOffline
 }
 
-// nodeInfo 将持久化快照与当前连接合并为响应，在线字段不进入存储。
+// nodeInfo 将持久化快照与当前连接合并为响应；调用前须持有 mu 的读锁或写锁。
 func (s *Service) nodeInfo(n *Node) *NodeInfo {
 	info := &NodeInfo{Node: *n}
-	s.mu.RLock()
 	c := s.conns[n.ID]
-	s.mu.RUnlock()
 	if c == nil {
 		return info
 	}

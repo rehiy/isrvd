@@ -18,7 +18,7 @@ func TestFilerHomeRootGuard(t *testing.T) {
 	config.Publish(&snapshot)
 	t.Cleanup(func() { config.Publish(previous) })
 
-	app := &App{filerSvc: filer.NewService()}
+	app := &App{serviceGeneration: &serviceGeneration{filerSvc: filer.NewService()}}
 	for _, path := range []string{".", "/", "nested/..", "/nested/.."} {
 		t.Run(path, func(t *testing.T) {
 			w := httptest.NewRecorder()

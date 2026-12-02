@@ -64,7 +64,7 @@ func TestConsumerKeyPermissionsResponsesAndAudit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := &App{Engine: gin.New(), routeIndex: map[string]Route{}, accountSvc: &account.Service{}, auditSvc: system.NewAuditService()}
+	app := &App{Engine: gin.New(), routeIndex: map[string]Route{}, serviceGeneration: &serviceGeneration{accountSvc: &account.Service{}, auditSvc: system.NewAuditService()}}
 	t.Cleanup(func() { _ = app.auditSvc.Close() })
 	app.availability.Store(&availableServices{apisixSvc: svc})
 	group := app.Group("/api")

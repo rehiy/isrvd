@@ -27,6 +27,22 @@ func TestStatusPublishesCollectionIndependentlyOfScrapable(t *testing.T) {
 	}
 }
 
+func TestDynamicGatewayStatusFollowsClientRecovery(t *testing.T) {
+	svc := NewService(false, nil)
+	var status func(context.Context) (bool, error)
+	svc.AddDynamicGateway(GatewayCaddy, "https://example.test/metrics",
+		func(context.Context, string) ([]byte, error) { return nil, nil },
+		func() func(context.Context) (bool, error) { return status },
+	)
+	if got := svc.gatewayStatus(t.Context(), GatewayCaddy); !got.Scrapable || got.Available {
+		t.Fatalf("unexpected unavailable state: %+v", got)
+	}
+	status = func(context.Context) (bool, error) { return true, nil }
+	if got := svc.gatewayStatus(t.Context(), GatewayCaddy); !got.Scrapable || !got.Available || !got.Enabled {
+		t.Fatalf("existing service did not observe recovered client: %+v", got)
+	}
+}
+
 func TestGatewaySourcesScrapeWithoutAdminService(t *testing.T) {
 	body := []byte("# TYPE raw_counter counter\nraw_counter{instance=\"raw\"} 3\n")
 	var requests atomic.Int64
