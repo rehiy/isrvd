@@ -8828,6 +8828,84 @@
         ]
       }
     },
+    "/system/alerts": {
+      "get": {
+        "operationId": "get_system_alerts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "summary": "查询告警记录",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/system/alerts/{id}/{action}": {
+      "post": {
+        "operationId": "post_system_alerts_id_action",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "summary": "处理告警记录",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/system/audit/logs": {
       "get": {
         "operationId": "get_system_audit_logs",

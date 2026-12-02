@@ -84,11 +84,11 @@ func NewFaultWatcher(cfg *config.NotifyConfig, sources FaultSources, previous *F
 		return w
 	}
 	w.containers, w.certificates = previous.containers, previous.certificates
-	if !w.options.ContainerEnabled || len(w.webhooks) == 0 || previous.sources.DockerKey != sources.DockerKey {
+	if !w.options.ContainerEnabled || previous.sources.DockerKey != sources.DockerKey {
 		clear(w.containers)
 	}
 	for key := range w.certificates {
-		if !w.options.CertificateEnabled || len(w.webhooks) == 0 ||
+		if !w.options.CertificateEnabled ||
 			(strings.HasPrefix(key, "caddy:") && previous.sources.CaddyKey != sources.CaddyKey) ||
 			(strings.HasPrefix(key, "apisix:") && previous.sources.ApisixKey != sources.ApisixKey) {
 			delete(w.certificates, key)
@@ -100,7 +100,7 @@ func NewFaultWatcher(cfg *config.NotifyConfig, sources FaultSources, previous *F
 // Start 启动检测；未开启的类型不调用对应外部服务。
 // Start/Stop 由 App 的服务生命周期串行调用。
 func (w *FaultWatcher) Start(ctx context.Context) {
-	if w.cancel != nil || len(w.webhooks) == 0 || (!w.options.ContainerEnabled && !w.options.CertificateEnabled) {
+	if w.cancel != nil || (!w.options.ContainerEnabled && !w.options.CertificateEnabled) {
 		return
 	}
 	ctx, w.cancel = context.WithCancel(ctx)
@@ -270,7 +270,7 @@ func (w *FaultWatcher) checkContainer(id, name string, info container.InspectRes
 		evt.Title = fmt.Sprintf("容器 %s已恢复", name)
 		evt.Message = "容器已恢复运行，未检测到异常或频繁重启"
 	}
-	sendTo(w.webhooks, "container:"+id, evt)
+	publishAlert(w.webhooks, "container:"+id, evt)
 }
 
 func (w *FaultWatcher) pollCaddyCertificates(parent context.Context, now time.Time, source CaddyFaultSource) {
@@ -370,7 +370,7 @@ func (w *FaultWatcher) checkCertificates(provider string, certs []certificateExp
 			// 身份不明的 PEM 可能是同身份的旧证书，暂缓恢复以免掩盖其告警。
 			if old != nil && !(unreadablePEM && strings.HasPrefix(key, "caddy:pem:")) {
 				delete(w.certificates, key)
-				sendTo(w.webhooks, "certificate:"+key, &Event{Event: "certificate.recover", Level: "info", Title: fmt.Sprintf("%s 证书 %s有效期已恢复", provider, cert.subject),
+				publishAlert(w.webhooks, "certificate:"+key, &Event{Event: "certificate.recover", Level: "info", Title: fmt.Sprintf("%s 证书 %s有效期已恢复", provider, cert.subject),
 					Message: "证书有效期已超过提前告警阈值", Data: data})
 			}
 			continue
@@ -383,7 +383,7 @@ func (w *FaultWatcher) checkCertificates(provider string, certs []certificateExp
 			continue
 		}
 		w.certificates[key] = &certificateFaultState{notAfter: cert.notAfter, lastSent: now, level: level}
-		sendTo(w.webhooks, "certificate:"+key, &Event{Event: "certificate.alert", Level: level, Title: fmt.Sprintf("%s 证书 %s%s", provider, cert.subject, description),
+		publishAlert(w.webhooks, "certificate:"+key, &Event{Event: "certificate.alert", Level: level, Title: fmt.Sprintf("%s 证书 %s%s", provider, cert.subject, description),
 			Message: fmt.Sprintf("证书%s，到期时间 %s", description, cert.notAfter.UTC().Format(time.RFC3339)), Data: data})
 	}
 	if !complete {

@@ -7,19 +7,10 @@ import (
 	"isrvd/server/config"
 )
 
-// NodeAlertsEnabled 仅在开关启用且存在至少一个格式有效的 Webhook 地址时开始观察。
-// 与发送逻辑共用 URL 过滤和校验，避免空白或无效地址造成未发送却已去重。
+// NodeAlertsEnabled 启用节点事件观察，不依赖 Webhook 渠道。
 func NodeAlertsEnabled() bool {
 	cfg := config.Current().Notify
-	if cfg == nil || cfg.Events == nil || !cfg.Events.NodeEnabled {
-		return false
-	}
-	for _, hook := range snapshotWebhooks(cfg) {
-		if _, err := validateWebhookURL(hook.URL); err == nil {
-			return true
-		}
-	}
-	return false
+	return cfg != nil && cfg.Events != nil && cfg.Events.NodeEnabled
 }
 
 // NodeStatusNotify 复用已配置 Webhook 通道发送中控节点离线与恢复事件。
@@ -37,7 +28,7 @@ func NodeStatusNotify(id, name string, recovered bool, offline time.Duration) {
 		title = fmt.Sprintf("节点 %s 已恢复上线", name)
 		message = fmt.Sprintf("受管节点 %s 已重新上线，离线约 %d 秒", name, int64(offline.Seconds()))
 	}
-	sendTo(snapshotWebhooks(cfg), "node:"+id, &Event{
+	publishAlert(snapshotWebhooks(cfg), "node:"+id, &Event{
 		Event: event, Level: level, Title: title, Message: message,
 		Data: map[string]any{"nodeId": id, "nodeName": name, "offlineSeconds": int64(offline.Seconds())},
 	})
@@ -52,7 +43,7 @@ func JobFailureNotifier(cfg *config.NotifyConfig) func(string, string, string, i
 		if !enabled {
 			return
 		}
-		sendTo(hooks, "", &Event{Event: "cron.failed", Level: "warning", Title: fmt.Sprintf("计划任务 %s执行失败", jobName),
+		publishAlert(hooks, "", &Event{Event: "cron.failed", Level: "warning", Title: fmt.Sprintf("计划任务 %s执行失败", jobName),
 			Message: "请在计划任务执行历史中查看失败原因", Data: map[string]any{
 				"jobId": jobID, "jobName": jobName, "runId": runID, "duration": duration,
 			}})

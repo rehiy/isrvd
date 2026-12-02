@@ -50,6 +50,7 @@ type Event struct {
 	Message   string         `json:"message"`   // 详细描述
 	Timestamp int64          `json:"timestamp"` // 触发时间（Unix 秒）
 	Data      map[string]any `json:"data"`      // 事件相关数据
+	delivery  *alertDeliveryRef
 }
 
 // Shutdown 停止接收新通知，并在退出宽限期内等待已经发出的请求。
@@ -88,6 +89,11 @@ func sendTo(hooks []*config.WebhookConfig, key string, evt *Event) {
 	sendsMu.Lock()
 	defer sendsMu.Unlock()
 	if sendsClosed {
+		for _, hook := range hooks {
+			if hook != nil {
+				deliveryFinished(event.delivery, "skipped")
+			}
+		}
 		return
 	}
 	for _, hook := range hooks {
@@ -98,7 +104,8 @@ func sendTo(hooks []*config.WebhookConfig, key string, evt *Event) {
 		delivery := webhookDelivery{hook: hook, event: event, deadline: time.Now().Add(webhookMaxAge)}
 		if pending := sendQueues[queue]; pending != nil {
 			select {
-			case <-pending:
+			case replaced := <-pending:
+				deliveryFinished(replaced.event.delivery, "skipped")
 				logman.Warn("webhook pending state replaced", "webhook", hook.Name, "key", key)
 			default:
 			}
@@ -107,6 +114,7 @@ func sendTo(hooks []*config.WebhookConfig, key string, evt *Event) {
 		}
 		if sendsActive >= maxWebhookSends {
 			logman.Warn("webhook send capacity reached", "webhook", hook.Name, "key", key)
+			deliveryFinished(event.delivery, "skipped")
 			continue
 		}
 		var pending chan webhookDelivery
@@ -122,18 +130,18 @@ func sendTo(hooks []*config.WebhookConfig, key string, evt *Event) {
 func sendQueued(queue [2]string, pending chan webhookDelivery, delivery webhookDelivery) {
 	for {
 		ctx, cancel := context.WithDeadline(sendsCtx, delivery.deadline)
+		outcome := "skipped"
 		if ctx.Err() == nil {
-			sendOne(ctx, delivery.hook, &delivery.event)
+			outcome = sendOne(ctx, delivery.hook, &delivery.event)
 		}
+		deliveryFinished(delivery.event.delivery, outcome)
 		cancel()
 		sendsMu.Lock()
-		if sendsCtx.Err() == nil {
-			select {
-			case delivery = <-pending:
-				sendsMu.Unlock()
-				continue
-			default:
-			}
+		select {
+		case delivery = <-pending:
+			sendsMu.Unlock()
+			continue // 退出时上下文已取消，记录为 skipped。
+		default:
 		}
 		delete(sendQueues, queue)
 		sendsActive--
@@ -150,34 +158,36 @@ var webhookClient = &http.Client{
 
 // sendOne 向单个 Webhook 发送；失败仅记录日志，不影响其他通道。
 // Webhook 地址由管理员在后台配置，属于可信输入，不做内网地址等 SSRF 校验。
-func sendOne(ctx context.Context, hook *config.WebhookConfig, evt *Event) {
+func sendOne(ctx context.Context, hook *config.WebhookConfig, evt *Event) string {
 	target, err := validateWebhookURL(hook.URL)
 	if err != nil {
 		logman.Warn("告警 Webhook 地址无效", "webhook", hook.Name, "error", err)
-		return
+		return "failed"
 	}
 
 	body, err := renderBody(hook, evt)
 	if err != nil {
 		logman.Warn("渲染告警模板失败", "webhook", hook.Name, "error", err)
-		return
+		return "failed"
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target.String(), bytes.NewReader(body))
 	if err != nil {
 		logman.Warn("发送告警失败", "webhook", hook.Name, "error", "invalid request")
-		return
+		return "failed"
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := webhookClient.Do(req)
 	if err != nil {
-		logman.Warn("发送告警失败", "webhook", hook.Name, "error", err.(*url.Error).Err)
-		return
+		logman.Warn("发送告警失败", "webhook", hook.Name, "error", "request failed")
+		return "failed"
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		logman.Warn("发送告警失败", "webhook", hook.Name, "status", resp.StatusCode)
+		return "failed"
 	}
+	return "success"
 }
 
 // ─── 辅助函数 ───

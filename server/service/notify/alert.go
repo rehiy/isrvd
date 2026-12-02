@@ -95,7 +95,7 @@ func (a *HostAlerts) Check(usage *HostUsage) {
 		}
 		a.states[rule] = state
 		if event != "" {
-			sendTo(a.webhooks, "resource:"+alertRuleKey(&rule), buildEvent(event, &rule, value))
+			publishAlert(a.webhooks, "resource:"+alertRuleKey(&rule), buildEvent(event, &rule, value))
 		}
 	}
 }
