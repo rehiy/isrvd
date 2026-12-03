@@ -9,11 +9,11 @@ import (
 func TestExtractJWTQueryTokenOnlyForGET(t *testing.T) {
 	svc := &Service{}
 	tests := []struct {
-		name       string
-		method     string
-		allowed    bool
-		websocket  bool
-		want       string
+		name      string
+		method    string
+		allowed   bool
+		websocket bool
+		want      string
 	}{
 		{name: "get query-enabled", method: http.MethodGet, allowed: true, want: "query-secret"},
 		{name: "get query-disabled", method: http.MethodGet, want: ""},

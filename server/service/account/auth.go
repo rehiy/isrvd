@@ -135,8 +135,8 @@ type CreateApiTokenResponse struct {
 	Name  string `json:"name"`  // 令牌名称
 }
 
-// ApiTokenCreate 为已认证用户创建长效 API Token
-func (s *Service) ApiTokenCreate(username string, req CreateApiTokenRequest) (*CreateApiTokenResponse, error) {
+// APITokenCreate 为已认证用户创建长效 API Token
+func (s *Service) APITokenCreate(username string, req CreateApiTokenRequest) (*CreateApiTokenResponse, error) {
 	extra := jwt.MapClaims{
 		"type": "api",
 		"name": req.Name,

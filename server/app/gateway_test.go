@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/gin-gonic/gin"
 
 	"isrvd/server/config"
 	"isrvd/server/service/account"
@@ -142,6 +145,44 @@ func TestGatewayAuthorizeUsesMatchedRouteForQueryToken(t *testing.T) {
 			user, audit, status, err := GatewayAuthorize(req)
 			if status != tt.status || audit != tt.audit || (status == http.StatusOK) != (user == "owner" && err == nil) {
 				t.Fatalf("authorization returned %d, user %q, audit %v, error %v", status, user, audit, err)
+			}
+		})
+	}
+}
+
+func TestOptionalJSONRequestBinding(t *testing.T) {
+	previous := config.Current()
+	snapshot := *previous
+	snapshot.Passkey = &config.PasskeyConfig{}
+	config.Publish(&snapshot)
+	t.Cleanup(func() { config.Publish(previous) })
+
+	accountSvc := account.NewService()
+	t.Cleanup(accountSvc.Close)
+	app := &App{serviceGeneration: &serviceGeneration{accountSvc: accountSvc}}
+	router := gin.New()
+	router.POST("/login", app.accountPasskeyLoginBegin)
+	router.POST("/register", app.accountPasskeyRegisterBegin)
+	router.POST("/process/:pid", app.localProcessKill)
+
+	for _, tt := range []struct {
+		path, body, message string
+		status              int
+	}{
+		{"/login", "", "Passkey 未启用", http.StatusBadRequest},
+		{"/login", `{"username":false}`, "cannot unmarshal", http.StatusBadRequest},
+		{"/register", "", "Passkey 未启用", http.StatusBadRequest},
+		{"/register", `{"displayName":false}`, "cannot unmarshal", http.StatusBadRequest},
+		{"/process/1", "", "不允许终止", http.StatusForbidden},
+		{"/process/1", `{"force":"invalid"}`, "cannot unmarshal", http.StatusBadRequest},
+	} {
+		t.Run(tt.path+"/"+tt.body, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, tt.path, strings.NewReader(tt.body))
+			req.Header.Set("Content-Type", "application/json")
+			router.ServeHTTP(w, req)
+			if w.Code != tt.status || !strings.Contains(w.Body.String(), tt.message) {
+				t.Fatalf("response = %d %s", w.Code, w.Body)
 			}
 		})
 	}

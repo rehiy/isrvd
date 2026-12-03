@@ -3,6 +3,7 @@ package app
 import (
 	"cmp"
 	"errors"
+	"io"
 	"maps"
 	"net/http"
 	"net/url"
@@ -25,7 +26,7 @@ func (app *App) defineAccountRoutes() []Route {
 		{Method: "POST", Path: "/account/passkey/register/begin", Handler: app.accountPasskeyRegisterBegin, Module: "account", Label: "开始 Passkey 绑定"},
 		{Method: "POST", Path: "/account/passkey/register/finish", Handler: app.accountPasskeyRegisterFinish, Module: "account", Label: "完成 Passkey 绑定"},
 		{Method: "GET", Path: "/account/passkey/credentials", Handler: app.accountPasskeyCredentialList, Module: "account", Label: "查询 Passkey 凭证列表"},
-		{Method: "PUT", Path: "/account/passkey/credential/:id", Handler: app.accountPasskeyRenameCredential, Module: "account", Label: "重命名 Passkey 凭证"},
+		{Method: "PUT", Path: "/account/passkey/credential/:id", Handler: app.accountPasskeyCredentialNameUpdate, Module: "account", Label: "重命名 Passkey 凭证"},
 		{Method: "DELETE", Path: "/account/passkey/credential/:id", Handler: app.accountPasskeyCredentialDelete, Module: "account", Label: "删除 Passkey 凭证"},
 		// OIDC 登录
 		{Method: "GET", Path: "/account/oidc/login", Handler: app.accountOIDCLogin, Module: "account", Label: "发起 OIDC 登录", Access: AccessAnon},
@@ -68,9 +69,11 @@ func (app *App) accountPasskeyRegisterBegin(c *gin.Context) {
 	var req struct {
 		DisplayName string `json:"displayName"` // 凭证展示名称（可选）
 	}
-	// 允许空 body（displayName 可选）
-	_ = c.ShouldBindJSON(&req)
-	resp, err := app.accountSvc.PasskeyBeginRegistration(c.GetString("username"), req.DisplayName)
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		respondError(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	resp, err := app.accountSvc.PasskeyRegistrationBegin(c.GetString("username"), req.DisplayName)
 	if err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
@@ -86,7 +89,7 @@ func (app *App) accountPasskeyRegisterFinish(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, "缺少 sessionId")
 		return
 	}
-	if err := app.accountSvc.PasskeyFinishRegistration(c.Request, c.GetString("username"), sessionID); err != nil {
+	if err := app.accountSvc.PasskeyRegistrationFinish(c.Request, c.GetString("username"), sessionID); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -98,9 +101,11 @@ func (app *App) accountPasskeyLoginBegin(c *gin.Context) {
 	var req struct {
 		Username string `json:"username"` // 用户名（可选，为空时允许任意用户登录）
 	}
-	// 允许空 body（username 可选）
-	_ = c.ShouldBindJSON(&req)
-	resp, err := app.accountSvc.PasskeyBeginLogin(req.Username)
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		respondError(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	resp, err := app.accountSvc.PasskeyLoginBegin(req.Username)
 	if err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
@@ -116,7 +121,7 @@ func (app *App) accountPasskeyLoginFinish(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, "缺少 sessionId")
 		return
 	}
-	resp, err := app.accountSvc.PasskeyFinishLogin(c.Request, sessionID)
+	resp, err := app.accountSvc.PasskeyLoginFinish(c.Request, sessionID)
 	if err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
@@ -167,7 +172,7 @@ func (app *App) accountTokenCreate(c *gin.Context) {
 		return
 	}
 	username := c.GetString("username")
-	resp, err := app.accountSvc.ApiTokenCreate(username, req)
+	resp, err := app.accountSvc.APITokenCreate(username, req)
 	respondResultMsg(c, "令牌创建成功", resp, err)
 }
 
@@ -312,8 +317,8 @@ func (app *App) accountPasskeyCredentialList(c *gin.Context) {
 	respondResultMsg(c, "查询成功", credentials, err)
 }
 
-// accountPasskeyRenameCredential 重命名当前用户的指定 Passkey 凭证
-func (app *App) accountPasskeyRenameCredential(c *gin.Context) {
+// accountPasskeyCredentialNameUpdate 重命名当前用户的指定 Passkey 凭证
+func (app *App) accountPasskeyCredentialNameUpdate(c *gin.Context) {
 	username := c.GetString("username")
 	credentialID := c.Param("id")
 	var req struct {

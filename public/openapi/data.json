@@ -455,7 +455,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/account.accountPasskeyRenameCredential"
+                "$ref": "#/components/schemas/account.accountPasskeyCredentialNameUpdate"
               }
             }
           },
@@ -9272,6 +9272,18 @@
         },
         "type": "object"
       },
+      "account.accountPasskeyCredentialNameUpdate": {
+        "properties": {
+          "displayName": {
+            "description": "新的凭证展示名称",
+            "type": "string"
+          }
+        },
+        "required": [
+          "displayName"
+        ],
+        "type": "object"
+      },
       "account.accountPasskeyLoginBegin": {
         "properties": {
           "username": {
@@ -9288,18 +9300,6 @@
             "type": "string"
           }
         },
-        "type": "object"
-      },
-      "account.accountPasskeyRenameCredential": {
-        "properties": {
-          "displayName": {
-            "description": "新的凭证展示名称",
-            "type": "string"
-          }
-        },
-        "required": [
-          "displayName"
-        ],
         "type": "object"
       },
       "apisix.Consumer": {

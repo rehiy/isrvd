@@ -2,7 +2,7 @@ package account
 
 import (
 	"context"
-	"crypto/rand"
+	crand "crypto/rand"
 	"encoding/base64"
 	"fmt"
 	"net/url"
@@ -332,7 +332,7 @@ func oidcScopes(scopes []string) []string {
 // randomToken 生成 32 字节的随机 URL-safe token
 func randomToken() (string, error) {
 	buf := make([]byte, 32)
-	if _, err := rand.Read(buf); err != nil {
+	if _, err := crand.Read(buf); err != nil {
 		return "", err
 	}
 	return base64.RawURLEncoding.EncodeToString(buf), nil

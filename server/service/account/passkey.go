@@ -55,8 +55,8 @@ type PasskeyBeginData struct {
 	Options   any    `json:"options"`   // WebAuthn 选项（传递给浏览器 API）
 }
 
-// PasskeyBeginRegistration 开始 Passkey 注册
-func (s *Service) PasskeyBeginRegistration(username, displayName string) (*PasskeyBeginData, error) {
+// PasskeyRegistrationBegin 开始 Passkey 注册
+func (s *Service) PasskeyRegistrationBegin(username, displayName string) (*PasskeyBeginData, error) {
 	if !s.PasskeyEnabled() {
 		return nil, fmt.Errorf("Passkey 未启用")
 	}
@@ -82,8 +82,8 @@ func (s *Service) PasskeyBeginRegistration(username, displayName string) (*Passk
 	return &PasskeyBeginData{SessionID: sessionID, Options: options}, nil
 }
 
-// PasskeyFinishRegistration 完成 Passkey 注册，直接从 r 读取凭证数据
-func (s *Service) PasskeyFinishRegistration(r *http.Request, username, sessionID string) error {
+// PasskeyRegistrationFinish 完成 Passkey 注册，直接从 r 读取凭证数据
+func (s *Service) PasskeyRegistrationFinish(r *http.Request, username, sessionID string) error {
 	session := s.passkeyStore.pop(sessionID)
 	if session == nil {
 		return fmt.Errorf("注册会话不存在或已过期")
@@ -146,8 +146,8 @@ func (s *Service) PasskeyFinishRegistration(r *http.Request, username, sessionID
 	return nil
 }
 
-// PasskeyBeginLogin 开始 Passkey 登录，username 为空则使用可发现凭证
-func (s *Service) PasskeyBeginLogin(username string) (*PasskeyBeginData, error) {
+// PasskeyLoginBegin 开始 Passkey 登录，username 为空则使用可发现凭证
+func (s *Service) PasskeyLoginBegin(username string) (*PasskeyBeginData, error) {
 	if !s.PasskeyEnabled() {
 		return nil, fmt.Errorf("Passkey 未启用")
 	}
@@ -185,8 +185,8 @@ func (s *Service) PasskeyBeginLogin(username string) (*PasskeyBeginData, error) 
 	return &PasskeyBeginData{SessionID: sessionID, Options: options}, nil
 }
 
-// PasskeyFinishLogin 完成 Passkey 登录，直接从 r 读取凭证数据
-func (s *Service) PasskeyFinishLogin(r *http.Request, sessionID string) (*LoginResponse, error) {
+// PasskeyLoginFinish 完成 Passkey 登录，直接从 r 读取凭证数据
+func (s *Service) PasskeyLoginFinish(r *http.Request, sessionID string) (*LoginResponse, error) {
 	session := s.passkeyStore.pop(sessionID)
 	if session == nil {
 		return nil, fmt.Errorf("登录会话不存在或已过期")

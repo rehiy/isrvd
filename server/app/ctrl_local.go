@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 
@@ -42,7 +43,10 @@ func (app *App) localProcessKill(c *gin.Context) {
 	var req struct {
 		Force bool `json:"force"` // true 强制终止（SIGKILL），false 优雅终止（SIGTERM）
 	}
-	_ = c.ShouldBindJSON(&req)
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		respondError(c, http.StatusBadRequest, err.Error())
+		return
+	}
 
 	if err := local.ProcessKill(int32(pid), req.Force); err != nil {
 		logman.Warn("终止进程失败", "pid", pid, "error", err)
