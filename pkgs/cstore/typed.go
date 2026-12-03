@@ -21,15 +21,25 @@ func NewTypedWith[T any](s Store, key string) *TypedStore[T] {
 // Get 读取并反序列化值。key 不存在时返回零值和 nil error。
 func (t *TypedStore[T]) Get() (val T, err error) {
 	_, err = t.document.Read(func(data []byte) error {
-		if data == nil {
-			return nil
-		}
-		return unmarshalVal(data, &val)
+		val, err = decodeVal[T](data)
+		return err
 	})
 	if err != nil {
 		return val, fmt.Errorf("cstore: 加载 %s 失败: %w", t.document.key, err)
 	}
 	return val, nil
+}
+
+// Validate 校验值，不写入 fallback，也不改变写入基线。
+func (t *TypedStore[T]) Validate() error {
+	_, err := t.document.read(func(data []byte) error {
+		_, err := decodeVal[T](data)
+		return err
+	}, false)
+	if err != nil {
+		return fmt.Errorf("cstore: 加载 %s 失败: %w", t.document.key, err)
+	}
+	return nil
 }
 
 // Set 序列化并按最近一次成功加载/提交的基线写入，未加载或冲突时拒绝保存。
@@ -43,15 +53,18 @@ func (t *TypedStore[T]) Set(val T) error {
 
 // ─── 辅助函数 ───
 
-// unmarshalVal 将 YAML 反序列化到 v。
+// decodeVal 每次从零值开始解码，避免回退导入发生冲突时带入旧字段。
 // T 为指针类型时自动分配内层对象，避免传 **T 给 go-yaml 导致类型不匹配。
-func unmarshalVal[T any](data []byte, v *T) error {
-	rv := reflect.ValueOf(v).Elem() // *T → T
-	if rv.Kind() == reflect.Pointer {
-		if rv.IsNil() {
-			rv.Set(reflect.New(rv.Type().Elem()))
-		}
-		return yaml.Unmarshal(data, rv.Interface())
+func decodeVal[T any](data []byte) (val T, err error) {
+	if data == nil {
+		return val, nil
 	}
-	return yaml.Unmarshal(data, v)
+	rv := reflect.ValueOf(&val).Elem() // *T → T
+	if rv.Kind() == reflect.Pointer {
+		rv.Set(reflect.New(rv.Type().Elem()))
+		err = yaml.Unmarshal(data, rv.Interface())
+	} else {
+		err = yaml.Unmarshal(data, &val)
+	}
+	return val, err
 }

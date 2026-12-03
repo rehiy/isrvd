@@ -202,14 +202,19 @@ func (app *App) installServices(g *serviceGeneration, force bool) (*config.Snaps
 	defer app.servicesMu.Unlock()
 	defer app.resetRequestContext()
 	defer prepared.Release()
+	if app.nodeStorage != nil {
+		if err := app.nodeStorage.ApplyRoot(candidate.Server.RootDirectory); err != nil {
+			prepared.Reject()
+			g.cancel()
+			g.closeDocker()
+			return nil, err
+		}
+	}
 	prepared.Publish()
 	g.cancel()
 	g.ctx, g.cancel = context.WithCancel(app.lifecycleCtx)
 	g.cfg = candidate
 	app.wsConfig.AllowedOrigins = slices.Clone(candidate.Server.AllowedOrigins)
-	if app.afterConfigReload != nil {
-		app.afterConfigReload(candidate)
-	}
 	previous := app.serviceGeneration
 	app.retireServices(previous)
 	app.serviceGeneration = g

@@ -95,7 +95,11 @@ func (app *App) startServices(previous *serviceGeneration) {
 	g := app.serviceGeneration
 	available := g.availability.Load()
 	g.overviewSvc = overview.NewService()
-	g.configSvc = system.NewConfigService()
+	var validateRoot func(string) error
+	if app.nodeStorage != nil {
+		validateRoot = app.nodeStorage.ValidateRoot
+	}
+	g.configSvc = system.NewConfigService(validateRoot)
 	g.auditSvc = system.NewAuditService()
 	g.accountSvc = account.NewService()
 	g.filerSvc = filer.NewService()

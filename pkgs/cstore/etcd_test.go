@@ -1,7 +1,13 @@
 package cstore
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -23,5 +29,47 @@ func TestEtcdStoreRejectsInvalidConnectionSettings(t *testing.T) {
 				t.Fatalf("newEtcdStore(%q): expected %s validation error, got %v", tt.uri, tt.want, err)
 			}
 		})
+	}
+}
+
+func TestTypedStoreValidatesEtcdFallbackBeforeImport(t *testing.T) {
+	var imports atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v3/kv/range":
+			fmt.Fprint(w, `{}`)
+		case "/v3/kv/txn":
+			imports.Add(1)
+			fmt.Fprint(w, `{"succeeded":true}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	root := t.TempDir()
+	store, err := Open("etcd://" + server.Listener.Addr().String() + "/config?fallback=" + root + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	filename := "nodes.yml"
+	nodes := NewTypedWith[[]string](store, filename)
+	if err := os.WriteFile(filepath.Join(root, filename), []byte("["), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if nodes.Validate() == nil {
+		t.Fatal("malformed preview succeeded")
+	}
+	if _, err := nodes.Get(); err == nil || imports.Load() != 0 {
+		t.Fatalf("malformed fallback reached etcd: error %v, imports %d", err, imports.Load())
+	}
+	if err := os.WriteFile(filepath.Join(root, filename), []byte("- example\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := nodes.Validate(); err != nil || imports.Load() != 0 {
+		t.Fatalf("valid preview modified etcd: error %v, imports %d", err, imports.Load())
+	}
+	if values, err := nodes.Get(); err != nil || len(values) != 1 || values[0] != "example" || imports.Load() != 1 {
+		t.Fatalf("valid fallback did not load and import: values %v, error %v, imports %d", values, err, imports.Load())
 	}
 }

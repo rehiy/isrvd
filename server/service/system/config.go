@@ -29,11 +29,13 @@ type ConfigPatch struct {
 }
 
 // ConfigService 系统配置业务服务
-type ConfigService struct{}
+type ConfigService struct {
+	validateDataRoot func(string) error
+}
 
 // NewConfigService 创建系统配置业务服务
-func NewConfigService() *ConfigService {
-	return &ConfigService{}
+func NewConfigService(validateDataRoot func(string) error) *ConfigService {
+	return &ConfigService{validateDataRoot: validateDataRoot}
 }
 
 // ConfigSaveResult 表示已保存的配置版本，不保证已安装到运行态。
@@ -146,6 +148,9 @@ func (s *ConfigService) ConfigUpdate(req ConfigPatch) (string, error) {
 		}
 		if req.Links != nil {
 			draft.Links = req.Links
+		}
+		if s.validateDataRoot != nil && (oldRoot != newRoot || newRoot != config.Current().Server.RootDirectory) {
+			return s.validateDataRoot(newRoot)
 		}
 		return nil
 	})

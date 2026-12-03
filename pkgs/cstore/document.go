@@ -26,23 +26,33 @@ func NewDocument(store Store, key string) *Document {
 	return &Document{store: store, key: key}
 }
 
-// Read 读取并验证文档；validate 在缺失时也会收到 nil。
+// Read 读取并验证文档。缺失时 validate 收到 nil，回退导入冲突时可能重验最新内容。
 func (d *Document) Read(validate func([]byte) error) ([]byte, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.loaded = false
-	data, err := d.store.Get(d.key)
+	data, err := d.read(validate, true)
 	if err != nil {
 		return nil, err
-	}
-	if validate != nil {
-		if err := validate(data); err != nil {
-			return nil, err
-		}
 	}
 	d.baseline = bytes.Clone(data)
 	d.loaded = true
 	return data, nil
+}
+
+func (d *Document) read(validate func([]byte) error, importFallback bool) ([]byte, error) {
+	if store, ok := d.store.(*EtcdStore); ok {
+		return store.get(d.key, validate, importFallback)
+	}
+	data, err := d.store.Get(d.key)
+	return validateValue(data, err, validate)
+}
+
+func validateValue(data []byte, err error, validate func([]byte) error) ([]byte, error) {
+	if err == nil && validate != nil {
+		err = validate(data)
+	}
+	return data, err
 }
 
 // Set 仅在持久化内容仍与加载基线一致时提交。

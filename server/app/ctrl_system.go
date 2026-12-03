@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"isrvd/server/config"
+	"isrvd/server/service/node"
 	"isrvd/server/service/system"
 )
 
@@ -48,7 +49,7 @@ func (app *App) systemConfigUpdate(c *gin.Context) {
 			return
 		case errors.Is(err, config.ErrReloadPending):
 			status = http.StatusConflict
-		case errors.Is(err, config.ErrInvalidNotifyConfig), errors.Is(err, config.ErrInvalidClusterConfig):
+		case errors.Is(err, config.ErrInvalidNotifyConfig), errors.Is(err, config.ErrInvalidClusterConfig), errors.Is(err, node.ErrInvalidStore):
 			status = http.StatusBadRequest
 		}
 		respondError(c, status, err.Error())
