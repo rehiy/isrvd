@@ -9,6 +9,7 @@ SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 INSTALL_DIR="/usr/local/isrvd"
 DOCKER_NETWORK="sdnet"
 DATA_DIR="/srv/isrvd"
+PREFER_LEGACY_CONFIG=false
 INSTALLER_LABEL="io.isrvd.installer"
 SERVICE_AREA="auto"
 DOCKER_VARIANT=""
@@ -133,7 +134,8 @@ parse_options() {
 
 # 未指定 --data 且仅旧默认目录 /srv/data 有主配置时沿用它。
 default_data_dir() {
-    if [ ! -e "$DATA_DIR/conf/isrvd.yml" ] && [ -f /srv/data/conf/isrvd.yml ]; then
+    if [ ! -e "$DATA_DIR/isrvd.yml" ] && [ ! -e "$DATA_DIR/conf/isrvd.yml" ] &&
+        { [ -f /srv/data/isrvd.yml ] || [ -f /srv/data/conf/isrvd.yml ]; }; then
         echo "[info] Reusing existing data directory: /srv/data" >&2
         printf '%s' /srv/data
     else
@@ -151,7 +153,7 @@ resolve_data_dir() {
     [[ "$data" != "$install_dir" && "$data" != "$install_dir/"* && "$install_dir" != "$data/"* ]] \
         || fail "Data directory must not overlap the installation directory"
     [ ! -e "$data" ] || [ -d "$data" ] || fail "Data path is not a directory"
-    paths=("$data/"{conf/isrvd.yml,caddy,caddy/caddy.json,caddy/config,etcd,apisix/apisix.yaml,apisix/conf,apisix/cert,apisix/logs})
+    paths=("$data/"{isrvd.yml,conf/isrvd.yml,caddy,caddy/caddy.json,caddy/config,etcd,apisix/apisix.yaml,apisix/conf,apisix/cert,apisix/logs})
     resolved=$(realpath -m -- "${paths[@]}") || fail "Cannot resolve managed data paths"
     [ "$resolved" = "$(printf '%s\n' "${paths[@]}")" ] || fail "Managed data paths must not be redirected by symbolic links"
     DATA_DIR="$data"
@@ -282,12 +284,31 @@ restore_portmap_publish() {
     done <<< "$bindings"
 }
 
+data_config_path() {
+    if [ -f "$DATA_DIR/conf/isrvd.yml" ] &&
+        { [ "$PREFER_LEGACY_CONFIG" = true ] || [ ! -f "$DATA_DIR/isrvd.yml" ]; }; then
+        printf '%s' conf/isrvd.yml
+    else
+        printf '%s' isrvd.yml
+    fi
+}
+
 run_isrvd_container() {
-    local variant="$1" image="$2" entry
+    local variant="$1" image="$2" entry config image_config
     local ports=() environment=()
     for entry in "${DEPLOYMENT_ENV[@]}"; do
         environment+=(-e "$entry")
     done
+    # 对内置布局沿用已有文件。自定义镜像仍可提供自己的配置位置。
+    config=$(data_config_path)
+    if [ -f "$DATA_DIR/$config" ]; then
+        image_config=$(docker image inspect --format '{{range .Config.Env}}{{if eq (index (split . "=") 0) "ISRVD_CONFIG"}}{{println .}}{{end}}{{end}}' "$image") || return 1
+        case "$image_config" in
+            ISRVD_CONFIG=/data/isrvd.yml|ISRVD_CONFIG=/data/conf/isrvd.yml)
+                environment+=(-e "ISRVD_CONFIG=/data/$config")
+                ;;
+        esac
+    fi
     [ "$DEPLOYMENT_MODE" = agent ] || ports+=(-p 8080:8080)
     for entry in "${PORTMAP_PUBLISH[@]}"; do
         ports+=(-p "$entry")
@@ -335,7 +356,7 @@ install() {
 [info] Installation complete
   Container: $SERVICE_NAME
   Data:      $DATA_DIR
-  Config:    $DATA_DIR/conf/isrvd.yml
+  Config:    $DATA_DIR/$(data_config_path)
   Mode:      $DEPLOYMENT_MODE
 EOF
     if [ "$DEPLOYMENT_MODE" = agent ]; then
@@ -397,6 +418,7 @@ update() {
                 DEPLOYMENT_ENV+=("$entry")
                 ;;
             ISRVD_CENTER_URL=*|ISRVD_NODE_TOKEN=*) DEPLOYMENT_ENV+=("$entry") ;;
+            ISRVD_CONFIG=/data/conf/isrvd.yml) PREFER_LEGACY_CONFIG=true ;;
         esac
     done <<< "$environment"
     if [ "$DEPLOYMENT_MODE" != center ]; then
@@ -492,13 +514,13 @@ Update preserves existing extra mappings by default. Use --publish to specify
 the full list of extra mappings, or --clear-publish to remove them all.
 The built-in Web and gateway port mappings are kept.
 --data PATH selects all installer-managed persistent files on install (default: /srv/isrvd), mounted at /data.
-Layout: conf/isrvd.yml, caddy/{caddy.json,config}, etcd/, apisix/{apisix.yaml,conf,cert,logs}.
-Without --data, a legacy /srv/data with conf/isrvd.yml is reused if /srv/isrvd has none.
+Layout: isrvd.yml, caddy/{caddy.json,config}, etcd/, apisix/{apisix.yaml,conf,cert,logs}.
+Existing conf/isrvd.yml is supported. Without --data, /srv/data is reused if only it has a main config.
 Update moves legacy conf/caddy.json and conf/apisix.yaml into caddy/ and apisix/ after the new container starts.
 Data paths must be absolute, non-root, outside $INSTALL_DIR, and managed subpaths must not redirect via symlinks.
 Updates restore the actual /data bind mount; --data does not migrate an existing deployment.
 Docker daemon storage, explicit external paths and etcd key namespaces are not rewritten.
-Data: $DATA_DIR; config: $DATA_DIR/conf/isrvd.yml.
+Data: $DATA_DIR.
 Uninstall preserves the actual configuration and data directory, system services and components.
 EOF
 }

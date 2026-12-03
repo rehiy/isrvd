@@ -2,11 +2,11 @@
 
 ## 配置存储
 
-`ISRVD_CONFIG` 指定配置位置，未设置时读取 `./config.yml`（兼容旧变量 `CONFIG_PATH`）。
+`ISRVD_CONFIG` 指定配置位置。直接运行二进制且未设置时，读取 `./config.yml`（兼容旧变量 `CONFIG_PATH`）。安装脚本和 Docker 镜像的新默认位置是数据根目录的 `isrvd.yml`，旧版 `conf/isrvd.yml` 继续受支持。
 
 ```bash
-ISRVD_CONFIG=/data/conf/isrvd.yml ./isrvd
-ISRVD_CONFIG="etcd://user:pass@127.0.0.1:2379/isrvd/config?fallback=/data/conf/isrvd.yml" ./isrvd
+ISRVD_CONFIG=/data/isrvd.yml ./isrvd
+ISRVD_CONFIG="etcd://user:pass@127.0.0.1:2379/isrvd/config?fallback=/data/isrvd.yml" ./isrvd
 # 多节点 + 凭据通过环境变量传入
 ETCD_USERNAME=user ETCD_PASSWORD=pass ISRVD_CONFIG="etcd://h1:2379,h2:2379,h3:2379/isrvd/config?scheme=https&timeout=5s" ./isrvd
 ```

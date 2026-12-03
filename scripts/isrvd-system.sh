@@ -154,7 +154,8 @@ parse_options() {
 
 # 未指定 --data 且仅旧默认目录 /srv/data 有主配置时沿用它。
 default_data_dir() {
-    if [ ! -e "$DATA_DIR/conf/isrvd.yml" ] && [ -f /srv/data/conf/isrvd.yml ]; then
+    if [ ! -e "$DATA_DIR/isrvd.yml" ] && [ ! -e "$DATA_DIR/conf/isrvd.yml" ] &&
+        { [ -f /srv/data/isrvd.yml ] || [ -f /srv/data/conf/isrvd.yml ]; }; then
         echo "[info] Reusing existing data directory: /srv/data" >&2
         printf '%s' /srv/data
     else
@@ -254,8 +255,14 @@ get_bin_file() {
     printf '%s' "$bin"
 }
 
+# WorkingDirectory= 不支持用引号包裹路径，% 需要转义为 %%。
+systemd_working_directory() {
+    local path="${1//\"/\\\"}"
+    printf 'WorkingDirectory=%s' "${path//%/%%}"
+}
+
 service_install() {
-    local bin_file entry component working_dir="${DATA_DIR//\"/\\\"}"
+    local bin_file entry component
     bin_file=$(get_bin_file)
 
     cat > "$SERVICE_FILE" << EOF
@@ -268,8 +275,7 @@ Wants=docker.service
 [Service]
 Type=simple
 User=root
-# systemd 的 WorkingDirectory= 不支持引号语法，路径中的引号会被当作字面量导致 unit 校验失败
-WorkingDirectory=${working_dir//%/%%}
+$(systemd_working_directory "$DATA_DIR")
 $(systemd_environment "ISRVD_CONFIG=$CONFIG_FILE")
 ExecStart=$bin_file
 ExecReload=/bin/kill -HUP \$MAINPID
@@ -595,7 +601,7 @@ set_component_data_dir() {
     local data resolved paths
     resolve_data_dir "$1"
     data="$DATA_DIR"
-    paths=("$data/"{conf/isrvd.yml,etcd,caddy,caddy/caddy.json,caddy/config,apisix/apisix.yaml,apisix/conf,apisix/cert,apisix/logs})
+    paths=("$data/"{isrvd.yml,conf/isrvd.yml,etcd,caddy,caddy/caddy.json,caddy/config,apisix/apisix.yaml,apisix/conf,apisix/cert,apisix/logs})
     resolved=$(realpath -m -- "${paths[@]}") || fail "Cannot resolve component data paths"
     [ "$resolved" = "$(printf '%s\n' "${paths[@]}")" ] || fail "Component data paths must not be redirected by symbolic links"
 }
@@ -736,9 +742,13 @@ EOF
 }
 
 install_data_config() {
-    local target="$DATA_DIR/conf/isrvd.yml"
+    local target
     set_component_data_dir "$DATA_DIR"
-    mkdir -p "$DATA_DIR/conf"
+    target="$DATA_DIR/isrvd.yml"
+    if [ ! -e "$target" ] && [ -e "$DATA_DIR/conf/isrvd.yml" ]; then
+        target="$DATA_DIR/conf/isrvd.yml"
+    fi
+    mkdir -p "$DATA_DIR"
     if [ -e "$target" ]; then
         [ -f "$target" ] && [ ! -L "$target" ] || fail "Expected a regular config file: $target"
         rm -f "$INSTALL_DIR/config.yml"
@@ -754,8 +764,14 @@ discover_binary_data() {
     local legacy="$INSTALL_DIR/config.yml" target root
     if [ -L "$legacy" ]; then
         target=$(realpath -e -- "$legacy") || fail "Cannot resolve installed configuration"
-        [[ "$target" = */conf/isrvd.yml ]] || fail "Unexpected installed configuration link"
-        set_component_data_dir "${target%/conf/isrvd.yml}"
+        [[ "$target" = */isrvd.yml ]] || fail "Unexpected installed configuration link"
+        root="${target%/isrvd.yml}"
+        # 自定义数据目录本身也可以叫 conf。由已安装服务的工作目录区分两种布局。
+        if [[ "$root" = */conf ]] &&
+            ! { [ -f "$SERVICE_FILE" ] && grep -Fxq -- "$(systemd_working_directory "$root")" "$SERVICE_FILE"; }; then
+            root="${root%/conf}"
+        fi
+        set_component_data_dir "$root"
         CONFIG_FILE="$target"
     elif [ -f "$legacy" ]; then
         root=$(awk '
@@ -779,11 +795,11 @@ discover_binary_data() {
 }
 
 preserve_legacy_config() {
-    local target="$DATA_DIR/conf/isrvd.yml"
+    local target="$DATA_DIR/isrvd.yml"
     [ "$CONFIG_FILE" = "$INSTALL_DIR/config.yml" ] && [ -f "$CONFIG_FILE" ] && [ ! -L "$CONFIG_FILE" ] || return 0
     set_component_data_dir "$DATA_DIR"
     [ ! -e "$target" ] && [ ! -L "$target" ] || fail "Refusing to overwrite preserved configuration: $target"
-    mkdir -p "$DATA_DIR/conf"
+    mkdir -p "$DATA_DIR"
     cp -p -- "$CONFIG_FILE" "$target"
     chmod 600 "$target"
 }
@@ -1113,10 +1129,11 @@ No gateway is selected by default; omit --components to install only isrvd, with
 --components none is still accepted for compatibility with existing commands.
 Standalone etcd and component combinations are not supported for new installations.
 --data PATH selects the root of all installer-managed persistent files for install only (default: /srv/isrvd), with or without a gateway.
-Main config: DATA/conf/isrvd.yml (0600); DATA is also server.rootDirectory and the service working directory.
-Layout under DATA: conf/isrvd.yml, caddy/{caddy.json,config}, etcd/, apisix/{apisix.yaml,conf,cert,logs}.
+Main config: DATA/isrvd.yml (0600). Existing DATA/conf/isrvd.yml remains supported.
+DATA is also server.rootDirectory and the service working directory.
+Layout under DATA: isrvd.yml, caddy/{caddy.json,config}, etcd/, apisix/{apisix.yaml,conf,cert,logs}.
 Updates migrate the legacy layout (conf/components, caddy-config) and remove the old files after the new container is ready.
-Without --data, a legacy /srv/data with conf/isrvd.yml is reused if /srv/isrvd has none.
+Without --data, a legacy /srv/data with a main config is reused if /srv/isrvd has none.
 The directory must be absolute, non-root and outside $INSTALL_DIR; managed subpaths must not redirect via symlinks.
 Docker daemon storage, journal, explicit external paths and etcd key namespaces are not rewritten.
 Components run in separate host-network containers; APISIX automatically installs its etcd dependency.
@@ -1130,15 +1147,15 @@ Install reads and persists exported environment variables:
   ISRVD_CENTER_URL    Required for agent
   ISRVD_NODE_TOKEN    Required for agent
   ISRVD_APISIX_ADMIN_KEY  Optional non-numeric-only 32-128 character key for systemd + APISIX; generated if unset
-                         Passed to the APISIX container and saved as apisix.adminKey in DATA/conf/isrvd.yml (0600)
+                         Passed to the APISIX container and saved as apisix.adminKey in the main config (0600)
 Installation failures roll back new service files and containers, preserving component data.
 Interrupted component updates block further updates; restore backups or use uninstall to remove owned backups.
 Updates preserve the installed component key, role and actual bind mounts; inconsistent data paths abort before stopping components.
 Changing --data in an install command does not migrate an existing deployment.
 
-Config: $DATA_DIR/conf/isrvd.yml; data: $DATA_DIR.
+Data: $DATA_DIR.
 $INSTALL_DIR/config.yml is a compatibility link for new installations.
-Uninstall preserves configuration and data; legacy local configuration is copied to DATA/conf/isrvd.yml first.
+Uninstall preserves configuration and data; legacy local configuration is copied to DATA/isrvd.yml first.
 EOF
 }
 
