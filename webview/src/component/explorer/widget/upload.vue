@@ -12,7 +12,7 @@ import axios from 'axios'
 import { defineComponent, h, resolveComponent, type VNodeChild } from 'vue'
 import { Component, Prop, Ref, Vue, toNative } from 'vue-facing-decorator'
 
-import { useLocaleStore, usePortal } from '@/stores'
+import { usePortal } from '@/stores'
 
 import { buildUploadTree, type UploadDirNode, type UploadFileNode, type UploadNode, flattenUploadTree } from './upload-ssh'
 
@@ -28,7 +28,7 @@ const UploadNodeItem = defineComponent({
     },
     emits: ['cancel', 'retry', 'clearCancelled'],
     setup(props, { emit }): () => VNodeChild {
-        const t = useLocaleStore().t
+        const t = usePortal().t
         return (): VNodeChild => {
             const node = props.node
             const depth = props.depth
@@ -460,8 +460,7 @@ class Upload extends Vue {
                     fileNode.cancelled = true
                     cancelCount++
                 } else {
-                    const message = axios.isAxiosError<{ message?: string }>(err) ? err.response?.data?.message : undefined
-                    fileNode.error = message || (err instanceof Error ? err.message : '') || this.$t('上传失败')
+                    fileNode.error = this.$t('上传失败')
                     fileNode.done = true
                     failCount++
                 }
@@ -485,10 +484,8 @@ class Upload extends Vue {
         await Promise.all(Array.from({ length: concurrency }, worker))
 
         const total = files.length - cancelCount
-        if (this.sessionActive && total > 0) {
-            failCount === 0
-                ? this.portal.showNotification('success', this.$t('上传成功（{0} 个文件）', total))
-                : this.portal.showNotification('error', this.$t('{0} 个成功，{1} 个失败', total - failCount, failCount))
+        if (this.sessionActive && total > 0 && failCount === 0) {
+            this.portal.showNotification('success', this.$t('上传成功（{0} 个文件）', total))
         }
         this.finishBatch()
     }

@@ -81,7 +81,7 @@ export default toNative(NodeDetail)
             <i class="fas fa-server text-white"></i>
           </div>
           <div>
-            <h1 class="text-lg font-semibold text-slate-800">{{ $t('节点详情') }}</h1>
+            <h1 class="title-text">{{ $t('节点详情') }}</h1>
             <p class="text-xs text-slate-600 font-mono truncate max-w-xs">Node ID: {{ nodeId }}</p>
           </div>
         </div>
@@ -202,18 +202,18 @@ export default toNative(NodeDetail)
       </div>
 
       <div v-if="portal.hasPerm('GET /api/swarm/node/:id/services')">
-        <h2 class="section-title">运行中的服务（{{ services.length }}）</h2>
-        <p class="text-xs text-slate-500 mb-3">运行副本仅统计当前节点。</p>
-        <p v-if="servicesError" class="empty-note">服务列表加载失败，请刷新重试</p>
-        <p v-else-if="services.length === 0" class="empty-note">当前节点暂无运行中的服务</p>
+        <h2 class="section-title">{{ $t('运行中的服务（{0}）', services.length) }}</h2>
+        <p class="text-xs text-slate-500 mb-3">{{ $t('运行副本仅统计当前节点。') }}</p>
+        <p v-if="servicesError" class="empty-note">{{ $t('加载失败，请刷新重试') }}</p>
+        <p v-else-if="services.length === 0" class="empty-note">{{ $t('当前节点暂无运行中的服务') }}</p>
         <template v-else>
           <div class="card-table hidden md:block">
             <table class="w-full">
               <thead>
                 <tr class="bg-slate-100 border-b border-slate-200">
-                  <th class="th">服务</th>
-                  <th class="th">模式</th>
-                  <th class="th">本节点运行副本</th>
+                  <th class="th">{{ $t('服务') }}</th>
+                  <th class="th">{{ $t('模式') }}</th>
+                  <th class="th">{{ $t('本节点运行副本') }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -240,11 +240,11 @@ export default toNative(NodeDetail)
                 </div>
               </div>
               <div class="card-prop-row">
-                <span class="text-xs text-slate-400">模式</span>
+                <span class="text-xs text-slate-400">{{ $t('模式') }}</span>
                 <span class="text-xs text-slate-500 capitalize">{{ svc.mode }}</span>
               </div>
               <div class="card-prop-row">
-                <span class="text-xs text-slate-400">本节点运行副本</span>
+                <span class="text-xs text-slate-400">{{ $t('本节点运行副本') }}</span>
                 <span class="text-xs text-slate-500">{{ svc.runningTasks }}</span>
               </div>
             </div>

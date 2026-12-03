@@ -197,7 +197,7 @@ export default toNative(AccountPassword)
         </div>
         <div>
           <label class="form-label">{{ $t('新密码') }}</label>
-          <input v-model="passwordForm.newPassword" type="password" class="input" :placeholder="$t(`请输入新密码（至少 ${portal.passwordMinLength} 位）`)" autocomplete="new-password" />
+          <input v-model="passwordForm.newPassword" type="password" class="input" :placeholder="$t('请输入新密码（至少 {0} 位）', portal.passwordMinLength)" autocomplete="new-password" />
         </div>
         <div>
           <label class="form-label">{{ $t('确认密码') }}</label>

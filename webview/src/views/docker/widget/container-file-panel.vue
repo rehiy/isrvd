@@ -83,5 +83,5 @@ export default toNative(ContainerFilePanel)
 </script>
 
 <template>
-  <ExplorerPanel :adapter="adapter" :show-batch-ops="true" />
+  <ExplorerPanel :adapter="adapter" :show-batch-ops="true" :show-mobile-view="true" />
 </template>
