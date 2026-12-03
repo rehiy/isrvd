@@ -364,88 +364,8 @@ container_started() {
     return 1
 }
 
-# Standalone installer: keep these file operations in sync with isrvd-system.sh.
-plan_main_config_migration() {
-    local legacy="$DATA_DIR/conf/isrvd.yml" target="$DATA_DIR/isrvd.yml"
-    [ -e "$legacy" ] || return 0
-    [ -f "$legacy" ] && [ ! -L "$legacy" ] || fail "Expected a regular config file: $legacy"
-    if [ -e "$target" ] && { [ ! -f "$target" ] || [ -L "$target" ] || ! cmp -s -- "$legacy" "$target"; }; then
-        fail "Main configs differ or $target is invalid; resolve $legacy and $target before continuing"
-    fi
-    MIGRATE_MAIN_CONFIG=true
-}
-
-stage_main_config() {
-    local legacy="$DATA_DIR/conf/isrvd.yml" target="$DATA_DIR/isrvd.yml" tmp
-    [ -f "$legacy" ] && [ ! -L "$legacy" ] || return 1
-    if [ -e "$target" ]; then
-        [ -f "$target" ] && [ ! -L "$target" ] && cmp -s -- "$legacy" "$target" || return 1
-        chmod 600 "$target" || return 1
-        MAIN_CONFIG_TARGET_STATE=existing
-        return 0
-    fi
-    tmp=$(mktemp "$DATA_DIR/.isrvd-config.XXXXXX") || return 1
-    if cat -- "$legacy" > "$tmp" && ln -T -- "$tmp" "$target"; then
-        MAIN_CONFIG_TARGET_STATE=created
-        rm -f -- "$tmp"
-    else
-        rm -f -- "$tmp"
-        return 1
-    fi
-}
-
-archive_main_config() {
-    local legacy="$DATA_DIR/conf/isrvd.yml"
-    MAIN_CONFIG_ARCHIVE=$(mktemp "$legacy.migrated.XXXXXX") || return 1
-    mv -fT -- "$legacy" "$MAIN_CONFIG_ARCHIVE" && chmod 600 "$MAIN_CONFIG_ARCHIVE" || return 1
-    echo "[info] Migrated main configuration; backup: $MAIN_CONFIG_ARCHIVE"
-}
-
-rollback_main_config() {
-    local legacy="$DATA_DIR/conf/isrvd.yml" target="$DATA_DIR/isrvd.yml" tmp
-    if [ -n "$MAIN_CONFIG_ARCHIVE" ]; then
-        if [ -e "$legacy" ]; then
-            rm -f -- "$MAIN_CONFIG_ARCHIVE" || return 1
-        else
-            mv -fT -- "$MAIN_CONFIG_ARCHIVE" "$legacy" || return 1
-        fi
-    fi
-    case "$MAIN_CONFIG_TARGET_STATE" in
-        created) rm -f -- "$target" ;;
-        existing)
-            cmp -s -- "$legacy" "$target" && return 0
-            tmp=$(mktemp "$DATA_DIR/.isrvd-config.XXXXXX") || return 1
-            if ! { cat -- "$legacy" > "$tmp" && mv -fT -- "$tmp" "$target"; }; then
-                rm -f -- "$tmp"
-                return 1
-            fi
-            ;;
-    esac
-}
-
-prepare_image_config() {
-    IMAGE_CONFIG=$(docker image inspect --format '{{range .Config.Env}}{{if eq (index (split . "=") 0) "ISRVD_CONFIG"}}{{println .}}{{end}}{{end}}' "$1") || return 1
-    if [ -z "$EXTERNAL_MAIN_CONFIG" ] && [ "$IMAGE_CONFIG" = ISRVD_CONFIG=/data/isrvd.yml ]; then
-        plan_main_config_migration
-    fi
-}
-
-# 一体化镜像的 runit 可能先启动。确认 isrvd 进程稳定后再归档旧配置。
-main_config_ready() {
-    local attempt pid previous=""
-    for ((attempt=0; attempt<90; attempt++)); do
-        pid=$(docker top "$SERVICE_NAME" -eo pid,args | awk '$2 == "/usr/local/bin/isrvd" { print $1; exit }') || return 1
-        if [ -n "$pid" ] && [ "$pid" = "$previous" ]; then return 0; fi
-        previous="$pid"
-        sleep 1
-    done
-    return 1
-}
-
-finish_main_config_migration() {
-    if [ "$MIGRATE_MAIN_CONFIG" = true ]; then
-        main_config_ready && archive_main_config || return 1
-    fi
+read_image_config() {
+    IMAGE_CONFIG=$(docker image inspect --format '{{range .Config.Env}}{{if eq (index (split . "=") 0) "ISRVD_CONFIG"}}{{println .}}{{end}}{{end}}' "$1")
 }
 
 install() {
@@ -461,14 +381,17 @@ install() {
     echo "  Image:   $DOCKER_IMAGE"
     mkdir -p "$DATA_DIR"
     docker pull "$DOCKER_IMAGE"
-    prepare_image_config "$DOCKER_IMAGE"
-    if [ "$MIGRATE_MAIN_CONFIG" = true ]; then
+    read_image_config "$DOCKER_IMAGE"
+    if needs_main_config_migration; then
+        plan_main_config_migration
         INSTALL_CONFIG_IN_PROGRESS=true
         stage_main_config || fail "Cannot stage the main configuration"
     fi
     run_isrvd_container "$DOCKER_VARIANT" "$DOCKER_IMAGE"
     container_started || fail "isrvd container exited unexpectedly"
-    finish_main_config_migration || fail "isrvd did not complete main configuration migration"
+    if [ "$MIGRATE_MAIN_CONFIG" = true ]; then
+        finish_main_config_migration || fail "isrvd did not complete main configuration migration"
+    fi
     INSTALL_CONFIG_IN_PROGRESS=false
     cat <<EOF
 [info] Installation complete
@@ -485,37 +408,6 @@ EOF
     if [ "$DEPLOYMENT_MODE" = center ]; then
         echo "  Portmap:   Set the rule’s listen IP to 0.0.0.0 and publish the required Docker ports with update --publish"
     fi
-}
-
-preserve_apisix_data() {
-    local previous="$1" variant="$2" stage dir
-    [ "$variant" = apisix ] || return 0
-    mkdir -p "$DATA_DIR/apisix" || return 1
-    stage=$(mktemp -d "$DATA_DIR/.apisix-migration.XXXXXX") || return 1
-    for dir in conf cert logs; do
-        mkdir -p "$stage/$dir" "$DATA_DIR/apisix/$dir" || return 1
-        if ! docker cp "$previous:/usr/local/apisix/$dir/." "$stage/$dir" || \
-            ! { tar -C "$stage/$dir" -cf - . | tar -C "$DATA_DIR/apisix/$dir" --skip-old-files -xf -; }; then
-            echo "[error] Cannot preserve APISIX $dir; migration snapshot retained: $stage" >&2
-            return 1
-        fi
-    done
-    rm -rf -- "$stage"
-}
-
-declare -A LEGACY_CONFIG_FILE=([caddy]=caddy.json [apisix]=apisix.yaml)
-
-# conf/{caddy.json,apisix.yaml} -> caddy/、apisix/：启动前复制，新容器启动后才删旧副本（失败回滚仍需旧文件）。
-migrate_legacy_config() {
-    local variant="$1" file="${LEGACY_CONFIG_FILE[$1]:-}"
-    [ -n "$file" ] && [ -f "$DATA_DIR/conf/$file" ] && [ ! -L "$DATA_DIR/conf/$file" ] && [ ! -e "$DATA_DIR/$variant/$file" ] || return 0
-    mkdir -p "$DATA_DIR/$variant" && cp -p -- "$DATA_DIR/conf/$file" "$DATA_DIR/$variant/$file"
-}
-
-cleanup_legacy_config() {
-    local variant="$1" file="${LEGACY_CONFIG_FILE[$1]:-}"
-    [ -n "$file" ] && [ -f "$DATA_DIR/$variant/$file" ] || return 0
-    rm -f -- "$DATA_DIR/conf/$file" || echo "[warn] Could not remove $DATA_DIR/conf/$file" >&2
 }
 
 update() {
@@ -572,7 +464,8 @@ update() {
     print_banner "Docker Updater"
     echo "  Image:   $DOCKER_IMAGE"
     docker pull "$DOCKER_IMAGE"
-    prepare_image_config "$DOCKER_IMAGE"
+    read_image_config "$DOCKER_IMAGE"
+    if needs_main_config_migration; then plan_main_config_migration; fi
     if [ "$DEPLOYMENT_MODE" = center ] && [ "$CLEAR_PORTMAP_PUBLISH" = false ] && [ "${#PORTMAP_PUBLISH[@]}" -eq 0 ]; then
         restore_portmap_publish "$previous_variant"
     fi
@@ -582,12 +475,19 @@ update() {
     if [ "$MIGRATE_MAIN_CONFIG" = true ]; then
         stage_main_config || fail "Cannot stage the main configuration"
     fi
-    preserve_apisix_data "$backup" "$previous_variant" && migrate_legacy_config "$variant" &&
-        run_isrvd_container "$variant" "$DOCKER_IMAGE" && container_started &&
-        finish_main_config_migration || fail "Cannot start the updated container"
+    if [ "$previous_variant" = apisix ]; then
+        preserve_apisix_data "$backup" || fail "Cannot preserve previous APISIX data"
+    fi
+    if has_legacy_gateway_config "$variant"; then
+        migrate_legacy_config "$variant" || fail "Cannot migrate legacy $variant config"
+    fi
+    run_isrvd_container "$variant" "$DOCKER_IMAGE" && container_started || fail "Cannot start the updated container"
+    if [ "$MIGRATE_MAIN_CONFIG" = true ]; then
+        finish_main_config_migration || fail "isrvd did not complete main configuration migration"
+    fi
     UPDATE_BACKUP=""
     docker rm "$backup"
-    cleanup_legacy_config "$variant"
+    if has_legacy_gateway_config "$variant"; then cleanup_legacy_config "$variant"; fi
     echo "[info] Docker deployment updated: $DOCKER_IMAGE"
 }
 
@@ -599,7 +499,7 @@ restore_updated_container() {
     if container_exists "$SERVICE_NAME"; then
         docker rm -f "$SERVICE_NAME" >/dev/null || return 1
     fi
-    rollback_main_config || return 1
+    if [ "$MIGRATE_MAIN_CONFIG" = true ]; then rollback_main_config || return 1; fi
     docker rename "$UPDATE_BACKUP" "$SERVICE_NAME" && docker start "$SERVICE_NAME"
 }
 
@@ -672,6 +572,128 @@ main() {
     [ "$EUID" -eq 0 ] || fail "Please run as root"
     [ "$command" = uninstall ] || init_arch
     "$command"
+}
+
+# ------------------------------------------
+# 旧配置迁移与回滚
+# ------------------------------------------
+
+needs_main_config_migration() {
+    [ -z "$EXTERNAL_MAIN_CONFIG" ] && [ "$IMAGE_CONFIG" = ISRVD_CONFIG=/data/isrvd.yml ] &&
+        [ -e "$DATA_DIR/conf/isrvd.yml" ]
+}
+
+# Standalone installer: keep these file operations in sync with isrvd-system.sh.
+plan_main_config_migration() {
+    local legacy="$DATA_DIR/conf/isrvd.yml" target="$DATA_DIR/isrvd.yml"
+    [ -f "$legacy" ] && [ ! -L "$legacy" ] || fail "Expected a regular config file: $legacy"
+    if [ -e "$target" ] && { [ ! -f "$target" ] || [ -L "$target" ] || ! cmp -s -- "$legacy" "$target"; }; then
+        fail "Main configs differ or $target is invalid; resolve $legacy and $target before continuing"
+    fi
+    MIGRATE_MAIN_CONFIG=true
+}
+
+stage_main_config() {
+    local legacy="$DATA_DIR/conf/isrvd.yml" target="$DATA_DIR/isrvd.yml" tmp
+    [ -f "$legacy" ] && [ ! -L "$legacy" ] || return 1
+    if [ -e "$target" ]; then
+        [ -f "$target" ] && [ ! -L "$target" ] && cmp -s -- "$legacy" "$target" || return 1
+        chmod 600 "$target" || return 1
+        MAIN_CONFIG_TARGET_STATE=existing
+        return 0
+    fi
+    tmp=$(mktemp "$DATA_DIR/.isrvd-config.XXXXXX") || return 1
+    if cat -- "$legacy" > "$tmp" && ln -T -- "$tmp" "$target"; then
+        MAIN_CONFIG_TARGET_STATE=created
+        rm -f -- "$tmp"
+    else
+        rm -f -- "$tmp"
+        return 1
+    fi
+}
+
+archive_main_config() {
+    local legacy="$DATA_DIR/conf/isrvd.yml"
+    MAIN_CONFIG_ARCHIVE=$(mktemp "$legacy.migrated.XXXXXX") || return 1
+    mv -fT -- "$legacy" "$MAIN_CONFIG_ARCHIVE" && chmod 600 "$MAIN_CONFIG_ARCHIVE" || return 1
+    echo "[info] Migrated main configuration; backup: $MAIN_CONFIG_ARCHIVE"
+}
+
+rollback_main_config() {
+    local legacy="$DATA_DIR/conf/isrvd.yml" target="$DATA_DIR/isrvd.yml" tmp
+    if [ -n "$MAIN_CONFIG_ARCHIVE" ]; then
+        if [ -e "$legacy" ]; then
+            rm -f -- "$MAIN_CONFIG_ARCHIVE" || return 1
+        else
+            mv -fT -- "$MAIN_CONFIG_ARCHIVE" "$legacy" || return 1
+        fi
+    fi
+    case "$MAIN_CONFIG_TARGET_STATE" in
+        created) rm -f -- "$target" ;;
+        existing)
+            cmp -s -- "$legacy" "$target" && return 0
+            tmp=$(mktemp "$DATA_DIR/.isrvd-config.XXXXXX") || return 1
+            if ! { cat -- "$legacy" > "$tmp" && mv -fT -- "$tmp" "$target"; }; then
+                rm -f -- "$tmp"
+                return 1
+            fi
+            ;;
+    esac
+}
+
+# 一体化镜像的 runit 可能先启动。确认 isrvd 进程稳定后再归档旧配置。
+main_config_ready() {
+    local attempt pid previous=""
+    for ((attempt=0; attempt<90; attempt++)); do
+        pid=$(docker top "$SERVICE_NAME" -eo pid,args | awk '$2 == "/usr/local/bin/isrvd" { print $1; exit }') || return 1
+        if [ -n "$pid" ] && [ "$pid" = "$previous" ]; then return 0; fi
+        previous="$pid"
+        sleep 1
+    done
+    return 1
+}
+
+finish_main_config_migration() {
+    main_config_ready && archive_main_config
+}
+
+# ------------------------------------------
+# 旧版网关数据迁移
+# ------------------------------------------
+
+preserve_apisix_data() {
+    local previous="$1" stage dir
+    mkdir -p "$DATA_DIR/apisix" || return 1
+    stage=$(mktemp -d "$DATA_DIR/.apisix-migration.XXXXXX") || return 1
+    for dir in conf cert logs; do
+        mkdir -p "$stage/$dir" "$DATA_DIR/apisix/$dir" || return 1
+        if ! docker cp "$previous:/usr/local/apisix/$dir/." "$stage/$dir" || \
+            ! { tar -C "$stage/$dir" -cf - . | tar -C "$DATA_DIR/apisix/$dir" --skip-old-files -xf -; }; then
+            echo "[error] Cannot preserve APISIX $dir; migration snapshot retained: $stage" >&2
+            return 1
+        fi
+    done
+    rm -rf -- "$stage"
+}
+
+declare -A LEGACY_CONFIG_FILE=([caddy]=caddy.json [apisix]=apisix.yaml)
+
+has_legacy_gateway_config() {
+    local file="${LEGACY_CONFIG_FILE[$1]:-}"
+    [ -n "$file" ] && { [ -e "$DATA_DIR/conf/$file" ] || [ -L "$DATA_DIR/conf/$file" ]; }
+}
+
+# conf/{caddy.json,apisix.yaml} -> caddy/、apisix/：启动前复制，新容器启动后才删旧副本（失败回滚仍需旧文件）。
+migrate_legacy_config() {
+    local variant="$1" file="${LEGACY_CONFIG_FILE[$1]:-}"
+    [ -n "$file" ] && [ -f "$DATA_DIR/conf/$file" ] && [ ! -L "$DATA_DIR/conf/$file" ] && [ ! -e "$DATA_DIR/$variant/$file" ] || return 0
+    mkdir -p "$DATA_DIR/$variant" && cp -p -- "$DATA_DIR/conf/$file" "$DATA_DIR/$variant/$file"
+}
+
+cleanup_legacy_config() {
+    local variant="$1" file="${LEGACY_CONFIG_FILE[$1]:-}"
+    [ -n "$file" ] && [ -f "$DATA_DIR/$variant/$file" ] || return 0
+    rm -f -- "$DATA_DIR/conf/$file" || echo "[warn] Could not remove $DATA_DIR/conf/$file" >&2
 }
 
 main "$@"
