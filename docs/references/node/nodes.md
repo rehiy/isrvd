@@ -128,7 +128,7 @@ isrvd_get "/docker/containers"
 | 页面与静态资源 | 其余路径 | 中控 |
 
 - `GET /n/<ID>/api/overview/bootstrap` 的认证信息取自中控。`probe` 中的 `docker`、`swarm`、`compose`、`apisix`、`caddy`、`apisixMonitor`、`caddyMonitor` 取自节点，节点不可达或字段缺失时为 `false`。`node` 和 `copilot` 取自中控。`config` 中的 `title`、`maxUploadSize`、`maxEditSize`、`marketplaceUrl` 取自节点，`links` 与中控合并，其余保持中控。节点返回的值类型不符时忽略。
-- 节点不存在返回 `404`；离线或已吊销返回 `503`；隧道故障返回 `502`；节点响应超时返回 `504`。
+- 节点不存在返回 `404`；离线或已吊销返回 `503`；隧道故障或受管机拒绝隧道内的本机身份返回 `502`；节点响应超时返回 `504`。中控会话失效仍返回 `401`。
 - 节点管理操作、节点上的写操作与 WebSocket 会记入中控的审计页面（`GET /system/audit/logs`），URI 带 `/n/<节点ID>/` 前缀，请求体按 isrvd 的规则脱敏；空成功响应记为 `200`，WebSocket 升级成功记为 `101`；受管机本机的审计页面里同一操作记录为其本地创始人。
 
 ### `?token=` 的适用范围
