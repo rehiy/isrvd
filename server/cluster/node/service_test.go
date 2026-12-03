@@ -4,7 +4,6 @@ import (
 	"errors"
 	"io"
 	"net"
-	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -25,11 +24,10 @@ func initNodeTestConfig(t *testing.T) {
 	t.Cleanup(func() { _ = config.Close() })
 }
 
-func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
+func TestNodeRestoresOnlyExplicitPortMapBinds(t *testing.T) {
 	initNodeTestConfig(t)
-	rootA, rootB := t.TempDir(), t.TempDir()
-	cfgA := &config.Snapshot{Server: &config.ServerConfig{RootDirectory: rootA}}
-	cfgB := &config.Snapshot{Server: &config.ServerConfig{RootDirectory: rootB}}
+	root := t.TempDir()
+	cfg := &config.Snapshot{Server: &config.ServerConfig{RootDirectory: root}}
 	probe, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -42,25 +40,19 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	legacyRule := oldRule
 	legacyRule.Bind = ""
 	legacyRule.Proto = ProtoUDP
-	seed := func(root string, records []*Node) {
-		t.Helper()
-		ts, err := config.OpenDataAt[[]*Node](nodeListFile, root)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := ts.Get(); err != nil {
-			t.Fatal(err)
-		}
-		if err := ts.Set(records); err != nil {
-			t.Fatal(err)
-		}
+	ts, err := config.OpenDataAt[[]*Node](nodeListFile, root)
+	if err != nil {
+		t.Fatal(err)
 	}
-	seed(rootA, []*Node{
-		{ID: "keep", Name: "old keep", Status: StatusActive, TokenHash: "same-token"},
-		{ID: "change", Name: "old change", Status: StatusActive, TokenHash: "old-token", PortMaps: []PortMap{oldRule, legacyRule}},
-		{ID: "pending", Status: StatusActive, TokenHash: "pending-token"},
-	})
-	svc, err := NewService(cfgA)
+	if _, err := ts.Get(); err != nil {
+		t.Fatal(err)
+	}
+	if err := ts.Set([]*Node{
+		{ID: "stored-node", Status: StatusActive, PortMaps: []PortMap{oldRule, legacyRule}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	svc, err := NewService(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,58 +60,12 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	if svc.listeners[legacyRule.key()] != nil {
 		t.Fatal("saved rule without an explicit bind was enabled")
 	}
-	if rules := svc.nodeInfo(svc.nodes.byID("change")).PortMaps; len(rules) != 1 || rules[0] != oldRule {
+	if rules := svc.nodeInfo(svc.nodes.byID("stored-node")).PortMaps; len(rules) != 1 || rules[0] != oldRule {
 		t.Fatalf("only explicitly configured rules should be editable: %+v", rules)
 	}
-	kept := &nodeConn{nodeID: "keep", tokenHash: "same-token"}
-	changed := &nodeConn{nodeID: "change", tokenHash: "old-token"}
-	pending := svc.nodes.byID("pending")
-	svc.conns["keep"], svc.conns["change"], svc.connecting["pending"] = kept, changed, pending
 	listener := svc.listeners[key]
-	if listener == nil || listener.nodeID != "change" {
+	if listener == nil || listener.nodeID != "stored-node" {
 		t.Fatal("saved port map did not restore a loopback listener")
-	}
-
-	pathB := filepath.Join(rootB, nodeListFile)
-	if err := os.WriteFile(pathB, []byte("["), 0600); err != nil {
-		t.Fatal(err)
-	}
-	config.Publish(cfgB)
-	if list := svc.NodeList(); len(list) != 3 || svc.nodes.root != rootA {
-		t.Fatalf("read unexpectedly changed state: %+v", list)
-	}
-	if err := svc.ApplyRoot(rootB); err == nil {
-		t.Fatal("malformed node file should reject reconfiguration")
-	}
-	if svc.nodes.root != rootA || svc.conns["change"] != changed || svc.connecting["pending"] != pending || svc.listeners[key] != listener || listener.closed {
-		t.Fatal("failed application detached existing service state")
-	}
-	if err := os.Remove(pathB); err != nil {
-		t.Fatal(err)
-	}
-	legacyRule.Proto = oldRule.Proto
-	seed(rootB, []*Node{
-		{ID: "keep", Name: "new keep", Status: StatusActive, TokenHash: "same-token"},
-		{ID: "change", Name: "new change", Status: StatusActive, TokenHash: "new-token", PortMaps: []PortMap{legacyRule}},
-		{ID: "pending", Status: StatusActive, TokenHash: "changed-pending-token"},
-	})
-	if err := svc.ApplyRoot(rootB); err != nil {
-		t.Fatal(err)
-	}
-	if svc.nodes.root != rootB || svc.conns["keep"] != kept || svc.connecting["pending"] != nil || svc.listeners[key] != nil || !listener.closed {
-		t.Fatal("successful application did not reconcile node service state")
-	}
-	if _, err := svc.connFor("change"); !errors.Is(err, errOffline) {
-		t.Fatalf("changed credentials did not invalidate the existing connection: %v", err)
-	}
-	if _, err := svc.portmapOpen(listener, &oldRule.Target); !errors.Is(err, errOffline) {
-		t.Fatalf("retired listener accepted a request: %v", err)
-	}
-	if err := svc.ApplyRoot(rootA); err != nil {
-		t.Fatal(err)
-	}
-	if svc.attach(&nodeConn{nodeID: "pending"}, pending) {
-		t.Fatal("invalidated handshake attached after the old root was restored")
 	}
 }
 

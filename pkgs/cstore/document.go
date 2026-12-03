@@ -31,7 +31,7 @@ func (d *Document) Read(validate func([]byte) error) ([]byte, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.loaded = false
-	data, err := d.read(validate, true)
+	data, err := d.read(validate)
 	if err != nil {
 		return nil, err
 	}
@@ -40,9 +40,9 @@ func (d *Document) Read(validate func([]byte) error) ([]byte, error) {
 	return data, nil
 }
 
-func (d *Document) read(validate func([]byte) error, importFallback bool) ([]byte, error) {
+func (d *Document) read(validate func([]byte) error) ([]byte, error) {
 	if store, ok := d.store.(*EtcdStore); ok {
-		return store.get(d.key, validate, importFallback)
+		return store.get(d.key, validate)
 	}
 	data, err := d.store.Get(d.key)
 	return validateValue(data, err, validate)

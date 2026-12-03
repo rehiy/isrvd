@@ -27,7 +27,7 @@ ETCD_USERNAME=user ETCD_PASSWORD=pass ISRVD_CONFIG="etcd://h1:2379,h2:2379,h3:23
 | 本地文件 | `server.rootDirectory/<文件名>` |
 | etcd | `<配置 key>/<文件名>`（如 `/isrvd/config/cron.yml`）；key 缺失时导入 `rootDirectory` 下同名文件并写入 etcd，之后读写 etcd |
 
-计划任务执行日志、审计日志、监控历史等日志类数据仍写本地磁盘。修改 `rootDirectory` 并重载后，新建服务使用新的本地目录或 fallback 目录；已存在的 etcd 数据不被覆盖。
+计划任务执行日志、审计日志、监控历史等日志类数据仍写本地磁盘。迁移数据、修改 `rootDirectory` 并重启后，新建服务使用新的本地目录或 fallback 目录；已存在的 etcd 数据不被覆盖。
 
 ### 保存一致性
 
@@ -84,9 +84,9 @@ kill -HUP $(pgrep isrvd)
 2. 确认可安装后取消进行中请求的 context（包括长连接、SSE、WebSocket），等待旧请求退出，再复核候选版本。若期间有更新，不安装旧候选，而是重新准备最新配置
 3. 新代安装完成后恢复请求。`PUT /api/system/config` 返回 `payload.revision`，表示已保存；当 `GET /api/system/config?stored=true` 返回的 `payload.savedRevision` 和 `payload.runningRevision` 均与之相等时，表示已安装该配置。版本仅在同一进程运行期间可比较，不保证外部模块可用，也不代表重启项已生效
 
-重载持有锁期间，新请求不排队，直接返回 `503`，`message` 为 `服务正在重载`，客户端应稍后重试。`allowedOrigins`、`rootDirectory` 随重载生效；`server.listenAddr`、`server.debug` 与部署环境变量需重启。
+重载持有锁期间，新请求不排队，直接返回 `503`，`message` 为 `服务正在重载`，客户端应稍后重试。`allowedOrigins` 随重载生效；`server.rootDirectory`、`server.listenAddr`、`server.debug` 与部署环境变量需重启。
 
-中控通过 API 修改 `rootDirectory` 时，保存前会读取并校验目标节点表，读取或解析失败返回 `400`。重载会在发布新版本前再次加载节点表。加载失败时应用和节点服务继续使用原目录，`runningRevision` 保持不变。可在配置页重新加载后修正目录，或携带当前 `savedRevision` 作为 `baseRevision` 提交修正。
+通过 YAML 或 etcd 修改 `server.rootDirectory` 后，热重载会保留整份运行配置（包括原目录和 `runningRevision`），同一份候选中的其他改动也会等到重启。迁移时先停服务，再迁移本地数据、更新配置和挂载，然后重新启动。
 
 ### 服务不可用时的行为
 
@@ -155,10 +155,11 @@ isrvd_put "/system/config" '<CURRENT_CONFIG_WITH_CHANGES>'
 
 「监控指标」页面（`/system/config/metrics`）管理 `monitor` 采集间隔与 `metrics` 出口开关，两者互不联动且随「保存」提交；`notify` 通道和告警规则位于「告警通知」页面（`/system/config/alert`）。仅有指标权限的用户不读取系统配置，也不能查看或修改采集与告警配置。
 
-状态码：`400` 为通知阈值非法、受管模式启用 THA；其余校验失败（JWT 密钥不足 32 字符、Passkey/OIDC/Docker TLS 校验失败、关闭全部登录方式、配置正在重载等）返回 `500`。
+状态码：通知阈值非法、受管模式启用 THA、修改基础目录返回 `400`；配置正在重载或配置版本冲突返回 `409`；JWT 密钥不足 32 字符、Passkey/OIDC/Docker TLS 校验失败或关闭全部登录方式等返回 `500`。
 
 配置说明：
 
+- `server.rootDirectory` 在控制台和配置 API 中只读。PUT 省略该字段、传空字符串或回传当前目录时保留原值，传入其他目录返回 `400`。
 - `server.dataSecret` 是 SSH 凭据和 Compose 历史的持久加密密钥，仅存于 YAML/etcd 配置，API 不返回且不能修改；必须备份，修改 `jwtSecret` 不影响已有密文。
 - `clientSecret`、`jwtSecret`、`apiKey`、`adminKey`、`docker.registries[].password` 等敏感字段不会通过 GET 返回；PUT 时为空（含纯空白）表示保留原值，非空值会去除首尾空白后保存；`docker.registries[].password` 按 `url` + `username` 匹配旧仓库后保留原值。启动加载配置时，如果 `server.jwtSecret` 为空或仍为示例值 `your-jwt-secret`，系统会使用密码学安全随机源生成 256 位密钥并写回配置；手动配置的密钥不能少于 32 个字符。
 - `apisix.metricsUrl` 的脱敏占位符 `******` 回传时保留完整原地址及凭据；提交新地址替换原值，提交空字符串恢复默认抓取地址，不将旧凭据迁移到新目标。审计请求体中的该字段始终脱敏。

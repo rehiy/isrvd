@@ -41,8 +41,6 @@ func RunCenter(ctx context.Context) error {
 	local := app.New(app.StartOptions{
 		PermissionRoutes: nodePermissionRoutes(),
 		NodeManagement:   true,
-		ValidateRoot:     node.ValidateRoot,
-		ApplyRoot:        nodes.ApplyRoot,
 	})
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()

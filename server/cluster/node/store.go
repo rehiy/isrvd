@@ -2,7 +2,6 @@ package node
 
 import (
 	"errors"
-	"fmt"
 	"slices"
 	"sync"
 
@@ -18,24 +17,10 @@ var ErrInvalidStore = errors.New("初始化节点存储失败")
 
 // nodeStore 带互斥的类型化列表。持久化交给业务数据存储（config.OpenData），
 // 与计划任务、SSH 主机一致：后端选择、原子写入与 etcd 同步都由 cstore 负责。
-// 数据目录切换由 Service 在核对会话与监听时统一提交。
 type nodeStore struct {
 	mu    sync.RWMutex
-	root  string // 当前数据所在的 rootDirectory
 	ts    *cstore.TypedStore[[]*Node]
 	items []*Node
-}
-
-// ValidateRoot 校验候选节点表，不切换当前存储，也不向 etcd 导入本地数据。
-func ValidateRoot(root string) error {
-	ts, err := config.OpenDataAt[[]*Node](nodeListFile, root)
-	if err == nil {
-		err = ts.Validate()
-	}
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrInvalidStore, err)
-	}
-	return nil
 }
 
 func newNodeStore(root string) (*nodeStore, error) {
@@ -48,7 +33,7 @@ func newNodeStore(root string) (*nodeStore, error) {
 		return nil, err
 	}
 	items = slices.DeleteFunc(items, func(item *Node) bool { return item == nil })
-	return &nodeStore{root: root, ts: ts, items: items}, nil
+	return &nodeStore{ts: ts, items: items}, nil
 }
 
 // list 返回全部条目副本

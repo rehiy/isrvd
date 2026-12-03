@@ -35,8 +35,8 @@ export default toNative(ConfigService)
 
     <div>
       <label class="form-label">{{ $t('基础目录') }}</label>
-      <input v-model="config.draft.server.rootDirectory" type="text" :placeholder="$t('请输入基础目录')" class="input" />
-      <p class="mt-1 text-xs text-slate-400">{{ $t('成员家目录及容器数据的基础目录，默认当前目录（.）') }}</p>
+      <input :value="config.draft.server.rootDirectory" type="text" class="input" readonly />
+      <p class="mt-1 text-xs text-slate-400">{{ $t('基础目录由部署配置指定，修改后需重启服务。') }}</p>
     </div>
 
     <div>

@@ -2,7 +2,6 @@ package app
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,28 +13,26 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/rehiy/libgo/websocket"
 
 	"isrvd/server/config"
-	"isrvd/server/service/cron"
 )
 
-func TestRootHooksRejectBadCandidateAndAllowCorrection(t *testing.T) {
+func TestSystemRootDirectoryRequiresRestart(t *testing.T) {
 	previous := config.Current()
 	t.Cleanup(func() { config.Publish(previous) })
 	dir := t.TempDir()
 	filename := filepath.Join(dir, "config.yml")
 	t.Setenv("ISRVD_CONFIG", filename)
 	t.Setenv("ISRVD_MODE", config.ModeServer)
-	oldRoot, badRoot, nextRoot := t.TempDir(), t.TempDir(), t.TempDir()
-	writeConfig := func(root string) {
+	oldRoot, nextRoot := t.TempDir(), t.TempDir()
+	writeConfig := func(root, title string) {
 		t.Helper()
-		data := fmt.Sprintf("schema:\n  version: 2\nserver:\n  rootDirectory: %q\n  jwtSecret: config-test-jwt-key-32-characters\n  dataSecret: config-test-data-key-32-characters\ndocker:\n  host: unix://%s\nmonitor:\n  interval: 0\n", root, filepath.Join(dir, "docker.sock"))
+		data := fmt.Sprintf("schema:\n  version: 2\nserver:\n  rootDirectory: %q\n  title: %q\n  jwtSecret: config-test-jwt-key-32-characters\n  dataSecret: config-test-data-key-32-characters\ndocker:\n  host: unix://%s\nmonitor:\n  interval: 0\n", root, title, filepath.Join(dir, "docker.sock"))
 		if err := os.WriteFile(filename, []byte(data), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	writeConfig(oldRoot)
+	writeConfig(oldRoot, "before restart")
 	if err := config.Init(); err != nil {
 		t.Fatal(err)
 	}
@@ -48,65 +45,64 @@ func TestRootHooksRejectBadCandidateAndAllowCorrection(t *testing.T) {
 	})
 
 	running := config.Current()
-	activeRoot := oldRoot
-	validate := func(root string) error {
-		if root == badRoot {
-			return errors.New("invalid candidate root")
-		}
-		return nil
-	}
-	apply := func(root string) error {
-		if got := config.Current().Server.RootDirectory; got != activeRoot {
-			t.Errorf("visible root before apply = %q, want %q", got, activeRoot)
-		}
-		if err := validate(root); err != nil {
-			return err
-		}
-		activeRoot = root
-		return nil
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	app := &App{
-		options:      StartOptions{ValidateRoot: validate, ApplyRoot: apply},
-		lifecycleCtx: ctx, cronRuntime: cron.NewRuntime(), wsConfig: &websocket.ServerConfig{},
-		serviceGeneration: &serviceGeneration{cfg: running, cancel: func() {}},
-	}
-	app.resetRequestContext()
-	defer func() {
-		cancel()
-		app.retireServices(app.serviceGeneration)
-		app.cleanupWG.Wait()
-	}()
+	app := &App{}
 	router := gin.New()
 	router.PUT("/api/system/config", app.systemConfigUpdate)
-	save := func(root, revision string, want int) {
+	save := func(server string, want int) {
 		t.Helper()
-		body := fmt.Sprintf(`{"baseRevision":%q,"server":{"rootDirectory":%q}}`, revision, root)
+		body := fmt.Sprintf(`{"baseRevision":%q,"server":%s}`, config.Current().Revision(), server)
 		res := httptest.NewRecorder()
 		router.ServeHTTP(res, httptest.NewRequest(http.MethodPut, "/api/system/config", strings.NewReader(body)))
 		if res.Code != want {
 			t.Fatalf("save returned %d, want %d: %s", res.Code, want, res.Body.String())
 		}
 	}
-	save(badRoot, running.Revision(), http.StatusBadRequest)
-	if saved, err := config.Stored(); err != nil || saved.Revision() != running.Revision() {
+	save(fmt.Sprintf(`{"rootDirectory":%q}`, nextRoot), http.StatusBadRequest)
+	if saved, err := config.Stored(); err != nil || saved == nil || saved.Revision() != running.Revision() {
 		t.Fatalf("rejected save changed the persisted revision: %v", err)
 	}
-
-	writeConfig(badRoot)
-	app.reload(ctx, true)
-	if config.Current() != running || activeRoot != oldRoot {
-		t.Fatal("failed reload changed the running revision or active storage")
+	for _, server := range []string{
+		fmt.Sprintf(`{"rootDirectory":%q,"title":"unchanged root"}`, oldRoot),
+		`{"title":"omitted root"}`,
+		`{"rootDirectory":"","title":"empty root"}`,
+	} {
+		save(server, http.StatusOK)
+		if _, err := config.PublishStored(false); err != nil {
+			t.Fatal(err)
+		}
+		if config.Current().Server.RootDirectory != oldRoot {
+			t.Fatal("API changed the deployment directory")
+		}
 	}
-	save(nextRoot, running.Revision(), http.StatusConflict)
-	saved, err := config.Stored()
-	if err != nil {
+
+	running = config.Current()
+	writeConfig(oldRoot, "reload candidate")
+	_, prepared, err := config.ReservePrepared(false, func(*config.Snapshot) bool { return true })
+	if err != nil || prepared == nil {
+		t.Fatalf("failed to reserve a reload with the existing directory: %v", err)
+	}
+	writeConfig(nextRoot, "after restart")
+	_, matches, err := prepared.Recheck(false)
+	prepared.Release()
+	if err == nil || matches {
+		t.Fatal("reload recheck accepted a changed deployment directory")
+	}
+	app.reload(t.Context(), true)
+	if config.Current() != running {
+		t.Fatal("reload partially applied a configuration with a changed deployment directory")
+	}
+	if saved, err := config.Stored(); err != nil || saved == nil || saved.Server.RootDirectory != nextRoot {
+		t.Fatalf("reload did not preserve the saved deployment directory: %v", err)
+	}
+
+	if err := config.Close(); err != nil {
 		t.Fatal(err)
 	}
-	save(nextRoot, saved.Revision(), http.StatusOK)
-	app.reload(ctx, false)
-	if config.Current().Server.RootDirectory != nextRoot || activeRoot != nextRoot {
-		t.Fatal("corrected configuration and storage were not installed")
+	if err := config.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if server := config.Current().Server; server.RootDirectory != nextRoot || server.Title != "after restart" {
+		t.Fatal("restart did not activate the saved configuration")
 	}
 }
 

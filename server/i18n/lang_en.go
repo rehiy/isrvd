@@ -27,6 +27,7 @@ func init() {
 		// ─── 服务状态 ───
 		"服务正在重载":           "service is reloading",
 		"服务不可用":            "service unavailable",
+		"基础目录只能通过部署配置修改":   "The base directory can only be changed in the deployment configuration",
 		"配置正在重载，请稍后重试":     "config is reloading, please retry later",
 		"配置版本已变化，请复制草稿后重载": "The configuration version changed. Copy the changes you want to keep, reload, and merge them.",
 		"监控采集器未启动":         "monitor collector not started",

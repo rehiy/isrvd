@@ -98,10 +98,10 @@ func newEtcdStore(uri string, opt options) (*EtcdStore, error) {
 
 // Get 读取 key 对应的值；etcd 中不存在时若配置了 fallback 文件则读取并回写。
 func (e *EtcdStore) Get(key string) ([]byte, error) {
-	return e.get(key, nil, true)
+	return e.get(key, nil)
 }
 
-func (e *EtcdStore) get(key string, validate func([]byte) error, importFallback bool) ([]byte, error) {
+func (e *EtcdStore) get(key string, validate func([]byte) error) ([]byte, error) {
 	data, err := e.read(context.Background(), key)
 	if err != nil || data != nil || e.fallback == "" {
 		return validateValue(data, err, validate)
@@ -109,7 +109,7 @@ func (e *EtcdStore) get(key string, validate func([]byte) error, importFallback 
 
 	data, err = e.readFallback(key)
 	data, err = validateValue(data, err, validate)
-	if err != nil || data == nil || !importFallback {
+	if err != nil || data == nil {
 		return data, err
 	}
 	err = e.CheckAndSet(key, nil, data)

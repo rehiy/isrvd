@@ -74,11 +74,9 @@ type Route struct {
 
 // StartOptions 由启动入口提供各部署形态额外需要的能力；零值用于单机。
 type StartOptions struct {
-	PermissionRoutes []Route            // 外部入口的权限元数据，不注册到本机 HTTP 路由
-	NodeManagement   bool               // 启动数据中的节点管理能力
-	ValidateRoot     func(string) error // 保存前只读校验候选数据目录
-	ApplyRoot        func(string) error // 发布配置前切换外部存储，失败须保留旧状态
-	AllowEmptyOrigin bool               // 受管机接收经中控校验并移除 Origin 的请求
+	PermissionRoutes []Route // 外部入口的权限元数据，不注册到本机 HTTP 路由
+	NodeManagement   bool    // 启动数据中的节点管理能力
+	AllowEmptyOrigin bool    // 受管机接收经中控校验并移除 Origin 的请求
 }
 
 // New 初始化本机应用与服务。
