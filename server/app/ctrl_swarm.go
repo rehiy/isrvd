@@ -108,11 +108,7 @@ func (app *App) swarmServiceCreate(c *gin.Context) {
 		return
 	}
 	id, err := app.swarmSvc.ServiceCreate(c.Request.Context(), req)
-	if err != nil {
-		respondError(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	respondSuccess(c, "服务创建成功", gin.H{"id": id})
+	respondResultMsg(c, "服务创建成功", gin.H{"id": id}, err)
 }
 
 func (app *App) swarmServiceAction(c *gin.Context) {
@@ -132,11 +128,7 @@ func (app *App) swarmServiceLogs(c *gin.Context) {
 	serviceID := c.Param("id")
 	tail := c.DefaultQuery("tail", "100")
 	logs, err := app.swarmSvc.ServiceLogs(c.Request.Context(), serviceID, tail)
-	if err != nil {
-		respondError(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	respondSuccess(c, "获取日志成功", gin.H{"logs": logs})
+	respondResultMsg(c, "获取日志成功", gin.H{"logs": logs}, err)
 }
 
 func (app *App) swarmServiceLogsStream(c *gin.Context) {

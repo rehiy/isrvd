@@ -25,8 +25,8 @@ var safeProjectName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
 
 // ==================== Project names ====================
 
-// ValidateProjectName 校验 Compose 项目名，防止路径逃逸。
-func ValidateProjectName(name string) error {
+// ProjectNameValidate 校验 Compose 项目名，防止路径逃逸。
+func ProjectNameValidate(name string) error {
 	if name == "" || !safeProjectName.MatchString(name) {
 		return fmt.Errorf("非法的项目名称: %s", name)
 	}

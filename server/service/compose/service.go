@@ -44,9 +44,9 @@ func NewService(dockerRaw *docker.DockerService, swarmRaw *swarm.SwarmService, a
 	return &Service{docker: dockerRaw, swarm: swarmRaw, attachmentHTTP: attachmentHTTP}, nil
 }
 
-// ValidateProjectName 校验部署或查阅使用的 Compose 项目名称。
-func ValidateProjectName(name string) error {
-	return compose.ValidateProjectName(name)
+// ProjectNameValidate 校验部署或查阅使用的 Compose 项目名称。
+func ProjectNameValidate(name string) error {
+	return compose.ProjectNameValidate(name)
 }
 
 // DeployRequest 部署请求
@@ -181,7 +181,7 @@ func (s *Service) projectDeploy(ctx context.Context, req DeployRequest, rollback
 		return nil, err
 	}
 	projectName := pre.Name
-	if err := compose.ValidateProjectName(projectName); err != nil {
+	if err := compose.ProjectNameValidate(projectName); err != nil {
 		return nil, err
 	}
 	installDir := filepath.Join(root, projectName)
@@ -243,7 +243,7 @@ func (s *Service) projectDeploy(ctx context.Context, req DeployRequest, rollback
 	if err := errors.Join(err, file.Close()); err != nil {
 		return nil, fmt.Errorf("写入 compose 文件失败: %w", err)
 	}
-	project, err := compose.LoadProject(ctx, installDir, projectName)
+	project, err := compose.ProjectLoad(ctx, installDir, projectName)
 	if err != nil {
 		return nil, err
 	}
@@ -286,7 +286,7 @@ func (s *Service) resolveRedeployContent(ctx context.Context, name, installDir, 
 			envContent = new("")
 		}
 	}
-	project, err := compose.LoadProjectFromContentInDir(ctx, content, installDir, "", envContent)
+	project, err := compose.ProjectLoadContent(ctx, content, installDir, "", envContent)
 	if err != nil {
 		return "", nil, err
 	}

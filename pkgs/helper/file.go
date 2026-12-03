@@ -2,7 +2,7 @@ package helper
 
 import (
 	"context"
-	"crypto/rand"
+	crand "crypto/rand"
 	"errors"
 	"io"
 	"os"
@@ -22,8 +22,8 @@ func (r ContextReader) Read(p []byte) (int, error) {
 	return r.Reader.Read(p)
 }
 
-// WriteRootFile 写完整后发布目标文件，createOnly 使用硬链接避免覆盖任何已存在的路径。
-func WriteRootFile(ctx context.Context, root *os.Root, name string, createOnly bool, write func(io.Writer) error) error {
+// RootFileWrite 写完整后发布目标文件，createOnly 使用硬链接避免覆盖任何已存在的路径。
+func RootFileWrite(ctx context.Context, root *os.Root, name string, createOnly bool, write func(io.Writer) error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -38,7 +38,7 @@ func WriteRootFile(ctx context.Context, root *os.Root, name string, createOnly b
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	staged := filepath.Join(filepath.Dir(name), ".isrvd-write-"+rand.Text())
+	staged := filepath.Join(filepath.Dir(name), ".isrvd-write-"+crand.Text())
 	file, err := root.OpenFile(staged, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err

@@ -30,7 +30,7 @@ func (app *App) defineFilerRoutes() []Route {
 		{Method: "POST", Path: "/filer/file", Handler: app.filerFileCreate, Module: "filer", Label: "创建文件"},
 		{Method: "POST", Path: "/filer/upload", Handler: app.filerFileUpload, Module: "filer", Label: "上传文件"},
 		// 修改类操作（PUT）
-		{Method: "PUT", Path: "/filer/file", Handler: app.filerFileModify, Module: "filer", Label: "保存文件内容"},
+		{Method: "PUT", Path: "/filer/file", Handler: app.filerFileUpdate, Module: "filer", Label: "保存文件内容"},
 		{Method: "PUT", Path: "/filer/chmod", Handler: app.filerFileChmod, Module: "filer", Label: "修改文件权限"},
 		// 删除类操作（DELETE）
 		{Method: "DELETE", Path: "/filer/file", Handler: app.filerFileDelete, Module: "filer", Label: "删除文件或目录"},
@@ -186,7 +186,7 @@ func (app *App) filerFileRead(c *gin.Context) {
 	respondSuccess(c, "获取文件内容成功", gin.H{"path": req.Path, "content": string(content)})
 }
 
-func (app *App) filerFileModify(c *gin.Context) {
+func (app *App) filerFileUpdate(c *gin.Context) {
 	absPath, content, ok := bindFilerContent(c, app)
 	if !ok {
 		return
@@ -243,12 +243,13 @@ func (app *App) filerFileChmod(c *gin.Context) {
 }
 
 func (app *App) filerFileUpload(c *gin.Context) {
-	if c.Request.ContentLength > config.Current().Server.MaxUploadSize {
+	maxSize := config.Current().Server.MaxUploadSize
+	if c.Request.ContentLength > maxSize {
 		respondError(c, http.StatusBadRequest, "文件大小超过限制")
 		return
 	}
 
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, config.Current().Server.MaxUploadSize)
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxSize)
 
 	file, header, err := c.Request.FormFile("file")
 	if err != nil {

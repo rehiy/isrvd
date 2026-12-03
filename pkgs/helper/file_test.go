@@ -20,7 +20,7 @@ func TestWriteRootFilePrivateCreation(t *testing.T) {
 		if createOnly {
 			name = "create-only"
 		}
-		if err := WriteRootFile(t.Context(), root, name, createOnly, func(out io.Writer) error {
+		if err := RootFileWrite(t.Context(), root, name, createOnly, func(out io.Writer) error {
 			_, err := io.WriteString(out, "private")
 			return err
 		}); err != nil {
@@ -42,7 +42,7 @@ func TestWriteRootFileCreateOnlyRace(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	err = WriteRootFile(context.Background(), root, "file", true, func(out io.Writer) error {
+	err = RootFileWrite(context.Background(), root, "file", true, func(out io.Writer) error {
 		if err := root.WriteFile("file", []byte("concurrent"), 0600); err != nil {
 			return err
 		}

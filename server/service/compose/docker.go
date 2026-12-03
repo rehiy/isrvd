@@ -51,7 +51,7 @@ func (s *Service) DockerDeploy(ctx context.Context, req DeployRequest) (*DeployR
 
 // DockerInspect 读取项目 Compose 配置；forceRuntime 为 true 时跳过落盘文件，直接从运行态反推。
 func (s *Service) DockerInspect(ctx context.Context, name string, forceRuntime bool) (*ConfigDetail, error) {
-	if err := compose.ValidateProjectName(name); err != nil {
+	if err := compose.ProjectNameValidate(name); err != nil {
 		return nil, err
 	}
 	root := s.docker.ContainerRoot()
@@ -95,7 +95,7 @@ func (s *Service) DockerRedeploy(ctx context.Context, name string, req RedeployR
 		return nil, err
 	}
 	defer s.deploymentMu.Unlock()
-	if err := compose.ValidateProjectName(name); err != nil {
+	if err := compose.ProjectNameValidate(name); err != nil {
 		return nil, err
 	}
 	if err := req.Validate(); err != nil {
@@ -250,7 +250,7 @@ func (s *Service) dockerProjectName(ctx context.Context, name, root string) stri
 		containerName := strings.TrimPrefix(info.Name, "/")
 		if containerName == name {
 			if projectName := compose.DockerComposeProjectName(info); projectName != "" {
-				if err := compose.ValidateProjectName(projectName); err == nil {
+				if err := compose.ProjectNameValidate(projectName); err == nil {
 					return projectName
 				}
 				logman.Warn("Ignore invalid compose project label", "container", name, "project", projectName)

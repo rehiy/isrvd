@@ -26,7 +26,7 @@ func TestProjectNetworksUsesActiveServiceReferences(t *testing.T) {
 }
 
 func TestProjectNetworksIgnoresDisabledProfiles(t *testing.T) {
-	project, err := LoadProjectFromContentInDir(t.Context(), `
+	project, err := ProjectLoadContent(t.Context(), `
 name: network-test
 services:
   app:

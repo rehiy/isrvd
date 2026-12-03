@@ -124,8 +124,6 @@ func (app *App) composeSwarmRedeploy(c *gin.Context) {
 	respondResultMsg(c, "更新请求已提交", result, err)
 }
 
-// ─── 辅助函数 ───
-
 // 预览是只读操作，但会返回敏感部署结构，仅允许拥有同目标重部署权限的用户访问。
 func (app *App) composeDockerPreview(c *gin.Context) {
 	app.composeRedeployPreview(c, "docker")
@@ -134,6 +132,8 @@ func (app *App) composeDockerPreview(c *gin.Context) {
 func (app *App) composeSwarmPreview(c *gin.Context) {
 	app.composeRedeployPreview(c, "swarm")
 }
+
+// ─── 辅助函数 ───
 
 func (app *App) composeRedeployPreview(c *gin.Context, target string) {
 	name, ok := composeNameParam(c)
@@ -150,13 +150,13 @@ func (app *App) composeRedeployPreview(c *gin.Context, target string) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	result, err := app.composeSvc.PreviewRedeploy(c.Request.Context(), target, name, req)
+	result, err := app.composeSvc.RedeployPreview(c.Request.Context(), target, name, req)
 	respondResultMsg(c, "变更预览已生成", result, err)
 }
 
 func composeNameParam(c *gin.Context) (string, bool) {
 	name := c.Param("name")
-	if err := compose.ValidateProjectName(name); err != nil {
+	if err := compose.ProjectNameValidate(name); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return "", false
 	}
@@ -166,11 +166,12 @@ func composeNameParam(c *gin.Context) (string, bool) {
 // bindComposeDeployRequest 解析 JSON 或 multipart form 的部署请求。
 func bindComposeDeployRequest(c *gin.Context) (compose.DeployRequest, bool) {
 	var req compose.DeployRequest
-	if c.Request.ContentLength > config.Current().Server.MaxUploadSize {
+	maxSize := config.Current().Server.MaxUploadSize
+	if c.Request.ContentLength > maxSize {
 		respondError(c, http.StatusBadRequest, "文件大小超过限制")
 		return req, false
 	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, config.Current().Server.MaxUploadSize)
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxSize)
 
 	if strings.HasPrefix(c.ContentType(), "application/json") {
 		if err := c.ShouldBindJSON(&req); err != nil {
@@ -184,7 +185,7 @@ func bindComposeDeployRequest(c *gin.Context) (compose.DeployRequest, bool) {
 		}
 		req.InitURL = c.PostForm("initURL")
 		if fh, err := c.FormFile("initFile"); err == nil {
-			if fh.Size > config.Current().Server.MaxUploadSize {
+			if fh.Size > maxSize {
 				respondError(c, http.StatusBadRequest, "文件大小超过限制")
 				return req, false
 			}

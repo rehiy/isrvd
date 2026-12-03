@@ -11,7 +11,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
@@ -21,6 +20,7 @@ import (
 	"github.com/compose-spec/compose-go/v2/loader"
 	"github.com/compose-spec/compose-go/v2/types"
 	"github.com/goccy/go-yaml"
+	"github.com/rehiy/libgo/logman"
 )
 
 // ProjectToYAML 使用 compose-go 官方序列化器输出 YAML（不含文件头，由调用方按需添加）
@@ -35,8 +35,8 @@ func ProjectToYAML(project *types.Project) ([]byte, error) {
 	return data, nil
 }
 
-// LoadProject 加载项目目录中由 isrvd 管理的 compose.yml。
-func LoadProject(ctx context.Context, workingDir, projectName string) (*types.Project, error) {
+// ProjectLoad 加载项目目录中由 isrvd 管理的 compose.yml。
+func ProjectLoad(ctx context.Context, workingDir, projectName string) (*types.Project, error) {
 	if workingDir == "" {
 		return nil, fmt.Errorf("缺少工作目录")
 	}
@@ -47,15 +47,57 @@ func LoadProject(ctx context.Context, workingDir, projectName string) (*types.Pr
 	if projectName == "" {
 		projectName = filepath.Base(workingDir)
 	}
-	return LoadProjectFromContentInDir(ctx, string(content), workingDir, projectName, nil)
+	return ProjectLoadContent(ctx, string(content), workingDir, projectName, nil)
 }
 
-// LoadProjectFromContentInDir 从 yaml 文本加载 compose 项目，并以 workingDir 作为项目目录解析相对路径。
+// ProjectLoadContent 从 yaml 文本加载 compose 项目，并以 workingDir 作为项目目录解析相对路径。
 // workingDir 为空时回退到进程当前目录（与上游行为一致）。
 // envContent 为 nil 时读取 workingDir/.env；非 nil 时替代该文件，空字符串表示清空。
-func LoadProjectFromContentInDir(ctx context.Context, content, workingDir, projectName string, envContent *string) (*types.Project, error) {
+func ProjectLoadContent(ctx context.Context, content, workingDir, projectName string, envContent *string) (*types.Project, error) {
 	return loadProjectContent(ctx, content, workingDir, projectName, true, envContent, false)
 }
+
+// ProjectValidateWithoutEnvFiles 在不读取 services.env_file 的前提下校验 Compose 结构，
+// 要求显式指定非空项目名。
+// 用于部署落盘前预检；env_file 仅在文件就位后的正式加载阶段解析。
+func ProjectValidateWithoutEnvFiles(ctx context.Context, content string, envContent *string) (*types.Project, error) {
+	if content == "" {
+		return nil, fmt.Errorf("compose 内容为空")
+	}
+	env, err := projectEnvironmentWithEnvFile(ctx, nil, envContent, "")
+	if err != nil {
+		return nil, err
+	}
+	details := types.ConfigDetails{
+		WorkingDir: ".",
+		ConfigFiles: []types.ConfigFile{{
+			Filename: "compose.yml",
+			Content:  []byte(content),
+		}},
+		Environment: env,
+	}
+	skipEnvFiles := func(o *loader.Options) {
+		o.SkipResolveEnvironment = true
+	}
+
+	if !HasProjectName(content) {
+		return nil, fmt.Errorf("compose 项目必须指定非空 name")
+	}
+	return loadProjectWithOptions(ctx, details, "", false, false, skipEnvFiles)
+}
+
+// HasProjectName 检查顶层 name 是否为非空字符串。
+func HasProjectName(content string) bool {
+	var doc struct {
+		Name *string `yaml:"name"`
+	}
+	if err := yaml.Unmarshal([]byte(content), &doc); err != nil {
+		return false
+	}
+	return doc.Name != nil && strings.TrimSpace(*doc.Name) != ""
+}
+
+// ─── 辅助函数 ───
 
 // loadProjectContent 从 yaml 文本加载 compose 项目，并合并指定的 .env 内容到插值环境。
 // envContent 为 nil 时读取 workingDir/.env；非 nil 时替代该文件，空字符串表示清空。
@@ -159,35 +201,6 @@ func loadProjectWithOptions(ctx context.Context, details types.ConfigDetails, pr
 	return project, nil
 }
 
-// ProjectValidateWithoutEnvFiles 在不读取 services.env_file 的前提下校验 Compose 结构，
-// 要求显式指定非空项目名。
-// 用于部署落盘前预检；env_file 仅在文件就位后的正式加载阶段解析。
-func ProjectValidateWithoutEnvFiles(ctx context.Context, content string, envContent *string) (*types.Project, error) {
-	if content == "" {
-		return nil, fmt.Errorf("compose 内容为空")
-	}
-	env, err := projectEnvironmentWithEnvFile(ctx, nil, envContent, "")
-	if err != nil {
-		return nil, err
-	}
-	details := types.ConfigDetails{
-		WorkingDir: ".",
-		ConfigFiles: []types.ConfigFile{{
-			Filename: "compose.yml",
-			Content:  []byte(content),
-		}},
-		Environment: env,
-	}
-	skipEnvFiles := func(o *loader.Options) {
-		o.SkipResolveEnvironment = true
-	}
-
-	if !HasProjectName(content) {
-		return nil, fmt.Errorf("compose 项目必须指定非空 name")
-	}
-	return loadProjectWithOptions(ctx, details, "", false, false, skipEnvFiles)
-}
-
 func projectEnvironment(extra map[string]string) map[string]string {
 	env := make(map[string]string)
 	for _, e := range os.Environ() {
@@ -213,7 +226,7 @@ func projectEnvironmentWithEnvFile(ctx context.Context, extra map[string]string,
 			}
 			maps.Copy(env, fileEnv)
 		} else if !errors.Is(err, os.ErrNotExist) {
-			slog.DebugContext(ctx, "read project .env failed", "path", envFilePath, "error", err)
+			logman.Default().DebugContext(ctx, "read project .env failed", "path", envFilePath, "error", err)
 		}
 	}
 
@@ -233,15 +246,4 @@ func projectEnvironmentWithEnvFile(ctx context.Context, extra map[string]string,
 // parseEnvContent 解析 KEY=VALUE 形式的 .env 文本。
 func parseEnvContent(content string) (map[string]string, error) {
 	return dotenv.Parse(bytes.NewReader([]byte(content)))
-}
-
-// HasProjectName 检查顶层 name 是否为非空字符串。
-func HasProjectName(content string) bool {
-	var doc struct {
-		Name *string `yaml:"name"`
-	}
-	if err := yaml.Unmarshal([]byte(content), &doc); err != nil {
-		return false
-	}
-	return doc.Name != nil && strings.TrimSpace(*doc.Name) != ""
 }

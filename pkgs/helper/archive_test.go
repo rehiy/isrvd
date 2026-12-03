@@ -106,7 +106,7 @@ func TestCreateRootZIPCleansStagedFileAfterParentMoves(t *testing.T) {
 			t.Fatal(err)
 		}
 	}}
-	if err := CreateRootZIP(ctx, root, "parent/source"); !errors.Is(err, context.Canceled) {
+	if err := RootZIPCreate(ctx, root, "parent/source"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected canceled compression, got %v", err)
 	}
 	entries, err := os.ReadDir(filepath.Join(root.Name(), "moved"))

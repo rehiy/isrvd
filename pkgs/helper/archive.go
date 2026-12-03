@@ -115,7 +115,7 @@ func zipExtractFile(ctx context.Context, root *os.Root, file *zip.File, name str
 	}
 	defer in.Close()
 	var written int64
-	err = WriteRootFile(ctx, root, name, !overwrite, func(out io.Writer) error {
+	err = RootFileWrite(ctx, root, name, !overwrite, func(out io.Writer) error {
 		var copyErr error
 		written, copyErr = copyZIPContent(out, ContextReader{Context: ctx, Reader: in}, remaining, limited)
 		return copyErr
@@ -142,19 +142,19 @@ func copyZIPContent(out io.Writer, in io.Reader, remaining uint64, limited bool)
 	return written, nil
 }
 
-// CreateZIP 压缩文件或目录，生成同目录的 <source>.zip。
-func CreateZIP(ctx context.Context, source string) error {
+// ZIPCreate 压缩文件或目录，生成同目录的 <source>.zip。
+func ZIPCreate(ctx context.Context, source string) error {
 	parent := filepath.Dir(source)
 	root, err := os.OpenRoot(parent)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
-	return CreateRootZIP(ctx, root, filepath.Base(source))
+	return RootZIPCreate(ctx, root, filepath.Base(source))
 }
 
-// CreateRootZIP 压缩根目录内的 source，在它的同级目录原子发布 ZIP。
-func CreateRootZIP(ctx context.Context, root *os.Root, source string) error {
+// RootZIPCreate 压缩根目录内的 source，在它的同级目录原子发布 ZIP。
+func RootZIPCreate(ctx context.Context, root *os.Root, source string) error {
 	if parent := filepath.Dir(source); parent != "." {
 		dir, err := root.OpenRoot(parent)
 		if err != nil {
@@ -163,7 +163,7 @@ func CreateRootZIP(ctx context.Context, root *os.Root, source string) error {
 		defer dir.Close()
 		root, source = dir, filepath.Base(source)
 	}
-	return WriteRootFile(ctx, root, source+".zip", false, func(out io.Writer) error {
+	return RootFileWrite(ctx, root, source+".zip", false, func(out io.Writer) error {
 		info, err := root.Lstat(source)
 		if err != nil {
 			return err

@@ -11,7 +11,7 @@ import (
 	"isrvd/pkgs/helper"
 )
 
-func (app *App) dockerContainerFileLs(c *gin.Context) {
+func (app *App) dockerContainerFileList(c *gin.Context) {
 	id := c.Param("id")
 	dirPath := c.DefaultQuery("path", "/")
 	result, err := app.dockerSvc.ContainerFileList(c.Request.Context(), id, dirPath)

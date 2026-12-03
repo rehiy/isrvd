@@ -2,7 +2,7 @@ package compose
 
 import (
 	"context"
-	"crypto/rand"
+	crand "crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -64,7 +64,7 @@ func (s *Service) SwarmInspect(ctx context.Context, name string, forceRuntime bo
 	if s.swarm == nil {
 		return nil, fmt.Errorf("Swarm 不可用")
 	}
-	if err := compose.ValidateProjectName(name); err != nil {
+	if err := compose.ProjectNameValidate(name); err != nil {
 		return nil, err
 	}
 	root := s.docker.ContainerRoot()
@@ -151,7 +151,7 @@ func (s *Service) SwarmRedeploy(ctx context.Context, name string, req RedeployRe
 		return nil, err
 	}
 	defer s.deploymentMu.Unlock()
-	if err := compose.ValidateProjectName(name); err != nil {
+	if err := compose.ProjectNameValidate(name); err != nil {
 		return nil, err
 	}
 	if err := req.Validate(); err != nil {
@@ -183,7 +183,7 @@ func (s *Service) SwarmRedeploy(ctx context.Context, name string, req RedeployRe
 	}
 	defer func() { s.historyFinish(ctx, "swarm", name, "redeploy", resultErr == nil) }()
 
-	oldProject, err := compose.LoadProjectFromContentInDir(ctx, oldContent, installDir, name, &oldEnv)
+	oldProject, err := compose.ProjectLoadContent(ctx, oldContent, installDir, name, &oldEnv)
 	if err != nil {
 		return nil, err
 	}
@@ -244,7 +244,7 @@ func (s *Service) swarmProjectName(ctx context.Context, name, root string) (stri
 		return "", err
 	}
 	if project := service.Spec.Labels[compose.ComposeProjectLabel]; project != "" {
-		if err := compose.ValidateProjectName(project); err != nil {
+		if err := compose.ProjectNameValidate(project); err != nil {
 			return "", err
 		}
 		return project, nil
@@ -378,7 +378,7 @@ func (s *Service) swarmServicesReconcile(ctx context.Context, project, original 
 		if previous, ok := old[name]; ok {
 			id = previous.ID
 			var tokenBytes [16]byte
-			if _, err := rand.Read(tokenBytes[:]); err != nil {
+			if _, err := crand.Read(tokenBytes[:]); err != nil {
 				return nil, withRollback(fmt.Errorf("生成更新标识失败: %w", err))
 			}
 			token := hex.EncodeToString(tokenBytes[:])

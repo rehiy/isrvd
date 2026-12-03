@@ -27,7 +27,7 @@ func TestWriteRootFileRetainsOwnership(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	if err := WriteRootFile(t.Context(), root, "private", false, func(out io.Writer) error {
+	if err := RootFileWrite(t.Context(), root, "private", false, func(out io.Writer) error {
 		_, err := io.WriteString(out, "new")
 		return err
 	}); err != nil {

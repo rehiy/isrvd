@@ -93,7 +93,7 @@ type ContainerSpec struct {
 	Network    string            `json:"network"`                  // 网络模式
 	Restart    string            `json:"restart"`                  // 重启策略（no/on-failure/always/unless-stopped）
 	Memory     int64             `json:"memory"`                   // 内存限制（字节）
-	Cpus       float64           `json:"cpus"`                     // CPU 核数限制
+	CPUs       float64           `json:"cpus"`                     // CPU 核数限制
 	Workdir    string            `json:"workdir"`                  // 工作目录
 	User       string            `json:"user"`                     // 运行用户
 	Hostname   string            `json:"hostname"`                 // 主机名
@@ -161,7 +161,7 @@ func (s *Service) ContainerInspect(ctx context.Context, id string) (*ContainerDe
 		Network:    string(info.HostConfig.NetworkMode),
 		Restart:    string(info.HostConfig.RestartPolicy.Name),
 		Memory:     info.HostConfig.Memory / (1024 * 1024),
-		Cpus:       float64(info.HostConfig.NanoCPUs) / 1e9,
+		CPUs:       float64(info.HostConfig.NanoCPUs) / 1e9,
 		Workdir:    info.Config.WorkingDir,
 		User:       info.Config.User,
 		Hostname:   info.Config.Hostname,
@@ -289,8 +289,8 @@ func (s *Service) containerCreateConfig(req ContainerSpec) (*container.Config, *
 	if req.Memory > 0 {
 		hostConfig.Memory = req.Memory * 1024 * 1024
 	}
-	if req.Cpus > 0 {
-		hostConfig.NanoCPUs = int64(req.Cpus * 1e9)
+	if req.CPUs > 0 {
+		hostConfig.NanoCPUs = int64(req.CPUs * 1e9)
 	}
 	if len(req.Ports) > 0 {
 		portBindings := make(nat.PortMap)

@@ -186,7 +186,7 @@ func (s *SwarmService) ServiceLogs(ctx context.Context, serviceID, tail string) 
 	}
 	defer reader.Close()
 
-	return docker.ReadLogSnapshot(reader, false)
+	return docker.LogSnapshotRead(reader, false)
 }
 
 // ServiceLogsStream 实时转发服务日志到 writer。

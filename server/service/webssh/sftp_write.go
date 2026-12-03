@@ -2,7 +2,7 @@ package webssh
 
 import (
 	"context"
-	"crypto/rand"
+	crand "crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -49,7 +49,7 @@ func (s *Service) sftpWrite(ctx context.Context, hostID string, conn *sftp.Clien
 		}
 	}
 
-	staged := path.Join(path.Dir(name), ".isrvd-upload-"+rand.Text())
+	staged := path.Join(path.Dir(name), ".isrvd-upload-"+crand.Text())
 	file, err := conn.OpenFile(staged, os.O_WRONLY|os.O_CREATE|os.O_EXCL)
 	if err != nil {
 		return fmt.Errorf("创建文件失败: %w", err)

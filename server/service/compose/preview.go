@@ -27,12 +27,12 @@ type RedeployServiceChange struct {
 	ConfigChanged bool   `json:"configChanged"`
 }
 
-// PreviewRedeploy 分析部署计划，不写入文件、拉取镜像或修改运行态。
-func (s *Service) PreviewRedeploy(ctx context.Context, target, name string, req RedeployRequest) (*RedeployPreview, error) {
+// RedeployPreview 分析部署计划，不写入文件、拉取镜像或修改运行态。
+func (s *Service) RedeployPreview(ctx context.Context, target, name string, req RedeployRequest) (*RedeployPreview, error) {
 	if target != "docker" && target != "swarm" {
 		return nil, fmt.Errorf("不支持的 compose 目标 %s", target)
 	}
-	if err := compose.ValidateProjectName(name); err != nil {
+	if err := compose.ProjectNameValidate(name); err != nil {
 		return nil, err
 	}
 	if err := req.Validate(); err != nil {
@@ -74,7 +74,7 @@ func (s *Service) PreviewRedeploy(ctx context.Context, target, name string, req 
 	if err != nil {
 		return nil, err
 	}
-	before, err := compose.LoadProjectFromContentInDir(ctx, current.Content, installDir, name, &current.EnvContent)
+	before, err := compose.ProjectLoadContent(ctx, current.Content, installDir, name, &current.EnvContent)
 	if err != nil {
 		return nil, fmt.Errorf("读取原配置失败: %w", err)
 	}

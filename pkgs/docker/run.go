@@ -116,7 +116,7 @@ func (s *DockerService) ContainerRunScript(ctx context.Context, opts ScriptRunOp
 		return "", fmt.Errorf("读取临时容器日志失败: %w", err)
 	}
 	defer logReader.Close()
-	logs, readErr := ReadLogSnapshot(logReader, false)
+	logs, readErr := LogSnapshotRead(logReader, false)
 	if readErr != nil {
 		return "", fmt.Errorf("读取临时容器日志失败: %w", readErr)
 	}

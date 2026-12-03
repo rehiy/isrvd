@@ -160,7 +160,7 @@ func (s *Service) historyProjectName(ctx context.Context, target, name string) (
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if err := compose.ValidateProjectName(name); err != nil {
+	if err := compose.ProjectNameValidate(name); err != nil {
 		return "", err
 	}
 	if target != "docker" && target != "swarm" {
@@ -176,7 +176,7 @@ func (s *Service) historyProjectName(ctx context.Context, target, name string) (
 
 // 调用方持有 historyMu；旧记录只在项目历史文件不存在时复制，不删除源数据。
 func (s *Service) historyStore(target, name string) (*cstore.TypedStore[[]HistoryRecord], []HistoryRecord, error) {
-	if err := compose.ValidateProjectName(name); err != nil {
+	if err := compose.ProjectNameValidate(name); err != nil {
 		return nil, nil, err
 	}
 	if target != "docker" && target != "swarm" {
@@ -300,7 +300,7 @@ func (s *Service) historyCleanup(target, name string, records []HistoryRecord) {
 }
 
 func (s *Service) historyVersionStore(target, name, id string) (*cstore.TypedStore[*HistoryRecord], *HistoryRecord, error) {
-	if err := compose.ValidateProjectName(id); err != nil {
+	if err := compose.ProjectNameValidate(id); err != nil {
 		return nil, nil, err
 	}
 	dir := filepath.Join(s.docker.ContainerRoot(), name)

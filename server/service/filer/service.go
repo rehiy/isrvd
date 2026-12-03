@@ -205,7 +205,7 @@ func (s *Service) FileWriteFrom(ctx context.Context, absPath string, r io.Reader
 		return err
 	}
 	defer root.Close()
-	return helper.WriteRootFile(ctx, root, filepath.Base(absPath), false, func(out io.Writer) error {
+	return helper.RootFileWrite(ctx, root, filepath.Base(absPath), false, func(out io.Writer) error {
 		_, err := io.Copy(out, helper.ContextReader{Context: ctx, Reader: r})
 		return err
 	})
@@ -230,7 +230,7 @@ func (s *Service) FileCreateOnly(ctx context.Context, filename string, content [
 		return err
 	}
 	defer root.Close()
-	return helper.WriteRootFile(ctx, root, filepath.Base(filename), true, func(out io.Writer) error {
+	return helper.RootFileWrite(ctx, root, filepath.Base(filename), true, func(out io.Writer) error {
 		_, err := out.Write(content)
 		return err
 	})
@@ -379,7 +379,7 @@ func (s *Service) FileZip(ctx context.Context, username, path string) error {
 		return err
 	}
 	defer root.Close()
-	return helper.CreateRootZIP(ctx, root, name)
+	return helper.RootZIPCreate(ctx, root, name)
 }
 
 // FileUnzip 解压 zip 文件

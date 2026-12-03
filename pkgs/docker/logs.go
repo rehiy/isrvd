@@ -35,7 +35,7 @@ func (s *DockerService) ContainerLogs(ctx context.Context, id, tail string) ([]s
 	}
 	defer reader.Close()
 
-	logs, err := ReadLogSnapshot(reader, info.Config != nil && info.Config.Tty)
+	logs, err := LogSnapshotRead(reader, info.Config != nil && info.Config.Tty)
 	if err != nil {
 		logman.Error("Read container logs failed", "id", id, "error", err)
 		return nil, err
@@ -69,8 +69,8 @@ func (w *logSnapshotWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// ReadLogSnapshot 读取默认大小限制的 Docker 日志快照，供容器与 Swarm 共用。
-func ReadLogSnapshot(reader io.Reader, tty bool) ([]string, error) {
+// LogSnapshotRead 读取默认大小限制的 Docker 日志快照，供容器与 Swarm 共用。
+func LogSnapshotRead(reader io.Reader, tty bool) ([]string, error) {
 	return readLogSnapshot(reader, tty, maxLogSnapshotBytes)
 }
 

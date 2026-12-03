@@ -73,8 +73,6 @@ func (app *App) dockerImageInspect(c *gin.Context) {
 	respondResultMsg(c, "获取镜像详情成功", result, err)
 }
 
-// ─── 网络 ───
-
 func (app *App) dockerImagePush(c *gin.Context) {
 	var req docker.ImagePushRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -94,5 +92,3 @@ func (app *App) dockerImagePull(c *gin.Context) {
 	result, err := app.dockerSvc.ImagePull(c.Request.Context(), req)
 	respondResultMsg(c, "镜像拉取成功", result, err)
 }
-
-// ─── 容器文件管理 ───

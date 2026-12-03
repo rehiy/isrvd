@@ -34,7 +34,12 @@ func uploadFileBatch(c *gin.Context, uploadErrorStatus int, upload func(dirPath,
 		respondError(c, http.StatusBadRequest, "path 参数不能为空")
 		return
 	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, config.Current().Server.MaxUploadSize)
+	maxSize := config.Current().Server.MaxUploadSize
+	if c.Request.ContentLength > maxSize {
+		respondError(c, http.StatusBadRequest, "文件大小超过限制")
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxSize)
 	if err := parseUploadForm(c); err != nil {
 		respondError(c, http.StatusBadRequest, "解析上传表单失败: "+err.Error())
 		return
