@@ -22,7 +22,7 @@ func IsWebSocket(r *http.Request) bool {
 }
 
 // MuxPattern 把 Gin 风格的路由（:param、*wildcard）转成 http.ServeMux 的匹配模式。
-// method 为空或 ANY 时只返回路径部分。中控网关与应用的权限索引共用它，保证两边匹配规则一致。
+// method 为空或 ANY 时只返回路径部分。网关的注册与权限匹配索引使用同一转换。
 func MuxPattern(method, path string) string {
 	parts := strings.Split(path, "/")
 	for i, part := range parts {

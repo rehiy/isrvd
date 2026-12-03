@@ -92,7 +92,7 @@ func (app *App) permMiddleware(routeIndex map[string]Route) gin.HandlerFunc {
 
 		// 仅 AccessPerm 且声明了 Module 的路由才执行细粒度权限校验；
 		// AccessAuth 路由登录即可访问，无需 PermCheck。
-		if err := app.checkRoutePerm(c.GetString("username"), c.Request.Method, route); err != nil {
+		if err := app.checkRoutePerm(c.GetString("username"), c.Request.Method, route, routeIndex); err != nil {
 			respondError(c, http.StatusForbidden, err.Error())
 			c.Abort()
 			return
@@ -103,7 +103,7 @@ func (app *App) permMiddleware(routeIndex map[string]Route) gin.HandlerFunc {
 }
 
 // checkRoutePerm 校验路由所需的主权限及附加权限（单机中间件与中控网关共用）。
-func (app *App) checkRoutePerm(username, method string, route Route) error {
+func (app *App) checkRoutePerm(username, method string, route Route, routeIndex map[string]Route) error {
 	if route.Access != AccessPerm || route.Module == "" {
 		return nil
 	}
@@ -111,7 +111,7 @@ func (app *App) checkRoutePerm(username, method string, route Route) error {
 		return err
 	}
 	if route.ExtraPerm != "" {
-		extra, ok := app.routeIndex[route.ExtraPerm]
+		extra, ok := routeIndex[route.ExtraPerm]
 		extraMethod, extraPath, valid := strings.Cut(route.ExtraPerm, " ")
 		if !ok || !valid {
 			return errors.New("未授权的访问路径")

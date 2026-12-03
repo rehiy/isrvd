@@ -12,7 +12,7 @@ import (
 	"github.com/rehiy/libgo/websocket"
 
 	"isrvd/pkgs/helper"
-	"isrvd/server/service/node"
+	"isrvd/server/cluster/node"
 )
 
 func (g *gateway) nodeList(w http.ResponseWriter, r *http.Request) {

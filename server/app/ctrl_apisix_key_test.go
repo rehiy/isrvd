@@ -167,16 +167,12 @@ func TestConsumerKeyPermissionsResponsesAndAudit(t *testing.T) {
 	app.lifecycleCtx = t.Context()
 	app.resetRequestContext()
 	defer app.requestsCancel()
-	app.initGatewayPermissions()
-	before := running.Load()
-	running.Store(app)
-	defer running.Store(before)
 	for _, user := range []string{"writer", "appkey"} {
 		r := httptest.NewRequest(http.MethodPut, "/api/apisix/consumer/alice/key", nil)
 		r.RemoteAddr = "127.0.0.1:12345"
 		r.Header.Set("X-Test-User", user)
 		account.TrustGatewayIdentity(r)
-		_, _, status, _ := GatewayAuthorize(r)
+		_, _, status, _ := app.ExternalAuthorize(r, writePermission)
 		want := http.StatusForbidden
 		if user == "appkey" {
 			want = http.StatusOK

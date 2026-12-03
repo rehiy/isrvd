@@ -142,7 +142,9 @@ ISRVD_MODE=agent ISRVD_CENTER_URL=https://center.example.com ISRVD_NODE_TOKEN="<
 
 ## 代码职责与文件组织
 
-`server/service/node/`：
+多节点代码集中在 `server/cluster/`，两个 Go 子包各自保留边界：`gateway` 依赖 `node`，本机 `server/app` 不依赖 `server/cluster`。
+
+`server/cluster/node/`：
 
 | 文件 | 职责 |
 |------|------|
@@ -159,7 +161,7 @@ ISRVD_MODE=agent ISRVD_CENTER_URL=https://center.example.com ISRVD_NODE_TOKEN="<
 
 其他：
 
-- `server/config/cluster.go` 读取、校验部署环境变量（运行模式常量 `ModeServer/ModeCenter/ModeAgent` 的唯一来源）；`server/config/portmap.go` 是 `portmap` 配置的方法与校验。
-- `server/app/gateway.go` 提供中控启动数据（`GatewayBootstrap`）、网关授权（`GatewayAuthorize`）和节点转发模块清单（`GatewayNodeModules`）。授权用同一条已匹配的路由决定 URL 令牌、权限和审计；`server/service/account/gateway.go` 集中身份头逻辑；`server/cmd/server/launch.go` 按三种模式装配。
-- `server/gateway/`：`gateway.go` 装配与路由，`node.go` 节点管理与 WebSocket 接入，`proxy.go` 节点视角的请求分流与转发（转发前剥离用户凭据），`bootstrap.go` 节点视角的启动数据聚合，`middleware.go` 复用认证/权限/审计，并通过 `Options` 注入的 `TrustIdentity`、`CredentialHeaders` 清理与重建身份头、剥离凭据头，`response.go` 统一 JSON 输出。
+- `server/config/cluster.go` 读取并校验部署环境变量，是运行模式常量 `ModeServer`、`ModeCenter`、`ModeAgent` 的唯一来源。端口转发规则按节点保存，由 `server/cluster/node/portmap.go` 校验。
+- `server/cmd/server/launch.go` 根据模式启动单机应用，或调用 `server/cluster/launch.go` 的 `RunCenter`、`RunAgent`。中控装配节点服务和告警，向 `server/app` 提供节点权限元数据和根目录校验、切换回调；本机不注册节点 API。网关匹配规范路由键，再调用本机实例的认证、启动数据和审计入口；账户身份头规则仍在 `server/service/account/gateway.go`。公网网关意外停止时，中控结束本机服务并返回错误。
+- `server/cluster/gateway/`：`gateway.go` 装配与路由，`node.go` 节点管理与 WebSocket 接入，`proxy.go` 节点视角的请求分流与转发（转发前剥离用户凭据），`bootstrap.go` 节点视角的启动数据聚合，`middleware.go` 复用认证/权限/审计，并通过 `Options` 注入的 `TrustIdentity`、`CredentialHeaders` 清理与重建身份头、剥离凭据头，`response.go` 统一 JSON 输出。
 - 前端（`webview/src/`）：`views/node/nodes.vue`（节点管理）、`views/node/portmaps.vue`（端口转发）、`views/node/widget/`（`node-actions`、`node-create-modal`、`node-edit-modal`、`portmap-actions`、`node-portmap-modal`）、`helper/node.ts`、`helper/portmap.ts`、`component/node-switcher.vue`、`stores/node.ts`（节点列表的唯一来源，含并发合并的 `load` 与共享轮询 `poll`，切换器、节点管理与端口转发页共用）。后端按节点整体替换规则，`portmapPatch` 在每次增删改前先读取最新规则列表，避免覆盖他人修改。

@@ -18,16 +18,15 @@ import (
 
 	"isrvd/server/config"
 	"isrvd/server/service/cron"
-	"isrvd/server/service/node"
 )
 
-func TestCenterNodeStoreRejectsBadRootAndAllowsCorrection(t *testing.T) {
+func TestRootHooksRejectBadCandidateAndAllowCorrection(t *testing.T) {
 	previous := config.Current()
 	t.Cleanup(func() { config.Publish(previous) })
 	dir := t.TempDir()
 	filename := filepath.Join(dir, "config.yml")
 	t.Setenv("ISRVD_CONFIG", filename)
-	t.Setenv("ISRVD_MODE", config.ModeCenter)
+	t.Setenv("ISRVD_MODE", config.ModeServer)
 	oldRoot, badRoot, nextRoot := t.TempDir(), t.TempDir(), t.TempDir()
 	writeConfig := func(root string) {
 		t.Helper()
@@ -37,9 +36,6 @@ func TestCenterNodeStoreRejectsBadRootAndAllowsCorrection(t *testing.T) {
 		}
 	}
 	writeConfig(oldRoot)
-	if err := os.WriteFile(filepath.Join(badRoot, "node-list.yml"), []byte("["), 0600); err != nil {
-		t.Fatal(err)
-	}
 	if err := config.Init(); err != nil {
 		t.Fatal(err)
 	}
@@ -52,17 +48,27 @@ func TestCenterNodeStoreRejectsBadRootAndAllowsCorrection(t *testing.T) {
 	})
 
 	running := config.Current()
-	nodes, err := node.NewService(running)
-	if err != nil {
-		t.Fatal(err)
+	activeRoot := oldRoot
+	validate := func(root string) error {
+		if root == badRoot {
+			return errors.New("invalid candidate root")
+		}
+		return nil
 	}
-	defer nodes.Close()
-	if _, err := nodes.NodeCreate(&node.NodeRequest{Name: "original"}); err != nil {
-		t.Fatal(err)
+	apply := func(root string) error {
+		if got := config.Current().Server.RootDirectory; got != activeRoot {
+			t.Errorf("visible root before apply = %q, want %q", got, activeRoot)
+		}
+		if err := validate(root); err != nil {
+			return err
+		}
+		activeRoot = root
+		return nil
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	app := &App{
-		nodes: nodes, lifecycleCtx: ctx, cronRuntime: cron.NewRuntime(), wsConfig: &websocket.ServerConfig{},
+		options:      StartOptions{ValidateRoot: validate, ApplyRoot: apply},
+		lifecycleCtx: ctx, cronRuntime: cron.NewRuntime(), wsConfig: &websocket.ServerConfig{},
 		serviceGeneration: &serviceGeneration{cfg: running, cancel: func() {}},
 	}
 	app.resetRequestContext()
@@ -89,8 +95,8 @@ func TestCenterNodeStoreRejectsBadRootAndAllowsCorrection(t *testing.T) {
 
 	writeConfig(badRoot)
 	app.reload(ctx, true)
-	if config.Current() != running || len(nodes.NodeList()) != 1 {
-		t.Fatal("failed reload changed the running revision or node list")
+	if config.Current() != running || activeRoot != oldRoot {
+		t.Fatal("failed reload changed the running revision or active storage")
 	}
 	save(nextRoot, running.Revision(), http.StatusConflict)
 	saved, err := config.Stored()
@@ -99,19 +105,8 @@ func TestCenterNodeStoreRejectsBadRootAndAllowsCorrection(t *testing.T) {
 	}
 	save(nextRoot, saved.Revision(), http.StatusOK)
 	app.reload(ctx, false)
-	if config.Current().Server.RootDirectory != nextRoot || len(nodes.NodeList()) != 0 {
-		t.Fatal("corrected configuration and node storage were not installed")
-	}
-	if _, err := nodes.NodeCreate(&node.NodeRequest{Name: "after-correction"}); err != nil {
-		t.Fatal(err)
-	}
-	restarted, err := node.NewService(config.Current())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer restarted.Close()
-	if list := restarted.NodeList(); len(list) != 1 || list[0].Name != "after-correction" {
-		t.Fatal("new node was not persisted under the installed root")
+	if config.Current().Server.RootDirectory != nextRoot || activeRoot != nextRoot {
+		t.Fatal("corrected configuration and storage were not installed")
 	}
 }
 

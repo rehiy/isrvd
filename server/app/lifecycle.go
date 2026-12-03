@@ -18,9 +18,9 @@ import (
 	"isrvd/server/service/overview"
 )
 
-// watchReload 统一持有 HTTP 服务与信号生命周期，避免多个退出回调抢先终止进程。
-func (app *App) watchReload(server *http.Server, listener net.Listener) {
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+// watchReload 在 HTTP 停止或启动入口取消时统一清理服务。
+func (app *App) watchReload(parent context.Context, server *http.Server, listener net.Listener) error {
+	ctx, stop := context.WithCancel(parent)
 	defer stop()
 
 	hup := make(chan os.Signal, 1)
@@ -64,17 +64,18 @@ func (app *App) watchReload(server *http.Server, listener net.Listener) {
 		listenErr <- server.ListenAndServe()
 	}()
 
+	var err error
 	select {
-	case err := <-listenErr:
-		if !errors.Is(err, http.ErrServerClosed) {
-			logman.Error("httpd server stopped", "error", err)
+	case err = <-listenErr:
+		if errors.Is(err, http.ErrServerClosed) {
+			err = nil
 		}
 	case <-ctx.Done():
-		logman.Info("received signal, shutting down...")
 	}
 
 	stop()
 	app.shutdown(server, reloadDone)
+	return err
 }
 
 func (app *App) cancelServiceRequests() {
@@ -209,8 +210,8 @@ func (app *App) installServices(g *serviceGeneration, force bool) (*config.Snaps
 		g.closeDocker()
 		return candidate, err
 	}
-	if app.nodes != nil {
-		if installErr = app.nodes.ApplyRoot(candidate.Server.RootDirectory); installErr != nil {
+	if applyRoot := app.options.ApplyRoot; applyRoot != nil {
+		if installErr = applyRoot(candidate.Server.RootDirectory); installErr != nil {
 			g.cancel()
 			g.closeDocker()
 			return nil, installErr

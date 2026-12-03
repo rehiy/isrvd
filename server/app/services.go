@@ -37,7 +37,7 @@ import (
 const serviceProbeTimeout = 5 * time.Second
 
 // optionalModules 依赖外部服务、初始化失败时整体不可用的模块。
-var optionalModules = map[string]bool{"ssh": true, "node": true, "apisix": true, "caddy": true, "docker": true, "swarm": true, "compose": true}
+var optionalModules = map[string]bool{"ssh": true, "apisix": true, "caddy": true, "docker": true, "swarm": true, "compose": true}
 
 // serviceGeneration owns the resources and immutable settings installed together at startup or reload.
 type serviceGeneration struct {
@@ -119,9 +119,6 @@ func (app *App) startServices(previous *serviceGeneration) {
 		logman.Warn("WebSSH service unavailable", "error", err)
 	} else {
 		available.markReady("ssh", nil)
-	}
-	if config.IsCenter() {
-		available.markReady("node", nil)
 	}
 
 	dockerRaw := g.dockerSvc.Raw()

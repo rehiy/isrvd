@@ -33,7 +33,7 @@ func (g *gateway) nodePath(w http.ResponseWriter, r *http.Request) {
 		// 节点管理属于中控：在节点视角下打开的页面同样要能管理节点，按中控自己的接口处理
 		g.mux.ServeHTTP(w, r)
 	case !g.nodeModules[module]:
-		g.proxy.ServeHTTP(w, r) // 账号、AI 助手、SSH 等始终作用于中控
+		g.proxy.ServeHTTP(w, r) // 中控专属模块或不属于节点转发的路径
 	case rest == "api/overview/bootstrap":
 		g.nodeBootstrap(w, r, id)
 	default:

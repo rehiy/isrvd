@@ -35,6 +35,12 @@ type ConfigSaveResult struct {
 	Revision string `json:"revision"` // 本次持久化提交的版本
 }
 
+// InvalidRootError 表示候选根目录未通过装配层提供的只读校验。
+type InvalidRootError struct{ cause error }
+
+func (err *InvalidRootError) Error() string { return err.cause.Error() }
+func (err *InvalidRootError) Unwrap() error { return err.cause }
+
 // ConfigUpdate 一次性更新补丁指定的分区。
 func ConfigUpdate(req ConfigPatch, validateRoot func(string) error) (string, error) {
 	if config.IsAgent() {
@@ -142,7 +148,9 @@ func ConfigUpdate(req ConfigPatch, validateRoot func(string) error) (string, err
 			draft.Links = req.Links
 		}
 		if validateRoot != nil && (oldRoot != newRoot || newRoot != config.Current().Server.RootDirectory) {
-			return validateRoot(newRoot)
+			if err := validateRoot(newRoot); err != nil {
+				return &InvalidRootError{cause: err}
+			}
 		}
 		return nil
 	})

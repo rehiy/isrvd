@@ -243,9 +243,10 @@ func (app *App) accountTOTPDisable(c *gin.Context) {
 	respondSuccess(c, "TOTP 二次验证已禁用", nil)
 }
 
-// accountRouteList 返回所有已注册路由及其权限元信息
+// accountRouteList 返回本机及装配层额外提供的路由权限元信息。
 func (app *App) accountRouteList(c *gin.Context) {
 	routes := slices.Collect(maps.Values(app.routeIndex))
+	routes = append(routes, app.options.PermissionRoutes...)
 	slices.SortFunc(routes, func(a, b Route) int {
 		return cmp.Or(cmp.Compare(a.Module, b.Module), cmp.Compare(a.Key, b.Key))
 	})

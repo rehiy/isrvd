@@ -74,7 +74,7 @@ def main() -> int:
         for method in operations:
             if method in ('get', 'post', 'put', 'patch', 'delete'):
                 documented.add(method + ' ' + canonical(path))
-    for match in NODE_ROUTE_PATTERN.finditer(read('server/service/node/permission.go')):
+    for match in NODE_ROUTE_PATTERN.finditer(read('server/cluster/node/permission.go')):
         path = re.sub(r'^/api', '', match[2], count=1)
         documented.add(match[1].lower() + ' ' + canonical(path))
     for match in COPILOT_ROUTE_PATTERN.finditer(read('server/app/ctrl_copilot.go')):

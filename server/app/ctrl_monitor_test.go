@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -122,10 +121,6 @@ func TestMonitorPermissionsAndAvailability(t *testing.T) {
 		if check.status == http.StatusBadRequest && (body.Success || body.Message == "" || body.Message == "监控时间窗口无效") {
 			t.Fatalf("binding error details were lost: %+v", body)
 		}
-	}
-	modules := GatewayNodeModules()
-	if !slices.Contains(modules, "monitor") {
-		t.Fatal("monitor routes missing from node forwarding")
 	}
 	for _, route := range app.defineOverviewRoutes() {
 		if route.Path == "/overview/monitor" {

@@ -8,7 +8,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"isrvd/server/config"
-	"isrvd/server/service/node"
 	"isrvd/server/service/system"
 )
 
@@ -40,12 +39,9 @@ func (app *App) systemConfigUpdate(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	var validateRoot func(string) error
-	if app.nodes != nil {
-		validateRoot = node.ValidateRoot
-	}
-	revision, err := system.ConfigUpdate(req, validateRoot)
+	revision, err := system.ConfigUpdate(req, app.options.ValidateRoot)
 	if err != nil {
+		var invalidRoot *system.InvalidRootError
 		status := http.StatusInternalServerError
 		switch {
 		case errors.Is(err, config.ErrRevisionConflict):
@@ -53,7 +49,7 @@ func (app *App) systemConfigUpdate(c *gin.Context) {
 			return
 		case errors.Is(err, config.ErrReloadPending):
 			status = http.StatusConflict
-		case errors.Is(err, config.ErrInvalidNotifyConfig), errors.Is(err, config.ErrInvalidClusterConfig), errors.Is(err, node.ErrInvalidStore):
+		case errors.Is(err, config.ErrInvalidNotifyConfig), errors.Is(err, config.ErrInvalidClusterConfig), errors.As(err, &invalidRoot):
 			status = http.StatusBadRequest
 		}
 		respondError(c, status, err.Error())

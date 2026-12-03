@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/rehiy/libgo/websocket"
 
 	"isrvd/server/config"
 	"isrvd/server/service/account"
@@ -30,13 +31,13 @@ func TestGatewayBootstrapSkipsLocalBusinessProbes(t *testing.T) {
 	t.Cleanup(accountService.Close)
 	app := &App{
 		lifecycleCtx: t.Context(),
+		options:      StartOptions{NodeManagement: true},
 		serviceGeneration: &serviceGeneration{
 			accountSvc: accountService, overviewSvc: overview.NewService(),
 		},
 	}
 	var calls int
 	app.availability.Store(&availableServices{probes: map[string]func(context.Context) bool{
-		"node": nil,
 		"apisix": func(context.Context) bool {
 			calls++
 			return true
@@ -44,8 +45,6 @@ func TestGatewayBootstrapSkipsLocalBusinessProbes(t *testing.T) {
 	}})
 	app.resetRequestContext()
 	t.Cleanup(app.requestsCancel)
-	originalApp := running.Swap(app)
-	t.Cleanup(func() { running.Store(originalApp) })
 
 	for _, username := range []string{"", "owner"} {
 		req := httptest.NewRequest(http.MethodGet, "/api/overview/bootstrap", nil)
@@ -53,7 +52,7 @@ func TestGatewayBootstrapSkipsLocalBusinessProbes(t *testing.T) {
 		req.Header.Set("X-Test-User", username)
 		account.TrustGatewayIdentity(req)
 
-		status, body, err := GatewayBootstrap(req)
+		status, body, err := app.ExternalBootstrap(req)
 		if err != nil || status != http.StatusOK {
 			t.Fatalf("bootstrap returned %d, error %v", status, err)
 		}
@@ -81,12 +80,17 @@ func TestGatewayBootstrapSkipsLocalBusinessProbes(t *testing.T) {
 	}
 	local := &BootstrapResponse{}
 	app.fillBootstrap(t.Context(), "owner", true, local)
-	if calls != 1 || !local.Probe.Apisix {
-		t.Fatal("local bootstrap did not run its business probe")
+	if calls != 1 || !local.Probe.Apisix || !local.Probe.Node {
+		t.Fatal("local bootstrap lost a business probe or the node capability")
+	}
+	app.options = StartOptions{}
+	app.fillBootstrap(t.Context(), "owner", true, local)
+	if local.Probe.Node {
+		t.Fatal("local bootstrap exposes the node capability without center routes")
 	}
 }
 
-func TestGatewayAuthorizeUsesMatchedRouteForQueryToken(t *testing.T) {
+func TestExternalAuthorizeUsesRouteMetadata(t *testing.T) {
 	previous := config.Current()
 	snapshot := *previous
 	snapshot.THA = &config.THAConfig{}
@@ -102,36 +106,36 @@ func TestGatewayAuthorizeUsesMatchedRouteForQueryToken(t *testing.T) {
 	t.Cleanup(accountService.Close)
 	app := &App{
 		lifecycleCtx: t.Context(),
-		routeIndex:   make(map[string]Route),
 		serviceGeneration: &serviceGeneration{
 			accountSvc: accountService,
 		},
 	}
+	app.routeIndex = make(map[string]Route)
 	for _, route := range app.collectRoutes() {
 		app.routeIndex[route.Method+" "+APINamespace+route.Path] = route
 	}
-	app.initGatewayPermissions()
+	app.options.PermissionRoutes = []Route{
+		{Key: "GET /api/node/nodes", Method: http.MethodGet, Path: "/node/nodes", Module: "node", Label: "查询节点列表"},
+	}
 	app.resetRequestContext()
 	t.Cleanup(app.requestsCancel)
-	originalApp := running.Swap(app)
-	t.Cleanup(func() { running.Store(originalApp) })
 
 	for _, tt := range []struct {
-		name, method, path string
-		header, websocket  bool
-		status             int
-		audit              bool
+		name, method, path, key string
+		header, websocket       bool
+		status                  int
+		audit                   bool
 	}{
-		{name: "download", method: "GET", path: "/api/filer/download", status: http.StatusOK},
-		{name: "parameterized log stream", method: "GET", path: "/api/docker/container/test/logs/stream", status: http.StatusOK},
-		{name: "ordinary GET", method: "GET", path: "/api/monitor/host", status: http.StatusUnauthorized},
-		{name: "websocket", method: "GET", path: "/api/shell", websocket: true, status: http.StatusOK, audit: true},
-		{name: "shell without upgrade", method: "GET", path: "/api/shell", status: http.StatusUnauthorized},
+		{name: "download", method: "GET", path: "/api/filer/download", key: "GET /api/filer/download", status: http.StatusOK},
+		{name: "parameterized log stream", method: "GET", path: "/api/docker/container/test/logs/stream", key: "GET /api/docker/container/:id/logs/stream", status: http.StatusOK},
+		{name: "ordinary GET", method: "GET", path: "/api/monitor/host", key: "GET /api/monitor/host", status: http.StatusUnauthorized},
+		{name: "websocket", method: "GET", path: "/api/shell", websocket: true, key: "GET /api/shell", status: http.StatusOK, audit: true},
+		{name: "shell without upgrade", method: "GET", path: "/api/shell", key: "GET /api/shell", status: http.StatusUnauthorized},
 		{name: "post upgrade", method: "POST", path: "/api/filer/download", websocket: true, status: http.StatusUnauthorized},
-		{name: "head query token", method: "HEAD", path: "/api/filer/download", status: http.StatusUnauthorized},
-		{name: "head with valid header", method: "HEAD", path: "/api/filer/download", header: true, status: http.StatusForbidden},
-		{name: "unclean path with valid header", method: "GET", path: "/api/filer/../filer/download", header: true, status: http.StatusForbidden},
-		{name: "ordinary GET with valid header", method: "GET", path: "/api/monitor/host", header: true, status: http.StatusOK},
+		{name: "method mismatch with query token", method: http.MethodHead, path: "/api/filer/download", key: "GET /api/filer/download", status: http.StatusUnauthorized},
+		{name: "unmatched request with valid header", method: http.MethodGet, path: "/api/unknown", header: true, status: http.StatusForbidden},
+		{name: "ordinary GET with valid header", method: "GET", path: "/api/monitor/host", header: true, key: "GET /api/monitor/host", status: http.StatusOK},
+		{name: "node listing with valid header", method: http.MethodGet, path: "/api/node/nodes", header: true, key: "GET /api/node/nodes", status: http.StatusOK},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequest(tt.method, tt.path+"?token="+token, nil)
@@ -142,9 +146,55 @@ func TestGatewayAuthorizeUsesMatchedRouteForQueryToken(t *testing.T) {
 				req.Header.Set("Connection", "Upgrade")
 				req.Header.Set("Upgrade", "websocket")
 			}
-			user, audit, status, err := GatewayAuthorize(req)
+			user, audit, status, err := app.ExternalAuthorize(req, tt.key)
 			if status != tt.status || audit != tt.audit || (status == http.StatusOK) != (user == "owner" && err == nil) {
 				t.Fatalf("authorization returned %d, user %q, audit %v, error %v", status, user, audit, err)
+			}
+		})
+	}
+}
+
+func TestNodePermissionCatalogDoesNotRegisterLocalRoutes(t *testing.T) {
+	const nodeKey = "GET /api/node/nodes"
+	nodeRoutes := []Route{{Key: nodeKey, Method: http.MethodGet, Path: "/node/nodes", Module: "node", Label: "查询节点列表"}}
+	for _, tt := range []struct {
+		mode    string
+		options StartOptions
+	}{
+		{mode: "server"},
+		{mode: "center", options: StartOptions{PermissionRoutes: nodeRoutes}},
+		{mode: "agent", options: StartOptions{AllowEmptyOrigin: true}},
+	} {
+		t.Run(tt.mode, func(t *testing.T) {
+			app := &App{
+				Engine: gin.New(), options: tt.options, routeIndex: make(map[string]Route),
+				wsConfig: &websocket.ServerConfig{AllowEmptyOrigin: tt.options.AllowEmptyOrigin},
+			}
+			app.initRoutes()
+			if _, ok := app.routeIndex[nodeKey]; ok {
+				t.Fatal("node route leaked into the local route index")
+			}
+			w := httptest.NewRecorder()
+			app.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/node/nodes", nil))
+			if w.Code != http.StatusNotFound {
+				t.Fatalf("local node route returned %d, want 404", w.Code)
+			}
+
+			w = httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			app.accountRouteList(c)
+			var response struct{ Payload []Route }
+			if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
+				t.Fatal(err)
+			}
+			found := 0
+			for _, route := range response.Payload {
+				if route.Key == nodeKey && route.Module == "node" && route.Label == nodeRoutes[0].Label && route.Access == AccessPerm {
+					found++
+				}
+			}
+			if want := len(tt.options.PermissionRoutes); found != want || len(response.Payload) != len(app.routeIndex)+want {
+				t.Fatalf("permission catalog size = %d, node entries = %d, want %d", len(response.Payload), found, want)
 			}
 		})
 	}

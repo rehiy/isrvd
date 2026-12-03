@@ -9,7 +9,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GIN = 'github.com/gin-gonic/gin'
-HTTP_ADAPTERS = ('isrvd/server/app', 'isrvd/server/gateway', 'isrvd/server/cmd/server')
+CLUSTER = 'isrvd/server/cluster'
+SERVER_CMD = 'isrvd/server/cmd/server'
+HTTP_ADAPTERS = ('isrvd/server/app', f'{CLUSTER}/gateway', SERVER_CMD)
 OPENAPI = 'isrvd/server/openapi'
 OPENAPI_GEN = 'isrvd/server/cmd/openapi-gen'
 
@@ -34,9 +36,13 @@ def forbidden_path(graph, root, forbidden, *, follow=lambda _: True):
 
 def violations(graph):
     for root in sorted(graph):
+        if not within(root, CLUSTER):
+            for imported in graph[root]:
+                if within(imported, CLUSTER) and (root != SERVER_CMD or imported != CLUSTER):
+                    yield f'{root} -> {imported}'
         if within(root, 'isrvd/pkgs'):
             yield forbidden_path(graph, root, lambda p: within(p, 'isrvd/server'))
-        if within(root, 'isrvd/server/service'):
+        if within(root, 'isrvd/server/service') or within(root, f'{CLUSTER}/node'):
             yield forbidden_path(graph, root, lambda p: any(within(p, a) for a in HTTP_ADAPTERS))
             # Existing third-party SDKs (e.g. libgo/websocket) use Gin internally.
             yield forbidden_path(graph, root, lambda p: within(p, GIN), follow=lambda p: within(p, 'isrvd'))

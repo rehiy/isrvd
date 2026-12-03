@@ -84,6 +84,6 @@ func (app *App) fillBootstrap(ctx context.Context, username string, probeLocalSe
 		resp.Probe.ApisixMonitor = app.apisixMonitor != nil && app.apisixMonitor.Configured()
 		resp.Probe.CaddyMonitor = app.caddyMonitor != nil && app.caddyMonitor.Configured()
 	}
-	_, resp.Probe.Node = probes["node"]
+	resp.Probe.Node = app.options.NodeManagement
 	resp.Probe.Copilot = snapshot.Copilot.BaseURL != "" && snapshot.Copilot.APIKey != ""
 }

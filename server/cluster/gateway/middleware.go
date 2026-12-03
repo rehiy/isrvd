@@ -9,7 +9,7 @@ import (
 	"isrvd/pkgs/helper"
 )
 
-// Auditor 把网关处理的操作记入 isrvd 的审计日志（实现见 app.Audit）
+// Auditor 把网关处理的操作记入本机应用当前的审计日志。
 type Auditor interface {
 	BodyRead(r *http.Request) string
 	AuditRecord(r *http.Request, username, ip string, statusCode int, startTime time.Time, body string)
@@ -18,7 +18,7 @@ type Auditor interface {
 // authorized 统一执行节点管理与业务转发的认证、路由权限校验和审计。
 func (g *gateway) authorized(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		user, audit, status, err := g.Authorize(r)
+		user, audit, status, err := g.Authorize(r, g.routeKey(r))
 		if err != nil {
 			fail(w, r, status, err.Error())
 			return

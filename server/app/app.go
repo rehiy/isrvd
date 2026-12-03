@@ -15,7 +15,6 @@ import (
 	"isrvd/public"
 	"isrvd/server/config"
 	"isrvd/server/service/cron"
-	"isrvd/server/service/node"
 	"isrvd/server/service/overview"
 )
 
@@ -43,19 +42,17 @@ const (
 type App struct {
 	*gin.Engine
 	*serviceGeneration
-	servicesMu         sync.RWMutex
-	requestCtxMu       sync.RWMutex
-	cleanupWG          sync.WaitGroup
-	cronRuntime        *cron.Runtime
-	lifecycleCtx       context.Context
-	lifecycleCancel    context.CancelFunc
-	nodes              *node.Service
-	requestsCtx        context.Context
-	requestsCancel     context.CancelFunc
-	wsConfig           *websocket.ServerConfig
-	gatewayPermissions *http.ServeMux
-	gatewayRouteIndex  map[string]Route
-	routeIndex         map[string]Route // METHOD+完整路径 → 路由索引
+	servicesMu      sync.RWMutex
+	requestCtxMu    sync.RWMutex
+	cleanupWG       sync.WaitGroup
+	cronRuntime     *cron.Runtime
+	lifecycleCtx    context.Context
+	lifecycleCancel context.CancelFunc
+	options         StartOptions
+	requestsCtx     context.Context
+	requestsCancel  context.CancelFunc
+	wsConfig        *websocket.ServerConfig
+	routeIndex      map[string]Route // METHOD+完整路径 → 路由索引
 }
 
 // Route 定义单个路由的完整信息（同时用于注册、权限验证和审计控制）
@@ -75,15 +72,17 @@ type Route struct {
 	ExplicitGrant      bool   `json:"explicitGrant,omitempty"` // 成员编辑时须单独勾选
 }
 
-// StartApp 启动应用并阻塞到收到退出信号。
-//
-// listener 为 nil 时按配置的 listenAddr 监听；非 nil 时直接在它上面提供服务，
-// 用于中控与受管机模式：isrvd 只在回环端口上服务，对外入口由网关或隧道承担。
-// nodes 仅在中控模式提供。
-//
-// 运行模式取自 config.Cluster()。受管机的请求只会经中控隧道到达，来源已由中控校验并去掉了
-// Origin，因此放行空 Origin；带 Origin 的请求（浏览器直接访问回环端口）仍按 allowedOrigins 校验。
-func StartApp(listener net.Listener, nodes *node.Service) {
+// StartOptions 由启动入口提供各部署形态额外需要的能力；零值用于单机。
+type StartOptions struct {
+	PermissionRoutes []Route            // 外部入口的权限元数据，不注册到本机 HTTP 路由
+	NodeManagement   bool               // 启动数据中的节点管理能力
+	ValidateRoot     func(string) error // 保存前只读校验候选数据目录
+	ApplyRoot        func(string) error // 发布配置前切换外部存储，失败须保留旧状态
+	AllowEmptyOrigin bool               // 受管机接收经中控校验并移除 Origin 的请求
+}
+
+// New 初始化本机应用与服务。
+func New(options StartOptions) *App {
 	lifecycleCtx, lifecycleCancel := context.WithCancel(context.Background())
 	cfg := config.Current()
 	app := &App{
@@ -91,10 +90,10 @@ func StartApp(listener net.Listener, nodes *node.Service) {
 		lifecycleCtx:    lifecycleCtx,
 		lifecycleCancel: lifecycleCancel,
 		cronRuntime:     cron.NewRuntime(),
-		nodes:           nodes,
+		options:         options,
 		wsConfig: &websocket.ServerConfig{
 			AllowedOrigins:   cfg.Server.AllowedOrigins,
-			AllowEmptyOrigin: config.IsAgent(),
+			AllowEmptyOrigin: options.AllowEmptyOrigin,
 		},
 		routeIndex: make(map[string]Route),
 	}
@@ -109,10 +108,11 @@ func StartApp(listener net.Listener, nodes *node.Service) {
 	app.startServices(nil)
 	app.initRoutes()
 
-	// 路由与权限索引完整初始化后才对网关发布，避免启动期间并发读写索引。
-	running.Store(app)
-	defer running.Store(nil)
+	return app
+}
 
+// Serve 在指定监听器提供服务；listener 为 nil 时使用配置地址。
+func (app *App) Serve(ctx context.Context, listener net.Listener) error {
 	server := &http.Server{
 		Addr:              config.Current().Server.ListenAddr,
 		Handler:           app.Engine,
@@ -123,7 +123,7 @@ func StartApp(listener net.Listener, nodes *node.Service) {
 			return context.Background()
 		},
 	}
-	app.watchReload(server, listener)
+	return app.watchReload(ctx, server, listener)
 }
 
 // initRoutes 注册所有路由，服务可用性由 serviceAvailableMiddleware 动态检查
@@ -145,10 +145,6 @@ func (app *App) initRoutes() {
 	// 注册所有声明的模块路由
 	for _, route := range app.collectRoutes() {
 		app.registerRoute(r, route)
-	}
-
-	if config.IsCenter() {
-		app.initGatewayPermissions()
 	}
 
 	// NoRoute: /api/* 返回 JSON 404，其他路径走静态文件 + SPA fallback

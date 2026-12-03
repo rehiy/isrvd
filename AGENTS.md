@@ -27,11 +27,12 @@
 仓库不是单一线性依赖链，当前 import 边界为：
 
 ```text
-server/cmd/server ────────────→ server/config + server/app + server/gateway + server/service/{account,node,notify}
+server/cmd/server ────────────→ server/config + server/app + server/cluster
+server/cluster ──────────────→ server/app + server/cluster/{gateway,node} + server/config + server/service/{account,notify}
 server/cmd/openapi-gen ───────→ server/openapi（不 import 业务包）
-server/gateway ───────────────→ server/service/node + server/i18n + pkgs/helper
+server/cluster/gateway ───────→ server/cluster/node + server/i18n + pkgs/helper
 server/config ────────────────→ pkgs/cstore
-server/service/node ──────────→ server/config + server/i18n + pkgs/cstore + libgo/wstunnel
+server/cluster/node ──────────→ server/config + server/i18n + pkgs/cstore + libgo/wstunnel
 server/service/{account,apisix,...} → server/config / pkgs/*
 server/service/{docker,webssh} → server/service/shell（终端桥接复用）
 server/service/cron → server/service/notify（任务失败）；主机资源告警由 app 注入 monitor 的用量消费回调接入 notify
@@ -40,19 +41,21 @@ server/service/metrics → server/config + server/service/{monitor,docker} + pkg
 server/service/{local,docker,apisix,caddy} → pkgs/prometheus（协议抓取、解析、累计量差分和文本编码）
 server/service/notify ────────→ server/config + pkgs/apisix + libgo/certify（证书到期检测，客户端由 app 注入；Caddy 证书经 `notify.CaddyCert` 由 app 适配，notify 不依赖 service/caddy）
 server/app ────────────────→ server/config + server/service/{account,apisix,monitor,...} + pkgs/* + server/i18n + public
-server/service/{compose,docker,metrics,node,shell,system} → server/i18n（TC 或 TR；i18n 只依赖标准库）
+server/service/{compose,docker,metrics,shell,system} → server/i18n（TC 或 TR；i18n 只依赖标准库）
 ```
 
 - `pkgs/`：底层客户端、存储适配、SDK 类型转换及跨服务复用的基础能力；不依赖 `server/` 下任何包
-- `server/service/{account,apisix,...}`：业务组合、参数校验、稳定 API 类型转换；服务构造函数接收配置快照或已构造的能力，底层客户端通常由所属服务构造；不得依赖 `server/app`、`server/gateway`、`server/cmd/server` 或通过仓库内包依赖 Gin。第三方 SDK 自身内部依赖 Gin 不受此限（需要请求信息时接收 `*http.Request`、`context.Context` 或普通结构体）
+- `server/service/{account,apisix,...}` 与 `server/cluster/node`：业务组合、参数校验、稳定 API 类型转换；服务构造函数接收配置快照或已构造的能力，底层客户端通常由所属服务构造；不得依赖 `server/app`、`server/cluster/gateway`、`server/cmd/server` 或通过仓库内包依赖 Gin。第三方 SDK 自身内部依赖 Gin 不受此限（需要请求信息时接收 `*http.Request`、`context.Context` 或普通结构体）
 - 来源读取与业务转换归对应模块：`local/host_source.go` 读取系统与设备，`host_stat.go` 定义主机展示转换、过滤与派生使用率，`host_metrics.go` 定义指标映射；`docker/container_snapshot.go` 定义容器样本与资源投影，`container_metrics.go` 提供指标映射；APISIX/Caddy 的 `monitor_convert.go` 管理来源指标选择、单位、健康口径与差分基线；`swarm/resource_source.go` 读取拓扑，`resource_convert.go` 纯归并任务样本、去重和业务分桶，不访问历史。来源模块不得依赖 `monitor`。
 - `pkgs/prometheus/`：`client.go` 抓取与响应限长，`decode.go` 协议解析，`series.go` 序列身份、累计量差分与重置，`text.go` 文本编码和标签转义。不得包含网关白名单、业务健康判断或历史策略。网关读取独立于管理 API 探活。
 - `server/service/monitor/`：只编排来源与转换器，管理采样调度、并发、状态、缓存与历史；`local_monitor.go` 保留公开 `Collector`，只组合主机/Docker 来源、配置快照、历史清理与启停；`host_monitor.go`、`docker_monitor.go` 各自拥有来源状态、存储及采样任务，并完成实时采集与后台保存，`sampling.go` 负责共享采样循环、采集与写入状态及样本有效期；`history_record.go` 定义主机/容器存储记录，`history_store.go` 实现存储，`history_scan.go` 按日期扫描并维护稀疏偏移，`history_policy.go` 统一保留窗口、桶宽与过期文件清理，`history_query.go` 查询记录历史；`container_query.go` 持有容器增量索引并提供样本读取和只读资源投影；`gateway_sampler.go` 负责单端点采样与生命周期，`gateway_query.go` 查询网关状态与历史，`apisix_monitor.go`、`caddy_monitor.go` 和 `swarm_query.go` 为薄装配/查询入口。各来源流水线保留独立生命周期，不另设共享监控包。Swarm 用量复用 Docker 样本，不重复采集；`metrics/local_export.go` 读取已保存记录后调用来源指标映射，不触发采样。
 - `server/app/`：Gin HTTP/WebSocket 入口、路由索引、中间件与响应封装。`services.go` 的 `serviceGeneration` 持有配置快照、服务对象及后台任务，`lifecycle.go` 负责重载切换与退出。APISIX/Caddy 重试只更新当前代际的可用性快照，供指标和证书告警回调读取。采集状态通过 monitor 的读取函数注入 `metrics`，不重复转换状态类型。
-- `server/gateway/`：中控模式的网关（节点管理 API、`/n/<节点ID>/` 转发、受管机隧道入口），以 `http.Handler` 形式由 `cmd/server` 装配；不依赖 `server/app`、`server/config` 与 `server/service/account`（编译期只经 `service/node` 间接依赖 `config`），与账户体系的唯一接缝是 `Options` 里的 `UserHeader`、`TrustIdentity`、`CredentialHeaders`（实现见 `service/account/gateway.go`：`TrustGatewayIdentity` 内部身份头的清理与重建、`GatewayCredentialHeaders` 凭据头清单；center 模式下回环来源的身份头由 `account.Auth` 自行识别，认证中间件不感知模式），网关内不得直接读取配置或调用认证函数；无业务含义的 HTTP 小工具（`RemoteHost`、`IsWebSocket`、`MuxPattern`）统一放在 `pkgs/helper`，不得在各处重复实现；页面一律由 webview 提供；`?token=` 的适用范围与 isrvd 保持一致，由 `cmd/server` 通过 `Options.QueryTokenRoutes`（来自 `app.GatewayRoutes()`）注入，不得在网关里另写一份路由清单；需要转发的业务模块同样由 `cmd/server` 通过 `Options.NodeModules`（同样来自 `app.GatewayRoutes()`，默认全部转发，仅 `app/gateway.go` 的 `centerModules`（`account`、`copilot`）不转发，新增中控专属模块时只改这一处）注入，网关不维护模块白名单；节点管理路由元信息统一由 `service/node.PermissionRoutes()` 提供，中控权限目录与网关注册共用，Gin 路径到 `http.ServeMux` 模式的转换统一用 `helper.MuxPattern`；节点管理及业务转发经 `Options.Authorize`（`app.GatewayAuthorize`，位于 `app/gateway.go`，一次完成认证与路由权限校验）放行，禁止仅以是否登录放行；上游不可达返回 502，不得当作未登录（401）；操作经 `Options.Audit`（`app.Audit()`，写入 app 当前的审计服务，重载后自动指向新实例）按 isrvd 审计基线记录，不得另建 `AuditService` 写同一目录；会随配置重载变化的值（如 `allowedOrigins`）以函数传入、每次读取，不得在启动时固化
-- 节点模块按职责组织：`service/node/node.go` 定义持久化实体 `Node` 与在线响应 `NodeInfo`，`store.go` 只持久化 `Node` 并返回提交快照，`auth.go` 聚合认证、限流与 token 处理，`session.go` 管理会话与传输，`agent.go` 含两端共用的协商协议（版本、`AgentInfo`、能力标识）与受管机常连客户端（隧道流按首字节分流为 HTTP 与端口转发流），`proxy.go` 只负责改写目标并转发、不处理用户凭据（凭据由网关 `withoutCredentials` 在转发前剥离），`portmap.go` 定义端口转发规则与校验，`portmap_wire.go` 是两端共用的线路头部、UDP 分帧与中继工具及受管机侧转发流处理入口，`portmap_listener.go` 是中控侧 TCP/UDP 监听器与规则生命周期（监听地址和端口按规则指定，随节点规则保存和生效）。网关的节点 HTTP/WebSocket 接入、转发、启动数据聚合、中间件、响应分别放在 `gateway/{node,proxy,bootstrap,middleware,response}.go`，`gateway.go` 只负责装配与路由。部署环境配置在 `server/config/cluster.go` 定义、读取与校验。
+- `server/cluster/` 的根包拥有中控和受管机的启动、监听和退出，以及节点告警装配；模块外仅 `server/cmd/server` 可在生产代码中导入根包，不得直接导入集群子包。`server/cluster/gateway/` 负责节点管理 HTTP、节点视角转发和隧道入口，不直接依赖 `server/app`、`server/config` 或账户服务。`TrustIdentity`、`UserHeader` 和 `CredentialHeaders` 由集群装配从账户服务注入；HTTP 工具 `RemoteHost`、`IsWebSocket`、`MuxPattern` 统一用 `pkgs/helper`；页面由 webview 提供。
+- 网关从本机 `RouteKeys` 派生匹配索引和转发模块，账户、AI 助手、节点管理仍留在中控。节点管理路由由 `node.PermissionRoutes()` 声明，供网关注册和账户权限目录共用，不注册到本机路由表。网关向本机实例传递规范路由键，由当前代际统一判定查询令牌、附加权限和审计，不维护第二套权限规则，也不通过全局应用实例调用。
+- 中控装配持有节点服务；`app.StartOptions` 接收保存前的只读目录校验及候选复核后、发布前的同步切换回调，失败保留旧运行状态。中控继续使用 `app` 当前代际的认证、审计和启动数据；上游不可达返回 502，不得当作未登录（401）。审计不可另建服务写入同一目录；可热更新的配置（如 `allowedOrigins`）以函数传入、按请求读取。
+- 多节点代码集中在 `server/cluster/`，保持 `gateway → node` 的单向依赖。`server/cluster/node/node.go` 定义持久化实体 `Node` 与在线响应 `NodeInfo`，`store.go` 只持久化 `Node` 并返回提交快照，`auth.go` 聚合认证、限流与 token 处理，`session.go` 管理会话与传输，`agent.go` 含两端共用的协商协议（版本、`AgentInfo`、能力标识）与受管机常连客户端（隧道流按首字节分流为 HTTP 与端口转发流），`proxy.go` 只负责改写目标并转发、不处理用户凭据（凭据由网关 `withoutCredentials` 在转发前剥离），`portmap.go` 定义端口转发规则与校验，`portmap_wire.go` 是两端共用的线路头部、UDP 分帧与中继工具及受管机侧转发流处理入口，`portmap_listener.go` 是中控侧 TCP/UDP 监听器与规则生命周期（监听地址和端口按规则指定，随节点规则保存和生效）。网关的节点 HTTP/WebSocket 接入、转发、启动数据聚合、中间件、响应分别放在 `gateway/{node,proxy,bootstrap,middleware,response}.go`，`gateway.go` 只负责装配与路由。部署环境配置在 `server/config/cluster.go` 定义、读取与校验。
 - `server/openapi/`：OpenAPI 文档生成核心，静态解析 `server/app`、`server/service`、`server/config`、`pkgs` 源码（只读文件，不 import 任何业务包）；入口是 `server/cmd/openapi-gen`（仅参数解析与写文件）。一次 `Generate` 使用独立的 `generator`，状态不得放在包级变量
-- `server/cmd/server/`：`main.go` 按 `config.Init → run` 初始化并启动；`launch.go` 按环境变量 `ISRVD_MODE`（`server`/`center`/`agent`）装配并调用 `app.StartApp`，是唯一的组装点，业务逻辑不得写在这里。构建与运行一律用包路径 `./server/cmd/server`（含多个文件，不能再用单文件路径）
+- `server/cmd/server/`：`main.go` 调用 `config.Init`；`launch.go` 负责信号与模式分派，单机启动 `app`，中控和受管机调用 `cluster` 根包。业务逻辑不得写在命令入口。构建与运行一律用包路径 `./server/cmd/server`（含多个文件，不能再用单文件路径）
 
 ### 禁止
 
@@ -129,7 +132,7 @@ docs/
 | `server/app/ctrl_overview.go` | `docs/references/overview.md` |
 | `server/app/ctrl_local.go` | `docs/references/local.md` |
 | `server/app/ctrl_shell.go` | `docs/references/shell.md` |
-| `server/gateway/`、`server/service/node/` | `docs/references/node/` 下对应文件，部署与行为变化同步 `docs/multi-node.md` |
+| `server/cluster/{gateway,node}/` | `docs/references/node/` 下对应文件，部署与行为变化同步 `docs/multi-node.md` |
 | `pkgs/*/`（数据结构变更） | 对应 docs 文件中的字段表 |
 | 新增路由/模块 | `docs/SKILL.md` 索引表 + 决策树、`docs/permissions.md` 权限点表 |
 | API 调用脚本变更 | `docs/scripts/api.sh`、`api.js`、`api.py` 中受影响的实现 |
@@ -221,7 +224,7 @@ docs/
 
 - **查询接口不加 `Get` 后缀**：方法名本身已表达"获取"语义（`Stat()`、`Probe()`、`Info()`、`JoinToken()`、`ConfigAll()`），查询方法保持 `Stat()`、`Probe()` 等形式
 - **`Get` 仅用于必要场景**：当方法名去掉 `Get` 后会与已有方法冲突或语义不明时，才可保留 `Get` 后缀
-- **模块前缀**：`docker`、`swarm`、`apisix`、`caddy`、`account`、`system`、`filer`、`compose`、`cron`、`node`（`server/gateway` 的处理函数同样遵循 `{module}{Resource}{Action}`，如 `nodeCreate`）
+- **模块前缀**：`docker`、`swarm`、`apisix`、`caddy`、`account`、`system`、`filer`、`compose`、`cron`、`node`（`server/cluster/gateway` 的处理函数同样遵循 `{module}{Resource}{Action}`，如 `nodeCreate`）
 - **资源名**：单数形式，不重复模块语义
 - **禁止**：`动词+资源` 命名（`CreateRoute`、`ListContainers`、`apisixCreateRoute`）
 - **注意**：类名为 `Docker` 时 `ContainerList` 不缩写为 `List`；类名为 `Apisix` 时 `RouteList` 不缩写为 `List`
@@ -291,7 +294,7 @@ docs/
 
 ### 配置结构体与 Provider
 
-- 顶层 `Config`（`server/config/types.go`）当前包含 `Schema`、`Server`、`Password`、`Passkey`、`OIDC`、`THA`、`Copilot`、`Notify`、`Apisix`、`Caddy`、`Docker`、`Monitor`、`Metrics`、`Marketplace`、`PortMap`、`Links`、`Members`
+- 顶层 `Config`（`server/config/types.go`）当前包含 `Schema`、`Server`、`Password`、`Passkey`、`OIDC`、`THA`、`Copilot`、`Notify`、`Apisix`、`Caddy`、`Docker`、`Monitor`、`Metrics`、`Marketplace`、`Links`、`Members`
 - `PUT /api/system/config` 使用 `system.ConfigPatch` 按分区提交：为 nil 的分区跳过更新，支持保留的密钥字段留空时沿用原值
 - 应用故障告警阈值由 `config.ValidateNotifyUpdate` 严格校验 API 提交，`config.FaultAlertNormalize` 兼容旧配置；两者共用阈值规则，`0` 或缺省使用默认值，旧配置的越界值回退默认值且不自动开启告警
 - 多节点部署仅通过环境变量 `ISRVD_MODE`、`ISRVD_CENTER_URL`、`ISRVD_NODE_TOKEN` 传入，由 `config.Init` 读取并通过 `config.Cluster()` 返回副本；不持久化到 YAML/etcd，不由配置 API 管理，修改后重启生效
@@ -331,7 +334,7 @@ docs/
 - 新增或修改后端词条后，用 `python3 scripts/gen-zh-hant.py --check` 校验后端繁體是否与后端英文词典同步，并运行 `python3 scripts/check-go-locales.py --strict` 和 `python3 webview/scripts/check-locales.py --strict` 核对词条和占位符
 - 匹配顺序：先按整条（含占位符模板）匹配，未命中再按 `": "` 分段逐段翻译，因此 `fmt.Errorf("...: %w")` 包装出的错误链与 `"xxx: %s"` 都能命中；登记时 `"xxx失败: %w"` 也可只写 `"xxx失败"`
 - 含占位符的条目按模板匹配，字面量越长的模板越具体、优先命中；动词只支持 `%s`/`%d`/`%v`/`%w`/`%q`/`%T`，且译文的动词序列必须与中文原文一致，不使用索引动词（`%[1]s`）
-- `server/gateway` 的 `success` / `fail`（原生 `http.Handler`）与 `server/app` 的 `respondSuccess` / `respondError` 是 JSON 响应的唯二出口，新增响应必须走它们，否则提示文案不会翻译
+- `server/cluster/gateway` 的 `success` / `fail`（原生 `http.Handler`）与 `server/app` 的 `respondSuccess` / `respondError` 是 JSON 响应的唯二出口，新增响应必须走它们，否则提示文案不会翻译
 - 服务层（如直接输出 WebSocket 终端提示）用 `i18n.TC(ctx, "中文")`：`languageMiddleware` 已把语言写入请求的普通 context，服务方法传入请求 `ctx` 即可
 - 浏览器的 WebSocket / EventSource 无法自定义请求头，前端通过 `?lang=` 查询参数携带界面语言（`service/client.ts` 的 `wsUrl`、`helper/log.ts`）；新增这类连接必须同样带上 `lang`
 - `pkgs/` 的中文错误会经 `fmt.Errorf("...: %w")` 冒泡到响应，同样需要在英文词典里登记；新增文案后自行扫描 `server/` 与 `pkgs/` 里的 `errors.New` / `fmt.Errorf` / `respond*` / 路由 `Label` / `i18n.TC` / `i18n.TR`，确认英文词典都已覆盖
@@ -368,7 +371,7 @@ docs/
 
 ## 8) 服务初始化
 
-启动顺序：`main → config.Init → run → app.StartApp`；`run` 按环境变量 `ISRVD_MODE` 选择 `server`（直接 `StartApp`）、`center`（先启动网关再 `StartApp`）或 `agent`（先启动隧道客户端再 `StartApp`），详见 `docs/multi-node.md`
+启动顺序：`main → config.Init → run`；`run` 统一接收退出信号，按 `ISRVD_MODE` 选择单机 `app.New().Serve()`、`cluster.RunCenter` 或 `cluster.RunAgent`。应用负责 `SIGHUP` 和配置热重载；多节点监听、隧道和告警生命周期由集群根包管理，详见 `docs/multi-node.md`。
 
 可用性检查：由各 `service` 层的 `CheckAvailability(ctx)` 方法负责（`server/service/docker`、`server/service/swarm`、`server/service/apisix`、`server/service/caddy`、`server/service/compose`）。
 
