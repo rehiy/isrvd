@@ -3,7 +3,7 @@ package config
 import (
 	"context"
 	"crypto/hmac"
-	crand "crypto/rand"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -302,7 +302,7 @@ func readSnapshot(saveMigration bool) (*Snapshot, error) {
 // 版本仅可在同一次进程运行中比较，不能用来推测配置中的密钥。
 var revisionKey = sync.OnceValue(func() []byte {
 	key := make([]byte, sha256.Size)
-	_, _ = crand.Read(key) // 当前 Go 版本在系统随机源失败时终止进程。
+	_, _ = rand.Read(key) // 当前 Go 版本在系统随机源失败时终止进程。
 	return key
 })
 

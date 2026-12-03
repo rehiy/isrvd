@@ -2,7 +2,7 @@ package compose
 
 import (
 	"context"
-	crand "crypto/rand"
+	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -378,7 +378,7 @@ func (s *Service) swarmServicesReconcile(ctx context.Context, project, original 
 		if previous, ok := old[name]; ok {
 			id = previous.ID
 			var tokenBytes [16]byte
-			if _, err := crand.Read(tokenBytes[:]); err != nil {
+			if _, err := rand.Read(tokenBytes[:]); err != nil {
 				return nil, withRollback(fmt.Errorf("生成更新标识失败: %w", err))
 			}
 			token := hex.EncodeToString(tokenBytes[:])

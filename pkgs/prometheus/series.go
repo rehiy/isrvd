@@ -1,7 +1,7 @@
 package prometheus
 
 import (
-	crand "crypto/rand"
+	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"math"
@@ -53,7 +53,7 @@ func (p *Snapshot) Update(series map[string]Series, process *float64, now time.T
 	}
 	if !valid || p.epoch == "" {
 		var id [16]byte
-		if _, err := crand.Read(id[:]); err != nil {
+		if _, err := rand.Read(id[:]); err != nil {
 			panic(err)
 		}
 		p.epoch = hex.EncodeToString(id[:])

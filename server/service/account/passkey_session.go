@@ -1,7 +1,7 @@
 package account
 
 import (
-	crand "crypto/rand"
+	"crypto/rand"
 	"encoding/hex"
 	"fmt"
 	"sync"
@@ -101,6 +101,6 @@ func (s *passkeySessionStore) pop(id string) *passkeySession {
 // newSessionID 生成随机 session ID（32 位十六进制字符串）
 func newSessionID() string {
 	b := make([]byte, 16)
-	crand.Read(b)
+	rand.Read(b)
 	return hex.EncodeToString(b)
 }

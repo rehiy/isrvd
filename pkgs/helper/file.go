@@ -2,7 +2,7 @@ package helper
 
 import (
 	"context"
-	crand "crypto/rand"
+	"crypto/rand"
 	"errors"
 	"io"
 	"os"
@@ -38,7 +38,7 @@ func RootFileWrite(ctx context.Context, root *os.Root, name string, createOnly b
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	staged := filepath.Join(filepath.Dir(name), ".isrvd-write-"+crand.Text())
+	staged := filepath.Join(filepath.Dir(name), ".isrvd-write-"+rand.Text())
 	file, err := root.OpenFile(staged, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err

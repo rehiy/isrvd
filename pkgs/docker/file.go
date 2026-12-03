@@ -3,7 +3,7 @@ package docker
 import (
 	"archive/tar"
 	"context"
-	crand "crypto/rand"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -228,7 +228,7 @@ func (s *DockerService) ContainerFileWrite(ctx context.Context, containerID, fil
 
 // ContainerFileCreateOnly 写入临时文件，再以硬链接原子发布，避免容器内同名写入。
 func (s *DockerService) ContainerFileCreateOnly(ctx context.Context, containerID, filePath, content string) error {
-	staged := path.Join(path.Dir(filePath), ".isrvd-create-"+crand.Text())
+	staged := path.Join(path.Dir(filePath), ".isrvd-create-"+rand.Text())
 	quotedStage := command.POSIXQuote(staged)
 	if _, err := s.ContainerExecRun(ctx, containerID, "/bin/sh", "mkdir -m 700 -- "+quotedStage, 10); err != nil {
 		return err

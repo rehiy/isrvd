@@ -175,7 +175,7 @@ docs/
   - `isrvd/pkgs/*` → `pkg<Name>`：`pkgApisix`、`pkgCaddy`、`pkgCompose`、`pkgSwarm`
   - `isrvd/server/service/*` → `svc<Name>`：`svcDocker`
   - 外部上游同名包 → 上游项目名或上游目录名：`dockerswarm`、`ghwgpu`、`openapiutil`、`teautil`、`tchttp`、`tcerrors`
-- 声明名不可用时沿用生态既有短名，不另造新词：`client_model/go` 固定用 `dto`；`crypto/rand` 在以随机为语义的文件中固定用 `crand`，避免与 `math/rand` 混读。
+- 声明名不可用时沿用生态既有短名，不另造新词：`client_model/go` 固定用 `dto`。`crypto/rand` 默认不加别名；仅在同一文件导入其他同名包且发生冲突时用 `crand`。
 - 同一文件内同一上游的多个子包，别名要成体系且互相可区分，不得出现两个语义相同的别名指向不同包。
 - 改别名必须同步改完所有引用点；不得用 `.` 导入或 `_` 导入绕过同名冲突。
 
