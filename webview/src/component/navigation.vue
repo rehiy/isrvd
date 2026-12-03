@@ -5,8 +5,6 @@ import { configGroups, usePortal } from '@/stores'
 
 import { canAccessRoute } from '@/router'
 
-import { NODE_LIST_PERM } from '@/helper/node'
-
 const MENU_PREFIXES = {
     local: '/local/',
     apisix: '/apisix/',
@@ -31,8 +29,7 @@ class NavigationBar extends Vue {
     @Prop({ type: Boolean, default: false }) readonly collapsed!: boolean
 
     get configGroups() {
-        const canViewConfig = this.portal.hasPerm('GET /api/system/config') || this.portal.hasPerm('PUT /api/system/config')
-        return configGroups.filter(item => canViewConfig || item.id === 'metrics' && this.portal.hasPerm('metrics'))
+        return configGroups.filter(item => this.canView(`/system/config/${item.id}`))
     }
 
     get apisixLinks() {
@@ -44,18 +41,14 @@ class NavigationBar extends Vue {
             { path: '/apisix/ssls', label: 'SSL 证书', icon: 'fa-certificate' },
             { path: '/apisix/plugin-configs', label: '插件配置', icon: 'fa-puzzle-piece' },
         ]
-        return links.filter(link => canAccessRoute(this.$router.resolve(link.path), this.portal.hasPerm))
+        return links.filter(link => this.canView(link.path))
     }
 
     mobileSidebarVisible = false
     expanded = new Set<Menu>()
 
-    get canListNodes() {
-        return this.portal.hasPerm(NODE_LIST_PERM)
-    }
-
-    get nodeVisible() {
-        return !this.portal.currentNodeId && this.canListNodes
+    canView(path: string) {
+        return canAccessRoute(this.$router.resolve(path), this.portal.hasPerm)
     }
 
     get composeDeployVisible() {
@@ -450,13 +443,13 @@ export default toNative(NavigationBar)
       </router-link>
 
       <!-- 用户管理 -->
-      <router-link v-if="!portal.currentNodeId && portal.hasPerm('GET /api/account/members')" to="/account/members" class="nav-link" active-class="nav-link-active" :title="collapsed ? $t('用户管理') : ''">
+      <router-link v-if="canView('/account/members')" to="/account/members" class="nav-link" active-class="nav-link-active" :title="collapsed ? $t('用户管理') : ''">
         <i class="fas fa-users"></i>
         <span v-if="!collapsed">{{ $t('用户管理') }}</span>
       </router-link>
 
       <!-- 受管机折叠子菜单 -->
-      <div v-if="nodeVisible">
+      <div v-if="canView('/node')">
         <button v-if="collapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('node') }" :title="$t('集中管控')" @click.stop="toggleMenu('node')">
           <i class="fas fa-sitemap"></i>
         </button>
@@ -467,11 +460,11 @@ export default toNative(NavigationBar)
             <i class="fas fa-chevron-down ml-auto text-xs transition-transform duration-200" :class="{ 'rotate-180': expanded.has('node') }"></i>
           </button>
           <div v-show="expanded.has('node')" class="mt-1 ml-4 pl-3 border-l-2 border-slate-200 space-y-1">
-            <router-link v-if="canListNodes" to="/node/access" class="nav-link" :class="{ 'nav-link-active': isActive('/node/access') }">
+            <router-link to="/node/access" class="nav-link" :class="{ 'nav-link-active': isActive('/node/access') }">
               <i class="fas fa-server"></i>
               <span>{{ $t('节点管理') }}</span>
             </router-link>
-            <router-link v-if="canListNodes" to="/node/portmaps" class="nav-link" :class="{ 'nav-link-active': isActive('/node/portmaps') }">
+            <router-link to="/node/portmaps" class="nav-link" :class="{ 'nav-link-active': isActive('/node/portmaps') }">
               <i class="fas fa-right-left"></i>
               <span>{{ $t('端口转发') }}</span>
             </router-link>

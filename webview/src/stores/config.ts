@@ -39,18 +39,17 @@ const RELOAD_POLL_INTERVAL = 500
 const RELOAD_CONFIRM_TIMEOUT = 15_000
 const LEGACY_READBACK_TIMEOUT = 5_000
 const viewingNode = Boolean(nodeLocation().id)
+const centerConfigSections: ConfigSection[] = ['password', 'passkey', 'oidc', 'tha', 'copilot']
 
 /** 配置分组导航定义：顺序即展示顺序 */
-export const configGroups = ([
+export const configGroups: ConfigGroupMeta[] = [
     { id: 'service', label: '基础服务', description: '端口、目录、上传、跨域与 JWT', icon: 'fa-server', sections: ['server'] },
     { id: 'auth', label: '登录认证', description: '密码、Passkey、OIDC 与代理 Header 登录', icon: 'fa-shield-halved', sections: ['password', 'passkey', 'oidc', 'tha'] },
     { id: 'gateway', label: '网关容器', description: 'APISIX、Caddy 与 Docker 连接参数', icon: 'fa-route', sections: ['apisix', 'caddy', 'docker'] },
     { id: 'metrics', label: '监控指标', description: '监控采集与指标出口', icon: 'fa-chart-line', sections: ['monitor', 'metrics'] },
     { id: 'alert', label: '告警通知', description: '通知通道、资源阈值与应用故障告警', icon: 'fa-bell', sections: ['notify'] },
     { id: 'integrations', label: '扩展集成', description: 'AI 助手、应用市场与导航链接', icon: 'fa-puzzle-piece', sections: ['copilot', 'marketplace', 'links'] },
-] satisfies ConfigGroupMeta[])
-    .filter(item => !viewingNode || item.id !== 'auth')
-    .map(item => ({ ...item, sections: item.sections.filter(section => !viewingNode || section !== 'copilot') }))
+]
 
 /** 默认配置，保证各分区字段完整，避免表单绑定出现 undefined */
 function defaultConfig(): AllConfig {
@@ -161,6 +160,9 @@ export const useConfigStore = defineStore('config', () => {
     function changedPayload(): Partial<AllConfig> {
         const payload: Record<string, unknown> = {}
         for (const section of configGroups.flatMap(item => item.sections)) {
+            if (viewingNode && centerConfigSections.includes(section)) {
+                continue
+            }
             const value = sectionPayload(section)
             if (JSON.stringify(value) !== JSON.stringify(baseline.value[section])) {
                 payload[section] = value

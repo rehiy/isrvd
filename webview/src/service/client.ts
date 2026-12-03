@@ -2,6 +2,8 @@ import axios, { AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } 
 
 import { useLocaleStore } from '@/stores/locale'
 
+import { nodePath } from '@/helper/node'
+
 export interface APIResponse<T = unknown> {
     success: boolean
     message?: string
@@ -26,7 +28,9 @@ export interface HttpBlobClient {
 export type NotificationType = 'success' | 'error' | 'warning' | 'info'
 
 export type HttpRequestConfig = AxiosRequestConfig & {
-    // 跨节点后台读请求由区块处理错误；节点侧 401 不代表中控会话失效。
+    // 指定目标视角；空字符串指向中控或单机，省略时使用当前页面视角。
+    nodeId?: string
+    // 由调用方处理请求错误。
     inlineErrors?: boolean
     silentStatuses?: readonly number[]
 }
@@ -84,7 +88,10 @@ export const interceptors = (
         return session !== undefined
     }
 
-    const attachAuth = (config: InternalAxiosRequestConfig) => {
+    const attachAuth = (config: InternalAxiosRequestConfig & Pick<HttpRequestConfig, 'nodeId'>) => {
+        if (config.nodeId !== undefined) {
+            config.baseURL = nodePath(config.nodeId) + 'api/'
+        }
         requestSessions.set(config, state.sessionVersion)
         if (state.token) {
             config.headers['Authorization'] = state.token

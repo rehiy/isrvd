@@ -52,8 +52,9 @@ export const useNodeStore = defineStore('node', () => {
         return inflight
     }
 
-    // 开始周期刷新，返回停止函数；同一时刻只有一个页面轮询
+    // 进入节点管理页面时立即静默刷新，再开始轮询。
     function poll() {
+        load(true)
         const timer = setInterval(() => load(true), POLL_INTERVAL)
         return () => clearInterval(timer)
     }

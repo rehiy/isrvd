@@ -1,7 +1,14 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import type { RouteLocationNormalized, RouteRecordRaw } from 'vue-router'
 
-import { isCenterPage, nodeLocation } from '@/helper/node'
+import { NODE_LIST_PERM, nodeLocation } from '@/helper/node'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    centerOnly?: boolean
+    permissions?: string[]
+  }
+}
 
 const routes: RouteRecordRaw[] = [
   {
@@ -70,19 +77,22 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/node',
     name: 'node',
-    redirect: '/node/access'
-  },
-  {
-    path: '/node/access',
-    name: 'node-access',
-    component: () => import('@/views/node/nodes.vue'),
-    meta: { title: '节点管理' }
-  },
-  {
-    path: '/node/portmaps',
-    name: 'node-portmaps',
-    component: () => import('@/views/node/portmaps.vue'),
-    meta: { title: '端口转发' }
+    redirect: '/node/access',
+    meta: { centerOnly: true, permissions: [NODE_LIST_PERM] },
+    children: [
+      {
+        path: 'access',
+        name: 'node-access',
+        component: () => import('@/views/node/nodes.vue'),
+        meta: { title: '节点管理' }
+      },
+      {
+        path: 'portmaps',
+        name: 'node-portmaps',
+        component: () => import('@/views/node/portmaps.vue'),
+        meta: { title: '端口转发' }
+      }
+    ]
   },
   {
     path: '/apisix',
@@ -325,7 +335,7 @@ const routes: RouteRecordRaw[] = [
     path: '/account/members',
     name: 'account-members',
     component: () => import('@/views/account/members.vue'),
-    meta: { title: '用户管理', permissions: ['GET /api/account/members'] }
+    meta: { title: '用户管理', centerOnly: true, permissions: ['GET /api/account/members'] }
   },
   {
     path: '/account/password',
@@ -361,7 +371,7 @@ const routes: RouteRecordRaw[] = [
         path: 'auth',
         name: 'config-auth',
         component: () => import('@/views/system/config/auth.vue'),
-        meta: { title: '登录认证' }
+        meta: { title: '登录认证', centerOnly: true }
       },
       {
         path: 'gateway',
@@ -409,9 +419,9 @@ export function setRouterGuard(hasPerm: HasPermission, ready: () => boolean) {
 }
 
 // 初始导航可能先于启动鉴权，权限返回后页面挂载前再使用同一规则检查。
-export function canAccessRoute(to: Pick<RouteLocationNormalized, 'path' | 'meta'>, hasPerm?: HasPermission): boolean {
+export function canAccessRoute(to: Pick<RouteLocationNormalized, 'path' | 'meta'>, hasPerm?: HasPermission, nodeId = nodeLocation().id): boolean {
   // 视角由页面路径决定，无需等待登录或 bootstrap，冷启动也不能挂载中控管理页面
-  if (nodeLocation().id && isCenterPage(to.path)) {
+  if (nodeId && to.meta.centerOnly) {
     return false
   }
 
@@ -419,7 +429,7 @@ export function canAccessRoute(to: Pick<RouteLocationNormalized, 'path' | 'meta'
     return true
   }
 
-  const permissions = to.meta.permissions as string[] | undefined
+  const permissions = to.meta.permissions
   if (permissions) {
     return permissions.some(hasPerm)
   }

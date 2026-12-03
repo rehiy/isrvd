@@ -1,7 +1,5 @@
 import type { AxiosRequestConfig } from 'axios'
 
-import { nodePath } from '@/helper/node'
-
 import { http, httpBlob, absUrl } from './client'
 import type { HttpRequestConfig } from './client'
 import type {
@@ -1004,7 +1002,7 @@ class ApiService {
 
     nodeHostSample(id: string, signal: AbortSignal) {
         return this.monitorHostInspect({ since: 0 }, {
-            baseURL: nodePath(id) + 'api/',
+            nodeId: id,
             signal,
             timeout: 5000,
             inlineErrors: !!id

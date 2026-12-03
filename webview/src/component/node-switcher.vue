@@ -3,7 +3,9 @@ import { Component, Vue, Watch, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
-import { isCenterPage, NODE_LIST_PERM, switchNode } from '@/helper/node'
+import { canAccessRoute } from '@/router'
+
+import { NODE_LIST_PERM, switchNode } from '@/helper/node'
 
 import Dropdown from '@/component/dropdown.vue'
 
@@ -60,7 +62,7 @@ class NodeSwitcher extends Vue {
             return
         }
         // 详情页资源属于原节点；中控管理页面切到子节点时也回到概览
-        const resetPage = Object.keys(this.$route.params).length > 0 || (id !== '' && isCenterPage(this.$route.path))
+        const resetPage = Object.keys(this.$route.params).length > 0 || !canAccessRoute(this.$route, undefined, id)
         const hash = resetPage ? '#/overview' : window.location.hash
         switchNode(id, hash)
     }
