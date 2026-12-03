@@ -61,7 +61,7 @@ isrvd
 
 **安装脚本**：系统服务使用 `/install/` 或本地 `isrvd-system.sh`，全容器化使用 `/install/?script=docker` 或本地 `isrvd-docker.sh`。在 `install` 前导出上述环境变量；默认角色为单机，系统服务写入仅 root 可读的 systemd drop-in（`installer.conf`），Docker 脚本传入容器环境。Docker 的 agent 模式不发布 8080（Caddy/APISIX 业务端口仍按镜像发布）。更新及卸载使用对应脚本，`update` 保留现有角色，不读取安装器环境来切换角色。
 
-两种安装脚本均可用 `install --data PATH` 指定持久化数据根目录（默认 `/srv/isrvd`），例如 `bash isrvd-system.sh install --data /mnt/isrvd-data`。新安装的主配置为 `DATA/isrvd.yml`（0600），旧版 `DATA/conf/isrvd.yml` 继续按原路径使用；目录须为非根绝对路径、不能与安装目录重叠。`update` 恢复原有挂载，不接受用 `--data` 迁移已有数据；卸载保留数据目录与主配置。
+两种安装脚本均可用 `install --data PATH` 指定持久化数据根目录（默认 `/srv/isrvd`），例如 `bash isrvd-system.sh install --data /mnt/isrvd-data`。主配置为 `DATA/isrvd.yml`（0600）。安装器在启动兼容的部署时，把受管的 `DATA/conf/isrvd.yml` 迁到新路径，新服务验证成功后将旧文件归档为 `conf/isrvd.yml.migrated.*`。目录须为非根绝对路径、不能与安装目录重叠。`update` 恢复原有挂载，不接受用 `--data` 迁移已有数据；卸载保留数据目录与主配置。
 
 Docker `update` 会临时保留旧容器（更名为 `isrvd-update-backup`），新容器通过启动检查后才删除旧容器；失败时恢复旧容器。更新中断遗留备份容器时需先处理再重试。
 

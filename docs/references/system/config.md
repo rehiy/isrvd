@@ -2,7 +2,7 @@
 
 ## 配置存储
 
-`ISRVD_CONFIG` 指定配置位置。直接运行二进制且未设置时，读取 `./config.yml`（兼容旧变量 `CONFIG_PATH`）。安装脚本和 Docker 镜像的新默认位置是数据根目录的 `isrvd.yml`，旧版 `conf/isrvd.yml` 继续受支持。
+`ISRVD_CONFIG` 指定配置位置。直接运行二进制且未设置时，读取 `./config.yml`（兼容旧变量 `CONFIG_PATH`）。安装脚本和 Docker 镜像的默认位置是数据根目录的 `isrvd.yml`。通过安装脚本启动兼容部署时，受管的 `conf/isrvd.yml` 自动迁移，服务启动成功后将旧文件归档。手动替换镜像时，入口脚本仍可读取旧路径。
 
 ```bash
 ISRVD_CONFIG=/data/isrvd.yml ./isrvd
