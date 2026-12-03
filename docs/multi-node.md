@@ -160,6 +160,6 @@ ISRVD_MODE=agent ISRVD_CENTER_URL=https://center.example.com ISRVD_NODE_TOKEN="<
 其他：
 
 - `server/config/cluster.go` 读取、校验部署环境变量（运行模式常量 `ModeServer/ModeCenter/ModeAgent` 的唯一来源）；`server/config/portmap.go` 是 `portmap` 配置的方法与校验。
-- `server/app/gateway.go` 提供网关授权（`GatewayAuthorize`）、转发路由清单（`GatewayRoutes`、`centerModules`），并在 center 模式把节点权限并入路由索引；`server/service/account/gateway.go` 集中账户侧的身份头逻辑（`TrustGatewayIdentity`、`GatewayCredentialHeaders`、中控回环身份）；`server/cmd/server/launch.go` 按三种模式装配。
+- `server/app/gateway.go` 提供中控启动数据（`GatewayBootstrap`）、网关授权（`GatewayAuthorize`）和节点转发模块清单（`GatewayNodeModules`）。授权用同一条已匹配的路由决定 URL 令牌、权限和审计；`server/service/account/gateway.go` 集中身份头逻辑；`server/cmd/server/launch.go` 按三种模式装配。
 - `server/gateway/`：`gateway.go` 装配与路由，`node.go` 节点管理与 WebSocket 接入，`proxy.go` 节点视角的请求分流与转发（转发前剥离用户凭据），`bootstrap.go` 节点视角的启动数据聚合，`middleware.go` 复用认证/权限/审计，并通过 `Options` 注入的 `TrustIdentity`、`CredentialHeaders` 清理与重建身份头、剥离凭据头，`response.go` 统一 JSON 输出。
 - 前端（`webview/src/`）：`views/node/nodes.vue`（节点管理）、`views/node/portmaps.vue`（端口转发）、`views/node/widget/`（`node-actions`、`node-create-modal`、`node-edit-modal`、`portmap-actions`、`node-portmap-modal`）、`helper/node.ts`、`helper/portmap.ts`、`component/node-switcher.vue`、`stores/node.ts`（节点列表的唯一来源，含并发合并的 `load` 与共享轮询 `poll`，切换器、节点管理与端口转发页共用）。后端按节点整体替换规则，`portmapPatch` 在每次增删改前先读取最新规则列表，避免覆盖他人修改。

@@ -176,7 +176,7 @@ func TestConsumerKeyPermissionsResponsesAndAudit(t *testing.T) {
 		r.RemoteAddr = "127.0.0.1:12345"
 		r.Header.Set("X-Test-User", user)
 		account.TrustGatewayIdentity(r)
-		_, _, status, _ := GatewayAuthorize(r, false)
+		_, _, status, _ := GatewayAuthorize(r)
 		want := http.StatusForbidden
 		if user == "appkey" {
 			want = http.StatusOK

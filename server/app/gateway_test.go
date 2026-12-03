@@ -82,3 +82,67 @@ func TestGatewayBootstrapSkipsLocalBusinessProbes(t *testing.T) {
 		t.Fatal("local bootstrap did not run its business probe")
 	}
 }
+
+func TestGatewayAuthorizeUsesMatchedRouteForQueryToken(t *testing.T) {
+	previous := config.Current()
+	snapshot := *previous
+	snapshot.THA = &config.THAConfig{}
+	snapshot.Members = map[string]*config.MemberConfig{"owner": {Username: "owner", Founder: true}}
+	config.Publish(&snapshot)
+	t.Cleanup(func() { config.Publish(previous) })
+
+	token, err := account.ServiceToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	accountService := account.NewService()
+	t.Cleanup(accountService.Close)
+	app := &App{
+		lifecycleCtx: t.Context(),
+		routeIndex:   make(map[string]Route),
+		serviceGeneration: &serviceGeneration{
+			accountSvc: accountService,
+		},
+	}
+	for _, route := range app.collectRoutes() {
+		app.routeIndex[route.Method+" "+APINamespace+route.Path] = route
+	}
+	app.initGatewayPermissions()
+	app.resetRequestContext()
+	t.Cleanup(app.requestsCancel)
+	originalApp := running.Swap(app)
+	t.Cleanup(func() { running.Store(originalApp) })
+
+	for _, tt := range []struct {
+		name, method, path string
+		header, websocket  bool
+		status             int
+		audit              bool
+	}{
+		{name: "download", method: "GET", path: "/api/filer/download", status: http.StatusOK},
+		{name: "parameterized log stream", method: "GET", path: "/api/docker/container/test/logs/stream", status: http.StatusOK},
+		{name: "ordinary GET", method: "GET", path: "/api/monitor/host", status: http.StatusUnauthorized},
+		{name: "websocket", method: "GET", path: "/api/shell", websocket: true, status: http.StatusOK, audit: true},
+		{name: "shell without upgrade", method: "GET", path: "/api/shell", status: http.StatusUnauthorized},
+		{name: "post upgrade", method: "POST", path: "/api/filer/download", websocket: true, status: http.StatusUnauthorized},
+		{name: "head query token", method: "HEAD", path: "/api/filer/download", status: http.StatusUnauthorized},
+		{name: "head with valid header", method: "HEAD", path: "/api/filer/download", header: true, status: http.StatusForbidden},
+		{name: "unclean path with valid header", method: "GET", path: "/api/filer/../filer/download", header: true, status: http.StatusForbidden},
+		{name: "ordinary GET with valid header", method: "GET", path: "/api/monitor/host", header: true, status: http.StatusOK},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(tt.method, tt.path+"?token="+token, nil)
+			if tt.header {
+				req.Header.Set("Authorization", "Bearer "+token)
+			}
+			if tt.websocket {
+				req.Header.Set("Connection", "Upgrade")
+				req.Header.Set("Upgrade", "websocket")
+			}
+			user, audit, status, err := GatewayAuthorize(req)
+			if status != tt.status || audit != tt.audit || (status == http.StatusOK) != (user == "owner" && err == nil) {
+				t.Fatalf("authorization returned %d, user %q, audit %v, error %v", status, user, audit, err)
+			}
+		})
+	}
+}
