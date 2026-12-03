@@ -27,7 +27,6 @@ func initNodeTestConfig(t *testing.T) {
 func TestNodeRestoresOnlyExplicitPortMapBinds(t *testing.T) {
 	initNodeTestConfig(t)
 	root := t.TempDir()
-	cfg := &config.Snapshot{Server: &config.ServerConfig{RootDirectory: root}}
 	probe, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +51,7 @@ func TestNodeRestoresOnlyExplicitPortMapBinds(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	svc, err := NewService(cfg)
+	svc, err := NewService(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +70,7 @@ func TestNodeRestoresOnlyExplicitPortMapBinds(t *testing.T) {
 
 func TestNodePortMapRebindRollsBackListener(t *testing.T) {
 	initNodeTestConfig(t)
-	svc, err := NewService(&config.Snapshot{Server: &config.ServerConfig{RootDirectory: t.TempDir()}})
+	svc, err := NewService(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

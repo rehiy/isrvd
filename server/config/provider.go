@@ -115,18 +115,6 @@ func PreviewStored(force bool) (*Snapshot, error) {
 	return readStoredCandidate(force, false)
 }
 
-// PublishStored 读取并发布同一个持久化快照，避免覆盖并发 Update 的结果。
-func PublishStored(force bool) (*Snapshot, error) {
-	updateMu.Lock()
-	defer updateMu.Unlock()
-	if preparedReload != nil {
-		return nil, ErrReloadPending
-	}
-	snapshot, err := readStoredCandidate(force, true)
-	Publish(snapshot)
-	return snapshot, err
-}
-
 // PreparedReload 保留一个已经复核、可以安装的配置候选。
 type PreparedReload struct{ snapshot *Snapshot }
 
@@ -222,13 +210,7 @@ func UpdateStored(baseRevision *string, mutator func(*Snapshot) error) (string, 
 	return snapshot.Revision(), nil
 }
 
-// Stored 读取持久化配置供配置页编辑，不写入迁移结果或发布运行时快照。
-func Stored() (*Snapshot, error) {
-	stored, _, err := StoredAndRunning()
-	return stored, err
-}
-
-// StoredAndRunning 返回同一次配置读取时的持久化和运行快照。
+// StoredAndRunning 返回同一次读取的持久化和运行快照，不写入迁移结果或发布快照。
 func StoredAndRunning() (stored, running *Snapshot, err error) {
 	updateMu.Lock()
 	defer updateMu.Unlock()

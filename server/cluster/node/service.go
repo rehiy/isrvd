@@ -9,15 +9,13 @@ import (
 
 	"github.com/rehiy/libgo/logman"
 	"github.com/rehiy/libgo/strutil"
-
-	"isrvd/server/config"
 )
 
 var logger = logman.Named("node")
 
 // Service 中控侧节点服务
 type Service struct {
-	nodes *nodeStore // 应用配置时在 listenMu 与 mu 下替换，读指针持有任一锁
+	nodes *nodeStore // 启动时创建，存储内部负责记录并发读写
 
 	mu         sync.RWMutex
 	conns      map[string]*nodeConn // 节点 ID → 当前在线会话
@@ -31,10 +29,10 @@ type Service struct {
 }
 
 // NewService 创建中控侧节点服务；节点表保存在业务数据存储中（后端见 config.OpenData）
-func NewService(snapshot *config.Snapshot) (*Service, error) {
-	nodes, err := newNodeStore(snapshot.Server.RootDirectory)
+func NewService(root string) (*Service, error) {
+	nodes, err := newNodeStore(root)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidStore, err)
+		return nil, fmt.Errorf("初始化节点存储失败: %w", err)
 	}
 	s := &Service{
 		nodes:      nodes,

@@ -17,6 +17,19 @@ import (
 	"isrvd/server/config"
 )
 
+func publishSavedConfig(t *testing.T) {
+	t.Helper()
+	_, prepared, err := config.ReservePrepared(false, func(*config.Snapshot) bool { return true })
+	if err != nil || prepared == nil {
+		t.Fatalf("failed to reserve saved config: %v", err)
+	}
+	defer prepared.Release()
+	if _, matches, err := prepared.Recheck(false); err != nil || !matches {
+		t.Fatalf("saved config changed before publication: %v", err)
+	}
+	prepared.Publish()
+}
+
 func TestSystemRootDirectoryRequiresRestart(t *testing.T) {
 	previous := config.Current()
 	t.Cleanup(func() { config.Publish(previous) })
@@ -58,7 +71,7 @@ func TestSystemRootDirectoryRequiresRestart(t *testing.T) {
 		}
 	}
 	save(fmt.Sprintf(`{"rootDirectory":%q}`, nextRoot), http.StatusBadRequest)
-	if saved, err := config.Stored(); err != nil || saved == nil || saved.Revision() != running.Revision() {
+	if saved, _, err := config.StoredAndRunning(); err != nil || saved == nil || saved.Revision() != running.Revision() {
 		t.Fatalf("rejected save changed the persisted revision: %v", err)
 	}
 	for _, server := range []string{
@@ -67,9 +80,7 @@ func TestSystemRootDirectoryRequiresRestart(t *testing.T) {
 		`{"rootDirectory":"","title":"empty root"}`,
 	} {
 		save(server, http.StatusOK)
-		if _, err := config.PublishStored(false); err != nil {
-			t.Fatal(err)
-		}
+		publishSavedConfig(t)
 		if config.Current().Server.RootDirectory != oldRoot {
 			t.Fatal("API changed the deployment directory")
 		}
@@ -91,7 +102,7 @@ func TestSystemRootDirectoryRequiresRestart(t *testing.T) {
 	if config.Current() != running {
 		t.Fatal("reload partially applied a configuration with a changed deployment directory")
 	}
-	if saved, err := config.Stored(); err != nil || saved == nil || saved.Server.RootDirectory != nextRoot {
+	if saved, _, err := config.StoredAndRunning(); err != nil || saved == nil || saved.Server.RootDirectory != nextRoot {
 		t.Fatalf("reload did not preserve the saved deployment directory: %v", err)
 	}
 
@@ -226,9 +237,7 @@ links:
 	if err := os.WriteFile(filename, fixture, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := config.PublishStored(true); err != nil {
-		t.Fatal(err)
-	}
+	publishSavedConfig(t)
 
 	before, err := os.ReadFile(filename)
 	if err != nil {
@@ -293,7 +302,7 @@ links:
 	if got := config.Current().Server.Title; got != "original" {
 		t.Errorf("PUT changed the running snapshot before reload: %q", got)
 	}
-	stored, err := config.Stored()
+	stored, _, err := config.StoredAndRunning()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,9 +321,7 @@ links:
 	if len(stored.Links) != 0 || stored.Password.MinLength != previous.Password.MinLength {
 		t.Fatal("PUT did not distinguish an explicit empty list from omitted sections")
 	}
-	if _, err := config.PublishStored(false); err != nil {
-		t.Fatal(err)
-	}
+	publishSavedConfig(t)
 	active := request(http.MethodGet, "?stored=true", "", http.StatusOK)
 	if !bytes.Equal(active["savedRevision"], save["revision"]) || !bytes.Equal(active["runningRevision"], save["revision"]) {
 		t.Fatal("reload did not make the saved revision active")

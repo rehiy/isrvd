@@ -13,8 +13,6 @@ import (
 
 const nodeListFile = "node-list.yml"
 
-var ErrInvalidStore = errors.New("初始化节点存储失败")
-
 // nodeStore 带互斥的类型化列表。持久化交给业务数据存储（config.OpenData），
 // 与计划任务、SSH 主机一致：后端选择、原子写入与 etcd 同步都由 cstore 负责。
 type nodeStore struct {
