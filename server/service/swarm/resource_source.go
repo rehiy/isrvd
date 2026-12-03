@@ -15,8 +15,8 @@ type LocalTaskSource struct {
 	Containers []container.Summary
 }
 
-// ReadLocalTasks 只读取引擎身份和任务容器，不采集用量或访问历史。
-func ReadLocalTasks(ctx context.Context, engine *docker.DockerService, all bool) (*LocalTaskSource, error) {
+// LocalTaskSourceRead 只读取引擎身份和任务容器，不采集用量或访问历史。
+func LocalTaskSourceRead(ctx context.Context, engine *docker.DockerService, all bool) (*LocalTaskSource, error) {
 	if engine == nil {
 		return nil, fmt.Errorf("Docker 不可用")
 	}

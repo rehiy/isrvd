@@ -49,7 +49,7 @@ func TestSwarmResourceHistoryUsesLatestSamplePerReplica(t *testing.T) {
 		}
 	}
 	for _, sample := range samples {
-		converter.AddHistory(sample)
+		converter.HistorySampleAdd(sample)
 	}
 	services := map[string]*SwarmServiceResources{}
 	for _, service := range converter.Result().Services {

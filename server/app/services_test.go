@@ -77,9 +77,10 @@ func TestReloadProbesBeforeInterruptingRequests(t *testing.T) {
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"list":[]}`)), Header: make(http.Header)}, nil
 	})
 	oldCtx, stopOld := context.WithCancel(ctx)
+	oldMetrics := metrics.NewService(false, nil)
 	app := &App{
 		lifecycleCtx: ctx, cronRuntime: cron.NewRuntime(), wsConfig: &websocket.ServerConfig{},
-		serviceGeneration: &serviceGeneration{cfg: oldCfg, ctx: oldCtx, cancel: stopOld},
+		serviceGeneration: &serviceGeneration{cfg: oldCfg, ctx: oldCtx, cancel: stopOld, metricsSvc: oldMetrics},
 	}
 	app.resetRequestContext()
 	writeConfig("candidate.example.test")
@@ -146,6 +147,9 @@ func TestReloadProbesBeforeInterruptingRequests(t *testing.T) {
 	if got := app.cfg.Apisix.AdminURL; got != "https://during-drain.example.test" || app.cfg != config.Current() {
 		t.Fatalf("installed a stale candidate: %q", got)
 	}
+	if app.metricsSvc == nil || app.metricsSvc == oldMetrics {
+		t.Fatal("reload did not construct the metrics service for the new generation")
+	}
 }
 
 func TestRetryGatewaysPublishesIndependentSuccess(t *testing.T) {
@@ -171,13 +175,16 @@ func TestRetryGatewaysPublishesIndependentSuccess(t *testing.T) {
 				}
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 			})
-			app := &serviceGeneration{cfg: &cfg}
 			watcher := notify.NewFaultWatcher(cfg.Notify, notify.FaultSources{}, nil)
 			metricService := metrics.NewService(false, nil)
-			app.faultWatcher = watcher
-			app.availability.Store(&availableServices{metricsSvc: metricService, probes: map[string]func(context.Context) bool{}})
+			app := &serviceGeneration{cfg: &cfg, metricsSvc: metricService, faultWatcher: watcher}
+			initial := &availableServices{probes: map[string]func(context.Context) bool{}}
+			app.availability.Store(initial)
 			app.retryGateways(t.Context())
-			if app.availability.Load().metricsSvc != metricService || app.faultWatcher != watcher {
+			if len(initial.probes) != 0 || initial.apisixSvc != nil || initial.caddySvc != nil {
+				t.Fatal("recovery mutated a previously published snapshot")
+			}
+			if app.metricsSvc != metricService || app.faultWatcher != watcher {
 				t.Fatal("recovery replaced an existing worker")
 			}
 			if !app.isServiceAvailable(healthy) {

@@ -57,15 +57,15 @@ func (m *MonitorConverter) Sample(text []byte, now time.Time) (*MonitorRecord, s
 			}
 			switch name {
 			case "caddy_http_requests_total":
-				err = prometheus.AddSeries(series, name, metric, []float64{metric.GetCounter().GetValue()}, nil)
+				err = prometheus.SeriesAdd(series, name, metric, []float64{metric.GetCounter().GetValue()}, nil)
 			case "caddy_http_requests_in_flight":
-				prometheus.AddGauge(&values.InFlightRequests, metric.GetGauge().GetValue())
+				prometheus.GaugeAdd(&values.InFlightRequests, metric.GetGauge().GetValue())
 			case "caddy_http_request_duration_seconds":
-				err = prometheus.AddHistogram(series, name, metric, 1000, true)
+				err = prometheus.HistogramAdd(series, name, metric, 1000, true)
 			case "caddy_http_request_size_bytes":
-				err = prometheus.AddHistogram(series, name, metric, 1, false)
+				err = prometheus.HistogramAdd(series, name, metric, 1, false)
 			case "caddy_http_response_size_bytes":
-				err = prometheus.AddHistogram(series, name, metric, 1, false)
+				err = prometheus.HistogramAdd(series, name, metric, 1, false)
 			}
 			if err != nil {
 				return nil, "parse_failed", err

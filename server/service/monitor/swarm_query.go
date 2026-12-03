@@ -30,7 +30,7 @@ func (m *SwarmResourceMonitor) Inspect(ctx context.Context, since int64) (*swarm
 	if m == nil || m.docker == nil || m.samples == nil {
 		return nil, ErrUnavailable
 	}
-	source, err := swarm.ReadLocalTasks(ctx, m.docker, since > 0)
+	source, err := swarm.LocalTaskSourceRead(ctx, m.docker, since > 0)
 	if err != nil {
 		return nil, err
 	}
@@ -48,11 +48,11 @@ func (m *SwarmResourceMonitor) Inspect(ctx context.Context, since int64) (*swarm
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			converter.AddLatest(sample)
+			converter.LatestSampleAdd(sample)
 		}
 	}
 	if since > 0 {
-		err := m.samples.ScanContainerSamples(ctx, now.Unix()-since, converter.MayMatchHistory, converter.AddHistory)
+		err := m.samples.ScanContainerSamples(ctx, now.Unix()-since, converter.MayMatchHistory, converter.HistorySampleAdd)
 		if err != nil {
 			return nil, err
 		}

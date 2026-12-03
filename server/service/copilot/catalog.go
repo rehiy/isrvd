@@ -75,8 +75,8 @@ type OpenAPILookupResult struct {
 	ToolUnsupportedReason string           `json:"toolUnsupportedReason,omitempty"` // 不支持通用 Copilot 工具调用的原因
 }
 
-// LoadOpenAPI 解析 OpenAPI 3 文档并建立查阅索引。
-func (s *Service) LoadOpenAPI(data []byte) error {
+// OpenAPILoad 解析 OpenAPI 3 文档并建立查阅索引。
+func (s *Service) OpenAPILoad(data []byte) error {
 	spec, err := parseOpenAPI(data)
 	if err != nil {
 		return err

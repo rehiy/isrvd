@@ -24,8 +24,8 @@ type HostStats struct {
 	MountDirectories map[string]bool
 }
 
-// ReadHostStats 保留可获取的原始数据；可选设备读取失败不影响其他字段。
-func ReadHostStats(ctx context.Context) (*HostStats, error) {
+// HostStatsRead 保留可获取的原始数据；可选设备读取失败不影响其他字段。
+func HostStatsRead(ctx context.Context) (*HostStats, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

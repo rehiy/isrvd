@@ -62,7 +62,7 @@ func NewResourceConverter(source *LocalTaskSource, now, since int64) *ResourceCo
 
 func (c *ResourceConverter) NeedsLatest() bool { return len(c.running) > 0 }
 
-func (c *ResourceConverter) AddLatest(record svcDocker.ContainerSample) {
+func (c *ResourceConverter) LatestSampleAdd(record svcDocker.ContainerSample) {
 	if record.Data == nil {
 		return
 	}
@@ -81,7 +81,7 @@ func (c *ResourceConverter) MayMatchHistory(containerID, swarmNodeID string) boo
 	return c.owners[containerID] != nil
 }
 
-func (c *ResourceConverter) AddHistory(record svcDocker.ContainerSample) {
+func (c *ResourceConverter) HistorySampleAdd(record svcDocker.ContainerSample) {
 	if c.since <= 0 || record.Ts < c.now-c.since || record.Ts > c.now || record.Data == nil {
 		return
 	}

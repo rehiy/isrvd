@@ -20,20 +20,20 @@ func TestMetricSeriesRetainsCanonicalLabels(t *testing.T) {
 	status, routeID := "200", "route|quoted=\"value\""
 	labels := []*dto.LabelPair{{Name: &route, Value: &routeID}, {Name: &code, Value: &status}}
 	series := make(map[string]Series)
-	if err := AddSeries(series, "requests", &dto.Metric{Label: labels}, []float64{10}, nil); err != nil {
+	if err := SeriesAdd(series, "requests", &dto.Metric{Label: labels}, []float64{10}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if labels[0].GetName() != "route" {
 		t.Fatal("original label order was modified")
 	}
-	if err := AddSeries(series, "requests", &dto.Metric{Label: []*dto.LabelPair{labels[1], labels[0]}}, []float64{20}, nil); err == nil {
+	if err := SeriesAdd(series, "requests", &dto.Metric{Label: []*dto.LabelPair{labels[1], labels[0]}}, []float64{20}, nil); err == nil {
 		t.Fatal("same labels in different order created a second series")
 	}
 	baseline := Snapshot{}
 	now := time.Unix(1000, 0)
 	baseline.Update(series, nil, now, time.Minute)
 	current := make(map[string]Series)
-	if err := AddSeries(current, "requests", &dto.Metric{Label: labels}, []float64{20}, nil); err != nil {
+	if err := SeriesAdd(current, "requests", &dto.Metric{Label: labels}, []float64{20}, nil); err != nil {
 		t.Fatal(err)
 	}
 	deltas, period := baseline.Update(current, nil, now.Add(10*time.Second), time.Minute)

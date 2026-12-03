@@ -41,7 +41,7 @@ type Service struct {
 
 const statusTimeout = 5 * time.Second
 
-// NewService 创建指标服务；网关通过 AddGateway 登记。
+// NewService 创建指标服务；网关通过 GatewayAdd 登记。
 func NewService(containersAvailable bool, localCollection func() (monitor.CollectionStatus, monitor.CollectionStatus)) *Service {
 	return &Service{
 		containersAvailable: containersAvailable,
@@ -49,13 +49,13 @@ func NewService(containersAvailable bool, localCollection func() (monitor.Collec
 	}
 }
 
-// AddGateway 登记一个已配置抓取地址的网关。enabled 必须响应 context 取消，为 nil 时仅报告抓取结果。
-func (s *Service) AddGateway(name, url string, scrape func(context.Context, string) ([]byte, error), enabled func(context.Context) (bool, error)) {
-	s.AddDynamicGateway(name, url, scrape, func() func(context.Context) (bool, error) { return enabled })
+// GatewayAdd 登记一个已配置抓取地址的网关。enabled 必须响应 context 取消，为 nil 时仅报告抓取结果。
+func (s *Service) GatewayAdd(name, url string, scrape func(context.Context, string) ([]byte, error), enabled func(context.Context) (bool, error)) {
+	s.GatewayAddDynamic(name, url, scrape, func() func(context.Context) (bool, error) { return enabled })
 }
 
-// AddDynamicGateway 登记指标来源；每次查询状态时解析当前可用的管理客户端。
-func (s *Service) AddDynamicGateway(name, url string, scrape func(context.Context, string) ([]byte, error), status func() func(context.Context) (bool, error)) {
+// GatewayAddDynamic 登记指标来源；每次查询状态时解析当前可用的管理客户端。
+func (s *Service) GatewayAddDynamic(name, url string, scrape func(context.Context, string) ([]byte, error), status func() func(context.Context) (bool, error)) {
 	s.sources = append(s.sources, source{name: name, url: url, scrape: scrape, status: status})
 }
 

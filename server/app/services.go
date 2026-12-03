@@ -34,6 +34,11 @@ import (
 	"isrvd/server/service/webssh"
 )
 
+const serviceProbeTimeout = 5 * time.Second
+
+// optionalModules 依赖外部服务、初始化失败时整体不可用的模块。
+var optionalModules = map[string]bool{"ssh": true, "node": true, "apisix": true, "caddy": true, "docker": true, "swarm": true, "compose": true}
+
 // serviceGeneration owns the resources and immutable settings installed together at startup or reload.
 type serviceGeneration struct {
 	cfg              *config.Snapshot
@@ -43,6 +48,7 @@ type serviceGeneration struct {
 	monitorCollector *monitor.Collector
 	apisixMonitor    *monitor.ApisixMonitor
 	caddyMonitor     *monitor.CaddyMonitor
+	metricsSvc       *metrics.Service
 	faultWatcher     *notify.FaultWatcher
 	hostAlerts       *notify.HostAlerts
 	overviewSvc      *overview.Service
@@ -61,13 +67,16 @@ type serviceGeneration struct {
 
 // availableServices is cloned before publishing changes; only the lifecycle loop writes it.
 type availableServices struct {
-	apisixSvc  *apisix.Service
-	caddySvc   *caddy.Service
-	metricsSvc *metrics.Service
-	probes     map[string]func(context.Context) bool
+	apisixSvc *apisix.Service
+	caddySvc  *caddy.Service
+	probes    map[string]func(context.Context) bool
 }
 
-const serviceProbeTimeout = 5 * time.Second
+func (available *availableServices) clone() *availableServices {
+	cloned := *available
+	cloned.probes = maps.Clone(available.probes)
+	return &cloned
+}
 
 // prepareServices probes independent clients before stopping the old generation or blocking requests.
 func prepareServices(parent context.Context, cfg *config.Snapshot) *serviceGeneration {
@@ -92,7 +101,7 @@ func (g *serviceGeneration) matchesProbedConfig(cfg *config.Snapshot) bool {
 
 func (app *App) startServices(previous *serviceGeneration) {
 	g := app.serviceGeneration
-	available := g.availability.Load()
+	available := g.availability.Load().clone()
 	g.overviewSvc = overview.NewService()
 	g.auditSvc = system.NewAuditService()
 	g.accountSvc = account.NewService()
@@ -101,7 +110,7 @@ func (app *App) startServices(previous *serviceGeneration) {
 	g.copilotSvc = copilot.NewService()
 	if spec, err := public.Efs.ReadFile("openapi/data.json"); err != nil {
 		logman.Warn("copilot catalog unavailable", "error", err)
-	} else if err := g.copilotSvc.LoadOpenAPI(spec); err != nil {
+	} else if err := g.copilotSvc.OpenAPILoad(spec); err != nil {
 		logman.Warn("copilot catalog invalid", "error", err)
 	}
 
@@ -135,7 +144,7 @@ func (app *App) startServices(previous *serviceGeneration) {
 	g.swarmMonitor = monitor.NewSwarmResourceMonitor(dockerRaw, g.monitorCollector)
 	g.apisixMonitor = monitor.NewApisixMonitor(monitorDir, apisix.MetricsURL(cfg.Apisix), cfg.Monitor.Interval)
 	g.caddyMonitor = monitor.NewCaddyMonitor(monitorDir, caddy.MetricsURL(cfg.Caddy), cfg.Monitor.Interval)
-	available.metricsSvc = g.newMetricsService()
+	g.metricsSvc = g.newMetricsService()
 	g.availability.Store(available)
 
 	sources := notify.FaultSources{
@@ -159,7 +168,7 @@ func (app *App) startServices(previous *serviceGeneration) {
 func (g *serviceGeneration) newMetricsService() *metrics.Service {
 	service := metrics.NewService(g.dockerSvc.Raw() != nil, g.monitorCollector.LocalCollectionStatus)
 	if u := apisix.MetricsURL(g.cfg.Apisix); u != "" {
-		service.AddDynamicGateway(metrics.GatewayApisix, u, apisix.ScrapeMetrics, func() func(context.Context) (bool, error) {
+		service.GatewayAddDynamic(metrics.GatewayApisix, u, apisix.ScrapeMetrics, func() func(context.Context) (bool, error) {
 			if svc := g.availability.Load().apisixSvc; svc != nil {
 				return svc.MetricsStatus
 			}
@@ -167,7 +176,7 @@ func (g *serviceGeneration) newMetricsService() *metrics.Service {
 		})
 	}
 	if u := caddy.MetricsURL(g.cfg.Caddy); u != "" {
-		service.AddDynamicGateway(metrics.GatewayCaddy, u, caddy.ScrapeMetrics, func() func(context.Context) (bool, error) {
+		service.GatewayAddDynamic(metrics.GatewayCaddy, u, caddy.ScrapeMetrics, func() func(context.Context) (bool, error) {
 			if svc := g.availability.Load().caddySvc; svc != nil {
 				return svc.MetricsStatus
 			}
@@ -241,8 +250,7 @@ func (g *serviceGeneration) retryGateways(ctx context.Context) {
 	if ctx.Err() != nil || apisixSvc == nil && caddySvc == nil {
 		return
 	}
-	available := *current
-	available.probes = maps.Clone(current.probes)
+	available := current.clone()
 	if apisixSvc != nil {
 		available.apisixSvc = apisixSvc
 		available.markReady("apisix", apisixSvc.CheckAvailability)
@@ -251,7 +259,7 @@ func (g *serviceGeneration) retryGateways(ctx context.Context) {
 		available.caddySvc = caddySvc
 		available.markReady("caddy", caddySvc.CheckAvailability)
 	}
-	g.availability.Store(&available)
+	g.availability.Store(available)
 	g.faultWatcher.Wake()
 }
 
@@ -313,9 +321,6 @@ func (app *App) serviceAvailableMiddleware() gin.HandlerFunc {
 			fmt.Sprintf(translateResponse(c, "%s服务不可用"), translateResponse(c, route.Label)))
 	}
 }
-
-// optionalModules 依赖外部服务、初始化失败时整体不可用的模块。
-var optionalModules = map[string]bool{"ssh": true, "node": true, "apisix": true, "caddy": true, "docker": true, "swarm": true, "compose": true}
 
 func (available *availableServices) markReady(module string, probe func(context.Context) bool) {
 	if !optionalModules[module] {

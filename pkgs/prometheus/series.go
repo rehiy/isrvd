@@ -1,7 +1,7 @@
 package prometheus
 
 import (
-	"crypto/rand"
+	crand "crypto/rand"
 	"encoding/hex"
 	"errors"
 	"math"
@@ -53,7 +53,7 @@ func (p *Snapshot) Update(series map[string]Series, process *float64, now time.T
 	}
 	if !valid || p.epoch == "" {
 		var id [16]byte
-		if _, err := rand.Read(id[:]); err != nil {
+		if _, err := crand.Read(id[:]); err != nil {
 			panic(err)
 		}
 		p.epoch = hex.EncodeToString(id[:])
@@ -83,7 +83,7 @@ func (p *Snapshot) Reset() {
 
 func (p *Snapshot) Epoch() string { return p.epoch }
 
-func AddHistogram(series map[string]Series, name string, metric *dto.Metric, scale float64, includeBuckets bool) error {
+func HistogramAdd(series map[string]Series, name string, metric *dto.Metric, scale float64, includeBuckets bool) error {
 	if metric.Histogram == nil {
 		return errors.New("指标类型无效")
 	}
@@ -107,10 +107,10 @@ func AddHistogram(series map[string]Series, name string, metric *dto.Metric, sca
 			values = append(values, float64(h.GetSampleCount()))
 		}
 	}
-	return AddSeries(series, name, metric, values, bounds)
+	return SeriesAdd(series, name, metric, values, bounds)
 }
 
-func AddSeries(series map[string]Series, name string, metric *dto.Metric, values, bounds []float64) error {
+func SeriesAdd(series map[string]Series, name string, metric *dto.Metric, values, bounds []float64) error {
 	for _, value := range values {
 		if NonNegativeValue(value) == nil {
 			return errors.New("指标数值无效")
@@ -150,7 +150,7 @@ func NonNegativeValue(value float64) *float64 {
 	return &value
 }
 
-func AddGauge(target **float64, value float64) {
+func GaugeAdd(target **float64, value float64) {
 	if NonNegativeValue(value) == nil {
 		return
 	}

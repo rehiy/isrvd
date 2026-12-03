@@ -37,12 +37,12 @@ func (m *dockerMonitor) start(ctx context.Context, interval time.Duration) {
 // Docker 远端或单个容器无响应时，限制每次请求的等待时间。
 const containerSampleTimeout = 5 * time.Second
 
-// CollectContainerStatNow 实时采集指定容器数据，不写入文件
-func (c *Collector) CollectContainerStatNow(ctx context.Context, id string) *Record {
-	return c.dockerMonitor.collectContainerStatNow(ctx, id)
+// ContainerStatCollectNow 实时采集指定容器数据，不写入文件
+func (c *Collector) ContainerStatCollectNow(ctx context.Context, id string) *Record {
+	return c.dockerMonitor.containerStatCollectNow(ctx, id)
 }
 
-func (c *dockerMonitor) collectContainerStatNow(ctx context.Context, id string) *Record {
+func (c *dockerMonitor) containerStatCollectNow(ctx context.Context, id string) *Record {
 	if c.docker == nil {
 		return nil
 	}
@@ -90,7 +90,7 @@ func (c *dockerMonitor) collectContainers(ctx context.Context) {
 				return
 			}
 			sampleCtx, cancel := context.WithTimeout(ctx, containerSampleTimeout)
-			record := c.collectContainerStatNow(sampleCtx, ct.ID)
+			record := c.containerStatCollectNow(sampleCtx, ct.ID)
 			cancel()
 			if record != nil {
 				record.ContainerID = ct.ID

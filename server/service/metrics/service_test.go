@@ -30,7 +30,7 @@ func TestStatusPublishesCollectionIndependentlyOfScrapable(t *testing.T) {
 func TestDynamicGatewayStatusFollowsClientRecovery(t *testing.T) {
 	svc := NewService(false, nil)
 	var status func(context.Context) (bool, error)
-	svc.AddDynamicGateway(GatewayCaddy, "https://example.test/metrics",
+	svc.GatewayAddDynamic(GatewayCaddy, "https://example.test/metrics",
 		func(context.Context, string) ([]byte, error) { return nil, nil },
 		func() func(context.Context) (bool, error) { return status },
 	)
@@ -63,7 +63,7 @@ func TestGatewaySourcesScrapeWithoutAdminService(t *testing.T) {
 	} {
 		t.Run(check.name, func(t *testing.T) {
 			svc := NewService(false, nil)
-			svc.AddGateway(check.name, endpoint.URL+"/metrics", check.read, nil)
+			svc.GatewayAdd(check.name, endpoint.URL+"/metrics", check.read, nil)
 			raw, err := svc.Scrape(t.Context(), check.name)
 			if err != nil || !bytes.Equal(raw, body) {
 				t.Fatalf("raw metrics changed: %q, %v", raw, err)

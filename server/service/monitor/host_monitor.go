@@ -26,12 +26,12 @@ func (m *hostMonitor) start(ctx context.Context, interval time.Duration) {
 	}
 }
 
-// CollectHostStatNow 实时采集主机数据，不写入文件
-func (c *Collector) CollectHostStatNow(ctx context.Context) *Record {
+// HostStatCollectNow 实时采集主机数据，不写入文件
+func (c *Collector) HostStatCollectNow(ctx context.Context) *Record {
 	if ctx.Err() != nil {
 		return nil
 	}
-	snapshot, err := local.ReadHostStats(ctx)
+	snapshot, err := local.HostStatsRead(ctx)
 	if err != nil {
 		return nil
 	}
@@ -44,7 +44,7 @@ func (c *Collector) CollectHostStatNow(ctx context.Context) *Record {
 }
 
 func (c *hostMonitor) collectHost(ctx context.Context) {
-	snapshot, err := local.ReadHostStats(ctx)
+	snapshot, err := local.HostStatsRead(ctx)
 	if err != nil {
 		c.hostState.complete(ctx, "failed")
 		return

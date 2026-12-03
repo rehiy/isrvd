@@ -56,19 +56,19 @@ func (m *MonitorConverter) Sample(text []byte, now time.Time) (*MonitorRecord, s
 			case "process_start_time_seconds":
 				process = prometheus.NonNegativeValue(metric.GetGauge().GetValue())
 			case "apisix_http_status":
-				err = prometheus.AddSeries(series, name, metric, []float64{metric.GetCounter().GetValue()}, nil)
+				err = prometheus.SeriesAdd(series, name, metric, []float64{metric.GetCounter().GetValue()}, nil)
 			case "apisix_bandwidth":
 				direction := prometheus.Label(metric.Label, "type")
 				if direction == "ingress" || direction == "egress" {
-					err = prometheus.AddSeries(series, name, metric, []float64{metric.GetCounter().GetValue()}, nil)
+					err = prometheus.SeriesAdd(series, name, metric, []float64{metric.GetCounter().GetValue()}, nil)
 				}
 			case "apisix_http_latency":
 				if prometheus.Label(metric.Label, "type") == "request" {
-					err = prometheus.AddHistogram(series, name, metric, 1, true)
+					err = prometheus.HistogramAdd(series, name, metric, 1, true)
 				}
 			case "apisix_nginx_http_current_connections":
 				if prometheus.Label(metric.Label, "state") == "active" {
-					prometheus.AddGauge(&values.ActiveConnections, metric.GetGauge().GetValue())
+					prometheus.GaugeAdd(&values.ActiveConnections, metric.GetGauge().GetValue())
 				}
 			case "apisix_etcd_reachable":
 				v := prometheus.NonNegativeValue(metric.GetGauge().GetValue())
