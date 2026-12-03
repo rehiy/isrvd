@@ -29,6 +29,10 @@ class Login extends Vue {
     twoFactorRequired = false
 
     // ─── 计算属性 ───
+    get loginBusy() {
+        return this.loading || this.passkeyLoading
+    }
+
     get passwordLogin() {
         return !this.portal.passwordDisabled && !this.portal.headerMode
     }
@@ -50,6 +54,9 @@ class Login extends Vue {
 
     // ─── 方法 ───
     async handleLogin() {
+        if (this.loginBusy) {
+            return
+        }
         this.loading = true
         try {
             const { payload } = await api.accountLogin({
@@ -92,11 +99,17 @@ class Login extends Vue {
     }
 
     handleOIDCLogin() {
+        if (this.loginBusy) {
+            return
+        }
         window.location.href = absUrl('account/oidc/login')
     }
 
     // ─── Passkey 登录 ───
     async handlePasskeyLogin() {
+        if (this.loginBusy) {
+            return
+        }
         this.passkeyLoading = true
         try {
             const result = await loginWithPasskey(this.loginForm.username || undefined)
@@ -171,7 +184,7 @@ export default toNative(Login)
               <p class="text-xs text-slate-400 mt-1">{{ $t('该账户已启用 TOTP 二次验证，请输入认证器 App 中的动态验证码。') }}</p>
             </div>
 
-            <button type="submit" :disabled="loading || (twoFactorRequired && !totpForm.code)" class="btn btn-primary w-full mt-6">
+            <button type="submit" :disabled="loginBusy || (twoFactorRequired && !totpForm.code)" :aria-busy="loading" class="btn btn-primary w-full mt-6">
               <i v-if="loading" class="fas fa-spinner fa-spin mr-2"></i>
               <i v-else class="fas fa-sign-in-alt mr-2"></i>
               {{ twoFactorRequired ? $t('验证并登录') : $t('登录') }}
@@ -184,14 +197,15 @@ export default toNative(Login)
                 v-if="portal.passkeyEnabled"
                 type="button"
                 class="btn btn-emerald w-full"
-                :disabled="passkeyLoading"
+                :disabled="loginBusy"
+                :aria-busy="passkeyLoading"
                 @click="handlePasskeyLogin"
               >
                 <i v-if="passkeyLoading" class="fas fa-spinner fa-spin mr-2"></i>
                 <i v-else class="fas fa-fingerprint mr-2"></i>
                 {{ $t('使用 Passkey 登录') }}
               </button>
-              <button v-if="portal.oidcEnabled" type="button" class="btn btn-indigo w-full" @click="handleOIDCLogin">
+              <button v-if="portal.oidcEnabled" type="button" class="btn btn-indigo w-full" :disabled="loginBusy" @click="handleOIDCLogin">
                 <i class="fas fa-id-badge mr-2"></i>
                 {{ portal.oidcLoginLabel || $t('使用 OIDC 登录') }}
               </button>

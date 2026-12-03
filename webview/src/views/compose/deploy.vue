@@ -45,7 +45,9 @@ class ComposeDeploy extends Vue {
     }
 
     get canSubmit(): boolean {
-        if (!this.portal.initialized || this.loading || !this.portal.hasPerm(`POST /api/compose/${this.target}`)) return false
+        if (!this.portal.initialized || this.loading || !this.portal.hasPerm(`POST /api/compose/${this.target}`)) {
+            return false
+        }
         try {
             const doc = yaml.load(this.content) as Record<string, unknown> | null
             return !!doc && typeof doc.name === 'string' && !!doc.name.trim()

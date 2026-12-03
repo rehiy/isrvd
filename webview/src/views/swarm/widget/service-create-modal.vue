@@ -55,7 +55,9 @@ class ServiceCreateModal extends Vue {
     }
 
     async handleConfirm() {
-        if (!this.form.name.trim()) return
+        if (this.loading || !this.form.name.trim()) {
+            return
+        }
         this.loading = true
         try {
             const parseLines = (s: string) => s.split('\n').map(l => l.trim()).filter(Boolean)
