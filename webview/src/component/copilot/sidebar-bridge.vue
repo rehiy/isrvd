@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onUnmounted, watchEffect } from 'vue'
 
-import { useCopilotStore } from '@/stores'
+import { usePortal } from '@/stores'
 
 // CopilotSidebar 的开合控制只在 toggle-button 插槽作用域内可得，
 // 此桥接组件把 toggle/isOpen 同步进全局 store，供顶栏按钮调用。
@@ -10,7 +10,7 @@ const props = defineProps<{
     toggle: () => void
 }>()
 
-const copilot = useCopilotStore()
+const { copilot } = usePortal()
 
 watchEffect(() => {
     copilot.bindSidebar({ isOpen: props.isOpen, toggle: props.toggle })

@@ -9,6 +9,7 @@ import { initTheme } from '@/helper/theme'
 
 import { useAuthStore } from './auth'
 import { useConfigStore } from './config'
+import { useCopilotStore } from './copilot'
 import { useLocaleStore } from './locale'
 import { useNodeStore } from './node'
 import { useSystemStore } from './system'
@@ -31,6 +32,7 @@ export const usePortalStore = defineStore('portal', () => {
     const uiStore = useUIStore()
     const nodeStore = useNodeStore()
     const localeStore = useLocaleStore()
+    const copilotStore = useCopilotStore()
     watch(() => authStore.sessionVersion, () => {
         nodeStore.reset()
         useConfigStore().reset()
@@ -166,5 +168,8 @@ export const usePortalStore = defineStore('portal', () => {
         locales: localeStore.locales,
         // Locale Store 方法
         setLocale: localeStore.setLocale,
+        t: localeStore.t,
+
+        copilot: copilotStore,
     }
 })

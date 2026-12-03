@@ -3,7 +3,7 @@ import type { ChartOptions } from 'chart.js'
 import { markRaw } from 'vue'
 import { Component, Prop, Ref, Vue, toNative } from 'vue-facing-decorator'
 
-import { useLocaleStore } from '@/stores/locale'
+import { usePortal } from '@/stores'
 
 import type { SystemGoRuntimeStat, SystemStat } from '@/service/types'
 
@@ -31,7 +31,7 @@ class SystemGo extends Vue {
     private sysHistory: { ts: number[]; labels: string[]; totalAlloc: number[]; sys: number[] } = { ts: [], labels: [], totalAlloc: [], sys: [] }
 
     current: SystemGoRuntimeStat | null = null
-    localeStore = useLocaleStore()
+    portal = usePortal()
     now = Date.now()
     private timeTimer: ReturnType<typeof setInterval> | null = null
     formatMonitorBytes = formatMonitorBytes
@@ -46,7 +46,7 @@ class SystemGo extends Vue {
     }
 
     get lastGCTime() {
-        return this.lastGCDate?.toLocaleString(this.localeStore.meta.tag, {
+        return this.lastGCDate?.toLocaleString(this.portal.localeMeta.tag, {
             year: 'numeric', month: '2-digit', day: '2-digit',
             hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
         }) ?? (this.current?.lastGC === 0 ? this.$t('从未') : '—')
@@ -61,7 +61,7 @@ class SystemGo extends Vue {
         if (seconds < 0) {
             return this.lastGCTime
         }
-        const formatter = new Intl.RelativeTimeFormat(this.localeStore.meta.tag, { numeric: 'auto' })
+        const formatter = new Intl.RelativeTimeFormat(this.portal.localeMeta.tag, { numeric: 'auto' })
         const units: [Intl.RelativeTimeFormatUnit, number][] = [
             ['year', 31536000], ['month', 2592000], ['day', 86400],
             ['hour', 3600], ['minute', 60], ['second', 1]

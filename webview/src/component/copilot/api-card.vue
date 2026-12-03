@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useId } from 'vue'
 
-import { useLocaleStore, usePortal } from '@/stores'
+import { usePortal } from '@/stores'
 
 import { executeCopilotAPI, previewCopilotAPICall } from '@/helper/copilot/api'
 import type { CopilotAPIArgs } from '@/helper/copilot/api'
 import { bindCardAutoCollapse } from '@/helper/copilot/card-scroll'
 import { sanitizeCopilotValue as sanitizeValue } from '@/helper/copilot/sanitize'
 
-const t = useLocaleStore().t
 const portal = usePortal()
+const t = portal.t
 // 节点视角下，调用实际作用于该节点，卡片上标出避免误操作
 const nodeName = computed(() => portal.currentNodeId
     ? portal.nodes.find(n => n.id === portal.currentNodeId)?.name || portal.currentNodeId

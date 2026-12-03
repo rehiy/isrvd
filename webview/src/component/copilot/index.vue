@@ -15,10 +15,12 @@ const portal = usePortal()
 // 异步加载会导致子树注入失败而整页崩溃。
 const agents = { default: new HttpAgent({ url: absUrl('copilot/agui') }) }
 
-// JWT 随登录态变化，经 headers prop 注入每个 agent 请求（core 值优先级最高）
-function authHeaders(): Record<string, string> {
-    const token = portal.token || ''
-    return token ? { Authorization: `Bearer ${token}` } : {}
+function requestHeaders(): Record<string, string> {
+    const headers: Record<string, string> = { 'Accept-Language': portal.locale }
+    if (portal.token) {
+        headers.Authorization = `Bearer ${portal.token}`
+    }
+    return headers
 }
 
 function onError(event: { error: Error }) {
@@ -27,7 +29,7 @@ function onError(event: { error: Error }) {
 </script>
 
 <template>
-  <CopilotKitProvider :self-managed-agents="agents" :headers="authHeaders()" :on-error="onError">
+  <CopilotKitProvider :self-managed-agents="agents" :headers="requestHeaders()" :on-error="onError">
     <Chat />
   </CopilotKitProvider>
 </template>

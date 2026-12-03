@@ -2,7 +2,7 @@
 import { defineAsyncComponent } from 'vue'
 import { Component, Ref, Vue, Watch, toNative } from 'vue-facing-decorator'
 
-import { useCopilotStore, usePortal } from '@/stores'
+import { usePortal } from '@/stores'
 
 import { canAccessRoute } from '@/router'
 
@@ -25,7 +25,6 @@ const Copilot = defineAsyncComponent(() => import('@/component/copilot/index.vue
 })
 class App extends Vue {
     portal = usePortal()
-    copilotStore = useCopilotStore()
     sidebarCollapsed = false
 
     get browserTitle() {
@@ -138,12 +137,12 @@ export default toNative(App)
             v-if="hasCopilot"
             type="button"
             :title="$t('AI 助手')"
-            :disabled="!copilotStore.sidebarReady"
-            class="btn btn-ghost gap-2"
-            :class="copilotStore.sidebarOpen
+            :disabled="!portal.copilot.sidebarReady"
+            class="btn btn-ghost px-4 py-2 text-sm gap-2"
+            :class="portal.copilot.sidebarOpen
               ? 'text-primary-600 bg-primary-50 hover:bg-primary-100'
               : 'text-slate-600 hover:text-primary-600 hover:bg-primary-50'"
-            @click="copilotStore.toggleSidebar()"
+            @click="portal.copilot.toggleSidebar()"
           >
             <i class="fas fa-wand-magic-sparkles"></i>
             <span class="hidden sm:inline">{{ $t('AI 助手') }}</span>

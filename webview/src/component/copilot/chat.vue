@@ -5,7 +5,7 @@ import type { CopilotChatLabels } from '@copilotkit/vue'
 import { computed, h, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 
-import { useLocaleStore } from '@/stores'
+import { usePortal } from '@/stores'
 
 import api from '@/service/api'
 
@@ -19,7 +19,7 @@ import MessageList from '@/component/copilot/message-list.vue'
 import SidebarBridge from '@/component/copilot/sidebar-bridge.vue'
 import ToolProgress from '@/component/copilot/tool-progress.vue'
 
-const t = useLocaleStore().t
+const t = usePortal().t
 const route = useRoute()
 
 // ─── 页面上下文 ───
