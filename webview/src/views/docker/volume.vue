@@ -52,7 +52,7 @@ export default toNative(VolumeDetail)
             <i class="fas fa-database text-white"></i>
           </div>
           <div>
-            <h1 class="text-lg font-semibold text-slate-800">{{ $t('数据卷详情') }}</h1>
+            <h1 class="title-text">{{ $t('数据卷详情') }}</h1>
             <p class="text-xs text-slate-600 font-mono truncate max-w-xs">{{ detailData?.name || volumeName }}</p>
           </div>
         </div>

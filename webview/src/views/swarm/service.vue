@@ -79,12 +79,12 @@ export default toNative(ServiceInfo)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
-          <div class="page-icon bg-emerald-500">
+        <div class="title-group-static">
+          <div class="page-icon bg-emerald-500 flex-shrink-0">
             <i class="fas fa-cubes text-white"></i>
           </div>
-          <div>
-            <h1 class="text-lg font-semibold text-slate-800">{{ serviceData?.name || $t('服务详情') }}</h1>
+          <div class="min-w-0">
+            <h1 class="title-text">{{ serviceData?.name || $t('服务详情') }}</h1>
             <p class="text-xs text-slate-600 font-mono truncate max-w-xs">{{ serviceId }}</p>
           </div>
         </div>

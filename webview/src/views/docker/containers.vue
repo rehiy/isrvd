@@ -212,8 +212,18 @@ export default toNative(Containers)
         </div>
       </div>
 
+      <div v-else-if="filteredContainers.length === 0" class="card-body">
+        <div class="empty-state">
+          <div class="empty-state-icon">
+            <i class="fab fa-docker text-4xl text-slate-300"></i>
+          </div>
+          <p class="text-slate-600 font-medium mb-1">{{ containers.length === 0 ? $t('暂无容器') : $t('未找到匹配容器') }}</p>
+          <p class="text-sm text-slate-400">{{ containers.length === 0 ? $t('点击「新建容器」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        </div>
+      </div>
+
       <!-- Container List -->
-      <template v-else-if="filteredContainers.length > 0">
+      <template v-else>
         <!-- 桌面端表格视图 -->
         <div class="card-table hidden md:block">
           <table class="w-full border-collapse">
@@ -356,17 +366,6 @@ export default toNative(Containers)
           </div>
         </div>
       </template>
-
-      <!-- Empty State -->
-      <div v-else class="card-body">
-        <div class="empty-state">
-          <div class="empty-state-icon">
-            <i class="fab fa-docker text-4xl text-slate-300"></i>
-          </div>
-          <p class="text-slate-600 font-medium mb-1">{{ containers.length === 0 ? $t('暂无容器') : $t('未找到匹配容器') }}</p>
-          <p class="text-sm text-slate-400">{{ containers.length === 0 ? $t('点击「新建容器」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
-        </div>
-      </div>
     </div>
 
     <ContainerCreateModal ref="containerCreateModalRef" @success="loadContainers" />

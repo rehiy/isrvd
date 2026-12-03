@@ -20,6 +20,7 @@ class SSHHosts extends Vue {
     // ─── 数据属性 ───
     hosts: SSHHostInfo[] = []
     loading = false
+    loadFailed = false
     searchText = ''
 
     // ─── 计算属性 ───
@@ -38,10 +39,17 @@ class SSHHosts extends Vue {
 
     // ─── 方法 ───
     async loadHosts() {
+        if (this.loading) {
+            return
+        }
         this.loading = true
+        this.loadFailed = false
         try {
             const res = await api.sshHostList()
             this.hosts = res.payload || []
+        } catch (error) {
+            this.loadFailed = true
+            throw error
         } finally {
             this.loading = false
         }
@@ -141,6 +149,14 @@ export default toNative(SSHHosts)
       <div class="empty-state">
         <div class="spinner-lg"></div>
         <p class="text-slate-500">{{ $t('加载中...') }}</p>
+      </div>
+    </div>
+
+    <div v-else-if="loadFailed && hosts.length === 0" class="card-body">
+      <div class="empty-state" role="status">
+        <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
+        <p class="text-slate-600 font-medium mb-2">{{ $t('加载失败') }}</p>
+        <button type="button" class="btn btn-secondary" @click="loadHosts">{{ $t('重试') }}</button>
       </div>
     </div>
 

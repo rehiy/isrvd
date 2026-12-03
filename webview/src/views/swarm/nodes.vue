@@ -189,7 +189,17 @@ export default toNative(Nodes)
           <p class="text-slate-500">{{ $t('加载中...') }}</p>
         </div>
       </div>
-      <template v-else-if="filteredNodes.length > 0">
+      <div v-else-if="filteredNodes.length === 0" class="card-body">
+        <div class="empty-state">
+          <div class="empty-state-icon">
+            <i class="fas fa-server text-4xl text-slate-300"></i>
+          </div>
+          <p class="text-slate-600 font-medium mb-1">{{ nodes.length === 0 ? $t('暂无节点') : $t('未找到匹配节点') }}</p>
+          <p class="text-sm text-slate-400">{{ nodes.length === 0 ? $t('当前集群没有可用节点') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        </div>
+      </div>
+
+      <template v-else>
         <!-- 桌面端表格视图 -->
         <div class="card-table hidden md:block">
           <table class="w-full border-collapse">
@@ -307,15 +317,6 @@ export default toNative(Nodes)
           </div>
         </div>
       </template>
-      <div v-else class="card-body">
-        <div class="empty-state">
-          <div class="empty-state-icon">
-            <i class="fas fa-server text-4xl text-slate-300"></i>
-          </div>
-          <p class="text-slate-600 font-medium mb-1">{{ nodes.length === 0 ? $t('暂无节点') : $t('未找到匹配节点') }}</p>
-          <p class="text-sm text-slate-400">{{ nodes.length === 0 ? $t('当前集群没有可用节点') : $t('尝试更换关键词或清空搜索条件') }}</p>
-        </div>
-      </div>
     </div>
   </div>
 

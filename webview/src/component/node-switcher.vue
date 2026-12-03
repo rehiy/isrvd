@@ -75,7 +75,7 @@ export default toNative(NodeSwitcher)
   <Dropdown v-if="visible" v-model:open="menuOpen" placement="bottom" align="right" max-height="360px">
     <template #trigger="{ toggle }">
       <button
-        class="btn btn-ghost gap-2"
+        class="btn btn-ghost px-4 py-2 text-sm gap-2"
         :class="viewingNode
           ? 'text-primary-600 bg-primary-50 hover:bg-primary-100'
           : 'text-slate-600 hover:text-primary-600 hover:bg-primary-50'"

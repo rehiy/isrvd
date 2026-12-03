@@ -152,8 +152,18 @@ export default toNative(Networks)
       </div>
     </div>
 
+    <div v-else-if="filteredNetworks.length === 0" class="card-body">
+      <div class="empty-state">
+        <div class="empty-state-icon">
+          <i class="fas fa-network-wired text-4xl text-slate-300"></i>
+        </div>
+        <p class="text-slate-600 font-medium mb-1">{{ networks.length === 0 ? $t('暂无自定义网络') : $t('未找到匹配网络') }}</p>
+        <p class="text-sm text-slate-400">{{ networks.length === 0 ? $t('点击「新建网络」添加自定义网络') : $t('尝试更换关键词或清空搜索条件') }}</p>
+      </div>
+    </div>
+
     <!-- Network List -->
-    <template v-else-if="filteredNetworks.length > 0">
+    <template v-else>
       <!-- 桌面端表格视图 -->
       <div class="card-table hidden md:block">
         <table class="w-full border-collapse">
@@ -246,17 +256,6 @@ export default toNative(Networks)
         </div>
       </div>
     </template>
-
-    <!-- Empty State -->
-    <div v-else class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-network-wired text-4xl text-slate-300"></i>
-        </div>
-        <p class="text-slate-600 font-medium mb-1">{{ networks.length === 0 ? $t('暂无自定义网络') : $t('未找到匹配网络') }}</p>
-        <p class="text-sm text-slate-400">{{ networks.length === 0 ? $t('点击「新建网络」添加自定义网络') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
   </div>
 
   <NetworkCreateModal ref="createModalRef" @success="loadNetworks" />

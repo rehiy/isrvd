@@ -177,7 +177,17 @@ export default toNative(Tasks)
         <p class="text-slate-500">{{ $t('加载中...') }}</p>
       </div>
     </div>
-    <template v-else-if="filteredTasks.length > 0">
+    <div v-else-if="filteredTasks.length === 0" class="card-body">
+      <div class="empty-state">
+        <div class="empty-state-icon">
+          <i class="fas fa-list-check text-4xl text-slate-300"></i>
+        </div>
+        <p class="text-slate-600 font-medium mb-1">{{ tasks.length === 0 ? $t('暂无任务') : $t('未找到匹配任务') }}</p>
+        <p class="text-sm text-slate-400">{{ tasks.length === 0 ? $t('当前没有运行中的任务') : $t('尝试更换关键词或清空搜索条件') }}</p>
+      </div>
+    </div>
+
+    <template v-else>
       <!-- 桌面端表格视图 -->
       <div class="card-table hidden md:block">
         <table class="w-full border-collapse">
@@ -264,14 +274,5 @@ export default toNative(Tasks)
         </div>
       </div>
     </template>
-    <div v-else class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-list-check text-4xl text-slate-300"></i>
-        </div>
-        <p class="text-slate-600 font-medium mb-1">{{ tasks.length === 0 ? $t('暂无任务') : $t('未找到匹配任务') }}</p>
-        <p class="text-sm text-slate-400">{{ tasks.length === 0 ? $t('当前没有运行中的任务') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
   </div>
 </template>

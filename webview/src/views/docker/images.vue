@@ -33,6 +33,8 @@ class Images extends Vue {
     images: DockerImageInfo[] = []
     registries: DockerRegistryInfo[] = []
     loading = false
+    loadFailed = false
+    private imageRequest = 0
     showAllImages = false
     searchText = ''
     pruneModalOpen = false
@@ -61,12 +63,23 @@ class Images extends Vue {
 
     // ─── 方法 ───
     async loadImages() {
+        const request = ++this.imageRequest
         this.loading = true
+        this.loadFailed = false
         try {
             const res = await api.dockerImageList(this.showAllImages)
-            this.images = res.payload || []
+            if (request === this.imageRequest) {
+                this.images = res.payload || []
+            }
+        } catch (error) {
+            if (request === this.imageRequest) {
+                this.loadFailed = true
+            }
+            throw error
         } finally {
-            this.loading = false
+            if (request === this.imageRequest) {
+                this.loading = false
+            }
         }
     }
 
@@ -298,8 +311,26 @@ export default toNative(Images)
       </div>
     </div>
 
+    <div v-else-if="loadFailed && images.length === 0" class="card-body">
+      <div class="empty-state" role="status">
+        <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
+        <p class="text-slate-600 font-medium mb-2">{{ $t('加载失败') }}</p>
+        <button type="button" class="btn btn-secondary" @click="loadImages">{{ $t('重试') }}</button>
+      </div>
+    </div>
+
+    <div v-else-if="filteredImages.length === 0" class="card-body">
+      <div class="empty-state">
+        <div class="empty-state-icon">
+          <i class="fas fa-compact-disc text-4xl text-slate-300"></i>
+        </div>
+        <p class="text-slate-600 font-medium mb-1">{{ images.length === 0 ? $t('暂无镜像') : $t('未找到匹配镜像') }}</p>
+        <p class="text-sm text-slate-400">{{ images.length === 0 ? $t('点击「拉取」从 Registry 获取') : $t('尝试更换关键词或清空搜索条件') }}</p>
+      </div>
+    </div>
+
     <!-- Image List -->
-    <template v-else-if="filteredImages.length > 0">
+    <template v-else>
       <!-- 桌面端表格视图 -->
       <div class="card-table hidden md:block">
         <table class="w-full border-collapse">
@@ -413,16 +444,6 @@ export default toNative(Images)
         </div>
       </div>
     </template>
-
-    <div v-else class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-compact-disc text-4xl text-slate-300"></i>
-        </div>
-        <p class="text-slate-600 font-medium mb-1">{{ images.length === 0 ? $t('暂无镜像') : $t('未找到匹配镜像') }}</p>
-        <p class="text-sm text-slate-400">{{ images.length === 0 ? $t('点击「拉取」从 Registry 获取') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
   </div>
 
   <ImagePullModal ref="pullModalRef" @success="loadImages" />

@@ -22,6 +22,7 @@ class Members extends Vue {
     // ─── 数据属性 ───
     members: MemberInfo[] = []
     loading = false
+    loadFailed = false
     searchText = ''
 
     get filteredMembers() {
@@ -39,10 +40,17 @@ class Members extends Vue {
 
     // ─── 方法 ───
     async loadMembers() {
+        if (this.loading) {
+            return
+        }
         this.loading = true
+        this.loadFailed = false
         try {
             const res = await api.accountMemberList()
             this.members = res.payload || []
+        } catch (error) {
+            this.loadFailed = true
+            throw error
         } finally {
             this.loading = false
         }
@@ -140,6 +148,14 @@ export default toNative(Members)
     </div>
 
     <!-- Empty -->
+    <div v-else-if="loadFailed && members.length === 0" class="card-body">
+      <div class="empty-state" role="status">
+        <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
+        <p class="text-slate-600 font-medium mb-2">{{ $t('加载失败') }}</p>
+        <button type="button" class="btn btn-secondary" @click="loadMembers">{{ $t('重试') }}</button>
+      </div>
+    </div>
+
     <div v-else-if="filteredMembers.length === 0" class="card-body">
       <div class="empty-state">
         <div class="empty-state-icon">

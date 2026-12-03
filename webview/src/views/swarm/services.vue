@@ -175,7 +175,17 @@ export default toNative(Services)
           <p class="text-slate-500">{{ $t('加载中...') }}</p>
         </div>
       </div>
-      <template v-else-if="filteredServices.length > 0">
+      <div v-else-if="filteredServices.length === 0" class="card-body">
+        <div class="empty-state">
+          <div class="empty-state-icon">
+            <i class="fas fa-cubes text-4xl text-slate-300"></i>
+          </div>
+          <p class="text-slate-600 font-medium mb-1">{{ services.length === 0 ? $t('暂无服务') : $t('未找到匹配服务') }}</p>
+          <p class="text-sm text-slate-400">{{ services.length === 0 ? $t('点击「新建服务」添加 Swarm 服务') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        </div>
+      </div>
+
+      <template v-else>
         <!-- 桌面端表格视图 -->
         <div class="card-table hidden md:block">
           <table class="w-full border-collapse">
@@ -300,15 +310,6 @@ export default toNative(Services)
           </div>
         </div>
       </template>
-      <div v-else class="card-body">
-        <div class="empty-state">
-          <div class="empty-state-icon">
-            <i class="fas fa-cubes text-4xl text-slate-300"></i>
-          </div>
-          <p class="text-slate-600 font-medium mb-1">{{ services.length === 0 ? $t('暂无服务') : $t('未找到匹配服务') }}</p>
-          <p class="text-sm text-slate-400">{{ services.length === 0 ? $t('点击「新建服务」添加 Swarm 服务') : $t('尝试更换关键词或清空搜索条件') }}</p>
-        </div>
-      </div>
     </div>
 
     <ScaleModal ref="scaleModalRef" @success="handleScaleSuccess" />

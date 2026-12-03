@@ -22,6 +22,7 @@ class Registries extends Vue {
     indexServerAddress = ''
     registries: DockerRegistryInfo[] = []
     loading = false
+    loadFailed = false
     searchText = ''
 
     get filteredRegistries() {
@@ -64,9 +65,13 @@ class Registries extends Vue {
 
     async loadRegistries() {
         this.loading = true
+        this.loadFailed = false
         try {
             const res = await api.dockerRegistryList()
             this.registries = res.payload ?? []
+        } catch (error) {
+            this.loadFailed = true
+            throw error
         } finally {
             this.loading = false
         }
@@ -162,6 +167,22 @@ export default toNative(Registries)
         <div class="empty-state">
           <div class="spinner-lg"></div>
           <p class="text-slate-500">{{ $t('加载中...') }}</p>
+        </div>
+      </div>
+
+      <div v-else-if="loadFailed && registries.length === 0" class="card-body">
+        <div class="empty-state" role="status">
+          <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
+          <p class="text-slate-600 font-medium mb-2">{{ $t('加载失败') }}</p>
+          <button type="button" class="btn btn-secondary" @click="loadRegistries">{{ $t('重试') }}</button>
+        </div>
+      </div>
+
+      <div v-else-if="!showDockerHub && filteredRegistries.length === 0" class="card-body">
+        <div class="empty-state">
+          <div class="empty-state-icon"><i class="fas fa-warehouse text-4xl text-slate-300" aria-hidden="true"></i></div>
+          <p class="text-slate-600 font-medium mb-1">{{ registries.length === 0 ? $t('暂无镜像仓库') : $t('未找到匹配仓库') }}</p>
+          <p class="text-sm text-slate-400">{{ registries.length === 0 ? $t('点击「新建仓库」创建私有镜像仓库') : $t('尝试更换关键词或清空搜索条件') }}</p>
         </div>
       </div>
 
@@ -314,18 +335,6 @@ export default toNative(Registries)
               </button>
             </div>
           </div>
-
-          <div v-if="!showDockerHub && filteredRegistries.length === 0" class="rounded-xl border border-slate-200 py-10 px-4 text-center">
-            <p class="text-sm text-slate-500">{{ registries.length === 0 ? $t('暂无镜像仓库') : $t('未找到匹配仓库') }}</p>
-          </div>
-        </div>
-
-        <div v-if="!showDockerHub && filteredRegistries.length === 0" class="hidden md:flex flex-col items-center justify-center py-10">
-          <div class="empty-state-icon">
-            <i class="fas fa-warehouse text-4xl text-slate-300"></i>
-          </div>
-          <p class="text-slate-600 font-medium mb-1">{{ registries.length === 0 ? $t('暂无镜像仓库') : $t('未找到匹配仓库') }}</p>
-          <p class="text-sm text-slate-400">{{ registries.length === 0 ? $t('点击「新建仓库」创建私有镜像仓库') : $t('尝试更换关键词或清空搜索条件') }}</p>
         </div>
       </template>
     </div>

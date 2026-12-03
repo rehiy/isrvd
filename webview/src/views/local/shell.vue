@@ -52,7 +52,7 @@ export default toNative(Shell)
               <i class="fas fa-terminal text-white text-sm"></i>
             </div>
             <div>
-              <h1 class="text-lg font-semibold text-slate-800">{{ $t('Shell 终端') }}</h1>
+              <h1 class="title-text">{{ $t('Shell 终端') }}</h1>
               <p class="text-xs text-slate-500">{{ $t('通过 Web 终端连接到远程服务器') }}</p>
             </div>
           </div>

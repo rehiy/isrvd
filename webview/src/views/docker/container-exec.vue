@@ -78,7 +78,7 @@ export default toNative(ContainerTerminal)
               <i class="fas fa-terminal text-white text-sm"></i>
             </div>
             <div>
-              <h1 class="text-lg font-semibold text-slate-800">{{ $t('容器终端') }}</h1>
+              <h1 class="title-text">{{ $t('容器终端') }}</h1>
               <p class="text-xs text-slate-500 font-mono truncate max-w-xs">{{ container ? `${container.name || container.id} · ${container.image}` : $t('加载中...') }}</p>
             </div>
           </div>
