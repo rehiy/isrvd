@@ -130,7 +130,7 @@ func (e *EtcdStore) read(parent context.Context, key string) ([]byte, error) {
 
 	val, exists, err := e.client.Lookup(ctx, e.etcdKey(key))
 	if err != nil {
-		return nil, fmt.Errorf("cstore/etcd: Get %s 失败: %w", key, err)
+		return nil, err
 	}
 	if exists {
 		return []byte(val), nil
@@ -155,10 +155,7 @@ func (e *EtcdStore) Set(key string, value []byte) error {
 	ctx, cancel := context.WithTimeout(context.Background(), e.timeout)
 	defer cancel()
 
-	if err := e.client.Put(ctx, e.etcdKey(key), string(value)); err != nil {
-		return fmt.Errorf("cstore/etcd: Set %s 失败: %w", key, err)
-	}
-	return nil
+	return e.client.Put(ctx, e.etcdKey(key), string(value))
 }
 
 // CheckAndSet 使用 etcd 事务进行跨实例的值比较与条件写入。

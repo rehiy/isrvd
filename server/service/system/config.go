@@ -8,6 +8,8 @@ import (
 	"isrvd/server/config"
 )
 
+const redactedMetricsURL = "******"
+
 // ConfigPatch 是系统配置的分区级写入补丁；nil 分区不更新，已有密钥留空时保留。
 type ConfigPatch struct {
 	BaseRevision *string `json:"baseRevision,omitempty"` // 草稿读取的已保存版本，空字符串表示首次保存
@@ -156,8 +158,6 @@ func ConfigUpdate(req ConfigPatch, validateRoot func(string) error) (string, err
 }
 
 // ─── 辅助函数 ───
-
-const redactedMetricsURL = "******"
 
 // dockerTLSMerge 合并 Docker TLS 配置：私钥留空保留原值，并在保存前校验证书可用。
 // 未启用 TLS 时不校验，保留已填写的证书便于之后重新启用。

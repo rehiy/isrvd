@@ -42,23 +42,6 @@ func (app *App) copilotCatalog(c *gin.Context) {
 	respondSuccess(c, "", result)
 }
 
-// decodeAGUIInput 严格读取单个 JSON 请求，尺寸上限也覆盖 JSON 后的内容。
-func decodeAGUIInput(w http.ResponseWriter, r *http.Request, maxBytes int64, input *copilot.AGUIInput) error {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBytes))
-	if err := decoder.Decode(input); err != nil {
-		return err
-	}
-	var extra json.RawMessage
-	err := decoder.Decode(&extra)
-	if errors.Is(err, io.EOF) {
-		return nil
-	}
-	if err == nil {
-		return errors.New("请求体包含多个 JSON 值")
-	}
-	return err
-}
-
 // copilotAGUI 以 AG-UI 协议与前端 CopilotKit 交互，响应为 SSE 事件流。
 func (app *App) copilotAGUI(c *gin.Context) {
 	var input copilot.AGUIInput
@@ -83,6 +66,25 @@ func (app *App) copilotAGUI(c *gin.Context) {
 
 	if err := app.copilotSvc.RunAGUI(c.Request.Context(), w, input); err != nil && !errors.Is(err, context.Canceled) {
 		logman.Error("copilot agui: run failed", "error", err)
-		_ = copilot.WriteAGUIError(w, input, err)
+		_ = copilot.AGUIErrorWrite(w, input, err)
 	}
+}
+
+// ─── 辅助函数 ───
+
+// decodeAGUIInput 严格读取单个 JSON 请求，尺寸上限也覆盖 JSON 后的内容。
+func decodeAGUIInput(w http.ResponseWriter, r *http.Request, maxBytes int64, input *copilot.AGUIInput) error {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBytes))
+	if err := decoder.Decode(input); err != nil {
+		return err
+	}
+	var extra json.RawMessage
+	err := decoder.Decode(&extra)
+	if errors.Is(err, io.EOF) {
+		return nil
+	}
+	if err == nil {
+		return errors.New("请求体包含多个 JSON 值")
+	}
+	return err
 }

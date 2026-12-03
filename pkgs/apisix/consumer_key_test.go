@@ -104,16 +104,16 @@ func TestConsumerKeyRejectsUpstreamFailures(t *testing.T) {
 		body   string
 		want   error
 	}{
-		{"missing", 404, "secret-fixture", ErrConsumerNotFound},
-		{"forbidden", 403, "secret-fixture", nil},
-		{"unavailable", 503, "secret-fixture", nil},
-		{"bad-json", 200, "secret-fixture", nil},
-		{"null-value", 200, `{"value":null}`, ErrConsumerResponseInvalid},
-		{"trailing-json", 200, `{"value":{"username":"alice","plugins":{"key-auth":{"key":"secret-fixture"}}}}{}`, ErrConsumerResponseInvalid},
-		{"wrong-account", 200, `{"value":{"username":"bob","plugins":{"key-auth":{"key":"secret-fixture"}}}}`, ErrConsumerResponseInvalid},
-		{"masked", 200, `{"value":{"username":"alice","plugins":{"key-auth":{"key":"abcde******xyz"}}}}`, ErrConsumerResponseInvalid},
-		{"bad-plugins-type", 200, `{"value":{"username":"alice","plugins":"invalid"}}`, ErrConsumerResponseInvalid},
-		{"bad-meta-type", 200, `{"value":{"username":"alice","plugins":{"key-auth":{"key":"secret-fixture","_meta":"invalid"}}}}`, ErrConsumerResponseInvalid},
+		{"missing", http.StatusNotFound, "secret-fixture", ErrConsumerNotFound},
+		{"forbidden", http.StatusForbidden, "secret-fixture", nil},
+		{"unavailable", http.StatusServiceUnavailable, "secret-fixture", nil},
+		{"bad-json", http.StatusOK, "secret-fixture", nil},
+		{"null-value", http.StatusOK, `{"value":null}`, ErrConsumerResponseInvalid},
+		{"trailing-json", http.StatusOK, `{"value":{"username":"alice","plugins":{"key-auth":{"key":"secret-fixture"}}}}{}`, ErrConsumerResponseInvalid},
+		{"wrong-account", http.StatusOK, `{"value":{"username":"bob","plugins":{"key-auth":{"key":"secret-fixture"}}}}`, ErrConsumerResponseInvalid},
+		{"masked", http.StatusOK, `{"value":{"username":"alice","plugins":{"key-auth":{"key":"abcde******xyz"}}}}`, ErrConsumerResponseInvalid},
+		{"bad-plugins-type", http.StatusOK, `{"value":{"username":"alice","plugins":"invalid"}}`, ErrConsumerResponseInvalid},
+		{"bad-meta-type", http.StatusOK, `{"value":{"username":"alice","plugins":{"key-auth":{"key":"secret-fixture","_meta":"invalid"}}}}`, ErrConsumerResponseInvalid},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			writes := 0
@@ -130,7 +130,7 @@ func TestConsumerKeyRejectsUpstreamFailures(t *testing.T) {
 			if err == nil || (tc.want != nil && !errors.Is(err, tc.want)) || strings.Contains(err.Error(), "secret-fixture") {
 				t.Fatalf("unexpected or leaking error: %v", err)
 			}
-			if tc.status != 404 {
+			if tc.status != http.StatusNotFound {
 				if _, err := c.ConsumerKeyUpdate(t.Context(), "alice", "new-key", nil, true); err == nil || writes != 0 {
 					t.Fatalf("upstream error caused a write: %v", err)
 				}

@@ -3,7 +3,7 @@ package config
 import (
 	"context"
 	"crypto/hmac"
-	"crypto/rand"
+	crand "crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -29,6 +29,13 @@ var (
 	document    *cstore.Document
 	watchCancel context.CancelFunc
 	watchWG     sync.WaitGroup
+)
+
+var (
+	ErrReloadPending    = errors.New("配置正在重载，请稍后重试")
+	ErrRevisionConflict = errors.New("配置版本已变化，请复制草稿后重载")
+	preparedReload      *PreparedReload // 受 updateMu 保护
+	rejectedRevision    string          // 只允许通过匹配版本的配置补丁纠正已拒绝的候选
 )
 
 func Init() error {
@@ -106,13 +113,6 @@ func PreviewStored(force bool) (*Snapshot, error) {
 	defer updateMu.Unlock()
 	return readStoredCandidate(force, false)
 }
-
-var (
-	ErrReloadPending    = errors.New("配置正在重载，请稍后重试")
-	ErrRevisionConflict = errors.New("配置版本已变化，请复制草稿后重载")
-	preparedReload      *PreparedReload // 受 updateMu 保护
-	rejectedRevision    string          // 只允许通过匹配版本的配置补丁纠正已拒绝的候选
-)
 
 // PublishStored 读取并发布同一个持久化快照，避免覆盖并发 Update 的结果。
 func PublishStored(force bool) (*Snapshot, error) {
@@ -302,7 +302,7 @@ func readSnapshot(saveMigration bool) (*Snapshot, error) {
 // 版本仅可在同一次进程运行中比较，不能用来推测配置中的密钥。
 var revisionKey = sync.OnceValue(func() []byte {
 	key := make([]byte, sha256.Size)
-	_, _ = rand.Read(key) // 当前 Go 版本在系统随机源失败时终止进程。
+	_, _ = crand.Read(key) // 当前 Go 版本在系统随机源失败时终止进程。
 	return key
 })
 

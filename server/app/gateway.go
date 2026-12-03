@@ -18,8 +18,9 @@ import (
 // 仅中控模式使用；其他模式不构建权限索引，也不会被网关调用。
 
 var (
-	errNotLoggedIn   = errors.New("未登录或登录已过期")
-	errForbiddenPath = errors.New("未授权的访问路径")
+	errNotLoggedIn        = errors.New("未登录或登录已过期")
+	errForbiddenPath      = errors.New("未授权的访问路径")
+	errGatewayUnavailable = errors.New("中控 isrvd 不可用")
 )
 
 // centerModules 节点视角下仍由中控处理、不转发给受管机的模块：账号体系与 AI 助手始终作用于中控。
@@ -53,8 +54,6 @@ func (app *App) initGatewayPermissions() {
 		app.gatewayRouteIndex[pattern] = route
 	}
 }
-
-var errGatewayUnavailable = errors.New("中控 isrvd 不可用")
 
 // GatewayBootstrap 返回节点视角所需的中控启动数据，业务探活由目标节点提供。
 // 同 GatewayAuthorize 一样，必须先由网关校验外部身份来源。

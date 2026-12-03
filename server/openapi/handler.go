@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"mime"
+	"net/http"
 	"strconv"
 	"strings"
 )
@@ -347,6 +348,8 @@ func (g *generator) analyzeRespondData(dataArg ast.Expr, r *RouteDef, state *han
 	}
 }
 
+// ─── 辅助函数 ───
+
 // analyzeTextResponse 识别 HTTP 200 的原始文本响应。
 func analyzeTextResponse(stmt *ast.CallExpr, r *RouteDef) {
 	if len(stmt.Args) < 3 {
@@ -359,7 +362,7 @@ func analyzeTextResponse(stmt *ast.CallExpr, r *RouteDef) {
 		statusOK = ok && pkg.Name == "http" && status.Sel.Name == "StatusOK"
 	case *ast.BasicLit:
 		code, err := strconv.Atoi(status.Value)
-		statusOK = err == nil && code == 200
+		statusOK = err == nil && code == http.StatusOK
 	}
 	if !statusOK {
 		return

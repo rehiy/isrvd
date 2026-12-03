@@ -67,16 +67,16 @@ func (c *Client) doRequest(ctx context.Context, method, path string, body any) (
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		logman.Error("Apisix request failed", "method", method, "path", path, "error", err)
-		return nil, fmt.Errorf("请求 Apisix 失败: %w", err)
+		return nil, err
 	}
 	defer resp.Body.Close()
 
 	respData, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("读取响应失败: %w", err)
+		return nil, err
 	}
 
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		if strings.HasPrefix(path, "/consumers") {
 			logman.Error("Apisix request error", "method", method, "path", path, "status", resp.StatusCode)
 			return nil, &APIError{StatusCode: resp.StatusCode}

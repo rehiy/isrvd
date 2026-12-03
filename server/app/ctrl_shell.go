@@ -1,6 +1,8 @@
 package app
 
 import (
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 	"github.com/rehiy/libgo/logman"
 	"github.com/rehiy/libgo/websocket"
@@ -18,7 +20,7 @@ func (app *App) shellWebSocket(c *gin.Context) {
 	member := app.accountSvc.MemberInspect(username)
 	if member == nil {
 		logman.Error("用户不存在", "username", username)
-		c.AbortWithStatus(403)
+		c.AbortWithStatus(http.StatusForbidden)
 		return
 	}
 

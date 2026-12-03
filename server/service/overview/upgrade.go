@@ -36,8 +36,8 @@ var selfUpgrade struct {
 	wg      sync.WaitGroup
 }
 
-// StartSelfUpgrade 在后台升级并重启，重复请求不再启动第二次升级。
-func (s *Service) StartSelfUpgrade() error {
+// SelfUpgradeStart 在后台升级并重启，重复请求不再启动第二次升级。
+func (s *Service) SelfUpgradeStart() error {
 	selfUpgrade.Lock()
 	defer selfUpgrade.Unlock()
 	if selfUpgrade.stopped {
@@ -122,8 +122,8 @@ func (s *Service) StartSelfUpgrade() error {
 	return nil
 }
 
-// StopSelfUpgrade 取消升级并等待实际工作退出，之后不再接受升级。
-func StopSelfUpgrade() {
+// SelfUpgradeStop 取消升级并等待实际工作退出，之后不再接受升级。
+func SelfUpgradeStop() {
 	selfUpgrade.Lock()
 	selfUpgrade.stopped = true
 	if selfUpgrade.cancel != nil {

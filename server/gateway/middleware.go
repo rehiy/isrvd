@@ -61,7 +61,7 @@ func (s *statusRecorder) WriteHeader(code int) {
 		return
 	}
 	// 1xx 临时响应不会决定最终状态，101 则是 WebSocket 升级的最终响应。
-	if code < 100 || code >= 200 || code == http.StatusSwitchingProtocols {
+	if code < http.StatusContinue || code >= http.StatusOK || code == http.StatusSwitchingProtocols {
 		s.status = code
 	}
 	s.ResponseWriter.WriteHeader(code)

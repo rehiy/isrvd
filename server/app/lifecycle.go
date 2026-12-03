@@ -115,7 +115,7 @@ func (app *App) shutdown(server *http.Server, reloadDone <-chan struct{}) {
 	upgradeDone := make(chan struct{})
 	go func() {
 		defer close(upgradeDone)
-		overview.StopSelfUpgrade()
+		overview.SelfUpgradeStop()
 	}()
 	httpCtx, httpCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	if err := server.Shutdown(httpCtx); err != nil {

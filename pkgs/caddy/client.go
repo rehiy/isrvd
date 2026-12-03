@@ -21,7 +21,10 @@ const (
 	defaultBaseURL = "http://localhost:2019"
 	defaultTimeout = 30 * time.Second
 	ctJSON         = "application/json"
+	rootConfigPath = "/config/"
 )
+
+var ErrConfigChanged = errors.New("Caddy 配置已变化，请刷新后重试")
 
 // HTTPError 表示 Caddy Admin API 返回的非成功 HTTP 响应。
 //
@@ -37,10 +40,6 @@ type HTTPError struct {
 func (e *HTTPError) Error() string {
 	return fmt.Sprintf("caddy %s %s 状态码 %d: %s", e.Method, e.Path, e.StatusCode, e.Body)
 }
-
-var ErrConfigChanged = errors.New("Caddy 配置已变化，请刷新后重试")
-
-const rootConfigPath = "/config/"
 
 // Client Caddy Admin API 客户端
 type Client struct {
@@ -175,13 +174,13 @@ func (c *Client) do(ctx context.Context, method, path string, body []byte, ifMat
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		logman.Error("Caddy admin request failed", "method", method, "path", path, "error", err)
-		return nil, "", fmt.Errorf("请求 Caddy admin 失败: %w", err)
+		return nil, "", err
 	}
 	defer resp.Body.Close()
 
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, "", fmt.Errorf("读取 Caddy admin 响应失败: %w", err)
+		return nil, "", err
 	}
 
 	if resp.StatusCode >= http.StatusMultipleChoices {

@@ -21,11 +21,17 @@ import (
 
 const APINamespace = "/api"
 
+// RouteAccess 路由访问级别
+type RouteAccess int
+
 const (
 	AccessAnon RouteAccess = -1 // 匿名
 	AccessPerm RouteAccess = 0  // 需要具体权限
 	AccessAuth RouteAccess = 1  // 登录即可访问
 )
+
+// AuditLevel 审计级别
+type AuditLevel int
 
 const (
 	AuditIgnore   AuditLevel = -1 // 忽略
@@ -51,12 +57,6 @@ type App struct {
 	gatewayRouteIndex  map[string]Route
 	routeIndex         map[string]Route // METHOD+完整路径 → 路由索引
 }
-
-// RouteAccess 路由访问级别
-type RouteAccess int
-
-// AuditLevel 审计级别
-type AuditLevel int
 
 // Route 定义单个路由的完整信息（同时用于注册、权限验证和审计控制）
 type Route struct {

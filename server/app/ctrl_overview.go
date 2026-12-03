@@ -45,6 +45,24 @@ func (app *App) overviewBootstrap(c *gin.Context) {
 	respondSuccess(c, "ok", resp)
 }
 
+func (app *App) overviewVersion(c *gin.Context) {
+	if c.Query("current") == "1" {
+		respondSuccess(c, "ok", &overview.VersionInfo{Current: config.Version})
+		return
+	}
+	respondSuccess(c, "ok", app.overviewSvc.CheckVersion(c.Request.Context()))
+}
+
+func (app *App) overviewUpgrade(c *gin.Context) {
+	if err := app.overviewSvc.SelfUpgradeStart(); err != nil {
+		respondError(c, http.StatusServiceUnavailable, err.Error())
+		return
+	}
+	respondSuccess(c, "ok", nil)
+}
+
+// ─── 辅助函数 ───
+
 func (app *App) fillBootstrap(ctx context.Context, username string, probeLocalServices bool, resp *BootstrapResponse) {
 	resp.Auth = app.accountSvc.AuthInfo(username)
 	if username == "" {
@@ -68,20 +86,4 @@ func (app *App) fillBootstrap(ctx context.Context, username string, probeLocalSe
 	}
 	_, resp.Probe.Node = probes["node"]
 	resp.Probe.Copilot = snapshot.Copilot.BaseURL != "" && snapshot.Copilot.APIKey != ""
-}
-
-func (app *App) overviewVersion(c *gin.Context) {
-	if c.Query("current") == "1" {
-		respondSuccess(c, "ok", &overview.VersionInfo{Current: config.Version})
-		return
-	}
-	respondSuccess(c, "ok", app.overviewSvc.CheckVersion(c.Request.Context()))
-}
-
-func (app *App) overviewUpgrade(c *gin.Context) {
-	if err := app.overviewSvc.StartSelfUpgrade(); err != nil {
-		respondError(c, http.StatusServiceUnavailable, err.Error())
-		return
-	}
-	respondSuccess(c, "ok", nil)
 }

@@ -1,7 +1,7 @@
 package config
 
 import (
-	"crypto/rand"
+	crand "crypto/rand"
 	"encoding/base64"
 	"fmt"
 	"net/url"
@@ -245,7 +245,7 @@ func parseHTTPURL(name, value string) (*url.URL, error) {
 
 func generateJWTSecret() (string, error) {
 	secret := make([]byte, 32)
-	if _, err := rand.Read(secret); err != nil {
+	if _, err := crand.Read(secret); err != nil {
 		return "", fmt.Errorf("生成 JWT 密钥失败: %w", err)
 	}
 	return base64.RawURLEncoding.EncodeToString(secret), nil
