@@ -188,7 +188,8 @@ func (s *Service) ApplyRoot(root string) error {
 	if err != nil {
 		return fmt.Errorf("%w: %s: %w", ErrInvalidStore, root, err)
 	}
-	nodes := next.list()
+	// next 还没有发布，切换期间也持有 s.mu 与 listenMu，直接使用其记录。
+	nodes := next.items
 	byID := make(map[string]*Node, len(nodes))
 	for _, n := range nodes {
 		byID[n.ID] = n

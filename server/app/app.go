@@ -15,6 +15,7 @@ import (
 	"isrvd/public"
 	"isrvd/server/config"
 	"isrvd/server/service/cron"
+	"isrvd/server/service/node"
 	"isrvd/server/service/overview"
 )
 
@@ -42,7 +43,7 @@ type App struct {
 	cronRuntime        *cron.Runtime
 	lifecycleCtx       context.Context
 	lifecycleCancel    context.CancelFunc
-	nodeStorage        NodeStorage
+	nodes              *node.Service
 	requestsCtx        context.Context
 	requestsCancel     context.CancelFunc
 	wsConfig           *websocket.ServerConfig
@@ -74,21 +75,15 @@ type Route struct {
 	ExplicitGrant      bool   `json:"explicitGrant,omitempty"` // 成员编辑时须单独勾选
 }
 
-// NodeStorage 由中控提供，用于校验和切换节点的业务数据存储。
-type NodeStorage interface {
-	ValidateRoot(root string) error
-	ApplyRoot(root string) error
-}
-
 // StartApp 启动应用并阻塞到收到退出信号。
 //
 // listener 为 nil 时按配置的 listenAddr 监听；非 nil 时直接在它上面提供服务，
 // 用于中控与受管机模式：isrvd 只在回环端口上服务，对外入口由网关或隧道承担。
-// nodeStorage 仅在中控模式提供。
+// nodes 仅在中控模式提供。
 //
 // 运行模式取自 config.Cluster()。受管机的请求只会经中控隧道到达，来源已由中控校验并去掉了
 // Origin，因此放行空 Origin；带 Origin 的请求（浏览器直接访问回环端口）仍按 allowedOrigins 校验。
-func StartApp(listener net.Listener, nodeStorage NodeStorage) {
+func StartApp(listener net.Listener, nodes *node.Service) {
 	lifecycleCtx, lifecycleCancel := context.WithCancel(context.Background())
 	cfg := config.Current()
 	app := &App{
@@ -96,7 +91,7 @@ func StartApp(listener net.Listener, nodeStorage NodeStorage) {
 		lifecycleCtx:    lifecycleCtx,
 		lifecycleCancel: lifecycleCancel,
 		cronRuntime:     cron.NewRuntime(),
-		nodeStorage:     nodeStorage,
+		nodes:           nodes,
 		wsConfig: &websocket.ServerConfig{
 			AllowedOrigins:   cfg.Server.AllowedOrigins,
 			AllowEmptyOrigin: config.IsAgent(),

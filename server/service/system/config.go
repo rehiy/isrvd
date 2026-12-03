@@ -28,23 +28,13 @@ type ConfigPatch struct {
 	Links       []*config.LinkConfig      `json:"links"`       // 导航链接列表
 }
 
-// ConfigService 系统配置业务服务
-type ConfigService struct {
-	validateDataRoot func(string) error
-}
-
-// NewConfigService 创建系统配置业务服务
-func NewConfigService(validateDataRoot func(string) error) *ConfigService {
-	return &ConfigService{validateDataRoot: validateDataRoot}
-}
-
 // ConfigSaveResult 表示已保存的配置版本，不保证已安装到运行态。
 type ConfigSaveResult struct {
 	Revision string `json:"revision"` // 本次持久化提交的版本
 }
 
 // ConfigUpdate 一次性更新补丁指定的分区。
-func (s *ConfigService) ConfigUpdate(req ConfigPatch) (string, error) {
+func ConfigUpdate(req ConfigPatch, validateRoot func(string) error) (string, error) {
 	if config.IsAgent() {
 		// 受管机的登录认证由中控负责，本机不接受这些分区的修改。
 		req.Password, req.Passkey, req.OIDC, req.THA = nil, nil, nil, nil
@@ -149,8 +139,8 @@ func (s *ConfigService) ConfigUpdate(req ConfigPatch) (string, error) {
 		if req.Links != nil {
 			draft.Links = req.Links
 		}
-		if s.validateDataRoot != nil && (oldRoot != newRoot || newRoot != config.Current().Server.RootDirectory) {
-			return s.validateDataRoot(newRoot)
+		if validateRoot != nil && (oldRoot != newRoot || newRoot != config.Current().Server.RootDirectory) {
+			return validateRoot(newRoot)
 		}
 		return nil
 	})

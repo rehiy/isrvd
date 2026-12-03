@@ -27,7 +27,7 @@ type nodeStore struct {
 }
 
 // ValidateRoot 校验候选节点表，不切换当前存储，也不向 etcd 导入本地数据。
-func (*Service) ValidateRoot(root string) error {
+func ValidateRoot(root string) error {
 	ts, err := config.OpenDataAt[[]*Node](nodeListFile, root)
 	if err == nil {
 		err = ts.Validate()

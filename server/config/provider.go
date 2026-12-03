@@ -147,27 +147,18 @@ func ReservePrepared(force bool, ready func(*Snapshot) bool) (*Snapshot, *Prepar
 }
 
 // Publish 由装配方在旧请求结束后调用；保留权持续到安装完成。
-func (p *PreparedReload) Publish() {
-	updateMu.Lock()
-	defer updateMu.Unlock()
-	rejectedRevision = ""
-	Publish(p.snapshot)
-}
+func (p *PreparedReload) Publish() { Publish(p.snapshot) }
 
-// Reject 允许持有该草稿版本的调用方纠正无法安装的配置。
-func (p *PreparedReload) Reject() {
-	updateMu.Lock()
-	defer updateMu.Unlock()
-	if preparedReload == p {
-		rejectedRevision = p.snapshot.Revision()
-	}
-}
-
-func (p *PreparedReload) Release() {
+// Release 释放切换权。安装失败时，允许持有该草稿版本的调用方修正配置。
+func (p *PreparedReload) Release(installErr error) {
 	updateMu.Lock()
 	defer updateMu.Unlock()
 	if preparedReload == p {
 		preparedReload = nil
+		rejectedRevision = ""
+		if installErr != nil {
+			rejectedRevision = p.snapshot.Revision()
+		}
 	}
 }
 

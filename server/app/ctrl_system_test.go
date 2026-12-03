@@ -18,7 +18,6 @@ import (
 	"isrvd/server/config"
 	"isrvd/server/service/cron"
 	"isrvd/server/service/node"
-	"isrvd/server/service/system"
 )
 
 func TestCenterNodeStoreRejectsBadRootAndAllowsCorrection(t *testing.T) {
@@ -62,8 +61,8 @@ func TestCenterNodeStoreRejectsBadRootAndAllowsCorrection(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	app := &App{
-		nodeStorage: nodes, lifecycleCtx: ctx, cronRuntime: cron.NewRuntime(), wsConfig: &websocket.ServerConfig{},
-		serviceGeneration: &serviceGeneration{cfg: running, cancel: func() {}, configSvc: system.NewConfigService(nodes.ValidateRoot)},
+		nodes: nodes, lifecycleCtx: ctx, cronRuntime: cron.NewRuntime(), wsConfig: &websocket.ServerConfig{},
+		serviceGeneration: &serviceGeneration{cfg: running, cancel: func() {}},
 	}
 	app.resetRequestContext()
 	defer func() {
@@ -118,7 +117,7 @@ func TestCenterNodeStoreRejectsBadRootAndAllowsCorrection(t *testing.T) {
 func TestSystemConfigInvalidNotifyTranslation(t *testing.T) {
 	router := gin.New()
 	router.Use(languageMiddleware)
-	app := &App{serviceGeneration: &serviceGeneration{configSvc: system.NewConfigService(nil)}}
+	app := &App{}
 	router.PUT("/api/system/config", app.systemConfigUpdate)
 	for lang, want := range map[string]string{
 		"zh-Hans": "故障告警配置无效：重启次数为 1–10000，窗口为 30–86400 秒，证书提前天数为 1–3650；0 使用默认值",
@@ -161,7 +160,7 @@ func TestSystemConfigReadAndWriteContract(t *testing.T) {
 	})
 
 	router := gin.New()
-	app := &App{serviceGeneration: &serviceGeneration{configSvc: system.NewConfigService(nil)}}
+	app := &App{}
 	for _, route := range app.defineSystemRoutes() {
 		if route.Path == "/system/config" {
 			router.Handle(route.Method, "/api"+route.Path, route.Handler)
