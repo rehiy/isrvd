@@ -3,7 +3,6 @@ package gateway
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -15,47 +14,15 @@ import (
 // nodeBootstrap 以中控的认证信息、节点自身的服务可用性和页面配置组合启动数据。
 // 必须串行：只有中控确认了调用者身份才会去请求节点，未登录的请求不应触发隧道流量。
 func (g *gateway) nodeBootstrap(w http.ResponseWriter, r *http.Request, id string) {
-	status, body, err := g.bootstrapCall(r)
+	status, body, err := g.Bootstrap(r)
 	if err != nil {
-		fail(w, r, http.StatusBadGateway, "中控 isrvd 不可用")
+		fail(w, r, status, err.Error())
 		return
 	}
-	if status == http.StatusOK {
-		if merged := g.mergeBootstrap(r.Context(), id, body); merged != nil {
-			body = merged
-		}
+	if merged := g.mergeBootstrap(r.Context(), id, body); merged != nil {
+		body = merged
 	}
 	writeRaw(w, status, body)
-}
-
-// bootstrapCall 仅为节点视角的页面加载中控启动数据，不用于业务请求的身份校验。
-// 只传递认证与语言信息，避免把浏览器的条件请求、升级或内容头带入聚合查询。
-func (g *gateway) bootstrapCall(r *http.Request) (int, []byte, error) {
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, g.Upstream.JoinPath("api/overview/bootstrap").String(), nil)
-	if err != nil {
-		return 0, nil, err
-	}
-	for _, name := range []string{"Authorization", "Accept-Language", g.UserHeader} {
-		if value := r.Header.Get(name); value != "" {
-			req.Header.Set(name, value)
-		}
-	}
-	if lang := r.URL.Query().Get("lang"); lang != "" {
-		req.URL.RawQuery = url.Values{"lang": {lang}}.Encode()
-	}
-	// WebSocket 与下载无法携带请求头，凭据在 ?token= 中；仅限 isrvd 允许的范围
-	if req.Header.Get("Authorization") == "" && g.allowQueryToken(r) {
-		if token := r.URL.Query().Get("token"); token != "" {
-			req.Header.Set("Authorization", "Bearer "+token)
-		}
-	}
-	resp, err := g.client.Do(req)
-	if err != nil {
-		return 0, nil, err
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
-	return resp.StatusCode, body, err
 }
 
 // mergeBootstrap 把节点的启动数据合并进中控的响应；中控响应解析失败或未登录时返回 nil。

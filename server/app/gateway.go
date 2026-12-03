@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -9,6 +10,7 @@ import (
 	"strings"
 
 	"isrvd/pkgs/helper"
+	"isrvd/server/i18n"
 	"isrvd/server/service/node"
 )
 
@@ -59,6 +61,32 @@ func (app *App) initGatewayPermissions() {
 }
 
 var errGatewayUnavailable = errors.New("中控 isrvd 不可用")
+
+// GatewayBootstrap 返回节点视角所需的中控启动数据，业务探活由目标节点提供。
+// 同 GatewayAuthorize 一样，必须先由网关校验外部身份来源。
+func GatewayBootstrap(r *http.Request) (int, []byte, error) {
+	app := running.Load()
+	if app == nil {
+		return http.StatusBadGateway, nil, errGatewayUnavailable
+	}
+	if app.tryLockRequestServices() == nil {
+		return http.StatusServiceUnavailable, nil, errors.New("服务正在重载")
+	}
+	defer app.servicesMu.RUnlock()
+
+	username := app.accountSvc.GatewayUser(r, false)
+	resp := &BootstrapResponse{}
+	app.fillBootstrap(r.Context(), username, false, resp)
+	body, err := json.Marshal(APIResponse{
+		Success: true,
+		Message: i18n.TR(r, "ok"),
+		Payload: resp,
+	})
+	if err != nil {
+		return http.StatusBadGateway, nil, errGatewayUnavailable
+	}
+	return http.StatusOK, body, nil
+}
 
 // GatewayAuthorize 为中控网关认证调用者并校验请求的规范路由权限，返回用户名和路由审计决策；
 // 失败时同时返回应写出的 HTTP 状态码。认证与权限在同一次生命周期加锁内完成，读取当前账户服务，配置重载后自动生效。

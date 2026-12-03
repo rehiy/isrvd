@@ -7,7 +7,6 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/rehiy/libgo/logman"
 
@@ -34,14 +33,15 @@ type Options struct {
 	// Authorize 复用应用当前账户服务认证调用者并校验路由权限，返回用户名和审计决策；
 	// 失败时返回应写出的 HTTP 状态码及错误。
 	Authorize func(r *http.Request, allowQueryToken bool) (string, bool, int, error)
+	// Bootstrap 提供节点视角需要的中控启动数据。
+	Bootstrap func(r *http.Request) (int, []byte, error)
 }
 
 type gateway struct {
 	Options
 
-	proxy  *httputil.ReverseProxy // 转发到中控自己的 isrvd
-	client *http.Client           // 仅用于页面 bootstrap 聚合
-	mux    *http.ServeMux         // 对外路由表；节点视角下的 /api/node/* 也经它分发
+	proxy *httputil.ReverseProxy // 转发到中控自己的 isrvd
+	mux   *http.ServeMux         // 对外路由表；节点视角下的 /api/node/* 也经它分发
 
 	queryRoutes [][]string      // 允许 ?token= 的 GET 路由，按路径段拆分
 	nodeModules map[string]bool // 节点视角下转发给受管机的业务模块
@@ -55,10 +55,6 @@ func Handler(opt Options) http.Handler {
 		Options:     opt,
 		proxy:       newUpstreamProxy(opt.Upstream, opt.UserHeader),
 		nodeModules: make(map[string]bool, len(opt.NodeModules)),
-		client: &http.Client{
-			Timeout:       15 * time.Second,
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
 	}
 	for _, route := range opt.QueryTokenRoutes {
 		g.queryRoutes = append(g.queryRoutes, strings.Split(route, "/"))

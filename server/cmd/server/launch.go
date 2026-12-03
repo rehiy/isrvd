@@ -75,6 +75,7 @@ func runCenter() error {
 			CredentialHeaders: account.GatewayCredentialHeaders,
 			Audit:             app.Audit(),
 			Authorize:         app.GatewayAuthorize,
+			Bootstrap:         app.GatewayBootstrap,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
