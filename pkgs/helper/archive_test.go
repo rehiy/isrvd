@@ -4,9 +4,11 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -66,6 +68,50 @@ func TestExtractZIPCumulativeLimitAndRollback(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
 			t.Errorf("%s left after rollback: %v", name, err)
 		}
+	}
+}
+
+type cancellingZIPContext struct {
+	context.Context
+	checks int
+	cancel func()
+}
+
+func (c *cancellingZIPContext) Err() error {
+	c.checks++
+	if c.checks == 2 {
+		c.cancel()
+		return context.Canceled
+	}
+	return c.Context.Err()
+}
+
+func TestCreateRootZIPCleansStagedFileAfterParentMoves(t *testing.T) {
+	if runtime.GOOS == "windows" || runtime.GOOS == "plan9" {
+		t.Skip("requires descriptor-relative operations on a renamed directory")
+	}
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if err := root.Mkdir("parent", 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := root.WriteFile("parent/source", []byte("data"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := &cancellingZIPContext{Context: t.Context(), cancel: func() {
+		if err := root.Rename("parent", "moved"); err != nil {
+			t.Fatal(err)
+		}
+	}}
+	if err := CreateRootZIP(ctx, root, "parent/source"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected canceled compression, got %v", err)
+	}
+	entries, err := os.ReadDir(filepath.Join(root.Name(), "moved"))
+	if err != nil || len(entries) != 1 || entries[0].Name() != "source" {
+		t.Fatalf("moved directory contains leftover archive files: %v, %v", entries, err)
 	}
 }
 
