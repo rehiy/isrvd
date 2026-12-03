@@ -116,8 +116,8 @@ export interface SwarmServiceInfo {
     updatedAt: string
 }
 
-// SwarmCreateService 直接复用 SwarmServiceSpec
-export type SwarmCreateService = SwarmServiceSpec
+// SwarmServiceCreate 直接复用 SwarmServiceSpec
+export type SwarmServiceCreate = SwarmServiceSpec
 
 export type SwarmServiceCompose = ComposeConfigDetail
 

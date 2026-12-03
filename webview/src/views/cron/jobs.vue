@@ -25,6 +25,7 @@ class CronJobs extends Vue {
     jobs: CronJob[] = []
     loading = false
     runningJobs = new Set<string>()
+    togglingJobs = new Set<string>()
     searchText = ''
     types: CronTypeInfo[] = []
 
@@ -80,7 +81,7 @@ class CronJobs extends Vue {
 
     async loadTypes() {
         try {
-            const res = await api.cronTypes()
+            const res = await api.cronTypeList()
             const types = res.payload?.types || []
             this.types = this.dockerAvailable
                 ? types
@@ -129,9 +130,18 @@ class CronJobs extends Vue {
     }
 
     async toggleEnabled(job: CronJob) {
-        await api.cronJobStatusPatch(job.id, !job.enabled)
-        this.portal.showNotification('success', job.enabled ? this.$t('任务已禁用') : this.$t('任务已启用'))
-        await this.loadJobs()
+        if (this.togglingJobs.has(job.id)) {
+            return
+        }
+        this.togglingJobs.add(job.id)
+        const enabled = !job.enabled
+        try {
+            await api.cronJobStatusPatch(job.id, enabled)
+            this.portal.showNotification('success', enabled ? this.$t('任务已启用') : this.$t('任务已禁用'))
+            await this.loadJobs()
+        } finally {
+            this.togglingJobs.delete(job.id)
+        }
     }
 
     async runNow(job: CronJob) {
@@ -261,7 +271,8 @@ export default toNative(CronJobs)
                 <span class="badge-sm font-mono bg-slate-100 text-slate-700">{{ job.type }}</span>
               </td>
               <td class="px-4 py-3">
-                <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" :title="job.enabled ? $t('点击禁用') : $t('点击启用')" class="text-xs font-medium transition-colors" :class="runtimeStatusClass(job)" @click="toggleEnabled(job)">
+                <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" :title="job.enabled ? $t('点击禁用') : $t('点击启用')" class="text-xs font-medium transition-colors" :class="runtimeStatusClass(job)" :disabled="togglingJobs.has(job.id)" :aria-busy="togglingJobs.has(job.id)" @click="toggleEnabled(job)">
+                  <i v-if="togglingJobs.has(job.id)" class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>
                   {{ runtimeStatusText(job) }}
                 </button>
                 <span v-else class="text-xs" :class="runtimeStatusClass(job)">{{ runtimeStatusText(job) }}</span>
@@ -301,7 +312,8 @@ export default toNative(CronJobs)
                 <span class="item-subtitle-mono">{{ job.id }}</span>
               </div>
             </div>
-            <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" class="text-xs font-medium flex-shrink-0 transition-colors" :class="runtimeStatusClass(job)" @click="toggleEnabled(job)">
+            <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" :title="job.enabled ? $t('点击禁用') : $t('点击启用')" class="text-xs font-medium flex-shrink-0 transition-colors" :class="runtimeStatusClass(job)" :disabled="togglingJobs.has(job.id)" :aria-busy="togglingJobs.has(job.id)" @click="toggleEnabled(job)">
+              <i v-if="togglingJobs.has(job.id)" class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>
               {{ runtimeStatusText(job) }}
             </button>
             <span v-else class="text-xs font-medium flex-shrink-0" :class="runtimeStatusClass(job)">{{ runtimeStatusText(job) }}</span>

@@ -165,7 +165,7 @@ class WorkloadsOverview extends Vue {
         if (!this.portal.hasPerm('GET /api/monitor/containers')) {
             return null
         }
-        const { payload } = await api.monitorContainersInspect({ signal, timeout: 10000, inlineErrors: true })
+        const { payload } = await api.monitorContainerSnapshotInspect({ signal, timeout: 10000, inlineErrors: true })
         if (signal.aborted) {
             return new Map<string, ContainerReading>()
         }

@@ -104,7 +104,7 @@ import type {
     SwarmServiceInfo,
     SwarmServiceDetail,
     SwarmTask,
-    SwarmCreateService,
+    SwarmServiceCreate,
     SwarmServiceCompose,
     // Compose
     ComposeConfigDetail,
@@ -122,6 +122,7 @@ import type {
     // Cron
     CronJob,
     CronJobCreate,
+    CronJobUpdate,
     CronJobList,
     CronJobLogList,
     CronTypeInfo,
@@ -172,7 +173,7 @@ class ApiService {
         return http.put<SystemConfigUpdateResult>('system/config', data)
     }
 
-    systemAuditLogs(params?: { username?: string; limit?: number }) {
+    systemAuditLogList(params?: { username?: string; limit?: number }) {
         return http.get<AuditLog[]>('system/audit/logs', { params })
     }
 
@@ -260,15 +261,15 @@ class ApiService {
         return http.post<PasskeyLoginResult>(`account/passkey/login/finish?sessionId=${encodeURIComponent(sessionId)}`, credential)
     }
 
-    accountPasskeyListCredentials() {
+    accountPasskeyCredentialList() {
         return http.get<PasskeyCredential[]>('account/passkey/credentials')
     }
 
-    accountPasskeyRenameCredential(credentialId: string, displayName: string) {
+    accountPasskeyCredentialNameUpdate(credentialId: string, displayName: string) {
         return http.put<void>(`account/passkey/credential/${credentialId}`, { displayName })
     }
 
-    accountPasskeyDeleteCredential(credentialId: string) {
+    accountPasskeyCredentialDelete(credentialId: string) {
         return http.delete<void>(`account/passkey/credential/${credentialId}`)
     }
 
@@ -817,7 +818,7 @@ class ApiService {
         return http.post<void>(`swarm/service/${id}/action`, { action, replicas })
     }
 
-    swarmServiceCreate(data: SwarmCreateService) {
+    swarmServiceCreate(data: SwarmServiceCreate) {
         return http.post('swarm/service', data)
     }
 
@@ -904,7 +905,7 @@ class ApiService {
         return http.get<MonitorContainerRecord | MonitorContainerRecord[] | null>('monitor/container', { ...config, params })
     }
 
-    monitorContainersInspect(config?: HttpRequestConfig) {
+    monitorContainerSnapshotInspect(config?: HttpRequestConfig) {
         return http.get<ContainerSnapshotResult>('monitor/containers', config)
     }
 
@@ -922,7 +923,7 @@ class ApiService {
 
     // ==================== Cron 计划任务 ====================
 
-    cronTypes() {
+    cronTypeList() {
         return http.get<{ types: CronTypeInfo[] }>('cron/types')
     }
 
@@ -934,7 +935,7 @@ class ApiService {
         return http.post<{ job: CronJob }>('cron/jobs', data)
     }
 
-    cronJobUpdate(id: string, data: CronJobCreate) {
+    cronJobUpdate(id: string, data: CronJobUpdate) {
         return http.put<{ job: CronJob }>(`cron/jobs/${id}`, data)
     }
 

@@ -43,6 +43,8 @@ export interface CronJobCreate {
     description?: string
 }
 
+export type CronJobUpdate = CronJobCreate
+
 export interface CronJobLog {
     runId: string
     jobId: string

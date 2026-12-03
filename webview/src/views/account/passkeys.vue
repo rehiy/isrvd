@@ -17,6 +17,7 @@ class AccountPasskeys extends Vue {
     portal = usePortal()
 
     passkeyLoading = false
+    loadFailed = false
     passkeyCredentials: Array<PasskeyCredential> = []
 
     // ─── 注册 ───
@@ -45,10 +46,17 @@ class AccountPasskeys extends Vue {
     }
 
     async loadPasskeyCredentials() {
+        if (this.passkeyLoading) {
+            return
+        }
         this.passkeyLoading = true
+        this.loadFailed = false
         try {
-            const { payload } = await api.accountPasskeyListCredentials()
+            const { payload } = await api.accountPasskeyCredentialList()
             this.passkeyCredentials = payload || []
+        } catch (error) {
+            this.loadFailed = true
+            throw error
         } finally {
             this.passkeyLoading = false
         }
@@ -111,7 +119,7 @@ class AccountPasskeys extends Vue {
         }
         this.renameLoading = true
         try {
-            await api.accountPasskeyRenameCredential(cred.idBase64, name)
+            await api.accountPasskeyCredentialNameUpdate(cred.idBase64, name)
             cred.displayName = name
             this.portal.showNotification('success', this.$t('凭证已重命名'))
         } finally {
@@ -130,12 +138,13 @@ class AccountPasskeys extends Vue {
             confirmText: this.$t('确认删除'),
             danger: true,
             onConfirm: async () => {
-                await api.accountPasskeyDeleteCredential(credentialId)
+                await api.accountPasskeyCredentialDelete(credentialId)
                 this.portal.showNotification('success', this.$t('Passkey 凭证已删除'))
                 await this.loadPasskeyCredentials()
             }
         })
-    }}
+    }
+}
 
 export default toNative(AccountPasskeys)
 </script>
@@ -174,12 +183,20 @@ export default toNative(AccountPasskeys)
         </div>
       </div>
 
+      <div v-else-if="loadFailed && passkeyCredentials.length === 0" class="card-body">
+        <div class="empty-state" role="status">
+          <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
+          <p class="text-slate-600 font-medium mb-2">{{ $t('加载失败') }}</p>
+          <button type="button" class="btn btn-secondary" @click="loadPasskeyCredentials">{{ $t('重试') }}</button>
+        </div>
+      </div>
+
       <div v-else-if="passkeyCredentials.length === 0" class="empty-state">
         <div class="empty-state-icon">
           <i class="fas fa-fingerprint text-4xl text-slate-300"></i>
         </div>
         <p class="text-slate-600 font-medium mb-1">{{ $t('暂无 Passkey') }}</p>
-        <p class="text-sm text-slate-400">{{ $t('点击上方「绑定新 Passkey」开始设置') }}</p>
+        <p v-if="canRegister" class="text-sm text-slate-400">{{ $t('点击上方「绑定新 Passkey」开始设置') }}</p>
       </div>
 
       <div v-else class="space-y-4">

@@ -82,7 +82,7 @@ class AuditLogs extends Vue {
     async loadLogs() {
         this.loading = true
         try {
-            const res = await api.systemAuditLogs()
+            const res = await api.systemAuditLogList()
             this.logs = res.payload || []
         } finally {
             this.loading = false
