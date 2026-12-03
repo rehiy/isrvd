@@ -98,11 +98,29 @@ func newEtcdStore(uri string, opt options) (*EtcdStore, error) {
 
 // Get 读取 key 对应的值；etcd 中不存在时若配置了 fallback 文件则读取并回写。
 func (e *EtcdStore) Get(key string) ([]byte, error) {
+	return e.get(key, nil, true)
+}
+
+func (e *EtcdStore) get(key string, validate func([]byte) error, importFallback bool) ([]byte, error) {
 	data, err := e.read(context.Background(), key)
-	if err != nil || data != nil {
+	if err != nil || data != nil || e.fallback == "" {
+		return validateValue(data, err, validate)
+	}
+
+	data, err = e.readFallback(key)
+	data, err = validateValue(data, err, validate)
+	if err != nil || data == nil || !importFallback {
 		return data, err
 	}
-	return e.getFromFallback(key)
+	err = e.CheckAndSet(key, nil, data)
+	if errors.Is(err, ErrConflict) {
+		data, err := e.read(context.Background(), key)
+		return validateValue(data, err, validate)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
 }
 
 // read 只读取后端；提交前检查不得触发 fallback 回写。
@@ -121,23 +139,13 @@ func (e *EtcdStore) read(parent context.Context, key string) ([]byte, error) {
 	return nil, nil
 }
 
-// getFromFallback 从 fallback 文件读取并回写到 etcd。
-func (e *EtcdStore) getFromFallback(key string) ([]byte, error) {
-	if e.fallback == "" {
-		return nil, nil
-	}
+func (e *EtcdStore) readFallback(key string) ([]byte, error) {
 	data, err := os.ReadFile(e.fallbackPath(key))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("cstore/etcd: 读取 fallback %s 失败: %w", key, err)
-	}
-	if err := e.CheckAndSet(key, nil, data); err != nil {
-		if errors.Is(err, ErrConflict) {
-			return e.read(context.Background(), key)
-		}
-		return nil, err
 	}
 	return data, nil
 }

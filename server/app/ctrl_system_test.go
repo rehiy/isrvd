@@ -2,7 +2,9 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,15 +13,111 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/rehiy/libgo/websocket"
 
 	"isrvd/server/config"
-	"isrvd/server/service/system"
+	"isrvd/server/service/cron"
+	"isrvd/server/service/node"
 )
+
+func TestCenterNodeStoreRejectsBadRootAndAllowsCorrection(t *testing.T) {
+	previous := config.Current()
+	t.Cleanup(func() { config.Publish(previous) })
+	dir := t.TempDir()
+	filename := filepath.Join(dir, "config.yml")
+	t.Setenv("ISRVD_CONFIG", filename)
+	t.Setenv("ISRVD_MODE", config.ModeCenter)
+	oldRoot, badRoot, nextRoot := t.TempDir(), t.TempDir(), t.TempDir()
+	writeConfig := func(root string) {
+		t.Helper()
+		data := fmt.Sprintf("schema:\n  version: 2\nserver:\n  rootDirectory: %q\n  jwtSecret: config-test-jwt-key-32-characters\n  dataSecret: config-test-data-key-32-characters\ndocker:\n  host: unix://%s\nmonitor:\n  interval: 0\n", root, filepath.Join(dir, "docker.sock"))
+		if err := os.WriteFile(filename, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeConfig(oldRoot)
+	if err := os.WriteFile(filepath.Join(badRoot, "node-list.yml"), []byte("["), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Init(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = config.Close()
+		select {
+		case <-config.ReloadCh:
+		default:
+		}
+	})
+
+	running := config.Current()
+	nodes, err := node.NewService(running)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer nodes.Close()
+	if _, err := nodes.NodeCreate(&node.NodeRequest{Name: "original"}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	app := &App{
+		nodes: nodes, lifecycleCtx: ctx, cronRuntime: cron.NewRuntime(), wsConfig: &websocket.ServerConfig{},
+		serviceGeneration: &serviceGeneration{cfg: running, cancel: func() {}},
+	}
+	app.resetRequestContext()
+	defer func() {
+		cancel()
+		app.retireServices(app.serviceGeneration)
+		app.cleanupWG.Wait()
+	}()
+	router := gin.New()
+	router.PUT("/api/system/config", app.systemConfigUpdate)
+	save := func(root, revision string, want int) {
+		t.Helper()
+		body := fmt.Sprintf(`{"baseRevision":%q,"server":{"rootDirectory":%q}}`, revision, root)
+		res := httptest.NewRecorder()
+		router.ServeHTTP(res, httptest.NewRequest(http.MethodPut, "/api/system/config", strings.NewReader(body)))
+		if res.Code != want {
+			t.Fatalf("save returned %d, want %d: %s", res.Code, want, res.Body.String())
+		}
+	}
+	save(badRoot, running.Revision(), http.StatusBadRequest)
+	if saved, err := config.Stored(); err != nil || saved.Revision() != running.Revision() {
+		t.Fatalf("rejected save changed the persisted revision: %v", err)
+	}
+
+	writeConfig(badRoot)
+	app.reload(ctx, true)
+	if config.Current() != running || len(nodes.NodeList()) != 1 {
+		t.Fatal("failed reload changed the running revision or node list")
+	}
+	save(nextRoot, running.Revision(), http.StatusConflict)
+	saved, err := config.Stored()
+	if err != nil {
+		t.Fatal(err)
+	}
+	save(nextRoot, saved.Revision(), http.StatusOK)
+	app.reload(ctx, false)
+	if config.Current().Server.RootDirectory != nextRoot || len(nodes.NodeList()) != 0 {
+		t.Fatal("corrected configuration and node storage were not installed")
+	}
+	if _, err := nodes.NodeCreate(&node.NodeRequest{Name: "after-correction"}); err != nil {
+		t.Fatal(err)
+	}
+	restarted, err := node.NewService(config.Current())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
+	if list := restarted.NodeList(); len(list) != 1 || list[0].Name != "after-correction" {
+		t.Fatal("new node was not persisted under the installed root")
+	}
+}
 
 func TestSystemConfigInvalidNotifyTranslation(t *testing.T) {
 	router := gin.New()
 	router.Use(languageMiddleware)
-	app := &App{serviceGeneration: &serviceGeneration{configSvc: system.NewConfigService()}}
+	app := &App{}
 	router.PUT("/api/system/config", app.systemConfigUpdate)
 	for lang, want := range map[string]string{
 		"zh-Hans": "故障告警配置无效：重启次数为 1–10000，窗口为 30–86400 秒，证书提前天数为 1–3650；0 使用默认值",
@@ -62,7 +160,7 @@ func TestSystemConfigReadAndWriteContract(t *testing.T) {
 	})
 
 	router := gin.New()
-	app := &App{serviceGeneration: &serviceGeneration{configSvc: system.NewConfigService()}}
+	app := &App{}
 	for _, route := range app.defineSystemRoutes() {
 		if route.Path == "/system/config" {
 			router.Handle(route.Method, "/api"+route.Path, route.Handler)

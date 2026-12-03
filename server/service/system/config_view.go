@@ -90,7 +90,7 @@ type WebhookConfigView struct {
 }
 
 // ConfigAll 返回运行中配置的公开投影。
-func (s *ConfigService) ConfigAll() (*ConfigView, error) {
+func ConfigAll() (*ConfigView, error) {
 	return projectConfig(config.Current(), config.IsAgent())
 }
 
@@ -101,7 +101,7 @@ type StoredConfigView struct {
 	RunningRevision string      `json:"runningRevision"`
 }
 
-func (s *ConfigService) ConfigStored() (*StoredConfigView, error) {
+func ConfigStored() (*StoredConfigView, error) {
 	saved, running, err := config.StoredAndRunning()
 	if err != nil || saved == nil {
 		return nil, err

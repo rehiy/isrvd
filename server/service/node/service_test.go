@@ -84,7 +84,7 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	if list := svc.NodeList(); len(list) != 3 || svc.nodes.root != rootA {
 		t.Fatalf("read unexpectedly changed state: %+v", list)
 	}
-	if err := svc.ApplyConfig(cfgB); err == nil {
+	if err := svc.ApplyRoot(rootB); err == nil {
 		t.Fatal("malformed node file should reject reconfiguration")
 	}
 	if svc.nodes.root != rootA || svc.conns["change"] != changed || svc.connecting["pending"] != pending || svc.listeners[key] != listener || listener.closed {
@@ -98,7 +98,7 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 		{ID: "change", Name: "new change", Status: StatusActive, TokenHash: "new-token"},
 		{ID: "pending", Status: StatusActive, TokenHash: "changed-pending-token"},
 	})
-	if err := svc.ApplyConfig(cfgB); err != nil {
+	if err := svc.ApplyRoot(rootB); err != nil {
 		t.Fatal(err)
 	}
 	if svc.nodes.root != rootB || svc.conns["keep"] != kept || svc.connecting["pending"] != nil || svc.listeners[key] != nil || !listener.closed {
@@ -110,7 +110,7 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	if _, err := svc.portmapOpen(listener, &oldRule.Target); !errors.Is(err, errOffline) {
 		t.Fatalf("retired listener accepted a request: %v", err)
 	}
-	if err := svc.ApplyConfig(cfgA); err != nil {
+	if err := svc.ApplyRoot(rootA); err != nil {
 		t.Fatal(err)
 	}
 	if svc.attach(&nodeConn{nodeID: "pending"}, pending) {

@@ -7,7 +7,7 @@ import api from '@/service/api'
 import type { SwarmInfo, SwarmResourcesResult } from '@/service/types'
 
 import { POLL_INTERVAL, displayLocale } from '@/helper/format'
-import { NODE_LIST_PERM, nodePath } from '@/helper/node'
+import { NODE_LIST_PERM } from '@/helper/node'
 
 import ResourceTrendCard from './resource-trend-card.vue'
 import { mergeSwarmHistory, swarmTrendPoints, uniqueSwarmSources } from './swarm-history'
@@ -106,7 +106,7 @@ class SwarmOverview extends Vue {
         for (let offset = 0; offset < targets.length && !signal.aborted; offset += concurrency) {
             const results = await Promise.allSettled(targets.slice(offset, offset + concurrency).map(async target => {
                 const { payload } = await api.monitorSwarmInspect(since, {
-                    signal, inlineErrors: true, timeout: 10000, baseURL: nodePath(target) + 'api/',
+                    signal, inlineErrors: true, timeout: 10000, nodeId: target,
                 })
                 return payload && { ...payload, target }
             }))

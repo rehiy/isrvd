@@ -5,7 +5,7 @@ import { usePortal } from '@/stores'
 
 import type { NodePortMapInfo } from '@/service/types'
 
-import { enterNodePage, nodeStatus } from '@/helper/node'
+import { nodeStatus } from '@/helper/node'
 import { portmapAddress } from '@/helper/portmap'
 
 import PageSearch from '@/component/page-search.vue'
@@ -47,16 +47,11 @@ class NodePortMaps extends Vue {
         return this.portal.hasPerm('PUT /api/node/:id/portmap')
     }
 
-    // 启动数据（探活与权限）加载完成后才能判断节点管理是否启用
-    get ready() {
-        return this.portal.initialized
-    }
-
     // ─── 监听器 ───
-    @Watch('ready', { immediate: true })
-    onReadyChange(ready: boolean) {
-        if (ready) {
-            this.stopPoll ??= enterNodePage(this.portal, this.$router)
+    @Watch('portal.initialized', { immediate: true })
+    onInitialized(initialized: boolean) {
+        if (initialized) {
+            this.stopPoll ??= this.portal.nodePoll()
         }
     }
 

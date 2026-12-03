@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"isrvd/server/config"
+	"isrvd/server/service/node"
 	"isrvd/server/service/system"
 )
 
@@ -18,13 +19,13 @@ func (app *App) defineSystemRoutes() []Route {
 		{Method: "GET", Path: "/system/config", Handler: func(c *gin.Context) {
 			c.Header("Cache-Control", "no-store")
 			if c.Query("stored") == "true" {
-				saved, err := app.configSvc.ConfigStored()
+				saved, err := system.ConfigStored()
 				if saved != nil || err != nil {
 					respondResultMsg(c, "ok", saved, err)
 					return
 				}
 			}
-			result, err := app.configSvc.ConfigAll()
+			result, err := system.ConfigAll()
 			respondResultMsg(c, "ok", result, err)
 		}, Module: "system", Label: "获取系统配置"},
 		{Method: "PUT", Path: "/system/config", Handler: app.systemConfigUpdate, Module: "system", Label: "保存系统配置"},
@@ -39,7 +40,11 @@ func (app *App) systemConfigUpdate(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	revision, err := app.configSvc.ConfigUpdate(req)
+	var validateRoot func(string) error
+	if app.nodes != nil {
+		validateRoot = node.ValidateRoot
+	}
+	revision, err := system.ConfigUpdate(req, validateRoot)
 	if err != nil {
 		status := http.StatusInternalServerError
 		switch {
@@ -48,7 +53,7 @@ func (app *App) systemConfigUpdate(c *gin.Context) {
 			return
 		case errors.Is(err, config.ErrReloadPending):
 			status = http.StatusConflict
-		case errors.Is(err, config.ErrInvalidNotifyConfig), errors.Is(err, config.ErrInvalidClusterConfig):
+		case errors.Is(err, config.ErrInvalidNotifyConfig), errors.Is(err, config.ErrInvalidClusterConfig), errors.Is(err, node.ErrInvalidStore):
 			status = http.StatusBadRequest
 		}
 		respondError(c, status, err.Error())

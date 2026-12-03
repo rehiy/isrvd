@@ -34,7 +34,7 @@ type Service struct {
 func NewService(snapshot *config.Snapshot) (*Service, error) {
 	nodes, err := newNodeStore(snapshot.Server.RootDirectory)
 	if err != nil {
-		return nil, fmt.Errorf("初始化节点存储失败: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrInvalidStore, err)
 	}
 	s := &Service{
 		nodes:      nodes,
@@ -175,9 +175,8 @@ func (s *Service) dropNode(id string, change func() error) error {
 	return nil
 }
 
-// ApplyConfig 仅由中控的配置发布回调调用。候选存储加载失败时不改变任何节点状态。
-func (s *Service) ApplyConfig(snapshot *config.Snapshot) error {
-	root := snapshot.Server.RootDirectory
+// ApplyRoot 在中控发布配置前切换节点存储。候选存储加载失败时不改变任何节点状态。
+func (s *Service) ApplyRoot(root string) error {
 	s.listenMu.Lock()
 	defer s.listenMu.Unlock()
 	if s.closed || s.nodes.root == root {
@@ -187,9 +186,10 @@ func (s *Service) ApplyConfig(snapshot *config.Snapshot) error {
 	defer s.mu.Unlock()
 	next, err := newNodeStore(root)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %s: %w", ErrInvalidStore, root, err)
 	}
-	nodes := next.list()
+	// next 还没有发布，切换期间也持有 s.mu 与 listenMu，直接使用其记录。
+	nodes := next.items
 	byID := make(map[string]*Node, len(nodes))
 	for _, n := range nodes {
 		byID[n.ID] = n

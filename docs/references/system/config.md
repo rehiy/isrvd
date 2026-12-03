@@ -86,6 +86,8 @@ kill -HUP $(pgrep isrvd)
 
 重载持有锁期间，新请求不排队，直接返回 `503`，`message` 为 `服务正在重载`，客户端应稍后重试。`allowedOrigins`、`rootDirectory` 随重载生效；`server.listenAddr`、`server.debug` 与部署环境变量需重启。
 
+中控通过 API 修改 `rootDirectory` 时，保存前会读取并校验目标节点表，读取或解析失败返回 `400`。重载会在发布新版本前再次加载节点表。加载失败时应用和节点服务继续使用原目录，`runningRevision` 保持不变。可在配置页重新加载后修正目录，或携带当前 `savedRevision` 作为 `baseRevision` 提交修正。
+
 ### 服务不可用时的行为
 
 服务初始化失败时，对应模块的路由仍然注册，但请求时返回 `503 Service Unavailable`：

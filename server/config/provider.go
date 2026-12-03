@@ -111,6 +111,7 @@ var (
 	ErrReloadPending    = errors.New("配置正在重载，请稍后重试")
 	ErrRevisionConflict = errors.New("配置版本已变化，请复制草稿后重载")
 	preparedReload      *PreparedReload // 受 updateMu 保护
+	rejectedRevision    string          // 只允许通过匹配版本的配置补丁纠正已拒绝的候选
 )
 
 // PublishStored 读取并发布同一个持久化快照，避免覆盖并发 Update 的结果。
@@ -121,6 +122,7 @@ func PublishStored(force bool) (*Snapshot, error) {
 		return nil, ErrReloadPending
 	}
 	snapshot, err := readStoredCandidate(force, true)
+	rejectedRevision = ""
 	Publish(snapshot)
 	return snapshot, err
 }
@@ -147,11 +149,16 @@ func ReservePrepared(force bool, ready func(*Snapshot) bool) (*Snapshot, *Prepar
 // Publish 由装配方在旧请求结束后调用；保留权持续到安装完成。
 func (p *PreparedReload) Publish() { Publish(p.snapshot) }
 
-func (p *PreparedReload) Release() {
+// Release 释放切换权。安装失败时，允许持有该草稿版本的调用方修正配置。
+func (p *PreparedReload) Release(installErr error) {
 	updateMu.Lock()
 	defer updateMu.Unlock()
 	if preparedReload == p {
 		preparedReload = nil
+		rejectedRevision = ""
+		if installErr != nil {
+			rejectedRevision = p.snapshot.Revision()
+		}
 	}
 }
 
@@ -217,8 +224,9 @@ func StoredAndRunning() (stored, running *Snapshot, err error) {
 // ─── 辅助函数 ───
 
 func readSnapshot(saveMigration bool) (*Snapshot, error) {
-	conf := &Config{}
+	var conf *Config
 	raw, err := document.Read(func(data []byte) error {
+		conf = &Config{}
 		if data == nil {
 			return nil
 		}
@@ -311,7 +319,8 @@ func updateSnapshot(baseRevision *string, mutator func(*Snapshot) error) (*Snaps
 	} else {
 		stored, running := *base, *runtimeSnapshot
 		stored.revision, running.revision = "", ""
-		if !reflect.DeepEqual(&stored, &running) {
+		canCorrect := baseRevision != nil && rejectedRevision != "" && *baseRevision == rejectedRevision
+		if !reflect.DeepEqual(&stored, &running) && !canCorrect {
 			return nil, ErrReloadPending
 		}
 	}

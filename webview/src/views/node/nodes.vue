@@ -5,7 +5,7 @@ import { usePortal } from '@/stores'
 
 import type { NodeInfo } from '@/service/types'
 
-import { enterNodePage, nodeMissingFeatures, nodeStatus } from '@/helper/node'
+import { nodeMissingFeatures, nodeStatus } from '@/helper/node'
 
 import PageSearch from '@/component/page-search.vue'
 
@@ -37,16 +37,11 @@ class NodeManage extends Vue {
         )
     }
 
-    // 启动数据（探活与权限）加载完成后才能判断节点管理是否启用
-    get ready() {
-        return this.portal.initialized
-    }
-
     // ─── 监听器 ───
-    @Watch('ready', { immediate: true })
-    onReadyChange(ready: boolean) {
-        if (ready) {
-            this.stopPoll ??= enterNodePage(this.portal, this.$router)
+    @Watch('portal.initialized', { immediate: true })
+    onInitialized(initialized: boolean) {
+        if (initialized) {
+            this.stopPoll ??= this.portal.nodePoll()
         }
     }
 

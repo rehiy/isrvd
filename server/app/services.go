@@ -46,7 +46,6 @@ type serviceGeneration struct {
 	faultWatcher     *notify.FaultWatcher
 	hostAlerts       *notify.HostAlerts
 	overviewSvc      *overview.Service
-	configSvc        *system.ConfigService
 	auditSvc         *system.AuditService
 	accountSvc       *account.Service
 	filerSvc         *filer.Service
@@ -95,7 +94,6 @@ func (app *App) startServices(previous *serviceGeneration) {
 	g := app.serviceGeneration
 	available := g.availability.Load()
 	g.overviewSvc = overview.NewService()
-	g.configSvc = system.NewConfigService()
 	g.auditSvc = system.NewAuditService()
 	g.accountSvc = account.NewService()
 	g.filerSvc = filer.NewService()

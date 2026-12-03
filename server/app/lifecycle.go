@@ -189,7 +189,7 @@ func (app *App) reload(ctx context.Context, force bool) {
 }
 
 // installServices returns the newest candidate if it needs different prepared clients.
-func (app *App) installServices(g *serviceGeneration, force bool) (*config.Snapshot, error) {
+func (app *App) installServices(g *serviceGeneration, force bool) (next *config.Snapshot, err error) {
 	candidate, prepared, err := config.ReservePrepared(force, g.matchesProbedConfig)
 	if prepared == nil {
 		g.cancel()
@@ -201,15 +201,19 @@ func (app *App) installServices(g *serviceGeneration, force bool) (*config.Snaps
 	app.servicesMu.Lock()
 	defer app.servicesMu.Unlock()
 	defer app.resetRequestContext()
-	defer prepared.Release()
+	defer func() { prepared.Release(err) }()
+	if app.nodes != nil {
+		if err := app.nodes.ApplyRoot(candidate.Server.RootDirectory); err != nil {
+			g.cancel()
+			g.closeDocker()
+			return nil, err
+		}
+	}
 	prepared.Publish()
 	g.cancel()
 	g.ctx, g.cancel = context.WithCancel(app.lifecycleCtx)
 	g.cfg = candidate
 	app.wsConfig.AllowedOrigins = slices.Clone(candidate.Server.AllowedOrigins)
-	if app.afterConfigReload != nil {
-		app.afterConfigReload(candidate)
-	}
 	previous := app.serviceGeneration
 	app.retireServices(previous)
 	app.serviceGeneration = g

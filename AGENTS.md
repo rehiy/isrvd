@@ -299,7 +299,7 @@ docs/
 - `Server` 必须作为 `config.Server` 结构体统一访问，禁止重新展开为 `config.Debug`、`config.ListenAddr` 等包级散变量
 - 镜像仓库 `DockerRegistry`（含 `Name`、`URL`、`Username`、`Password`、`Description`）
 - 远程 Docker：`DockerConfig.TLS`（`DockerTLSConfig`，证书与私钥为 PEM 文本，不使用文件路径，以便随 etcd 配置同步）；`pkgs/docker.TLSConfig.Config(host)` 是唯一的校验与构造入口（`NewDockerService` 与 `system.dockerTLSMerge` 共用）；`DockerService.Remote()` 由 `Host` 地址决定（`tcp://` 且非回环，与 TLS 无关），为真时自身容器识别只用 overlay 路径、不按 IP/主机名匹配，并跳过 bind 源的本机检查
-- 顶层配置分区使用指针并带 YAML 标签，配置持久化以 YAML 结构为准；`system.ConfigService.ConfigAll` 返回独立的 `ConfigView`，敏感分区只投影显式允许的响应字段，再复制投影以隔离配置快照
+- 顶层配置分区使用指针并带 YAML 标签，配置持久化以 YAML 结构为准；`system.ConfigAll` 返回独立的 `ConfigView`，敏感分区只投影显式允许的响应字段，再复制投影以隔离配置快照
 
 **配置 Provider / cstore 规范（强制）**
 
@@ -375,7 +375,7 @@ docs/
 服务初始化（`server/app/services.go` 的 `prepareServices`、`startServices`）：
 
 - `prepareServices` 使用候选配置准备 Docker、Swarm、APISIX/Caddy 客户端，重载时在请求代际锁外探活；`startServices` 组装已选定的代际并启动后台任务
-- `overviewSvc`、`configSvc`、`auditSvc`、`accountSvc`、`filerSvc`、`shellSvc`、`copilotSvc`：直接初始化
+- `overviewSvc`、`auditSvc`、`accountSvc`、`filerSvc`、`shellSvc`、`copilotSvc`：直接初始化。系统配置由 `system` 的函数直接读写
 - `websshSvc`：初始化自己的主机/凭据存储，失败时标记不可用。每个 SFTP 请求独立建立连接并按请求上下文关闭
 - `composeSvc`：根据 Docker 可用性可选初始化
 - `cronSvc`：始终初始化，可选依赖 Docker 原生客户端（用于 DOCKER 类型任务）；代际切换时允许已受理的任务收尾

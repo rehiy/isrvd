@@ -93,11 +93,7 @@ func runCenter() error {
 		defer close(alertsDone)
 		nodes.AlertWatch(alertCtx, notify.NodeAlertsEnabled, notify.NodeStatusNotify)
 	}()
-	app.StartApp(private, func(next *config.Snapshot) {
-		if err := nodes.ApplyConfig(next); err != nil {
-			logman.Warn("加载新节点目录失败，保留原节点状态", "root", next.Server.RootDirectory, "error", err)
-		}
-	}) // 阻塞到收到退出信号
+	app.StartApp(private, nodes) // 阻塞到收到退出信号
 
 	stopAlerts()
 	<-alertsDone
