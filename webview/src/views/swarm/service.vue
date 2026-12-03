@@ -1,7 +1,7 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { Component, Vue, Watch, toNative } from 'vue-facing-decorator'
 
-import { usePortal } from '@/stores'
+import { usePortal, useSwarmDeploymentStore } from '@/stores'
 
 import api from '@/service/api'
 import type { SwarmServiceDetail, SwarmTask } from '@/service/types'
@@ -11,15 +11,45 @@ import { formatTime } from '@/helper/format'
 @Component
 class ServiceInfo extends Vue {
     portal = usePortal()
+    deployment = useSwarmDeploymentStore()
 
     // ─── 数据属性 ───
     serviceData: SwarmServiceDetail | null = null
     formatTime = formatTime
     tasks: SwarmTask[] = []
     loading = false
+    private stopDeployment?: () => void
+    private detailGeneration = 0
 
     get serviceId() {
-        return this.$route.params.id as string
+        return (this.$route.params.id as string | undefined) || ''
+    }
+
+    get canReadDeployment() {
+        return this.portal.hasPerm('GET /api/swarm/service/:id')
+    }
+
+    get releaseStatus() {
+        return this.canReadDeployment ? this.deployment.statusFor(this.serviceId) : undefined
+    }
+
+    @Watch('canReadDeployment')
+    observeDeployment() {
+        this.stopDeployment?.()
+        this.stopDeployment = this.serviceId && this.canReadDeployment ? this.deployment.observe(this.serviceId) : undefined
+    }
+
+    @Watch('serviceId')
+    onServiceChange() {
+        this.observeDeployment()
+        this.serviceData = null
+        this.tasks = []
+        if (this.serviceId && this.$route.name === 'swarm-service') void this.loadDetail()
+    }
+
+    refresh() {
+        void this.deployment.refresh(true)
+        void this.loadDetail()
     }
 
     // ─── 方法 ───
@@ -51,22 +81,32 @@ class ServiceInfo extends Vue {
     }
 
     async loadDetail() {
+        const id = this.serviceId
+        if (!id) return
+        const generation = ++this.detailGeneration
         this.loading = true
         try {
             const [detailRes, tasksRes] = await Promise.all([
-                api.swarmServiceInspect(this.serviceId),
-                api.swarmTaskList(this.serviceId),
+                api.swarmServiceInspect(id),
+                this.portal.hasPerm('GET /api/swarm/tasks') ? api.swarmTaskList(id) : undefined,
             ])
+            if (generation !== this.detailGeneration || id !== this.serviceId) return
             this.serviceData = detailRes.payload ?? null
-            this.tasks = tasksRes.payload ?? []
+            this.tasks = tasksRes?.payload ?? []
         } finally {
-            this.loading = false
+            if (generation === this.detailGeneration) this.loading = false
         }
     }
 
     // ─── 生命周期 ───
     mounted() {
-        this.loadDetail()
+        this.observeDeployment()
+        void this.loadDetail()
+    }
+
+    beforeUnmount() {
+        this.detailGeneration++
+        this.stopDeployment?.()
     }
 }
 
@@ -97,7 +137,7 @@ export default toNative(ServiceInfo)
               <i class="fas fa-file-lines"></i><span>{{ $t('日志') }}</span>
             </button>
           </div>
-          <button class="btn btn-secondary" @click="loadDetail()">
+          <button class="btn btn-secondary" @click="refresh">
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
         </div>
@@ -114,7 +154,7 @@ export default toNative(ServiceInfo)
               <p class="text-xs text-slate-600 font-mono truncate">{{ serviceId.slice(0, 12) }}</p>
             </div>
           </div>
-          <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadDetail()">
+          <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="refresh">
             <i class="fas fa-rotate text-sm"></i>
           </button>
         </div>
@@ -182,10 +222,26 @@ export default toNative(ServiceInfo)
               <label class="form-label">{{ $t('更新时间') }}</label>
               <div class="detail-value">{{ formatTime(serviceData.updatedAt) }}</div>
             </div>
-            <div v-if="serviceData.updateState" class="col-span-2">
+            <div v-if="releaseStatus || serviceData.updateState" class="col-span-2">
               <label class="form-label">{{ $t('更新状态') }}</label>
-              <div class="detail-value">{{ serviceData.updateState }}</div>
-              <p v-if="serviceData.updateMessage" class="text-xs text-slate-500">{{ serviceData.updateMessage }}</p>
+              <template v-if="releaseStatus">
+                <div class="detail-value flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1" aria-live="polite">
+                    <span :class="deployment.tone(releaseStatus.state)">{{ deployment.label(releaseStatus.state) }}</span>
+                    <span v-if="releaseStatus.state !== 'submitted' && releaseStatus.state !== 'unknown'" class="text-xs text-slate-500">{{ $t('运行任务 {0}/{1}', releaseStatus.running, releaseStatus.desired) }}</span>
+                    <span v-if="deployment.reason(releaseStatus)" class="text-xs text-slate-500">{{ deployment.reason(releaseStatus) }}</span>
+                  </div>
+                  <button v-if="releaseStatus.state === 'failed' && portal.hasPerm('GET /api/swarm/service/:id/logs')" type="button" class="btn btn-secondary" @click="switchTab('swarm-service-logs')">
+                    <i class="fas fa-file-lines"></i>{{ $t('查看日志') }}
+                  </button>
+                </div>
+                <p class="form-help">{{ $t('结果依据 Swarm 调度状态，不代表应用健康检查通过') }}</p>
+                <p v-if="deployment.stopped" class="form-help">{{ $t('已停止自动刷新，可手动查询最新结果') }}</p>
+              </template>
+              <template v-else>
+                <div class="detail-value">{{ serviceData.updateState }}</div>
+                <p v-if="serviceData.updateMessage" class="text-xs text-slate-500">{{ serviceData.updateMessage }}</p>
+              </template>
             </div>
           </div>
         </div>

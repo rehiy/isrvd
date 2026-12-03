@@ -8,6 +8,7 @@ import type { LanguageModule } from '../types'
  */
 
 const messages: Record<string, string> = {
+    '查看日志': 'View logs',
     '部署结果': 'Deployment result',
     '已提交': 'Submitted',
     '滚动中': 'Rolling out',

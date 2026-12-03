@@ -8,12 +8,11 @@ import api from '@/service/api'
 import type { ComposeDeployTarget, ComposeMarketplacePick } from '@/service/types'
 
 import ComposeEditor from '@/component/compose/compose-editor.vue'
-import SwarmDeploymentStatus from '@/component/compose/swarm-deployment-status.vue'
 
 import { takeMarketplacePick } from './marketplace-pick'
 
 @Component({
-    components: { ComposeEditor, SwarmDeploymentStatus }
+    components: { ComposeEditor }
 })
 class ComposeDeploy extends Vue {
     portal = usePortal()
@@ -22,6 +21,7 @@ class ComposeDeploy extends Vue {
 
     // ─── 数据属性 ───
     loading = false
+    submittedWithoutDetail = false
 
     // 部署参数
     initURL = ''
@@ -44,10 +44,6 @@ class ComposeDeploy extends Vue {
     // ─── 计算属性 ───
     get deployTitle(): string {
         return this.target === 'swarm' ? this.$t('Swarm 服务') : this.$t('单机容器')
-    }
-
-    get canOpenDeployment(): boolean {
-        return this.target === 'swarm' && !!this.deployment.latest && !this.portal.hasPerm('GET /api/swarm/services')
     }
 
     get canSubmit(): boolean {
@@ -120,6 +116,7 @@ class ComposeDeploy extends Vue {
         const target = this.target
         const session = this.portal.sessionVersion
         this.loading = true
+        this.submittedWithoutDetail = false
         if (target === 'swarm') this.deployment.reset()
         try {
             const res = target === 'swarm'
@@ -140,9 +137,16 @@ class ComposeDeploy extends Vue {
             }
             const projectName = res.payload?.projectName || ''
             if (target === 'swarm') {
-                this.deployment.record(res.payload, session)
-                if (this.portal.hasPerm('GET /api/swarm/services')) {
-                    await this.$router.push('/swarm/services')
+                this.deployment.record(res.payload)
+                const canRead = this.portal.hasPerm('GET /api/swarm/service/:id')
+                const canList = this.portal.hasPerm('GET /api/swarm/services')
+                const id = this.deployment.detailTarget(canRead, canList)
+                if (id) {
+                    await this.$router.push({ name: 'swarm-service', params: { id } })
+                } else if (canList && canRead) {
+                    await this.$router.push({ name: 'swarm-services' })
+                } else {
+                    this.submittedWithoutDetail = true
                 }
             } else {
                 const created = res.payload?.items || []
@@ -157,6 +161,7 @@ class ComposeDeploy extends Vue {
     }
 
     resetForm() {
+        this.submittedWithoutDetail = false
         this.content = ''
         this.envContent = ''
         this.envTouched = false
@@ -189,9 +194,6 @@ export default toNative(ComposeDeploy)
             </div>
           </div>
           <div class="action-group">
-            <button v-if="canOpenDeployment" type="button" class="btn btn-secondary" @click="deployment.isOpen = true">
-              <i class="fas fa-file-lines"></i>{{ $t('部署结果') }}
-            </button>
             <button type="button" :disabled="loading" class="btn btn-secondary" @click="resetForm()">
               <i class="fas fa-rotate-left"></i>{{ $t('清空') }}
             </button>
@@ -213,9 +215,6 @@ export default toNative(ComposeDeploy)
             </div>
           </div>
           <div class="action-group-sm">
-            <button v-if="canOpenDeployment" type="button" class="btn btn-secondary btn-square" :title="$t('部署结果')" :aria-label="$t('部署结果')" @click="deployment.isOpen = true">
-              <i class="fas fa-file-lines text-sm" aria-hidden="true"></i>
-            </button>
             <button type="button" :disabled="loading" class="btn btn-secondary btn-square" :title="$t('清空')" @click="resetForm()">
               <i class="fas fa-rotate-left"></i>
             </button>
@@ -227,10 +226,12 @@ export default toNative(ComposeDeploy)
         </div>
       </div>
 
-      <SwarmDeploymentStatus v-if="target === 'swarm' && !portal.hasPerm('GET /api/swarm/services')" />
-
       <!-- 表单 -->
       <div class="card-body space-y-4">
+        <p v-if="submittedWithoutDetail" class="form-help" role="status">
+          {{ $t('已提交') }}<template v-if="!portal.hasPerm('GET /api/swarm/service/:id')"> · {{ $t('当前账号无权查看 Swarm 部署结果') }}</template>
+        </p>
+
         <!-- Compose 内容 + 环境变量 .env：左右布局（compose 左，.env 右） -->
         <div class="grid gap-4 lg:grid-cols-2">
           <div class="min-w-0">

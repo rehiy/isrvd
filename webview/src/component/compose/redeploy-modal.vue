@@ -286,7 +286,7 @@ class RedeployModal extends Vue {
                 this.isOpen = false
             }
             if (this.target === 'swarm') {
-                this.deployment.record(deploymentResult, session, this.resolvedName)
+                this.deployment.record(deploymentResult)
             } else {
                 this.portal.showNotification('success', this.successMessage)
             }

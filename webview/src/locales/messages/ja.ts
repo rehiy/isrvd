@@ -14,6 +14,7 @@ import type { LanguageModule } from '../types'
  */
 
 const messages: Record<string, string> = {
+    '查看日志': 'ログを表示',
     '部署结果': 'デプロイ結果',
     '已提交': '送信済み',
     '滚动中': 'ロールアウト中',

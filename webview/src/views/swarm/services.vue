@@ -1,12 +1,11 @@
 <script lang="ts">
-import { Component, Ref, Vue, toNative } from 'vue-facing-decorator'
+import { Component, Ref, Vue, Watch, toNative } from 'vue-facing-decorator'
 
 import { usePortal, useSwarmDeploymentStore } from '@/stores'
 
 import api from '@/service/api'
 import type { SwarmServiceInfo } from '@/service/types'
 
-import SwarmDeploymentStatus from '@/component/compose/swarm-deployment-status.vue'
 import PageSearch from '@/component/page-search.vue'
 
 import CreateServiceModal from './widget/service-create-modal.vue'
@@ -14,7 +13,7 @@ import ServiceEditModal from './widget/service-edit-modal.vue'
 import ScaleModal from './widget/service-scale-modal.vue'
 
 @Component({
-    components: { PageSearch, ScaleModal, CreateServiceModal, ServiceEditModal, SwarmDeploymentStatus }
+    components: { PageSearch, ScaleModal, CreateServiceModal, ServiceEditModal }
 })
 class Services extends Vue {
     portal = usePortal()
@@ -29,6 +28,26 @@ class Services extends Vue {
     services: SwarmServiceInfo[] = []
     loading = false
     searchText = ''
+    private stopDeployment?: () => void
+
+    get canReadDeployment() {
+        return this.portal.hasPerm('GET /api/swarm/service/:id')
+    }
+
+    @Watch('canReadDeployment')
+    observeDeployment() {
+        this.stopDeployment?.()
+        this.stopDeployment = this.canReadDeployment ? this.deployment.observe() : undefined
+    }
+
+    statusFor(id: string) {
+        return this.canReadDeployment ? this.deployment.statusFor(id) : undefined
+    }
+
+    refresh() {
+        void this.deployment.refresh(true)
+        void this.loadServices()
+    }
 
     get filteredServices() {
         const keyword = this.searchText.trim().toLowerCase()
@@ -77,8 +96,13 @@ class Services extends Vue {
         this.loadServices()
     }
 
-    handleEditSuccess() {
-        this.loadServices()
+    async handleEditSuccess() {
+        const id = this.deployment.detailTarget(this.canReadDeployment, true)
+        if (id) {
+            await this.$router.push({ name: 'swarm-service', params: { id } })
+        } else {
+            await this.loadServices()
+        }
     }
 
     handleServiceRemove(svc: SwarmServiceInfo) {
@@ -114,7 +138,12 @@ class Services extends Vue {
 
     // ─── 生命周期 ───
     mounted() {
+        this.observeDeployment()
         this.loadServices()
+    }
+
+    beforeUnmount() {
+        this.stopDeployment?.()
     }
 }
 
@@ -133,15 +162,12 @@ export default toNative(Services)
             </div>
             <div>
               <h1 class="title-text">{{ $t('服务') }}</h1>
-              <p class="text-xs text-slate-500">{{ $t('管理 Swarm 服务') }}</p>
+              <p class="text-xs text-slate-500">{{ deployment.latest && (!canReadDeployment || !deployment.latest.services.length) ? $t('已提交') : $t('管理 Swarm 服务') }}</p>
             </div>
           </div>
           <div class="action-group">
             <PageSearch v-model="searchText" search-key="swarm-services" :placeholder="$t('请输入搜索关键词...')" focus-color="emerald" type-to-search />
-            <button v-if="deployment.latest" class="btn btn-secondary" @click="deployment.isOpen = true">
-              <i class="fas fa-file-lines"></i>{{ $t('部署结果') }}
-            </button>
-            <button class="btn btn-secondary" @click="loadServices">
+            <button class="btn btn-secondary" @click="refresh">
               <i class="fas fa-rotate"></i>{{ $t('刷新') }}
             </button>
             <button v-if="portal.hasPerm('POST /api/swarm/service')" class="btn btn-emerald" @click="openCreateModal">
@@ -157,14 +183,11 @@ export default toNative(Services)
             </div>
             <div class="min-w-0">
               <h1 class="title-text">{{ $t('服务') }}</h1>
-              <p class="text-xs text-slate-500 truncate">{{ $t('管理 Swarm 服务') }}</p>
+              <p class="text-xs text-slate-500 truncate">{{ deployment.latest && (!canReadDeployment || !deployment.latest.services.length) ? $t('已提交') : $t('管理 Swarm 服务') }}</p>
             </div>
           </div>
           <div class="action-group-sm">
-            <button v-if="deployment.latest" class="btn btn-secondary btn-square" :title="$t('部署结果')" :aria-label="$t('部署结果')" @click="deployment.isOpen = true">
-              <i class="fas fa-file-lines text-sm" aria-hidden="true"></i>
-            </button>
-            <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadServices">
+            <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="refresh">
               <i class="fas fa-rotate text-sm"></i>
             </button>
             <button v-if="portal.hasPerm('POST /api/swarm/service')" class="btn btn-emerald btn-square" :title="$t('新建服务')" @click="openCreateModal">
@@ -208,6 +231,7 @@ export default toNative(Services)
                       <router-link v-if="portal.hasPerm('GET /api/swarm/service/:id')" :to="'/swarm/service/' + svc.id" class="font-medium text-slate-800 hover:text-emerald-600 transition-colors truncate block">{{ svc.name }}</router-link>
                       <span v-else class="item-title">{{ svc.name }}</span>
                       <code class="item-subtitle-mono">{{ svc.image }}</code>
+                      <span v-if="statusFor(svc.id)" class="item-subtitle" :class="deployment.tone(statusFor(svc.id)!.state)">{{ $t('部署结果') }} · {{ deployment.label(statusFor(svc.id)!.state) }}</span>
                     </div>
                   </div>
                 </td>
@@ -251,6 +275,7 @@ export default toNative(Services)
                   <router-link v-if="portal.hasPerm('GET /api/swarm/service/:id')" :to="'/swarm/service/' + svc.id" class="font-medium text-slate-800 hover:text-emerald-600 transition-colors text-sm truncate block">{{ svc.name }}</router-link>
                   <span v-else class="item-title-sm">{{ svc.name }}</span>
                   <code class="item-subtitle-mono">{{ svc.image }}</code>
+                  <span v-if="statusFor(svc.id)" class="item-subtitle" :class="deployment.tone(statusFor(svc.id)!.state)">{{ $t('部署结果') }} · {{ deployment.label(statusFor(svc.id)!.state) }}</span>
                 </div>
               </div>
             </div>
@@ -321,7 +346,6 @@ export default toNative(Services)
 
     <ScaleModal ref="scaleModalRef" @success="handleScaleSuccess" />
     <CreateServiceModal ref="createServiceModalRef" @success="handleCreateSuccess" />
-    <SwarmDeploymentStatus />
     <ServiceEditModal ref="editServiceModalRef" @success="handleEditSuccess" />
   </div>
 </template>
