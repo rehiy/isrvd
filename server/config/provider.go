@@ -146,6 +146,21 @@ func ReservePrepared(force bool, ready func(*Snapshot) bool) (*Snapshot, *Prepar
 	return snapshot, preparedReload, nil
 }
 
+// Recheck 在旧请求退出后复核候选，防止安装排空期间被外部替换的版本。
+// 匹配时返回本次预约的候选；否则返回需重新准备的最新配置（也可能为空）。
+func (p *PreparedReload) Recheck(force bool) (latest *Snapshot, matches bool, err error) {
+	updateMu.Lock()
+	defer updateMu.Unlock()
+	if preparedReload != p {
+		return nil, false, ErrReloadPending
+	}
+	latest, err = readStoredCandidate(force, false)
+	if err != nil || latest == nil || latest.Revision() != p.snapshot.Revision() {
+		return latest, false, err
+	}
+	return p.snapshot, true, nil
+}
+
 // Publish 由装配方在旧请求结束后调用；保留权持续到安装完成。
 func (p *PreparedReload) Publish() { Publish(p.snapshot) }
 
@@ -201,6 +216,9 @@ func UpdateStored(baseRevision *string, mutator func(*Snapshot) error) (string, 
 	defer updateMu.Unlock()
 
 	snapshot, err := updateSnapshot(baseRevision, mutator)
+	if baseRevision != nil && errors.Is(err, cstore.ErrConflict) {
+		return "", ErrRevisionConflict
+	}
 	if err != nil {
 		return "", err
 	}

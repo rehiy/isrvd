@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -336,6 +337,20 @@ links:
 	}
 	if afterConflict, err := os.ReadFile(filename); err != nil || !bytes.Equal(afterConflict, beforeConflict) {
 		t.Fatalf("revision conflict modified persisted configuration: %v", err)
+	}
+	external := bytes.Clone(beforeConflict)
+	external = append(external, '\n', '#', '\n')
+	if _, err := config.UpdateStored(&revision, func(draft *config.Snapshot) error {
+		draft.Server.Title = "must not overwrite external changes"
+		return os.WriteFile(filename, external, 0600)
+	}); !errors.Is(err, config.ErrRevisionConflict) {
+		t.Fatalf("expected a revision conflict at commit, got %v", err)
+	}
+	if got, err := os.ReadFile(filename); err != nil || !bytes.Equal(got, external) {
+		t.Fatalf("commit conflict overwrote the external save: %v", err)
+	}
+	if err := os.WriteFile(filename, beforeConflict, 0600); err != nil {
+		t.Fatal(err)
 	}
 	later := request(http.MethodPut, "", `{"baseRevision":`+string(active["savedRevision"])+`,"server":{"title":"next"}}`, http.StatusOK)
 	if len(later["revision"]) == 0 || bytes.Equal(later["revision"], save["revision"]) {

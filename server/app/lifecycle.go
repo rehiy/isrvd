@@ -189,7 +189,7 @@ func (app *App) reload(ctx context.Context, force bool) {
 }
 
 // installServices returns the newest candidate if it needs different prepared clients.
-func (app *App) installServices(g *serviceGeneration, force bool) (next *config.Snapshot, err error) {
+func (app *App) installServices(g *serviceGeneration, force bool) (*config.Snapshot, error) {
 	candidate, prepared, err := config.ReservePrepared(force, g.matchesProbedConfig)
 	if prepared == nil {
 		g.cancel()
@@ -201,12 +201,19 @@ func (app *App) installServices(g *serviceGeneration, force bool) (next *config.
 	app.servicesMu.Lock()
 	defer app.servicesMu.Unlock()
 	defer app.resetRequestContext()
-	defer func() { prepared.Release(err) }()
+	var installErr error
+	defer func() { prepared.Release(installErr) }()
+	candidate, matches, err := prepared.Recheck(force)
+	if !matches {
+		g.cancel()
+		g.closeDocker()
+		return candidate, err
+	}
 	if app.nodes != nil {
-		if err := app.nodes.ApplyRoot(candidate.Server.RootDirectory); err != nil {
+		if installErr = app.nodes.ApplyRoot(candidate.Server.RootDirectory); installErr != nil {
 			g.cancel()
 			g.closeDocker()
-			return nil, err
+			return nil, installErr
 		}
 	}
 	prepared.Publish()

@@ -135,6 +135,7 @@ func TestReloadProbesBeforeInterruptingRequests(t *testing.T) {
 	if err := config.Update(func(*config.Snapshot) error { return nil }); !errors.Is(err, config.ErrReloadPending) {
 		t.Fatalf("configuration write during request drain returned %v", err)
 	}
+	writeConfig("during-drain.example.test")
 	app.servicesMu.RUnlock()
 	request = nil
 	select {
@@ -142,7 +143,7 @@ func TestReloadProbesBeforeInterruptingRequests(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("reload did not finish")
 	}
-	if got := app.cfg.Apisix.AdminURL; got != "https://latest.example.test" || app.cfg != config.Current() {
+	if got := app.cfg.Apisix.AdminURL; got != "https://during-drain.example.test" || app.cfg != config.Current() {
 		t.Fatalf("installed a stale candidate: %q", got)
 	}
 }

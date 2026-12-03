@@ -81,7 +81,7 @@ kill -HUP $(pgrep isrvd)
 ### 触发行为
 
 1. 读取、校验并探测候选配置，旧服务继续处理请求；读取失败或候选被替换时，不中断旧请求
-2. 确认可安装后取消进行中请求的 context（包括长连接、SSE、WebSocket），等待旧请求退出，再切换各业务服务
+2. 确认可安装后取消进行中请求的 context（包括长连接、SSE、WebSocket），等待旧请求退出，再复核候选版本。若期间有更新，不安装旧候选，而是重新准备最新配置
 3. 新代安装完成后恢复请求。`PUT /api/system/config` 返回 `payload.revision`，表示已保存；当 `GET /api/system/config?stored=true` 返回的 `payload.savedRevision` 和 `payload.runningRevision` 均与之相等时，表示已安装该配置。版本仅在同一进程运行期间可比较，不保证外部模块可用，也不代表重启项已生效
 
 重载持有锁期间，新请求不排队，直接返回 `503`，`message` 为 `服务正在重载`，客户端应稍后重试。`allowedOrigins`、`rootDirectory` 随重载生效；`server.listenAddr`、`server.debug` 与部署环境变量需重启。
