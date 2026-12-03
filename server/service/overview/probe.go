@@ -4,8 +4,6 @@ import (
 	"context"
 	"sync"
 	"time"
-
-	"isrvd/server/config"
 )
 
 // ProbeResponse 探活响应
@@ -27,10 +25,7 @@ func (s *Service) Probe(ctx context.Context, probes map[string]func(context.Cont
 	probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	copilot := config.Current().Copilot
-	resp := &ProbeResponse{
-		Copilot: copilot.BaseURL != "" && copilot.APIKey != "",
-	}
+	resp := &ProbeResponse{}
 
 	var wg sync.WaitGroup
 	for name, fn := range probes {
@@ -51,8 +46,6 @@ func (s *Service) Probe(ctx context.Context, probes map[string]func(context.Cont
 				resp.Swarm = ok
 			case "compose":
 				resp.Compose = ok
-			case "node":
-				resp.Node = ok
 			}
 		})
 	}

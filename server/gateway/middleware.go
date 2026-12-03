@@ -4,8 +4,6 @@ import (
 	"bufio"
 	"net"
 	"net/http"
-	"slices"
-	"strings"
 	"time"
 
 	"isrvd/pkgs/helper"
@@ -20,7 +18,7 @@ type Auditor interface {
 // authorized 统一执行节点管理与业务转发的认证、路由权限校验和审计。
 func (g *gateway) authorized(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		user, audit, status, err := g.Authorize(r, g.allowQueryToken(r))
+		user, audit, status, err := g.Authorize(r)
 		if err != nil {
 			fail(w, r, status, err.Error())
 			return
@@ -49,23 +47,6 @@ func (g *gateway) audited(w http.ResponseWriter, r *http.Request, user string, h
 		status = http.StatusOK
 	}
 	g.Audit.AuditRecord(r, user, helper.RemoteHost(r), status, start, body)
-}
-
-// allowQueryToken 与 isrvd 一样，根据 Upgrade 头或声明了 QueryToken 的 GET 路由读取 ?token=。
-// 这里不校验 WebSocket 握手；凭据与路由权限仍由中控统一验证。
-func (g *gateway) allowQueryToken(r *http.Request) bool {
-	if r.Method != http.MethodGet {
-		return false
-	}
-	if helper.IsWebSocket(r) {
-		return true
-	}
-	segs := strings.Split(r.URL.Path, "/")
-	return slices.ContainsFunc(g.queryRoutes, func(pattern []string) bool {
-		return len(pattern) == len(segs) && slices.EqualFunc(pattern, segs, func(p, s string) bool {
-			return p == s || (strings.HasPrefix(p, ":") && s != "")
-		})
-	})
 }
 
 // statusRecorder 记录响应状态码；Hijack（WebSocket 升级）由它接管以记录 101，

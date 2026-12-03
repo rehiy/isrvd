@@ -112,7 +112,7 @@ func (app *App) startServices(previous *serviceGeneration) {
 		available.markReady("ssh", nil)
 	}
 	if config.IsCenter() {
-		available.markReady("node", func(context.Context) bool { return true })
+		available.markReady("node", nil)
 	}
 
 	dockerRaw := g.dockerSvc.Raw()

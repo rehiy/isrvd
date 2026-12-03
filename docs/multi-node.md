@@ -22,6 +22,7 @@
 - 浏览器访问 `/n/<节点ID>/`，页面仍由中控提供；Docker、Swarm、Compose、文件、本机进程、Shell 终端、计划任务、APISIX、Caddy、系统概览与系统配置、SSH 与 SFTP 接口经隧道转发到该节点，包括流式日志、终端和文件上传下载。节点视角下的 SSH 主机与凭据保存在该节点上，连接从该节点的网络发起。
 - 新建节点通过 `libgo` 的 `strutil.Rand(10)` 生成 10 位字母数字随机 ID（`0-9A-Za-z`，区分大小写，如 `aB3dE6gH9j`），保存时检查重复，碰撞最多重试 16 次，耗尽则创建失败；网关接受 10 位以上由字母、数字或横线组成的节点 ID（UUID 形式可用，8 位短 ID 无效）。节点 ID 不是认证凭据，接入仍使用独立的 token。
 - 账号（含成员与权限）、节点管理和 AI 助手始终由中控自己处理，即使在 `/n/<节点ID>/` 下访问也一样。
+- 节点视角的启动请求读取中控身份与中控专属配置，只探测所选受管机的业务服务。
 - 节点切换与节点管理**按需启用**：只有 `center` 模式（`/api/overview/bootstrap` 的 `probe.node` 为 `true`）且当前用户有 `GET /api/node/nodes` 权限时，才出现头部节点切换器；侧边栏「集中管控」（位于「用户管理」下方）仅在中控视角显示，包含「节点管理」（`#/node/access`）与「端口转发」（`#/node/portmaps`）。其他情况看不到任何节点界面，直接访问 `#/node` 会回到概览。
 - 「资源概览」的「节点资源」将中控和已接入节点放在同一列表，显示在线状态、CPU 使用率及物理核和逻辑核数量、内存使用率及已用和总容量。选中卡片排在首位，并显示磁盘用量、容量和网络速率。宽屏时卡片横跨两列，占一行高度，只有一个节点时铺满。下方的趋势和服务指标随所选节点切换，各服务区块按该节点报告的能力和当前账号权限显示。其他在线节点每 15 秒刷新一次。该列表需要节点列表和主机监控两项路由权限。
 - 头部节点切换器和资源概览使用「中控」作为中控节点的名称。
@@ -159,6 +160,6 @@ ISRVD_MODE=agent ISRVD_CENTER_URL=https://center.example.com ISRVD_NODE_TOKEN="<
 其他：
 
 - `server/config/cluster.go` 读取、校验部署环境变量（运行模式常量 `ModeServer/ModeCenter/ModeAgent` 的唯一来源）；`server/config/portmap.go` 是 `portmap` 配置的方法与校验。
-- `server/app/gateway.go` 提供网关授权（`GatewayAuthorize`）、转发路由清单（`GatewayRoutes`、`centerModules`），并在 center 模式把节点权限并入路由索引；`server/service/account/gateway.go` 集中账户侧的身份头逻辑（`TrustGatewayIdentity`、`GatewayCredentialHeaders`、中控回环身份）；`server/cmd/server/launch.go` 按三种模式装配。
+- `server/app/gateway.go` 提供中控启动数据（`GatewayBootstrap`）、网关授权（`GatewayAuthorize`）和节点转发模块清单（`GatewayNodeModules`）。授权用同一条已匹配的路由决定 URL 令牌、权限和审计；`server/service/account/gateway.go` 集中身份头逻辑；`server/cmd/server/launch.go` 按三种模式装配。
 - `server/gateway/`：`gateway.go` 装配与路由，`node.go` 节点管理与 WebSocket 接入，`proxy.go` 节点视角的请求分流与转发（转发前剥离用户凭据），`bootstrap.go` 节点视角的启动数据聚合，`middleware.go` 复用认证/权限/审计，并通过 `Options` 注入的 `TrustIdentity`、`CredentialHeaders` 清理与重建身份头、剥离凭据头，`response.go` 统一 JSON 输出。
 - 前端（`webview/src/`）：`views/node/nodes.vue`（节点管理）、`views/node/portmaps.vue`（端口转发）、`views/node/widget/`（`node-actions`、`node-create-modal`、`node-edit-modal`、`portmap-actions`、`node-portmap-modal`）、`helper/node.ts`、`helper/portmap.ts`、`component/node-switcher.vue`、`stores/node.ts`（节点列表的唯一来源，含并发合并的 `load` 与共享轮询 `poll`，切换器、节点管理与端口转发页共用）。后端按节点整体替换规则，`portmapPatch` 在每次增删改前先读取最新规则列表，避免覆盖他人修改。

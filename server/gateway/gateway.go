@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
-	"strings"
-	"time"
 
 	"github.com/rehiy/libgo/logman"
 
@@ -17,13 +15,12 @@ import (
 
 // Options 中控网关的装配参数
 type Options struct {
-	Upstream         *url.URL        // 同进程 isrvd 的回环地址
-	Nodes            *node.Service   // 节点服务
-	AllowedOrigins   func() []string // isrvd 配置的跨域白名单，用于校验转发到节点的 WebSocket；每次校验时读取，配置重载后即时生效
-	QueryTokenRoutes []string        // 允许 ?token= 认证的 GET 路由，来自 app.GatewayRoutes
-	NodeModules      []string        // 节点视角下转发给受管机的业务模块，来自 app.GatewayRoutes
-	UserHeader       string          // 内部身份头名称；转发到中控自己的 isrvd 时原样带上
-	Audit            Auditor         // 审计入口；节点管理与节点上的写操作、终端会话按 isrvd 的审计基线记录
+	Upstream       *url.URL        // 同进程 isrvd 的回环地址
+	Nodes          *node.Service   // 节点服务
+	AllowedOrigins func() []string // isrvd 配置的跨域白名单，用于校验转发到节点的 WebSocket；每次校验时读取，配置重载后即时生效
+	NodeModules    []string        // 节点视角下转发给受管机的业务模块
+	UserHeader     string          // 内部身份头名称；转发到中控自己的 isrvd 时原样带上
+	Audit          Auditor         // 审计入口；节点管理与节点上的写操作、终端会话按 isrvd 的审计基线记录
 
 	// TrustIdentity 在入口处清理并重建内部身份头：外部传入的一律丢弃；
 	// 启用代理 Header 认证时由实现校验来源，把结果写入内部身份头，原始认证头不再透传。
@@ -33,17 +30,17 @@ type Options struct {
 
 	// Authorize 复用应用当前账户服务认证调用者并校验路由权限，返回用户名和审计决策；
 	// 失败时返回应写出的 HTTP 状态码及错误。
-	Authorize func(r *http.Request, allowQueryToken bool) (string, bool, int, error)
+	Authorize func(r *http.Request) (string, bool, int, error)
+	// Bootstrap 提供节点视角需要的中控启动数据。
+	Bootstrap func(r *http.Request) (int, []byte, error)
 }
 
 type gateway struct {
 	Options
 
-	proxy  *httputil.ReverseProxy // 转发到中控自己的 isrvd
-	client *http.Client           // 仅用于页面 bootstrap 聚合
-	mux    *http.ServeMux         // 对外路由表；节点视角下的 /api/node/* 也经它分发
+	proxy *httputil.ReverseProxy // 转发到中控自己的 isrvd
+	mux   *http.ServeMux         // 对外路由表；节点视角下的 /api/node/* 也经它分发
 
-	queryRoutes [][]string      // 允许 ?token= 的 GET 路由，按路径段拆分
 	nodeModules map[string]bool // 节点视角下转发给受管机的业务模块
 }
 
@@ -55,13 +52,6 @@ func Handler(opt Options) http.Handler {
 		Options:     opt,
 		proxy:       newUpstreamProxy(opt.Upstream, opt.UserHeader),
 		nodeModules: make(map[string]bool, len(opt.NodeModules)),
-		client: &http.Client{
-			Timeout:       15 * time.Second,
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
-	}
-	for _, route := range opt.QueryTokenRoutes {
-		g.queryRoutes = append(g.queryRoutes, strings.Split(route, "/"))
 	}
 	for _, module := range opt.NodeModules {
 		g.nodeModules[module] = true

@@ -123,7 +123,7 @@ func TestMonitorPermissionsAndAvailability(t *testing.T) {
 			t.Fatalf("binding error details were lost: %+v", body)
 		}
 	}
-	_, modules := GatewayRoutes()
+	modules := GatewayNodeModules()
 	if !slices.Contains(modules, "monitor") {
 		t.Fatal("monitor routes missing from node forwarding")
 	}

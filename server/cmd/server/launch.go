@@ -62,19 +62,18 @@ func runCenter() error {
 		return err
 	}
 
-	queryTokenRoutes, nodeModules := app.GatewayRoutes()
 	srv := &http.Server{
 		Handler: gateway.Handler(gateway.Options{
 			Upstream:          &url.URL{Scheme: "http", Host: private.Addr().String()},
 			Nodes:             nodes,
 			AllowedOrigins:    func() []string { return config.Current().Server.AllowedOrigins },
-			QueryTokenRoutes:  queryTokenRoutes,
-			NodeModules:       nodeModules,
+			NodeModules:       app.GatewayNodeModules(),
 			UserHeader:        account.GatewayUserHeader,
 			TrustIdentity:     account.TrustGatewayIdentity,
 			CredentialHeaders: account.GatewayCredentialHeaders,
 			Audit:             app.Audit(),
 			Authorize:         app.GatewayAuthorize,
+			Bootstrap:         app.GatewayBootstrap,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,

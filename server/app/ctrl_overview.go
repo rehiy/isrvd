@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -39,29 +40,34 @@ type BootstrapResponse struct {
 
 // overviewBootstrap 聚合启动所需数据：auth + probe + config
 func (app *App) overviewBootstrap(c *gin.Context) {
-	ctx := c.Request.Context()
-	username := c.GetString("username")
+	resp := &BootstrapResponse{}
+	app.fillBootstrap(c.Request.Context(), c.GetString("username"), true, resp)
+	respondSuccess(c, "ok", resp)
+}
 
-	resp := &BootstrapResponse{
-		Auth: app.accountSvc.AuthInfo(username),
+func (app *App) fillBootstrap(ctx context.Context, username string, probeLocalServices bool, resp *BootstrapResponse) {
+	resp.Auth = app.accountSvc.AuthInfo(username)
+	if username == "" {
+		return
 	}
-
-	if username != "" {
-		snapshot := config.Current()
-		resp.Config = &BootstrapConfig{
-			Title:          snapshot.Server.Title,
-			MaxUploadSize:  snapshot.Server.MaxUploadSize,
-			MaxEditSize:    helper.MaxEditableFileBytes,
-			MarketplaceURL: snapshot.Marketplace.URL,
-			OpenAPIEnabled: snapshot.Server.OpenAPI,
-			Links:          snapshot.Links,
-		}
-		resp.Probe = app.overviewSvc.Probe(ctx, app.availability.Load().probes)
+	snapshot := config.Current()
+	resp.Config = &BootstrapConfig{
+		Title:          snapshot.Server.Title,
+		MaxUploadSize:  snapshot.Server.MaxUploadSize,
+		MaxEditSize:    helper.MaxEditableFileBytes,
+		MarketplaceURL: snapshot.Marketplace.URL,
+		OpenAPIEnabled: snapshot.Server.OpenAPI,
+		Links:          snapshot.Links,
+	}
+	probes := app.availability.Load().probes
+	resp.Probe = &overview.ProbeResponse{}
+	if probeLocalServices {
+		resp.Probe = app.overviewSvc.Probe(ctx, probes)
 		resp.Probe.ApisixMonitor = app.apisixMonitor != nil && app.apisixMonitor.Configured()
 		resp.Probe.CaddyMonitor = app.caddyMonitor != nil && app.caddyMonitor.Configured()
 	}
-
-	respondSuccess(c, "ok", resp)
+	_, resp.Probe.Node = probes["node"]
+	resp.Probe.Copilot = snapshot.Copilot.BaseURL != "" && snapshot.Copilot.APIKey != ""
 }
 
 func (app *App) overviewVersion(c *gin.Context) {
