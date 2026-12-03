@@ -57,11 +57,12 @@ export const usePortalStore = defineStore('portal', () => {
         try {
             const res = await api.overviewBootstrap(signal ? { signal, headers: { 'Cache-Control': 'no-cache' } } : undefined)
             if (!isCurrent() || signal?.aborted) {
-                return
+                return false
             }
             if (res?.payload) {
                 systemStore.apply(res.payload)
                 authStore.apply(res.payload)
+                return true
             } else if (clearOnEmpty) {
                 clearAuth()
             }
@@ -74,6 +75,7 @@ export const usePortalStore = defineStore('portal', () => {
                 systemStore.initialized = true
             }
         }
+        return false
     }
 
     // ─── 登出：清理认证并重置页面级配置草稿（避免残留未提交的密钥）───

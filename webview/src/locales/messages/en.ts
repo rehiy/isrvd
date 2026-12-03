@@ -2110,6 +2110,7 @@ const messages: Record<string, string> = {
     '运行模式': 'Run mode',
     '中控模式': 'Center mode',
     '配置已保存并加载，部分设置仍需重启生效': 'Configuration saved and loaded. Some settings still require a restart.',
+    '配置已生效，但页面未能更新，请刷新页面': 'The configuration is active, but the page could not update. Reload the page.',
     '配置已保存，但尚未确认生效': 'Configuration saved, but it has not been confirmed as active.',
     '当前保存的配置版本与本次提交不一致': 'The currently saved configuration revision does not match this submission.',
     'token 仅在创建时显示，请妥善保存；长期有效，仅允许一个客户端在线。': 'The token is shown only when created. Save it securely; it does not expire and permits only one client online.',

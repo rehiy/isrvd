@@ -79,12 +79,17 @@ class ConfigLayout extends Vue {
             return
         }
         const session = this.portal.sessionVersion
-        const result = await this.config.saveAll(() => this.portal.refresh(AbortSignal.timeout(5_000)))
+        let refreshed = false
+        const result = await this.config.saveAll(async () => {
+            refreshed = await this.portal.refresh(AbortSignal.timeout(15_000))
+        })
         if (!result || session !== this.portal.sessionVersion) {
             return
         }
-        if (result === 'applied') {
+        if (result === 'applied' && refreshed) {
             this.portal.showNotification('success', this.$t('配置已保存并加载，部分设置仍需重启生效'))
+        } else if (result === 'applied') {
+            this.portal.showNotification('warning', this.$t('配置已生效，但页面未能更新，请刷新页面'))
         } else if (result === 'mismatch') {
             this.portal.showNotification('warning', this.$t('当前保存的配置版本与本次提交不一致'))
         } else {

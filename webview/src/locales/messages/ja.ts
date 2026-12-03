@@ -3987,6 +3987,8 @@ const messages: Record<string, string> = {
     '中控模式': 'コントローラーモード',
     // Configuration saved and loaded. Some settings still require a restart.
     '配置已保存并加载，部分设置仍需重启生效': '設定を保存して読み込みました。一部の設定は再起動後に反映されます。',
+    // The configuration is active, but the page could not update. Reload the page.
+    '配置已生效，但页面未能更新，请刷新页面': '設定は反映されましたが、ページを更新できませんでした。ページを再読み込みしてください。',
     // Configuration saved, but it has not been confirmed as active.
     '配置已保存，但尚未确认生效': '設定を保存しましたが、反映されたことはまだ確認できていません。',
     // The currently saved configuration revision does not match this submission.
