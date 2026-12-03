@@ -57,8 +57,7 @@ class ContainerLogs extends Vue {
     }
 
     handleTailChange(tail: string) {
-        this.logs.tail = tail
-        this.logs.reloadTail(this.loadLogs, this.startStream)
+        this.logs.reloadTail(tail, this.loadLogs, this.startStream)
     }
 
     // ─── 生命周期 ───
@@ -124,7 +123,7 @@ export default toNative(ContainerLogs)
         <div class="spinner-lg"></div>
         <p class="text-slate-500">{{ $t('加载中...') }}</p>
       </div>
-      <pre v-else-if="logs.content || logs.active" class="min-h-[18rem] bg-white text-xs font-mono leading-relaxed text-slate-700 whitespace-pre-wrap break-all">{{ logs.content || $t('等待日志输出...') }}</pre>
+      <pre v-else-if="logs.content || logs.active" class="min-h-[18rem] bg-slate-900 p-3 text-xs font-mono leading-relaxed text-slate-100 whitespace-pre-wrap break-all">{{ logs.content || $t('等待日志输出...') }}</pre>
       <div v-else class="empty-state">
         <div class="empty-state-icon">
           <i class="fas fa-file-lines text-2xl text-slate-300"></i>

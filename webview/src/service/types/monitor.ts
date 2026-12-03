@@ -151,13 +151,15 @@ export interface HttpMonitorValues {
     p95LatencyMs?: number
 }
 
-export interface HttpMonitorRecord {
+export interface HttpMonitorRecord<T extends HttpMonitorValues = HttpMonitorValues> {
     ts: number
     epoch: string
-    data: HttpMonitorValues
+    data: T
 }
 
-export interface HttpMonitorResult {
+export interface HttpMonitorResult<T extends HttpMonitorRecord = HttpMonitorRecord> {
+    latest?: T
+    records: T[]
     configured: boolean
     interval: number
     state: 'unconfigured' | 'disabled' | 'waiting' | 'warming' | 'ready' | 'partial' | 'no_metrics' | 'fetch_failed' | 'parse_failed'

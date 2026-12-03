@@ -1,8 +1,13 @@
-import type { DockerContainerStats, MonitorContainerRecord, SystemInfo } from '@/service/types'
+import type { DockerContainerStats, DockerNativeStats, MonitorContainerRecord, SystemInfo } from '@/service/types'
 
 type ContainerChartValues = Pick<DockerContainerStats, 'cpuPercent' | 'memoryPercent' | 'networkRx' | 'networkTx' | 'blockRead' | 'blockWrite'>
 
 const validResourceValue = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
+
+function nativeMemoryUsage(memory: DockerNativeStats['memory_stats']): number | null {
+    const cache = memory?.stats?.total_inactive_file ?? memory?.stats?.inactive_file ?? 0
+    return validResourceValue(memory?.usage) && validResourceValue(cache) ? Math.max(0, memory.usage - cache) : null
+}
 
 export function resourceMeterWidth(value: number | null | undefined): string {
     return (validResourceValue(value) ? Math.min(100, value) : 0) + '%'
@@ -38,11 +43,10 @@ export function containerResourceValues(record: MonitorContainerRecord): { cpuPe
         }
     }
     const memory = data.memory_stats
-    const cache = memory?.stats?.total_inactive_file ?? memory?.stats?.inactive_file ?? 0
     return {
         cpuPercent,
         cpuCores,
-        memoryUsage: validResourceValue(memory?.usage) && validResourceValue(cache) ? Math.max(0, memory.usage - cache) : null,
+        memoryUsage: nativeMemoryUsage(memory),
         memoryLimit: validResourceValue(memory?.limit) && memory.limit > 0 ? memory.limit : null,
     }
 }
@@ -58,7 +62,7 @@ export function containerHistoryValues(record: MonitorContainerRecord): Containe
     const systemDelta = (cpu?.system_cpu_usage || 0) - (previous?.system_cpu_usage || 0)
     const cores = cpu?.online_cpus || cpu?.cpu_usage?.percpu_usage?.length || 1
     const memory = data.memory_stats
-    const used = containerResourceValues(record).memoryUsage ?? 0
+    const used = nativeMemoryUsage(memory) ?? 0
     const values = {
         cpuPercent: systemDelta > 0 && cpuDelta > 0 ? cpuDelta / systemDelta * cores * 100 : 0,
         memoryPercent: memory?.limit ? used / memory.limit * 100 : 0,

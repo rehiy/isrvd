@@ -12,13 +12,17 @@ type StreamState = 'snapshot' | 'connecting' | 'streaming'
 export class LogStream {
     loading = false
     content = ''
-    tail = '100'
     state: StreamState = 'snapshot'
+    private tailLines = '100'
     private source: EventSource | null = null
     private snapshot: AbortController | null = null
 
     get active() {
         return this.state !== 'snapshot'
+    }
+
+    get tail() {
+        return this.tailLines
     }
 
     async load(fetchLogs: (signal: AbortSignal) => Promise<string[]>) {
@@ -84,7 +88,8 @@ export class LogStream {
         this.state = 'snapshot'
     }
 
-    reloadTail(loadSnapshot: () => void, startStream: () => void) {
+    reloadTail(tail: string, loadSnapshot: () => void, startStream: () => void) {
+        this.tailLines = tail
         if (this.active) {
             this.stop()
             startStream()

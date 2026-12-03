@@ -4,14 +4,8 @@ export interface CaddyMonitorValues extends HttpMonitorValues {
     inFlightRequests?: number
 }
 
-export interface CaddyMonitorRecord extends HttpMonitorRecord {
-    data: CaddyMonitorValues
-}
-
-export interface CaddyMonitorResult extends HttpMonitorResult {
-    latest?: CaddyMonitorRecord
-    records: CaddyMonitorRecord[]
-}
+export type CaddyMonitorRecord = HttpMonitorRecord<CaddyMonitorValues>
+export type CaddyMonitorResult = HttpMonitorResult<CaddyMonitorRecord>
 
 // ─── Caddy 相关 ───
 

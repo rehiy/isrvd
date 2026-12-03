@@ -10,11 +10,6 @@ import { formatMonitorBytes } from '@/helper/monitor'
 
 import MonitorLineChart from '@/component/monitor-line-chart.vue'
 
-interface MonitorResponse extends HttpMonitorResult {
-    latest?: HttpMonitorRecord
-    records: HttpMonitorRecord[]
-}
-
 @Component({ components: { MonitorLineChart } })
 class HttpMonitor extends Vue {
     @Prop({ type: String, required: true }) readonly chartPrefix!: string
@@ -22,13 +17,13 @@ class HttpMonitor extends Vue {
     @Prop({ type: String, required: true }) readonly requestLabel!: string
     @Prop({ type: String, required: true }) readonly connectionLabel!: string
     @Prop({ type: Function, required: true }) readonly connectionValue!: (values: HttpMonitorValues) => number | undefined
-    @Prop({ type: Function, required: true }) readonly inspect!: (since: number, config: HttpRequestConfig) => Promise<{ payload?: MonitorResponse }>
+    @Prop({ type: Function, required: true }) readonly inspect!: (since: number, config: HttpRequestConfig) => Promise<{ payload?: HttpMonitorResult }>
     @Prop({ type: Number, required: true }) readonly range!: number
     @Ref readonly requestChartRef!: InstanceType<typeof MonitorLineChart>
     @Ref readonly trafficChartRef!: InstanceType<typeof MonitorLineChart>
 
     metric: 'requests' | 'latency' = 'requests'
-    response: Omit<MonitorResponse, 'records'> | null = null
+    response: Omit<HttpMonitorResult, 'records'> | null = null
     records: HttpMonitorRecord[] = []
     bucketSeconds = 1
     failed = false

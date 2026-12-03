@@ -7,14 +7,8 @@ export interface ApisixMonitorValues extends HttpMonitorValues {
     unhealthyUpstreams?: number
 }
 
-export interface ApisixMonitorRecord extends HttpMonitorRecord {
-    data: ApisixMonitorValues
-}
-
-export interface ApisixMonitorResult extends HttpMonitorResult {
-    latest?: ApisixMonitorRecord
-    records: ApisixMonitorRecord[]
-}
+export type ApisixMonitorRecord = HttpMonitorRecord<ApisixMonitorValues>
+export type ApisixMonitorResult = HttpMonitorResult<ApisixMonitorRecord>
 
 // ─── Apisix 相关 ───
 

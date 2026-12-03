@@ -44,8 +44,7 @@ class ServiceLogs extends Vue {
     }
 
     handleTailChange(tail: string) {
-        this.logs.tail = tail
-        this.logs.reloadTail(this.loadLogs, this.startStream)
+        this.logs.reloadTail(tail, this.loadLogs, this.startStream)
     }
 
     async loadServiceName() {
@@ -73,12 +72,12 @@ export default toNative(ServiceLogs)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
-          <div class="page-icon bg-emerald-500">
+        <div class="title-group-static">
+          <div class="page-icon bg-emerald-500 flex-shrink-0">
             <i class="fas fa-cubes text-white"></i>
           </div>
-          <div>
-            <h1 class="text-lg font-semibold text-slate-800">{{ serviceName || $t('服务日志') }}</h1>
+          <div class="min-w-0">
+            <h1 class="title-text">{{ serviceName || $t('服务日志') }}</h1>
             <p class="text-xs text-slate-600 font-mono truncate max-w-xs">{{ serviceId }}</p>
           </div>
         </div>
@@ -127,7 +126,7 @@ export default toNative(ServiceLogs)
         <div class="spinner-lg"></div>
         <p class="text-slate-500">{{ $t('加载中...') }}</p>
       </div>
-      <pre v-else-if="logs.content || logs.active" class="min-h-[18rem] bg-white text-xs font-mono leading-relaxed text-slate-700 whitespace-pre-wrap break-all">{{ logs.content || $t('等待日志输出...') }}</pre>
+      <pre v-else-if="logs.content || logs.active" class="min-h-[18rem] bg-slate-900 p-3 text-xs font-mono leading-relaxed text-slate-100 whitespace-pre-wrap break-all">{{ logs.content || $t('等待日志输出...') }}</pre>
       <div v-else class="empty-state">
         <div class="empty-state-icon">
           <i class="fas fa-file-lines text-2xl text-slate-300"></i>
