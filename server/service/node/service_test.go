@@ -41,6 +41,7 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	key := oldRule.key()
 	legacyRule := oldRule
 	legacyRule.Bind = ""
+	legacyRule.Proto = ProtoUDP
 	seed := func(root string, records []*Node) {
 		t.Helper()
 		ts, err := config.OpenDataAt[[]*Node](nodeListFile, root)
@@ -56,7 +57,7 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	}
 	seed(rootA, []*Node{
 		{ID: "keep", Name: "old keep", Status: StatusActive, TokenHash: "same-token"},
-		{ID: "change", Name: "old change", Status: StatusActive, TokenHash: "old-token", PortMaps: []PortMap{legacyRule}},
+		{ID: "change", Name: "old change", Status: StatusActive, TokenHash: "old-token", PortMaps: []PortMap{oldRule, legacyRule}},
 		{ID: "pending", Status: StatusActive, TokenHash: "pending-token"},
 	})
 	svc, err := NewService(cfgA)
@@ -64,8 +65,11 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(svc.Close)
-	if rules := svc.nodes.byID("change").PortMaps; len(rules) != 1 || rules[0] != oldRule {
-		t.Fatalf("saved rule without bind should use loopback: %+v", rules)
+	if svc.listeners[legacyRule.key()] != nil {
+		t.Fatal("saved rule without an explicit bind was enabled")
+	}
+	if rules := svc.nodeInfo(svc.nodes.byID("change")).PortMaps; len(rules) != 1 || rules[0] != oldRule {
+		t.Fatalf("only explicitly configured rules should be editable: %+v", rules)
 	}
 	kept := &nodeConn{nodeID: "keep", tokenHash: "same-token"}
 	changed := &nodeConn{nodeID: "change", tokenHash: "old-token"}
@@ -93,9 +97,10 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	if err := os.Remove(pathB); err != nil {
 		t.Fatal(err)
 	}
+	legacyRule.Proto = oldRule.Proto
 	seed(rootB, []*Node{
 		{ID: "keep", Name: "new keep", Status: StatusActive, TokenHash: "same-token"},
-		{ID: "change", Name: "new change", Status: StatusActive, TokenHash: "new-token"},
+		{ID: "change", Name: "new change", Status: StatusActive, TokenHash: "new-token", PortMaps: []PortMap{legacyRule}},
 		{ID: "pending", Status: StatusActive, TokenHash: "changed-pending-token"},
 	})
 	if err := svc.ApplyRoot(rootB); err != nil {

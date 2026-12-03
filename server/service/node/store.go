@@ -48,11 +48,6 @@ func newNodeStore(root string) (*nodeStore, error) {
 		return nil, err
 	}
 	items = slices.DeleteFunc(items, func(item *Node) bool { return item == nil })
-	for _, item := range items {
-		for i, rule := range item.PortMaps {
-			item.PortMaps[i].Bind = rule.bindAddress()
-		}
-	}
 	return &nodeStore{root: root, ts: ts, items: items}, nil
 }
 

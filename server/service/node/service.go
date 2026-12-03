@@ -212,7 +212,7 @@ func (s *Service) ApplyRoot(root string) error {
 	for key, listener := range s.listeners {
 		n := byID[listener.nodeID]
 		if n == nil || n.Status == StatusRevoked || !slices.ContainsFunc(n.PortMaps, func(rule PortMap) bool {
-			return rule.key() == key && rule.Target == listener.targetAddr()
+			return rule.hasStoredBind() && rule.key() == key && rule.Target == listener.targetAddr()
 		}) {
 			s.portmapStop(key)
 		}

@@ -114,6 +114,9 @@ func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, 
 			continue
 		}
 		for _, f := range other.PortMaps {
+			if !f.hasStoredBind() {
+				continue
+			}
 			key := f.key()
 			if slices.ContainsFunc(rules, func(r PortMap) bool { return key.overlaps(r.key()) }) {
 				return nil, fmt.Errorf("监听地址 %s/%s 已被节点 %s 使用", key.address(), key.proto, other.Name)
@@ -150,6 +153,9 @@ func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, 
 			continue
 		}
 		for _, old := range n.PortMaps {
+			if !old.hasStoredBind() {
+				continue
+			}
 			oldKey := old.key()
 			if l := s.listeners[oldKey]; l != nil && l.nodeID == id && !keep[oldKey] && key.overlaps(oldKey) {
 				s.portmapStop(oldKey)
@@ -214,6 +220,10 @@ func (s *Service) restorePortMaps(nodes []*Node) {
 			continue
 		}
 		for _, f := range n.PortMaps {
+			if !f.hasStoredBind() {
+				logger.Warn("已跳过缺少监听地址的端口转发，请重新配置", "node", n.ID, "port", f.Listen, "proto", f.Proto)
+				continue
+			}
 			if s.listeners[f.key()] != nil {
 				continue
 			}

@@ -117,6 +117,8 @@ type portKey struct {
 	port  int
 }
 
+func (f PortMap) hasStoredBind() bool { return strings.TrimSpace(f.Bind) != "" }
+
 func (f PortMap) bindAddress() string {
 	if bind := strings.TrimSpace(f.Bind); bind != "" {
 		return bind
