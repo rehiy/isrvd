@@ -14,7 +14,9 @@ package cstore
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -111,6 +113,12 @@ func DataIdentity(store Store, key string) (string, error) {
 	case *FileStore:
 		name, err := s.path(key)
 		if err != nil {
+			return "", err
+		}
+		resolved, err := filepath.EvalSymlinks(name)
+		if err == nil {
+			name = resolved
+		} else if !errors.Is(err, os.ErrNotExist) {
 			return "", err
 		}
 		return "file:" + name, nil

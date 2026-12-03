@@ -179,6 +179,19 @@ func TestDirectoryAliasesShareActiveRunsAndLogWriter(t *testing.T) {
 	}
 	awaitClose(t, other.Close())
 
+	fileAliasRoot := t.TempDir()
+	if err := os.Symlink(filepath.Join(root, taskFile), filepath.Join(fileAliasRoot, taskFile)); err != nil {
+		t.Fatal(err)
+	}
+	fileAlias := newService(fileAliasRoot)
+	if err := fileAlias.JobRun(job.ID); !errors.Is(err, ErrJobRunning) {
+		t.Fatalf("task file alias must not allow a duplicate run: %v", err)
+	}
+	if fileAlias.store.logStore == current.store.logStore {
+		t.Fatal("task file alias must not share independent log directories")
+	}
+	awaitClose(t, fileAlias.Close())
+
 	if err := os.Remove(alias); err != nil {
 		t.Fatal(err)
 	}

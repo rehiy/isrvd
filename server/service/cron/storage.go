@@ -78,17 +78,26 @@ func newStore(rootDir string, runtime *Runtime) *Store {
 }
 
 type sharedLogStore struct {
-	store *jsonl.Store
-	refs  int
+	store   *jsonl.Store
+	refs    int
+	closing chan struct{}
 }
 
 func (r *Runtime) acquireLogs(dir string) (*jsonl.Store, error) {
 	r.logsMu.Lock()
-	defer r.logsMu.Unlock()
-	if shared := r.logs[dir]; shared != nil {
+	for shared := r.logs[dir]; shared != nil; shared = r.logs[dir] {
+		if shared.closing != nil {
+			closing := shared.closing
+			r.logsMu.Unlock()
+			<-closing
+			r.logsMu.Lock()
+			continue
+		}
 		shared.refs++
+		r.logsMu.Unlock()
 		return shared.store, nil
 	}
+	defer r.logsMu.Unlock()
 	store, err := jsonl.New(dir, cronLogNaming(),
 		jsonl.WithBufferSize(4096),
 		jsonl.WithFlushInterval(time.Second),
@@ -106,14 +115,21 @@ func (r *Runtime) acquireLogs(dir string) (*jsonl.Store, error) {
 
 func (r *Runtime) releaseLogs(dir string) error {
 	r.logsMu.Lock()
-	defer r.logsMu.Unlock()
 	shared := r.logs[dir]
 	shared.refs--
 	if shared.refs > 0 {
+		r.logsMu.Unlock()
 		return nil
 	}
+	shared.closing = make(chan struct{})
+	r.logsMu.Unlock()
+
+	err := shared.store.Close()
+	r.logsMu.Lock()
 	delete(r.logs, dir)
-	return shared.store.Close()
+	close(shared.closing)
+	r.logsMu.Unlock()
+	return err
 }
 
 // LoadJobs 从 cron.yml 加载任务列表，WorkDir 转为绝对路径。
