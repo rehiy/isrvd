@@ -89,7 +89,7 @@ func NewService(parent context.Context, snapshot *config.Snapshot, dockerRaw *do
 	}
 
 	// 从 cron.yml 加载任务
-	jobs, err := s.store.LoadJobs()
+	jobs, err := s.store.JobLoad()
 	if err != nil {
 		logger.Warn("Load cron jobs failed", "error", err)
 	}
@@ -124,7 +124,7 @@ func NewService(parent context.Context, snapshot *config.Snapshot, dockerRaw *do
 		}
 	}
 	if migrated {
-		if err := s.store.SaveJobs(jobs); err != nil {
+		if err := s.store.JobSave(jobs); err != nil {
 			logger.Warn("Cron legacy job migration save failed", "error", err)
 		}
 	}
@@ -397,7 +397,7 @@ func (s *Service) JobLogs(id string, limit int) []*JobLog {
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
-	return s.store.LoadJobLogs(id, limit)
+	return s.store.JobLogLoad(id, limit)
 }
 
 // ─── 内部方法 ───
@@ -462,7 +462,7 @@ func (s *Service) unregister(id string) {
 func (s *Service) persist() error {
 	jobs := slices.AppendSeq(make([]*Job, 0, len(s.jobs)+len(s.skipped)), maps.Values(s.jobs))
 	jobs = append(jobs, s.skipped...)
-	return s.store.SaveJobs(jobs)
+	return s.store.JobSave(jobs)
 }
 
 func (s *Service) validateJob(job *Job) error {

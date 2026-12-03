@@ -13,7 +13,7 @@ import (
 // defineCronRoutes 定义计划任务模块路由
 func (app *App) defineCronRoutes() []Route {
 	return []Route{
-		{Method: "GET", Path: "/cron/types", Handler: app.cronTypes, Module: "cron", Label: "获取可用脚本类型", Access: AccessAuth},
+		{Method: "GET", Path: "/cron/types", Handler: app.cronTypeList, Module: "cron", Label: "获取可用脚本类型", Access: AccessAuth},
 		{Method: "GET", Path: "/cron/jobs", Handler: app.cronJobList, Module: "cron", Label: "列出计划任务"},
 		{Method: "POST", Path: "/cron/jobs", Handler: app.cronJobCreate, Module: "cron", Label: "创建计划任务"},
 		{Method: "PUT", Path: "/cron/jobs/:id", Handler: app.cronJobUpdate, Module: "cron", Label: "更新计划任务"},
@@ -26,7 +26,7 @@ func (app *App) defineCronRoutes() []Route {
 
 // ─── Handler 方法 ───
 
-func (app *App) cronTypes(c *gin.Context) {
+func (app *App) cronTypeList(c *gin.Context) {
 	respondSuccess(c, "获取脚本类型成功", gin.H{"types": app.cronSvc.AvailableTypes()})
 }
 

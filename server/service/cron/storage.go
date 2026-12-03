@@ -132,8 +132,8 @@ func (r *Runtime) releaseLogs(dir string) error {
 	return err
 }
 
-// LoadJobs 从 cron.yml 加载任务列表，WorkDir 转为绝对路径。
-func (s *Store) LoadJobs() ([]*Job, error) {
+// JobLoad 从 cron.yml 加载任务列表，WorkDir 转为绝对路径。
+func (s *Store) JobLoad() ([]*Job, error) {
 	if s.ts == nil {
 		return nil, fmt.Errorf("cron: 配置存储未初始化")
 	}
@@ -154,8 +154,8 @@ func (s *Store) LoadJobs() ([]*Job, error) {
 	return jobs, nil
 }
 
-// SaveJobs 将任务列表写入 cron.yml，WorkDir 还原为相对路径。
-func (s *Store) SaveJobs(jobs []*Job) error {
+// JobSave 将任务列表写入 cron.yml，WorkDir 还原为相对路径。
+func (s *Store) JobSave(jobs []*Job) error {
 	if s.ts == nil {
 		return fmt.Errorf("cron: 配置存储未初始化")
 	}
@@ -190,8 +190,8 @@ func (s *Store) AppendJobLog(entry *JobLog) {
 	}
 }
 
-// LoadJobLogs 按 jobID 倒序读取最近 limit 条执行日志。
-func (s *Store) LoadJobLogs(id string, limit int) []*JobLog {
+// JobLogLoad 按 jobID 倒序读取最近 limit 条执行日志。
+func (s *Store) JobLogLoad(id string, limit int) []*JobLog {
 	if id == "" || limit <= 0 {
 		return nil
 	}
