@@ -7,7 +7,7 @@ import (
 	"github.com/rehiy/libgo/logman"
 
 	"isrvd/server/app"
-	"isrvd/server/cluster/node"
+	"isrvd/server/cluster/agent"
 	"isrvd/server/config"
 	"isrvd/server/service/account"
 )
@@ -20,7 +20,7 @@ func RunAgent(ctx context.Context, deployment config.ClusterConfig) error {
 	}
 	defer private.Close()
 	local := app.New(app.StartOptions{AllowEmptyOrigin: true})
-	agent := node.NewAgent(node.AgentOptions{
+	client := agent.New(agent.Options{
 		CenterURL: deployment.CenterURL,
 		NodeToken: deployment.NodeToken,
 		Upstream:  &url.URL{Scheme: "http", Host: private.Addr().String()},
@@ -34,7 +34,7 @@ func RunAgent(ctx context.Context, deployment config.ClusterConfig) error {
 	go func() {
 		defer close(done)
 		logman.Info("agent start", "center", deployment.CenterURL)
-		agent.Run(ctx)
+		client.Run(ctx)
 	}()
 	err = local.Serve(ctx, private)
 	cancel()

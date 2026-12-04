@@ -10,6 +10,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GIN = 'github.com/gin-gonic/gin'
 CLUSTER = 'isrvd/server/cluster'
+CLUSTER_IMPORTS = {
+    f'{CLUSTER}/gateway': (f'{CLUSTER}/node', f'{CLUSTER}/tunnel'),
+    f'{CLUSTER}/node': (f'{CLUSTER}/tunnel',),
+    f'{CLUSTER}/agent': (f'{CLUSTER}/tunnel',),
+    f'{CLUSTER}/tunnel': (),
+}
 SERVER_CMD = 'isrvd/server/cmd/server'
 HTTP_ADAPTERS = ('isrvd/server/app', f'{CLUSTER}/gateway', SERVER_CMD)
 OPENAPI = 'isrvd/server/openapi'
@@ -39,6 +45,10 @@ def violations(graph):
         if not within(root, CLUSTER):
             for imported in graph[root]:
                 if within(imported, CLUSTER) and (root != SERVER_CMD or imported != CLUSTER):
+                    yield f'{root} -> {imported}'
+        elif root in CLUSTER_IMPORTS:
+            for imported in graph[root]:
+                if within(imported, CLUSTER) and imported not in CLUSTER_IMPORTS[root]:
                     yield f'{root} -> {imported}'
         if within(root, 'isrvd/pkgs'):
             yield forbidden_path(graph, root, lambda p: within(p, 'isrvd/server'))

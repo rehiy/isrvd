@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"isrvd/pkgs/cstore"
+	"isrvd/server/cluster/tunnel"
 	"isrvd/server/config"
 )
 
@@ -34,14 +35,14 @@ func TestNodeConfigAppliesOnlyExplicitly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldRule := PortMap{Proto: ProtoTCP, Bind: "127.0.0.1", Listen: probe.Addr().(*net.TCPAddr).Port, Target: "127.0.0.1:80"}
+	oldRule := PortMap{Proto: tunnel.TCP, Bind: "127.0.0.1", Listen: probe.Addr().(*net.TCPAddr).Port, Target: "127.0.0.1:80"}
 	if err := probe.Close(); err != nil {
 		t.Fatal(err)
 	}
 	key := oldRule.key()
 	legacyRule := oldRule
 	legacyRule.Bind = ""
-	legacyRule.Proto = ProtoUDP
+	legacyRule.Proto = tunnel.UDP
 	seed := func(root string, records []*Node) {
 		t.Helper()
 		ts, err := config.OpenDataAt[[]*Node](nodeListFile, root)
@@ -144,7 +145,7 @@ func TestNodePortMapRebindRollsBackListener(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	original := PortMap{Proto: ProtoTCP, Bind: "127.0.0.1", Listen: probe.Addr().(*net.TCPAddr).Port, Target: "127.0.0.1:80"}
+	original := PortMap{Proto: tunnel.TCP, Bind: "127.0.0.1", Listen: probe.Addr().(*net.TCPAddr).Port, Target: "127.0.0.1:80"}
 	if err := probe.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +224,7 @@ func TestNodePortMapWaitsForPersistence(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			rule := PortMap{Proto: ProtoTCP, Bind: "127.0.0.1", Listen: probe.Addr().(*net.TCPAddr).Port, Target: "127.0.0.1:80"}
+			rule := PortMap{Proto: tunnel.TCP, Bind: "127.0.0.1", Listen: probe.Addr().(*net.TCPAddr).Port, Target: "127.0.0.1:80"}
 			if err := probe.Close(); err != nil {
 				t.Fatal(err)
 			}

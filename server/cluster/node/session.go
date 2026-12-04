@@ -14,6 +14,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/rehiy/libgo/wstunnel"
+
+	"isrvd/server/cluster/tunnel"
 )
 
 // nodeConn 一个在线节点的会话及其到该节点的 HTTP 代理
@@ -23,8 +25,8 @@ type nodeConn struct {
 	sess      *wstunnel.Session
 	transport *http.Transport
 	proxy     *httputil.ReverseProxy
-	latency   atomic.Int64 // 毫秒
-	info      *AgentInfo   // 协商得到，attach 之前写入，之后只读；旧版受管机无协商接口时为 nil
+	latency   atomic.Int64      // 毫秒
+	info      *tunnel.AgentInfo // 协商得到，attach 之前写入，之后只读；旧版受管机无协商接口时为 nil
 }
 
 func newNodeConn(nodeID string, sess *wstunnel.Session) *nodeConn {
@@ -63,17 +65,14 @@ func (c *nodeConn) get(ctx context.Context, path string) (*http.Response, error)
 // negotiate 请求 agent 自身信息以获知可选能力（AgentInfo.Features）。
 // 失败不影响转发：旧版受管机没有协商接口时 info 保持 nil，由节点自己对不支持的请求作答。
 func (c *nodeConn) negotiate(ctx context.Context) {
-	resp, err := c.get(ctx, AgentInfoPath)
+	resp, err := c.get(ctx, tunnel.AgentInfoPath)
 	if err != nil {
 		logger.Warn("节点协商失败", "id", c.nodeID, "error", err)
 		return
 	}
 	defer resp.Body.Close()
 
-	var envelope struct {
-		Success bool      `json:"success"`
-		Payload AgentInfo `json:"payload"`
-	}
+	var envelope tunnel.AgentInfoResponse
 	if resp.StatusCode != http.StatusOK ||
 		json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&envelope) != nil || !envelope.Success {
 		logger.Warn("节点不支持协商，可能版本过旧", "id", c.nodeID, "status", resp.StatusCode)

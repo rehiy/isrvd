@@ -28,11 +28,13 @@
 
 ```text
 server/cmd/server ────────────→ server/config + server/app + server/cluster
-server/cluster ──────────────→ server/app + server/cluster/{gateway,node} + server/config + server/service/{account,notify}
+server/cluster ──────────────→ server/app + server/cluster/{agent,gateway,node} + server/config + server/service/{account,notify}
 server/cmd/openapi-gen ───────→ server/openapi（不 import 业务包）
-server/cluster/gateway ───────→ server/cluster/node + server/i18n + pkgs/helper
+server/cluster/gateway ───────→ server/cluster/{node,tunnel} + server/i18n + pkgs/helper
 server/config ────────────────→ pkgs/cstore
-server/cluster/node ──────────→ server/config + server/i18n + pkgs/cstore + libgo/wstunnel
+server/cluster/node ──────────→ server/cluster/tunnel + server/config + server/i18n + pkgs/cstore + libgo/wstunnel
+server/cluster/agent ─────────→ server/cluster/tunnel + server/config + server/i18n + libgo/wstunnel
+server/cluster/tunnel ────────→ Go 标准库
 server/service/{account,apisix,...} → server/config / pkgs/*
 server/service/{docker,webssh} → server/service/shell（终端桥接复用）
 server/service/cron → server/service/notify（任务失败）；主机资源告警由 app 注入 monitor 的用量消费回调接入 notify
@@ -53,7 +55,8 @@ server/service/{compose,docker,metrics,shell,system} → server/i18n（TC 或 TR
 - `server/cluster/` 的根包拥有中控和受管机的启动、监听和退出，以及节点告警装配；模块外仅 `server/cmd/server` 可在生产代码中导入根包，不得直接导入集群子包。`server/cluster/gateway/` 负责节点管理 HTTP、节点视角转发和隧道入口，不直接依赖 `server/app`、`server/config` 或账户服务。`TrustIdentity`、`UserHeader` 和 `CredentialHeaders` 由集群装配从账户服务注入；HTTP 工具 `RemoteHost`、`IsWebSocket`、`MuxPattern` 统一用 `pkgs/helper`；页面由 webview 提供。
 - 网关从本机 `RouteKeys` 派生匹配索引和转发模块，账户、AI 助手、节点管理仍留在中控。节点管理路由和处理函数统一声明在 `gateway/node.go`，网关从同一声明导出 `NodePermissionRoutes()` 供账户权限目录使用。网关向本机实例传递规范路由键，由当前代际统一判定查询令牌、附加权限和审计，不维护第二套权限规则，也不通过全局应用实例调用。
 - 中控装配持有节点服务；`app.StartOptions` 接收保存前的只读目录校验及候选复核后、发布前的同步切换回调，失败保留旧运行状态。中控继续使用 `app` 当前代际的认证、审计和启动数据；上游不可达返回 502，不得当作未登录（401）。审计不可另建服务写入同一目录；可热更新的配置（如 `allowedOrigins`）以函数传入、按请求读取。
-- 多节点代码集中在 `server/cluster/`，保持 `gateway → node` 的单向依赖。`server/cluster/node/node.go` 定义持久化实体 `Node` 与在线响应 `NodeInfo`，`store.go` 只持久化 `Node` 并返回提交快照，`auth.go` 聚合认证、限流与 token 处理，`session.go` 管理会话与传输，`agent.go` 含两端共用的协商协议（版本、`AgentInfo`、能力标识）与受管机常连客户端（隧道流按首字节分流为 HTTP 与端口转发流），`proxy.go` 只负责改写目标并转发、不处理用户凭据（凭据由网关 `withoutCredentials` 在转发前剥离），`portmap.go` 定义端口转发规则与校验，`portmap_wire.go` 是两端共用的线路头部、UDP 分帧与中继工具及受管机侧转发流处理入口，`portmap_rules.go` 负责中控侧规则提交、回滚和恢复，`portmap_listener.go` 管理套接字绑定、监听生命周期与 TCP/UDP 转发。网关的节点 HTTP/WebSocket 接入、转发、启动数据聚合、中间件、响应分别放在 `gateway/{node,proxy,bootstrap,middleware,response}.go`，`gateway.go` 只负责装配与路由。部署环境配置在 `server/config/cluster.go` 定义、读取与校验。
+- `server/cluster/node/` 管理中控侧节点状态。`node.go` 定义持久化实体和在线响应，`store.go` 负责持久化，`auth.go` 负责认证和限流，`session.go` 管理在线会话，`proxy.go` 经隧道转发请求。`portmap.go` 校验规则，`portmap_rules.go` 负责提交、回滚和恢复，`portmap_listener.go` 管理监听套接字和 TCP/UDP 转发。
+- `server/cluster/agent/` 管理受管机的隧道客户端、重连、流分发和本机代理。`server/cluster/tunnel/` 定义两端共用的接入路径、能力协商、端口转发头、UDP 分帧和 TCP 中继。部署环境配置由 `server/config/cluster.go` 读取和校验。
 - `server/openapi/`：OpenAPI 文档生成核心，静态解析 `server/app`、`server/service`、`server/config`、`pkgs` 源码（只读文件，不 import 任何业务包）；入口是 `server/cmd/openapi-gen`（仅参数解析与写文件）。一次 `Generate` 使用独立的 `generator`，状态不得放在包级变量
 - `server/cmd/server/`：`main.go` 调用 `config.Init`；`launch.go` 负责信号与模式分派，单机启动 `app`，中控和受管机调用 `cluster` 根包。业务逻辑不得写在命令入口。构建与运行一律用包路径 `./server/cmd/server`（含多个文件，不能再用单文件路径）
 
@@ -133,6 +136,7 @@ docs/
 | `server/app/ctrl_local.go` | `docs/references/local.md` |
 | `server/app/ctrl_shell.go` | `docs/references/shell.md` |
 | `server/cluster/{gateway,node}/` | `docs/references/node/` 下对应文件，部署与行为变化同步 `docs/multi-node.md` |
+| `server/cluster/{agent,tunnel}/` | `docs/multi-node.md` 下的受管机行为和协议约定 |
 | `pkgs/*/`（数据结构变更） | 对应 docs 文件中的字段表 |
 | 新增路由/模块 | `docs/SKILL.md` 索引表 + 决策树、`docs/permissions.md` 权限点表 |
 | API 调用脚本变更 | `docs/scripts/api.sh`、`api.js`、`api.py` 中受影响的实现 |
@@ -334,7 +338,7 @@ docs/
 - 新增或修改后端词条后，用 `python3 scripts/gen-zh-hant.py --check` 校验后端繁體是否与后端英文词典同步，并运行 `python3 scripts/check-go-locales.py --strict` 和 `python3 webview/scripts/check-locales.py --strict` 核对词条和占位符
 - 匹配顺序：先按整条（含占位符模板）匹配，未命中再按 `": "` 分段逐段翻译，因此 `fmt.Errorf("...: %w")` 包装出的错误链与 `"xxx: %s"` 都能命中；登记时 `"xxx失败: %w"` 也可只写 `"xxx失败"`
 - 含占位符的条目按模板匹配，字面量越长的模板越具体、优先命中；动词只支持 `%s`/`%d`/`%v`/`%w`/`%q`/`%T`，且译文的动词序列必须与中文原文一致，不使用索引动词（`%[1]s`）
-- `server/cluster/gateway` 的 `success` / `fail`（原生 `http.Handler`）与 `server/app` 的 `respondSuccess` / `respondError` 是 JSON 响应的唯二出口，新增响应必须走它们，否则提示文案不会翻译
+- 网关路由用 `server/cluster/gateway` 的 `success` / `fail` 写 JSON，应用路由用 `server/app` 的 `respondSuccess` / `respondError`。隧道内的协商响应由 `agent` 按 `tunnel` 的类型编码，代理错误用 `i18n.TR` 翻译。
 - 服务层（如直接输出 WebSocket 终端提示）用 `i18n.TC(ctx, "中文")`：`languageMiddleware` 已把语言写入请求的普通 context，服务方法传入请求 `ctx` 即可
 - 浏览器的 WebSocket / EventSource 无法自定义请求头，前端通过 `?lang=` 查询参数携带界面语言（`service/client.ts` 的 `wsUrl`、`helper/log.ts`）；新增这类连接必须同样带上 `lang`
 - `pkgs/` 的中文错误会经 `fmt.Errorf("...: %w")` 冒泡到响应，同样需要在英文词典里登记；新增文案后自行扫描 `server/` 与 `pkgs/` 里的 `errors.New` / `fmt.Errorf` / `respond*` / 路由 `Label` / `i18n.TC` / `i18n.TR`，确认英文词典都已覆盖

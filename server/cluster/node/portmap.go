@@ -5,16 +5,16 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"isrvd/server/cluster/tunnel"
 )
 
 // 端口转发：中控监听 Bind:Listen，经隧道在受管机上连接 Target，双向中继 TCP 字节流或 UDP 数据报。
 // 本文件只含规则模型与校验。中控规则提交与监听分别见 portmap_rules.go、portmap_listener.go。
-// 隧道格式、双向中继与受管机侧处理见 portmap_wire.go。
 
 // PortMap 端口转发规则
 type PortMap struct {
@@ -30,14 +30,7 @@ type PortMapRequest struct {
 	PortMaps []PortMap `json:"portmaps"`
 }
 
-// 转发协议与规则上限
-const (
-	ProtoTCP = "tcp"
-	ProtoUDP = "udp"
-
-	maxPortMaps  = 32
-	maxTargetLen = 200
-)
+const maxPortMaps = 32
 
 // normalizePortMaps 校验并规整规则。
 func normalizePortMaps(in []PortMap) ([]PortMap, error) {
@@ -51,7 +44,7 @@ func normalizePortMaps(in []PortMap) ([]PortMap, error) {
 		if utf8.RuneCountInString(f.Name) > 64 {
 			return nil, errors.New("转发备注不能超过 64 个字符")
 		}
-		if f.Proto != ProtoTCP && f.Proto != ProtoUDP {
+		if f.Proto != tunnel.TCP && f.Proto != tunnel.UDP {
 			return nil, errors.New("转发协议只能是 tcp 或 udp")
 		}
 		if err := validateListenPort(f.Listen); err != nil {
@@ -65,7 +58,7 @@ func normalizePortMaps(in []PortMap) ([]PortMap, error) {
 		if slices.ContainsFunc(out, func(rule PortMap) bool { return key.overlaps(rule.key()) }) {
 			return nil, fmt.Errorf("监听地址 %q 重复", key.address()+"/"+key.proto)
 		}
-		target, err := normalizeTarget(f.Target)
+		target, err := tunnel.NormalizeTarget(f.Target)
 		if err != nil {
 			return nil, err
 		}
@@ -80,32 +73,6 @@ func validateListenPort(port int) error {
 		return errors.New("监听端口须为 1–65535")
 	}
 	return nil
-}
-
-// hostPattern 目标主机名（IP 另行用 net.ParseIP 校验）
-var hostPattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9._-]{0,251}[A-Za-z0-9])?$`)
-
-// normalizeTarget 校验 host:port，host 缺省为 127.0.0.1。
-func normalizeTarget(target string) (string, error) {
-	host, portText, err := net.SplitHostPort(strings.TrimSpace(target))
-	if err != nil {
-		return "", errors.New("目标地址格式应为 host:port")
-	}
-	port, err := strconv.Atoi(portText)
-	if err != nil || port < 1 || port > 65535 {
-		return "", errors.New("目标端口须为 1–65535")
-	}
-	if host == "" {
-		host = "127.0.0.1"
-	}
-	if net.ParseIP(host) == nil && !hostPattern.MatchString(host) {
-		return "", errors.New("目标主机无效")
-	}
-	out := net.JoinHostPort(host, portText)
-	if len(out) > maxTargetLen {
-		return "", errors.New("目标地址过长")
-	}
-	return out, nil
 }
 
 var errPortMapBind = errors.New("监听地址必须是 IPv4 或 IPv6 地址")

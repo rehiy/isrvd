@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net"
 	"slices"
+
+	"isrvd/server/cluster/tunnel"
 )
 
 // NodePortMapUpdate 整体替换节点的端口转发规则。先绑定端口，保存成功后开始转发。
@@ -126,7 +128,7 @@ func (s *Service) agentSupportsPortMap(id string) bool {
 	s.mu.RLock()
 	c := s.conns[id]
 	s.mu.RUnlock()
-	return c == nil || c.info == nil || slices.Contains(c.info.Features, FeaturePortMap)
+	return c == nil || c.info == nil || slices.Contains(c.info.Features, tunnel.FeaturePortMap)
 }
 
 // portmapRestore 启动时按持久化的规则恢复监听；单条失败只告警，不影响其他规则。

@@ -14,6 +14,7 @@ import (
 
 	"isrvd/pkgs/helper"
 	"isrvd/server/cluster/node"
+	"isrvd/server/cluster/tunnel"
 )
 
 // PermissionRoute 是供装配层加入成员权限目录的节点管理路由。
@@ -87,7 +88,7 @@ func (g *gateway) nodeConnect() http.Handler {
 	ws := &websocket.ServerConfig{WriteTimeout: 15 * time.Second}
 	r := gin.New()
 	r.Use(httpd.Recovery())
-	r.GET("/api/node/connect", func(c *gin.Context) {
+	r.GET(tunnel.ConnectPath, func(c *gin.Context) {
 		// 浏览器发起的 WebSocket 必带 Origin；受管机不是浏览器，带 Origin 的一律拒绝，
 		// 这样即使令牌泄漏，也无法被跨站页面利用
 		if c.GetHeader("Origin") != "" {

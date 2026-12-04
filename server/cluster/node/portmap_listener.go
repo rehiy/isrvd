@@ -8,6 +8,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"isrvd/server/cluster/tunnel"
 )
 
 const (
@@ -111,14 +113,14 @@ func bindPortMap(nodeID string, f PortMap) (*portListener, error) {
 	l := &portListener{nodeID: nodeID, key: key, conns: map[net.Conn]struct{}{}, sessions: map[string]*udpSession{}}
 	l.target.Store(new(f.Target))
 	switch f.Proto {
-	case ProtoTCP:
-		ln, err := net.Listen(ProtoTCP+family, addr)
+	case tunnel.TCP:
+		ln, err := net.Listen(tunnel.TCP+family, addr)
 		if err != nil {
 			return nil, fmt.Errorf("监听 %s/tcp 失败: %w", addr, err)
 		}
 		l.closer = ln
-	case ProtoUDP:
-		pc, err := net.ListenPacket(ProtoUDP+family, addr)
+	case tunnel.UDP:
+		pc, err := net.ListenPacket(tunnel.UDP+family, addr)
 		if err != nil {
 			return nil, fmt.Errorf("监听 %s/udp 失败: %w", addr, err)
 		}
@@ -165,7 +167,7 @@ func (s *Service) portmapOpen(l *portListener, target *string) (net.Conn, error)
 	if err != nil {
 		return nil, err
 	}
-	if err := writePortMapHeader(stream, l.key.proto, *target); err != nil {
+	if err := tunnel.WritePortMapHeader(stream, l.key.proto, *target); err != nil {
 		_ = stream.Close()
 		return nil, err
 	}
@@ -200,7 +202,7 @@ func (s *Service) acceptTCP(ln net.Listener, l *portListener) {
 				_ = stream.Close()
 				return
 			}
-			pipe(c, stream)
+			tunnel.RelayTCP(c, stream)
 		}()
 	}
 }
@@ -308,7 +310,7 @@ func udpPump(pc net.PacketConn, addr net.Addr, u *udpSession, release func()) {
 		for {
 			select {
 			case p := <-u.out:
-				if writeFrame(u.stream, p) != nil {
+				if tunnel.WriteUDPFrame(u.stream, p) != nil {
 					return
 				}
 			case <-u.done:
@@ -319,7 +321,7 @@ func udpPump(pc net.PacketConn, addr net.Addr, u *udpSession, release func()) {
 
 	buf := make([]byte, 65535)
 	for {
-		n, err := readFrame(u.stream, buf)
+		n, err := tunnel.ReadUDPFrame(u.stream, buf)
 		if err != nil {
 			return
 		}

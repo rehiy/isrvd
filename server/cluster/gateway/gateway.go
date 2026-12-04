@@ -13,6 +13,7 @@ import (
 
 	"isrvd/pkgs/helper"
 	"isrvd/server/cluster/node"
+	"isrvd/server/cluster/tunnel"
 )
 
 // Options 中控网关的装配参数
@@ -92,7 +93,7 @@ func (g *gateway) routes() *http.ServeMux {
 	}
 
 	// 受管机接入：凭节点令牌连接，首次连接时待接入的令牌自动激活为节点
-	mux.Handle("GET /api/node/connect", g.nodeConnect())
+	mux.Handle(http.MethodGet+" "+tunnel.ConnectPath, g.nodeConnect())
 
 	// 以某个节点的视角访问：/n/<节点ID>/ 提供页面，/n/<节点ID>/api/ 转发业务接口
 	mux.HandleFunc("/n/{id}", func(w http.ResponseWriter, r *http.Request) {
