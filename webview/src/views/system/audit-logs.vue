@@ -164,34 +164,32 @@ export default toNative(AuditLogs)
         </div>
       </div>
       <!-- 移动端 -->
-      <div class="block md:hidden">
-        <div class="flex items-center justify-between">
-          <div class="title-group">
-            <div class="page-icon bg-rose-500">
-              <i class="fas fa-clipboard-list text-white"></i>
-            </div>
-            <div class="min-w-0">
-              <h1 class="title-text">{{ $t('操作审计') }}</h1>
-              <p class="text-xs text-slate-500 truncate">{{ $t('查看用户操作记录') }}</p>
-            </div>
+      <div class="toolbar-mobile mb-3">
+        <div class="title-group">
+          <div class="page-icon bg-rose-500">
+            <i class="fas fa-clipboard-list text-white"></i>
           </div>
-          <div class="action-group-sm">
-            <select v-model="selectedUsername" class="w-28 select-sm">
-              <option value="">{{ $t('所有用户') }}</option>
-              <option v-for="username in uniqueUsernames" :key="username" :value="username">{{ username }}</option>
-            </select>
-            <button class="btn btn-square" :class="hideAGUIRequests ? 'btn-rose' : 'btn-secondary'" :aria-pressed="hideAGUIRequests" :title="hideAGUIRequests ? $t('显示 /api/copilot/agui 请求') : $t('屏蔽 /api/copilot/agui 请求')" @click="hideAGUIRequests = !hideAGUIRequests">
-              <i class="fas fa-eye-slash text-sm"></i>
-            </button>
-            <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadLogs()">
-              <i class="fas fa-rotate text-sm"></i>
-            </button>
+          <div class="min-w-0">
+            <h1 class="title-text">{{ $t('操作审计') }}</h1>
+            <p class="text-xs text-slate-500 truncate">{{ $t('查看用户操作记录') }}</p>
           </div>
         </div>
+        <div class="action-group-sm">
+          <button class="btn btn-square" :class="hideAGUIRequests ? 'btn-rose' : 'btn-secondary'" :aria-pressed="hideAGUIRequests" :title="hideAGUIRequests ? $t('显示 /api/copilot/agui 请求') : $t('屏蔽 /api/copilot/agui 请求')" @click="hideAGUIRequests = !hideAGUIRequests">
+            <i class="fas fa-eye-slash text-sm"></i>
+          </button>
+          <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadLogs()">
+            <i class="fas fa-rotate text-sm"></i>
+          </button>
+        </div>
       </div>
-    </div>
-    <div class="mobile-search">
-      <PageSearch v-model="searchText" search-key="system-audit-logs" :placeholder="$t('搜索用户、URI 或 IP...')" width-class="w-full" focus-color="rose" />
+      <div class="mobile-search inline-info -mx-4 -mb-3 border-b-0">
+        <PageSearch v-model="searchText" class="min-w-0 flex-1" search-key="system-audit-logs" :placeholder="$t('搜索用户、URI 或 IP...')" width-class="w-full" focus-color="rose" />
+        <select v-model="selectedUsername" class="w-28 select-sm">
+          <option value="">{{ $t('所有用户') }}</option>
+          <option v-for="username in uniqueUsernames" :key="username" :value="username">{{ username }}</option>
+        </select>
+      </div>
     </div>
 
     <!-- Loading -->

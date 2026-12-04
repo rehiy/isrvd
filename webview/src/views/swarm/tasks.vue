@@ -143,31 +143,27 @@ export default toNative(Tasks)
         </div>
       </div>
       <!-- 移动端 -->
-      <div class="block md:hidden">
-        <div class="flex items-center justify-between">
-          <div class="title-group">
-            <div class="page-icon bg-cyan-500">
-              <i class="fas fa-list-check text-white"></i>
-            </div>
-            <div class="min-w-0">
-              <h1 class="title-text">{{ $t('任务') }}</h1>
-              <p class="text-xs text-slate-500 truncate">{{ $t('查看 Swarm 集群任务状态') }}</p>
-            </div>
+      <div class="toolbar-mobile mb-3">
+        <div class="title-group">
+          <div class="page-icon bg-cyan-500">
+            <i class="fas fa-list-check text-white"></i>
           </div>
-          <div class="flex items-center gap-1.5 flex-shrink-0">
-            <select v-model="selectedServiceId" class="w-28 select-sm">
-              <option value="">{{ $t('全部服务') }}</option>
-              <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }}</option>
-            </select>
-            <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadTasks()">
-              <i class="fas fa-rotate text-sm"></i>
-            </button>
+          <div class="min-w-0">
+            <h1 class="title-text">{{ $t('任务') }}</h1>
+            <p class="text-xs text-slate-500 truncate">{{ $t('查看 Swarm 集群任务状态') }}</p>
           </div>
         </div>
+        <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadTasks()">
+          <i class="fas fa-rotate text-sm"></i>
+        </button>
       </div>
-    </div>
-    <div class="mobile-search">
-      <PageSearch v-model="searchText" search-key="swarm-tasks" :placeholder="$t('请输入搜索关键词...')" width-class="w-full" focus-color="emerald" />
+      <div class="mobile-search inline-info -mx-4 -mb-3 border-b-0">
+        <PageSearch v-model="searchText" class="min-w-0 flex-1" search-key="swarm-tasks" :placeholder="$t('请输入搜索关键词...')" width-class="w-full" focus-color="emerald" />
+        <select v-model="selectedServiceId" class="w-28 select-sm">
+          <option value="">{{ $t('全部服务') }}</option>
+          <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }}</option>
+        </select>
+      </div>
     </div>
 
     <!-- 内容 -->

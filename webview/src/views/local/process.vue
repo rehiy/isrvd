@@ -321,43 +321,43 @@ export default toNative(SystemProcessInfoView)
         </div>
       </div>
 
-      <div class="block md:hidden">
-        <div class="flex items-center justify-between">
-          <div class="title-group">
-            <div class="page-icon bg-primary-500">
-              <i class="fas fa-microchip text-white"></i>
-            </div>
-            <div class="min-w-0">
-              <h1 class="title-text">{{ $t('进程管理') }}</h1>
-              <p class="text-xs text-slate-500 truncate">{{ $t('本机进程') }}</p>
-            </div>
+      <div class="toolbar-mobile mb-3">
+        <div class="title-group">
+          <div class="page-icon bg-primary-500">
+            <i class="fas fa-microchip text-white"></i>
           </div>
-          <div class="action-group-sm">
-            <select v-model="showParentTree" class="w-20 select-sm" :aria-label="$t('展示方式')">
-              <option :value="true">{{ $t('父子树') }}</option>
-              <option :value="false">{{ $t('平铺') }}</option>
-            </select>
-            <select v-model="sortKey" class="w-24 select-sm" :aria-label="$t('排序字段')">
-              <option value="memoryRss">{{ $t('内存') }}</option>
-              <option value="cpuPercent">CPU</option>
-              <option value="ioBPS">I/O</option>
-              <option v-if="showGPUColumn" value="gpuMemoryBytes">GPU</option>
-              <option value="createTime">{{ $t('启动') }}</option>
-              <option value="pid">PID</option>
-              <option value="name">{{ $t('名称') }}</option>
-            </select>
-            <button class="btn btn-secondary btn-square" :title="sortDescending ? $t('降序排列') : $t('升序排列')" @click="toggleSortDirection()">
-              <i :class="['fas', sortDescending ? 'fa-arrow-down' : 'fa-arrow-up', 'text-sm']"></i>
-            </button>
-            <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadProcesses()">
-              <i class="fas fa-rotate text-sm"></i>
-            </button>
+          <div class="min-w-0">
+            <h1 class="title-text">{{ $t('进程管理') }}</h1>
+            <p class="text-xs text-slate-500 truncate">{{ $t('本机进程') }}</p>
           </div>
         </div>
+        <div class="action-group-sm">
+          <button class="btn btn-secondary btn-square" :title="sortDescending ? $t('降序排列') : $t('升序排列')" @click="toggleSortDirection()">
+            <i :class="['fas', sortDescending ? 'fa-arrow-down' : 'fa-arrow-up', 'text-sm']"></i>
+          </button>
+          <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadProcesses()">
+            <i class="fas fa-rotate text-sm"></i>
+          </button>
+        </div>
       </div>
-    </div>
-    <div class="mobile-search">
-      <PageSearch v-model="searchText" search-key="local-process" :placeholder="$t('搜索进程名、PID 或用户...')" :aria-label="$t('搜索本机进程')" width-class="w-full" />
+      <div class="mobile-search inline-info -mx-4 -mb-3 border-b-0 flex-wrap">
+        <PageSearch v-model="searchText" class="min-w-32 flex-1" search-key="local-process" :placeholder="$t('搜索进程名、PID 或用户...')" :aria-label="$t('搜索本机进程')" width-class="w-full" />
+        <div class="inline-info">
+          <select v-model="showParentTree" class="w-20 select-sm" :aria-label="$t('展示方式')">
+            <option :value="true">{{ $t('父子树') }}</option>
+            <option :value="false">{{ $t('平铺') }}</option>
+          </select>
+          <select v-model="sortKey" class="w-24 select-sm" :aria-label="$t('排序字段')">
+            <option value="memoryRss">{{ $t('内存') }}</option>
+            <option value="cpuPercent">CPU</option>
+            <option value="ioBPS">I/O</option>
+            <option v-if="showGPUColumn" value="gpuMemoryBytes">GPU</option>
+            <option value="createTime">{{ $t('启动') }}</option>
+            <option value="pid">PID</option>
+            <option value="name">{{ $t('名称') }}</option>
+          </select>
+        </div>
+      </div>
     </div>
 
     <div v-if="loading && processes.length === 0" class="card-body">
