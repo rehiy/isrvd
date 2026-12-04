@@ -7,16 +7,12 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"sync"
 	"sync/atomic"
 
 	"github.com/goccy/go-yaml"
 )
 
-var (
-	current  atomic.Pointer[Snapshot]
-	updateMu sync.Mutex
-)
+var current atomic.Pointer[Snapshot]
 
 // Snapshot 是一次完整、发布后只读的运行时配置。
 type Snapshot struct {
@@ -52,6 +48,13 @@ func init() {
 // Current 返回当前不可变配置快照。调用方不得修改返回值及其嵌套对象。
 func Current() *Snapshot {
 	return current.Load()
+}
+
+// Publish 发布已经完整校验的配置快照。
+func Publish(snapshot *Snapshot) {
+	if snapshot != nil {
+		current.Store(snapshot)
+	}
 }
 
 func buildSnapshot(conf *Config) (*Snapshot, error) {
@@ -204,7 +207,8 @@ func normalizeSnapshot(snapshot *Snapshot) error {
 	snapshot.Docker.ContainerRoot = PathToAbs(snapshot.Docker.ContainerRoot, snapshot.Server.RootDirectory)
 	snapshot.Monitor = normalizeMonitor(snapshot.Monitor)
 	if snapshot.Metrics == nil {
-		snapshot.Metrics = &MetricsConfig{HostEnabled: true, ContainersEnabled: true}
+		metrics := defaultMetricsConfig()
+		snapshot.Metrics = &metrics
 	}
 	if snapshot.Marketplace == nil {
 		snapshot.Marketplace = &MarketplaceConfig{}

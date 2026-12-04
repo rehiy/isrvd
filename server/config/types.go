@@ -1,11 +1,6 @@
 package config
 
-import (
-	"encoding/json"
-	"time"
-
-	"github.com/goccy/go-yaml"
-)
+import "time"
 
 // 配置结构
 type Config struct {
@@ -90,90 +85,6 @@ type CopilotConfig struct {
 // 监控配置
 type MonitorConfig struct {
 	Interval int `yaml:"interval" json:"interval"` // 采集间隔（秒），合法值：5/15/30/60；其他值均视为禁用
-}
-
-// MetricsConfig 只控制 Prometheus 指标出口；缺省启用，不影响其他监控或告警。
-type MetricsConfig struct {
-	HostEnabled       bool `yaml:"hostEnabled" json:"hostEnabled"`
-	ContainersEnabled bool `yaml:"containersEnabled" json:"containersEnabled"`
-}
-
-type metricsConfigInput struct {
-	HostEnabled        *bool `yaml:"hostEnabled" json:"hostEnabled"`
-	ContainersEnabled  *bool `yaml:"containersEnabled" json:"containersEnabled"`
-	HostDisabled       *bool `yaml:"hostDisabled" json:"hostDisabled"`
-	ContainersDisabled *bool `yaml:"containersDisabled" json:"containersDisabled"`
-}
-
-func (c *MetricsConfig) applyInput(input metricsConfigInput) {
-	c.HostEnabled = true
-	c.ContainersEnabled = true
-	if input.HostEnabled != nil {
-		c.HostEnabled = *input.HostEnabled
-	} else if input.HostDisabled != nil {
-		c.HostEnabled = !*input.HostDisabled
-	}
-	if input.ContainersEnabled != nil {
-		c.ContainersEnabled = *input.ContainersEnabled
-	} else if input.ContainersDisabled != nil {
-		c.ContainersEnabled = !*input.ContainersDisabled
-	}
-}
-
-// UnmarshalJSON 兼容旧 disabled 字段；新字段优先，显式 false 不使用缺省值。
-func (c *MetricsConfig) UnmarshalJSON(data []byte) error {
-	var input metricsConfigInput
-	if err := json.Unmarshal(data, &input); err != nil {
-		return err
-	}
-	c.applyInput(input)
-	return nil
-}
-
-func (c *MetricsConfig) UnmarshalYAML(data []byte) error {
-	var input metricsConfigInput
-	if err := yaml.Unmarshal(data, &input); err != nil {
-		return err
-	}
-	c.applyInput(input)
-	return nil
-}
-
-// 告警通知配置
-type NotifyConfig struct {
-	Webhooks []*WebhookConfig  `yaml:"webhooks" json:"webhooks"`       // Webhook 通道列表
-	Rules    []*AlertRule      `yaml:"rules" json:"rules"`             // 资源告警规则
-	Events   *FaultAlertConfig `yaml:"events,omitempty" json:"events"` // 应用故障告警配置
-}
-
-// FaultAlertConfig 应用故障告警，默认关闭；检测独立于监控日志采集。
-type FaultAlertConfig struct {
-	ContainerEnabled   bool `yaml:"containerEnabled" json:"containerEnabled"`     // 容器异常、健康检查失败和频繁重启
-	CronEnabled        bool `yaml:"cronEnabled" json:"cronEnabled"`               // 计划任务执行失败
-	CertificateEnabled bool `yaml:"certificateEnabled" json:"certificateEnabled"` // 网关证书到期
-	NodeEnabled        bool `yaml:"nodeEnabled" json:"nodeEnabled"`               // 中控受管节点离线与恢复
-	RestartThreshold   int  `yaml:"restartThreshold" json:"restartThreshold"`     // 窗口内重启次数，默认 3
-	RestartWindow      int  `yaml:"restartWindow" json:"restartWindow"`           // 重启统计窗口（秒），默认 300
-	CertificateDays    int  `yaml:"certificateDays" json:"certificateDays"`       // 证书提前告警天数，默认 14
-}
-
-// WebhookConfig 单个 Webhook 通道。
-// 后端统一发送通用 JSON；Template 非空时按其渲染后再发送，
-// 用于适配钉钉、飞书、企业微信等各自的消息格式，模板由前端预置填充。
-type WebhookConfig struct {
-	Name     string `yaml:"name" json:"name"`         // 通道名称
-	URL      string `yaml:"url" json:"url"`           // 接收地址
-	Template string `yaml:"template" json:"template"` // 请求体模板，留空则发送通用 JSON
-}
-
-// AlertRule 资源告警规则。
-// Metric 取值：cpu / memory / disk；Threshold 为百分比阈值；
-// Duration 表示连续超阈值的采集次数，达到后才触发，用于抑制瞬时抖动。
-// 触发时会推送到全部已配置通道。
-type AlertRule struct {
-	Metric    string  `yaml:"metric" json:"metric"`       // 监控指标
-	Threshold float64 `yaml:"threshold" json:"threshold"` // 阈值（%）
-	Duration  int     `yaml:"duration" json:"duration"`   // 连续超阈值次数
 }
 
 // Apisix 配置
