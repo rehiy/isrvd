@@ -35,7 +35,7 @@ func (app *App) defineWebSSHRoutes() []Route {
 		{Method: "GET", Path: "/sftp/:id/ls", Handler: app.websshSFTPList, Module: "ssh", Label: "SFTP 列出目录"},
 		{Method: "GET", Path: "/sftp/:id/download", Handler: app.websshSFTPDownload, Module: "ssh", Label: "SFTP 下载文件", QueryToken: true},
 		{Method: "POST", Path: "/sftp/:id/upload", Handler: app.websshSFTPUpload, Module: "ssh", Label: "SFTP 上传文件"},
-		{Method: "DELETE", Path: "/sftp/:id/rm", Handler: app.websshSFTPRemove, Module: "ssh", Label: "SFTP 删除文件"},
+		{Method: "DELETE", Path: "/sftp/:id/rm", Handler: app.websshSFTPDelete, Module: "ssh", Label: "SFTP 删除文件"},
 		{Method: "POST", Path: "/sftp/:id/mkdir", Handler: app.websshSFTPMkdir, Module: "ssh", Label: "SFTP 创建目录"},
 		{Method: "POST", Path: "/sftp/:id/rename", Handler: app.websshSFTPRename, Module: "ssh", Label: "SFTP 重命名"},
 		{Method: "POST", Path: "/sftp/:id/chmod", Handler: app.websshSFTPChmod, Module: "ssh", Label: "SFTP 修改权限"},
@@ -195,7 +195,7 @@ func (app *App) websshSFTPDownload(c *gin.Context) {
 	respondFileDownload(c, "", src, size, http.StatusBadRequest)
 }
 
-func (app *App) websshSFTPRemove(c *gin.Context) {
+func (app *App) websshSFTPDelete(c *gin.Context) {
 	id := c.Param("id")
 	targetPath := c.Query("path")
 	if targetPath == "" {
@@ -203,7 +203,7 @@ func (app *App) websshSFTPRemove(c *gin.Context) {
 		return
 	}
 	recursive := c.Query("recursive") == "true"
-	if err := app.websshSvc.SFTPRemove(c.Request.Context(), id, targetPath, recursive); err != nil {
+	if err := app.websshSvc.SFTPDelete(c.Request.Context(), id, targetPath, recursive); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}

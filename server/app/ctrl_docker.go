@@ -22,7 +22,7 @@ func (app *App) defineDockerRoutes() []Route {
 		{Method: "GET", Path: "/docker/container/:id/file/ls", Handler: app.dockerContainerFileList, Module: "docker", Label: "容器文件列目录"},
 		{Method: "GET", Path: "/docker/container/:id/file/download", Handler: app.dockerContainerFileDownload, Module: "docker", Label: "容器文件下载", QueryToken: true},
 		{Method: "POST", Path: "/docker/container/:id/file/upload", Handler: app.dockerContainerFileUpload, Module: "docker", Label: "容器文件上传"},
-		{Method: "DELETE", Path: "/docker/container/:id/file/rm", Handler: app.dockerContainerFileRemove, Module: "docker", Label: "容器文件删除"},
+		{Method: "DELETE", Path: "/docker/container/:id/file/rm", Handler: app.dockerContainerFileDelete, Module: "docker", Label: "容器文件删除"},
 		{Method: "POST", Path: "/docker/container/:id/file/mkdir", Handler: app.dockerContainerFileMkdir, Module: "docker", Label: "容器文件创建目录"},
 		{Method: "POST", Path: "/docker/container/:id/file/rename", Handler: app.dockerContainerFileRename, Module: "docker", Label: "容器文件重命名"},
 		{Method: "GET", Path: "/docker/container/:id/file/read", Handler: app.dockerContainerFileRead, Module: "docker", Label: "容器文件读取"},

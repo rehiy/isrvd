@@ -99,7 +99,7 @@ func (s *Service) SFTPUpload(ctx context.Context, hostID, dirPath string, file i
 	})
 }
 
-func (s *Service) SFTPRemove(ctx context.Context, hostID, targetPath string, recursive bool) error {
+func (s *Service) SFTPDelete(ctx context.Context, hostID, targetPath string, recursive bool) error {
 	return s.withSFTP(ctx, hostID, func(conn *sftp.Client) error {
 		if recursive {
 			return conn.RemoveAll(targetPath)

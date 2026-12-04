@@ -25,9 +25,9 @@ func (s *Service) ContainerFileUpload(ctx context.Context, containerID, destDir,
 	return s.docker.ContainerFileUpload(ctx, containerID, destDir, fileName, content, size)
 }
 
-// ContainerFileRemove 删除容器内文件或目录
-func (s *Service) ContainerFileRemove(ctx context.Context, containerID, targetPath string, recursive bool) error {
-	return s.docker.ContainerFileRemove(ctx, containerID, targetPath, recursive)
+// ContainerFileDelete 删除容器内文件或目录
+func (s *Service) ContainerFileDelete(ctx context.Context, containerID, targetPath string, recursive bool) error {
+	return s.docker.ContainerFileDelete(ctx, containerID, targetPath, recursive)
 }
 
 // ContainerFileMkdir 在容器内创建目录

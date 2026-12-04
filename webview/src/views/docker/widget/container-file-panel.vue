@@ -44,7 +44,7 @@ function createContainerFileAdapter(containerId: string): ExplorerAdapter {
             await api.dockerContainerFileUpload(containerId, destDir, formData, onProgress, { signal })
         },
         async remove(path, recursive = false): Promise<void> {
-            await api.dockerContainerFileRemove(containerId, path, recursive)
+            await api.dockerContainerFileDelete(containerId, path, recursive)
         },
         async rename(oldPath, newPath): Promise<void> {
             await api.dockerContainerFileRename(containerId, oldPath, newPath)

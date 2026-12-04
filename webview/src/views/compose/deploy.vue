@@ -140,10 +140,9 @@ class ComposeDeploy extends Vue {
             } else {
                 this.$router.push('/docker/containers')
             }
-        } catch {
-            // 错误由 axios 拦截器统一弹窗
+        } finally {
+            this.loading = false
         }
-        this.loading = false
     }
 
     resetForm() {

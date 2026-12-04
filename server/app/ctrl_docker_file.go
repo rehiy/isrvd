@@ -33,7 +33,7 @@ func (app *App) dockerContainerFileDownload(c *gin.Context) {
 	respondFileDownload(c, path.Base(filePath), src, size, http.StatusInternalServerError)
 }
 
-func (app *App) dockerContainerFileRemove(c *gin.Context) {
+func (app *App) dockerContainerFileDelete(c *gin.Context) {
 	id := c.Param("id")
 	targetPath := c.Query("path")
 	if targetPath == "" {
@@ -41,7 +41,7 @@ func (app *App) dockerContainerFileRemove(c *gin.Context) {
 		return
 	}
 	recursive := c.Query("recursive") == "true"
-	err := app.dockerSvc.ContainerFileRemove(c.Request.Context(), id, targetPath, recursive)
+	err := app.dockerSvc.ContainerFileDelete(c.Request.Context(), id, targetPath, recursive)
 	respondResultMsg(c, "删除成功", nil, err)
 }
 

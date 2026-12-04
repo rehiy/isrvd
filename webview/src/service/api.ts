@@ -651,7 +651,7 @@ class ApiService {
         })
     }
 
-    dockerContainerFileRemove(id: string, path: string, recursive = false) {
+    dockerContainerFileDelete(id: string, path: string, recursive = false) {
         return http.delete<void>(`docker/container/${id}/file/rm`, { params: { path, recursive: recursive || undefined } })
     }
 
@@ -1077,7 +1077,7 @@ class ApiService {
         return absUrl(`sftp/${hostId}/download?${params.toString()}`)
     }
 
-    sftpRemove(hostId: string, path: string, recursive = false) {
+    sftpFileDelete(hostId: string, path: string, recursive = false) {
         return http.delete<void>(`sftp/${hostId}/rm`, { params: { path, recursive: recursive || undefined } })
     }
 

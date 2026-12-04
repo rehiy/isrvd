@@ -162,8 +162,8 @@ func (s *DockerService) ContainerFileUpload(ctx context.Context, containerID, de
 	return nil
 }
 
-// ContainerFileRemove 删除容器内文件或目录
-func (s *DockerService) ContainerFileRemove(ctx context.Context, containerID, targetPath string, recursive bool) error {
+// ContainerFileDelete 删除容器内文件或目录
+func (s *DockerService) ContainerFileDelete(ctx context.Context, containerID, targetPath string, recursive bool) error {
 	cmd := fmt.Sprintf("rm -f %s", command.POSIXQuote(targetPath))
 	if recursive {
 		cmd = fmt.Sprintf("rm -rf %s", command.POSIXQuote(targetPath))
