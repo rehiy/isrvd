@@ -9,15 +9,13 @@ import (
 
 	"github.com/rehiy/libgo/logman"
 	"github.com/rehiy/libgo/strutil"
-
-	"isrvd/server/config"
 )
 
 var logger = logman.Named("node")
 
 // Service 中控侧节点服务
 type Service struct {
-	nodes *nodeStore // 应用配置时在 listenMu 与 mu 下替换，读指针持有任一锁
+	nodes *nodeStore // 启动时创建，存储内部负责记录并发读写
 
 	mu         sync.RWMutex
 	conns      map[string]*nodeConn // 节点 ID → 当前在线会话
@@ -31,10 +29,10 @@ type Service struct {
 }
 
 // NewService 创建中控侧节点服务；节点表保存在业务数据存储中（后端见 config.OpenData）
-func NewService(snapshot *config.Snapshot) (*Service, error) {
-	nodes, err := newNodeStore(snapshot.Server.RootDirectory)
+func NewService(root string) (*Service, error) {
+	nodes, err := newNodeStore(root)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidStore, err)
+		return nil, fmt.Errorf("初始化节点存储失败: %w", err)
 	}
 	s := &Service{
 		nodes:      nodes,
@@ -172,51 +170,5 @@ func (s *Service) dropNode(id string, change func() error) error {
 			s.portmapStop(key)
 		}
 	}
-	return nil
-}
-
-// ApplyRoot 在中控发布配置前切换节点存储。候选存储加载失败时不改变任何节点状态。
-func (s *Service) ApplyRoot(root string) error {
-	s.listenMu.Lock()
-	defer s.listenMu.Unlock()
-	if s.closed || s.nodes.root == root {
-		return nil
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	next, err := newNodeStore(root)
-	if err != nil {
-		return fmt.Errorf("%w: %s: %w", ErrInvalidStore, root, err)
-	}
-	// next 还没有发布，切换期间也持有 s.mu 与 listenMu，直接使用其记录。
-	nodes := next.items
-	byID := make(map[string]*Node, len(nodes))
-	for _, n := range nodes {
-		byID[n.ID] = n
-	}
-	s.nodes = next
-	for id, c := range s.conns {
-		n := byID[id]
-		if n == nil || n.Status != StatusActive || n.TokenHash != c.tokenHash {
-			delete(s.conns, id)
-			c.close()
-		}
-	}
-	for id, pending := range s.connecting {
-		n := byID[id]
-		if n == nil || n.Status != StatusActive || n.TokenHash != pending.TokenHash {
-			delete(s.connecting, id)
-		}
-	}
-
-	for key, listener := range s.listeners {
-		n := byID[listener.nodeID]
-		if n == nil || n.Status == StatusRevoked || !slices.ContainsFunc(n.PortMaps, func(rule PortMap) bool {
-			return rule.hasStoredBind() && rule.key() == key && rule.Target == listener.targetAddr()
-		}) {
-			s.portmapStop(key)
-		}
-	}
-	s.restorePortMaps(nodes)
 	return nil
 }

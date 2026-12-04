@@ -21,7 +21,7 @@ COPY build/docker-common/entrypoint-functions.sh /usr/local/lib/isrvd/entrypoint
 COPY build/docker-slim/isrvd.yml /etc/defaults/isrvd.yml
 
 # 设置环境变量
-ENV ISRVD_CONFIG=/data/conf/isrvd.yml
+ENV ISRVD_CONFIG=/data/isrvd.yml
 WORKDIR /data
 
 # 暴露端口

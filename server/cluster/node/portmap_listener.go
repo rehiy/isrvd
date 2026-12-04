@@ -170,9 +170,6 @@ func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, 
 	}
 
 	updated, err := s.nodes.update(id, func(m *Node) error {
-		if m.Status == StatusRevoked { // 与 NodeRevoke 并发时以吊销为准，避免写回规则
-			return errors.New("已吊销的节点不能配置端口转发")
-		}
 		m.PortMaps = rules
 		return nil
 	})
@@ -211,11 +208,7 @@ func (s *Service) agentSupportsPortMap(id string) bool {
 func (s *Service) portmapRestore() {
 	s.listenMu.Lock()
 	defer s.listenMu.Unlock()
-	s.restorePortMaps(s.nodes.list())
-}
-
-func (s *Service) restorePortMaps(nodes []*Node) {
-	for _, n := range nodes {
+	for _, n := range s.nodes.list() {
 		if n.Status == StatusRevoked {
 			continue
 		}

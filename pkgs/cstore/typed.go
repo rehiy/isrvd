@@ -30,18 +30,6 @@ func (t *TypedStore[T]) Get() (val T, err error) {
 	return val, nil
 }
 
-// Validate 校验值，不写入 fallback，也不改变写入基线。
-func (t *TypedStore[T]) Validate() error {
-	_, err := t.document.read(func(data []byte) error {
-		_, err := decodeVal[T](data)
-		return err
-	}, false)
-	if err != nil {
-		return fmt.Errorf("cstore: 加载 %s 失败: %w", t.document.key, err)
-	}
-	return nil
-}
-
 // Set 序列化并按最近一次成功加载/提交的基线写入，未加载或冲突时拒绝保存。
 func (t *TypedStore[T]) Set(val T) error {
 	data, err := yaml.Marshal(val)

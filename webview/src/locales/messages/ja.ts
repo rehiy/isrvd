@@ -3567,9 +3567,8 @@ const messages: Record<string, string> = {
     // Base Directory
     '基础目录': 'ベースディレクトリ',
     // Enter the base directory
-    '请输入基础目录': 'ベースディレクトリを入力してください',
     // Base directory for member homes and container data, defaults to the current directory (.)
-    '成员家目录及容器数据的基础目录，默认当前目录（.）': 'メンバーのホーム ディレクトリとコンテナ データのベース ディレクトリ。デフォルトは現在のディレクトリ (.)',
+    '基础目录由部署配置指定，修改后需重启服务。': 'ベースディレクトリはデプロイ設定で指定します。変更を適用するにはサービスを再起動してください。',
     // Upload Size Limit (bytes)
     '文件上传大小限制（字节）': 'ファイルのアップロード サイズ制限 (バイト)',
     // Enter the upload size limit

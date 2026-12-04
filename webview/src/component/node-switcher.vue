@@ -5,7 +5,7 @@ import { usePortal } from '@/stores'
 
 import { canAccessRoute } from '@/router'
 
-import { NODE_LIST_PERM, switchNode } from '@/helper/node'
+import { switchNode } from '@/helper/node'
 
 import Dropdown from '@/component/dropdown.vue'
 
@@ -19,11 +19,6 @@ class NodeSwitcher extends Vue {
     menuOpen = false
 
     // ─── 计算属性 ───
-
-    // 仅中控模式且有节点查看权限（创始人）时显示
-    get visible() {
-        return this.portal.hasPerm(NODE_LIST_PERM)
-    }
 
     get activeNodes() {
         return this.portal.nodes.filter(n => n.status === 'active')
@@ -41,18 +36,15 @@ class NodeSwitcher extends Vue {
     }
 
     // ─── 监听器 ───
-    @Watch('visible', { immediate: true })
-    onVisibleChange(visible: boolean) {
-        if (visible) {
-            this.portal.nodeLoad(true)
-        }
-    }
-
     @Watch('menuOpen')
     onMenuOpenChange(open: boolean) {
         if (open) {
             this.portal.nodeLoad(true)
         }
+    }
+
+    mounted() {
+        this.portal.nodeLoad(true)
     }
 
     // ─── 方法 ───
@@ -72,7 +64,7 @@ export default toNative(NodeSwitcher)
 </script>
 
 <template>
-  <Dropdown v-if="visible" v-model:open="menuOpen" placement="bottom" align="right" max-height="360px">
+  <Dropdown v-model:open="menuOpen" placement="bottom" align="right" max-height="360px">
     <template #trigger="{ toggle }">
       <button
         class="btn btn-ghost px-4 py-2 text-sm gap-2"

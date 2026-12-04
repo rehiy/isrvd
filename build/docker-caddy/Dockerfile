@@ -32,7 +32,7 @@ COPY build/docker-caddy/isrvd.yml build/docker-caddy/caddy.json /etc/defaults/
 COPY build/docker-caddy/runit /etc/sv
 
 # 设置环境变量
-ENV ISRVD_CONFIG=/data/conf/isrvd.yml
+ENV ISRVD_CONFIG=/data/isrvd.yml
 WORKDIR /data
 
 # 暴露端口
