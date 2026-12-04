@@ -20,7 +20,7 @@ from locale_utils import compile_pattern
 ROOT = Path(__file__).resolve().parents[2]
 REQUEST_PATTERN = compile_pattern(r'''(?<![A-Za-z0-9_])(?:http|httpBlob)\.(get|post|put|patch|delete)\s*(?:<[^\(\n]*>)?\s*\(\s*(['"`])([^'"`]+)\2''')
 PERMISSION_PATTERN = compile_pattern(r'''(?<![A-Za-z0-9_])hasPerm\s*\(\s*(['"])(GET|POST|PUT|PATCH|DELETE)\s+/api/([^'"\r\n]+)\1''')
-NODE_ROUTE_PATTERN = compile_pattern(r'\{\s*Route[A-Za-z0-9_]+\s*,\s*"(GET|POST|PUT|PATCH|DELETE)"\s*,\s*"([^"]+)"\s*,')
+NODE_ROUTE_PATTERN = compile_pattern(r'\bPermissionRoute\{\s*"(GET|POST|PUT|PATCH|DELETE)"\s*,\s*"([^"]+)"\s*,')
 COPILOT_ROUTE_PATTERN = compile_pattern(r'\{\s*Method:\s*"(GET|POST|PUT|PATCH|DELETE)",\s*Path:\s*"([^"]+)",\s*Handler:\s*app\.copilotAGUI(?![A-Za-z0-9_])')
 
 
@@ -74,7 +74,7 @@ def main() -> int:
         for method in operations:
             if method in ('get', 'post', 'put', 'patch', 'delete'):
                 documented.add(method + ' ' + canonical(path))
-    for match in NODE_ROUTE_PATTERN.finditer(read('server/cluster/node/permission.go')):
+    for match in NODE_ROUTE_PATTERN.finditer(read('server/cluster/gateway/node.go')):
         path = re.sub(r'^/api', '', match[2], count=1)
         documented.add(match[1].lower() + ' ' + canonical(path))
     for match in COPILOT_ROUTE_PATTERN.finditer(read('server/app/ctrl_copilot.go')):

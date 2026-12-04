@@ -13,8 +13,8 @@ import (
 )
 
 // 端口转发：中控监听 Bind:Listen，经隧道在受管机上连接 Target，双向中继 TCP 字节流或 UDP 数据报。
-// 本文件只含规则模型与校验；线路格式与中继工具见 portmap_wire.go，中控监听见 portmap_listener.go，
-// 受管机侧处理同在 portmap_wire.go。
+// 本文件只含规则模型与校验。中控规则提交与监听分别见 portmap_rules.go、portmap_listener.go。
+// 隧道格式、双向中继与受管机侧处理见 portmap_wire.go。
 
 // PortMap 端口转发规则
 type PortMap struct {

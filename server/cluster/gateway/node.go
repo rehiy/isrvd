@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -14,6 +15,35 @@ import (
 	"isrvd/pkgs/helper"
 	"isrvd/server/cluster/node"
 )
+
+// PermissionRoute 是供装配层加入成员权限目录的节点管理路由。
+type PermissionRoute struct {
+	Method string
+	Path   string
+	Label  string
+}
+
+// 节点接入由节点令牌认证，单独注册，不加入成员权限目录。
+var nodeRoutes = []struct {
+	PermissionRoute
+	handle func(*gateway, http.ResponseWriter, *http.Request)
+}{
+	{PermissionRoute{"GET", "/api/node/nodes", "查询节点列表"}, (*gateway).nodeList},
+	{PermissionRoute{"POST", "/api/node", "创建节点"}, (*gateway).nodeCreate},
+	{PermissionRoute{"PUT", "/api/node/:id", "更新节点"}, (*gateway).nodeUpdate},
+	{PermissionRoute{"POST", "/api/node/:id/revoke", "吊销节点"}, (*gateway).nodeRevoke},
+	{PermissionRoute{"DELETE", "/api/node/:id", "删除节点"}, (*gateway).nodeDelete},
+	{PermissionRoute{"PUT", "/api/node/:id/portmap", "配置节点端口转发"}, (*gateway).nodePortMapUpdate},
+}
+
+// NodePermissionRoutes 返回节点管理路由的权限元数据。
+func NodePermissionRoutes() []PermissionRoute {
+	routes := make([]PermissionRoute, 0, len(nodeRoutes))
+	for _, route := range nodeRoutes {
+		routes = append(routes, route.PermissionRoute)
+	}
+	return routes
+}
 
 func (g *gateway) nodeList(w http.ResponseWriter, r *http.Request) {
 	success(w, r, "", g.Nodes.NodeList())
@@ -65,7 +95,11 @@ func (g *gateway) nodeConnect() http.Handler {
 			c.Abort()
 			return
 		}
-		n, err := g.Nodes.Authenticate(c.Request, helper.RemoteHost(c.Request))
+		token, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
+		if !ok {
+			token = ""
+		}
+		n, err := g.Nodes.Authenticate(token, helper.RemoteHost(c.Request))
 		if err != nil {
 			nodeFail(c.Writer, c.Request, err)
 			c.Abort()

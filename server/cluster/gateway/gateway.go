@@ -85,20 +85,10 @@ func newUpstreamProxy(upstream *url.URL, userHeader string) *httputil.ReversePro
 
 func (g *gateway) routes() *http.ServeMux {
 	mux := http.NewServeMux()
-	handlers := map[node.RouteAction]http.HandlerFunc{
-		node.RouteList:          g.nodeList,
-		node.RouteCreate:        g.nodeCreate,
-		node.RouteUpdate:        g.nodeUpdate,
-		node.RouteRevoke:        g.nodeRevoke,
-		node.RouteDelete:        g.nodeDelete,
-		node.RoutePortMapUpdate: g.nodePortMapUpdate,
-	}
-	for _, route := range node.PermissionRoutes() {
-		handler := handlers[route.Action]
-		if handler == nil {
-			panic("missing node handler: " + route.Method + " " + route.Path)
-		}
-		mux.HandleFunc(helper.MuxPattern(route.Method, route.Path), g.authorized(handler))
+	for _, route := range nodeRoutes {
+		mux.HandleFunc(helper.MuxPattern(route.Method, route.Path), g.authorized(func(w http.ResponseWriter, r *http.Request) {
+			route.handle(g, w, r)
+		}))
 	}
 
 	// 受管机接入：凭节点令牌连接，首次连接时待接入的令牌自动激活为节点
