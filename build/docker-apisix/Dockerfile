@@ -47,7 +47,7 @@ COPY build/docker-apisix/runit /etc/sv
 COPY --from=builder /usr/local/lua-resty-openssl /usr/local/openresty/lualib/resty/
 
 # 设置环境变量
-ENV ISRVD_CONFIG=/data/conf/isrvd.yml
+ENV ISRVD_CONFIG=/data/isrvd.yml
 WORKDIR /data
 
 # 暴露端口

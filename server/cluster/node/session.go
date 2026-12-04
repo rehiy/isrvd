@@ -21,7 +21,6 @@ import (
 // nodeConn 一个在线节点的会话及其到该节点的 HTTP 代理
 type nodeConn struct {
 	nodeID    string
-	tokenHash string
 	sess      *wstunnel.Session
 	transport *http.Transport
 	proxy     *httputil.ReverseProxy
@@ -165,7 +164,6 @@ func (s *Service) attach(c *nodeConn, pending *Node) bool {
 	if n == nil || n.Status != StatusActive || n.TokenHash != pending.TokenHash {
 		return false
 	}
-	c.tokenHash = pending.TokenHash
 	s.conns[c.nodeID] = c
 	delete(s.connecting, c.nodeID)
 	return true

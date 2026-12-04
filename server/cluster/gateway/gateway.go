@@ -86,7 +86,7 @@ func newUpstreamProxy(upstream *url.URL, userHeader string) *httputil.ReversePro
 
 func (g *gateway) routes() *http.ServeMux {
 	mux := http.NewServeMux()
-	for _, route := range nodeRoutes {
+	for _, route := range PermissionRoutes() {
 		mux.HandleFunc(helper.MuxPattern(route.Method, route.Path), g.authorized(func(w http.ResponseWriter, r *http.Request) {
 			route.handle(g, w, r)
 		}))

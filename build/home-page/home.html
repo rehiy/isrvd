@@ -435,7 +435,7 @@
                             <label class="block mt-3 text-xs muted" id="f-component-data" hidden>
                                 <span class="block mb-1">数据根目录（可选）</span>
                                 <input id="in-component-data" type="text" autocomplete="off" spellcheck="false" placeholder="/srv/isrvd" oninput="renderBuilder()" class="field-input" aria-describedby="hint-component-data">
-                                <span class="block mt-1" id="hint-component-data">统一保存主配置、业务数据、日志和组件存储，留空使用 /srv/isrvd（若仅存在旧版 /srv/data 则沿用）；主配置位于 conf/isrvd.yml。</span>
+                                <span class="block mt-1" id="hint-component-data">统一保存主配置、业务数据、日志和组件存储，留空使用 /srv/isrvd（若仅存在旧版 /srv/data 则沿用）；主配置位于 isrvd.yml。</span>
                             </label>
                             <label class="block mt-3 text-xs muted" id="f-tag" hidden>
                                 <span class="block mb-1">镜像标签（可选）</span>
@@ -588,7 +588,7 @@
                 ['在中控「节点管理」页生成', 'Generate in the controller’s Nodes page'],
                 ['网关方案', 'Gateway option'],
                 ['数据根目录（可选）', 'Data root (optional)'],
-                ['统一保存主配置、业务数据、日志和组件存储，留空使用 /srv/isrvd（若仅存在旧版 /srv/data 则沿用）；主配置位于 conf/isrvd.yml。', 'Stores main configuration, business data, file logs and component storage. Leave blank for /srv/isrvd (an existing legacy /srv/data is reused if only it exists); the main configuration is conf/isrvd.yml.'],
+                ['统一保存主配置、业务数据、日志和组件存储，留空使用 /srv/isrvd（若仅存在旧版 /srv/data 则沿用）；主配置位于 isrvd.yml。', 'Stores main configuration, business data, file logs and component storage. Leave blank for /srv/isrvd (an existing legacy /srv/data is reused if only it exists); the main configuration is isrvd.yml.'],
                 ['默认', 'Default'],
                 ['镜像标签（可选）', 'Image tag (optional)'],
                 ['留空使用所选布局的标签', 'Leave blank to use the selected layout’s tag'],
@@ -934,14 +934,14 @@
                 notes.push(t('手写更新按当前表单重建容器，不自动保留旧角色或回滚；执行前核对配置并备份。', 'Manual updates recreate the container using this form. They do not automatically preserve the old role or roll back. Verify the configuration and back up first.'));
             } else {
                 notes.push(t('请以 root 身份在 Bash 中执行；安装与更新、卸载必须使用同一种部署脚本。', 'Run in Bash as root. Use the same deployment script for installation, updates and uninstall.'));
-                notes.push(t('主配置和持久化数据统一保存到 <code>', 'Main configuration and persistent data are stored in <code>') + esc(v.componentData) + t('</code>；主配置为 conf/isrvd.yml。更新沿用实际安装目录，修改表单不会迁移数据，卸载保留配置和数据。', '</code>; the main configuration is conf/isrvd.yml. Updates retain the actual installed directory. Changing this form does not migrate data; uninstall preserves configuration and data.'));
+                notes.push(t('主配置和持久化数据统一保存到 <code>', 'Main configuration and persistent data are stored in <code>') + esc(v.componentData) + t('</code>；主配置为 isrvd.yml。更新沿用实际安装目录，修改表单不会迁移数据，卸载保留配置和数据。', '</code>; the main configuration is isrvd.yml. Updates retain the actual installed directory. Changing this form does not migrate data; uninstall preserves configuration and data.'));
                 if (s.method === 'script-binary') {
                     notes.push(t('安装失败或可捕获中断会回滚本次新建资源，保留主配置和数据。', 'Failed installations or catchable interruptions roll back newly created resources while preserving main configuration and data.'));
                     if (v.variant !== 'slim') {
                         notes.push(t('组件使用 host 网络；管理接口与 etcd 仅监听本机。更新遗留 <code>isrvd-组件-update-backup</code> 时会在停服前中止，请恢复备份或用系统脚本卸载清理。', 'Components use host networking; admin interfaces and etcd listen only on localhost. Updates abort before stopping services if an <code>isrvd-&lt;component&gt;-update-backup</code> container remains. Restore the backup or clean it up using the system script’s uninstall operation.'));
                     }
                     if (v.variant === 'apisix') {
-                        notes.push(t('APISIX 密钥随机生成，或在执行前通过环境变量 <code>ISRVD_APISIX_ADMIN_KEY</code> 提供；脚本保存至 <code>conf/isrvd.yml</code>（root 可读，0600），更新沿用原密钥。请保护配置及备份。', 'The APISIX key is generated randomly or supplied through <code>ISRVD_APISIX_ADMIN_KEY</code> before execution. It is stored in <code>conf/isrvd.yml</code> with root-only permissions (0600) and reused during updates. Protect the configuration and backups.'));
+                        notes.push(t('APISIX 密钥随机生成，或在执行前通过环境变量 <code>ISRVD_APISIX_ADMIN_KEY</code> 提供；脚本保存至 <code>isrvd.yml</code>（root 可读，0600），更新沿用原密钥。请保护配置及备份。', 'The APISIX key is generated randomly or supplied through <code>ISRVD_APISIX_ADMIN_KEY</code> before execution. It is stored in <code>isrvd.yml</code> with root-only permissions (0600) and reused during updates. Protect the configuration and backups.'));
                         notes.push(t('APISIX 管理地址为 <code>http://127.0.0.1:9180/apisix/admin</code>；安装会验证 Admin API 鉴权，不能仅凭容器运行判断可用。', 'The APISIX admin URL is <code>http://127.0.0.1:9180/apisix/admin</code>. Installation verifies Admin API authentication; a running container alone does not prove it is usable.'));
                     }
                 } else {
@@ -1084,13 +1084,13 @@
             } else if (isSystem) {
                 meta.push(t('脚本', 'Script') + ' <code>isrvd-system.sh</code>');
                 meta.push(t('安装目录', 'Install directory') + ' <code>/usr/local/isrvd</code>');
-                meta.push(t('配置', 'Configuration') + ' <code>' + esc(v.componentData + '/conf/isrvd.yml') + '</code>');
+                meta.push(t('配置', 'Configuration') + ' <code>' + esc(v.componentData + '/isrvd.yml') + '</code>');
                 meta.push(t('数据', 'Data') + ' <code>' + esc(v.componentData) + '</code>');
             } else {
                 meta.push(t('脚本', 'Script') + ' <code>isrvd-docker.sh</code>');
                 meta.push(t('容器', 'Container') + ' <code>isrvd</code>');
                 meta.push(t('数据', 'Data') + ' <code>' + esc(v.componentData) + '</code>');
-                meta.push(t('配置', 'Configuration') + ' <code>' + esc(v.componentData + '/conf/isrvd.yml') + '</code>');
+                meta.push(t('配置', 'Configuration') + ' <code>' + esc(v.componentData + '/isrvd.yml') + '</code>');
                 meta.push(t('镜像', 'Image') + ' <code>isrvd:' + esc(v.tag) + '</code>');
             }
             setHtml('install-meta', meta.map(function (item) { return '<span>' + item + '</span>'; }).join(''));

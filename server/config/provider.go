@@ -35,7 +35,6 @@ var (
 	ErrReloadPending    = errors.New("配置正在重载，请稍后重试")
 	ErrRevisionConflict = errors.New("配置版本已变化，请复制草稿后重载")
 	preparedReload      *PreparedReload // 受 updateMu 保护
-	rejectedRevision    string          // 只允许通过匹配版本的配置补丁纠正已拒绝的候选
 )
 
 func Init() error {
@@ -57,9 +56,11 @@ func Init() error {
 	document = cstore.NewDocument(store, storeKey)
 
 	logman.Info("load config")
-	if _, err := PublishStored(true); err != nil {
+	snapshot, err := readSnapshot(true, "")
+	if err != nil {
 		return err
 	}
+	Publish(snapshot)
 
 	watchCtx, cancel := context.WithCancel(context.Background())
 	watchCancel = cancel
@@ -114,19 +115,6 @@ func PreviewStored(force bool) (*Snapshot, error) {
 	return readStoredCandidate(force, false)
 }
 
-// PublishStored 读取并发布同一个持久化快照，避免覆盖并发 Update 的结果。
-func PublishStored(force bool) (*Snapshot, error) {
-	updateMu.Lock()
-	defer updateMu.Unlock()
-	if preparedReload != nil {
-		return nil, ErrReloadPending
-	}
-	snapshot, err := readStoredCandidate(force, true)
-	rejectedRevision = ""
-	Publish(snapshot)
-	return snapshot, err
-}
-
 // PreparedReload 保留一个已经复核、可以安装的配置候选。
 type PreparedReload struct{ snapshot *Snapshot }
 
@@ -164,22 +152,19 @@ func (p *PreparedReload) Recheck(force bool) (latest *Snapshot, matches bool, er
 // Publish 由装配方在旧请求结束后调用；保留权持续到安装完成。
 func (p *PreparedReload) Publish() { Publish(p.snapshot) }
 
-// Release 释放切换权。安装失败时，允许持有该草稿版本的调用方修正配置。
-func (p *PreparedReload) Release(installErr error) {
+// Release 释放切换权。
+func (p *PreparedReload) Release() {
 	updateMu.Lock()
 	defer updateMu.Unlock()
 	if preparedReload == p {
 		preparedReload = nil
-		rejectedRevision = ""
-		if installErr != nil {
-			rejectedRevision = p.snapshot.Revision()
-		}
 	}
 }
 
 func readStoredCandidate(force, saveMigration bool) (*Snapshot, error) {
-	snapshot, err := readSnapshot(saveMigration)
-	if err != nil || snapshot == nil || !force && reflect.DeepEqual(snapshot, Current()) {
+	running := Current()
+	snapshot, err := readSnapshot(saveMigration, running.Server.RootDirectory)
+	if err != nil || snapshot == nil || !force && reflect.DeepEqual(snapshot, running) {
 		return nil, err
 	}
 	return snapshot, nil
@@ -225,23 +210,18 @@ func UpdateStored(baseRevision *string, mutator func(*Snapshot) error) (string, 
 	return snapshot.Revision(), nil
 }
 
-// Stored 读取持久化配置供配置页编辑，不写入迁移结果或发布运行时快照。
-func Stored() (*Snapshot, error) {
-	stored, _, err := StoredAndRunning()
-	return stored, err
-}
-
-// StoredAndRunning 返回同一次配置读取时的持久化和运行快照。
+// StoredAndRunning 返回同一次读取的持久化和运行快照，不写入迁移结果或发布快照。
 func StoredAndRunning() (stored, running *Snapshot, err error) {
 	updateMu.Lock()
 	defer updateMu.Unlock()
-	stored, err = readSnapshot(false)
+	stored, err = readSnapshot(false, "")
 	return stored, Current(), err
 }
 
 // ─── 辅助函数 ───
 
-func readSnapshot(saveMigration bool) (*Snapshot, error) {
+// runningRoot 非空时，候选配置必须沿用启动时的数据目录。
+func readSnapshot(saveMigration bool, runningRoot string) (*Snapshot, error) {
 	var conf *Config
 	raw, err := document.Read(func(data []byte) error {
 		conf = &Config{}
@@ -268,6 +248,9 @@ func readSnapshot(saveMigration bool) (*Snapshot, error) {
 	snapshot, err := buildSnapshot(conf)
 	if err != nil {
 		return nil, fmt.Errorf("构建配置快照失败: %w", err)
+	}
+	if runningRoot != "" && snapshot.Server.RootDirectory != runningRoot {
+		return nil, errors.New("基础目录已变更，请重启服务使配置生效")
 	}
 	if !saveMigration {
 		snapshot.revision = configRevision(raw)
@@ -319,7 +302,7 @@ func updateSnapshot(baseRevision *string, mutator func(*Snapshot) error) (*Snaps
 	}
 	runtimeSnapshot := Current()
 	// 先比较草稿读取时的原始版本；冲突时不写入配置或迁移结果。
-	base, err := readSnapshot(baseRevision == nil)
+	base, err := readSnapshot(baseRevision == nil, "")
 	if err != nil {
 		return nil, err
 	}
@@ -337,8 +320,7 @@ func updateSnapshot(baseRevision *string, mutator func(*Snapshot) error) (*Snaps
 	} else {
 		stored, running := *base, *runtimeSnapshot
 		stored.revision, running.revision = "", ""
-		canCorrect := baseRevision != nil && rejectedRevision != "" && *baseRevision == rejectedRevision
-		if !reflect.DeepEqual(&stored, &running) && !canCorrect {
+		if !reflect.DeepEqual(&stored, &running) {
 			return nil, ErrReloadPending
 		}
 	}

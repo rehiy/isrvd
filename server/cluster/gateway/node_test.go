@@ -29,7 +29,7 @@ func TestGatewayDispatchUsesCanonicalRouteKeys(t *testing.T) {
 	authorized := 0
 	bootstrap := 0
 	routeKeys := []string{logsKey, monitorKey, "GET /api/account/routes", "GET /api/copilot/chat", "GET /api/overview/bootstrap"}
-	for _, route := range NodePermissionRoutes() {
+	for _, route := range PermissionRoutes() {
 		routeKeys = append(routeKeys, route.Method+" "+route.Path)
 	}
 	handler := Handler(Options{

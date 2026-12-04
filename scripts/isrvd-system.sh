@@ -29,6 +29,7 @@ declare -A COMPONENT_MOUNTS=(
     [caddy]="/caddy/caddy.json:/etc/caddy/caddy.json:ro /caddy:/data/caddy /caddy/config:/config"
     [apisix]="/apisix/apisix.yaml:/isrvd-config/apisix.yaml:ro /apisix/conf:/usr/local/apisix/conf /apisix/cert:/usr/local/apisix/cert /apisix/logs:/usr/local/apisix/logs"
 )
+declare -A COMPONENT_CONFIG_FILES=([caddy]=caddy.json [apisix]=apisix.yaml)
 # 旧版挂载后缀（按容器内目标路径索引），用于识别已有部署。
 declare -A LEGACY_MOUNT_SUFFIX=(
     [/etc/caddy/caddy.json]="/conf/components/caddy.json"
@@ -59,6 +60,9 @@ UPDATE_DIR=""
 UPDATE_IN_PROGRESS=0
 UPDATE_WAS_RUNNING=0
 UPDATE_FILES=()
+MIGRATE_MAIN_CONFIG=false
+MAIN_CONFIG_TARGET_STATE=""
+MAIN_CONFIG_ARCHIVE=""
 
 installer_exit() {
     local status="$1"
@@ -154,7 +158,8 @@ parse_options() {
 
 # 未指定 --data 且仅旧默认目录 /srv/data 有主配置时沿用它。
 default_data_dir() {
-    if [ ! -e "$DATA_DIR/conf/isrvd.yml" ] && [ -f /srv/data/conf/isrvd.yml ]; then
+    if [ ! -e "$DATA_DIR/isrvd.yml" ] && [ ! -e "$DATA_DIR/conf/isrvd.yml" ] &&
+        { [ -f /srv/data/isrvd.yml ] || [ -f /srv/data/conf/isrvd.yml ]; }; then
         echo "[info] Reusing existing data directory: /srv/data" >&2
         printf '%s' /srv/data
     else
@@ -254,8 +259,14 @@ get_bin_file() {
     printf '%s' "$bin"
 }
 
+# WorkingDirectory= 不支持用引号包裹路径，% 需要转义为 %%。
+systemd_working_directory() {
+    local path="${1//\"/\\\"}"
+    printf 'WorkingDirectory=%s' "${path//%/%%}"
+}
+
 service_install() {
-    local bin_file entry component working_dir="${DATA_DIR//\"/\\\"}"
+    local bin_file entry component
     bin_file=$(get_bin_file)
 
     cat > "$SERVICE_FILE" << EOF
@@ -268,8 +279,7 @@ Wants=docker.service
 [Service]
 Type=simple
 User=root
-# systemd 的 WorkingDirectory= 不支持引号语法，路径中的引号会被当作字面量导致 unit 校验失败
-WorkingDirectory=${working_dir//%/%%}
+$(systemd_working_directory "$DATA_DIR")
 $(systemd_environment "ISRVD_CONFIG=$CONFIG_FILE")
 ExecStart=$bin_file
 ExecReload=/bin/kill -HUP \$MAINPID
@@ -358,9 +368,9 @@ EOF
 }
 
 rollback_install() {
-    local index container
+    local index container stopped=1
     if [ "$INSTALL_SERVICE_CREATED" -eq 1 ]; then
-        systemctl stop "$SERVICE_NAME" >/dev/null 2>&1 || true
+        systemctl stop "$SERVICE_NAME" >/dev/null 2>&1 || stopped=0
         systemctl disable "$SERVICE_NAME" >/dev/null 2>&1 || true
         rm -f "$SERVICE_FILE" "$ROLE_FILE"
         if [ "$INSTALL_ROLE_DIR_CREATED" -eq 1 ]; then rmdir "$ROLE_DIR" 2>/dev/null || true; fi
@@ -379,6 +389,9 @@ rollback_install() {
     if [ "$INSTALL_SYSCONF_CREATED" -eq 1 ]; then
         rm -f /etc/sysctl.d/70-isrvd-unprivileged-ports.conf
     fi
+    if [ "$MIGRATE_MAIN_CONFIG" = true ]; then
+        [ "$stopped" -eq 1 ] && rollback_main_config || return 1
+    fi
     echo "[error] Installation rolled back; data preserved: $DATA_DIR" >&2
 }
 
@@ -391,6 +404,9 @@ install_binary() {
     command -v systemctl >/dev/null 2>&1 || fail "Systemd is required for --systemd"
     if has_docker && container_exists "$SERVICE_NAME"; then
         fail "Docker deployment already installed; uninstall before switching deployments"
+    fi
+    if [ -e "$DATA_DIR/conf/isrvd.yml" ]; then
+        plan_main_config_migration
     fi
     prepare_component_credentials
     resolve_release
@@ -407,6 +423,9 @@ install_binary() {
     INSTALL_DIR_CREATED=1
     INSTALL_IN_PROGRESS=1
     files_install
+    if [ "$MIGRATE_MAIN_CONFIG" = true ]; then
+        stage_main_config || fail "Cannot stage the main configuration"
+    fi
     install_data_config
     configure_root_directory
     if [ "${#COMPONENT_NAMES[@]}" -gt 0 ]; then
@@ -418,6 +437,10 @@ install_binary() {
     INSTALL_SERVICE_CREATED=1
     service_install
     service_start
+    if [ "$MIGRATE_MAIN_CONFIG" = true ]; then
+        service_update_ready || fail "Installed service did not stay running after config migration"
+        archive_main_config
+    fi
     INSTALL_IN_PROGRESS=0
     echo "[info] Installation complete (mode: $DEPLOYMENT_MODE)"
     print_binary_info
@@ -443,6 +466,10 @@ stage_update() {
         UPDATE_FILES+=("$entry")
     done
     cp -p -- "$CONFIG_FILE" "$UPDATE_DIR/old/config.yml"
+    if [ "$MIGRATE_MAIN_CONFIG" = true ]; then
+        cp -p -- "$SERVICE_FILE" "$UPDATE_DIR/old/service"
+        cp -pP -- "$INSTALL_DIR/config.yml" "$UPDATE_DIR/old/config-link"
+    fi
     if [ -e "$BIN_LINK" ] || [ -L "$BIN_LINK" ]; then
         [ -f "$BIN_LINK" ] || [ -L "$BIN_LINK" ] || fail "Unexpected binary link path: $BIN_LINK"
         cp -pP -- "$BIN_LINK" "$UPDATE_DIR/old/bin-link"
@@ -460,7 +487,14 @@ rollback_update() {
             rm -f -- "$INSTALL_DIR/$entry" || failed=1
         fi
     done
-    cp -p -- "$UPDATE_DIR/old/config.yml" "$CONFIG_FILE" || failed=1
+    if [ "$MIGRATE_MAIN_CONFIG" = true ]; then
+        cp -p -- "$UPDATE_DIR/old/service" "$SERVICE_FILE" &&
+            cp -pP --remove-destination -- "$UPDATE_DIR/old/config-link" "$INSTALL_DIR/config.yml" &&
+            systemctl daemon-reload || failed=1
+        if [ "$failed" -eq 0 ]; then rollback_main_config || failed=1; fi
+    else
+        cp -p -- "$UPDATE_DIR/old/config.yml" "$CONFIG_FILE" || failed=1
+    fi
     if [ -e "$UPDATE_DIR/old/bin-link" ] || [ -L "$UPDATE_DIR/old/bin-link" ]; then
         cp -pP --remove-destination -- "$UPDATE_DIR/old/bin-link" "$BIN_LINK" || failed=1
     else
@@ -490,6 +524,9 @@ update_binary() {
     [ -d "$INSTALL_DIR" ] || fail "Not installed; use install first"
     discover_binary_data
     discover_components
+    if [ "$CONFIG_FILE" = "$DATA_DIR/conf/isrvd.yml" ]; then
+        plan_update_main_config
+    fi
     resolve_release
     print_banner Updater
     download_package "$RELEASE_URL"
@@ -501,6 +538,10 @@ update_binary() {
     fi
     UPDATE_IN_PROGRESS=1
     service_stop
+    if [ "$MIGRATE_MAIN_CONFIG" = true ]; then
+        stage_main_config || fail "Cannot stage the main configuration"
+        switch_service_config
+    fi
     for entry in "${UPDATE_FILES[@]}"; do
         mv -f -- "$UPDATE_DIR/new/$entry" "$INSTALL_DIR/$entry"
     done
@@ -508,6 +549,7 @@ update_binary() {
     configure_binary_components
     service_start
     service_update_ready || fail "Updated service did not stay running"
+    if [ "$MIGRATE_MAIN_CONFIG" = true ]; then archive_main_config; fi
     UPDATE_IN_PROGRESS=0
     echo "[info] Update complete (configuration preserved)"
     print_binary_info
@@ -595,7 +637,7 @@ set_component_data_dir() {
     local data resolved paths
     resolve_data_dir "$1"
     data="$DATA_DIR"
-    paths=("$data/"{conf/isrvd.yml,etcd,caddy,caddy/caddy.json,caddy/config,apisix/apisix.yaml,apisix/conf,apisix/cert,apisix/logs})
+    paths=("$data/"{isrvd.yml,conf/isrvd.yml,etcd,caddy,caddy/caddy.json,caddy/config,apisix/apisix.yaml,apisix/conf,apisix/cert,apisix/logs})
     resolved=$(realpath -m -- "${paths[@]}") || fail "Cannot resolve component data paths"
     [ "$resolved" = "$(printf '%s\n' "${paths[@]}")" ] || fail "Component data paths must not be redirected by symbolic links"
 }
@@ -736,9 +778,10 @@ EOF
 }
 
 install_data_config() {
-    local target="$DATA_DIR/conf/isrvd.yml"
+    local target
     set_component_data_dir "$DATA_DIR"
-    mkdir -p "$DATA_DIR/conf"
+    target="$DATA_DIR/isrvd.yml"
+    mkdir -p "$DATA_DIR"
     if [ -e "$target" ]; then
         [ -f "$target" ] && [ ! -L "$target" ] || fail "Expected a regular config file: $target"
         rm -f "$INSTALL_DIR/config.yml"
@@ -754,8 +797,14 @@ discover_binary_data() {
     local legacy="$INSTALL_DIR/config.yml" target root
     if [ -L "$legacy" ]; then
         target=$(realpath -e -- "$legacy") || fail "Cannot resolve installed configuration"
-        [[ "$target" = */conf/isrvd.yml ]] || fail "Unexpected installed configuration link"
-        set_component_data_dir "${target%/conf/isrvd.yml}"
+        [[ "$target" = */isrvd.yml ]] || fail "Unexpected installed configuration link"
+        root="${target%/isrvd.yml}"
+        # 自定义数据目录本身也可以叫 conf。由已安装服务的工作目录区分两种布局。
+        if [[ "$root" = */conf ]] &&
+            ! { [ -f "$SERVICE_FILE" ] && grep -Fxq -- "$(systemd_working_directory "$root")" "$SERVICE_FILE"; }; then
+            root="${root%/conf}"
+        fi
+        set_component_data_dir "$root"
         CONFIG_FILE="$target"
     elif [ -f "$legacy" ]; then
         root=$(awk '
@@ -776,16 +825,6 @@ discover_binary_data() {
         [ -z "$root" ] || resolve_data_dir "$root"
         CONFIG_FILE="$legacy"
     fi
-}
-
-preserve_legacy_config() {
-    local target="$DATA_DIR/conf/isrvd.yml"
-    [ "$CONFIG_FILE" = "$INSTALL_DIR/config.yml" ] && [ -f "$CONFIG_FILE" ] && [ ! -L "$CONFIG_FILE" ] || return 0
-    set_component_data_dir "$DATA_DIR"
-    [ ! -e "$target" ] && [ ! -L "$target" ] || fail "Refusing to overwrite preserved configuration: $target"
-    mkdir -p "$DATA_DIR/conf"
-    cp -p -- "$CONFIG_FILE" "$target"
-    chmod 600 "$target"
 }
 
 configure_root_directory() {
@@ -883,16 +922,12 @@ component_ready() {
 }
 
 prepare_apisix_data() {
-    local image="$1" previous="isrvd-apisix-update-backup" source dir
+    local image="$1" previous="isrvd-apisix-update-backup" source
     mkdir -p "$DATA_DIR/apisix/"{conf,cert,logs}
     if container_exists "$previous"; then
         source=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/usr/local/apisix/conf/config.yaml"}}{{println .Source}}{{end}}{{end}}' "$previous") || return 1
         if [ -n "$source" ]; then
-            for dir in conf logs; do
-                docker cp "$previous:/usr/local/apisix/$dir/." "$DATA_DIR/apisix/$dir" || return 1
-            done
-            # 官方镜像没有 /usr/local/apisix/cert，旧版部署也没有挂载它，缺失属正常情况。
-            docker cp "$previous:/usr/local/apisix/cert/." "$DATA_DIR/apisix/cert" 2>/dev/null || true
+            preserve_legacy_apisix_data "$previous" || return 1
         fi
     fi
     docker run --rm --user root --network none --security-opt no-new-privileges:true \
@@ -947,51 +982,27 @@ install_components() {
     done
 }
 
-# 旧布局迁移：停容器前只复制，新容器就绪后才清理（失败回滚的旧容器仍需旧文件）。
-migrate_legacy_component_data() {
-    local component="$1" legacy="$DATA_DIR/conf/components" file
-    case "$component" in
-        caddy)
-            mkdir -p "$DATA_DIR/caddy/config" || return 1
-            [ ! -d "$DATA_DIR/caddy-config" ] || cp -an "$DATA_DIR/caddy-config/." "$DATA_DIR/caddy/config/" || return 1
-            file=caddy.json
-            ;;
-        apisix)
-            mkdir -p "$DATA_DIR/apisix" || return 1
-            file=apisix.yaml
-            ;;
-        *) return 0 ;;
-    esac
-    if [ -f "$legacy/$file" ] && [ ! -L "$legacy/$file" ] && [ ! -e "$DATA_DIR/$component/$file" ]; then
-        cp -p -- "$legacy/$file" "$DATA_DIR/$component/$file" || return 1
+prepare_component_update() {
+    local component="$1" file="${COMPONENT_CONFIG_FILES[$1]:-}" dir="$DATA_DIR/$1"
+    [ -n "$file" ] || return 0
+    if [ "$component" = caddy ]; then
+        mkdir -p "$dir/config" || return 1
+    else
+        mkdir -p "$dir" || return 1
     fi
-    [ -f "$DATA_DIR/$component/$file" ] && [ ! -L "$DATA_DIR/$component/$file" ] \
-        || { echo "[error] Missing $component startup config: $DATA_DIR/$component/$file" >&2; return 1; }
-}
-
-# 新位置文件存在时才删除旧副本；失败只告警。
-cleanup_legacy_component_data() {
-    local component="$1" legacy="$DATA_DIR/conf/components" file
-    case "$component" in
-        caddy)
-            file=caddy.json
-            [ ! -d "$DATA_DIR/caddy/config" ] || rm -rf -- "$DATA_DIR/caddy-config" || echo "[warn] Could not remove $DATA_DIR/caddy-config" >&2
-            ;;
-        apisix) file=apisix.yaml ;;
-        *) return 0 ;;
-    esac
-    if [ -f "$DATA_DIR/$component/$file" ]; then
-        rm -f -- "$legacy/$file" || echo "[warn] Could not remove $legacy/$file" >&2
+    if has_legacy_component_data "$component" "$file"; then
+        migrate_legacy_component_data "$component" "$file" || return 1
     fi
-    rmdir "$legacy" 2>/dev/null || true
+    [ -f "$dir/$file" ] && [ ! -L "$dir/$file" ] ||
+        { echo "[error] Missing $component startup config: $dir/$file" >&2; return 1; }
 }
 
 update_components() {
-    local component image entry backup environment
+    local component image entry backup environment file
     check_component_backups
     # 先统一迁移并校验全部组件，任何一个失败都在停止容器之前中止。
     for component in "${COMPONENT_NAMES[@]}"; do
-        migrate_legacy_component_data "$component" || fail "Cannot migrate legacy $component data into $DATA_DIR"
+        prepare_component_update "$component" || fail "Cannot prepare $component data in $DATA_DIR"
     done
     for component in "${COMPONENT_NAMES[@]}"; do
         image=$(docker inspect --format '{{.Config.Image}}' "isrvd-$component")
@@ -1014,7 +1025,10 @@ update_components() {
         fi
         if run_component_container "$component" "$image" && component_ready "$component"; then
             docker rm "$backup"
-            cleanup_legacy_component_data "$component"
+            file="${COMPONENT_CONFIG_FILES[$component]:-}"
+            if [ -n "$file" ] && has_legacy_component_data "$component" "$file"; then
+                cleanup_legacy_component_data "$component" "$file"
+            fi
         else
             docker rm -f "isrvd-$component" >/dev/null 2>&1 || true
             docker rename "$backup" "isrvd-$component"
@@ -1051,7 +1065,9 @@ uninstall() {
     discover_binary_data
     discover_components uninstall
     if [ -f "$SERVICE_FILE" ]; then service_stop; fi
-    preserve_legacy_config
+    if [ "$CONFIG_FILE" = "$INSTALL_DIR/config.yml" ] && [ -f "$CONFIG_FILE" ] && [ ! -L "$CONFIG_FILE" ]; then
+        preserve_legacy_config
+    fi
     if has_docker; then
         for ((index=${#COMPONENT_CONTAINERS[@]}-1; index>=0; index--)); do
             container="${COMPONENT_CONTAINERS[$index]}"
@@ -1113,10 +1129,12 @@ No gateway is selected by default; omit --components to install only isrvd, with
 --components none is still accepted for compatibility with existing commands.
 Standalone etcd and component combinations are not supported for new installations.
 --data PATH selects the root of all installer-managed persistent files for install only (default: /srv/isrvd), with or without a gateway.
-Main config: DATA/conf/isrvd.yml (0600); DATA is also server.rootDirectory and the service working directory.
-Layout under DATA: conf/isrvd.yml, caddy/{caddy.json,config}, etcd/, apisix/{apisix.yaml,conf,cert,logs}.
+Main config: DATA/isrvd.yml (0600). Install and update migrate installer-managed DATA/conf/isrvd.yml.
+Migration archives the old file after the service starts. Conflicting files stop the upgrade before shutdown.
+DATA is also server.rootDirectory and the service working directory.
+Layout under DATA: isrvd.yml, caddy/{caddy.json,config}, etcd/, apisix/{apisix.yaml,conf,cert,logs}.
 Updates migrate the legacy layout (conf/components, caddy-config) and remove the old files after the new container is ready.
-Without --data, a legacy /srv/data with conf/isrvd.yml is reused if /srv/isrvd has none.
+Without --data, a legacy /srv/data with a main config is reused if /srv/isrvd has none.
 The directory must be absolute, non-root and outside $INSTALL_DIR; managed subpaths must not redirect via symlinks.
 Docker daemon storage, journal, explicit external paths and etcd key namespaces are not rewritten.
 Components run in separate host-network containers; APISIX automatically installs its etcd dependency.
@@ -1130,15 +1148,15 @@ Install reads and persists exported environment variables:
   ISRVD_CENTER_URL    Required for agent
   ISRVD_NODE_TOKEN    Required for agent
   ISRVD_APISIX_ADMIN_KEY  Optional non-numeric-only 32-128 character key for systemd + APISIX; generated if unset
-                         Passed to the APISIX container and saved as apisix.adminKey in DATA/conf/isrvd.yml (0600)
+                         Passed to the APISIX container and saved as apisix.adminKey in the main config (0600)
 Installation failures roll back new service files and containers, preserving component data.
 Interrupted component updates block further updates; restore backups or use uninstall to remove owned backups.
 Updates preserve the installed component key, role and actual bind mounts; inconsistent data paths abort before stopping components.
 Changing --data in an install command does not migrate an existing deployment.
 
-Config: $DATA_DIR/conf/isrvd.yml; data: $DATA_DIR.
+Data: $DATA_DIR.
 $INSTALL_DIR/config.yml is a compatibility link for new installations.
-Uninstall preserves configuration and data; legacy local configuration is copied to DATA/conf/isrvd.yml first.
+Uninstall preserves configuration and data; legacy local configuration is copied to DATA/isrvd.yml first.
 EOF
 }
 
@@ -1157,6 +1175,156 @@ main() {
     [ "$command" = download ] || [ "$EUID" -eq 0 ] || fail "Please run as root"
     [ "$command" = uninstall ] || init_arch
     "$command"
+}
+
+# ------------------------------------------
+# 旧配置迁移与回滚
+# ------------------------------------------
+
+plan_main_config_migration() {
+    local legacy="$DATA_DIR/conf/isrvd.yml" target="$DATA_DIR/isrvd.yml"
+    [ -f "$legacy" ] && [ ! -L "$legacy" ] || fail "Expected a regular config file: $legacy"
+    if [ -e "$target" ] && { [ ! -f "$target" ] || [ -L "$target" ] || ! cmp -s -- "$legacy" "$target"; }; then
+        fail "Main configs differ or $target is invalid; resolve $legacy and $target before continuing"
+    fi
+    MIGRATE_MAIN_CONFIG=true
+}
+
+plan_update_main_config() {
+    local expected
+    expected=$(systemd_environment "ISRVD_CONFIG=$CONFIG_FILE")
+    [ -f "$SERVICE_FILE" ] && [ ! -L "$SERVICE_FILE" ] && grep -Fxq -- "$expected" "$SERVICE_FILE" || return 0
+    # 排除通过其他 unit 或 drop-in 覆盖配置位置的部署。
+    if systemctl cat "$SERVICE_NAME" | EXPECTED="$expected" awk '
+        /^[[:space:]]*EnvironmentFile[[:space:]]*=/ { overridden = 1 }
+        /^[[:space:]]*Environment[[:space:]]*=[[:space:]]*$/ { overridden = 1 }
+        /^[[:space:]]*UnsetEnvironment[[:space:]]*=/ && /ISRVD_CONFIG/ { overridden = 1 }
+        /^[[:space:]]*Environment[[:space:]]*=/ && /ISRVD_CONFIG=/ {
+            if ($0 == ENVIRON["EXPECTED"]) matches++
+            else overridden = 1
+        }
+        END { exit (overridden || matches != 1) }
+    '; then
+        plan_main_config_migration
+    fi
+}
+
+stage_main_config() {
+    local legacy="$DATA_DIR/conf/isrvd.yml" target="$DATA_DIR/isrvd.yml" tmp
+    [ -f "$legacy" ] && [ ! -L "$legacy" ] || return 1
+    if [ -e "$target" ]; then
+        [ -f "$target" ] && [ ! -L "$target" ] && cmp -s -- "$legacy" "$target" || return 1
+        chmod 600 "$target" || return 1
+        MAIN_CONFIG_TARGET_STATE=existing
+        return 0
+    fi
+    tmp=$(mktemp "$DATA_DIR/.isrvd-config.XXXXXX") || return 1
+    if cat -- "$legacy" > "$tmp" && ln -T -- "$tmp" "$target"; then
+        MAIN_CONFIG_TARGET_STATE=created
+        rm -f -- "$tmp"
+    else
+        rm -f -- "$tmp"
+        return 1
+    fi
+}
+
+archive_main_config() {
+    local legacy="$DATA_DIR/conf/isrvd.yml"
+    MAIN_CONFIG_ARCHIVE=$(mktemp "$legacy.migrated.XXXXXX") || return 1
+    mv -fT -- "$legacy" "$MAIN_CONFIG_ARCHIVE" && chmod 600 "$MAIN_CONFIG_ARCHIVE" || return 1
+    echo "[info] Migrated main configuration; backup: $MAIN_CONFIG_ARCHIVE"
+}
+
+rollback_main_config() {
+    local legacy="$DATA_DIR/conf/isrvd.yml" target="$DATA_DIR/isrvd.yml" tmp
+    if [ -n "$MAIN_CONFIG_ARCHIVE" ]; then
+        if [ -e "$legacy" ]; then
+            rm -f -- "$MAIN_CONFIG_ARCHIVE" || return 1
+        else
+            mv -fT -- "$MAIN_CONFIG_ARCHIVE" "$legacy" || return 1
+        fi
+    fi
+    case "$MAIN_CONFIG_TARGET_STATE" in
+        created) rm -f -- "$target" ;;
+        existing)
+            cmp -s -- "$legacy" "$target" && return 0
+            tmp=$(mktemp "$DATA_DIR/.isrvd-config.XXXXXX") || return 1
+            if ! { cat -- "$legacy" > "$tmp" && mv -fT -- "$tmp" "$target"; }; then
+                rm -f -- "$tmp"
+                return 1
+            fi
+            ;;
+    esac
+}
+
+switch_service_config() {
+    local target="$DATA_DIR/isrvd.yml" old_line new_line tmp
+    old_line=$(systemd_environment "ISRVD_CONFIG=$CONFIG_FILE")
+    new_line=$(systemd_environment "ISRVD_CONFIG=$target")
+    tmp=$(mktemp "$(dirname "$SERVICE_FILE")/.isrvd-unit.XXXXXX")
+    cp -p -- "$SERVICE_FILE" "$tmp"
+    if ! OLD_LINE="$old_line" NEW_LINE="$new_line" awk '
+        $0 == ENVIRON["OLD_LINE"] { print ENVIRON["NEW_LINE"]; matches++; next }
+        { print }
+        END { exit (matches != 1) }
+    ' "$SERVICE_FILE" > "$tmp"; then
+        rm -f -- "$tmp"
+        fail "Installed configuration source changed before migration"
+    fi
+    mv -fT -- "$tmp" "$SERVICE_FILE"
+    ln -sfnT -- "$target" "$INSTALL_DIR/config.yml"
+    CONFIG_FILE="$target"
+    systemctl daemon-reload
+}
+
+preserve_legacy_config() {
+    local target="$DATA_DIR/isrvd.yml"
+    set_component_data_dir "$DATA_DIR"
+    [ ! -e "$target" ] && [ ! -L "$target" ] || fail "Refusing to overwrite preserved configuration: $target"
+    mkdir -p "$DATA_DIR"
+    cp -p -- "$CONFIG_FILE" "$target"
+    chmod 600 "$target"
+}
+
+# ------------------------------------------
+# 旧版网关数据迁移
+# ------------------------------------------
+
+has_legacy_component_data() {
+    local component="$1" legacy="$DATA_DIR/conf/components/$2"
+    [ -e "$legacy" ] || [ -L "$legacy" ] || { [ "$component" = caddy ] && [ -d "$DATA_DIR/caddy-config" ]; }
+}
+
+preserve_legacy_apisix_data() {
+    local previous="$1" dir
+    for dir in conf logs; do
+        docker cp "$previous:/usr/local/apisix/$dir/." "$DATA_DIR/apisix/$dir" || return 1
+    done
+    # 官方镜像没有 /usr/local/apisix/cert，旧版部署也没有挂载它。
+    docker cp "$previous:/usr/local/apisix/cert/." "$DATA_DIR/apisix/cert" 2>/dev/null || true
+}
+
+# 旧布局迁移：停容器前只复制，新容器就绪后才清理（失败回滚的旧容器仍需旧文件）。
+migrate_legacy_component_data() {
+    local component="$1" file="$2" legacy="$DATA_DIR/conf/components"
+    if [ "$component" = caddy ] && [ -d "$DATA_DIR/caddy-config" ]; then
+        cp -an "$DATA_DIR/caddy-config/." "$DATA_DIR/caddy/config/" || return 1
+    fi
+    if [ -f "$legacy/$file" ] && [ ! -L "$legacy/$file" ] && [ ! -e "$DATA_DIR/$component/$file" ]; then
+        cp -p -- "$legacy/$file" "$DATA_DIR/$component/$file" || return 1
+    fi
+}
+
+# 新位置文件存在时才删除旧副本；失败只告警。
+cleanup_legacy_component_data() {
+    local component="$1" file="$2" legacy="$DATA_DIR/conf/components"
+    if [ "$component" = caddy ] && [ -d "$DATA_DIR/caddy-config" ] && [ -d "$DATA_DIR/caddy/config" ]; then
+        rm -rf -- "$DATA_DIR/caddy-config" || echo "[warn] Could not remove $DATA_DIR/caddy-config" >&2
+    fi
+    if [ -f "$DATA_DIR/$component/$file" ]; then
+        rm -f -- "$legacy/$file" || echo "[warn] Could not remove $legacy/$file" >&2
+    fi
+    rmdir "$legacy" 2>/dev/null || true
 }
 
 main "$@"

@@ -202,20 +202,12 @@ func (app *App) installServices(g *serviceGeneration, force bool) (*config.Snaps
 	app.servicesMu.Lock()
 	defer app.servicesMu.Unlock()
 	defer app.resetRequestContext()
-	var installErr error
-	defer func() { prepared.Release(installErr) }()
+	defer prepared.Release()
 	candidate, matches, err := prepared.Recheck(force)
 	if !matches {
 		g.cancel()
 		g.closeDocker()
 		return candidate, err
-	}
-	if applyRoot := app.options.ApplyRoot; applyRoot != nil {
-		if installErr = applyRoot(candidate.Server.RootDirectory); installErr != nil {
-			g.cancel()
-			g.closeDocker()
-			return nil, installErr
-		}
 	}
 	prepared.Publish()
 	g.cancel()

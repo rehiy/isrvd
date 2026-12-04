@@ -8,10 +8,11 @@ import { canAccessRoute } from '@/router'
 
 import api from '@/service/api'
 
+import { NODE_LIST_PERM } from '@/helper/node'
+
 import ConfirmModal from '@/component/confirm.vue'
 import LocaleSwitch from '@/component/locale-switch.vue'
 import NavigationBar from '@/component/navigation.vue'
-import NodeSwitcher from '@/component/node-switcher.vue'
 import NotificationManager from '@/component/notification.vue'
 import ToolbarLinks from '@/component/toolbar-links.vue'
 import UserMenu from '@/component/user-menu.vue'
@@ -19,6 +20,7 @@ import UserMenu from '@/component/user-menu.vue'
 import AuthLogin from '@/views/account/login.vue'
 
 const Copilot = defineAsyncComponent(() => import('@/component/copilot/index.vue'))
+const NodeSwitcher = defineAsyncComponent(() => import('@/component/node-switcher.vue'))
 
 @Component({
     components: { ConfirmModal, NavigationBar, NodeSwitcher, NotificationManager, Copilot, ToolbarLinks, LocaleSwitch, UserMenu, AuthLogin }
@@ -44,6 +46,10 @@ class App extends Vue {
     get hasCopilot() {
         return !!this.portal.username && this.portal.permissionsLoaded
             && this.portal.hasPerm('POST /api/copilot/agui')
+    }
+
+    get canSwitchNodes() {
+        return this.portal.permissionsLoaded && this.portal.hasPerm(NODE_LIST_PERM)
     }
 
     get shouldRedirect() {
@@ -147,8 +153,7 @@ export default toNative(App)
             <i class="fas fa-wand-magic-sparkles"></i>
             <span class="hidden sm:inline">{{ $t('AI 助手') }}</span>
           </button>
-          <!-- 节点切换：仅中控模式的创始人可见 -->
-          <NodeSwitcher />
+          <NodeSwitcher v-if="canSwitchNodes" />
           <div class="hidden sm:block w-px h-5 bg-slate-200 mx-1"></div>
           <!-- 语言切换：头部独立下拉，所有认证模式统一 -->
           <LocaleSwitch />

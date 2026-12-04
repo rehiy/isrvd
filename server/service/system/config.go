@@ -2,6 +2,7 @@
 package system
 
 import (
+	"errors"
 	"strings"
 
 	"isrvd/pkgs/docker"
@@ -35,14 +36,11 @@ type ConfigSaveResult struct {
 	Revision string `json:"revision"` // 本次持久化提交的版本
 }
 
-// InvalidRootError 表示候选根目录未通过装配层提供的只读校验。
-type InvalidRootError struct{ cause error }
-
-func (err *InvalidRootError) Error() string { return err.cause.Error() }
-func (err *InvalidRootError) Unwrap() error { return err.cause }
+// ErrRootDirectoryReadOnly 表示 API 请求尝试修改启动时的数据目录。
+var ErrRootDirectoryReadOnly = errors.New("基础目录只能通过部署配置修改")
 
 // ConfigUpdate 一次性更新补丁指定的分区。
-func ConfigUpdate(req ConfigPatch, validateRoot func(string) error) (string, error) {
+func ConfigUpdate(req ConfigPatch) (string, error) {
 	if config.IsAgent() {
 		// 受管机的登录认证由中控负责，本机不接受这些分区的修改。
 		req.Password, req.Passkey, req.OIDC, req.THA = nil, nil, nil, nil
@@ -52,9 +50,10 @@ func ConfigUpdate(req ConfigPatch, validateRoot func(string) error) (string, err
 	}
 
 	revision, err := config.UpdateStored(req.BaseRevision, func(draft *config.Snapshot) error {
-		oldRoot := draft.Server.RootDirectory
-		newRoot := oldRoot
 		if req.Server != nil {
+			if req.Server.RootDirectory == "" {
+				req.Server.RootDirectory = draft.Server.RootDirectory
+			}
 			if config.IsAgent() {
 				req.Server.JWTSecret, req.Server.JWTExpiration = draft.Server.JWTSecret, draft.Server.JWTExpiration
 			}
@@ -62,20 +61,8 @@ func ConfigUpdate(req ConfigPatch, validateRoot func(string) error) (string, err
 			// 数据密钥不能由 API 轮换，否则历史加密数据可能无法恢复。
 			req.Server.DataSecret = draft.Server.DataSecret
 			req.Server = config.ServerNormalize(req.Server)
-			newRoot = req.Server.RootDirectory
-			if oldRoot != newRoot {
-				if req.Docker == nil && draft.Docker != nil {
-					draft.Docker.ContainerRoot = config.PathToAbs(
-						config.PathToRel(draft.Docker.ContainerRoot, oldRoot), newRoot,
-					)
-				}
-				for _, member := range draft.Members {
-					if member != nil {
-						member.HomeDirectory = config.PathToAbs(
-							config.PathToRel(member.HomeDirectory, oldRoot), newRoot,
-						)
-					}
-				}
+			if req.Server.RootDirectory != draft.Server.RootDirectory {
+				return ErrRootDirectoryReadOnly
 			}
 			draft.Server = req.Server
 		}
@@ -113,12 +100,6 @@ func ConfigUpdate(req ConfigPatch, validateRoot func(string) error) (string, err
 			if err := dockerTLSMerge(req.Docker, draft.Docker); err != nil {
 				return err
 			}
-			if oldRoot != newRoot && draft.Docker != nil &&
-				req.Docker.ContainerRoot == draft.Docker.ContainerRoot {
-				req.Docker.ContainerRoot = config.PathToAbs(
-					config.PathToRel(req.Docker.ContainerRoot, oldRoot), newRoot,
-				)
-			}
 			for _, registry := range req.Docker.Registries {
 				if registry == nil {
 					continue
@@ -146,11 +127,6 @@ func ConfigUpdate(req ConfigPatch, validateRoot func(string) error) (string, err
 		}
 		if req.Links != nil {
 			draft.Links = req.Links
-		}
-		if validateRoot != nil && (oldRoot != newRoot || newRoot != config.Current().Server.RootDirectory) {
-			if err := validateRoot(newRoot); err != nil {
-				return &InvalidRootError{cause: err}
-			}
 		}
 		return nil
 	})

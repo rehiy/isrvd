@@ -39,9 +39,8 @@ func (app *App) systemConfigUpdate(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	revision, err := system.ConfigUpdate(req, app.options.ValidateRoot)
+	revision, err := system.ConfigUpdate(req)
 	if err != nil {
-		var invalidRoot *system.InvalidRootError
 		status := http.StatusInternalServerError
 		switch {
 		case errors.Is(err, config.ErrRevisionConflict):
@@ -49,7 +48,7 @@ func (app *App) systemConfigUpdate(c *gin.Context) {
 			return
 		case errors.Is(err, config.ErrReloadPending):
 			status = http.StatusConflict
-		case errors.Is(err, config.ErrInvalidNotifyConfig), errors.Is(err, config.ErrInvalidClusterConfig), errors.As(err, &invalidRoot):
+		case errors.Is(err, config.ErrInvalidNotifyConfig), errors.Is(err, config.ErrInvalidClusterConfig), errors.Is(err, system.ErrRootDirectoryReadOnly):
 			status = http.StatusBadRequest
 		}
 		respondError(c, status, err.Error())

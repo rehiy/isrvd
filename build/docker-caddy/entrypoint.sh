@@ -16,7 +16,7 @@ CADDY_DIR="/data/caddy"
 CADDY_CONF="$CADDY_DIR/caddy.json"
 DEFAULTS_DIR="/etc/defaults"
 
-mkdir -p "$CONF_DIR" "$CADDY_DIR"
+mkdir -p "$CADDY_DIR"
 
 # 旧版布局 conf/caddy.json -> caddy/caddy.json（只复制，保留旧文件以便回滚）
 if [ -f "$CONF_DIR/caddy.json" ] && [ ! -e "$CADDY_CONF" ]; then
@@ -25,26 +25,16 @@ if [ -f "$CONF_DIR/caddy.json" ] && [ ! -e "$CADDY_CONF" ]; then
 fi
 
 # 默认配置模板不存在则自动拷贝
-install_default "$DEFAULTS_DIR/isrvd.yml" "$CONF_DIR/isrvd.yml"
+init_isrvd_config /data "$DEFAULTS_DIR/isrvd.yml"
 install_default "$DEFAULTS_DIR/caddy.json" "$CADDY_CONF"
 
-# ------------------------------------------
-# 确保关键配置文件确实存在
-# ------------------------------------------
-
-for required in "$CONF_DIR/isrvd.yml" "$CADDY_CONF"; do
-    if [ ! -f "$required" ]; then
-        echo "[error] Required config not found: $required"
-        exit 1
-    fi
-done
-chmod 600 "$CONF_DIR/isrvd.yml" "$CADDY_CONF"
+chmod 600 "$CADDY_CONF"
 
 # ------------------------------------------
 # 输出默认密码提示信息
 # ------------------------------------------
 
-print_default_password_notice "$CONF_DIR/isrvd.yml"
+print_default_password_notice "$ISRVD_LOCAL_CONFIG"
 
 # ------------------------------------------
 # 初始化 runit 服务

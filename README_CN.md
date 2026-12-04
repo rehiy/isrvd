@@ -96,15 +96,15 @@ bash <(curl -fsSL https://jscdn.rehi.org/gh/rehiy/isrvd/scripts/isrvd-docker.sh)
 
 `isrvd-system.sh install --caddy` / `--apisix` 现在选择独立组件；需要一体化容器请使用 `isrvd-docker.sh install --caddy` / `--apisix`。`--systemd`、`--docker` 在各自脚本中可省略。Docker 版容器名为 `isrvd`，独立组件名为 `isrvd-caddy`、`isrvd-apisix`、`isrvd-etcd`。
 
-数据目录须为非根绝对路径，不能包含 `.`、`..` 路径段、冒号、反斜杠或控制字符，也不能与 `/usr/local/isrvd` 安装目录重叠；脚本用 `realpath` 解析路径，选择网关时，组件子目录及配置文件不能通过符号链接重定向。各组件的配置与数据集中在自己的目录（独立组件与全容器镜像一致）：`caddy/{caddy.json,config}`（含证书等存储）、`etcd/`、`apisix/{apisix.yaml,conf,cert,logs}`。`update` 会迁移旧布局（`conf/components`、`caddy-config`、`conf/caddy.json`、`conf/apisix.yaml`），新容器运行后清理旧文件；全容器镜像启动时也会复制；isrvd 主配置仍为 `/usr/local/isrvd/config.yml`。`--data` 仅用于新安装，不会迁移已有数据。
+数据目录须为非根绝对路径，不能包含 `.`、`..` 路径段、冒号、反斜杠或控制字符，也不能与 `/usr/local/isrvd` 安装目录重叠；脚本用 `realpath` 解析路径，选择网关时，组件子目录及配置文件不能通过符号链接重定向。各组件的配置与数据集中在自己的目录（独立组件与全容器镜像一致）：`caddy/{caddy.json,config}`（含证书等存储）、`etcd/`、`apisix/{apisix.yaml,conf,cert,logs}`。`update` 会迁移旧布局（`conf/components`、`caddy-config`、`conf/caddy.json`、`conf/apisix.yaml`），新容器运行后清理旧文件；全容器镜像启动时也会复制。新安装的 isrvd 主配置位于 `DATA/isrvd.yml`（0600），系统服务保留 `/usr/local/isrvd/config.yml` 兼容链接。安装脚本在启动兼容的部署时，将受管的 `DATA/conf/isrvd.yml` 迁到 `DATA/isrvd.yml`。新旧文件内容冲突时在停服前中止。启动验证后，旧文件归档为 `conf/isrvd.yml.migrated.*`。显式指定的外部配置地址保持有效。旧版 Docker 镜像和手动替换容器仍支持旧路径。`--data` 仅用于新安装，不会迁移已有数据。
 
-更新和卸载必须使用对应脚本，不再自动切换部署方式：`isrvd-system.sh update` 更新二进制及所属组件，从所属容器的实际 bind 挂载恢复组件数据目录，挂载不一致时在停服前中止；`isrvd-docker.sh update` 重建主容器。保留已有配置和角色；Docker 更新保留镜像 tag，也可用 `isrvd-docker.sh update --tag YOUR_PUBLISHED_TAG --variant apisix` 更换标签；容器替换失败时恢复旧容器。组件沿用安装时固定的镜像版本，不自动跨版本升级。`isrvd-system.sh uninstall` 删除系统服务及所属组件，保留实际组件数据目录；`isrvd-docker.sh uninstall` 只删除主容器，保留 `/srv/isrvd`。系统服务卸载前请先备份 `/usr/local/isrvd/config.yml`。
+更新和卸载必须使用对应脚本，不再自动切换部署方式：`isrvd-system.sh update` 更新二进制及所属组件，从所属容器的实际 bind 挂载恢复组件数据目录，挂载不一致时在停服前中止；`isrvd-docker.sh update` 重建主容器。保留已有配置和角色；Docker 更新保留镜像 tag，也可用 `isrvd-docker.sh update --tag YOUR_PUBLISHED_TAG --variant apisix` 更换标签；容器替换失败时恢复旧容器。组件沿用安装时固定的镜像版本，不自动跨版本升级。`isrvd-system.sh uninstall` 删除系统服务及所属组件，保留主配置和实际数据目录。若主配置仍位于旧版安装目录，先复制到 `DATA/isrvd.yml`。`isrvd-docker.sh uninstall` 只删除主容器，保留实际挂载的数据目录。
 
 应用此次 APISIX 安全更新时，一体化部署须拉取已用新基础镜像重新构建并发布的 isrvd 镜像，再执行 `isrvd-docker.sh update` 重建容器；已有系统服务部署须显式将独立 APISIX 组件替换为 `apache/apisix:3.21.0-debian`，保留原有挂载、环境变量、网络和安装器标签，仅执行 `isrvd-system.sh update` 会沿用旧版本。升级前备份 APISIX 配置和 etcd；`deployment.admin.admin_key` 中每个条目须显式设置 `admin` 或 `viewer` 角色，密钥须为字符串，内置模板已符合要求。启用插件字段加密时，滚动升级期间避免 Admin API 写入；3.21.0 写入带新 `$ENC$v1$` 标记的数据后，回退旧版本须恢复升级前的 etcd 快照，仅恢复旧容器不会恢复数据。替换后检查 APISIX 启动、带密钥的 Admin API 和 HTTP/HTTPS 代理访问。
 
 在线入口 `/install/`（或 `?script=systemd`）提供系统服务脚本，`/install/?script=docker` 提供全容器化脚本，二者独立缓存。发布包包含两份脚本；旧的本地安装器可能不识别新包内的脚本文件，请使用最新在线脚本执行更新。
 
-系统服务 + APISIX 可通过环境变量 `ISRVD_APISIX_ADMIN_KEY` 提供 32-128 个字母、数字、`_` 或 `-` 组成的非纯数字密钥；未设置时随机生成。脚本把同一密钥通过环境传入 APISIX 容器，并写入仅 root 可读的 `/usr/local/isrvd/config.yml`（0600）中 `apisix.adminKey`，管理地址为 `http://127.0.0.1:9180/apisix/admin`；不会打印密钥或依赖 Go 环境变量覆盖。更新沿用已有组件密钥，修复此前遗漏的管理路径和密钥配置，不读取安装器环境来轮换密钥。请保护配置文件及其备份。APISIX 就绪检查会验证带密钥的 Admin API，保留配置与传入密钥不匹配时安装会失败并回滚。
+系统服务 + APISIX 可通过环境变量 `ISRVD_APISIX_ADMIN_KEY` 提供 32-128 个字母、数字、`_` 或 `-` 组成的非纯数字密钥；未设置时随机生成。脚本把同一密钥通过环境传入 APISIX 容器，并写入主配置的 `apisix.adminKey`（新安装为仅 root 可读的 `DATA/isrvd.yml`，权限 0600），管理地址为 `http://127.0.0.1:9180/apisix/admin`；不会打印密钥或依赖 Go 环境变量覆盖。更新沿用已有组件密钥，修复此前遗漏的管理路径和密钥配置，不读取安装器环境来轮换密钥。请保护配置文件及其备份。APISIX 就绪检查会验证带密钥的 Admin API，保留配置与传入密钥不匹配时安装会失败并回滚。
 
 系统服务安装在解压前完成密钥、组件镜像和归档预检；后续失败或可捕获中断会回滚本次创建的二进制、链接、服务及所属容器，保留组件数据，允许重新安装。组件更新若因强制终止留下 `isrvd-组件-update-backup`，后续更新会在停服前中止；请确认备份归属并手动恢复，或运行 `isrvd-system.sh uninstall` 清理所属正常及备份容器后重装。内置 `slim` / `latest` / `caddy` / `apisix` 标签必须匹配对应的端口布局；安装及更新都会拒绝不一致的 `--variant`，自定义标签可显式指定布局。
 
@@ -266,20 +266,20 @@ bash <(curl -sL https://jscdn.rehi.org/gh/rehiy/isrvd/scripts/isrvd-system.sh) d
 ./isrvd
 
 # 本地 YAML
-ISRVD_CONFIG=/data/conf/isrvd.yml ./isrvd
+ISRVD_CONFIG=/data/isrvd.yml ./isrvd
 
 # etcd
-etcdctl put /isrvd/config "$(cat /data/conf/isrvd.yml)"
+etcdctl put /isrvd/config "$(cat /data/isrvd.yml)"
 ISRVD_CONFIG="etcd://user:pass@127.0.0.1:2379/isrvd/config?scheme=http&timeout=5s" ./isrvd
 
 # etcd key 不存在时，用 fallback YAML 初始化并写入 etcd
-ISRVD_CONFIG="etcd://127.0.0.1:2379/isrvd/config?fallback=/data/conf/isrvd.yml" ./isrvd
+ISRVD_CONFIG="etcd://127.0.0.1:2379/isrvd/config?fallback=/data/isrvd.yml" ./isrvd
 
 # etcd 完整配置示例
 # etcd://user:pass@host1:2379,host2:2379/key?scheme=http&timeout=5s&fallback=/path/config.yml
 ```
 
-**etcd** 认证可省略，也可用 `ETCD_USERNAME` / `ETCD_PASSWORD` 补充或覆盖 URI 中的认证信息。etcd key 发生 PUT 变更时，isrvd 会重载配置、注册中心和业务服务。计划任务、SSH 主机与凭据等业务数据同样存入 etcd（key 为 `<配置 key>/cron.yml` 等），业务数据 key 缺失时导入 `rootDirectory` 下的同名文件，后续读写使用 etcd，本地来源文件作为导入副本保留；审计与监控日志写本地。通过系统配置 API 保存的本地 YAML 也会立即触发重载；若直接在磁盘上修改 YAML，则需发送 `SIGHUP` 或重启进程。
+**etcd** 认证可省略，也可用 `ETCD_USERNAME` / `ETCD_PASSWORD` 补充或覆盖 URI 中的认证信息。etcd key 发生 PUT 变更时，isrvd 会重载配置、注册中心和业务服务。计划任务、SSH 主机与凭据等业务数据同样存入 etcd（key 为 `<配置 key>/cron.yml` 等），业务数据 key 缺失时导入 `rootDirectory` 下的同名文件，后续读写使用 etcd，本地来源文件作为导入副本保留；审计与监控日志写本地。通过系统配置 API 保存的本地 YAML 也会立即触发重载；若直接在磁盘上修改 YAML，则需发送 `SIGHUP` 或重启进程。`server.rootDirectory` 在系统配置 API 中只读，通过 YAML 或 etcd 修改后须重启 isrvd。
 
 ### 配置项
 

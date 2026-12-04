@@ -61,11 +61,11 @@ isrvd
 
 **安装脚本**：系统服务使用 `/install/` 或本地 `isrvd-system.sh`，全容器化使用 `/install/?script=docker` 或本地 `isrvd-docker.sh`。在 `install` 前导出上述环境变量；默认角色为单机，系统服务写入仅 root 可读的 systemd drop-in（`installer.conf`），Docker 脚本传入容器环境。Docker 的 agent 模式不发布 8080（Caddy/APISIX 业务端口仍按镜像发布）。更新及卸载使用对应脚本，`update` 保留现有角色，不读取安装器环境来切换角色。
 
-两种安装脚本均可用 `install --data PATH` 指定持久化数据根目录（默认 `/srv/isrvd`），例如 `bash isrvd-system.sh install --data /mnt/isrvd-data`。主配置为 `DATA/conf/isrvd.yml`（0600）；目录须为非根绝对路径、不能与安装目录重叠。`update` 恢复原有挂载，不接受用 `--data` 迁移已有数据；卸载保留数据目录与主配置。
+两种安装脚本均可用 `install --data PATH` 指定持久化数据根目录（默认 `/srv/isrvd`），例如 `bash isrvd-system.sh install --data /mnt/isrvd-data`。主配置为 `DATA/isrvd.yml`（0600）。安装器在启动兼容的部署时，把受管的 `DATA/conf/isrvd.yml` 迁到新路径，新服务验证成功后将旧文件归档为 `conf/isrvd.yml.migrated.*`。目录须为非根绝对路径、不能与安装目录重叠。`update` 恢复原有挂载，不接受用 `--data` 迁移已有数据；卸载保留数据目录与主配置。
 
 Docker `update` 会临时保留旧容器（更名为 `isrvd-update-backup`），新容器通过启动检查后才删除旧容器；失败时恢复旧容器。更新中断遗留备份容器时需先处理再重试。
 
-**Docker 手动运行**：提前准备完整的 `/srv/isrvd/conf/isrvd.yml`，中控和受管机使用各自的数据目录：
+**Docker 手动运行**：提前准备完整的 `/srv/isrvd/isrvd.yml`，中控和受管机使用各自的数据目录：
 
 ```bash
 # 中控（8080 为对外入口）
@@ -120,8 +120,8 @@ ISRVD_MODE=agent ISRVD_CENTER_URL=https://center.example.com ISRVD_NODE_TOKEN="<
 - 节点管理操作、节点上的写操作与 WebSocket 都记入中控审计页面：复用对应业务路由的审计声明（默认审计写操作和 WebSocket，Compose 预览显式跳过，WebSocket 在会话结束时记录），操作人是中控登录用户，URI 带 `/n/<节点ID>/` 前缀，请求体脱敏。受管机本机审计中同一操作记录为其本地创始人。
 - 审计与 token 认证失败限流统一使用连接对端 IP，不采信 `X-Forwarded-For` 或 `X-Real-IP`；转发到中控内部服务时重新生成来源 IP 头。因此中控上游与受管机本机审计只记录回环或隧道来源，真实客户端 IP 以网关审计为准；部署在反向代理后，审计记录代理 IP，同一代理后的客户端共享限流额度。
 - AI 助手在节点页面下仍作用于中控本机。
-- 配置重载后，`allowedOrigins` 与 `rootDirectory` 的变化对中控即时生效（新节点表加载成功后关闭在新表中缺失、失效或令牌变更的会话，并按新表恢复监听。加载失败时保留旧状态，并在后续配置发布时重试）；部署环境变量与 `listenAddr` 需重启。
-- **节点离线告警**：在中控「系统配置 → 告警通知」开启 `notify.events.nodeEnabled` 并配置 Webhook 后，每 30 秒检查已激活节点的隧道在线状态，持续离线约 90–120 秒时告警，重连后发一次恢复通知。待接入、吊销与删除节点不触发；中控重启会重建告警观察基线，不保留历史故障状态。节点告警使用现有 Webhook 模板，不新开端口或增加 Agent 协议字段。
+- 配置重载后，`allowedOrigins` 对中控即时生效。部署环境变量、`listenAddr` 和 `rootDirectory` 需重启；中控启动时读取该目录对应的节点表并恢复端口转发监听。
+- **节点离线告警**：开关仅在中控本机视角的「系统配置 → 告警通知」中显示。开启 `notify.events.nodeEnabled` 并配置 Webhook 后，每 30 秒检查已激活节点的隧道在线状态，持续离线约 90–120 秒时告警，重连后发一次恢复通知。待接入、吊销与删除节点不触发；中控重启会重建告警观察基线，不保留历史故障状态。节点告警使用现有 Webhook 模板，不新开端口或增加 Agent 协议字段。
 - 中控为单实例设计；重启时节点短暂断开，受管机自动重连：指数退避每次翻倍，上限 60 秒，等待取 [d/2, d] 的随机值，连接稳定超过 30 秒后重置；被拒绝（401/403）时每 60 秒重试。
 - 兼容性以能力协商为准，**不要求版本号一致**。中控连接后读取受管机隧道内的 `GET /agent/info`（返回 `mode`、`version`、`hostname`、`os`、`arch`、`features`）：基础 HTTP 转发始终放行，未提供该接口或协商失败时同样放行。可选功能（如端口转发）按 `features` 逐项判断，缺失时仅该功能不可用，节点列表以图标标出「部分功能不可用」。
 
@@ -150,17 +150,17 @@ ISRVD_MODE=agent ISRVD_CENTER_URL=https://center.example.com ISRVD_NODE_TOKEN="<
 |------|------|
 | `node.go` | `Node` 持久化实体、`NodeInfo` 响应、创建/重命名请求及校验 |
 | `service.go` | 服务生命周期；节点创建（含 token 生成）/查询/重命名/吊销/删除 |
-| `store.go` | `node-list.yml` 的读取、并发修改、提交和数据目录切换 |
+| `store.go` | `node-list.yml` 的读取、并发修改和提交 |
 | `auth.go` | 握手认证与限流、token 哈希比较、握手预占释放；认证、吊销、删除共用服务锁 |
 | `session.go` | 会话登记/释放、在线状态投影、隧道传输、延迟采样与协议协商 |
 | `portmap.go` | 端口转发规则模型与校验 |
 | `portmap_rules.go` | 中控侧规则提交、失败回滚和恢复持久化规则 |
 | `portmap_listener.go` | 中控侧套接字绑定、监听生命周期与 TCP/UDP 转发 |
-| `proxy.go` | 经隧道转发节点业务请求 |
+| `proxy.go` | 经隧道转发节点业务请求，网关在转发前剥离用户凭据 |
 
 - `server/cluster/agent/` 的 `client.go` 连接中控、自动重连并分流，`proxy.go` 代理本机 API 并上报能力，`portmap.go` 连接转发目标。
 - `server/cluster/tunnel/` 提供接入路径、能力协商类型、端口转发头、UDP 分帧和 TCP 中继。
 - `server/config/cluster.go` 读取并校验部署环境变量，是运行模式常量 `ModeServer`、`ModeCenter`、`ModeAgent` 的唯一来源。端口转发规则按节点保存，由 `server/cluster/node/portmap.go` 校验。
-- `server/cmd/server/launch.go` 根据模式启动单机应用，或调用 `server/cluster/` 的 `RunCenter`（`center.go`）、`RunAgent`（`agent.go`）。中控装配节点服务和告警，向 `server/app` 提供节点权限元数据和根目录校验、切换回调；本机不注册节点 API。网关匹配规范路由键，再调用本机实例的认证、启动数据和审计入口；账户身份头规则仍在 `server/service/account/gateway.go`。公网网关意外停止时，中控结束本机服务并返回错误。
-- `server/cluster/gateway/`：`gateway.go` 装配与路由，`node.go` 声明节点管理路由及其权限元数据，并处理节点 WebSocket 接入，`proxy.go` 节点视角的请求分流与转发（转发前剥离用户凭据），`bootstrap.go` 节点视角的启动数据聚合，`middleware.go` 复用认证/权限/审计，并通过 `Options` 注入的 `TrustIdentity`、`CredentialHeaders` 清理与重建身份头、剥离凭据头，`response.go` 统一 JSON 输出。
+- `server/cmd/server/launch.go` 根据模式启动单机应用，或调用 `server/cluster/` 的 `RunCenter`（`center.go`）、`RunAgent`（`agent.go`）。中控装配节点服务和告警，向 `server/app` 提供节点权限元数据；本机不注册节点 API。网关匹配规范路由键，再调用本机实例的认证、启动数据和审计入口；账户身份头规则仍在 `server/service/account/gateway.go`。公网网关意外停止时，中控结束本机服务并返回错误。
+- `server/cluster/gateway/`：`gateway.go` 装配与路由，`permission.go` 声明节点管理路由及账户权限目录，`node.go` 处理节点管理和 WebSocket 接入，`proxy.go` 节点视角的请求分流与转发（转发前剥离用户凭据），`bootstrap.go` 节点视角的启动数据聚合，`middleware.go` 复用认证/权限/审计，并通过 `Options` 注入的 `TrustIdentity`、`CredentialHeaders` 清理与重建身份头、剥离凭据头，`response.go` 统一 JSON 输出。
 - 前端（`webview/src/`）：`views/node/nodes.vue`（节点管理）、`views/node/portmaps.vue`（端口转发）、`views/node/widget/`（`node-actions`、`node-create-modal`、`node-edit-modal`、`portmap-actions`、`node-portmap-modal`）、`helper/node.ts`、`helper/portmap.ts`、`component/node-switcher.vue`、`stores/node.ts`（节点列表的唯一来源，含并发合并的 `load` 与共享轮询 `poll`，切换器、节点管理与端口转发页共用）。后端按节点整体替换规则，`portmapPatch` 在每次增删改前先读取最新规则列表，避免覆盖他人修改。

@@ -34,15 +34,13 @@ func RunCenter(ctx context.Context) error {
 		return err
 	}
 	defer private.Close()
-	nodes, err := node.NewService(cfg)
+	nodes, err := node.NewService(cfg.Server.RootDirectory)
 	if err != nil {
 		return err
 	}
 	local := app.New(app.StartOptions{
 		PermissionRoutes: nodePermissionRoutes(),
 		NodeManagement:   true,
-		ValidateRoot:     node.ValidateRoot,
-		ApplyRoot:        nodes.ApplyRoot,
 	})
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -107,7 +105,7 @@ func loopbackListen() (net.Listener, error) {
 }
 
 func nodePermissionRoutes() []app.Route {
-	entries := gateway.NodePermissionRoutes()
+	entries := gateway.PermissionRoutes()
 	routes := make([]app.Route, 0, len(entries))
 	for _, entry := range entries {
 		routes = append(routes, app.Route{
