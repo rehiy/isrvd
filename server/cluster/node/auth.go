@@ -5,8 +5,6 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
-	"net/http"
-	"strings"
 	"sync"
 	"time"
 )
@@ -20,13 +18,11 @@ var (
 )
 
 // Authenticate 按完整 token 的哈希查找节点，并在同一把锁内激活及预占握手。
-// token 只通过 Authorization 头传递，不放在 URL 中。
-func (s *Service) Authenticate(r *http.Request, ip string) (*Node, error) {
+func (s *Service) Authenticate(token, ip string) (*Node, error) {
 	if !s.authLimit.allow(ip) {
 		return nil, ErrRateLimited
 	}
-	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok || len(token) < 64 || len(token) > 96 {
+	if len(token) < 64 || len(token) > 96 {
 		logger.Warn("节点接入被拒绝", "reason", "missing_or_invalid_authorization", "remote", ip)
 		s.authLimit.record(ip)
 		return nil, ErrUnauthorized

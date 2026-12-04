@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -13,6 +14,7 @@ import (
 
 	"isrvd/pkgs/helper"
 	"isrvd/server/cluster/node"
+	"isrvd/server/cluster/tunnel"
 )
 
 func (g *gateway) nodeList(w http.ResponseWriter, r *http.Request) {
@@ -57,7 +59,7 @@ func (g *gateway) nodeConnect() http.Handler {
 	ws := &websocket.ServerConfig{WriteTimeout: 15 * time.Second}
 	r := gin.New()
 	r.Use(httpd.Recovery())
-	r.GET("/api/node/connect", func(c *gin.Context) {
+	r.GET(tunnel.ConnectPath, func(c *gin.Context) {
 		// 浏览器发起的 WebSocket 必带 Origin；受管机不是浏览器，带 Origin 的一律拒绝，
 		// 这样即使令牌泄漏，也无法被跨站页面利用
 		if c.GetHeader("Origin") != "" {
@@ -65,7 +67,11 @@ func (g *gateway) nodeConnect() http.Handler {
 			c.Abort()
 			return
 		}
-		n, err := g.Nodes.Authenticate(c.Request, helper.RemoteHost(c.Request))
+		token, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
+		if !ok {
+			token = ""
+		}
+		n, err := g.Nodes.Authenticate(token, helper.RemoteHost(c.Request))
 		if err != nil {
 			nodeFail(c.Writer, c.Request, err)
 			c.Abort()

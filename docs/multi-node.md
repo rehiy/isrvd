@@ -142,7 +142,7 @@ ISRVD_MODE=agent ISRVD_CENTER_URL=https://center.example.com ISRVD_NODE_TOKEN="<
 
 ## 代码职责与文件组织
 
-多节点代码集中在 `server/cluster/`，两个 Go 子包各自保留边界：`gateway` 依赖 `node`，本机 `server/app` 不依赖 `server/cluster`。
+`server/cluster/` 的根包装配中控和受管机。`gateway` 把节点管理请求交给 `node`，`agent` 负责受管机侧，双方通过 `tunnel` 共享协议。
 
 `server/cluster/node/`：
 
@@ -153,15 +153,14 @@ ISRVD_MODE=agent ISRVD_CENTER_URL=https://center.example.com ISRVD_NODE_TOKEN="<
 | `store.go` | `node-list.yml` 的读取、并发修改和提交 |
 | `auth.go` | 握手认证与限流、token 哈希比较、握手预占释放；认证、吊销、删除共用服务锁 |
 | `session.go` | 会话登记/释放、在线状态投影、隧道传输、延迟采样与协议协商 |
-| `agent.go` | 两端共用的能力协商（`AgentInfo`、能力标识）与受管机常连客户端；隧道流按首字节分流为 HTTP 与端口转发 |
 | `portmap.go` | 端口转发规则模型与校验 |
-| `portmap_wire.go` | 转发线路头部、UDP 分帧与双向中继工具（两端共用），以及受管机侧处理转发流的入口 |
-| `portmap_listener.go` | 中控侧 TCP/UDP 监听器与生命周期 |
-| `proxy.go` | 节点业务转发（不处理用户凭据，由网关负责剥离） |
+| `portmap_rules.go` | 中控侧规则提交、失败回滚和恢复持久化规则 |
+| `portmap_listener.go` | 中控侧套接字绑定、监听生命周期与 TCP/UDP 转发 |
+| `proxy.go` | 经隧道转发节点业务请求，网关在转发前剥离用户凭据 |
 
-其他：
-
+- `server/cluster/agent/` 的 `client.go` 连接中控、自动重连并分流，`proxy.go` 代理本机 API 并上报能力，`portmap.go` 连接转发目标。
+- `server/cluster/tunnel/` 提供接入路径、能力协商类型、端口转发头、UDP 分帧和 TCP 中继。
 - `server/config/cluster.go` 读取并校验部署环境变量，是运行模式常量 `ModeServer`、`ModeCenter`、`ModeAgent` 的唯一来源。端口转发规则按节点保存，由 `server/cluster/node/portmap.go` 校验。
-- `server/cmd/server/launch.go` 根据模式启动单机应用，或调用 `server/cluster/launch.go` 的 `RunCenter`、`RunAgent`。中控装配节点服务和告警，向 `server/app` 提供节点权限元数据；本机不注册节点 API。网关匹配规范路由键，再调用本机实例的认证、启动数据和审计入口；账户身份头规则仍在 `server/service/account/gateway.go`。公网网关意外停止时，中控结束本机服务并返回错误。
-- `server/cluster/gateway/`：`gateway.go` 装配与路由，`permission.go` 声明节点管理路由及账户权限目录，`node.go` 节点管理与 WebSocket 接入，`proxy.go` 节点视角的请求分流与转发（转发前剥离用户凭据），`bootstrap.go` 节点视角的启动数据聚合，`middleware.go` 复用认证/权限/审计，并通过 `Options` 注入的 `TrustIdentity`、`CredentialHeaders` 清理与重建身份头、剥离凭据头，`response.go` 统一 JSON 输出。
+- `server/cmd/server/launch.go` 根据模式启动单机应用，或调用 `server/cluster/` 的 `RunCenter`（`center.go`）、`RunAgent`（`agent.go`）。中控装配节点服务和告警，向 `server/app` 提供节点权限元数据；本机不注册节点 API。网关匹配规范路由键，再调用本机实例的认证、启动数据和审计入口；账户身份头规则仍在 `server/service/account/gateway.go`。公网网关意外停止时，中控结束本机服务并返回错误。
+- `server/cluster/gateway/`：`gateway.go` 装配与路由，`permission.go` 声明节点管理路由及账户权限目录，`node.go` 处理节点管理和 WebSocket 接入，`proxy.go` 节点视角的请求分流与转发（转发前剥离用户凭据），`bootstrap.go` 节点视角的启动数据聚合，`middleware.go` 复用认证/权限/审计，并通过 `Options` 注入的 `TrustIdentity`、`CredentialHeaders` 清理与重建身份头、剥离凭据头，`response.go` 统一 JSON 输出。
 - 前端（`webview/src/`）：`views/node/nodes.vue`（节点管理）、`views/node/portmaps.vue`（端口转发）、`views/node/widget/`（`node-actions`、`node-create-modal`、`node-edit-modal`、`portmap-actions`、`node-portmap-modal`）、`helper/node.ts`、`helper/portmap.ts`、`component/node-switcher.vue`、`stores/node.ts`（节点列表的唯一来源，含并发合并的 `load` 与共享轮询 `poll`，切换器、节点管理与端口转发页共用）。后端按节点整体替换规则，`portmapPatch` 在每次增删改前先读取最新规则列表，避免覆盖他人修改。

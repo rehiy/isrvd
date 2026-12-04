@@ -1,47 +1,25 @@
-package node
+package agent
 
 import (
 	"bufio"
 	"context"
-	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
-	"net/http/httputil"
 	"net/url"
-	"os"
-	"runtime"
 	"sync"
 	"time"
 
+	"github.com/rehiy/libgo/logman"
 	"github.com/rehiy/libgo/wstunnel"
 
-	"isrvd/server/config"
+	"isrvd/server/cluster/tunnel"
 )
 
-// ─── 两端共用的能力协商；中控侧实现见 session.go，受管机侧实现见下文 ───
+var logger = logman.Named("node")
 
-// AgentInfoPath 仅供隧道内能力协商，不经 /api/ 转发或暴露给页面。
-const AgentInfoPath = "/agent/info"
-
-// FeaturePortMap 写入 AgentInfo.Features，表示受管机可处理转发流。
-const FeaturePortMap = "portmap"
-
-// AgentInfo agent 自身的版本与平台信息，供中控做能力协商
-type AgentInfo struct {
-	Mode     string `json:"mode"`     // 运行模式，agent 恒为 agent
-	Version  string `json:"version"`  // 程序版本
-	Hostname string `json:"hostname"` // 主机名
-	OS       string `json:"os"`       // 操作系统
-	Arch     string `json:"arch"`     // CPU 架构
-
-	Features []string `json:"features,omitempty"` // 可选能力，如 portmap（端口转发）
-}
-
-// ─── 受管机侧 ───
-
-// AgentOptions 受管机隧道客户端配置
-type AgentOptions struct {
+// Options 受管机隧道客户端配置
+type Options struct {
 	CenterURL string                 // 中控地址（http(s)://host:port，不含 /api）
 	NodeToken string                 // 节点令牌，由中控生成并从环境变量传入；不另存凭据文件
 	Upstream  *url.URL               // 本机 isrvd 的回环地址
@@ -49,16 +27,16 @@ type AgentOptions struct {
 	Version   string                 // 程序版本
 }
 
-// Agent 受管机侧隧道客户端：用节点令牌连接中控、保持常连，并把中控经隧道转发来的请求交给本机 isrvd。
+// Client 受管机侧隧道客户端：用节点令牌连接中控、保持常连，并把中控经隧道转发来的请求交给本机 isrvd。
 // 自身不监听任何端口。
-type Agent struct {
-	opt     AgentOptions
+type Client struct {
+	opt     Options
 	handler http.Handler
 }
 
-// NewAgent 创建隧道客户端
-func NewAgent(opt AgentOptions) *Agent {
-	a := &Agent{opt: opt}
+// New 创建隧道客户端
+func New(opt Options) *Client {
+	a := &Client{opt: opt}
 	a.handler = a.newHandler()
 	return a
 }
@@ -66,13 +44,13 @@ func NewAgent(opt AgentOptions) *Agent {
 const retryDelay = time.Minute
 
 // Run 阻塞运行常连循环，ctx 取消后返回
-func (a *Agent) Run(ctx context.Context) {
+func (a *Client) Run(ctx context.Context) {
 	for ctx.Err() == nil {
 		logger.Info("正在连接中控", "center", a.opt.CenterURL)
 		err := wstunnel.Maintain(ctx, wstunnel.MaintainOptions{
 			Dial: func(ctx context.Context) (*wstunnel.Session, error) {
 				return wstunnel.Dial(ctx, wstunnel.DialOptions{
-					URL:    a.opt.CenterURL + "/api/node/connect",
+					URL:    a.opt.CenterURL + tunnel.ConnectPath,
 					Header: http.Header{"Authorization": {"Bearer " + a.opt.NodeToken}},
 				})
 			},
@@ -96,7 +74,7 @@ func (a *Agent) Run(ctx context.Context) {
 }
 
 // serve 在隧道上接受中控发起的流直到会话关闭：HTTP 流交给 http.Server，端口转发流直接中继。
-func (a *Agent) serve(sess *wstunnel.Session) {
+func (a *Client) serve(sess *wstunnel.Session) {
 	srv := &http.Server{
 		Handler:           a.handler,
 		ReadHeaderTimeout: 10 * time.Second,
@@ -131,11 +109,21 @@ func dispatchStream(conn net.Conn, httpConns *streamListener) {
 		_ = conn.Close()
 		return
 	}
-	if first[0] == portmapMagic {
+	if first[0] == tunnel.PortMapMagic {
 		servePortMap(conn, r)
 		return
 	}
 	httpConns.push(&bufConn{Conn: conn, r: r})
+}
+
+// bufConn 让已偷看首字节的连接继续经 bufio 读取，不丢失缓冲内的数据。
+type bufConn struct {
+	net.Conn
+	r *bufio.Reader
+}
+
+func (c *bufConn) Read(p []byte) (int, error) {
+	return c.r.Read(p)
 }
 
 // streamListener 把已分流的 HTTP 流交给 http.Server。
@@ -178,54 +166,4 @@ func (a streamAddr) Network() string {
 }
 func (a streamAddr) String() string {
 	return string(a)
-}
-
-// newHandler 只放行 /api/ 与自身信息接口；其余路径一律 404。
-// 转发给本机 isrvd 的请求会换成本机签发的 API 令牌，用户凭据与来源 Origin 都不下发。
-func (a *Agent) newHandler() http.Handler {
-	proxy := &httputil.ReverseProxy{
-		Rewrite: func(pr *httputil.ProxyRequest) {
-			pr.SetURL(a.opt.Upstream)
-			h := pr.Out.Header
-			token, err := a.opt.Token()
-			if err != nil {
-				logger.Warn("签发本机访问令牌失败", "error", err)
-			}
-			h.Set("Authorization", "Bearer "+token)
-			h.Del("Cookie")
-			h.Del("Origin") // 来源已由中控确认，本机 isrvd 若配置了 Origin 白名单不应拒绝它
-			q := pr.Out.URL.Query()
-			q.Del("token")
-			pr.Out.URL.RawQuery = q.Encode()
-		},
-		FlushInterval: -1, // SSE、容器日志等流式响应需要立即刷新
-		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			if errors.Is(err, context.Canceled) {
-				return
-			}
-			logger.Warn("转发到本机 isrvd 失败", "path", r.URL.Path, "error", err)
-			writeError(w, r, http.StatusBadGateway, "本机 isrvd 不可用")
-		},
-	}
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET "+AgentInfoPath, func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		_ = json.NewEncoder(w).Encode(map[string]any{"success": true, "payload": localAgentInfo(a.opt.Version)})
-	})
-	mux.Handle("/api/", proxy)
-	return mux
-}
-
-// localAgentInfo 返回本机作为受管机对外报告的信息
-func localAgentInfo(version string) *AgentInfo {
-	hostname, _ := os.Hostname()
-	return &AgentInfo{
-		Mode:     config.ModeAgent,
-		Version:  version,
-		Hostname: hostname,
-		OS:       runtime.GOOS,
-		Arch:     runtime.GOARCH,
-		Features: []string{FeaturePortMap},
-	}
 }
