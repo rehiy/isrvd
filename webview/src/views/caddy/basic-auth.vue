@@ -222,10 +222,10 @@ export default toNative(CaddyBasicAuth)
           </div>
         </div>
         <div class="action-group">
+          <PageSearch v-model="searchText" search-key="caddy-basic-auth" :placeholder="$t('搜索路由或用户名...')" focus-color="cyan" type-to-search />
           <select v-if="showServerSelect" v-model="selectedServer" class="select-sm max-w-40" :title="$t('服务')" :aria-label="$t('服务')">
             <option v-for="server in servers" :key="serverID(server)" :value="serverID(server)">{{ server.name }}</option>
           </select>
-          <PageSearch v-model="searchText" search-key="caddy-basic-auth" :placeholder="$t('搜索路由或用户名...')" focus-color="cyan" type-to-search />
           <button class="btn btn-secondary" :disabled="loading || deleteLoading" :aria-busy="loading" @click="load()">
             <i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'"></i>{{ $t('刷新') }}
           </button>
@@ -235,7 +235,7 @@ export default toNative(CaddyBasicAuth)
         </div>
       </div>
       <!-- 移动端 -->
-      <div class="toolbar-mobile">
+      <div class="toolbar-mobile mb-3">
         <div class="title-group">
           <div class="page-icon bg-cyan-500">
             <i class="fas fa-lock text-white text-sm"></i>
@@ -246,9 +246,6 @@ export default toNative(CaddyBasicAuth)
           </div>
         </div>
         <div class="action-group-sm">
-          <select v-if="showServerSelect" v-model="selectedServer" class="select-sm max-w-28" :title="$t('服务')" :aria-label="$t('服务')">
-            <option v-for="server in servers" :key="serverID(server)" :value="serverID(server)">{{ server.name }}</option>
-          </select>
           <button class="btn btn-secondary btn-square" :disabled="loading || deleteLoading" :aria-busy="loading" :title="$t('刷新')" @click="load()">
             <i :class="loading ? 'fas fa-spinner fa-spin text-sm' : 'fas fa-rotate text-sm'"></i>
           </button>
@@ -257,11 +254,12 @@ export default toNative(CaddyBasicAuth)
           </button>
         </div>
       </div>
-    </div>
-
-    <!-- 移动端搜索 -->
-    <div class="mobile-search">
-      <PageSearch v-model="searchText" search-key="caddy-basic-auth" :placeholder="$t('搜索路由或用户名...')" width-class="w-full" focus-color="cyan" />
+      <div class="mobile-search inline-info -mx-4 -mb-3 border-b-0">
+        <PageSearch v-model="searchText" class="min-w-0 flex-1" search-key="caddy-basic-auth" :placeholder="$t('搜索路由或用户名...')" width-class="w-full" focus-color="cyan" />
+        <select v-if="showServerSelect" v-model="selectedServer" class="select-sm max-w-28" :title="$t('服务')" :aria-label="$t('服务')">
+          <option v-for="server in servers" :key="serverID(server)" :value="serverID(server)">{{ server.name }}</option>
+        </select>
+      </div>
     </div>
 
     <!-- Loading -->
