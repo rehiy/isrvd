@@ -49,14 +49,18 @@ export default toNative(VolumeCreateModal)
   <BaseModal v-model="isOpen" :title="$t('新建数据卷')" :loading="modalLoading" confirm-class="btn-amber" @confirm="handleConfirm">
     <form class="space-y-4" @submit.prevent="handleConfirm">
       <div>
-        <label class="form-label">{{ $t('卷名称') }}</label>
-        <input v-model="formData.name" type="text" :placeholder="$t('请输入数据卷名称')" required class="input" />
+        <label class="block">
+          <span class="form-label">{{ $t('卷名称') }}</span>
+          <input v-model="formData.name" type="text" :placeholder="$t('请输入数据卷名称')" required class="input" />
+        </label>
       </div>
       <div>
-        <label class="form-label">{{ $t('驱动类型') }}</label>
-        <select v-model="formData.driver" class="input">
-          <option value="local">{{ $t('local (本地)') }}</option>
-        </select>
+        <label class="block">
+          <span class="form-label">{{ $t('驱动类型') }}</span>
+          <select v-model="formData.driver" class="input">
+            <option value="local">{{ $t('local (本地)') }}</option>
+          </select>
+        </label>
       </div>
     </form>
 

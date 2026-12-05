@@ -342,10 +342,12 @@ export default toNative(RouteEditModal)
     <div class="space-y-6">
       <div class="space-y-4">
         <div>
-          <label class="form-label">{{ $t('服务') }} <span class="text-red-500">*</span></label>
-          <select v-model="targetServer" class="input font-mono" :disabled="isEditMode || modalLoading" @change="loadRoutePositions">
-            <option v-for="item in servers" :key="item.id" :value="item.name">{{ item.name }}</option>
-          </select>
+          <label class="block">
+            <span class="form-label">{{ $t('服务') }} <span class="text-red-500">*</span></span>
+            <select v-model="targetServer" class="input font-mono" :disabled="isEditMode || modalLoading" @change="loadRoutePositions">
+              <option v-for="item in servers" :key="item.id" :value="item.name">{{ item.name }}</option>
+            </select>
+          </label>
           <p class="form-help">{{ isEditMode ? $t('路由所属服务不可修改') : $t('选择新路由所属的服务') }}</p>
         </div>
 
@@ -372,21 +374,27 @@ export default toNative(RouteEditModal)
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label class="form-label">Host</label>
-            <textarea v-model="formData.hosts" rows="2" class="input font-mono text-sm"></textarea>
+            <label class="block">
+              <span class="form-label">Host</span>
+              <textarea v-model="formData.hosts" rows="2" class="input font-mono text-sm"></textarea>
+            </label>
             <p class="form-help">{{ $t('每行一个，留空匹配所有，例如：example.com 或 *.example.com') }}</p>
           </div>
           <div>
-            <label class="form-label">Path</label>
-            <textarea v-model="formData.paths" rows="2" class="input font-mono text-sm"></textarea>
+            <label class="block">
+              <span class="form-label">Path</span>
+              <textarea v-model="formData.paths" rows="2" class="input font-mono text-sm"></textarea>
+            </label>
             <p class="form-help">{{ $t('每行一个，支持 * 通配符，例如：/api/* 或 /static/*') }}</p>
           </div>
         </div>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label class="form-label">Method</label>
-            <input v-model="formData.methods" type="text" class="input font-mono text-sm" />
+            <label class="block">
+              <span class="form-label">Method</span>
+              <input v-model="formData.methods" type="text" class="input font-mono text-sm" />
+            </label>
             <p class="form-help">{{ $t('空格分隔，留空匹配所有，例如：GET POST') }}</p>
           </div>
           <div>
@@ -451,30 +459,40 @@ export default toNative(RouteEditModal)
             <p class="form-help">{{ $t('可输入容器名或 IP 地址，选择后自动填充下方第一个上游，也可手动输入') }}</p>
           </div>
           <div>
-            <label class="form-label">{{ $t('上游地址') }} <span class="text-red-500">*</span></label>
-            <textarea v-model="formData.upstreams" rows="3" class="input font-mono text-sm" :placeholder="$t('请输入上游地址')" @input="syncSelectedFromText"></textarea>
+            <label class="block">
+              <span class="form-label">{{ $t('上游地址') }} <span class="text-red-500">*</span></span>
+              <textarea v-model="formData.upstreams" rows="3" class="input font-mono text-sm" :placeholder="$t('请输入上游地址')" @input="syncSelectedFromText"></textarea>
+            </label>
             <p class="form-help">{{ $t('每行一个 host:port，多个上游自动轮询，例如：backend1:8080') }}</p>
           </div>
           <div v-if="!formData.fastcgi">
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <label class="form-label">{{ $t('连接超时') }}</label>
-                <input v-model="formData.dialTimeout" type="text" class="input font-mono text-sm" />
+                <label class="block">
+                  <span class="form-label">{{ $t('连接超时') }}</span>
+                  <input v-model="formData.dialTimeout" type="text" class="input font-mono text-sm" />
+                </label>
               </div>
               <div>
-                <label class="form-label">{{ $t('响应头超时') }}</label>
-                <input v-model="formData.readTimeout" type="text" class="input font-mono text-sm" />
+                <label class="block">
+                  <span class="form-label">{{ $t('响应头超时') }}</span>
+                  <input v-model="formData.readTimeout" type="text" class="input font-mono text-sm" />
+                </label>
               </div>
               <div>
-                <label class="form-label">{{ $t('写入超时') }}</label>
-                <input v-model="formData.writeTimeout" type="text" class="input font-mono text-sm" />
+                <label class="block">
+                  <span class="form-label">{{ $t('写入超时') }}</span>
+                  <input v-model="formData.writeTimeout" type="text" class="input font-mono text-sm" />
+                </label>
               </div>
             </div>
             <p class="form-help">{{ $t('如 10s、5m') }}{{ $t('，留空使用默认值') }}</p>
           </div>
           <ToggleCard v-model="formData.fastcgi" :label="$t('FastCGI 协议')" :desc="$t('适用于 PHP-FPM 等 FastCGI 进程')">
-            <label class="form-label">{{ $t('FastCGI 文档根目录') }}</label>
-            <input v-model="formData.fastcgiRoot" type="text" class="input font-mono text-sm" />
+            <label class="block">
+              <span class="form-label">{{ $t('FastCGI 文档根目录') }}</span>
+              <input v-model="formData.fastcgiRoot" type="text" class="input font-mono text-sm" />
+            </label>
             <p class="form-help">{{ $t('设置') }} <code class="px-1 bg-slate-100 rounded">DOCUMENT_ROOT</code>{{ $t('，留空不传 root，例如：/var/www/html') }}</p>
           </ToggleCard>
           <ToggleCard v-model="formData.proxyRewriteEnabled" :label="$t('代理前 URI 重写')">
@@ -482,14 +500,18 @@ export default toNative(RouteEditModal)
             <div class="space-y-4">
               <!-- 覆盖请求方法 -->
               <div>
-                <label class="form-label">{{ $t('覆盖请求方法') }}</label>
-                <input v-model="formData.proxyRewriteMethod" type="text" class="input font-mono text-sm" />
+                <label class="block">
+                  <span class="form-label">{{ $t('覆盖请求方法') }}</span>
+                  <input v-model="formData.proxyRewriteMethod" type="text" class="input font-mono text-sm" />
+                </label>
                 <p class="form-help">{{ $t('如 GET、POST，留空不修改') }}</p>
               </div>
               <!-- URI 整体替换 -->
               <div>
-                <label class="form-label">{{ $t('URI 整体替换') }}</label>
-                <input v-model="formData.proxyRewriteUri" type="text" class="input font-mono text-sm" />
+                <label class="block">
+                  <span class="form-label">{{ $t('URI 整体替换') }}</span>
+                  <input v-model="formData.proxyRewriteUri" type="text" class="input font-mono text-sm" />
+                </label>
                 <p class="form-help">{{ $t('可选，完整替换转发给上游的 URI，留空不修改') }}{{ $t('例如：') }}<code class="px-1 bg-slate-100 rounded">/backend/{http.request.uri.path.1}</code></p>
               </div>
               <!-- 路径前后缀裁剪 -->
@@ -497,12 +519,16 @@ export default toNative(RouteEditModal)
                 <p class="form-label">{{ $t('路径前后缀裁剪') }}</p>
                 <div class="grid grid-cols-2 gap-3 mt-1">
                   <div>
-                    <label class="form-label">{{ $t('去掉前缀') }}</label>
-                    <input v-model="formData.proxyStripPathPrefix" type="text" class="input font-mono text-sm" />
+                    <label class="block">
+                      <span class="form-label">{{ $t('去掉前缀') }}</span>
+                      <input v-model="formData.proxyStripPathPrefix" type="text" class="input font-mono text-sm" />
+                    </label>
                   </div>
                   <div>
-                    <label class="form-label">{{ $t('去掉后缀') }}</label>
-                    <input v-model="formData.proxyStripPathSuffix" type="text" class="input font-mono text-sm" />
+                    <label class="block">
+                      <span class="form-label">{{ $t('去掉后缀') }}</span>
+                      <input v-model="formData.proxyStripPathSuffix" type="text" class="input font-mono text-sm" />
+                    </label>
                   </div>
                 </div>
                 <p class="form-help">{{ $t('可选') }}{{ $t('例如：') }}<code class="px-1 bg-slate-100 rounded">/api</code> / <code class="px-1 bg-slate-100 rounded">.php</code></p>
@@ -512,12 +538,16 @@ export default toNative(RouteEditModal)
                 <p class="form-label">{{ $t('子串查找替换') }}</p>
                 <div class="grid grid-cols-2 gap-3 mt-1">
                   <div>
-                    <label class="form-label">{{ $t('查找') }}</label>
-                    <input v-model="formData.proxyUriSubstringFind" type="text" class="input font-mono text-sm" />
+                    <label class="block">
+                      <span class="form-label">{{ $t('查找') }}</span>
+                      <input v-model="formData.proxyUriSubstringFind" type="text" class="input font-mono text-sm" />
+                    </label>
                   </div>
                   <div>
-                    <label class="form-label">{{ $t('替换为') }}</label>
-                    <input v-model="formData.proxyUriSubstringReplace" type="text" class="input font-mono text-sm" />
+                    <label class="block">
+                      <span class="form-label">{{ $t('替换为') }}</span>
+                      <input v-model="formData.proxyUriSubstringReplace" type="text" class="input font-mono text-sm" />
+                    </label>
                   </div>
                 </div>
                 <p class="form-help">{{ $t('可选') }}{{ $t('例如：') }}<code class="px-1 bg-slate-100 rounded">/old</code> → <code class="px-1 bg-slate-100 rounded">/new</code></p>
@@ -529,8 +559,10 @@ export default toNative(RouteEditModal)
         <!-- file_server -->
         <div v-else-if="formData.kind === 'file_server'" class="space-y-4">
           <div>
-            <label class="form-label">{{ $t('根目录') }} <span class="text-red-500">*</span></label>
-            <input v-model="formData.root" type="text" class="input font-mono text-sm" :placeholder="$t('请输入根目录')" />
+            <label class="block">
+              <span class="form-label">{{ $t('根目录') }} <span class="text-red-500">*</span></span>
+              <input v-model="formData.root" type="text" class="input font-mono text-sm" :placeholder="$t('请输入根目录')" />
+            </label>
             <p class="form-help">{{ $t('静态文件根目录，例如：/var/www/html') }}</p>
           </div>
           <ToggleCard v-model="formData.browse" :label="$t('启用目录浏览')" :desc="$t('允许访客浏览目录内文件列表')" />
@@ -539,8 +571,10 @@ export default toNative(RouteEditModal)
         <!-- static_response -->
         <div v-else-if="formData.kind === 'static_response'" class="space-y-4">
           <div>
-            <label class="form-label">{{ $t('状态码') }}</label>
-            <input v-model.number="formData.statusCode" type="number" min="100" max="599" class="input" :placeholder="$t('请输入状态码')" />
+            <label class="block">
+              <span class="form-label">{{ $t('状态码') }}</span>
+              <input v-model.number="formData.statusCode" type="number" min="100" max="599" class="input" :placeholder="$t('请输入状态码')" />
+            </label>
             <p class="form-help">{{ $t('HTTP 状态码，例如：200') }}</p>
           </div>
           <div>
@@ -553,31 +587,41 @@ export default toNative(RouteEditModal)
         <!-- rewrite -->
         <div v-else-if="formData.kind === 'rewrite'" class="space-y-4">
           <div>
-            <label class="form-label">{{ $t('URI 替换') }}</label>
-            <input v-model="formData.rewriteUri" type="text" class="input font-mono text-sm" :placeholder="$t('请输入 URI 替换规则')" />
+            <label class="block">
+              <span class="form-label">{{ $t('URI 替换') }}</span>
+              <input v-model="formData.rewriteUri" type="text" class="input font-mono text-sm" :placeholder="$t('请输入 URI 替换规则')" />
+            </label>
             <p class="form-help">{{ $t('完整替换请求 URI，支持 Caddy 占位符，例如：/new-path/{http.request.uri.path.1}') }}</p>
           </div>
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label class="form-label">{{ $t('去掉路径前缀') }}</label>
-              <input v-model="formData.stripPathPrefix" type="text" class="input font-mono text-sm" :placeholder="$t('请输入要去掉的前缀')" />
+              <label class="block">
+                <span class="form-label">{{ $t('去掉路径前缀') }}</span>
+                <input v-model="formData.stripPathPrefix" type="text" class="input font-mono text-sm" :placeholder="$t('请输入要去掉的前缀')" />
+              </label>
               <p class="form-help">{{ $t('例如：') }}<code class="px-1 bg-slate-100 rounded">/api</code>{{ $t('，效果：') }}<code class="px-1 bg-slate-100 rounded">/api/v1/foo</code> → <code class="px-1 bg-slate-100 rounded">/v1/foo</code></p>
             </div>
             <div>
-              <label class="form-label">{{ $t('去掉路径后缀') }}</label>
-              <input v-model="formData.stripPathSuffix" type="text" class="input font-mono text-sm" :placeholder="$t('请输入要去掉的后缀')" />
+              <label class="block">
+                <span class="form-label">{{ $t('去掉路径后缀') }}</span>
+                <input v-model="formData.stripPathSuffix" type="text" class="input font-mono text-sm" :placeholder="$t('请输入要去掉的后缀')" />
+              </label>
               <p class="form-help">{{ $t('从路径末尾去掉指定后缀，例如：.php') }}</p>
             </div>
           </div>
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label class="form-label">{{ $t('子串查找') }}</label>
-              <input v-model="formData.uriSubstringFind" type="text" class="input font-mono text-sm" :placeholder="$t('请输入要查找的子串')" />
+              <label class="block">
+                <span class="form-label">{{ $t('子串查找') }}</span>
+                <input v-model="formData.uriSubstringFind" type="text" class="input font-mono text-sm" :placeholder="$t('请输入要查找的子串')" />
+              </label>
               <p class="form-help">{{ $t('例如：/old') }}</p>
             </div>
             <div>
-              <label class="form-label">{{ $t('子串替换') }}</label>
-              <input v-model="formData.uriSubstringReplace" type="text" class="input font-mono text-sm" :placeholder="$t('请输入替换内容')" />
+              <label class="block">
+                <span class="form-label">{{ $t('子串替换') }}</span>
+                <input v-model="formData.uriSubstringReplace" type="text" class="input font-mono text-sm" :placeholder="$t('请输入替换内容')" />
+              </label>
               <p class="form-help">{{ $t('例如：/new') }}</p>
             </div>
           </div>

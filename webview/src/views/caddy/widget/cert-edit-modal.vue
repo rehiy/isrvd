@@ -200,25 +200,33 @@ export default toNative(CertEditModal)
       <!-- file -->
       <div v-if="formData.source === 'file'" class="space-y-4">
         <div>
-          <label class="form-label">{{ $t('证书路径') }} <span class="text-red-500">*</span></label>
-          <input v-model="formData.certificate" type="text" class="input font-mono text-sm" :placeholder="$t('请输入证书路径')" />
+          <label class="block">
+            <span class="form-label">{{ $t('证书路径') }} <span class="text-red-500">*</span></span>
+            <input v-model="formData.certificate" type="text" class="input font-mono text-sm" :placeholder="$t('请输入证书路径')" />
+          </label>
           <p class="form-help">{{ $t('证书文件绝对路径，例如：/etc/caddy/cert.pem') }}</p>
         </div>
         <div>
-          <label class="form-label">
-            {{ $t('私钥路径') }} <span v-if="!isEditMode" class="text-red-500">*</span>
+          <label class="block">
+            <span class="form-label">
+              {{ $t('私钥路径') }} <span v-if="!isEditMode" class="text-red-500">*</span>
+            </span>
+            <input v-model="formData.keyContent" type="text" autocomplete="new-password" class="input font-mono text-sm" />
           </label>
-          <input v-model="formData.keyContent" type="text" autocomplete="new-password" class="input font-mono text-sm" />
           <p class="form-help">{{ isEditMode ? $t('响应不返回私钥；编辑时留空表示保持原值') : $t('私钥文件绝对路径，例如：/etc/caddy/key.pem') }}</p>
         </div>
         <div>
-          <label class="form-label">{{ $t('格式') }}</label>
-          <input v-model="formData.format" type="text" class="input" />
+          <label class="block">
+            <span class="form-label">{{ $t('格式') }}</span>
+            <input v-model="formData.format" type="text" class="input" />
+          </label>
           <p class="form-help">{{ $t('证书格式，留空使用默认 PEM') }}</p>
         </div>
         <div>
-          <label class="form-label">{{ $t('标签') }}</label>
-          <input v-model="formData.tags" type="text" class="input" />
+          <label class="block">
+            <span class="form-label">{{ $t('标签') }}</span>
+            <input v-model="formData.tags" type="text" class="input" />
+          </label>
           <p class="form-help">{{ $t('可选') }} · {{ $t('多个标签用逗号分隔，例如：example,prod') }}</p>
         </div>
       </div>
@@ -226,8 +234,10 @@ export default toNative(CertEditModal)
       <!-- pem -->
       <div v-else-if="formData.source === 'pem'" class="space-y-4">
         <div>
-          <label class="form-label">{{ $t('证书 PEM') }} <span class="text-red-500">*</span></label>
-          <textarea v-model="formData.certificate" rows="6" class="input font-mono text-xs leading-5" :placeholder="$t('请输入证书 PEM 内容')"></textarea>
+          <label class="block">
+            <span class="form-label">{{ $t('证书 PEM') }} <span class="text-red-500">*</span></span>
+            <textarea v-model="formData.certificate" rows="6" class="input font-mono text-xs leading-5" :placeholder="$t('请输入证书 PEM 内容')"></textarea>
+          </label>
           <p class="form-help">{{ $t('格式：-----BEGIN CERTIFICATE----- ... -----END CERTIFICATE-----') }}</p>
         </div>
         <div>
@@ -241,8 +251,10 @@ export default toNative(CertEditModal)
           <p class="form-help">{{ isEditMode ? $t('响应不返回私钥；编辑时留空表示保持原值') : $t('格式：-----BEGIN PRIVATE KEY----- ... -----END PRIVATE KEY-----') }}</p>
         </div>
         <div>
-          <label class="form-label">{{ $t('标签') }}</label>
-          <input v-model="formData.tags" type="text" class="input" />
+          <label class="block">
+            <span class="form-label">{{ $t('标签') }}</span>
+            <input v-model="formData.tags" type="text" class="input" />
+          </label>
           <p class="form-help">{{ $t('可选') }} · {{ $t('多个标签用逗号分隔，例如：example,prod') }}</p>
         </div>
       </div>
@@ -250,8 +262,10 @@ export default toNative(CertEditModal)
       <!-- automate -->
       <div v-else-if="formData.source === 'automate'" class="space-y-4">
         <div>
-          <label class="form-label">{{ $t('主机名') }} <span class="text-red-500">*</span></label>
-          <input v-model="formData.subject" type="text" class="input font-mono text-sm" :placeholder="$t('请输入主机名')" />
+          <label class="block">
+            <span class="form-label">{{ $t('主机名') }} <span class="text-red-500">*</span></span>
+            <input v-model="formData.subject" type="text" class="input font-mono text-sm" :placeholder="$t('请输入主机名')" />
+          </label>
           <p class="form-help">{{ $t('Caddy 将通过 ACME 自动为该主机申请并续期证书，例如：example.com') }}</p>
         </div>
       </div>

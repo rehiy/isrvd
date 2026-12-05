@@ -141,15 +141,19 @@ export default toNative(AccountTokens)
           <section class="max-w-4xl">
             <form id="apikey-form" class="space-y-4" @submit.prevent="handleCreateToken">
               <div>
-                <label class="form-label">{{ $t('令牌名称') }}</label>
-                <input v-model="tokenForm.name" type="text" class="input" :placeholder="$t('请输入令牌名称')" maxlength="64" />
+                <label class="block">
+                  <span class="form-label">{{ $t('令牌名称') }}</span>
+                  <input v-model="tokenForm.name" type="text" class="input" :placeholder="$t('请输入令牌名称')" maxlength="64" />
+                </label>
               </div>
 
               <div>
-                <label class="form-label">{{ $t('有效期') }}</label>
-                <select v-model="tokenForm.expiresIn" class="input">
-                  <option v-for="opt in expiryOptions" :key="opt.value" :value="opt.value">{{ $t(opt.label) }}</option>
-                </select>
+                <label class="block">
+                  <span class="form-label">{{ $t('有效期') }}</span>
+                  <select v-model="tokenForm.expiresIn" class="input">
+                    <option v-for="opt in expiryOptions" :key="opt.value" :value="opt.value">{{ $t(opt.label) }}</option>
+                  </select>
+                </label>
               </div>
             </form>
           </section>

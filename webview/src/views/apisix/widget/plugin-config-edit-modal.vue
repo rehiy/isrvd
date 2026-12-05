@@ -113,13 +113,17 @@ export default toNative(PluginConfigEditModal)
   <BaseModal v-model="isOpen" :title="isEditMode ? $t('编辑插件配置') : $t('新建插件配置')" :loading="modalLoading" confirm-class="btn-rose" @confirm="handleConfirm">
     <div class="space-y-4">
       <div v-if="isEditMode">
-        <label class="form-label">{{ $t('配置 ID') }}</label>
-        <input v-model="formData.id" type="text" class="input" disabled />
+        <label class="block">
+          <span class="form-label">{{ $t('配置 ID') }}</span>
+          <input v-model="formData.id" type="text" class="input" disabled />
+        </label>
         <p class="form-help">{{ $t('ID 由创建接口自动生成，编辑时不能修改。') }}</p>
       </div>
       <div>
-        <label class="form-label">{{ $t('描述') }}</label>
-        <textarea v-model="formData.desc" rows="2" class="input resize-none"></textarea>
+        <label class="block">
+          <span class="form-label">{{ $t('描述') }}</span>
+          <textarea v-model="formData.desc" rows="2" class="input resize-none"></textarea>
+        </label>
         <p class="form-help">{{ $t('可选') }}</p>
       </div>
 
