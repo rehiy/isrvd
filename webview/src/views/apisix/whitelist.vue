@@ -238,7 +238,7 @@ export default toNative(Whitelist)
                   </span>
                 </div>
               </td>
-              <td class="px-4 py-3 text-right text-sm text-slate-600">{{ (route.consumers || []).length }}</td>
+              <td class="td-text text-right">{{ (route.consumers || []).length }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
                   <button

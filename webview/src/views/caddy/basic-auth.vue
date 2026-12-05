@@ -339,7 +339,7 @@ export default toNative(CaddyBasicAuth)
                   </span>
                 </div>
               </td>
-              <td class="px-4 py-3 text-right text-sm text-slate-600">{{ route.users.length }}</td>
+              <td class="td-text text-right">{{ route.users.length }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
                   <button

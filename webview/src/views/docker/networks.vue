@@ -191,7 +191,7 @@ export default toNative(Networks)
                 </div>
               </td>
               <td class="px-4 py-3"><span class="badge-sm bg-purple-50 text-purple-700">{{ net.driver }}</span></td>
-              <td class="px-4 py-3 font-mono text-sm text-slate-600">{{ net.subnet || '-' }}</td>
+              <td class="td-text font-mono">{{ net.subnet || '-' }}</td>
               <td class="td-text">{{ net.scope }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
