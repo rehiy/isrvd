@@ -182,13 +182,17 @@ export default toNative(CaddyGlobalConfig)
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4" :class="{ 'opacity-50 pointer-events-none': localCerts }">
             <div>
-              <label class="form-label">{{ $t('ACME 邮箱') }}</label>
-              <input v-model="email" type="email" class="input" :placeholder="$t('请输入 ACME 邮箱')" />
+              <label class="block">
+                <span class="form-label">{{ $t('ACME 邮箱') }}</span>
+                <input v-model="email" type="email" class="input" :placeholder="$t('请输入 ACME 邮箱')" />
+              </label>
               <p class="form-help">{{ $t("Let's Encrypt 证书申请邮箱，启用 HTTPS 自动签发时必填，例如：your@email.com") }}</p>
             </div>
             <div>
-              <label class="form-label">{{ $t('ACME 目录 URL') }}</label>
-              <input v-model="acmeCA" type="text" class="input" :placeholder="$t('请输入 ACME 目录 URL（可选）')" />
+              <label class="block">
+                <span class="form-label">{{ $t('ACME 目录 URL') }}</span>
+                <input v-model="acmeCA" type="text" class="input" :placeholder="$t('请输入 ACME 目录 URL（可选）')" />
+              </label>
               <p class="form-help">{{ $t("自定义 CA 目录，如 ZeroSSL 或私有 ACME CA，留空则使用 Let's Encrypt") }}</p>
             </div>
           </div>
@@ -197,8 +201,10 @@ export default toNative(CaddyGlobalConfig)
             <ToggleCard v-model="onDemandTLS" :violet="true" :label="$t('启用 On-Demand TLS')">
               <template #desc>{{ $t('连接时动态申请证书，适合域名数量不固定的多租户场景；生产环境需配合') }} <code class="px-1 bg-slate-100 rounded">ask</code> {{ $t('端点防滥用') }}</template>
               <div>
-                <label class="form-label">{{ $t('Ask 鉴权端点') }}</label>
-                <input v-model="onDemandAsk" type="text" class="input" :placeholder="$t('请输入 Ask 鉴权端点（可选）')" />
+                <label class="block">
+                  <span class="form-label">{{ $t('Ask 鉴权端点') }}</span>
+                  <input v-model="onDemandAsk" type="text" class="input" :placeholder="$t('请输入 Ask 鉴权端点（可选）')" />
+                </label>
                 <p class="form-help">{{ $t('Caddy 在申请证书前会向此 URL 发起 GET 请求，返回 2xx 则允许，例如：http://localhost:9090/tls-ask；留空时不配置鉴权（仅测试环境使用）') }}</p>
               </div>
             </ToggleCard>
@@ -213,28 +219,34 @@ export default toNative(CaddyGlobalConfig)
           </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label class="form-label">{{ $t('日志级别') }}</label>
-              <select v-model="logLevel" class="input">
-                <option value="">{{ $t('默认（INFO）') }}</option>
-                <option value="DEBUG">DEBUG</option>
-                <option value="INFO">INFO</option>
-                <option value="WARN">WARN</option>
-                <option value="ERROR">ERROR</option>
-              </select>
+              <label class="block">
+                <span class="form-label">{{ $t('日志级别') }}</span>
+                <select v-model="logLevel" class="input">
+                  <option value="">{{ $t('默认（INFO）') }}</option>
+                  <option value="DEBUG">DEBUG</option>
+                  <option value="INFO">INFO</option>
+                  <option value="WARN">WARN</option>
+                  <option value="ERROR">ERROR</option>
+                </select>
+              </label>
               <p class="form-help">{{ $t('全局默认日志级别') }}</p>
             </div>
             <div>
-              <label class="form-label">{{ $t('日志格式') }}</label>
-              <select v-model="logFormat" class="input">
-                <option value="">{{ $t('默认（console）') }}</option>
-                <option value="console">console</option>
-                <option value="json">json</option>
-              </select>
+              <label class="block">
+                <span class="form-label">{{ $t('日志格式') }}</span>
+                <select v-model="logFormat" class="input">
+                  <option value="">{{ $t('默认（console）') }}</option>
+                  <option value="console">console</option>
+                  <option value="json">json</option>
+                </select>
+              </label>
               <p class="form-help">{{ $t('结构化日志输出格式') }}</p>
             </div>
             <div>
-              <label class="form-label">{{ $t('优雅关闭等待') }}</label>
-              <input v-model="gracePeriod" type="text" class="input" :placeholder="$t('请输入优雅关闭等待时间（可选）')" />
+              <label class="block">
+                <span class="form-label">{{ $t('优雅关闭等待') }}</span>
+                <input v-model="gracePeriod" type="text" class="input" :placeholder="$t('请输入优雅关闭等待时间（可选）')" />
+              </label>
               <p class="form-help">{{ $t('重载/关闭时等待现有连接结束的最长时间') }}</p>
             </div>
           </div>

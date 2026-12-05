@@ -287,7 +287,7 @@ export default toNative(SystemProcessInfoView)
 <template>
   <div class="page">
     <div class="page-toolbar">
-      <div class="toolbar-desktop">
+      <div class="toolbar-desktop flex-wrap gap-3">
         <div class="flex items-center gap-3">
           <div class="page-icon bg-primary-500">
             <i class="fas fa-microchip text-white"></i>
@@ -297,7 +297,7 @@ export default toNative(SystemProcessInfoView)
             <p class="text-xs text-slate-500">{{ $t('查看本机进程与资源占用，并可按需终止') }}</p>
           </div>
         </div>
-        <div class="action-group">
+        <div class="action-group max-w-full flex-wrap">
           <PageSearch v-model="searchText" search-key="local-process" :placeholder="$t('搜索进程名、PID 或用户...')" :aria-label="$t('搜索本机进程')" type-to-search />
           <select v-model="showParentTree" class="select-sm min-w-[110px]" :aria-label="$t('展示方式')">
             <option :value="true">{{ $t('父子树') }}</option>

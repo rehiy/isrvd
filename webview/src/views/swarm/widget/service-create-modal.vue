@@ -106,47 +106,59 @@ export default toNative(ServiceCreateModal)
           <ImageSelect v-model="form.image" :images="images" :placeholder="$t('请输入或选择镜像名')" />
         </div>
         <div>
-          <label class="form-label">{{ $t('服务名') }} <span class="text-red-500">*</span></label>
-          <input v-model="form.name" type="text" :placeholder="$t('请输入服务名')" required class="input" />
+          <label class="block">
+            <span class="form-label">{{ $t('服务名') }} <span class="text-red-500">*</span></span>
+            <input v-model="form.name" type="text" :placeholder="$t('请输入服务名')" required class="input" />
+          </label>
         </div>
         <div>
-          <label class="form-label">{{ $t('运行节点') }}</label>
-          <select v-model="form.node" class="input">
-            <option value="">{{ $t('不指定') }}</option>
-            <option v-for="node in nodes" :key="node.id" :value="node.hostname">
-              {{ node.hostname }} ({{ node.role }})
-            </option>
-          </select>
+          <label class="block">
+            <span class="form-label">{{ $t('运行节点') }}</span>
+            <select v-model="form.node" class="input">
+              <option value="">{{ $t('不指定') }}</option>
+              <option v-for="node in nodes" :key="node.id" :value="node.hostname">
+                {{ node.hostname }} ({{ node.role }})
+              </option>
+            </select>
+          </label>
         </div>
         <div class="sm:col-span-2">
-          <label class="form-label">{{ $t('网络') }}</label>
-          <select v-model="form.network" class="input">
-            <option value="">{{ $t('不指定') }}</option>
-            <option v-for="net in networks" :key="net.id" :value="net.name">
-              {{ net.name }} ({{ net.driver }})
-            </option>
-          </select>
+          <label class="block">
+            <span class="form-label">{{ $t('网络') }}</span>
+            <select v-model="form.network" class="input">
+              <option value="">{{ $t('不指定') }}</option>
+              <option v-for="net in networks" :key="net.id" :value="net.name">
+                {{ net.name }} ({{ net.driver }})
+              </option>
+            </select>
+          </label>
         </div>
       </div>
 
       <!-- 端口映射 -->
       <div>
-        <label class="form-label">{{ $t('端口映射') }}</label>
-        <textarea v-model="form.ports" rows="2" class="input font-mono text-sm"></textarea>
+        <label class="block">
+          <span class="form-label">{{ $t('端口映射') }}</span>
+          <textarea v-model="form.ports" rows="2" class="input font-mono text-sm"></textarea>
+        </label>
         <p class="form-help">{{ $t('可选') }} · {{ $t('每行一条，格式：宿主端口:容器端口/协议，例如：8080:80/tcp') }}</p>
       </div>
 
       <!-- 目录挂载 -->
       <div>
-        <label class="form-label">{{ $t('目录挂载') }}</label>
-        <textarea v-model="form.mounts" rows="2" class="input font-mono text-sm"></textarea>
+        <label class="block">
+          <span class="form-label">{{ $t('目录挂载') }}</span>
+          <textarea v-model="form.mounts" rows="2" class="input font-mono text-sm"></textarea>
+        </label>
         <p class="form-help">{{ $t('可选') }} · {{ $t('每行一条，格式：宿主路径:容器路径，例如：/data:/app/data') }}</p>
       </div>
 
       <!-- 环境变量 -->
       <div>
-        <label class="form-label">{{ $t('环境变量') }}</label>
-        <textarea v-model="form.env" rows="2" class="input font-mono text-sm"></textarea>
+        <label class="block">
+          <span class="form-label">{{ $t('环境变量') }}</span>
+          <textarea v-model="form.env" rows="2" class="input font-mono text-sm"></textarea>
+        </label>
         <p class="form-help">{{ $t('可选') }} · {{ $t('每行一条，格式：KEY=value，例如：APP_ENV=production') }}</p>
       </div>
 
@@ -159,20 +171,26 @@ export default toNative(ServiceCreateModal)
         <div v-if="showAdvanced" class="mt-4 space-y-4">
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label class="form-label">{{ $t('模式') }}</label>
-              <select v-model="form.mode" class="input">
-                <option value="replicated">Replicated</option>
-                <option value="global">Global</option>
-              </select>
+              <label class="block">
+                <span class="form-label">{{ $t('模式') }}</span>
+                <select v-model="form.mode" class="input">
+                  <option value="replicated">Replicated</option>
+                  <option value="global">Global</option>
+                </select>
+              </label>
             </div>
             <div v-if="form.mode === 'replicated'">
-              <label class="form-label">{{ $t('副本数') }}</label>
-              <input v-model.number="form.replicas" type="number" min="1" class="input" />
+              <label class="block">
+                <span class="form-label">{{ $t('副本数') }}</span>
+                <input v-model.number="form.replicas" type="number" min="1" class="input" />
+              </label>
             </div>
           </div>
           <div>
-            <label class="form-label">{{ $t('启动参数') }}</label>
-            <input v-model="form.args" type="text" class="input font-mono text-sm" />
+            <label class="block">
+              <span class="form-label">{{ $t('启动参数') }}</span>
+              <input v-model="form.args" type="text" class="input font-mono text-sm" />
+            </label>
             <p class="form-help">{{ $t('可选') }}</p>
           </div>
         </div>

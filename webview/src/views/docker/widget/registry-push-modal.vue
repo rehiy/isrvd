@@ -87,22 +87,28 @@ export default toNative(RegistryPushModal)
   <BaseModal v-model="isOpen" :title="$t('推送镜像到仓库')" :loading="modalLoading" confirm-class="btn-blue" @confirm="handleConfirm">
     <form class="space-y-4" @submit.prevent="handleConfirm">
       <div>
-        <label class="form-label">{{ $t('本地镜像') }}</label>
-        <select v-model="pushForm.image" class="input" required>
-          <option value="" disabled>{{ $t('请选择镜像') }}</option>
-          <option v-for="tag in imageTagOptions" :key="tag" :value="tag">{{ tag }}</option>
-        </select>
+        <label class="block">
+          <span class="form-label">{{ $t('本地镜像') }}</span>
+          <select v-model="pushForm.image" class="input" required>
+            <option value="" disabled>{{ $t('请选择镜像') }}</option>
+            <option v-for="tag in imageTagOptions" :key="tag" :value="tag">{{ tag }}</option>
+          </select>
+        </label>
       </div>
       <div>
-        <label class="form-label">{{ $t('目标仓库地址') }}</label>
-        <select v-model="pushForm.registryUrl" class="input" required>
-          <option value="" disabled>{{ $t('请选择仓库') }}</option>
-          <option v-for="reg in registries" :key="reg.url" :value="reg.url">{{ reg.name }} ({{ reg.url }}){{ reg.description ? ' - ' + reg.description : '' }}</option>
-        </select>
+        <label class="block">
+          <span class="form-label">{{ $t('目标仓库地址') }}</span>
+          <select v-model="pushForm.registryUrl" class="input" required>
+            <option value="" disabled>{{ $t('请选择仓库') }}</option>
+            <option v-for="reg in registries" :key="reg.url" :value="reg.url">{{ reg.name }} ({{ reg.url }}){{ reg.description ? ' - ' + reg.description : '' }}</option>
+          </select>
+        </label>
       </div>
       <div>
-        <label class="form-label">{{ $t('命名空间') }}</label>
-        <input v-model="pushForm.namespace" type="text" class="input" />
+        <label class="block">
+          <span class="form-label">{{ $t('命名空间') }}</span>
+          <input v-model="pushForm.namespace" type="text" class="input" />
+        </label>
         <p class="form-help">{{ $t('可选，镜像将被推送为：{0}', pushTargetPreview) }}</p>
       </div>
     </form>

@@ -29,17 +29,21 @@ export default toNative(UpstreamHostFields)
 <template>
   <div class="space-y-4">
     <div>
-      <label class="form-label">{{ $t('Host 传递方式') }}</label>
-      <select v-model="mode" class="input">
-        <option value="pass">{{ $t('透传客户端 Host（默认）') }}</option>
-        <option value="node">{{ $t('使用节点 Host') }}</option>
-        <option value="rewrite">{{ $t('指定上游 Host') }}</option>
-      </select>
+      <label class="block">
+        <span class="form-label">{{ $t('Host 传递方式') }}</span>
+        <select v-model="mode" class="input">
+          <option value="pass">{{ $t('透传客户端 Host（默认）') }}</option>
+          <option value="node">{{ $t('使用节点 Host') }}</option>
+          <option value="rewrite">{{ $t('指定上游 Host') }}</option>
+        </select>
+      </label>
       <p class="form-help">{{ $t('控制转发到后端的 Host 请求头，与路由的 Host 匹配条件无关。') }}</p>
     </div>
     <div v-if="mode === 'rewrite'">
-      <label class="form-label">{{ $t('上游 Host') }} <span class="text-red-500">*</span></label>
-      <input ref="hostRef" v-model="host" type="text" class="input" :placeholder="$t('例如：backend.example.com')" />
+      <label class="block">
+        <span class="form-label">{{ $t('上游 Host') }} <span class="text-red-500">*</span></span>
+        <input ref="hostRef" v-model="host" type="text" class="input" :placeholder="$t('例如：backend.example.com')" />
+      </label>
     </div>
   </div>
 </template>

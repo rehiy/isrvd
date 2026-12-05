@@ -119,14 +119,18 @@ export default toNative(SSLEditModal)
   <BaseModal v-model="isOpen" :title="isEditMode ? $t('编辑证书') : $t('新建证书')" :loading="modalLoading" confirm-class="btn-cyan" @confirm="handleConfirm">
     <div class="space-y-4">
       <div>
-        <label class="form-label">{{ $t('SNI 域名') }} <span class="text-red-500">*</span></label>
-        <textarea v-model="formData.snisText" rows="3" class="input font-mono"></textarea>
+        <label class="block">
+          <span class="form-label">{{ $t('SNI 域名') }} <span class="text-red-500">*</span></span>
+          <textarea v-model="formData.snisText" rows="3" class="input font-mono"></textarea>
+        </label>
         <p class="form-help">{{ $t('每行一个域名，也支持英文逗号分隔和通配符，例如：example.com 或 *.example.com') }}</p>
       </div>
 
       <div>
-        <label class="form-label">{{ $t('证书内容') }} <span v-if="!isEditMode" class="text-red-500">*</span></label>
-        <textarea v-model="formData.cert" rows="8" class="input font-mono text-xs" autocomplete="new-password"></textarea>
+        <label class="block">
+          <span class="form-label">{{ $t('证书内容') }} <span v-if="!isEditMode" class="text-red-500">*</span></span>
+          <textarea v-model="formData.cert" rows="8" class="input font-mono text-xs" autocomplete="new-password"></textarea>
+        </label>
         <p class="form-help">{{ $t('PEM 格式证书，以 -----BEGIN CERTIFICATE----- 开头。编辑时留空表示不修改当前证书。') }}</p>
       </div>
 

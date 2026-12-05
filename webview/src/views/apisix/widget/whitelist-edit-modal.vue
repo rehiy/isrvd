@@ -175,13 +175,15 @@ export default toNative(WhitelistEditModal)
         <p class="form-help">{{ $t('编辑当前路由的 key-auth 和 consumer-restriction.whitelist 配置') }}</p>
       </div>
       <div v-else>
-        <label class="form-label">{{ $t('路由') }} <span class="text-red-500">*</span></label>
-        <select v-model="formData.routeId" class="input" :disabled="selectableRoutes.length === 0">
-          <option value="">{{ selectableRoutes.length === 0 ? $t('暂无可配置访问授权的路由') : $t('请选择未配置访问授权的路由') }}</option>
-          <option v-for="route in selectableRoutes" :key="route.id" :value="route.id">
-            {{ getRouteLabel(route) }}
-          </option>
-        </select>
+        <label class="block">
+          <span class="form-label">{{ $t('路由') }} <span class="text-red-500">*</span></span>
+          <select v-model="formData.routeId" class="input" :disabled="selectableRoutes.length === 0">
+            <option value="">{{ selectableRoutes.length === 0 ? $t('暂无可配置访问授权的路由') : $t('请选择未配置访问授权的路由') }}</option>
+            <option v-for="route in selectableRoutes" :key="route.id" :value="route.id">
+              {{ getRouteLabel(route) }}
+            </option>
+          </select>
+        </label>
         <p v-if="selectedRoute" class="form-help">
           {{ $t('保存后会为所选路由配置 key-auth 和 consumer-restriction.whitelist 插件') }}
         </p>
@@ -192,13 +194,17 @@ export default toNative(WhitelistEditModal)
         <h2 class="section-title">{{ $t('key-auth 插件配置') }}</h2>
         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div>
-            <label class="form-label">{{ $t('请求头名称') }} <span class="text-red-500">*</span></label>
-            <input v-model="formData.keyAuthHeader" type="text" class="input" />
+            <label class="block">
+              <span class="form-label">{{ $t('请求头名称') }} <span class="text-red-500">*</span></span>
+              <input v-model="formData.keyAuthHeader" type="text" class="input" />
+            </label>
             <p class="form-help">{{ $t('客户端通过该 Header 传递 Consumer API Key') }} · {{ $t('例如：token') }}</p>
           </div>
           <div>
-            <label class="form-label">{{ $t('查询参数名称') }}</label>
-            <input v-model="formData.keyAuthQuery" type="text" class="input" />
+            <label class="block">
+              <span class="form-label">{{ $t('查询参数名称') }}</span>
+              <input v-model="formData.keyAuthQuery" type="text" class="input" />
+            </label>
             <p class="form-help">{{ $t('留空表示不启用 Query 参数取 key') }} · {{ $t('例如：token') }}</p>
           </div>
         </div>

@@ -140,44 +140,54 @@ export default toNative(JobEditModal)
 
     <div class="space-y-4">
       <div>
-        <label class="form-label">{{ $t('任务名称') }} <span class="text-red-500">*</span></label>
-        <input v-model="formData.name" type="text" class="input" :placeholder="$t('请输入任务名称')" />
+        <label class="block">
+          <span class="form-label">{{ $t('任务名称') }} <span class="text-red-500">*</span></span>
+          <input v-model="formData.name" type="text" class="input" :placeholder="$t('请输入任务名称')" />
+        </label>
         <p class="form-help">{{ $t('例如：每日备份') }}</p>
       </div>
 
       <div>
-        <label class="form-label">{{ $t('描述') }}</label>
-        <textarea v-model="formData.description" rows="2" class="input resize-none" />
+        <label class="block">
+          <span class="form-label">{{ $t('描述') }}</span>
+          <textarea v-model="formData.description" rows="2" class="input resize-none" />
+        </label>
         <p class="form-help">{{ $t('可选') }}</p>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label class="form-label">
-            {{ $t('执行计划') }} <span class="text-red-500">*</span>
+          <div class="form-label">
+            <label for="cron-job-schedule">{{ $t('执行计划') }}</label> <span class="text-red-500">*</span>
             <a href="https://crontab.guru" target="_blank" rel="noreferrer" class="ml-1 text-primary-500 hover:underline normal-case font-normal">{{ $t('格式参考') }}</a>
-          </label>
-          <input v-model="formData.schedule" type="text" class="input font-mono" />
+          </div>
+          <input id="cron-job-schedule" v-model="formData.schedule" type="text" class="input font-mono" />
           <p class="form-help">{{ $t('标准 cron 表达式，例如：每天 2 点可填 0 2 * * *') }}</p>
         </div>
         <div>
-          <label class="form-label">{{ $t('脚本类型') }} <span class="text-red-500">*</span></label>
-          <select v-model="formData.type" class="input">
-            <option v-for="t in types" :key="t.value" :value="t.value">{{ $t(t.label) }}</option>
-          </select>
+          <label class="block">
+            <span class="form-label">{{ $t('脚本类型') }} <span class="text-red-500">*</span></span>
+            <select v-model="formData.type" class="input">
+              <option v-for="t in types" :key="t.value" :value="t.value">{{ $t(t.label) }}</option>
+            </select>
+          </label>
         </div>
       </div>
 
       <!-- 宿主机类型：工作目录 + 超时 -->
       <div v-if="!isDockerType" class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label class="form-label">{{ $t('工作目录') }}</label>
-          <input v-model="formData.workDir" type="text" class="input font-mono" />
+          <label class="block">
+            <span class="form-label">{{ $t('工作目录') }}</span>
+            <input v-model="formData.workDir" type="text" class="input font-mono" />
+          </label>
           <p class="form-help">{{ $t('留空则使用当前目录') }}</p>
         </div>
         <div>
-          <label class="form-label">{{ $t('超时时间（秒）') }}</label>
-          <input v-model.number="formData.timeout" type="number" min="0" class="input" />
+          <label class="block">
+            <span class="form-label">{{ $t('超时时间（秒）') }}</span>
+            <input v-model.number="formData.timeout" type="number" min="0" class="input" />
+          </label>
           <p class="form-help">{{ $t('0 或留空表示不限制') }}</p>
         </div>
       </div>
@@ -191,13 +201,17 @@ export default toNative(JobEditModal)
           <p class="form-help">{{ $t('例如：python:3.12-slim、nginx:alpine') }}</p>
         </div>
         <div>
-          <label class="form-label">{{ $t('额外挂载') }}</label>
-          <textarea v-model="formData.volumes" rows="2" class="input font-mono resize-none" />
+          <label class="block">
+            <span class="form-label">{{ $t('额外挂载') }}</span>
+            <textarea v-model="formData.volumes" rows="2" class="input font-mono resize-none" />
+          </label>
           <p class="form-help">{{ $t('可选') }} · {{ $t('每行 /host:/container[:ro]，例如：/data/files:/data:ro') }}</p>
         </div>
         <div>
-          <label class="form-label">{{ $t('超时时间（秒）') }}</label>
-          <input v-model.number="formData.timeout" type="number" min="0" class="input" />
+          <label class="block">
+            <span class="form-label">{{ $t('超时时间（秒）') }}</span>
+            <input v-model.number="formData.timeout" type="number" min="0" class="input" />
+          </label>
           <p class="form-help">{{ $t('0 或留空表示不限制') }}</p>
         </div>
       </template>
@@ -210,8 +224,10 @@ export default toNative(JobEditModal)
           <input v-else v-model="formData.container" type="text" class="input" :placeholder="$t('请输入容器名')" />
         </div>
         <div>
-          <label class="form-label">{{ $t('超时时间（秒）') }}</label>
-          <input v-model.number="formData.timeout" type="number" min="0" class="input" />
+          <label class="block">
+            <span class="form-label">{{ $t('超时时间（秒）') }}</span>
+            <input v-model.number="formData.timeout" type="number" min="0" class="input" />
+          </label>
           <p class="form-help">{{ $t('0 或留空表示不限制') }}</p>
         </div>
       </template>

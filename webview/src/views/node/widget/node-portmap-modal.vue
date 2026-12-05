@@ -112,10 +112,12 @@ export default toNative(NodePortMapModal)
       <p class="text-sm text-slate-600">{{ $t('中控监听指定端口，经隧道连接到节点上的目标地址，支持 TCP 与 UDP。') }}</p>
 
       <div>
-        <label class="form-label">{{ $t('所属节点') }} <span class="text-red-500">*</span></label>
-        <select v-model="nodeId" :disabled="editing" required class="input">
-          <option v-for="node in nodeOptions" :key="node.id" :value="node.id">{{ node.name }}</option>
-        </select>
+        <label class="block">
+          <span class="form-label">{{ $t('所属节点') }} <span class="text-red-500">*</span></span>
+          <select v-model="nodeId" :disabled="editing" required class="input">
+            <option v-for="node in nodeOptions" :key="node.id" :value="node.id">{{ node.name }}</option>
+          </select>
+        </label>
       </div>
 
       <div>
@@ -147,8 +149,10 @@ export default toNative(NodePortMapModal)
       </div>
 
       <div>
-        <label class="form-label">{{ $t('备注') }}</label>
-        <input v-model="name" type="text" maxlength="64" class="input" />
+        <label class="block">
+          <span class="form-label">{{ $t('备注') }}</span>
+          <input v-model="name" type="text" maxlength="64" class="input" />
+        </label>
         <p class="form-help">{{ $t('如：SSH') }}</p>
       </div>
       <p class="modal-warning">

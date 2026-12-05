@@ -342,28 +342,38 @@ export default toNative(RouteEditModal)
     <div class="space-y-4">
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label class="form-label">{{ $t('名称') }} <span class="text-red-500">*</span></label>
-          <input v-model="formData.name" type="text" class="input" :placeholder="$t('请输入路由名称')" />
+          <label class="block">
+            <span class="form-label">{{ $t('名称') }} <span class="text-red-500">*</span></span>
+            <input v-model="formData.name" type="text" class="input" :placeholder="$t('请输入路由名称')" />
+          </label>
         </div>
         <div>
-          <label class="form-label">{{ $t('优先级') }}</label>
-          <input v-model.number="formData.priority" type="number" class="input" min="0" />
+          <label class="block">
+            <span class="form-label">{{ $t('优先级') }}</span>
+            <input v-model.number="formData.priority" type="number" class="input" min="0" />
+          </label>
           <p class="form-help">{{ $t('可选') }}</p>
         </div>
       </div>
       <div>
-        <label class="form-label">{{ $t('描述') }}</label>
-        <textarea v-model="formData.desc" rows="2" class="input"></textarea>
+        <label class="block">
+          <span class="form-label">{{ $t('描述') }}</span>
+          <textarea v-model="formData.desc" rows="2" class="input"></textarea>
+        </label>
         <p class="form-help">{{ $t('可选') }}</p>
       </div>
       <div>
-        <label class="form-label">{{ $t('URI') }}<span class="text-red-500">*</span></label>
-        <textarea v-model="formData.uris" rows="3" class="input font-mono text-sm" :placeholder="$t('请输入 URI（支持通配符）')"></textarea>
+        <label class="block">
+          <span class="form-label">{{ $t('URI') }}<span class="text-red-500">*</span></span>
+          <textarea v-model="formData.uris" rows="3" class="input font-mono text-sm" :placeholder="$t('请输入 URI（支持通配符）')"></textarea>
+        </label>
         <p class="form-help">{{ $t('每行一个，例如：/api/v1/* 或 /api/v2/*') }}</p>
       </div>
       <div>
-        <label class="form-label">{{ $t('Host') }}</label>
-        <textarea v-model="formData.hosts" rows="2" class="input font-mono text-sm"></textarea>
+        <label class="block">
+          <span class="form-label">{{ $t('Host') }}</span>
+          <textarea v-model="formData.hosts" rows="2" class="input font-mono text-sm"></textarea>
+        </label>
         <p class="form-help">{{ $t('每行一个，留空匹配所有，例如：example.com 或 *.example.com') }}</p>
       </div>
 
@@ -441,11 +451,13 @@ export default toNative(RouteEditModal)
       </div>
       <div class="border border-slate-200 rounded-xl p-4">
         <div class="mb-3">
-          <label class="form-label">{{ $t('引用插件配置') }}</label>
-          <select v-model="formData.plugin_config_id" class="input">
-            <option value="">{{ $t('不使用') }}</option>
-            <option v-for="pc in pluginConfigs" :key="pc.id" :value="pc.id">{{ pc.desc || pc.id }}</option>
-          </select>
+          <label class="block">
+            <span class="form-label">{{ $t('引用插件配置') }}</span>
+            <select v-model="formData.plugin_config_id" class="input">
+              <option value="">{{ $t('不使用') }}</option>
+              <option v-for="pc in pluginConfigs" :key="pc.id" :value="pc.id">{{ pc.desc || pc.id }}</option>
+            </select>
+          </label>
           <p class="form-help">{{ $t('选择已有的插件配置对象，与独立插件配置合并生效') }}</p>
         </div>
 

@@ -172,14 +172,18 @@ export default toNative(ServerEditModal)
   <BaseModal v-model="isOpen" :title="isEditMode ? $t('编辑服务') : $t('新建服务')" :loading="loading" confirm-class="btn-rose" @confirm="handleConfirm">
     <div class="space-y-4">
       <div>
-        <label class="form-label">{{ $t('服务名称') }} <span class="text-red-500">*</span></label>
-        <input v-model="formData.name" class="input font-mono" :disabled="isEditMode" :placeholder="$t('请输入服务名称')" />
+        <label class="block">
+          <span class="form-label">{{ $t('服务名称') }} <span class="text-red-500">*</span></span>
+          <input v-model="formData.name" class="input font-mono" :disabled="isEditMode" :placeholder="$t('请输入服务名称')" />
+        </label>
         <p class="form-help">{{ $t('例如 srv0；名称创建后不可修改，并会原样保留。') }}</p>
       </div>
 
       <div>
-        <label class="form-label">{{ $t('监听地址') }} <span class="text-red-500">*</span></label>
-        <textarea v-model="formData.listen" rows="3" class="input font-mono text-sm" placeholder=":80&#10;:443"></textarea>
+        <label class="block">
+          <span class="form-label">{{ $t('监听地址') }} <span class="text-red-500">*</span></span>
+          <textarea v-model="formData.listen" rows="3" class="input font-mono text-sm" placeholder=":80&#10;:443"></textarea>
+        </label>
         <p class="form-help">{{ $t('每行一个地址，例如 :80、:443 或 127.0.0.1:8080。') }}</p>
       </div>
 
@@ -199,8 +203,10 @@ export default toNative(ServerEditModal)
 
       <div class="border-t border-slate-200 pt-6 space-y-4">
         <div>
-          <label class="form-label">{{ $t('可信代理 IP / CIDR') }}</label>
-          <textarea v-model="formData.trustedProxyRanges" rows="3" class="input font-mono text-sm" :disabled="formData.trustedProxiesCustom"></textarea>
+          <label class="block">
+            <span class="form-label">{{ $t('可信代理 IP / CIDR') }}</span>
+            <textarea v-model="formData.trustedProxyRanges" rows="3" class="input font-mono text-sm" :disabled="formData.trustedProxiesCustom"></textarea>
+          </label>
           <p class="form-help">
             {{ $t('仅填写实际反向代理的 IP 或网段，每行一个；留空表示不信任代理转发的客户端 IP。') }}
             {{ $t('例如：') }}<code class="block whitespace-pre-line">192.0.2.10&#10;10.0.0.0/8&#10;2001:db8::/32</code>
@@ -217,36 +223,46 @@ export default toNative(ServerEditModal)
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
-          <label class="form-label">{{ $t('空闲超时') }}</label>
-          <input v-model="formData.idleTimeout" class="input" />
+          <label class="block">
+            <span class="form-label">{{ $t('空闲超时') }}</span>
+            <input v-model="formData.idleTimeout" class="input" />
+          </label>
           <p class="form-help">{{ $t('时间格式，例如 {0}；留空使用 Caddy 默认值。', '5m') }}</p>
         </div>
         <div>
-          <label class="form-label">{{ $t('读取超时') }}</label>
-          <input v-model="formData.readTimeout" class="input" />
+          <label class="block">
+            <span class="form-label">{{ $t('读取超时') }}</span>
+            <input v-model="formData.readTimeout" class="input" />
+          </label>
           <p class="form-help">{{ $t('时间格式，例如 {0}；留空使用 Caddy 默认值。', '30s') }}</p>
         </div>
         <div>
-          <label class="form-label">{{ $t('写入超时') }}</label>
-          <input v-model="formData.writeTimeout" class="input" />
+          <label class="block">
+            <span class="form-label">{{ $t('写入超时') }}</span>
+            <input v-model="formData.writeTimeout" class="input" />
+          </label>
           <p class="form-help">{{ $t('时间格式，例如 {0}；留空使用 Caddy 默认值。', '30s') }}</p>
         </div>
       </div>
 
       <div>
-        <label class="form-label">{{ $t('最大请求头字节数') }}</label>
-        <input v-model.number="formData.maxHeaderBytes" type="number" min="0" class="input" />
+        <label class="block">
+          <span class="form-label">{{ $t('最大请求头字节数') }}</span>
+          <input v-model.number="formData.maxHeaderBytes" type="number" min="0" class="input" />
+        </label>
         <p class="form-help">{{ $t('0 表示使用默认值') }}</p>
       </div>
 
       <div class="border-t border-slate-200 pt-6 space-y-4">
         <div>
-          <label class="form-label">{{ $t('严格校验 SNI Host') }}</label>
-          <select v-model="formData.strictSNIHost" class="input">
-            <option value="auto">{{ $t('跟随 Caddy 默认规则') }}</option>
-            <option value="enabled">{{ $t('启用') }}</option>
-            <option value="disabled">{{ $t('禁用') }}</option>
-          </select>
+          <label class="block">
+            <span class="form-label">{{ $t('严格校验 SNI Host') }}</span>
+            <select v-model="formData.strictSNIHost" class="input">
+              <option value="auto">{{ $t('跟随 Caddy 默认规则') }}</option>
+              <option value="enabled">{{ $t('启用') }}</option>
+              <option value="disabled">{{ $t('禁用') }}</option>
+            </select>
+          </label>
           <p class="form-help">{{ $t('默认规则会在配置 TLS 客户端认证时自动启用严格校验。') }}</p>
         </div>
         <ToggleCard v-model="formData.autoHTTPSDisabled" :label="$t('禁用自动 HTTPS')" :desc="$t('关闭该服务的自动证书和 HTTPS 配置。')" />

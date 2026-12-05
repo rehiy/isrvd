@@ -242,34 +242,44 @@ export default toNative(UpstreamEditModal)
     <div class="space-y-4">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label class="form-label">{{ $t('名称') }} <span class="text-red-500">*</span></label>
-          <input v-model="formData.name" type="text" class="input" :placeholder="$t('请输入上游名称')" />
+          <label class="block">
+            <span class="form-label">{{ $t('名称') }} <span class="text-red-500">*</span></span>
+            <input v-model="formData.name" type="text" class="input" :placeholder="$t('请输入上游名称')" />
+          </label>
         </div>
         <div>
-          <label class="form-label">{{ $t('负载均衡策略') }}</label>
-          <select v-model="formData.type" class="input">
-            <option v-for="item in upstreamTypeOptions" :key="item.value" :value="item.value">{{ $t(item.label) }} - {{ $t(item.desc) }}</option>
-          </select>
+          <label class="block">
+            <span class="form-label">{{ $t('负载均衡策略') }}</span>
+            <select v-model="formData.type" class="input">
+              <option v-for="item in upstreamTypeOptions" :key="item.value" :value="item.value">{{ $t(item.label) }} - {{ $t(item.desc) }}</option>
+            </select>
+          </label>
         </div>
       </div>
 
       <div>
-        <label class="form-label">{{ $t('描述') }}</label>
-        <textarea v-model="formData.desc" rows="2" class="input"></textarea>
+        <label class="block">
+          <span class="form-label">{{ $t('描述') }}</span>
+          <textarea v-model="formData.desc" rows="2" class="input"></textarea>
+        </label>
         <p class="form-help">{{ $t('可选') }}</p>
       </div>
 
 
       <div v-if="formData.type === 'chash'" class="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4">
         <div>
-          <label class="form-label">Hash On</label>
-          <select v-model="formData.hash_on" class="input bg-white">
-            <option v-for="item in hashOnOptions" :key="item.value" :value="item.value">{{ $t(item.label) }}</option>
-          </select>
+          <label class="block">
+            <span class="form-label">Hash On</span>
+            <select v-model="formData.hash_on" class="input bg-white">
+              <option v-for="item in hashOnOptions" :key="item.value" :value="item.value">{{ $t(item.label) }}</option>
+            </select>
+          </label>
         </div>
         <div>
-          <label class="form-label">Key</label>
-          <input v-model="formData.key" type="text" class="input bg-white" :placeholder="$t(selectedHashOnOption.keyPlaceholder)" />
+          <label class="block">
+            <span class="form-label">Key</span>
+            <input v-model="formData.key" type="text" class="input bg-white" :placeholder="$t(selectedHashOnOption.keyPlaceholder)" />
+          </label>
           <p class="form-help">{{ $t(selectedHashOnOption.keyHint) }}</p>
         </div>
       </div>
@@ -298,8 +308,10 @@ export default toNative(UpstreamEditModal)
               <p class="form-help">{{ $t('例如：8080') }}</p>
             </div>
             <div class="col-span-5 md:col-span-3">
-              <label class="form-label">{{ $t('权重') }}</label>
-              <input v-model.number="node.weight" type="number" min="0" class="input" />
+              <label class="block">
+                <span class="form-label">{{ $t('权重') }}</span>
+                <input v-model.number="node.weight" type="number" min="0" class="input" />
+              </label>
             </div>
             <div class="col-span-2 md:col-span-1">
               <label class="form-label invisible" aria-hidden="true">·</label>
@@ -321,10 +333,12 @@ export default toNative(UpstreamEditModal)
         <p v-if="!showAdvanced && advancedSummary" class="form-help break-all">{{ advancedSummary }}</p>
         <div v-if="showAdvanced" class="mt-4 space-y-4">
           <div>
-            <label class="form-label">{{ $t('回源协议') }}</label>
-            <select v-model="formData.scheme" class="input">
-              <option v-for="item in schemeOptions" :key="item.value" :value="item.value">{{ $t(item.label) }} - {{ $t(item.desc) }}</option>
-            </select>
+            <label class="block">
+              <span class="form-label">{{ $t('回源协议') }}</span>
+              <select v-model="formData.scheme" class="input">
+                <option v-for="item in schemeOptions" :key="item.value" :value="item.value">{{ $t(item.label) }} - {{ $t(item.desc) }}</option>
+              </select>
+            </label>
           </div>
           <UpstreamHostFields ref="upstreamHostRef" v-model:pass-host="formData.pass_host" v-model:upstream-host="formData.upstream_host" />
           <fieldset class="min-w-0">
