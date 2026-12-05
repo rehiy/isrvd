@@ -160,7 +160,7 @@ export default toNative(Nodes)
         </div>
         <!-- 移动端 -->
         <div class="toolbar-mobile">
-          <div class="title-group">
+          <div class="title-group flex-1">
             <div class="page-icon bg-blue-500">
               <i class="fas fa-server text-white"></i>
             </div>
@@ -335,7 +335,7 @@ export default toNative(Nodes)
         <div class="tab-group w-full">
           <button
             type="button"
-            class="tab-btn flex-1 justify-center"
+            class="tab-btn flex-1"
             :class="joinTokenRole === 'worker' ? 'tab-btn-active text-blue-600' : 'tab-btn-inactive'"
             @click="joinTokenRole = 'worker'"
           >
@@ -343,7 +343,7 @@ export default toNative(Nodes)
           </button>
           <button
             type="button"
-            class="tab-btn flex-1 justify-center"
+            class="tab-btn flex-1"
             :class="joinTokenRole === 'manager' ? 'tab-btn-active text-blue-600' : 'tab-btn-inactive'"
             @click="joinTokenRole = 'manager'"
           >
@@ -363,7 +363,7 @@ export default toNative(Nodes)
       <div>
         <label class="form-label">{{ $t('加入命令') }}</label>
         <div class="relative">
-          <pre class="bg-slate-900 text-emerald-400 rounded-xl p-4 text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all pr-12">{{ joinCommand }}</pre>
+          <pre class="terminal-surface text-emerald-400 rounded-xl p-4 text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all pr-12">{{ joinCommand }}</pre>
           <button
             :class="copied ? 'text-emerald-400' : 'text-slate-400 hover:text-white'"
             class="absolute top-3 right-3 w-7 h-7 flex items-center justify-center rounded transition-colors"

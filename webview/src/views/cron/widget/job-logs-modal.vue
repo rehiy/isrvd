@@ -104,7 +104,7 @@ export default toNative(JobLogsModal)
             </div>
           </div>
 
-          <pre v-if="log.output" class="bg-slate-900 text-slate-100 rounded-lg p-3 text-xs font-mono overflow-auto whitespace-pre-wrap break-all max-h-48">{{ log.output }}</pre>
+          <pre v-if="log.output" class="terminal-surface rounded-lg p-3 text-xs font-mono overflow-auto whitespace-pre-wrap break-all max-h-48">{{ log.output }}</pre>
           <pre v-if="log.error" class="mt-2 bg-red-50 text-red-700 rounded-lg p-3 text-xs font-mono overflow-auto whitespace-pre-wrap break-all max-h-28">{{ log.error }}</pre>
           <div v-if="!log.output && !log.error" class="text-xs text-slate-400 rounded-lg bg-slate-100 p-3">
             {{ $t('无输出内容') }}

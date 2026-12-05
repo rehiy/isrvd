@@ -67,7 +67,7 @@ export default toNative(AccountTokens)
   <div class="page">
     <div class="page-toolbar">
       <div class="toolbar-desktop">
-        <div class="title-group-static">
+        <div class="title-group">
           <div class="page-icon bg-blue-500">
             <i class="fas fa-key text-white"></i>
           </div>
@@ -101,7 +101,7 @@ export default toNative(AccountTokens)
       </div>
 
       <div class="toolbar-mobile gap-3">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-blue-500 flex-shrink-0">
             <i class="fas fa-key text-white"></i>
           </div>
@@ -175,7 +175,7 @@ export default toNative(AccountTokens)
             </div>
 
             <div v-if="newToken" class="space-y-2">
-              <div class="editor-container bg-slate-50">
+              <div class="panel-frame bg-slate-50">
                 <code class="block max-h-32 overflow-auto p-3 font-mono text-xs leading-relaxed text-slate-700 break-all">{{ newToken.token }}</code>
               </div>
             </div>

@@ -25,7 +25,7 @@
   input:focus,
   textarea:focus,
   select:focus {
-    @apply outline-none ring-2 ring-primary-500/50 border-primary-400;
+    @apply outline-none border-primary-400;
     box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.1);
   }
 

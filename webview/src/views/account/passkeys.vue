@@ -167,7 +167,7 @@ export default toNative(AccountPasskeys)
   <div class="page">
     <div class="page-toolbar">
       <div class="toolbar-desktop flex-wrap gap-3">
-        <div class="title-group-static">
+        <div class="title-group">
           <div class="page-icon bg-purple-500">
             <i class="fas fa-fingerprint text-white"></i>
           </div>
@@ -184,7 +184,7 @@ export default toNative(AccountPasskeys)
         </div>
       </div>
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-purple-500">
             <i class="fas fa-fingerprint text-white"></i>
           </div>

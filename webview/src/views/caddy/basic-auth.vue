@@ -212,7 +212,7 @@ export default toNative(CaddyBasicAuth)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-cyan-500">
             <i class="fas fa-lock text-white text-sm"></i>
           </div>
@@ -236,7 +236,7 @@ export default toNative(CaddyBasicAuth)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile mb-3">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-cyan-500">
             <i class="fas fa-lock text-white text-sm"></i>
           </div>
@@ -339,7 +339,7 @@ export default toNative(CaddyBasicAuth)
                   </span>
                 </div>
               </td>
-              <td class="px-4 py-3 text-right text-sm text-slate-600">{{ route.users.length }}</td>
+              <td class="td-text text-right">{{ route.users.length }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
                   <button
@@ -449,7 +449,7 @@ export default toNative(CaddyBasicAuth)
       <template v-else>
         <p class="text-sm text-red-500">{{ $t('删除最后一个账号将解除此路由的 HTTP Basic 认证，任何人都可能访问受保护的资源。确定继续吗？') }}</p>
         <label class="check-label">
-          <input v-model="deleteAcknowledged" type="checkbox" class="rounded border-slate-300 text-red-500 focus:ring-red-500" />
+          <input v-model="deleteAcknowledged" type="checkbox" class="rounded border-slate-300 text-red-500" />
           <span class="text-sm text-slate-600">{{ $t('我了解这会解除路由认证') }}</span>
         </label>
       </template>

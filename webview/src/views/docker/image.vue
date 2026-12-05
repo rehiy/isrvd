@@ -141,7 +141,7 @@ export default toNative(ImageDetail)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-blue-500 flex-shrink-0">
             <i class="fas fa-compact-disc text-white text-sm"></i>
           </div>

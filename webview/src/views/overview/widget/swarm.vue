@@ -210,7 +210,7 @@ export default toNative(SwarmOverview)
         <div class="tab-group" :aria-label="$t('资源占用前三名')" role="group">
           <button
             v-for="item in rankings" :key="item.key" type="button"
-            :class="['tab-btn-text max-sm:px-2', ranking === item.key ? 'tab-btn-active' : 'tab-btn-inactive']"
+            :class="['tab-btn max-sm:px-2', ranking === item.key ? 'tab-btn-active' : 'tab-btn-inactive']"
             :aria-pressed="ranking === item.key" @click="ranking = item.key"
           >
             {{ $t(item.label) }}
@@ -219,7 +219,7 @@ export default toNative(SwarmOverview)
         <div class="tab-group" :aria-label="$t('时间范围')" role="group">
           <button
             v-for="item in ranges" :key="item.seconds" type="button"
-            :class="['tab-btn-text max-sm:px-2', range === item.seconds ? 'tab-btn-active' : 'tab-btn-inactive']"
+            :class="['tab-btn max-sm:px-2', range === item.seconds ? 'tab-btn-active' : 'tab-btn-inactive']"
             :aria-pressed="range === item.seconds" @click="range = item.seconds"
           >
             {{ $t(item.label) }}

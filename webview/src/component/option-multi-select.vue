@@ -34,9 +34,7 @@ class OptionMultiSelect extends Vue {
     }
 
     get checkboxClass() {
-        return this.tone === 'rose'
-            ? 'text-rose-500 focus:ring-rose-500'
-            : 'text-primary-500 focus:ring-primary-500'
+        return this.tone === 'rose' ? 'text-rose-500' : 'text-primary-500'
     }
 
     labelFor(value: string) {

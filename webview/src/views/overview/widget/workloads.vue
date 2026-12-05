@@ -303,13 +303,13 @@ export default toNative(WorkloadsOverview)
         >
           {{ rankingSamples.length }} / {{ runningContainers.length }}
         </span>
-        <span v-if="loading && containers" class="spinner-sm" aria-hidden="true"></span>
+        <span v-if="loading && containers" class="spinner size-4 shrink-0 border-2" aria-hidden="true"></span>
       </div>
       <div v-if="canMonitor && runningContainers.length" class="ml-auto flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
         <div class="tab-group" :aria-label="$t('资源占用前三名')" role="group">
           <button
             v-for="item in rankings" :key="item.key" type="button"
-            :class="['tab-btn-text max-sm:px-2', ranking === item.key ? 'tab-btn-active' : 'tab-btn-inactive']"
+            :class="['tab-btn max-sm:px-2', ranking === item.key ? 'tab-btn-active' : 'tab-btn-inactive']"
             :aria-pressed="ranking === item.key" @click="ranking = item.key"
           >
             {{ $t(item.label) }}
@@ -318,7 +318,7 @@ export default toNative(WorkloadsOverview)
         <div v-if="topContainers.length" class="tab-group" :aria-label="$t('时间范围')" role="group">
           <button
             v-for="item in trendRanges" :key="item.seconds" type="button"
-            :class="['tab-btn-text max-sm:px-2', trendRange === item.seconds ? 'tab-btn-active' : 'tab-btn-inactive']"
+            :class="['tab-btn max-sm:px-2', trendRange === item.seconds ? 'tab-btn-active' : 'tab-btn-inactive']"
             :aria-pressed="trendRange === item.seconds" @click="trendRange = item.seconds"
           >
             {{ $t(item.label) }}

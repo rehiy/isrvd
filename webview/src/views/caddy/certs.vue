@@ -131,7 +131,7 @@ export default toNative(CaddyCerts)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="title-group-static">
+        <div class="title-group">
           <div class="page-icon bg-cyan-500"><i class="fas fa-certificate text-white"></i></div>
           <div class="min-w-0"><h1 class="title-text">{{ $t('SSL 证书') }}</h1><p class="text-xs text-slate-500 truncate">{{ $t('管理 Caddy 证书来源：文件、PEM、自动签发；已签发证书只读') }}</p></div>
         </div>
@@ -143,7 +143,7 @@ export default toNative(CaddyCerts)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-cyan-500"><i class="fas fa-certificate text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('SSL 证书') }}</h1>

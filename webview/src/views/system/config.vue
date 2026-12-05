@@ -138,7 +138,7 @@ export default toNative(ConfigLayout)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-indigo-500">
             <i class="fas fa-gear text-white"></i>
           </div>

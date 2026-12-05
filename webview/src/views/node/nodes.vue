@@ -94,7 +94,7 @@ export default toNative(NodeManage)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="title-group-static">
+        <div class="title-group">
           <div class="page-icon bg-orange-500">
             <i class="fas fa-sitemap text-white"></i>
           </div>
@@ -115,7 +115,7 @@ export default toNative(NodeManage)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-orange-500">
             <i class="fas fa-sitemap text-white"></i>
           </div>

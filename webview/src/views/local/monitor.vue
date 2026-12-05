@@ -227,7 +227,7 @@ export default toNative(MonitorPage)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-blue-600">
             <i class="fas fa-desktop text-white text-sm"></i>
           </div>
@@ -243,7 +243,7 @@ export default toNative(MonitorPage)
           v-for="range in timeRanges"
           :key="range.value"
           type="button"
-          :class="['tab-btn flex-1 justify-center whitespace-nowrap', selectedRange === range.value ? 'tab-btn-active text-blue-600' : 'tab-btn-inactive']"
+          :class="['tab-btn flex-1 whitespace-nowrap', selectedRange === range.value ? 'tab-btn-active text-blue-600' : 'tab-btn-inactive']"
           @click="switchTimeRange(range.value)"
         >
           {{ $t(range.label) }}

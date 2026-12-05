@@ -8,9 +8,6 @@
   --color-primary-500: #0ea5e9;
   --color-primary-600: #0284c7;
   --color-primary-700: #0369a1;
-  --color-primary-800: #075985;
-  --color-primary-900: #0c4a6e;
-  --color-primary-950: #082f49;
 
   /* 断点 */
   --breakpoint-xs: 480px;
@@ -24,38 +21,19 @@
   --font-sans: 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif';
   --font-mono: 'Consolas', 'Monaco', 'Courier New', 'monospace';
 
-  /* 圆角 */
-  --radius-4xl: 2rem;
-  --radius-5xl: 2.5rem;
-
   /* 阴影 */
   --shadow-soft: 0 2px 15px -3px rgba(0, 0, 0, 0.07), 0 10px 20px -2px rgba(0, 0, 0, 0.04);
-  --shadow-soft-lg: 0 10px 40px -15px rgba(0, 0, 0, 0.1);
-  --shadow-inner-soft: inset 0 2px 4px 0 rgba(0, 0, 0, 0.05);
-  --shadow-glow: 0 0 20px rgba(14, 165, 233, 0.3);
-  --shadow-glow-lg: 0 0 40px rgba(14, 165, 233, 0.4);
-
-  /* 背景图 */
-  --bg-gradient-radial: radial-gradient(var(--tw-gradient-stops));
-  --bg-mesh-gradient: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
 
   /* 动画 */
   --animate-fade-in: fadeIn 0.5s ease-out;
-  --animate-slide-up: slideUp 0.3s ease-out;
   --animate-slide-down: slideDown 0.3s ease-out;
   --animate-scale-in: scaleIn 0.2s ease-out;
-  --animate-spin-slow: spin 3s linear infinite;
 }
 
 /* 关键帧动画 */
 @keyframes fadeIn {
   0% { opacity: 0; }
   100% { opacity: 1; }
-}
-
-@keyframes slideUp {
-  0% { transform: translateY(10px); opacity: 0; }
-  100% { transform: translateY(0); opacity: 1; }
 }
 
 @keyframes slideDown {

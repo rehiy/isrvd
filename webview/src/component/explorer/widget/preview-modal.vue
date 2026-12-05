@@ -114,7 +114,7 @@ export default toNative(PreviewModal)
     <video
       v-if="previewUrl && previewType === 'video' && !error"
       v-show="!loading"
-      class="max-h-[calc(100vh-12rem)] max-w-full rounded-lg bg-slate-900 shadow-sm"
+      class="max-h-[calc(100vh-12rem)] max-w-full rounded-lg terminal-surface shadow-sm"
       controls
       preload="metadata"
       @loadedmetadata="handleLoaded"

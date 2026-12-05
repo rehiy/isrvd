@@ -264,7 +264,7 @@ export default toNative(Images)
       <!-- 移动端 -->
       <div class="block md:hidden">
         <div class="flex items-center justify-between mb-3">
-          <div class="title-group">
+          <div class="title-group flex-1">
             <div class="page-icon bg-blue-500">
               <i class="fas fa-layer-group text-white"></i>
             </div>
@@ -289,10 +289,10 @@ export default toNative(Images)
           </div>
         </div>
         <div class="tab-group w-full justify-center">
-          <button :class="['tab-btn flex-1 justify-center', !showAllImages ? 'tab-btn-active text-blue-600' : 'tab-btn-inactive']" @click="showAllImages = false; loadImages()">
+          <button :class="['tab-btn flex-1', !showAllImages ? 'tab-btn-active text-blue-600' : 'tab-btn-inactive']" @click="showAllImages = false; loadImages()">
             <i class="fas fa-cube"></i><span>{{ $t('顶层') }}</span>
           </button>
-          <button :class="['tab-btn flex-1 justify-center', showAllImages ? 'tab-btn-active text-blue-600' : 'tab-btn-inactive']" @click="showAllImages = true; loadImages()">
+          <button :class="['tab-btn flex-1', showAllImages ? 'tab-btn-active text-blue-600' : 'tab-btn-inactive']" @click="showAllImages = true; loadImages()">
             <i class="fas fa-layer-group"></i><span>{{ $t('全部') }}</span>
           </button>
         </div>
@@ -364,7 +364,7 @@ export default toNative(Images)
                 <span v-else class="text-sm text-slate-400">-</span>
               </td>
               <td class="td-text">{{ formatFileSize(img.size) }}</td>
-              <td class="td-text-nowrap">{{ formatTime(new Date(img.created * 1000).toISOString()) }}</td>
+              <td class="td-text whitespace-nowrap">{{ formatTime(new Date(img.created * 1000).toISOString()) }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('GET /api/docker/image/:id')" class="btn-icon btn-icon-slate" :title="$t('查看详情')" @click="$router.push('/docker/image/' + img.id)">

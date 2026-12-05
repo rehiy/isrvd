@@ -100,7 +100,7 @@ export default toNative(CodeEditor)
 </script>
 
 <template>
-  <div class="editor-container min-w-0">
+  <div class="panel-frame min-w-0">
     <Codemirror
       v-model="content"
       :extensions="extensions"

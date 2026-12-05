@@ -85,8 +85,8 @@ export default toNative(ResourceTrendCard)
         <span v-else>{{ name }}</span>
       </h3>
       <div class="flex shrink-0 items-center gap-2 text-xs text-slate-600">
-        <span class="inline-flex items-center gap-1"><i class="size-1.5 rounded-full" :style="{ backgroundColor: cpuColor }" aria-hidden="true"></i>{{ totals ? 'CPU (vCPU)' : 'CPU' }}</span>
-        <span class="inline-flex items-center gap-1"><i class="size-1.5 rounded-full" :style="{ backgroundColor: memoryColor }" aria-hidden="true"></i>{{ $t('内存') }}</span>
+        <span class="inline-flex items-center gap-1"><i class="monitor-series-dot" :style="{ backgroundColor: cpuColor }" aria-hidden="true"></i>{{ totals ? 'CPU (vCPU)' : 'CPU' }}</span>
+        <span class="inline-flex items-center gap-1"><i class="monitor-series-dot" :style="{ backgroundColor: memoryColor }" aria-hidden="true"></i>{{ $t('内存') }}</span>
       </div>
     </div>
     <MonitorLineChart ref="chartRef" class="h-40" :chart-key="name" :label="$t(totals ? '资源趋势' : 'CPU 和内存使用率趋势')" />

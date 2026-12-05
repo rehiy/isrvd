@@ -146,7 +146,7 @@ export default toNative(Services)
         </div>
         <!-- 移动端 -->
         <div class="toolbar-mobile">
-          <div class="title-group">
+          <div class="title-group flex-1">
             <div class="page-icon bg-emerald-500">
               <i class="fas fa-cubes text-white"></i>
             </div>
@@ -245,7 +245,7 @@ export default toNative(Services)
           <div v-for="svc in filteredServices" :key="svc.id" class="card-interactive">
             <!-- 顶部：服务信息和图标 -->
             <div class="flex items-center justify-between mb-3">
-              <div class="title-group">
+              <div class="title-group flex-1">
                 <div class="list-icon bg-emerald-400">
                   <i class="fas fa-cubes text-white text-base"></i>
                 </div>

@@ -158,7 +158,7 @@ export default toNative(Whitelist)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-amber-500">
             <i class="fas fa-shield-halved text-white"></i>
           </div>
@@ -238,7 +238,7 @@ export default toNative(Whitelist)
                   </span>
                 </div>
               </td>
-              <td class="px-4 py-3 text-right text-sm text-slate-600">{{ (route.consumers || []).length }}</td>
+              <td class="td-text text-right">{{ (route.consumers || []).length }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
                   <button

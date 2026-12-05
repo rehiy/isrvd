@@ -196,7 +196,7 @@ export default toNative(CronJobs)
 
       <div class="block md:hidden">
         <div class="flex items-center justify-between">
-          <div class="title-group">
+          <div class="title-group flex-1">
             <div class="page-icon bg-amber-500">
               <i class="fas fa-clock text-white"></i>
             </div>
