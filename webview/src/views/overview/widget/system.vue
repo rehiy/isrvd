@@ -421,25 +421,3 @@ export default toNative(SystemOverview)
     </div>
   </section>
 </template>
-
-<style scoped>
-@reference "../../../assets/style.css";
-
-@layer theme, base, components, utilities;
-
-@layer components {
-    .resource-host-status {
-        @apply flex w-fit items-center gap-2 rounded-lg border border-slate-200/70 bg-slate-50 px-2.5 py-1.5 text-slate-600;
-    }
-
-    .resource-metric-icon {
-        @apply text-sm;
-        color: var(--metric-color, var(--color-primary-600));
-        background: color-mix(in srgb, var(--metric-color, var(--color-primary-600)) 10%, transparent);
-    }
-
-    .resource-metric-unit {
-        @apply ml-1 text-xs font-medium tracking-normal text-slate-500;
-    }
-}
-</style>

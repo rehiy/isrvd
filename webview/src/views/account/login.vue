@@ -181,7 +181,7 @@ export default toNative(Login)
                 </div>
                 <input id="totp-code" v-model="totpForm.code" type="text" inputmode="numeric" autocomplete="one-time-code" required class="input pl-11" :placeholder="$t('请输入 6 位验证码')">
               </div>
-              <p class="text-xs text-slate-400 mt-1">{{ $t('该账户已启用 TOTP 二次验证，请输入认证器 App 中的动态验证码。') }}</p>
+              <p class="form-help">{{ $t('该账户已启用 TOTP 二次验证，请输入认证器 App 中的动态验证码。') }}</p>
             </div>
 
             <button type="submit" :disabled="loginBusy || (twoFactorRequired && !totpForm.code)" :aria-busy="loading" class="btn btn-primary w-full mt-6">

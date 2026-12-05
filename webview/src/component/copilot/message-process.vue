@@ -67,19 +67,3 @@ function isVisible(message: AssistantMessage): boolean {
     </div>
   </section>
 </template>
-
-<style scoped>
-.copilot-message-process :deep(.copilot-chat-assistant-markdown) {
-    font-size: 0.8125rem;
-    line-height: 1.6;
-    color: var(--color-slate-500);
-}
-
-.copilot-message-process :deep(.copilot-chat-assistant-markdown > :first-child) {
-    margin-top: 0;
-}
-
-.copilot-message-process :deep(.copilot-chat-assistant-markdown > :last-child) {
-    margin-bottom: 0.5rem;
-}
-</style>

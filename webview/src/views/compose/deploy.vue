@@ -247,7 +247,7 @@ export default toNative(ComposeDeploy)
               <input ref="fileInput" type="file" accept=".zip,application/zip" class="hidden" :disabled="loading" @change="onInitFileChange" />
             </label>
           </div>
-          <p class="mt-1 text-xs text-slate-400">
+          <p class="form-help">
             {{ $t('选填，URL 与上传文件二选一，仅支持 .zip 格式，部署前解压到项目目录') }}
             <template v-if="target === 'swarm'">
               ；

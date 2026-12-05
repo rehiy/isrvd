@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
-/* 亮色主题 */
+/* 默认主题变量、全局基础和组件样式 */
 @import "./light.css";
 @import "./light_base.css";
 @import "./light_components.css";
 
-/* 暗色主题 */
+/* 深色主题变量与覆写 */
 @import "./dark.css";

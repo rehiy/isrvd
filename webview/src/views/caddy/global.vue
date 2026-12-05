@@ -186,14 +186,14 @@ export default toNative(CaddyGlobalConfig)
                 <span class="form-label">{{ $t('ACME 邮箱') }}</span>
                 <input v-model="email" type="email" class="input" :placeholder="$t('请输入 ACME 邮箱')" />
               </label>
-              <p class="text-xs text-slate-400 mt-1">{{ $t("Let's Encrypt 证书申请邮箱，启用 HTTPS 自动签发时必填，例如：your@email.com") }}</p>
+              <p class="form-help">{{ $t("Let's Encrypt 证书申请邮箱，启用 HTTPS 自动签发时必填，例如：your@email.com") }}</p>
             </div>
             <div>
               <label class="block">
                 <span class="form-label">{{ $t('ACME 目录 URL') }}</span>
                 <input v-model="acmeCA" type="text" class="input" :placeholder="$t('请输入 ACME 目录 URL（可选）')" />
               </label>
-              <p class="text-xs text-slate-400 mt-1">{{ $t("自定义 CA 目录，如 ZeroSSL 或私有 ACME CA，留空则使用 Let's Encrypt") }}</p>
+              <p class="form-help">{{ $t("自定义 CA 目录，如 ZeroSSL 或私有 ACME CA，留空则使用 Let's Encrypt") }}</p>
             </div>
           </div>
           <div class="space-y-4">
@@ -205,7 +205,7 @@ export default toNative(CaddyGlobalConfig)
                   <span class="form-label">{{ $t('Ask 鉴权端点') }}</span>
                   <input v-model="onDemandAsk" type="text" class="input" :placeholder="$t('请输入 Ask 鉴权端点（可选）')" />
                 </label>
-                <p class="text-xs text-slate-400 mt-1">{{ $t('Caddy 在申请证书前会向此 URL 发起 GET 请求，返回 2xx 则允许，例如：http://localhost:9090/tls-ask；留空时不配置鉴权（仅测试环境使用）') }}</p>
+                <p class="form-help">{{ $t('Caddy 在申请证书前会向此 URL 发起 GET 请求，返回 2xx 则允许，例如：http://localhost:9090/tls-ask；留空时不配置鉴权（仅测试环境使用）') }}</p>
               </div>
             </ToggleCard>
           </div>
@@ -229,7 +229,7 @@ export default toNative(CaddyGlobalConfig)
                   <option value="ERROR">ERROR</option>
                 </select>
               </label>
-              <p class="text-xs text-slate-400 mt-1">{{ $t('全局默认日志级别') }}</p>
+              <p class="form-help">{{ $t('全局默认日志级别') }}</p>
             </div>
             <div>
               <label class="block">
@@ -240,14 +240,14 @@ export default toNative(CaddyGlobalConfig)
                   <option value="json">json</option>
                 </select>
               </label>
-              <p class="text-xs text-slate-400 mt-1">{{ $t('结构化日志输出格式') }}</p>
+              <p class="form-help">{{ $t('结构化日志输出格式') }}</p>
             </div>
             <div>
               <label class="block">
                 <span class="form-label">{{ $t('优雅关闭等待') }}</span>
                 <input v-model="gracePeriod" type="text" class="input" :placeholder="$t('请输入优雅关闭等待时间（可选）')" />
               </label>
-              <p class="text-xs text-slate-400 mt-1">{{ $t('重载/关闭时等待现有连接结束的最长时间') }}</p>
+              <p class="form-help">{{ $t('重载/关闭时等待现有连接结束的最长时间') }}</p>
             </div>
           </div>
         </div>

@@ -114,13 +114,3 @@ export default toNative(CodeEditor)
     />
   </div>
 </template>
-
-<style scoped>
-@layer theme, base, components, utilities;
-
-@layer components {
-    .editor-container :deep(.cm-scroller) {
-        overflow: auto;
-    }
-}
-</style>

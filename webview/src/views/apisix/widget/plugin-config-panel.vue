@@ -243,27 +243,7 @@ export default toNative(PluginConfigPanel)
 
     <!-- JSON 编辑器 -->
     <CodeEditor :model-value="pluginsJson" language="json" :label="$t('插件配置')" class="mt-3" :class="pluginsJsonError ? 'border-red-300 bg-red-50' : ''" :placeholder="$t('请输入插件配置 JSON...')" @update:model-value="onPluginsJsonInput" />
-    <p class="text-xs text-slate-400 mt-1">{{ showImport ? $t('可直接编辑 JSON，也支持从现有路由导入') : $t('可直接编辑 JSON，或从插件列表添加') }}；{{ $t('示例：') }}<code v-text="'{&quot;key-auth&quot;: {&quot;key&quot;: &quot;your-api-key&quot;}}'"></code></p>
+    <p class="form-help">{{ showImport ? $t('可直接编辑 JSON，也支持从现有路由导入') : $t('可直接编辑 JSON，或从插件列表添加') }}；{{ $t('示例：') }}<code v-text="'{&quot;key-auth&quot;: {&quot;key&quot;: &quot;your-api-key&quot;}}'"></code></p>
     <p v-if="pluginsJsonError" class="text-xs text-red-500 mt-1">{{ pluginsJsonError }}</p>
   </div>
 </template>
-
-<style scoped>
-@reference "../../../assets/style.css";
-
-@layer theme, base, components, utilities;
-
-@layer components {
-    .btn-panel-toggle {
-        @apply px-3 py-1.5 text-xs rounded-lg border transition-colors;
-    }
-
-    .btn-panel-toggle-active {
-        @apply border-indigo-300 text-indigo-600 bg-indigo-50;
-    }
-
-    .btn-panel-toggle-inactive {
-        @apply border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50;
-    }
-}
-</style>

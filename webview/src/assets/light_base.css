@@ -1,4 +1,5 @@
 @layer base {
+  /* 页面默认样式 */
   * {
     @apply antialiased;
   }
@@ -8,7 +9,43 @@
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
   }
 
-  /* 移动端优化：防止文本选择 */
+  /* 拖拽分隔条时 body 全局状态 */
+  body.drag-resizing {
+    cursor: row-resize;
+    user-select: none;
+  }
+
+  /* 原生表单控件 */
+  input,
+  textarea,
+  select {
+    @apply transition-all duration-200;
+  }
+
+  input:focus,
+  textarea:focus,
+  select:focus {
+    @apply outline-none ring-2 ring-primary-500/50 border-primary-400;
+    box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.1);
+  }
+
+  /* 移动端优化：防止 iOS 缩放 */
+  @media (max-width: 768px) {
+    input, textarea, select {
+      @apply text-base;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="email"],
+    input[type="number"],
+    input[type="tel"],
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+
+  /* 移动端文本选择 */
   @media (max-width: 768px) {
     body {
       -webkit-touch-callout: none;
@@ -46,40 +83,10 @@
     @apply bg-slate-400;
   }
 
-  /* 移动端优化 */
+  /* 移动端滚动条 */
   @media (max-width: 768px) {
     ::-webkit-scrollbar {
       @apply w-1 h-1;
-    }
-  }
-
-  /* 表单样式 */
-  input,
-  textarea,
-  select {
-    @apply transition-all duration-200;
-  }
-
-  input:focus,
-  textarea:focus,
-  select:focus {
-    @apply outline-none ring-2 ring-primary-500/50 border-primary-400;
-    box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.1);
-  }
-
-  /* 移动端优化：防止 iOS 缩放 */
-  @media (max-width: 768px) {
-    input, textarea, select {
-      @apply text-base;
-    }
-
-    input[type="text"],
-    input[type="password"],
-    input[type="email"],
-    input[type="number"],
-    input[type="tel"],
-    textarea {
-      font-size: 16px !important;
     }
   }
 
@@ -95,12 +102,6 @@
     @apply absolute inset-0;
     background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
     opacity: 0.3;
-  }
-
-  /* 拖拽分隔条时 body 全局状态 */
-  body.drag-resizing {
-    cursor: row-resize;
-    user-select: none;
   }
 }
 

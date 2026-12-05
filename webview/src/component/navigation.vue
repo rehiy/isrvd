@@ -539,19 +539,3 @@ export default toNative(NavigationBar)
   <!-- 移动端遮罩层 -->
   <div v-if="mobileSidebarVisible" class="fixed inset-0 bg-black/30 backdrop-blur-sm z-40 lg:hidden" @click="closeMobileSidebar"></div>
 </template>
-
-<style scoped>
-@reference "../assets/style.css";
-
-@layer theme, base, components, utilities;
-
-@layer components {
-    .nav-link {
-        @apply flex items-center gap-3 px-3 py-3 text-sm font-medium text-slate-600 rounded-xl transition-all duration-200 hover:bg-slate-100 hover:text-slate-900;
-    }
-
-    .nav-link-active {
-        @apply bg-blue-50 text-blue-700 hover:bg-blue-100;
-    }
-}
-</style>

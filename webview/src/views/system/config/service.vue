@@ -27,14 +27,14 @@ export default toNative(ConfigService)
         <span class="form-label">{{ $t('浏览器标签页标题') }}</span>
         <input v-model="config.draft.server.title" type="text" :placeholder="$t('例如：内网机器、外部机器')" class="input" />
       </label>
-      <p class="mt-1 text-xs text-slate-400">{{ $t('仅登录后显示，并自动追加当前页面名称；留空使用 iSrvd。') }}</p>
+      <p class="form-help">{{ $t('仅登录后显示，并自动追加当前页面名称；留空使用 iSrvd。') }}</p>
     </div>
     <div>
       <label class="block">
         <span class="form-label">{{ $t('监听地址') }}</span>
         <input v-model="config.draft.server.listenAddr" type="text" :placeholder="$t('请输入监听地址')" class="input" />
       </label>
-      <p class="mt-1 text-xs text-slate-400">{{ $t('HTTP 服务监听地址，如 :8080 或 127.0.0.1:8080（重启生效）') }}</p>
+      <p class="form-help">{{ $t('HTTP 服务监听地址，如 :8080 或 127.0.0.1:8080（重启生效）') }}</p>
     </div>
 
     <div>
@@ -42,7 +42,7 @@ export default toNative(ConfigService)
         <span class="form-label">{{ $t('基础目录') }}</span>
         <input :value="config.draft.server.rootDirectory" type="text" class="input" readonly />
       </label>
-      <p class="mt-1 text-xs text-slate-400">{{ $t('基础目录由部署配置指定，修改后需重启服务。') }}</p>
+      <p class="form-help">{{ $t('基础目录由部署配置指定，修改后需重启服务。') }}</p>
     </div>
 
     <div>
@@ -50,7 +50,7 @@ export default toNative(ConfigService)
         <span class="form-label">{{ $t('文件上传大小限制（字节）') }}</span>
         <input v-model.number="config.draft.server.maxUploadSize" type="number" min="0" :placeholder="$t('请输入文件上传大小限制')" class="input" />
       </label>
-      <p class="mt-1 text-xs text-slate-400">{{ $t('单次上传的最大文件大小，默认 104857600（100 MB）') }}</p>
+      <p class="form-help">{{ $t('单次上传的最大文件大小，默认 104857600（100 MB）') }}</p>
     </div>
 
     <div>
@@ -58,7 +58,7 @@ export default toNative(ConfigService)
         <span class="form-label">{{ $t('允许的跨域 Origin') }}</span>
         <textarea v-model="config.allowedOriginsText" rows="3" :placeholder="$t('请输入，每行一个')" class="input font-mono text-xs"></textarea>
       </label>
-      <p class="mt-1 text-xs text-slate-400">{{ $t('示例：https://example.com、https://*.example.com；支持通配符 *；留空则不限制') }}</p>
+      <p class="form-help">{{ $t('示例：https://example.com、https://*.example.com；支持通配符 *；留空则不限制') }}</p>
     </div>
 
     <div v-if="!portal.currentNodeId">
@@ -66,7 +66,7 @@ export default toNative(ConfigService)
         <span class="form-label">{{ $t('JWT 认证密钥') }}</span>
         <input v-model="config.draft.server.jwtSecret" type="password" :placeholder="$t('留空则保持不变')" class="input" autocomplete="new-password" />
       </label>
-      <p class="mt-1 text-xs text-slate-400">{{ $t('用于签名登录令牌，修改后所有用户需要重新登录') }}</p>
+      <p class="form-help">{{ $t('用于签名登录令牌，修改后所有用户需要重新登录') }}</p>
     </div>
 
     <div v-if="!portal.currentNodeId">
@@ -74,7 +74,7 @@ export default toNative(ConfigService)
         <span class="form-label">{{ $t('JWT 有效期（秒）') }}</span>
         <input v-model.number="config.draft.server.jwtExpiration" type="number" min="60" :placeholder="$t('请输入 JWT 有效期')" class="input" />
       </label>
-      <p class="mt-1 text-xs text-slate-400">{{ $t('登录令牌的有效期，默认 86400（24 小时）') }}</p>
+      <p class="form-help">{{ $t('登录令牌的有效期，默认 86400（24 小时）') }}</p>
     </div>
 
     <ToggleCard v-if="!portal.currentNodeId" v-model="config.draft.server.openapi" :label="$t('API 文档')" :desc="$t('开启后对外提供 /openapi/ 接口文档页（含全部接口结构，建议生产环境关闭）')" />
