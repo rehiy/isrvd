@@ -64,8 +64,10 @@ export default toNative(ImageTagModal)
         </div>
       </div>
       <div>
-        <label class="form-label">{{ $t('新标签') }}</label>
-        <input v-model="tagRepoTag" type="text" class="input" :placeholder="$t('请输入镜像标签')" />
+        <label class="block">
+          <span class="form-label">{{ $t('新标签') }}</span>
+          <input v-model="tagRepoTag" type="text" class="input" :placeholder="$t('请输入镜像标签')" />
+        </label>
         <p class="form-help">{{ $t('格式: 仓库路径:标签，如 myapp:v1.0') }}</p>
       </div>
     </div>

@@ -336,13 +336,15 @@ export default toNative(BasicAuthEditModal)
   <BaseModal v-model="open" :title="title" :loading="loading" :confirm-disabled="confirmDisabled" :confirm-class="mode === 'addUser' ? 'btn-emerald' : 'btn-cyan'" @confirm="handleConfirm">
     <div class="space-y-4">
       <div v-if="mode === 'setup'">
-        <label class="form-label">{{ $t('目标路由') }} <span class="text-red-500">*</span></label>
-        <select v-model="form.routeIndex" class="input">
-          <option :value="-1" disabled>{{ $t('请选择路由') }}</option>
-          <option v-for="route in unauthRoutes" :key="route.index" :value="route.index">
-            {{ getRouteLabel(route) }}
-          </option>
-        </select>
+        <label class="block">
+          <span class="form-label">{{ $t('目标路由') }} <span class="text-red-500">*</span></span>
+          <select v-model="form.routeIndex" class="input">
+            <option :value="-1" disabled>{{ $t('请选择路由') }}</option>
+            <option v-for="route in unauthRoutes" :key="route.index" :value="route.index">
+              {{ getRouteLabel(route) }}
+            </option>
+          </select>
+        </label>
         <p v-if="unauthRoutes.length === 0" class="form-help">{{ $t('所有路由均已配置认证') }}</p>
       </div>
       <div v-else-if="editingRoute">
@@ -355,14 +357,18 @@ export default toNative(BasicAuthEditModal)
       <!-- Realm 与透传配置：仅配置认证 / 编辑配置时显示 -->
       <template v-if="mode !== 'addUser'">
         <div>
-          <label class="form-label">Realm</label>
-          <input v-model="form.realm" type="text" class="input" :placeholder="realmPlaceholder" autocomplete="off" />
+          <label class="block">
+            <span class="form-label">Realm</span>
+            <input v-model="form.realm" type="text" class="input" :placeholder="realmPlaceholder" autocomplete="off" />
+          </label>
           <p class="form-help">{{ $t('HTTP Basic 认证弹窗中显示的描述文字') }}</p>
         </div>
         <ToggleCard v-model="form.forwardUser" :label="$t('将认证用户名传给后端')" :desc="$t('认证通过后，将登录用户名注入到指定请求头中转发给上游服务')">
           <div>
-            <label class="form-label">{{ $t('请求头名称') }}</label>
-            <input v-model="form.forwardHeader" type="text" class="input" placeholder="X-Remote-User" autocomplete="off" />
+            <label class="block">
+              <span class="form-label">{{ $t('请求头名称') }}</span>
+              <input v-model="form.forwardHeader" type="text" class="input" placeholder="X-Remote-User" autocomplete="off" />
+            </label>
             <p class="form-help">{{ $t('Caddy 变量') }} <code class="bg-slate-100 px-1 rounded-lg">&#123;http.auth.user.id&#125;</code> {{ $t('将被注入到此 Header') }}</p>
           </div>
         </ToggleCard>
@@ -416,12 +422,16 @@ export default toNative(BasicAuthEditModal)
       <!-- 账号录入：setup 创建首个账号 / addUser 追加账号 -->
       <div v-if="mode !== 'edit'" class="space-y-4">
         <div>
-          <label class="form-label">{{ $t('用户名') }} <span class="text-red-500">*</span></label>
-          <input v-model="form.username" type="text" class="input" :placeholder="$t('请输入用户名')" autocomplete="off" />
+          <label class="block">
+            <span class="form-label">{{ $t('用户名') }} <span class="text-red-500">*</span></span>
+            <input v-model="form.username" type="text" class="input" :placeholder="$t('请输入用户名')" autocomplete="off" />
+          </label>
         </div>
         <div>
-          <label class="form-label">{{ $t('密码') }} <span class="text-red-500">*</span></label>
-          <input v-model="form.password" type="password" class="input" :placeholder="$t('请输入密码')" autocomplete="new-password" />
+          <label class="block">
+            <span class="form-label">{{ $t('密码') }} <span class="text-red-500">*</span></span>
+            <input v-model="form.password" type="password" class="input" :placeholder="$t('请输入密码')" autocomplete="new-password" />
+          </label>
           <p class="form-help">{{ $t('密码将以 bcrypt 形式存储在 Caddy 配置中') }}</p>
         </div>
       </div>

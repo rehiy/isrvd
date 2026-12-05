@@ -78,27 +78,37 @@ export default toNative(RegistryEditModal)
   <BaseModal v-model="isOpen" :title="title" :loading="modalLoading" confirm-class="btn-purple" @confirm="handleConfirm">
     <form class="space-y-4" @submit.prevent="handleConfirm">
       <div>
-        <label class="form-label">{{ $t('名称') }} <span class="text-red-500">*</span></label>
-        <input v-model="formData.name" type="text" :placeholder="$t('请输入仓库名称')" required class="input" />
+        <label class="block">
+          <span class="form-label">{{ $t('名称') }} <span class="text-red-500">*</span></span>
+          <input v-model="formData.name" type="text" :placeholder="$t('请输入仓库名称')" required class="input" />
+        </label>
       </div>
       <div>
-        <label class="form-label">{{ $t('仓库地址') }} <span class="text-red-500">*</span></label>
-        <input v-model="formData.url" type="text" :placeholder="$t('请输入仓库地址')" required class="input" />
+        <label class="block">
+          <span class="form-label">{{ $t('仓库地址') }} <span class="text-red-500">*</span></span>
+          <input v-model="formData.url" type="text" :placeholder="$t('请输入仓库地址')" required class="input" />
+        </label>
       </div>
       <div>
-        <label class="form-label">{{ $t('描述') }}</label>
-        <input v-model="formData.description" type="text" :placeholder="$t('请输入仓库描述')" class="input" />
+        <label class="block">
+          <span class="form-label">{{ $t('描述') }}</span>
+          <input v-model="formData.description" type="text" :placeholder="$t('请输入仓库描述')" class="input" />
+        </label>
         <p class="form-help">{{ $t('可选') }}</p>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
-          <label class="form-label">{{ $t('用户名') }}</label>
-          <input v-model="formData.username" type="text" :placeholder="$t('请输入用户名')" class="input" autocomplete="off" />
+          <label class="block">
+            <span class="form-label">{{ $t('用户名') }}</span>
+            <input v-model="formData.username" type="text" :placeholder="$t('请输入用户名')" class="input" autocomplete="off" />
+          </label>
           <p class="form-help">{{ $t('可选') }}</p>
         </div>
         <div>
-          <label class="form-label">{{ $t('密码') }}</label>
-          <input v-model="formData.password" type="password" :placeholder="isEdit ? $t('留空则保持不变') : $t('请输入仓库密码')" class="input" autocomplete="new-password" />
+          <label class="block">
+            <span class="form-label">{{ $t('密码') }}</span>
+            <input v-model="formData.password" type="password" :placeholder="isEdit ? $t('留空则保持不变') : $t('请输入仓库密码')" class="input" autocomplete="new-password" />
+          </label>
           <p class="form-help">{{ $t('可选') }}</p>
         </div>
       </div>

@@ -192,16 +192,22 @@ export default toNative(AccountPassword)
       <!-- 修改密码 -->
       <section class="max-w-4xl space-y-4">
         <div>
-          <label class="form-label">{{ $t('原密码') }}</label>
-          <input v-model="passwordForm.oldPassword" type="password" class="input" :placeholder="$t('请输入原密码')" autocomplete="current-password" />
+          <label class="block">
+            <span class="form-label">{{ $t('原密码') }}</span>
+            <input v-model="passwordForm.oldPassword" type="password" class="input" :placeholder="$t('请输入原密码')" autocomplete="current-password" />
+          </label>
         </div>
         <div>
-          <label class="form-label">{{ $t('新密码') }}</label>
-          <input v-model="passwordForm.newPassword" type="password" class="input" :placeholder="$t('请输入新密码（至少 {0} 位）', portal.passwordMinLength)" autocomplete="new-password" />
+          <label class="block">
+            <span class="form-label">{{ $t('新密码') }}</span>
+            <input v-model="passwordForm.newPassword" type="password" class="input" :placeholder="$t('请输入新密码（至少 {0} 位）', portal.passwordMinLength)" autocomplete="new-password" />
+          </label>
         </div>
         <div>
-          <label class="form-label">{{ $t('确认密码') }}</label>
-          <input v-model="passwordForm.confirmPassword" type="password" class="input" :placeholder="$t('请再次输入新密码')" autocomplete="new-password" />
+          <label class="block">
+            <span class="form-label">{{ $t('确认密码') }}</span>
+            <input v-model="passwordForm.confirmPassword" type="password" class="input" :placeholder="$t('请再次输入新密码')" autocomplete="new-password" />
+          </label>
         </div>
         <p class="text-xs text-slate-400">{{ $t('修改密码后，已签发的 API Key 将自动失效，请按需重新创建。') }}</p>
       </section>

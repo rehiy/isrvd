@@ -227,7 +227,7 @@ export default toNative(Images)
   <div class="page">
     <div class="page-toolbar">
       <!-- 桌面端 -->
-      <div class="toolbar-desktop">
+      <div class="toolbar-desktop flex-wrap gap-3">
         <div class="flex items-center gap-3">
           <div class="page-icon bg-blue-500">
             <i class="fas fa-layer-group text-white"></i>
@@ -237,7 +237,7 @@ export default toNative(Images)
             <p class="text-xs text-slate-500">{{ $t('拉取、导入、导出和删除 Docker 镜像') }}</p>
           </div>
         </div>
-        <div class="action-group">
+        <div class="action-group max-w-full flex-wrap">
           <PageSearch v-model="searchText" search-key="docker-images" :placeholder="$t('搜索镜像名称、标签、ID...')" focus-color="blue" type-to-search />
           <div class="tab-group">
             <button :class="['tab-btn', !showAllImages ? 'tab-btn-active text-blue-600' : 'tab-btn-inactive']" @click="showAllImages = false; loadImages()">

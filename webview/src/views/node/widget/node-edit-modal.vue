@@ -54,8 +54,10 @@ export default toNative(NodeEditModal)
   <BaseModal v-model="isOpen" :title="$t('重命名节点')" :loading="modalLoading" :confirm-disabled="!name.trim()" confirm-class="btn-orange" @confirm="handleConfirm">
     <form class="space-y-4" @submit.prevent="handleConfirm">
       <div>
-        <label class="form-label">{{ $t('节点名称') }} <span class="text-red-500">*</span></label>
-        <input v-model="name" type="text" maxlength="64" :placeholder="$t('请输入节点名称')" required class="input" />
+        <label class="block">
+          <span class="form-label">{{ $t('节点名称') }} <span class="text-red-500">*</span></span>
+          <input v-model="name" type="text" maxlength="64" :placeholder="$t('请输入节点名称')" required class="input" />
+        </label>
         <p class="form-help">{{ $t('1–64 个字符，仅用于在界面中区分节点') }}</p>
       </div>
     </form>

@@ -101,12 +101,16 @@ export default toNative(ConsumerEditModal)
     <div class="space-y-4">
       <div class="space-y-4">
         <div>
-          <label class="form-label">{{ $t('名称') }} <span class="text-red-500">*</span></label>
-          <input v-model="formData.username" type="text" :disabled="isEditMode" class="input" :class="{ 'disabled:bg-slate-50 disabled:text-slate-500': isEditMode }" :placeholder="$t('请输入消费者名称')" />
+          <label class="block">
+            <span class="form-label">{{ $t('名称') }} <span class="text-red-500">*</span></span>
+            <input v-model="formData.username" type="text" :disabled="isEditMode" class="input" :class="{ 'disabled:bg-slate-50 disabled:text-slate-500': isEditMode }" :placeholder="$t('请输入消费者名称')" />
+          </label>
         </div>
         <div>
-          <label class="form-label">{{ $t('描述') }}</label>
-          <textarea v-model="formData.desc" rows="3" class="input"></textarea>
+          <label class="block">
+            <span class="form-label">{{ $t('描述') }}</span>
+            <textarea v-model="formData.desc" rows="3" class="input"></textarea>
+          </label>
           <p class="form-help">{{ $t('可选') }}</p>
         </div>
       </div>

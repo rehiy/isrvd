@@ -187,6 +187,11 @@
     @apply focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
+  .btn:focus-visible {
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: 2px;
+  }
+
   /* 颜色变体 */
   .btn-primary   { @apply bg-primary-500  text-white hover:bg-primary-600;  }
   .btn-blue      { @apply bg-blue-500     text-white hover:bg-blue-600;     }

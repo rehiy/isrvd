@@ -319,12 +319,16 @@ export default toNative(Whitelist)
 
       <div class="space-y-3">
         <div>
-          <label class="form-label">{{ $t('用户名') }} <span class="text-red-500">*</span></label>
-          <input v-model="addUser.newUsername" type="text" class="input" :placeholder="$t('请输入 Consumer 用户名')" />
+          <label class="block">
+            <span class="form-label">{{ $t('用户名') }} <span class="text-red-500">*</span></span>
+            <input v-model="addUser.newUsername" type="text" class="input" :placeholder="$t('请输入 Consumer 用户名')" />
+          </label>
         </div>
         <div>
-          <label class="form-label">key-auth key <span class="text-red-500">*</span></label>
-          <input v-model="addUser.newKey" type="text" class="input" :placeholder="$t('请输入 API Key')" />
+          <label class="block">
+            <span class="form-label">key-auth key <span class="text-red-500">*</span></span>
+            <input v-model="addUser.newKey" type="text" class="input" :placeholder="$t('请输入 API Key')" />
+          </label>
           <p class="form-help">{{ $t('提交后会先创建 Consumer 并配置 key-auth，再加入路由访问授权') }}</p>
         </div>
       </div>

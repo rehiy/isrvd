@@ -83,7 +83,7 @@ export default toNative(ContainerTerminal)
             </div>
           </div>
           <div class="flex items-center gap-2">
-            <select v-model="shell" :disabled="connected" class="w-28 select-sm">
+            <select v-model="shell" :aria-label="$t('Shell 终端')" :disabled="connected" class="w-28 select-sm">
               <option value="/bin/sh">/bin/sh</option>
               <option value="/bin/bash">/bin/bash</option>
               <option value="/bin/ash">/bin/ash</option>
@@ -107,7 +107,7 @@ export default toNative(ContainerTerminal)
             </div>
           </div>
           <div class="action-group-sm">
-            <select v-model="shell" :disabled="connected" class="w-24 select-sm">
+            <select v-model="shell" :aria-label="$t('Shell 终端')" :disabled="connected" class="w-24 select-sm">
               <option value="/bin/sh">/bin/sh</option>
               <option value="/bin/bash">/bin/bash</option>
               <option value="/bin/ash">/bin/ash</option>

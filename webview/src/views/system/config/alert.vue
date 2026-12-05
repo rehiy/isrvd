@@ -161,20 +161,26 @@ export default toNative(ConfigAlert)
               </button>
             </div>
             <div>
-              <label class="form-label">{{ $t('通道名称') }}</label>
-              <input v-model="hook.name" type="text" required :placeholder="$t('如：钉钉告警')" class="input" />
+              <label class="block">
+                <span class="form-label">{{ $t('通道名称') }}</span>
+                <input v-model="hook.name" type="text" required :placeholder="$t('如：钉钉告警')" class="input" />
+              </label>
             </div>
             <div>
-              <label class="form-label">{{ $t('Webhook 地址') }}</label>
-              <input v-model="hook.url" type="url" required pattern="https?://.*" :placeholder="$t('粘贴渠道提供的 HTTP(S) Webhook 地址')" class="input" />
+              <label class="block">
+                <span class="form-label">{{ $t('Webhook 地址') }}</span>
+                <input v-model="hook.url" type="url" required pattern="https?://.*" :placeholder="$t('粘贴渠道提供的 HTTP(S) Webhook 地址')" class="input" />
+              </label>
             </div>
             <div>
-              <label class="form-label">{{ $t('消息渠道模板') }}</label>
-              <select class="input" :value="webhookTemplateValue(hook)" @change="applyWebhookTemplate(hook, $event)">
-                <option v-if="webhookTemplateValue(hook) === 'custom'" value="custom">{{ $t('自定义请求体模板') }}</option>
-                <option value="generic">{{ $t('使用标准 JSON（无需模板）') }}</option>
-                <option v-for="preset in webhookTemplates" :key="preset.value" :value="preset.value">{{ $t(preset.label) }}</option>
-              </select>
+              <label class="block">
+                <span class="form-label">{{ $t('消息渠道模板') }}</span>
+                <select class="input" :value="webhookTemplateValue(hook)" @change="applyWebhookTemplate(hook, $event)">
+                  <option v-if="webhookTemplateValue(hook) === 'custom'" value="custom">{{ $t('自定义请求体模板') }}</option>
+                  <option value="generic">{{ $t('使用标准 JSON（无需模板）') }}</option>
+                  <option v-for="preset in webhookTemplates" :key="preset.value" :value="preset.value">{{ $t(preset.label) }}</option>
+                </select>
+              </label>
               <p class="mt-1 text-xs text-slate-400">{{ $t('选择后会覆盖下方请求体；带占位符的模板需按提示补充对应参数。') }}</p>
             </div>
             <div v-if="webhookTemplateValue(hook) === 'generic'">
@@ -206,12 +212,16 @@ export default toNative(ConfigAlert)
       <ToggleCard v-model="config.draft.notify.events.containerEnabled" :label="$t('容器故障')" :desc="$t('异常退出、内存不足、健康检查失败、持续重启及频繁重启；恢复后通知')">
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label class="form-label">{{ $t('频繁重启次数') }}</label>
-            <input v-model.number="config.draft.notify.events.restartThreshold" type="number" min="1" max="10000" required class="input" />
+            <label class="block">
+              <span class="form-label">{{ $t('频繁重启次数') }}</span>
+              <input v-model.number="config.draft.notify.events.restartThreshold" type="number" min="1" max="10000" required class="input" />
+            </label>
           </div>
           <div>
-            <label class="form-label">{{ $t('重启统计窗口（秒）') }}</label>
-            <input v-model.number="config.draft.notify.events.restartWindow" type="number" min="30" max="86400" required class="input" />
+            <label class="block">
+              <span class="form-label">{{ $t('重启统计窗口（秒）') }}</span>
+              <input v-model.number="config.draft.notify.events.restartWindow" type="number" min="30" max="86400" required class="input" />
+            </label>
           </div>
         </div>
         <p class="mt-3 text-xs text-slate-400">{{ $t('每 30 秒检测一次，同一故障不重复发送；正常退出及常见停止信号不告警。为容器添加 isrvd.notify.ignore=true 标签可排除检测。') }}</p>
@@ -225,8 +235,10 @@ export default toNative(ConfigAlert)
       <ToggleCard v-model="config.draft.notify.events.cronEnabled" :label="$t('计划任务失败')" :desc="$t('每次失败执行发送一次通知，包括超时；详细原因在执行历史中查看，通知不含脚本或输出')" />
       <ToggleCard v-model="config.draft.notify.events.certificateEnabled" :label="$t('证书到期')" :desc="$t('检查 APISIX 与 Caddy 的可读取证书，到期前提醒，续期恢复后通知')">
         <div>
-          <label class="form-label">{{ $t('提前提醒天数') }}</label>
-          <input v-model.number="config.draft.notify.events.certificateDays" type="number" min="1" max="3650" required class="input" />
+          <label class="block">
+            <span class="form-label">{{ $t('提前提醒天数') }}</span>
+            <input v-model.number="config.draft.notify.events.certificateDays" type="number" min="1" max="3650" required class="input" />
+          </label>
         </div>
         <p class="mt-3 text-xs text-slate-400">{{ $t('每小时检查一次，同一证书每天最多提醒一次；检测到过期时升级告警级别。Caddy 文件与缓存证书需要面板进程能够读取。') }}</p>
       </ToggleCard>
@@ -252,20 +264,26 @@ export default toNative(ConfigAlert)
             </div>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <label class="form-label">{{ $t('指标') }}</label>
-                <select v-model="rule.metric" class="input">
-                  <option value="cpu">{{ $t('CPU 使用率') }}</option>
-                  <option value="memory">{{ $t('内存使用率') }}</option>
-                  <option value="disk">{{ $t('磁盘使用率') }}</option>
-                </select>
+                <label class="block">
+                  <span class="form-label">{{ $t('指标') }}</span>
+                  <select v-model="rule.metric" class="input">
+                    <option value="cpu">{{ $t('CPU 使用率') }}</option>
+                    <option value="memory">{{ $t('内存使用率') }}</option>
+                    <option value="disk">{{ $t('磁盘使用率') }}</option>
+                  </select>
+                </label>
               </div>
               <div>
-                <label class="form-label">{{ $t('阈值(%)') }}</label>
-                <input v-model.number="rule.threshold" type="number" min="1" max="100" required class="input" />
+                <label class="block">
+                  <span class="form-label">{{ $t('阈值(%)') }}</span>
+                  <input v-model.number="rule.threshold" type="number" min="1" max="100" required class="input" />
+                </label>
               </div>
               <div>
-                <label class="form-label">{{ $t('持续次数') }}</label>
-                <input v-model.number="rule.duration" type="number" min="1" required class="input" />
+                <label class="block">
+                  <span class="form-label">{{ $t('持续次数') }}</span>
+                  <input v-model.number="rule.duration" type="number" min="1" required class="input" />
+                </label>
               </div>
             </div>
           </div>

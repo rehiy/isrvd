@@ -110,13 +110,15 @@ export default toNative(ImagePullModal)
       <section>
         <div class="space-y-4">
           <div>
-            <label class="form-label">{{ $t('镜像源') }}</label>
-            <select v-model="formData.source" class="input">
-              <option value="">{{ $t('Docker Hub（默认）') }}</option>
-              <option v-for="reg in registries" :key="reg.url" :value="reg.url">
-                {{ reg.name }} ({{ reg.url }}){{ reg.description ? ' - ' + reg.description : '' }}
-              </option>
-            </select>
+            <label class="block">
+              <span class="form-label">{{ $t('镜像源') }}</span>
+              <select v-model="formData.source" class="input">
+                <option value="">{{ $t('Docker Hub（默认）') }}</option>
+                <option v-for="reg in registries" :key="reg.url" :value="reg.url">
+                  {{ reg.name }} ({{ reg.url }}){{ reg.description ? ' - ' + reg.description : '' }}
+                </option>
+              </select>
+            </label>
           </div>
 
           <div v-if="!isRegistryMode" class="text-xs text-slate-500">
@@ -174,8 +176,10 @@ export default toNative(ImagePullModal)
       <section>
         <div class="space-y-4">
           <div>
-            <label class="form-label">{{ $t('镜像引用') }}</label>
-            <input v-model="formData.image" type="text" :placeholder="$t('请输入镜像引用')" required class="input font-mono" />
+            <label class="block">
+              <span class="form-label">{{ $t('镜像引用') }}</span>
+              <input v-model="formData.image" type="text" :placeholder="$t('请输入镜像引用')" required class="input font-mono" />
+            </label>
             <p class="form-help">
               {{ $t('未指定 tag 时默认拉取 latest；选择私有仓库时不需要重复填写仓库地址。') }}
             </p>

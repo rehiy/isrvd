@@ -142,7 +142,7 @@ export default toNative(Containers)
     <div class="page">
       <div class="page-toolbar">
         <!-- 桌面端 -->
-        <div class="toolbar-desktop">
+        <div class="toolbar-desktop flex-wrap gap-3">
           <div class="flex items-center gap-3">
             <div class="page-icon bg-emerald-500">
               <i class="fas fa-cube text-white"></i>
@@ -152,7 +152,7 @@ export default toNative(Containers)
               <p class="text-xs text-slate-500">{{ $t('管理 Docker 容器的生命周期与运行状态') }}</p>
             </div>
           </div>
-          <div class="action-group">
+          <div class="action-group max-w-full flex-wrap">
             <PageSearch v-model="searchText" search-key="docker-containers" :placeholder="$t('搜索容器、镜像或端口...')" focus-color="emerald" type-to-search />
             <div class="tab-group">
               <button :class="['tab-btn', !showAll ? 'tab-btn-active text-emerald-600' : 'tab-btn-inactive']" @click="showAll = false; loadContainers()">

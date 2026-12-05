@@ -51,8 +51,10 @@ export default toNative(ServiceScaleModal)
         <div class="detail-value text-slate-600">{{ service.name }}</div>
       </div>
       <div>
-        <label class="form-label">{{ $t('目标副本数') }}</label>
-        <input v-model.number="replicas" type="number" min="0" max="100" class="input" />
+        <label class="block">
+          <span class="form-label">{{ $t('目标副本数') }}</span>
+          <input v-model.number="replicas" type="number" min="0" max="100" class="input" />
+        </label>
         <p class="form-help">{{ $t('当前运行中副本：') }} {{ service.runningTasks }}  /  {{ service.replicas }}</p>
       </div>
     </div>

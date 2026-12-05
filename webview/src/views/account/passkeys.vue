@@ -9,15 +9,17 @@ import type { PasskeyCredential } from '@/service/types'
 import { registerPasskey, isWebAuthnSupported } from '@/helper/webauthn'
 
 import BaseModal from '@/component/modal.vue'
+import PageSearch from '@/component/page-search.vue'
 
 @Component({
-    components: { BaseModal }
+    components: { BaseModal, PageSearch }
 })
 class AccountPasskeys extends Vue {
     portal = usePortal()
 
     passkeyLoading = false
     loadFailed = false
+    searchText = ''
     passkeyCredentials: Array<PasskeyCredential> = []
 
     // ─── 注册 ───
@@ -38,6 +40,17 @@ class AccountPasskeys extends Vue {
     }
     get canRename() { return this.portal.hasPerm('PUT /api/account/passkey/credential/:id') }
     get canDelete() { return this.portal.hasPerm('DELETE /api/account/passkey/credential/:id') }
+
+    get filteredCredentials() {
+        const keyword = this.searchText.trim().toLowerCase()
+        return this.passkeyCredentials.filter(cred =>
+            this.credentialName(cred).toLowerCase().includes(keyword) || cred.idBase64.toLowerCase().includes(keyword)
+        )
+    }
+
+    credentialName(cred: PasskeyCredential) {
+        return cred.displayName || `Passkey #${cred.idBase64.slice(0, 8)}`
+    }
 
     mounted() {
         if (this.canView) {
@@ -108,8 +121,9 @@ class AccountPasskeys extends Vue {
         this.renameValue = ''
     }
 
-    async confirmRename(cred: PasskeyCredential) {
-        if (this.renameLoading || this.renamingCredId !== cred.idBase64) {
+    async confirmRename() {
+        const cred = this.passkeyCredentials.find(item => item.idBase64 === this.renamingCredId)
+        if (this.renameLoading || !cred) {
             return
         }
         const name = this.renameValue.trim()
@@ -152,7 +166,7 @@ export default toNative(AccountPasskeys)
 <template>
   <div class="page">
     <div class="page-toolbar">
-      <div class="flex items-center justify-between w-full gap-3">
+      <div class="toolbar-desktop flex-wrap gap-3">
         <div class="title-group-static">
           <div class="page-icon bg-purple-500">
             <i class="fas fa-fingerprint text-white"></i>
@@ -162,27 +176,40 @@ export default toNative(AccountPasskeys)
             <p class="text-xs text-slate-500 truncate">{{ $t('绑定或移除用于免密登录的 Passkey') }}</p>
           </div>
         </div>
-        <button
-          v-if="canRegister"
-          type="button"
-          class="btn btn-purple flex-shrink-0"
-          :disabled="passkeyLoading"
-          @click="openRegisterDialog"
-        >
-          <i class="fas fa-plus mr-2"></i>
-          {{ $t('绑定新 Passkey') }}
+        <div class="action-group">
+          <PageSearch v-if="canView" v-model="searchText" search-key="account-passkeys" :placeholder="$t('请输入搜索关键词...')" focus-color="purple" type-to-search />
+          <button v-if="canRegister" type="button" class="btn btn-purple" :disabled="passkeyLoading" @click="openRegisterDialog">
+            <i class="fas fa-plus"></i>{{ $t('绑定新 Passkey') }}
+          </button>
+        </div>
+      </div>
+      <div class="toolbar-mobile">
+        <div class="title-group">
+          <div class="page-icon bg-purple-500">
+            <i class="fas fa-fingerprint text-white"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="title-text">Passkey</h1>
+            <p class="text-xs text-slate-500 truncate">{{ $t('绑定或移除用于免密登录的 Passkey') }}</p>
+          </div>
+        </div>
+        <button v-if="canRegister" type="button" class="btn btn-purple btn-square shrink-0" :title="$t('绑定新 Passkey')" :aria-label="$t('绑定新 Passkey')" :disabled="passkeyLoading" @click="openRegisterDialog">
+          <i class="fas fa-plus"></i>
         </button>
       </div>
     </div>
 
-    <div v-if="canView" class="card-body">
-      <div v-if="passkeyLoading">
+    <div v-if="canView" class="mobile-search">
+      <PageSearch v-model="searchText" search-key="account-passkeys" :placeholder="$t('请输入搜索关键词...')" width-class="w-full" focus-color="purple" />
+    </div>
+
+    <template v-if="canView">
+      <div v-if="passkeyLoading" class="card-body">
         <div class="empty-state">
           <div class="spinner-lg"></div>
           <p class="text-slate-500">{{ $t('加载中...') }}</p>
         </div>
       </div>
-
       <div v-else-if="loadFailed && passkeyCredentials.length === 0" class="card-body">
         <div class="empty-state" role="status">
           <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
@@ -190,73 +217,91 @@ export default toNative(AccountPasskeys)
           <button type="button" class="btn btn-secondary" @click="loadPasskeyCredentials">{{ $t('重试') }}</button>
         </div>
       </div>
-
-      <div v-else-if="passkeyCredentials.length === 0" class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-fingerprint text-4xl text-slate-300"></i>
+      <div v-else-if="filteredCredentials.length === 0" class="card-body">
+        <div class="empty-state">
+          <div class="empty-state-icon">
+            <i class="fas fa-fingerprint text-4xl text-slate-300"></i>
+          </div>
+          <p class="text-slate-600 font-medium mb-1">{{ passkeyCredentials.length ? $t('未找到匹配凭据') : $t('暂无 Passkey') }}</p>
+          <p v-if="passkeyCredentials.length" class="text-sm text-slate-400">{{ $t('尝试更换关键词或清空搜索条件') }}</p>
+          <p v-else-if="canRegister" class="text-sm text-slate-400">{{ $t('点击上方「绑定新 Passkey」开始设置') }}</p>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ $t('暂无 Passkey') }}</p>
-        <p v-if="canRegister" class="text-sm text-slate-400">{{ $t('点击上方「绑定新 Passkey」开始设置') }}</p>
       </div>
-
-      <div v-else class="space-y-4">
-        <div
-          v-for="cred in passkeyCredentials"
-          :key="cred.idBase64"
-          class="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-200"
-        >
-          <div class="flex items-center gap-4 min-w-0">
-            <div class="list-icon bg-purple-100 text-purple-600">
-              <i class="fas fa-fingerprint"></i>
+      <template v-else>
+        <div class="card-table hidden md:block">
+          <table class="w-full border-collapse">
+            <thead>
+              <tr class="bg-slate-100 border-b border-slate-200">
+                <th class="th">{{ $t('凭证名称') }}</th>
+                <th class="th">{{ $t('创建时间') }}</th>
+                <th v-if="canRename || canDelete" class="w-28 th-right">{{ $t('操作') }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="cred in filteredCredentials" :key="cred.idBase64" class="hover:bg-slate-50 transition-colors">
+                <td class="px-4 py-3 max-w-[280px]">
+                  <div class="inline-info">
+                    <div class="row-icon bg-purple-400">
+                      <i class="fas fa-fingerprint text-white text-sm"></i>
+                    </div>
+                    <span class="item-title" :title="credentialName(cred)">{{ credentialName(cred) }}</span>
+                  </div>
+                </td>
+                <td class="td-text">{{ new Date(cred.addedAt).toLocaleDateString() }}</td>
+                <td v-if="canRename || canDelete" class="px-4 py-3">
+                  <div class="table-actions">
+                    <button v-if="canRename" type="button" class="btn-icon btn-icon-blue" :title="$t('重命名')" :aria-label="$t('重命名')" @click="startRename(cred)">
+                      <i class="fas fa-pen text-xs"></i>
+                    </button>
+                    <button v-if="canDelete" type="button" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="handleDeletePasskey(cred.idBase64)">
+                      <i class="fas fa-trash text-xs"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card-body md:hidden space-y-3">
+          <div v-for="cred in filteredCredentials" :key="cred.idBase64" class="card-interactive">
+            <div class="card-info-row">
+              <div class="list-icon bg-purple-400">
+                <i class="fas fa-fingerprint text-white"></i>
+              </div>
+              <div class="min-w-0">
+                <span class="item-title-sm" :title="credentialName(cred)">{{ credentialName(cred) }}</span>
+                <span class="item-subtitle">{{ $t('添加于') }} {{ new Date(cred.addedAt).toLocaleDateString() }}</span>
+              </div>
             </div>
-            <div class="min-w-0">
-              <!-- 重命名编辑态 -->
-              <div v-if="renamingCredId === cred.idBase64" class="flex items-center gap-2">
-                <input
-                  v-model="renameValue"
-                  class="input input-sm py-0.5 px-2 text-sm w-40"
-                  :disabled="renameLoading"
-                  autofocus
-                  @keyup.enter="confirmRename(cred)"
-                  @keyup.escape="cancelRename"
-                />
-                <button type="button" class="btn-icon btn-icon-emerald" :title="$t('保存')" :aria-label="$t('保存')" :aria-busy="renameLoading" :disabled="renameLoading" @click="confirmRename(cred)">
-                  <i :class="renameLoading ? 'fas fa-spinner fa-spin text-xs' : 'fas fa-check text-xs'"></i>
-                </button>
-                <button type="button" class="btn-icon btn-icon-slate" :title="$t('取消')" :aria-label="$t('取消')" :disabled="renameLoading" @click="cancelRename">
-                  <i class="fas fa-times text-xs"></i>
-                </button>
-              </div>
-              <!-- 展示态 -->
-              <div v-else class="flex items-center gap-1 group">
-                <span class="text-sm font-medium text-slate-800 truncate">
-                  {{ cred.displayName || 'Passkey #' + cred.idBase64.slice(0, 8) }}
-                </span>
-                <button
-                  v-if="canRename"
-                  class="btn-icon btn-icon-slate"
-                  :title="$t('重命名')"
-                  @click="startRename(cred)"
-                >
-                  <i class="fas fa-pen text-xs"></i>
-                </button>
-              </div>
-              <div class="flex items-center gap-3 text-xs text-slate-500 mt-1">
-                <span>{{ $t('添加于') }} {{ new Date(cred.addedAt).toLocaleDateString() }}</span>
-              </div>
+            <div v-if="canRename || canDelete" class="card-actions">
+              <button v-if="canRename" type="button" class="btn-icon btn-icon-blue" @click="startRename(cred)">
+                <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('重命名') }}</span>
+              </button>
+              <button v-if="canDelete" type="button" class="btn-icon btn-icon-red" @click="handleDeletePasskey(cred.idBase64)">
+                <i class="fas fa-trash text-xs"></i><span class="text-xs ml-1">{{ $t('删除') }}</span>
+              </button>
             </div>
           </div>
-          <button
-            v-if="canDelete"
-            class="btn-icon btn-icon-red flex-shrink-0"
-            :title="$t('删除')"
-            @click="handleDeletePasskey(cred.idBase64)"
-          >
-            <i class="fas fa-trash-alt text-xs"></i>
-          </button>
         </div>
-      </div>
-    </div>
+      </template>
+    </template>
+
+    <BaseModal
+      :model-value="!!renamingCredId"
+      :title="$t('重命名')"
+      :loading="renameLoading"
+      confirm-class="btn-purple"
+      @confirm="confirmRename"
+      @cancel="cancelRename"
+    >
+      <form @submit.prevent="confirmRename">
+        <label class="block">
+          <span class="form-label">{{ $t('凭证名称') }}</span>
+          <input v-model="renameValue" type="text" class="input" autofocus />
+        </label>
+      </form>
+      <template #confirm-text>{{ $t('保存') }}</template>
+    </BaseModal>
 
     <!-- 注册弹窗 -->
     <BaseModal
@@ -269,14 +314,16 @@ export default toNative(AccountPasskeys)
     >
       <div class="space-y-4">
         <div>
-          <label class="form-label">{{ $t('凭证名称') }}</label>
-          <input
-            v-model="registerDisplayName"
-            type="text"
-            class="input"
-            maxlength="50"
-            @keyup.enter="handleRegisterPasskey"
-          />
+          <label class="block">
+            <span class="form-label">{{ $t('凭证名称') }}</span>
+            <input
+              v-model="registerDisplayName"
+              type="text"
+              class="input"
+              maxlength="50"
+              @keyup.enter="handleRegisterPasskey"
+            />
+          </label>
           <p class="form-help">{{ $t('可选') }} · {{ $t('如：MacBook Touch ID') }}</p>
         </div>
         <p class="text-sm text-slate-500">

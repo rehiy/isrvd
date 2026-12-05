@@ -139,7 +139,7 @@ export default toNative(AuditLogs)
   <div class="page">
     <div class="page-toolbar">
       <!-- 桌面端 -->
-      <div class="toolbar-desktop">
+      <div class="toolbar-desktop flex-wrap gap-3">
         <div class="flex items-center gap-3">
           <div class="page-icon bg-rose-500">
             <i class="fas fa-clipboard-list text-white"></i>
@@ -149,9 +149,9 @@ export default toNative(AuditLogs)
             <p class="text-xs text-slate-500">{{ $t('查看和检索所有用户的操作记录') }}</p>
           </div>
         </div>
-        <div class="action-group">
+        <div class="action-group max-w-full flex-wrap">
           <PageSearch v-model="searchText" search-key="system-audit-logs" :placeholder="$t('搜索用户、URI 或 IP...')" focus-color="rose" type-to-search />
-          <select v-model="selectedUsername" class="select-sm min-w-[140px]">
+          <select v-model="selectedUsername" :aria-label="$t('用户')" class="select-sm min-w-[140px]">
             <option value="">{{ $t('所有用户') }}</option>
             <option v-for="username in uniqueUsernames" :key="username" :value="username">{{ username }}</option>
           </select>
@@ -185,7 +185,7 @@ export default toNative(AuditLogs)
       </div>
       <div class="mobile-search inline-info -mx-4 -mb-3 border-b-0">
         <PageSearch v-model="searchText" class="min-w-0 flex-1" search-key="system-audit-logs" :placeholder="$t('搜索用户、URI 或 IP...')" width-class="w-full" focus-color="rose" />
-        <select v-model="selectedUsername" class="w-28 select-sm">
+        <select v-model="selectedUsername" :aria-label="$t('用户')" class="w-28 select-sm">
           <option value="">{{ $t('所有用户') }}</option>
           <option v-for="username in uniqueUsernames" :key="username" :value="username">{{ username }}</option>
         </select>

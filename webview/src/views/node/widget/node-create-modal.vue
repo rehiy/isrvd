@@ -99,8 +99,10 @@ export default toNative(NodeCreateModal)
     <!-- 创建表单 -->
     <form v-else class="space-y-4" @submit.prevent="handleConfirm">
       <div>
-        <label class="form-label">{{ $t('备注') }} <span class="text-red-500">*</span></label>
-        <input v-model="name" type="text" maxlength="64" required class="input" />
+        <label class="block">
+          <span class="form-label">{{ $t('备注') }} <span class="text-red-500">*</span></span>
+          <input v-model="name" type="text" maxlength="64" required class="input" />
+        </label>
         <p class="form-help">{{ $t('如：杭州机房 web-01') }}</p>
       </div>
     </form>

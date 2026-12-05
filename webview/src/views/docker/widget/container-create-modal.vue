@@ -197,35 +197,45 @@ export default toNative(ContainerCreateModal)
           <ImageSelect v-model="formData.image" :images="images" :placeholder="$t('请输入或选择镜像名')" />
         </div>
         <div>
-          <label class="form-label">{{ $t('容器名称') }} <span class="text-red-500">*</span></label>
-          <input v-model="formData.name" type="text" :placeholder="$t('请输入容器名称')" required class="input" />
+          <label class="block">
+            <span class="form-label">{{ $t('容器名称') }} <span class="text-red-500">*</span></span>
+            <input v-model="formData.name" type="text" :placeholder="$t('请输入容器名称')" required class="input" />
+          </label>
         </div>
         <div>
-          <label class="form-label">{{ $t('网络模式') }}</label>
-          <select v-model="formData.network" class="input">
-            <option v-for="opt in networkOptions" :key="opt.value" :value="opt.value">{{ $t(opt.label) }}</option>
-          </select>
+          <label class="block">
+            <span class="form-label">{{ $t('网络模式') }}</span>
+            <select v-model="formData.network" class="input">
+              <option v-for="opt in networkOptions" :key="opt.value" :value="opt.value">{{ $t(opt.label) }}</option>
+            </select>
+          </label>
         </div>
       </div>
 
       <!-- 端口映射 -->
       <div>
-        <label class="form-label">{{ $t('端口映射') }}</label>
-        <textarea v-model="formData.portsStr" rows="2" :placeholder="$t('请输入端口映射')" class="input font-mono text-sm"></textarea>
+        <label class="block">
+          <span class="form-label">{{ $t('端口映射') }}</span>
+          <textarea v-model="formData.portsStr" rows="2" :placeholder="$t('请输入端口映射')" class="input font-mono text-sm"></textarea>
+        </label>
         <p class="form-help">{{ $t('格式：主机端口:容器端口，如 8080:80，每行一条') }}</p>
       </div>
 
       <!-- 挂载映射 -->
       <div>
-        <label class="form-label">{{ $t('挂载映射') }}</label>
-        <textarea v-model="formData.volumesStr" rows="3" :placeholder="$t('请输入挂载映射')" class="input font-mono text-sm"></textarea>
+        <label class="block">
+          <span class="form-label">{{ $t('挂载映射') }}</span>
+          <textarea v-model="formData.volumesStr" rows="3" :placeholder="$t('请输入挂载映射')" class="input font-mono text-sm"></textarea>
+        </label>
         <p class="form-help">{{ $t('格式：来源:容器路径[:ro]，如 ./data:/app/data:ro，每行一条') }}</p>
       </div>
 
       <!-- 环境变量 -->
       <div>
-        <label class="form-label">{{ $t('环境变量') }}</label>
-        <textarea v-model="formData.envStr" rows="2" :placeholder="$t('请输入环境变量')" class="input font-mono text-sm"></textarea>
+        <label class="block">
+          <span class="form-label">{{ $t('环境变量') }}</span>
+          <textarea v-model="formData.envStr" rows="2" :placeholder="$t('请输入环境变量')" class="input font-mono text-sm"></textarea>
+        </label>
         <p class="form-help">{{ $t('每行一条，支持 KEY=value 或 KEY: value 格式') }}</p>
       </div>
 
@@ -237,39 +247,53 @@ export default toNative(ContainerCreateModal)
         </button>
         <div v-if="showAdvanced" class="mt-4 space-y-4">
           <div>
-            <label class="form-label">{{ $t('启动命令') }}</label>
-            <input v-model="formData.cmd" type="text" :placeholder="$t('请输入启动命令')" class="input font-mono text-sm" />
+            <label class="block">
+              <span class="form-label">{{ $t('启动命令') }}</span>
+              <input v-model="formData.cmd" type="text" :placeholder="$t('请输入启动命令')" class="input font-mono text-sm" />
+            </label>
           </div>
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label class="form-label">{{ $t('重启策略') }}</label>
-              <select v-model="formData.restart" class="input">
-                <option v-for="opt in restartOptions" :key="opt.value" :value="opt.value">{{ $t(opt.label) }}</option>
-              </select>
+              <label class="block">
+                <span class="form-label">{{ $t('重启策略') }}</span>
+                <select v-model="formData.restart" class="input">
+                  <option v-for="opt in restartOptions" :key="opt.value" :value="opt.value">{{ $t(opt.label) }}</option>
+                </select>
+              </label>
             </div>
             <div>
-              <label class="form-label">{{ $t('主机名') }}</label>
-              <input v-model="formData.hostname" type="text" :placeholder="$t('请输入容器主机名')" class="input" />
-            </div>
-          </div>
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label class="form-label">{{ $t('内存限制 (MB)') }}</label>
-              <input v-model="formData.memory" type="number" :placeholder="$t('请输入内存限制（MB）')" class="input" />
-            </div>
-            <div>
-              <label class="form-label">{{ $t('CPU 限制 (核心)') }}</label>
-              <input v-model="formData.cpus" type="number" step="0.1" :placeholder="$t('请输入 CPU 限制（核心数）')" class="input" />
+              <label class="block">
+                <span class="form-label">{{ $t('主机名') }}</span>
+                <input v-model="formData.hostname" type="text" :placeholder="$t('请输入容器主机名')" class="input" />
+              </label>
             </div>
           </div>
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label class="form-label">{{ $t('工作目录') }}</label>
-              <input v-model="formData.workdir" type="text" :placeholder="$t('请输入工作目录')" class="input" />
+              <label class="block">
+                <span class="form-label">{{ $t('内存限制 (MB)') }}</span>
+                <input v-model="formData.memory" type="number" :placeholder="$t('请输入内存限制（MB）')" class="input" />
+              </label>
             </div>
             <div>
-              <label class="form-label">{{ $t('运行用户') }}</label>
-              <input v-model="formData.user" type="text" :placeholder="$t('请输入运行用户')" class="input" />
+              <label class="block">
+                <span class="form-label">{{ $t('CPU 限制 (核心)') }}</span>
+                <input v-model="formData.cpus" type="number" step="0.1" :placeholder="$t('请输入 CPU 限制（核心数）')" class="input" />
+              </label>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label class="block">
+                <span class="form-label">{{ $t('工作目录') }}</span>
+                <input v-model="formData.workdir" type="text" :placeholder="$t('请输入工作目录')" class="input" />
+              </label>
+            </div>
+            <div>
+              <label class="block">
+                <span class="form-label">{{ $t('运行用户') }}</span>
+                <input v-model="formData.user" type="text" :placeholder="$t('请输入运行用户')" class="input" />
+              </label>
             </div>
           </div>
         </div>
