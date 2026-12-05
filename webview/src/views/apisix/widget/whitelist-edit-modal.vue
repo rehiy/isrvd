@@ -236,7 +236,7 @@ export default toNative(WhitelistEditModal)
                   </span>
                   <span class="min-w-0 flex-1">
                     <span class="block truncate text-sm font-medium text-slate-700">{{ consumer.username }}</span>
-                    <span v-if="consumer.desc" class="mt-0.5 block truncate text-xs text-slate-400">{{ $t(consumer.desc) }}</span>
+                    <span v-if="consumer.desc" class="item-subtitle">{{ $t(consumer.desc) }}</span>
                   </span>
                   <span v-if="consumer.plugins?.['key-auth']" class="rounded-lg bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-700">key-auth</span>
                 </button>

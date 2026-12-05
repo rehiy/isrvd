@@ -217,31 +217,3 @@ export default toNative(NodeResources)
     </div>
   </section>
 </template>
-
-<style scoped>
-@reference "../../../assets/style.css";
-
-@layer theme, base, components, utilities;
-
-@layer components {
-    .resource-node {
-        @apply relative min-w-0 rounded-lg border border-slate-200/70 bg-slate-50/60 p-3.5;
-    }
-
-    .resource-node[aria-current="true"] {
-        @apply border-primary-200 bg-primary-50/40 sm:col-span-2;
-    }
-
-    .resource-node:only-child {
-        @apply col-span-full;
-    }
-
-    .resource-node-metrics {
-        @apply mt-3 grid grid-cols-2 gap-3 border-t border-slate-200/70 pt-3;
-    }
-
-    .resource-node[aria-current="true"] .resource-node-metrics {
-        @apply sm:grid-cols-4;
-    }
-}
-</style>

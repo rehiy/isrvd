@@ -104,9 +104,20 @@
     @apply rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700 break-words;
   }
 
+  /* 模态框卡片，包含移动端动态视口高度限制 */
+  .modal-card {
+    @apply bg-white rounded-xl shadow-2xl border border-slate-200;
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
+  }
+
   /* 代码编辑器 / 内容外层边框容器 */
   .editor-container {
     @apply rounded-xl overflow-hidden border border-slate-200;
+  }
+
+  .editor-container .cm-scroller {
+    overflow: auto;
   }
 
   /* 单选模式 / 来源选择卡片 */
@@ -250,6 +261,31 @@
     @apply w-3.5 h-3.5 flex items-center justify-center rounded-full hover:bg-black/10 transition-colors;
   }
 
+  /* 图标分类与面板模式按钮 */
+  .btn-category {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-medium transition-colors;
+  }
+
+  .btn-category-active {
+    @apply bg-primary-100 text-primary-700 ring-1 ring-primary-300;
+  }
+
+  .btn-category-inactive {
+    @apply bg-slate-100 text-slate-500 hover:bg-slate-200;
+  }
+
+  .btn-panel-toggle {
+    @apply px-3 py-1.5 text-xs rounded-lg border transition-colors;
+  }
+
+  .btn-panel-toggle-active {
+    @apply border-indigo-300 text-indigo-600 bg-indigo-50;
+  }
+
+  .btn-panel-toggle-inactive {
+    @apply border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50;
+  }
+
   /* Tab 切换按钮组容器 */
   .tab-group { @apply bg-slate-100 p-1 rounded-lg flex items-center gap-0.5; }
 
@@ -269,6 +305,18 @@
   /* ============================================================
    * 5. 导航与菜单（Navigation & Menu）
    * ============================================================ */
+
+  .nav-link {
+    @apply flex items-center gap-3 px-3 py-3 text-sm font-medium text-slate-600 rounded-xl transition-all duration-200 hover:bg-slate-100 hover:text-slate-900;
+  }
+
+  .nav-link-active {
+    @apply bg-blue-50 text-blue-700 hover:bg-blue-100;
+  }
+
+  .breadcrumb-btn {
+    @apply flex items-center px-3 py-1.5 rounded-lg text-slate-600 hover:bg-white hover:text-primary-600 transition-all;
+  }
 
   /* 下拉菜单项（普通） */
   .dropdown-item {
@@ -404,6 +452,46 @@
     @apply md:hidden px-4 py-2 border-b border-slate-100;
   }
 
+  /* 功能开关及展开面板 */
+  .toggle-row {
+    @apply flex items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3;
+  }
+
+  .toggle {
+    @apply relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-200 transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2;
+  }
+
+  .toggle.toggle-on { @apply bg-indigo-500; }
+  .toggle.toggle-violet { @apply focus-visible:ring-violet-500; }
+  .toggle.toggle-violet.toggle-on { @apply bg-violet-500; }
+
+  .toggle-thumb {
+    @apply inline-block h-5 w-5 translate-x-0 transform rounded-full bg-white shadow ring-0 transition duration-200;
+  }
+
+  .toggle.toggle-on .toggle-thumb { @apply translate-x-5; }
+
+  .toggle-expand-card {
+    @apply rounded-xl;
+  }
+
+  /* 内容区可以嵌套 ToggleCard，必须用直接子选择器避免影响内层。 */
+  .toggle-expand-card > .toggle-row {
+    @apply border border-slate-200;
+  }
+
+  .toggle-expand-card-open {
+    @apply border border-slate-300 rounded-xl overflow-hidden;
+  }
+
+  .toggle-expand-card-open > .toggle-row {
+    @apply border-0 rounded-none bg-slate-50;
+  }
+
+  .toggle-expand-body {
+    @apply px-4 pb-4 pt-3 border-t border-slate-100;
+  }
+
   /* checkbox / radio label 包裹层 */
   .check-label {
     @apply flex items-center gap-2 cursor-pointer select-none w-fit;
@@ -424,6 +512,10 @@
   .monitor-series { @apply inline-flex flex-wrap items-center justify-end gap-1.5; }
   .monitor-series-dot { @apply h-1.5 w-1.5 shrink-0 rounded-full; }
   .monitor-card-metrics { @apply ml-auto flex min-w-0 max-w-full flex-col items-end gap-1 text-right text-xs text-slate-400; }
+  .monitor-metrics-row {
+    @apply flex min-w-0 max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1;
+  }
+
   .monitor-headline { @apply inline-flex flex-wrap items-baseline justify-end gap-1.5; }
   .monitor-card-legend { @apply mt-3 flex min-w-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-400; }
   .monitor-card-legend .monitor-series { @apply max-w-full justify-center; }
@@ -458,6 +550,30 @@
   }
 
 
+  .resource-page {
+    @apply min-h-[calc(100dvh-4rem)] bg-slate-50;
+  }
+
+  .resource-service-apisix {
+    --service-color: var(--color-orange-600);
+    --service-tint: var(--color-orange-50);
+  }
+
+  .resource-service-caddy {
+    --service-color: var(--color-indigo-600);
+    --service-tint: var(--color-indigo-50);
+  }
+
+  .resource-service-docker {
+    --service-color: var(--color-blue-600);
+    --service-tint: var(--color-blue-50);
+  }
+
+  .resource-service-swarm {
+    --service-color: var(--color-cyan-600);
+    --service-tint: var(--color-cyan-50);
+  }
+
   .resource-panel {
     @apply min-w-0 border-slate-200/70 bg-white p-4 shadow-xs sm:p-5;
   }
@@ -488,6 +604,20 @@
 
   .resource-metric-value {
     @apply text-2xl font-semibold leading-tight tracking-tight text-slate-900 tabular-nums;
+  }
+
+  .resource-host-status {
+    @apply flex w-fit items-center gap-2 rounded-lg border border-slate-200/70 bg-slate-50 px-2.5 py-1.5 text-slate-600;
+  }
+
+  .resource-metric-icon {
+    @apply text-sm;
+    color: var(--metric-color, var(--color-primary-600));
+    background: color-mix(in srgb, var(--metric-color, var(--color-primary-600)) 10%, transparent);
+  }
+
+  .resource-metric-unit {
+    @apply ml-1 text-xs font-medium tracking-normal text-slate-500;
   }
 
   .resource-meter {
@@ -549,6 +679,26 @@
     @apply shrink-0 text-sm font-semibold tabular-nums text-slate-700;
   }
 
+  .resource-node {
+    @apply relative min-w-0 rounded-lg border border-slate-200/70 bg-slate-50/60 p-3.5;
+  }
+
+  .resource-node[aria-current="true"] {
+    @apply border-primary-200 bg-primary-50/40 sm:col-span-2;
+  }
+
+  .resource-node:only-child {
+    @apply col-span-full;
+  }
+
+  .resource-node-metrics {
+    @apply mt-3 grid grid-cols-2 gap-3 border-t border-slate-200/70 pt-3;
+  }
+
+  .resource-node[aria-current="true"] .resource-node-metrics {
+    @apply sm:grid-cols-4;
+  }
+
   /* ============================================================
    * 10. 终端页面（Terminal Page）
    * ============================================================ */
@@ -558,4 +708,61 @@
     background-color: #0f172a;
   }
 
+}
+
+/* CopilotKit 的宿主样式保持在组件层外，以覆盖第三方样式。 */
+.copilot-chat-host {
+  display: contents;
+}
+
+.copilot-chat-host aside[data-copilot-sidebar] {
+  top: 4rem;
+  height: calc(100vh - 4rem);
+  height: calc(100dvh - 4rem);
+}
+
+/* 固定单行三列，避免 compact/expanded 切换引起输入框高度振荡。 */
+@media (min-width: 768px) {
+  .copilot-chat-host [data-testid='copilot-chat-input-shell'] [data-layout] {
+    grid-template-columns: auto minmax(0, 1fr) auto !important;
+    grid-template-rows: auto !important;
+    align-items: center !important;
+  }
+
+  .copilot-chat-host [data-testid='copilot-chat-input-shell'] [data-layout] > :nth-child(1),
+  .copilot-chat-host [data-testid='copilot-chat-input-shell'] [data-layout] > :nth-child(2),
+  .copilot-chat-host [data-testid='copilot-chat-input-shell'] [data-layout] > :nth-child(3) {
+    grid-row-start: 1 !important;
+  }
+
+  .copilot-chat-host [data-testid='copilot-chat-input-shell'] [data-layout] > :nth-child(1) {
+    grid-column: 1 !important;
+  }
+
+  .copilot-chat-host [data-testid='copilot-chat-input-shell'] [data-layout] > :nth-child(2) {
+    grid-column: 2 !important;
+  }
+
+  .copilot-chat-host [data-testid='copilot-chat-input-shell'] [data-layout] > :nth-child(3) {
+    grid-column: 3 !important;
+  }
+
+  .copilot-chat-host [data-testid='copilot-chat-input-shell'] textarea {
+    padding-left: 1.25rem !important;
+    padding-right: 1.25rem !important;
+  }
+}
+
+.copilot-message-process .copilot-chat-assistant-markdown {
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--color-slate-500);
+}
+
+.copilot-message-process .copilot-chat-assistant-markdown > :first-child {
+  margin-top: 0;
+}
+
+.copilot-message-process .copilot-chat-assistant-markdown > :last-child {
+  margin-bottom: 0.5rem;
 }

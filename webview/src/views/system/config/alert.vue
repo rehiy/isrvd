@@ -175,17 +175,17 @@ export default toNative(ConfigAlert)
                 <option value="generic">{{ $t('使用标准 JSON（无需模板）') }}</option>
                 <option v-for="preset in webhookTemplates" :key="preset.value" :value="preset.value">{{ $t(preset.label) }}</option>
               </select>
-              <p class="mt-1 text-xs text-slate-400">{{ $t('选择后会覆盖下方请求体；带占位符的模板需按提示补充对应参数。') }}</p>
+              <p class="form-help">{{ $t('选择后会覆盖下方请求体；带占位符的模板需按提示补充对应参数。') }}</p>
             </div>
             <div v-if="webhookTemplateValue(hook) === 'generic'">
               <label class="form-label">{{ $t('标准请求体结构预览') }}</label>
               <CodeEditor :model-value="standardWebhookPreview" language="json" :label="$t('标准请求体结构预览')" disabled />
-              <p class="mt-1 text-xs text-slate-400">{{ $t('发送时由后端根据实际告警自动生成，配置中无需保存模板内容。') }}</p>
+              <p class="form-help">{{ $t('发送时由后端根据实际告警自动生成，配置中无需保存模板内容。') }}</p>
             </div>
             <div v-else>
               <label class="form-label">{{ $t('请求体模板') }}</label>
               <CodeEditor v-model="hook.template" language="json" :label="$t('请求体模板')" :placeholder="$t('留空则发送 isrvd 标准事件 JSON')" />
-              <p class="mt-1 text-xs text-slate-400">{{ $t(templateHint) }}</p>
+              <p class="form-help">{{ $t(templateHint) }}</p>
             </div>
           </div>
         </div>

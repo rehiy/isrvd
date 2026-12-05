@@ -25,7 +25,7 @@ export default toNative(ComposeEditor)
         <i class="fas fa-file-code mr-1 text-slate-400"></i>{{ filename }}
       </label>
       <CodeEditor :model-value="modelValue" :filename="filename" :height="height" :disabled="disabled" @update:model-value="$emit('update:modelValue', $event)" />
-      <p v-if="filename === '.env'" class="text-xs text-slate-400 mt-1">{{ $t('每行 KEY=VALUE，用于 Compose 变量插值') }}</p>
+      <p v-if="filename === '.env'" class="form-help">{{ $t('每行 KEY=VALUE，用于 Compose 变量插值') }}</p>
     </div>
     <div v-if="warning" class="bg-amber-50 border border-amber-200 rounded-lg p-3">
       <p class="text-sm text-amber-700">

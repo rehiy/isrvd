@@ -203,7 +203,7 @@ export default toNative(CapSelect)
       <div v-if="filteredCategories(query.toLowerCase()).length === 0" class="py-8 text-center">
         <i class="fas fa-search text-slate-300 text-2xl mb-2"></i>
         <p class="text-sm text-slate-400">{{ $t('未找到匹配的权限') }}</p>
-        <p class="text-xs text-slate-400 mt-1">{{ $t('按 Enter 可添加自定义权限') }}</p>
+        <p class="form-help">{{ $t('按 Enter 可添加自定义权限') }}</p>
       </div>
     </template>
 

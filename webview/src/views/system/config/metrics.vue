@@ -238,7 +238,7 @@ export default toNative(ConfigMetrics)
           <option :value="30">{{ $t('30 秒') }}</option>
           <option :value="60">{{ $t('60 秒') }}</option>
         </select>
-        <p class="mt-1 text-xs text-slate-400">{{ $t('系统与容器监控数据的采集频率，禁用后停止历史采集与资源阈值告警；应用故障告警仍可独立运行') }}</p>
+        <p class="form-help">{{ $t('系统与容器监控数据的采集频率，禁用后停止历史采集与资源阈值告警；应用故障告警仍可独立运行') }}</p>
       </div>
     </section>
 

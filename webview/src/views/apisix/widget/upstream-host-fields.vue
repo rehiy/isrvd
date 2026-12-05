@@ -35,7 +35,7 @@ export default toNative(UpstreamHostFields)
         <option value="node">{{ $t('使用节点 Host') }}</option>
         <option value="rewrite">{{ $t('指定上游 Host') }}</option>
       </select>
-      <p class="text-xs text-slate-400 mt-1">{{ $t('控制转发到后端的 Host 请求头，与路由的 Host 匹配条件无关。') }}</p>
+      <p class="form-help">{{ $t('控制转发到后端的 Host 请求头，与路由的 Host 匹配条件无关。') }}</p>
     </div>
     <div v-if="mode === 'rewrite'">
       <label class="form-label">{{ $t('上游 Host') }} <span class="text-red-500">*</span></label>

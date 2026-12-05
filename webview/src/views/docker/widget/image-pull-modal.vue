@@ -156,7 +156,7 @@ export default toNative(ImagePullModal)
               @click="selectSearchResult(item)"
             >
               <div class="flex items-center justify-between gap-3">
-                <div class="min-w-0 flex items-center gap-2">
+                <div class="inline-info">
                   <i v-if="item.isOfficial" class="fas fa-certificate text-slate-400 text-xs flex-shrink-0" :title="$t('官方镜像')"></i>
                   <span class="text-sm font-medium text-slate-800 truncate">{{ item.name }}</span>
                 </div>
