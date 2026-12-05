@@ -1,6 +1,7 @@
-/* 暗黑模式样式 */
-
+/* 深色主题变量 */
 .dark {
+  color-scheme: dark;
+
   /* slate 灰色系 */
   --color-slate-50:  oklch(13% 0.02 264);
   --color-slate-100: oklch(18% 0.025 264);
@@ -17,7 +18,7 @@
   /* white → 卡片色（比 slate-100 稍暗，与页面底色拉开层次）*/
   --color-white: oklch(16% 0.025 264);
 
-  /* 语义色浅色阶：暗色模式下用于 badge / hover / soft panel，避免浅色底过亮 */
+  /* 主色调 */
   --color-primary-50:  rgba(14, 165, 233, 0.10);
   --color-primary-100: rgba(14, 165, 233, 0.16);
   --color-primary-200: rgba(56, 189, 248, 0.30);
@@ -26,29 +27,24 @@
   --color-primary-600: #7dd3fc;
   --color-primary-700: #bae6fd;
 
-  --color-blue-50:  rgba(37, 99, 235, 0.10);
-  --color-blue-100: rgba(37, 99, 235, 0.16);
-  --color-blue-200: rgba(96, 165, 250, 0.30);
-  --color-blue-600: #93c5fd;
-  --color-blue-700: #bfdbfe;
-
-  --color-red-50:  rgba(220, 38, 38, 0.10);
-  --color-red-100: rgba(220, 38, 38, 0.16);
-  --color-red-200: rgba(248, 113, 113, 0.30);
-  --color-red-600: #fca5a5;
-  --color-red-700: #fecaca;
-
+  /* 语义色 */
   --color-amber-50:  rgba(217, 119, 6, 0.10);
   --color-amber-100: rgba(217, 119, 6, 0.16);
   --color-amber-200: rgba(251, 191, 36, 0.30);
   --color-amber-600: #fcd34d;
   --color-amber-700: #fde68a;
 
-  --color-green-50:  rgba(22, 163, 74, 0.10);
-  --color-green-100: rgba(22, 163, 74, 0.16);
-  --color-green-200: rgba(74, 222, 128, 0.30);
-  --color-green-600: #86efac;
-  --color-green-700: #bbf7d0;
+  --color-blue-50:  rgba(37, 99, 235, 0.10);
+  --color-blue-100: rgba(37, 99, 235, 0.16);
+  --color-blue-200: rgba(96, 165, 250, 0.30);
+  --color-blue-600: #93c5fd;
+  --color-blue-700: #bfdbfe;
+
+  --color-cyan-50:  rgba(6, 182, 212, 0.10);
+  --color-cyan-100: rgba(6, 182, 212, 0.16);
+  --color-cyan-200: rgba(34, 211, 238, 0.30);
+  --color-cyan-600: #67e8f9;
+  --color-cyan-700: #a5f3fc;
 
   --color-emerald-50:  rgba(16, 185, 129, 0.10);
   --color-emerald-100: rgba(16, 185, 129, 0.16);
@@ -57,11 +53,11 @@
   --color-emerald-600: #6ee7b7;
   --color-emerald-700: #a7f3d0;
 
-  --color-cyan-50:  rgba(6, 182, 212, 0.10);
-  --color-cyan-100: rgba(6, 182, 212, 0.16);
-  --color-cyan-200: rgba(34, 211, 238, 0.30);
-  --color-cyan-600: #67e8f9;
-  --color-cyan-700: #a5f3fc;
+  --color-green-50:  rgba(22, 163, 74, 0.10);
+  --color-green-100: rgba(22, 163, 74, 0.16);
+  --color-green-200: rgba(74, 222, 128, 0.30);
+  --color-green-600: #86efac;
+  --color-green-700: #bbf7d0;
 
   --color-indigo-50:  rgba(79, 70, 229, 0.12);
   --color-indigo-100: rgba(79, 70, 229, 0.18);
@@ -70,11 +66,11 @@
   --color-indigo-600: #a5b4fc;
   --color-indigo-700: #c7d2fe;
 
-  --color-violet-50:  rgba(124, 58, 237, 0.12);
-  --color-violet-100: rgba(124, 58, 237, 0.18);
-  --color-violet-200: rgba(167, 139, 250, 0.30);
-  --color-violet-600: #c4b5fd;
-  --color-violet-700: #ddd6fe;
+  --color-orange-50:  rgba(234, 88, 12, 0.10);
+  --color-orange-100: rgba(234, 88, 12, 0.16);
+  --color-orange-200: rgba(251, 146, 60, 0.30);
+  --color-orange-600: #fdba74;
+  --color-orange-700: #fed7aa;
 
   --color-purple-50:  rgba(147, 51, 234, 0.12);
   --color-purple-100: rgba(147, 51, 234, 0.18);
@@ -82,23 +78,17 @@
   --color-purple-600: #d8b4fe;
   --color-purple-700: #e9d5ff;
 
+  --color-red-50:  rgba(220, 38, 38, 0.10);
+  --color-red-100: rgba(220, 38, 38, 0.16);
+  --color-red-200: rgba(248, 113, 113, 0.30);
+  --color-red-600: #fca5a5;
+  --color-red-700: #fecaca;
+
   --color-rose-50:  rgba(225, 29, 72, 0.10);
   --color-rose-100: rgba(225, 29, 72, 0.16);
   --color-rose-200: rgba(251, 113, 133, 0.30);
   --color-rose-600: #fda4af;
   --color-rose-700: #fecdd3;
-
-  --color-orange-50:  rgba(234, 88, 12, 0.10);
-  --color-orange-100: rgba(234, 88, 12, 0.16);
-  --color-orange-200: rgba(251, 146, 60, 0.30);
-  --color-orange-600: #fdba74;
-  --color-orange-700: #fed7aa;
-
-  --color-yellow-50:  rgba(202, 138, 4, 0.12);
-  --color-yellow-100: rgba(202, 138, 4, 0.18);
-  --color-yellow-200: rgba(250, 204, 21, 0.30);
-  --color-yellow-600: #fde68a;
-  --color-yellow-700: #fef3c7;
 
   --color-teal-50:  rgba(13, 148, 136, 0.10);
   --color-teal-100: rgba(13, 148, 136, 0.16);
@@ -106,21 +96,31 @@
   --color-teal-600: #5eead4;
   --color-teal-700: #99f6e4;
 
-  color-scheme: dark;
+  --color-violet-50:  rgba(124, 58, 237, 0.12);
+  --color-violet-100: rgba(124, 58, 237, 0.18);
+  --color-violet-200: rgba(167, 139, 250, 0.30);
+  --color-violet-600: #c4b5fd;
+  --color-violet-700: #ddd6fe;
+
+  --color-yellow-50:  rgba(202, 138, 4, 0.12);
+  --color-yellow-100: rgba(202, 138, 4, 0.18);
+  --color-yellow-200: rgba(250, 204, 21, 0.30);
+  --color-yellow-600: #fde68a;
+  --color-yellow-700: #fef3c7;
 }
 
-/* === 终端/日志区域 === */
+/* 终端/日志区域 */
 .dark .bg-slate-900 { background-color: #0f172a !important; }
 .dark .bg-slate-900 .text-slate-100,
 .dark pre.bg-slate-900 { color: #f1f5f9 !important; }
 
-/* === 遮罩层（含 / 透明度的类无法通过变量覆盖）=== */
+/* 遮罩层（含 / 透明度的类无法通过变量覆盖） */
 .dark .bg-slate-900\/60 { background-color: rgba(10, 14, 36, 0.75) !important; }
 .dark .bg-black\/30     { background-color: rgba(0, 0, 0, 0.5) !important; }
 .dark .bg-white\/80     { background-color: rgba(16, 23, 42, 0.82) !important; }
 .dark .bg-white\/95     { background-color: rgba(16, 23, 42, 0.95) !important; }
 
-/* === CodeMirror 编辑器 === */
+/* CodeMirror 编辑器 */
 .dark .cm-editor                         { background-color: oklch(18% 0.025 264) !important; }
 .dark .cm-editor .cm-gutters             { background-color: oklch(13% 0.02 264) !important; border-color: oklch(27% 0.04 264) !important; }
 .dark .cm-editor .cm-gutterElement       { color: oklch(60% 0.04 264) !important; }

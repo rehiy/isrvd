@@ -468,13 +468,17 @@ try { await api.xxx() } catch { /* ... */ }
 
 `light_components.css` 包含 10 个模块，按功能分组：
 
-**1. 卡片（Card）**
+**1. 页面布局与卡片**
 
 | 类 | 用途 | 禁止手写 |
 | --- | --- | --- |
 | `.page` | 页面级全宽内容容器 | `min-w-0` |
-| `.page-toolbar` | 页面标题栏，吸附于全局 header 下方 | `sticky top-16 z-30 bg-slate-100/80 backdrop-blur-xl border-b border-slate-200/70 px-4 py-3` |
+| `.page-toolbar` | 页面标题栏，吸附于全局 header 下方 | `sticky top-16 z-30 bg-slate-50/80 backdrop-blur-xl border-b border-slate-200/70 px-4 py-3` |
 | `.page-toolbar-static` | 内嵌面板工具栏修饰类，取消吸顶并防止收缩 | `position: static; z-index: auto; flex-shrink: 0` |
+| `.title-text` | 通用标题文字 | `text-lg font-semibold text-slate-800 truncate` |
+| `.toolbar-desktop` / `.toolbar-mobile` | toolbar 桌面/移动外层 | `hidden md:flex items-center justify-between`、`flex md:hidden items-center justify-between` |
+| `.title-group` / `.title-group-static` / `.inline-info` | 图标 + 文本信息组 | `flex items-center gap-3 min-w-0 flex-1`、`flex items-center gap-3 min-w-0`、`flex items-center gap-2 min-w-0` |
+| `.action-group-desktop` / `.action-group` / `.action-group-sm` | 操作按钮组 | `hidden md:flex items-center gap-2 flex-shrink-0`、`flex items-center gap-2 flex-shrink-0`、`flex items-center gap-1 flex-shrink-0` |
 | `.card` | 页面内部内容卡片 | `rounded-xl shadow-soft border border-slate-200/60 overflow-hidden` |
 | `.card-interactive` | 列表交互式卡片（悬停阴影） | `rounded-xl border border-slate-200 p-4 hover:shadow-sm` |
 | `.card-header` | 小卡片标题栏（widget/模态框内部） | `px-4 py-3 border-b border-slate-100 flex items-center gap-2` |
@@ -482,39 +486,41 @@ try { await api.xxx() } catch { /* ... */ }
 | `.card-table` | 卡片表格区（桌面端表格），无内边距，表格直接贴边 | `overflow-x-auto` |
 | `.card-actions` | 移动端卡片底部操作按钮栏 | `flex flex-wrap gap-1.5 pt-2 border-t border-slate-100` |
 | `.card-info-row` | 移动端卡片主信息行（图标+文字） | `flex items-center gap-3 min-w-0 flex-1 mb-3` |
-| `.title-text` | 通用标题文字 | `text-lg font-semibold text-slate-800 truncate` |
-| `.toolbar-desktop` / `.toolbar-mobile` | toolbar 桌面/移动外层 | `hidden md:flex items-center justify-between`、`flex md:hidden items-center justify-between` |
-| `.title-group` / `.title-group-static` / `.inline-info` | 图标 + 文本信息组 | `flex items-center gap-3 min-w-0 flex-1`、`flex items-center gap-3 min-w-0`、`flex items-center gap-2 min-w-0` |
-| `.action-group-desktop` / `.action-group` / `.action-group-sm` | 操作按钮组 | `hidden md:flex items-center gap-2 flex-shrink-0`、`flex items-center gap-2 flex-shrink-0`、`flex items-center gap-1 flex-shrink-0` |
+| `.panel-frame` | 轻量边框面板 | `rounded-xl border border-slate-200 overflow-hidden` |
 | `.item-title` / `.item-title-sm` / `.item-subtitle` / `.item-subtitle-mono` / `.prop-label-start` | 列表/表格主副标题与属性标签 | 对应常用标题、副标题、mono 副标题、起始属性标签样式 |
 | `.card-prop-row` | 移动端卡片属性行（标签+纯文本值） | `flex items-center gap-2 mb-3` |
 | `.card-prop-row-start` | 移动端卡片属性行（标签+badge/code，值换行对齐） | `flex items-start gap-2 mb-3` |
 | `.detail-value` | 详情页属性值容器（灰色圆角背景块） | `px-3 py-2 bg-slate-50 rounded-lg` |
 | `.detail-value-mono` | 详情页属性值容器（等宽字体，用于 ID/代码/路径） | `block px-3 py-2 bg-slate-50 rounded-lg text-xs font-mono text-slate-700 break-all` |
+| `.text-mono-muted` | 代码/ID 副文字（灰色 mono 截断） | `block font-mono text-xs text-slate-400 truncate mt-0.5` |
+| `.code-chip` | 小号等宽代码片段 | `inline-block text-xs px-2 py-0.5 rounded-lg font-mono break-all` |
+| `.section-title` | 详情页信息分组标题 | `text-sm font-semibold text-slate-700 mb-3 pb-2 border-b border-slate-200` |
+| `.section-title-table` | 后面紧跟表格时（去掉 margin，横线充当表格顶边框） | `mb-0` |
 | `.option-card` / `.option-card-inactive` / `.option-card-disabled` / `.option-card-icon` | 单选模式/来源选择卡片 | `text-left rounded-xl border p-3 transition-colors`、`w-8 h-8 rounded-lg flex items-center justify-center` |
 | `.editor-container` | 代码编辑器/内容外层边框 | `rounded-xl overflow-hidden border border-slate-200` |
 | `.modal-card` | 模态框卡片容器 | `bg-white rounded-xl shadow-2xl border border-slate-200` |
 
-**2. 图标容器（Icon Container）**
+**2. 图标容器**
 
 | 类 | 尺寸 | 用途 | 禁止手写 |
 | --- | --- | --- | --- |
 | `.page-icon` | 36×36 | Toolbar 模块标识图标（布局） | `w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0` |
 | `.row-icon` | 32×32 | 桌面表格行第一列图标 | `w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0` |
 | `.list-icon` | 40×40 | 移动端卡片列表图标 | `w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0` |
-| `.config-section-heading` | — | 配置页小节的紧凑色带标题；与页面 toolbar、内部卡片标题区分 | `border-l-2 bg-indigo-50 px-3 py-2.5` |
 | `.card-icon` | 24×24 | 卡片标题图标容器 | `w-6 h-6 rounded-md flex items-center justify-center` |
 | `.empty-state-icon` | 64×64 | 空状态图标容器 | `w-16 h-16 rounded-lg bg-slate-100 flex items-center justify-center mb-4` |
 
-**3. 状态占位（Loading / Empty State）**
+**3. 加载与空状态**
 
 | 类 | 用途 |
 | --- | --- |
 | `.empty-state` | 加载中 / 空状态块 `flex flex-col items-center justify-center py-20`；主内容区在矮窗口使用 `py-4` |
+| `.overview-loading` / `.overview-unavailable` | 概览 Widget 加载与不可用状态 |
+| `.empty-note` | 紧凑空内容提示 |
 | `.spinner` | 加载动画基础样式 `animate-spin rounded-full border-4 border-slate-200 border-t-primary-500` |
 | `.spinner-lg` / `.spinner-md` | 加载动画尺寸：`.spinner-lg` 为 `w-12 h-12 mb-3` + spinner 基础样式；`.spinner-md` 为 `w-8 h-8 mr-2` + spinner 基础样式 |
 
-**4. 按钮（Button）**
+**4. 按钮**
 
 | 类 | 用途 | 禁止手写 |
 | --- | --- | --- |
@@ -536,19 +542,19 @@ try { await api.xxx() } catch { /* ... */ }
 | `.btn-proto` / `-active` / `-inactive` | 协议/枚举选择按钮（如 不限/HTTP/HTTPS） | `px-3 py-2 rounded-lg text-sm font-medium border transition-colors` |
 | `.btn-add-row` | 虚线添加行按钮（表格式编辑区底部） | `w-full flex items-center justify-center gap-2 py-3 rounded-lg border border-dashed ...` |
 
-**5. 导航与菜单（Navigation）**
+**5. 导航与菜单**
 
 | 类 | 用途 |
 | --- | --- |
 | `.nav-link` | 侧边栏导航链接 |
 | `.nav-link-active` | 侧边栏导航激活态 |
+| `.breadcrumb-btn` | 面包屑路径按钮 |
 | `.dropdown-panel` | 下拉面板外观及固定定位，组件按运行时视口计算偏移和尺寸 |
 | `.dropdown-item` | 下拉菜单项（普通）；`<button disabled>` 时自动呈现禁用态（`slate-300`、`cursor-not-allowed`、无悬停高亮），禁止再手写 `!text-*` / `hover:!bg-*` 覆盖 |
 | `.dropdown-item-active` | 下拉菜单项（当前选中），与 `.dropdown-item` 组合使用，禁止手写 `text-primary-600 bg-primary-50` |
 | `.dropdown-item-danger` | 下拉菜单项（危险/注销） |
-| `.breadcrumb-btn` | 面包屑路径按钮 |
 
-**6. 表格（Table）**
+**6. 表格**
 
 | 类 | 用途 | 禁止手写 |
 | --- | --- | --- |
@@ -556,13 +562,12 @@ try { await api.xxx() } catch { /* ... */ }
 | `.th-sm` | th 单元格（紧凑型） | `text-left px-3 py-2 text-xs font-semibold text-slate-600 uppercase tracking-wider` |
 | `.th-right` | th 单元格（右对齐，操作列） | `text-right px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider` |
 
-**7. 表单（Form）**
+**7. 表单与筛选**
 
 | 类 | 用途 | 禁止手写 |
 | --- | --- | --- |
+| `.config-section-heading` / `.config-section-title` / `.config-section-description` | 配置页分组的容器、标题与说明 | 对应色带容器和分组文字样式 |
 | `.form-label` | 字段 label（灰色大写标题） | `block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1` |
-| `.section-title` | 详情页信息分组标题 | `text-sm font-semibold text-slate-700 mb-3 pb-2 border-b border-slate-200` |
-| `.section-title-table` | 后面紧跟表格时（去掉 margin，横线充当表格顶边框） | `mb-0` |
 | `.input` | 文本输入框 | `w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl placeholder:text-slate-400 text-slate-700 hover:border-slate-300` |
 | `.input + .btn` | input 后紧跟的按钮等高处理 | `height: 46px` |
 | `select` | select 基础样式（自定义箭头、边框交互） | `bg-white border border-slate-200 text-slate-700 appearance-none truncate hover:border-slate-300` |
@@ -576,30 +581,25 @@ try { await api.xxx() } catch { /* ... */ }
 | `.check-label` | checkbox/radio label 包裹层 | `flex items-center gap-2 cursor-pointer select-none w-fit` |
 | `.toggle-row` / `.toggle` / `.toggle-on` / `.toggle-violet` / `.toggle-thumb` | 功能启用/禁用开关底层样式（由 `<ToggleCard>` 组件封装，禁止直接使用） | — |
 | `.toggle-expand-card` / `.toggle-expand-card-open` / `.toggle-expand-body` | 展开式 toggle card 底层样式（由 `<ToggleCard>` 传入 default slot 时自动使用，禁止直接使用） | — |
-| `.text-mono-muted` | 代码/ID 副文字（灰色 mono 截断） | `block font-mono text-xs text-slate-400 truncate mt-0.5` |
-| `.code-chip` | 小号等宽代码片段 | `inline-block text-xs px-2 py-0.5 rounded-lg font-mono break-all` |
-| `.panel-frame` | 轻量边框面板 | `rounded-xl border border-slate-200 overflow-hidden` |
-| `.empty-note` | 紧凑空内容提示 | `text-sm text-slate-400 py-6 text-center bg-slate-50 rounded-xl` |
 
-**8. 徽章与标签（Badge）**
+**8. 徽章与标签**
 
 | 类 | 用途 | 禁止手写 |
 |---|---|---|
 | `.badge` / `.badge-sm` / `.badge-xs` / `.badge-primary` / `.badge-warning` / `.badge-success` / `.badge-muted` | 通用徽章 | `.badge`: `inline-flex items-center px-3 py-1 rounded-lg text-xs font-medium`; `.badge-sm`: `inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium`; `.badge-xs`: `inline-flex items-center px-1.5 py-0.5 rounded-lg text-xs font-medium` |
 
-**9. 概览统计卡片（Stat Card）**
+**9. 监控与资源概览**
 
 | 类 | 用途 | 禁止手写 |
 | --- | --- | --- |
 | `.stat-card` | 概览 Widget 统计卡片（规范 1.12） | `rounded-xl border border-slate-200 p-4 hover:shadow-md transition-shadow flex items-center gap-3` |
 | `.resource-service-summary` | 服务底部紧凑管理统计；`dl` 内以 `div` 包裹 `dt` / `dd` | `grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4` |
-| `.overview-loading` / `.overview-unavailable` | 概览 Widget 加载/不可用状态 | `flex items-center justify-center py-10`、`flex items-center gap-3 py-6 px-4 rounded-xl bg-slate-50` |
 | `.metric-card` / `.monitor-chart-box` | 监控指标卡片与图表容器 | 对应卡片与图表容器样式 |
 | `.monitor-card-header` / `.monitor-card-heading` / `.monitor-card-icon` / `.monitor-card-title` | 监控卡片头部：图标、标题与副标题区 | 对应头部布局、图标块与标题样式 |
 | `.monitor-card-metrics` / `.monitor-headline` / `.monitor-card-value` / `.monitor-metrics-row` | 卡片右上角主指标（仅一个实时或汇总值，不带色块）与附加指标行 | 对应右对齐指标栈、标签加大号数值样式 |
 | `.monitor-card-legend` / `.monitor-series` / `.monitor-series-dot` | 图表下方居中图例：色块 + 名称 + 当前值（可含累计值） | 对应图例容器、图例项与色点样式 |
 
-**10. 终端页面（Terminal Page）**
+**10. 终端**
 
 | 类 | 用途 | 禁止手写 |
 |---|---|---|
