@@ -77,7 +77,7 @@ export default toNative(ConfigIntegrations)
         <div v-for="(link, index) in config.draft.links" :key="index" class="panel-frame">
           <div class="card-body space-y-4">
             <div class="flex items-center justify-between">
-              <span class="text-sm font-semibold text-slate-700">{{ $t('链接') }} {{ index + 1 }}</span>
+              <span class="config-section-title">{{ $t('链接') }} {{ index + 1 }}</span>
               <button type="button" class="btn-icon btn-icon-red" :title="$t('删除链接')" @click="removeLink(index)">
                 <i class="fas fa-trash-can text-xs"></i>
               </button>

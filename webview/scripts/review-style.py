@@ -581,6 +581,8 @@ def check_redundant_component_classes(filepath, lines, tmpl, tmpl_line0):
         ("flex items-center gap-2 flex-shrink-0", "action-group"),
         ("flex items-center gap-1 flex-shrink-0", "action-group-sm"),
         ("flex justify-end items-center gap-1", "table-actions"),
+        ("bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden flex flex-col", "dropdown-panel"),
+        ("h-9 pl-8 pr-3 text-xs border border-slate-200 rounded-lg", "page-search-input"),
         ("font-medium text-slate-800 text-sm truncate block", "item-title-sm"),
         ("font-medium text-slate-800 truncate block", "item-title"),
         ("text-xs text-slate-400 font-mono truncate block mt-0.5", "item-subtitle-mono"),

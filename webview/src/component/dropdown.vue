@@ -70,10 +70,7 @@ class Dropdown extends Vue {
         }
 
         // 计算 fixed 定位坐标
-        const style: Record<string, string> = {
-            position: 'fixed',
-            zIndex: '9999',
-        }
+        const style: Record<string, string> = {}
 
         if (this.actualPlacement === 'top') {
             style.bottom = (viewportHeight - rect.top + this.offset) + 'px'
@@ -167,10 +164,8 @@ export default toNative(Dropdown)
       <div
         v-if="isOpen"
         ref="panelRef"
-        :class="[
-          'bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden flex flex-col',
-          (align !== 'match' && align !== 'match-right') ? 'min-w-max' : '',
-        ]"
+        class="dropdown-panel"
+        :class="{ 'min-w-max': align !== 'match' && align !== 'match-right' }"
         :style="panelStyle"
         @click="closeOnClick && (isOpen = false)"
       >

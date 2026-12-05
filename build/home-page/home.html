@@ -162,6 +162,8 @@
         .code-block { background: #1d291f; color: #e5eadb; border: 1px solid #354536; border-radius: 6px; overflow: hidden; }
         .code-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .65rem 1rem; border-bottom: 1px solid #354536; color: #aab9a1; font-size: .6875rem; }
         .code-body { padding: 20px; overflow-x: auto; font-family: 'Cascadia Code', 'SFMono-Regular', Consolas, monospace; font-size: .75rem; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .code-url { color: #34d399; }
+        .code-hint { color: #fbbf24; }
         .copy-btn { flex-shrink: 0; padding: .25rem .6rem; border: 1px solid #52634b; border-radius: 3px; background: transparent; color: #d8e5c8; font-size: .6875rem; }
         .copy-btn:hover { background: #354536; }
         .copy-btn:disabled { opacity: .4; cursor: not-allowed; }
@@ -697,7 +699,7 @@
         }
 
         function highlight(cmd) {
-            return esc(cmd).replace(/(https?:\/\/[^\s"')]+)/g, '<span style="color:#34d399">$1</span>');
+            return esc(cmd).replace(/(https?:\/\/[^\s"')]+)/g, '<span class="code-url">$1</span>');
         }
 
         var CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
@@ -1059,7 +1061,7 @@
             });
 
             if (errs.length) {
-                setHtml('build-cmd', '<span style="color:#fbbf24"># ' + t('还需补全以下信息，命令会自动出现在这里：', 'Complete the following fields to generate your command:') + '</span>\n'
+                setHtml('build-cmd', '<span class="code-hint"># ' + t('还需补全以下信息，命令会自动出现在这里：', 'Complete the following fields to generate your command:') + '</span>\n'
                     + errs.map(function (e) { return '# - ' + esc(e); }).join('\n'));
                 renderManage([]);
                 setHtml('install-meta', '');

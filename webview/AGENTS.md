@@ -542,6 +542,7 @@ try { await api.xxx() } catch { /* ... */ }
 | --- | --- |
 | `.nav-link` | 侧边栏导航链接 |
 | `.nav-link-active` | 侧边栏导航激活态 |
+| `.dropdown-panel` | 下拉面板外观及固定定位，组件按运行时视口计算偏移和尺寸 |
 | `.dropdown-item` | 下拉菜单项（普通）；`<button disabled>` 时自动呈现禁用态（`slate-300`、`cursor-not-allowed`、无悬停高亮），禁止再手写 `!text-*` / `hover:!bg-*` 覆盖 |
 | `.dropdown-item-active` | 下拉菜单项（当前选中），与 `.dropdown-item` 组合使用，禁止手写 `text-primary-600 bg-primary-50` |
 | `.dropdown-item-danger` | 下拉菜单项（危险/注销） |
@@ -570,6 +571,7 @@ try { await api.xxx() } catch { /* ... */ }
 | `.select-search-header` | 下拉选择器粘性搜索头部 | `px-3 py-2 bg-slate-50 border-b border-slate-100 flex items-center gap-2 sticky top-0 z-10` |
 | `.select-list` | 下拉选择器选项列表容器 | `px-2 py-1.5 grid grid-cols-1 gap-0.5 bg-white` |
 | `.select-footer` | 下拉选择器底部工具栏 | `px-3 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between` |
+| `.page-search-input` | 页面搜索框的固定尺寸和焦点基础样式 | `h-9 pl-8 pr-3 text-xs border border-slate-200 rounded-lg` |
 | `.mobile-search` | 移动端搜索栏容器（桌面端隐藏） | `md:hidden px-4 py-2 border-b border-slate-100` |
 | `.check-label` | checkbox/radio label 包裹层 | `flex items-center gap-2 cursor-pointer select-none w-fit` |
 | `.toggle-row` / `.toggle` / `.toggle-on` / `.toggle-violet` / `.toggle-thumb` | 功能启用/禁用开关底层样式（由 `<ToggleCard>` 组件封装，禁止直接使用） | — |

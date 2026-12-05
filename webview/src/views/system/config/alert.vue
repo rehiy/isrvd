@@ -155,7 +155,7 @@ export default toNative(ConfigAlert)
         <div v-for="(hook, index) in config.draft.notify.webhooks" :key="index" class="panel-frame">
           <div class="card-body space-y-4">
             <div class="flex items-center justify-between">
-              <span class="text-sm font-semibold text-slate-700">{{ $t('通道') }} {{ index + 1 }}</span>
+              <span class="config-section-title">{{ $t('通道') }} {{ index + 1 }}</span>
               <button type="button" class="btn-icon btn-icon-red" :title="$t('删除通道')" @click="removeWebhook(index)">
                 <i class="fas fa-trash-can text-xs"></i>
               </button>
@@ -245,7 +245,7 @@ export default toNative(ConfigAlert)
         <div v-for="(rule, index) in config.draft.notify.rules" :key="index" class="panel-frame">
           <div class="card-body space-y-4">
             <div class="flex items-center justify-between">
-              <span class="text-sm font-semibold text-slate-700">{{ $t('规则') }} {{ index + 1 }}</span>
+              <span class="config-section-title">{{ $t('规则') }} {{ index + 1 }}</span>
               <button type="button" class="btn-icon btn-icon-red" :title="$t('删除规则')" @click="removeRule(index)">
                 <i class="fas fa-trash-can text-xs"></i>
               </button>

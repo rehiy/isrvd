@@ -212,7 +212,7 @@ export default toNative(AccountPassword)
           <div class="flex items-center gap-2">
             <span class="card-icon bg-indigo-100 text-indigo-600"><i class="fas fa-shield-halved"></i></span>
             <div>
-              <h2 class="text-sm font-semibold text-slate-700">{{ $t('二次验证（TOTP）') }}</h2>
+              <h2 class="config-section-title">{{ $t('二次验证（TOTP）') }}</h2>
               <p class="text-xs text-slate-400 mt-0.5">{{ $t('仅账号密码登录触发，不影响 Passkey、OIDC 和 API Token。') }}</p>
             </div>
           </div>
