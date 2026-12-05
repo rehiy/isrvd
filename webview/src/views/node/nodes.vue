@@ -120,7 +120,7 @@ export default toNative(NodeManage)
             <i class="fas fa-sitemap text-white"></i>
           </div>
           <div class="min-w-0">
-            <h1 class="title-text">{{ $t('节点管理') }}</h1>
+            <h1 class="title-text whitespace-normal">{{ $t('节点管理') }}</h1>
             <p class="text-xs text-slate-500 truncate">{{ $t('接入并管理受管机') }}</p>
           </div>
         </div>

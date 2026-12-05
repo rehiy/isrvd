@@ -133,7 +133,7 @@ export default toNative(Tasks)
         </div>
         <div class="action-group">
           <PageSearch v-model="searchText" search-key="swarm-tasks" :placeholder="$t('请输入搜索关键词...')" focus-color="cyan" type-to-search />
-          <select v-model="selectedServiceId" class="select-sm min-w-[160px]">
+          <select v-model="selectedServiceId" :aria-label="$t('服务')" class="select-sm min-w-[160px]">
             <option value="">{{ $t('全部服务') }}</option>
             <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }}</option>
           </select>
@@ -159,7 +159,7 @@ export default toNative(Tasks)
       </div>
       <div class="mobile-search inline-info -mx-4 -mb-3 border-b-0">
         <PageSearch v-model="searchText" class="min-w-0 flex-1" search-key="swarm-tasks" :placeholder="$t('请输入搜索关键词...')" width-class="w-full" focus-color="emerald" />
-        <select v-model="selectedServiceId" class="w-28 select-sm">
+        <select v-model="selectedServiceId" :aria-label="$t('服务')" class="w-28 select-sm">
           <option value="">{{ $t('全部服务') }}</option>
           <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }}</option>
         </select>

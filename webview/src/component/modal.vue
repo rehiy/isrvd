@@ -1,6 +1,12 @@
 <script lang="ts">
 import { Component, Prop, Ref, Vue, Watch, toNative } from 'vue-facing-decorator'
 
+const openDialogs: HTMLDivElement[] = []
+
+function topDialog() {
+    return openDialogs[openDialogs.length - 1]
+}
+
 @Component({
     expose: ['open', 'close'],
     emits: ['update:modelValue', 'confirm', 'cancel']
@@ -20,10 +26,13 @@ class BaseModal extends Vue {
 
     // ─── Refs ───
     @Ref readonly modalRef!: HTMLDivElement
+    @Ref readonly dialogRef!: HTMLDivElement
 
     // ─── 数据属性 ───
     isOpen = this.modelValue
     mouseDownTarget: EventTarget | null = null
+    private activeDialog: HTMLDivElement | null = null
+    private previousFocus: HTMLElement | null = null
 
     // ─── 监听器 ───
     @Watch('modelValue')
@@ -77,23 +86,103 @@ class BaseModal extends Vue {
         this.mouseDownTarget = null
     }
 
-    handleEscape(e: KeyboardEvent) {
-        // 代码编辑器内 Tab 用于缩进，Esc 后再按 Tab 才能移出焦点，此时不关闭弹窗
-        if (e.target instanceof Element && e.target.closest('.cm-editor')) {
+    @Watch('isOpen')
+    onOpenChange(open: boolean) {
+        if (!open) {
+            this.deactivateDialog()
             return
         }
-        if (e.key === 'Escape' && this.isOpen) {
-            this.handleCancel()
+
+        this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        void this.$nextTick(() => {
+            if (!this.isOpen || this.activeDialog || !this.dialogRef) {
+                return
+            }
+            const dialog = this.dialogRef
+            this.activeDialog = dialog
+            openDialogs.push(dialog)
+            if (!dialog.contains(document.activeElement)) {
+                dialog.focus({ preventScroll: true })
+            }
+        })
+    }
+
+    deactivateDialog() {
+        const dialog = this.activeDialog
+        const previousFocus = this.previousFocus
+        this.activeDialog = null
+        this.previousFocus = null
+        if (!dialog) {
+            return
+        }
+
+        const wasTop = topDialog() === dialog
+        openDialogs.splice(openDialogs.indexOf(dialog), 1)
+        if (!wasTop) {
+            return
+        }
+
+        void this.$nextTick(() => {
+            const remaining = topDialog()
+            if (previousFocus?.isConnected && (!remaining || remaining.contains(previousFocus))) {
+                previousFocus.focus({ preventScroll: true })
+            } else {
+                remaining?.focus({ preventScroll: true })
+            }
+        })
+    }
+
+    handleFocusIn(event: FocusEvent) {
+        const dialog = this.activeDialog
+        if (this.isOpen && dialog && topDialog() === dialog && event.target instanceof Node && !dialog.contains(event.target)) {
+            dialog.focus({ preventScroll: true })
+        }
+    }
+
+    handleKeydown(event: KeyboardEvent) {
+        const dialog = this.activeDialog
+        if (!this.isOpen || !dialog || topDialog() !== dialog || event.defaultPrevented) {
+            return
+        }
+
+        if (event.key === 'Escape') {
+            // CodeMirror 的 Escape 保留给编辑器。
+            if (!(event.target instanceof Element && event.target.closest('.cm-editor'))) {
+                event.preventDefault()
+                this.handleCancel()
+            }
+            return
+        }
+
+        if (event.key !== 'Tab') {
+            return
+        }
+        const controls = Array.from(dialog.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]'))
+            .filter(control => control.tabIndex >= 0 && !control.matches(':disabled') && !control.closest('[inert]') && control.getClientRects().length > 0 && getComputedStyle(control).visibility !== 'hidden')
+        const first = controls[0]
+        const last = controls[controls.length - 1]
+        const focused = document.activeElement
+        const boundary = event.shiftKey ? first : last
+        if (focused === boundary || !controls.some(control => control === focused)) {
+            event.preventDefault()
+            const next = (event.shiftKey ? last : first) ?? dialog
+            next.focus()
         }
     }
 
     // ─── 生命周期 ───
     mounted() {
-        document.addEventListener('keydown', this.handleEscape)
+        document.addEventListener('keydown', this.handleKeydown)
+        document.addEventListener('focusin', this.handleFocusIn)
+        if (this.isOpen) {
+            this.onOpenChange(true)
+        }
     }
 
     unmounted() {
-        document.removeEventListener('keydown', this.handleEscape)
+        document.removeEventListener('keydown', this.handleKeydown)
+        document.removeEventListener('focusin', this.handleFocusIn)
+        this.deactivateDialog()
     }
 }
 
@@ -117,7 +206,7 @@ export default toNative(BaseModal)
         @mousedown="handleBackdropMouseDown"
         @click="handleBackdropClick"
       >
-        <div class="w-full modal-card animate-scale-in flex flex-col overflow-hidden" :class="maxWidthClass" role="dialog" aria-modal="true" :aria-label="title || undefined" :aria-busy="loading">
+        <div ref="dialogRef" tabindex="-1" class="w-full modal-card animate-scale-in flex flex-col overflow-hidden" :class="maxWidthClass" role="dialog" aria-modal="true" :aria-label="title || undefined" :aria-busy="loading">
           <!-- Header -->
           <div class="flex items-start justify-between gap-3 px-4 py-4 sm:px-6 border-b border-slate-200/50 flex-shrink-0">
             <div class="min-w-0 flex-1 self-center">

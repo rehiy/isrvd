@@ -174,18 +174,20 @@ export default toNative(SSHCredentials)
               <th class="th">{{ $t('凭据名称') }}</th>
               <th class="w-36 th">{{ $t('用户名') }}</th>
               <th class="th">{{ $t('认证方式') }}</th>
-              <th class="th">{{ $t('描述') }}</th>
               <th class="w-32 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="cred in filteredCredentials" :key="cred.id" class="hover:bg-slate-50 transition-colors">
-              <td class="px-4 py-3">
+              <td class="px-4 py-3 max-w-[280px]">
                 <div class="inline-info">
                   <div class="row-icon bg-purple-400">
                     <i class="fas fa-id-card text-white text-sm"></i>
                   </div>
-                  <span class="font-medium text-slate-800 truncate">{{ cred.name }}</span>
+                  <div class="min-w-0">
+                    <span class="item-title">{{ cred.name }}</span>
+                    <span v-if="cred.description" class="item-subtitle">{{ cred.description }}</span>
+                  </div>
                 </div>
               </td>
               <td class="td-text"><code class="text-xs bg-slate-100 px-2 py-0.5 rounded-lg text-slate-600">{{ cred.user }}</code></td>
@@ -198,7 +200,6 @@ export default toNative(SSHCredentials)
                 </span>
                 <span v-else class="text-xs text-slate-400">{{ $t('未设置') }}</span>
               </td>
-              <td class="td-text truncate max-w-[200px]">{{ cred.description || '-' }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PUT /api/ssh/credential/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEdit(cred)">
