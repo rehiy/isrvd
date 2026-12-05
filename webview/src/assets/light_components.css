@@ -25,12 +25,10 @@
   .toolbar-desktop { @apply hidden md:flex items-center justify-between; }
   .toolbar-mobile { @apply flex md:hidden items-center justify-between; }
 
-  .title-group { @apply flex items-center gap-3 min-w-0 flex-1; }
-  .title-group-static { @apply flex items-center gap-3 min-w-0; }
+  .title-group { @apply flex items-center gap-3 min-w-0; }
   .inline-info { @apply flex items-center gap-2 min-w-0; }
 
   /* 操作按钮组 */
-  .action-group-desktop { @apply hidden md:flex items-center gap-2 flex-shrink-0; }
   .action-group { @apply flex items-center gap-2 flex-shrink-0; }
   .action-group-sm { @apply flex items-center gap-1 flex-shrink-0; }
 
@@ -66,17 +64,16 @@
 
   .panel-frame { @apply rounded-xl border border-slate-200 overflow-hidden; }
 
+  .panel-frame .cm-scroller {
+    overflow: auto;
+  }
+
   /* 列表/表格主副标题文字 */
   .item-title { @apply font-medium text-slate-800 truncate block; }
   .item-title-sm { @apply font-medium text-slate-800 text-sm truncate block; }
   .item-subtitle { @apply text-xs text-slate-400 truncate block mt-0.5; }
   .item-subtitle-mono { @apply text-xs text-slate-400 font-mono truncate block mt-0.5; }
   .prop-label-start { @apply text-xs text-slate-400 flex-shrink-0 mt-0.5; }
-
-  /* 代码/ID 副文字（表格/卡片中灰色 mono 截断） */
-  .text-mono-muted {
-    @apply block font-mono text-xs text-slate-400 truncate mt-0.5;
-  }
 
   /* 移动端卡片主信息行（图标 + 文字，带下间距） */
   .card-info-row {
@@ -127,13 +124,8 @@
     max-height: calc(100dvh - 2rem);
   }
 
-  /* 代码编辑器 / 内容外层边框容器 */
-  .editor-container {
-    @apply rounded-xl overflow-hidden border border-slate-200;
-  }
-
-  .editor-container .cm-scroller {
-    overflow: auto;
+  .modal-backdrop {
+    background-color: var(--modal-backdrop-background, rgb(15 23 42 / 60%));
   }
 
   /* 单选模式 / 来源选择卡片 */
@@ -186,13 +178,15 @@
   .overview-unavailable { @apply flex items-center gap-3 py-6 px-4 rounded-xl bg-slate-50; }
   .empty-note { @apply text-sm text-slate-400 py-6 text-center bg-slate-50 rounded-xl; }
 
-  .spinner {
+  .spinner,
+  .spinner-lg,
+  .spinner-md {
     @apply animate-spin rounded-full border-4 border-slate-200 border-t-primary-500;
   }
 
   /* 加载动画尺寸 */
-  .spinner-lg { @apply w-12 h-12 mb-3 animate-spin rounded-full border-4 border-slate-200 border-t-primary-500; }
-  .spinner-md { @apply w-8 h-8 mr-2 animate-spin rounded-full border-4 border-slate-200 border-t-primary-500; }
+  .spinner-lg { @apply size-12 mb-3; }
+  .spinner-md { @apply size-8 mr-2; }
 
   /* 4. 按钮 */
 
@@ -298,11 +292,7 @@
   /* Tab 切换按钮组容器 */
   .tab-group { @apply bg-slate-100 p-1 rounded-lg flex items-center gap-0.5; }
 
-  /* Tab 切换按钮（含图标） */
-  .tab-btn { @apply h-7 px-3 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5; }
-
-  /* Tab 切换按钮（纯文字） */
-  .tab-btn-text { @apply h-7 px-3 text-xs font-medium rounded-md transition-colors; }
+  .tab-btn { @apply h-7 px-3 text-xs font-medium rounded-md transition-colors flex items-center justify-center gap-1.5; }
 
   /* Tab 激活态（白底 + 阴影，彩色文字由外部 class 指定） */
   .tab-btn-active { @apply bg-white shadow-sm; }
@@ -311,6 +301,14 @@
   .tab-btn-inactive { @apply text-slate-500 hover:text-slate-700; }
 
   /* 5. 导航与菜单 */
+
+  .navigation-drawer {
+    background-color: var(--navigation-drawer-background, rgb(255 255 255 / 95%));
+  }
+
+  .navigation-backdrop {
+    background-color: var(--navigation-backdrop-background, rgb(0 0 0 / 30%));
+  }
 
   .nav-link {
     @apply flex items-center gap-3 px-3 py-3 text-sm font-medium text-slate-600 rounded-xl transition-all duration-200 hover:bg-slate-100 hover:text-slate-900;
@@ -342,7 +340,7 @@
 
   /* 下拉菜单项（危险/注销） */
   .dropdown-item-danger {
-    @apply w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors;
+    @apply hover:text-red-600 hover:bg-red-50;
   }
 
   /* 6. 表格 */
@@ -364,7 +362,6 @@
 
   /* 表格普通数据单元格 */
   .td-text { @apply px-4 py-3 text-sm text-slate-600; }
-  .td-text-nowrap { @apply px-4 py-3 whitespace-nowrap text-sm text-slate-600; }
 
   /* 表格操作按钮列 */
   .table-actions { @apply flex justify-end items-center gap-1; }
@@ -693,12 +690,28 @@
     @apply sm:grid-cols-4;
   }
 
-  /* 10. 终端 */
+  /* 10. 终端与日志 */
+
+  .terminal-pane,
+  .terminal-surface {
+    background-color: #0f172a;
+  }
 
   .terminal-pane {
     @apply flex-1 p-2 md:p-3 overflow-hidden;
-    background-color: #0f172a;
   }
+
+  .terminal-surface {
+    color: #f1f5f9;
+  }
+
+  .log-output {
+    @apply p-3 text-xs font-mono leading-relaxed whitespace-pre-wrap break-all;
+  }
+}
+
+@utility translucent-surface {
+  background-color: var(--translucent-surface-background, rgb(255 255 255 / 80%));
 }
 
 /* CopilotKit 的宿主样式保持在组件层外，以覆盖第三方样式。 */

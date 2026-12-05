@@ -72,7 +72,7 @@ export default toNative(ServiceLogs)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="title-group-static">
+        <div class="title-group">
           <div class="page-icon bg-emerald-500 flex-shrink-0">
             <i class="fas fa-cubes text-white"></i>
           </div>
@@ -96,7 +96,7 @@ export default toNative(ServiceLogs)
       <!-- 移动端 -->
       <div class="block md:hidden">
         <div class="flex items-center justify-between mb-3">
-          <div class="title-group">
+          <div class="title-group flex-1">
             <div class="page-icon bg-emerald-500">
               <i class="fas fa-cubes text-white"></i>
             </div>
@@ -126,7 +126,7 @@ export default toNative(ServiceLogs)
         <div class="spinner-lg"></div>
         <p class="text-slate-500">{{ $t('加载中...') }}</p>
       </div>
-      <pre v-else-if="logs.content || logs.active" class="min-h-[18rem] bg-slate-900 p-3 text-xs font-mono leading-relaxed text-slate-100 whitespace-pre-wrap break-all">{{ logs.content || $t('等待日志输出...') }}</pre>
+      <pre v-else-if="logs.content || logs.active" class="terminal-surface log-output min-h-[18rem]">{{ logs.content || $t('等待日志输出...') }}</pre>
       <div v-else class="empty-state">
         <div class="empty-state-icon">
           <i class="fas fa-file-lines text-2xl text-slate-300"></i>

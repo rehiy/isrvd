@@ -156,7 +156,7 @@ export default toNative(CertDetailModal)
           </div>
           <div v-if="cert.source === 'file' || cert.source === 'pem'">
             <label class="form-label">{{ $t('证书内容 / 路径') }}</label>
-            <pre class="bg-slate-900 text-slate-100 rounded-lg p-3 text-xs font-mono overflow-auto whitespace-pre-wrap break-all max-h-48">{{ certificatePreview(cert) }}</pre>
+            <pre class="terminal-surface rounded-lg p-3 text-xs font-mono overflow-auto whitespace-pre-wrap break-all max-h-48">{{ certificatePreview(cert) }}</pre>
           </div>
           <div v-else>
             <label class="form-label">{{ $t('自动签发域名') }}</label>

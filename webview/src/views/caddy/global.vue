@@ -117,7 +117,7 @@ export default toNative(CaddyGlobalConfig)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="title-group-static">
+        <div class="title-group">
           <div class="page-icon bg-violet-500">
             <i class="fas fa-sliders text-white"></i>
           </div>
@@ -139,7 +139,7 @@ export default toNative(CaddyGlobalConfig)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-violet-500">
             <i class="fas fa-sliders text-white"></i>
           </div>

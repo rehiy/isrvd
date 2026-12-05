@@ -110,7 +110,7 @@ export default toNative(Overview)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-primary-500">
             <i class="fas fa-gauge-high text-white"></i>
           </div>
@@ -155,7 +155,7 @@ export default toNative(Overview)
           <span class="row-icon resource-service-icon"><i class="fas fa-route"></i></span>
           <h2 class="resource-section-title">{{ $t('APISIX 网关') }}</h2>
           <div v-if="portal.hasPerm('GET /api/monitor/apisix')" class="tab-group ml-auto shrink-0" role="group" :aria-label="$t('时间范围')">
-            <button v-for="item in monitorRanges" :key="item.seconds" type="button" :class="['tab-btn-text', apisixRange === item.seconds ? 'tab-btn-active' : 'tab-btn-inactive']" :aria-pressed="apisixRange === item.seconds" @click="apisixRange = item.seconds">
+            <button v-for="item in monitorRanges" :key="item.seconds" type="button" :class="['tab-btn', apisixRange === item.seconds ? 'tab-btn-active' : 'tab-btn-inactive']" :aria-pressed="apisixRange === item.seconds" @click="apisixRange = item.seconds">
               {{ $t(item.label) }}
             </button>
           </div>
@@ -169,7 +169,7 @@ export default toNative(Overview)
           <span class="row-icon resource-service-icon"><i class="fas fa-shield"></i></span>
           <h2 class="resource-section-title">{{ $t('Caddy 网关') }}</h2>
           <div v-if="portal.hasPerm('GET /api/monitor/caddy')" class="tab-group ml-auto shrink-0" role="group" :aria-label="$t('时间范围')">
-            <button v-for="item in monitorRanges" :key="item.seconds" type="button" :class="['tab-btn-text', caddyRange === item.seconds ? 'tab-btn-active' : 'tab-btn-inactive']" :aria-pressed="caddyRange === item.seconds" @click="caddyRange = item.seconds">
+            <button v-for="item in monitorRanges" :key="item.seconds" type="button" :class="['tab-btn', caddyRange === item.seconds ? 'tab-btn-active' : 'tab-btn-inactive']" :aria-pressed="caddyRange === item.seconds" @click="caddyRange = item.seconds">
               {{ $t(item.label) }}
             </button>
           </div>

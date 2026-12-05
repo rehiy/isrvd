@@ -210,8 +210,8 @@ export default toNative(HttpMonitor)
         <div class="monitor-card-header">
           <h3 class="text-sm font-medium text-slate-600">{{ $t(metric === 'latency' ? '请求耗时趋势' : '请求速率趋势') }}</h3>
           <div class="tab-group ml-auto">
-            <button type="button" :class="['tab-btn-text', metric === 'requests' ? 'tab-btn-active' : 'tab-btn-inactive']" :aria-pressed="metric === 'requests'" @click="selectMetric('requests')">{{ $t('请求速率') }}</button>
-            <button type="button" :class="['tab-btn-text', metric === 'latency' ? 'tab-btn-active' : 'tab-btn-inactive']" :aria-pressed="metric === 'latency'" @click="selectMetric('latency')">{{ $t('请求耗时') }}</button>
+            <button type="button" :class="['tab-btn', metric === 'requests' ? 'tab-btn-active' : 'tab-btn-inactive']" :aria-pressed="metric === 'requests'" @click="selectMetric('requests')">{{ $t('请求速率') }}</button>
+            <button type="button" :class="['tab-btn', metric === 'latency' ? 'tab-btn-active' : 'tab-btn-inactive']" :aria-pressed="metric === 'latency'" @click="selectMetric('latency')">{{ $t('请求耗时') }}</button>
           </div>
         </div>
         <MonitorLineChart ref="requestChartRef" :chart-key="chartPrefix + '-requests'" />

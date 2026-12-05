@@ -114,7 +114,7 @@ export default toNative(SSHCredentials)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-purple-500">
             <i class="fas fa-id-card text-white"></i>
           </div>

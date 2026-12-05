@@ -165,7 +165,7 @@ export default toNative(ComposeMarketplace)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-amber-500"><i class="fas fa-store text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('应用市场') }}</h1>
@@ -195,7 +195,7 @@ export default toNative(ComposeMarketplace)
       </div>
 
       <!-- Loading -->
-      <div v-if="iframeUrl && iframeLoading" class="absolute inset-0 z-10 bg-white/80">
+      <div v-if="iframeUrl && iframeLoading" class="absolute inset-0 z-10 translucent-surface">
         <div class="empty-state h-full py-0">
           <div class="spinner-lg"></div>
           <p class="text-slate-500">{{ $t('加载中...') }}</p>

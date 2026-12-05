@@ -107,7 +107,7 @@ export default toNative(Volumes)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-amber-500">
             <i class="fas fa-database text-white"></i>
           </div>
@@ -177,7 +177,7 @@ export default toNative(Volumes)
                 </div>
               </td>
               <td class="px-4 py-3 font-mono text-xs text-slate-500 truncate max-w-xs" :title="vol.mountpoint">{{ vol.mountpoint }}</td>
-              <td class="td-text-nowrap">{{ formatTime(vol.createdAt) }}</td>
+              <td class="td-text whitespace-nowrap">{{ formatTime(vol.createdAt) }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('GET /api/docker/volume/:name')" class="btn-icon btn-icon-slate" :title="$t('详情')" @click="viewVolumeDetail(vol)">

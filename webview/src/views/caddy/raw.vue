@@ -109,7 +109,7 @@ export default toNative(CaddyRaw)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="title-group-static">
+        <div class="title-group">
           <div class="page-icon bg-slate-500"><i class="fas fa-code text-white"></i></div>
           <div class="min-w-0"><h1 class="title-text">{{ $t('原始配置') }}</h1><p class="text-xs text-slate-500 truncate">{{ $t('直接查看和编辑 Caddy 的 JSON 运行配置') }}</p></div>
         </div>
@@ -124,7 +124,7 @@ export default toNative(CaddyRaw)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-slate-500"><i class="fas fa-code text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('原始配置') }}</h1>

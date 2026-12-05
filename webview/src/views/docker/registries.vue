@@ -138,7 +138,7 @@ export default toNative(Registries)
         </div>
         <!-- 移动端 -->
         <div class="toolbar-mobile">
-          <div class="title-group">
+          <div class="title-group flex-1">
             <div class="page-icon bg-purple-500">
               <i class="fas fa-warehouse text-white"></i>
             </div>
@@ -270,7 +270,7 @@ export default toNative(Registries)
           <!-- Docker Hub 卡片 -->
           <div v-if="showDockerHub" class="card-interactive">
             <div class="flex items-center justify-between mb-3">
-              <div class="title-group">
+              <div class="title-group flex-1">
                 <div class="list-icon bg-purple-400">
                   <i class="fas fa-warehouse text-white text-base"></i>
                 </div>
@@ -302,7 +302,7 @@ export default toNative(Registries)
           <!-- 私有仓库卡片 -->
           <div v-for="reg in filteredRegistries" :key="reg.url" class="card-interactive">
             <div class="flex items-center justify-between mb-3">
-              <div class="title-group">
+              <div class="title-group flex-1">
                 <div class="list-icon bg-purple-400">
                   <i class="fas fa-warehouse text-white text-base"></i>
                 </div>

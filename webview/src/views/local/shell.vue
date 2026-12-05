@@ -74,7 +74,7 @@ export default toNative(Shell)
           </div>
         </div>
         <div class="toolbar-mobile">
-          <div class="title-group">
+          <div class="title-group flex-1">
             <div class="page-icon bg-slate-700">
               <i class="fas fa-terminal text-white text-sm"></i>
             </div>

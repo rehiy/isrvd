@@ -363,7 +363,7 @@ export default toNative(ExplorerPanel)
         </div>
 
         <!-- 桌面端操作按钮 -->
-        <div class="action-group-desktop">
+        <div class="action-group hidden md:flex">
           <button v-if="can.list" class="btn btn-secondary" @click="refresh()">
             <i class="fas fa-rotate"></i><span>{{ $t('刷新') }}</span>
           </button>

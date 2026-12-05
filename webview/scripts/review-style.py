@@ -60,9 +60,9 @@ def check_toolbar_layout(filepath, lines, tmpl, tmpl_line0):
 
     # 既有页面可能仍使用原生 Tailwind，先报告以便分片治理。
     # 文件管理器的操作区使用响应式按钮组，简洁工具栏则使用单行布局。
-    if "action-group-desktop" in tmpl and "action-group-sm md:hidden" in tmpl:
+    if "action-group hidden md:flex" in tmpl and "action-group-sm md:hidden" in tmpl:
         return
-    if "title-group-static" in tmpl and "flex items-center justify-between" in tmpl:
+    if 'class="title-group"' in tmpl and "flex items-center justify-between" in tmpl:
         return
 
     if "toolbar-desktop" not in tmpl and "hidden md:flex" not in tmpl:
@@ -574,10 +574,9 @@ def check_redundant_component_classes(filepath, lines, tmpl, tmpl_line0):
         ("text-lg font-semibold text-slate-800 truncate", "title-text"),
         ("hidden md:flex items-center justify-between", "toolbar-desktop"),
         ("flex md:hidden items-center justify-between", "toolbar-mobile"),
-        ("flex items-center gap-3 min-w-0 flex-1", "title-group"),
-        ("flex items-center gap-3 min-w-0", "title-group-static"),
+        ("flex items-center gap-3 min-w-0", "title-group"),
         ("flex items-center gap-2 min-w-0", "inline-info"),
-        ("hidden md:flex items-center gap-2 flex-shrink-0", "action-group-desktop"),
+        ("hidden md:flex items-center gap-2 flex-shrink-0", "action-group hidden md:flex"),
         ("flex items-center gap-2 flex-shrink-0", "action-group"),
         ("flex items-center gap-1 flex-shrink-0", "action-group-sm"),
         ("flex justify-end items-center gap-1", "table-actions"),
@@ -588,7 +587,7 @@ def check_redundant_component_classes(filepath, lines, tmpl, tmpl_line0):
         ("text-xs text-slate-400 font-mono truncate block mt-0.5", "item-subtitle-mono"),
         ("text-xs text-slate-400 truncate block mt-0.5", "item-subtitle"),
         ("text-xs text-slate-400 flex-shrink-0 mt-0.5", "prop-label-start"),
-        ("px-4 py-3 whitespace-nowrap text-sm text-slate-600", "td-text-nowrap"),
+        ("px-4 py-3 whitespace-nowrap text-sm text-slate-600", "td-text whitespace-nowrap"),
         ("px-4 py-3 text-sm text-slate-600", "td-text"),
         ("relative h-28 bg-slate-50 rounded-lg overflow-hidden", "monitor-chart-box"),
         ("inline-block text-xs px-2 py-0.5 rounded-lg font-mono break-all", "code-chip"),
@@ -638,7 +637,7 @@ def check_code_editor_height(filepath, lines, tmpl, tmpl_line0):
         if re.search(r'(?:^|\s)(?:[\w-]+:)*(?:(?:min|max)-)?h-', class_match.group(1)):
             lineno = content[:match.start()].count('\n') + 1
             report(filepath, lineno, "ERROR",
-                   "CodeMirror 包装层高度不生效：特殊高度使用 :style 的 height，默认高度由 .editor-container 提供")
+                   "CodeMirror 包装层高度不生效：特殊高度使用 :style 的 height，默认高度由 CodeEditor 提供")
 
 
 def check_form_label_hints(filepath, lines, tmpl, tmpl_line0):

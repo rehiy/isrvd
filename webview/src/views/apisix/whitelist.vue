@@ -158,7 +158,7 @@ export default toNative(Whitelist)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-amber-500">
             <i class="fas fa-shield-halved text-white"></i>
           </div>

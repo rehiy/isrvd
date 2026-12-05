@@ -322,7 +322,7 @@ export default toNative(SystemProcessInfoView)
       </div>
 
       <div class="toolbar-mobile mb-3">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-primary-500">
             <i class="fas fa-microchip text-white"></i>
           </div>

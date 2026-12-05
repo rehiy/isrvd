@@ -189,7 +189,7 @@ export default toNative(ComposeDeploy)
           </div>
         </div>
         <div class="toolbar-mobile">
-          <div class="title-group">
+          <div class="title-group flex-1">
             <div class="page-icon bg-amber-500">
               <i class="fas fa-file-code text-white"></i>
             </div>

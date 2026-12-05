@@ -79,7 +79,7 @@ export default toNative(ServiceInfo)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="title-group-static">
+        <div class="title-group">
           <div class="page-icon bg-emerald-500 flex-shrink-0">
             <i class="fas fa-cubes text-white"></i>
           </div>
@@ -105,7 +105,7 @@ export default toNative(ServiceInfo)
       <!-- 移动端 -->
       <div class="block md:hidden">
         <div class="flex items-center justify-between mb-3">
-          <div class="title-group">
+          <div class="title-group flex-1">
             <div class="page-icon bg-emerald-500">
               <i class="fas fa-cubes text-white"></i>
             </div>

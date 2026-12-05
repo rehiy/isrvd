@@ -57,7 +57,7 @@ export default toNative(SSHClientPage)
       <!-- Toolbar -->
       <div class="page-toolbar page-toolbar-static">
         <div class="flex items-center justify-between">
-          <div class="title-group-static">
+          <div class="title-group">
             <div class="page-icon bg-teal-500 flex-shrink-0">
               <i class="fas fa-terminal text-white text-sm"></i>
             </div>

@@ -72,7 +72,7 @@ export default toNative(ContainerDetail)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div :class="['page-icon', detail?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
             <i class="fas fa-cube text-white text-sm"></i>
           </div>
@@ -91,7 +91,7 @@ export default toNative(ContainerDetail)
       <!-- 移动端 -->
       <div class="block md:hidden">
         <div class="flex items-center justify-between mb-3">
-          <div class="title-group">
+          <div class="title-group flex-1">
             <div :class="['page-icon flex-shrink-0', detail?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
               <i class="fas fa-cube text-white text-sm"></i>
             </div>

@@ -120,7 +120,7 @@ export default toNative(PluginConfigs)
       </div>
 
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-rose-500">
             <i class="fas fa-puzzle-piece text-white"></i>
           </div>
@@ -191,7 +191,7 @@ export default toNative(PluginConfigs)
                 </div>
                 <span v-else class="text-xs text-slate-400">{{ $t('未配置') }}</span>
               </td>
-              <td class="td-text-nowrap">{{ formatTs(config.create_time) }}</td>
+              <td class="td-text whitespace-nowrap">{{ formatTs(config.create_time) }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PUT /api/apisix/plugin-config/:id')" class="btn-icon btn-icon-rose" :title="$t('编辑')" @click="openEditModal(config)">
@@ -210,7 +210,7 @@ export default toNative(PluginConfigs)
       <div class="card-body md:hidden space-y-3">
         <div v-for="config in filteredConfigs" :key="config.id" class="card-interactive">
           <div class="flex items-center justify-between mb-3">
-            <div class="title-group">
+            <div class="title-group flex-1">
               <div class="list-icon bg-rose-400">
                 <i class="fas fa-puzzle-piece text-white text-base"></i>
               </div>

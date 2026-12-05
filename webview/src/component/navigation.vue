@@ -137,7 +137,7 @@ export default toNative(NavigationBar)
     class="fixed left-0 inset-y-0 z-50 flex flex-col transition-all duration-300"
     :class="[
       collapsed ? 'w-16' : 'w-64',
-      mobileSidebarVisible ? 'translate-x-0 bg-white/95 backdrop-blur-xl shadow-2xl' : '-translate-x-full lg:translate-x-0 lg:bg-white/80 lg:backdrop-blur-xl'
+      mobileSidebarVisible ? 'translate-x-0 navigation-drawer backdrop-blur-xl shadow-2xl' : '-translate-x-full lg:translate-x-0 lg:translucent-surface lg:backdrop-blur-xl'
     ]"
   >
     <!-- Logo 区域 -->
@@ -537,5 +537,5 @@ export default toNative(NavigationBar)
   </aside>
 
   <!-- 移动端遮罩层 -->
-  <div v-if="mobileSidebarVisible" class="fixed inset-0 bg-black/30 backdrop-blur-sm z-40 lg:hidden" @click="closeMobileSidebar"></div>
+  <div v-if="mobileSidebarVisible" class="fixed inset-0 navigation-backdrop backdrop-blur-sm z-40 lg:hidden" @click="closeMobileSidebar"></div>
 </template>

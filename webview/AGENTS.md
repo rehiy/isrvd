@@ -323,7 +323,7 @@ webview/src/
 
 - 页面级表单容器 `max-w-4xl space-y-4`（左对齐限宽，不居中）；弹窗内**禁止**重复写 `max-w-*`，宽度由 `BaseModal` 的 `maxWidthClass` 控制（默认 `max-w-3xl`，需要更宽时只改该 prop）
 - 编辑器/双栏内容（如 Compose 部署的 yml + .env）不设限宽，占满 `card-body`
-- CodeMirror 统一包裹在 `.editor-container` 内，实际 `.cm-editor` 默认高度 `15rem`，内容区独立滚动；需要特殊高度时使用 `<Codemirror :style="{ height: '...' }">`，禁止在组件包装层用 `h-*` / `min-h-*` / `max-h-*`（包装层为 `display: contents`，高度不生效）。保留全页、预览和日志的专用尺寸；脚本示例放入编辑器 `placeholder`，不预填实际内容
+- CodeMirror 统一包裹在 `.panel-frame` 内，实际 `.cm-editor` 默认高度 `15rem`，内容区独立滚动；需要特殊高度时使用 `<Codemirror :style="{ height: '...' }">`，禁止在组件包装层用 `h-*` / `min-h-*` / `max-h-*`（包装层为 `display: contents`，高度不生效）。保留全页、预览和日志的专用尺寸；脚本示例放入编辑器 `placeholder`，不预填实际内容
 - label：`block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1`，input 通用 `.input`，help `text-xs text-slate-400 mt-1`
 - 字段标题仅保留名称、单位、必填标记和必要操作；可选、输入格式、留空行为及示例统一放到控件或控件组下方的 help，与已有注解合并去重，不在标题旁或括号内重复。保留独立业务警告、状态标记和可点击链接；共享组件的说明在组件内统一处理
 - 密钥/密码：后端敏感字段 `json:"-"`，前端 `type="password" autocomplete="new-password"`，留空保存=不修改，placeholder："留空保持不变"
@@ -455,10 +455,10 @@ try { await api.xxx() } catch { /* ... */ }
 
 1. 如新增主题色，先在 `light.css @theme` 中补齐浅色变量
 2. 在 `dark.css .dark` 中补齐对应暗色变量
-3. 仅对变量无法覆盖的特殊类写显式选择器，例如透明度类（`bg-white/80`、`bg-slate-900/60`）、终端/日志区域、CodeMirror 等
-4. 显式选择器中包含 `/`、`:`、`group-hover:` 时按 CSS 选择器规则转义；透明白底类如 `bg-white/80`、`bg-white/95` 必须在 `dark.css` 中显式覆盖
+3. 半透明背景使用 `.translucent-surface`，抽屉与遮罩使用对应的导航或弹窗类，暗色通过 `dark.css` 中的变量覆盖。
+4. CodeMirror 等第三方组件需要覆写时，将选择器限定在组件内部。
 
-**终端/日志区域**：使用 `bg-slate-900` 保持深色背景，不跟随主题切换
+**终端/日志区域**使用 `.terminal-surface` 保持固定的深底浅字。
 
 ### 1.17 CSS 组件库规范（强制）
 
@@ -477,8 +477,8 @@ try { await api.xxx() } catch { /* ... */ }
 | `.page-toolbar-static` | 内嵌面板工具栏修饰类，取消吸顶并防止收缩 | `position: static; z-index: auto; flex-shrink: 0` |
 | `.title-text` | 通用标题文字 | `text-lg font-semibold text-slate-800 truncate` |
 | `.toolbar-desktop` / `.toolbar-mobile` | toolbar 桌面/移动外层 | `hidden md:flex items-center justify-between`、`flex md:hidden items-center justify-between` |
-| `.title-group` / `.title-group-static` / `.inline-info` | 图标 + 文本信息组 | `flex items-center gap-3 min-w-0 flex-1`、`flex items-center gap-3 min-w-0`、`flex items-center gap-2 min-w-0` |
-| `.action-group-desktop` / `.action-group` / `.action-group-sm` | 操作按钮组 | `hidden md:flex items-center gap-2 flex-shrink-0`、`flex items-center gap-2 flex-shrink-0`、`flex items-center gap-1 flex-shrink-0` |
+| `.title-group` / `.inline-info` | 图标与文本信息组；需要填满工具栏剩余空间时加 `flex-1` | `flex items-center gap-3 min-w-0`、`flex items-center gap-2 min-w-0` |
+| `.action-group` / `.action-group-sm` | 操作按钮组；仅桌面端显示时加 `hidden md:flex` | `flex items-center gap-2 flex-shrink-0`、`flex items-center gap-1 flex-shrink-0` |
 | `.card` | 页面内部内容卡片 | `rounded-xl shadow-soft border border-slate-200/60 overflow-hidden` |
 | `.card-interactive` | 列表交互式卡片（悬停阴影） | `rounded-xl border border-slate-200 p-4 hover:shadow-sm` |
 | `.card-header` | 小卡片标题栏（widget/模态框内部） | `px-4 py-3 border-b border-slate-100 flex items-center gap-2` |
@@ -486,18 +486,16 @@ try { await api.xxx() } catch { /* ... */ }
 | `.card-table` | 卡片表格区（桌面端表格），无内边距，表格直接贴边 | `overflow-x-auto` |
 | `.card-actions` | 移动端卡片底部操作按钮栏 | `flex flex-wrap gap-1.5 pt-2 border-t border-slate-100` |
 | `.card-info-row` | 移动端卡片主信息行（图标+文字） | `flex items-center gap-3 min-w-0 flex-1 mb-3` |
-| `.panel-frame` | 轻量边框面板 | `rounded-xl border border-slate-200 overflow-hidden` |
+| `.panel-frame` | 轻量边框面板及代码编辑器外框 | `rounded-xl border border-slate-200 overflow-hidden` |
 | `.item-title` / `.item-title-sm` / `.item-subtitle` / `.item-subtitle-mono` / `.prop-label-start` | 列表/表格主副标题与属性标签 | 对应常用标题、副标题、mono 副标题、起始属性标签样式 |
 | `.card-prop-row` | 移动端卡片属性行（标签+纯文本值） | `flex items-center gap-2 mb-3` |
 | `.card-prop-row-start` | 移动端卡片属性行（标签+badge/code，值换行对齐） | `flex items-start gap-2 mb-3` |
 | `.detail-value` | 详情页属性值容器（灰色圆角背景块） | `px-3 py-2 bg-slate-50 rounded-lg` |
 | `.detail-value-mono` | 详情页属性值容器（等宽字体，用于 ID/代码/路径） | `block px-3 py-2 bg-slate-50 rounded-lg text-xs font-mono text-slate-700 break-all` |
-| `.text-mono-muted` | 代码/ID 副文字（灰色 mono 截断） | `block font-mono text-xs text-slate-400 truncate mt-0.5` |
 | `.code-chip` | 小号等宽代码片段 | `inline-block text-xs px-2 py-0.5 rounded-lg font-mono break-all` |
 | `.section-title` | 详情页信息分组标题 | `text-sm font-semibold text-slate-700 mb-3 pb-2 border-b border-slate-200` |
 | `.section-title-table` | 后面紧跟表格时（去掉 margin，横线充当表格顶边框） | `mb-0` |
 | `.option-card` / `.option-card-inactive` / `.option-card-disabled` / `.option-card-icon` | 单选模式/来源选择卡片 | `text-left rounded-xl border p-3 transition-colors`、`w-8 h-8 rounded-lg flex items-center justify-center` |
-| `.editor-container` | 代码编辑器/内容外层边框 | `rounded-xl overflow-hidden border border-slate-200` |
 | `.modal-card` | 模态框卡片容器 | `bg-white rounded-xl shadow-2xl border border-slate-200` |
 
 **2. 图标容器**
@@ -532,8 +530,7 @@ try { await api.xxx() } catch { /* ... */ }
 | `.btn-icon-{color}` | 图标按钮语义色（slate/blue/indigo/violet/cyan/teal/emerald/amber/rose/red） | `text-{color}-600 hover:bg-{color}-50` |
 | `.btn-icon-sm` | 小型图标按钮 32×32（关闭/刷新等非行操作） | `w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100` |
 | `.tab-group` | Tab 切换按钮组容器（整体高度 36px） | `bg-slate-100 p-1 rounded-lg flex items-center gap-0.5` |
-| `.tab-btn` | Tab 按钮（含图标，h-7） | `h-7 px-3 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5` |
-| `.tab-btn-text` | Tab 按钮（纯文字，h-7） | `h-7 px-3 text-xs font-medium rounded-md transition-colors` |
+| `.tab-btn` | Tab 按钮（文字与图标居中，h-7） | `h-7 px-3 text-xs font-medium rounded-md transition-colors flex items-center justify-center gap-1.5` |
 | `.tab-btn-active` | Tab 激活态（白底+阴影） | `bg-white shadow-sm` |
 | `.tab-btn-inactive` | Tab 非激活态 | `text-slate-500 hover:text-slate-700` |
 | `.btn-category` / `-active` / `-inactive` | 分类过滤标签按钮 | — |
@@ -552,7 +549,7 @@ try { await api.xxx() } catch { /* ... */ }
 | `.dropdown-panel` | 下拉面板外观及固定定位，组件按运行时视口计算偏移和尺寸 |
 | `.dropdown-item` | 下拉菜单项（普通）；`<button disabled>` 时自动呈现禁用态（`slate-300`、`cursor-not-allowed`、无悬停高亮），禁止再手写 `!text-*` / `hover:!bg-*` 覆盖 |
 | `.dropdown-item-active` | 下拉菜单项（当前选中），与 `.dropdown-item` 组合使用，禁止手写 `text-primary-600 bg-primary-50` |
-| `.dropdown-item-danger` | 下拉菜单项（危险/注销） |
+| `.dropdown-item-danger` | 危险操作的悬停色，与 `.dropdown-item` 组合使用 |
 
 **6. 表格**
 
@@ -599,11 +596,13 @@ try { await api.xxx() } catch { /* ... */ }
 | `.monitor-card-metrics` / `.monitor-headline` / `.monitor-card-value` / `.monitor-metrics-row` | 卡片右上角主指标（仅一个实时或汇总值，不带色块）与附加指标行 | 对应右对齐指标栈、标签加大号数值样式 |
 | `.monitor-card-legend` / `.monitor-series` / `.monitor-series-dot` | 图表下方居中图例：色块 + 名称 + 当前值（可含累计值） | 对应图例容器、图例项与色点样式 |
 
-**10. 终端**
+**10. 终端与日志**
 
 | 类 | 用途 | 禁止手写 |
 |---|---|---|
 | `.terminal-pane` | 终端黑色面板（固定深色背景，不跟随主题切换） | `flex-1 p-2 md:p-3 overflow-hidden`，背景 `#0f172a` |
+| `.terminal-surface` | 终端、日志或预览使用的固定深底浅字 | 背景 `#0f172a`，文字 `#f1f5f9` |
+| `.log-output` | 持续输出日志的文字布局 | `p-3 text-xs font-mono leading-relaxed whitespace-pre-wrap break-all` |
 
 #### 使用规则
 
@@ -614,7 +613,7 @@ try { await api.xxx() } catch { /* ... */ }
 - **表格表头**：使用 `.th` / `.th-sm` / `.th-right`，禁止手写等价的 inline Tailwind
 - **卡片操作栏（移动端）**：使用 `.card-actions`，`gap-1.5` 不得用 `gap-1`
 - **单选模式/来源卡片**：使用 `.option-card` + `.option-card-inactive` / `.option-card-disabled` + `.option-card-icon`
-- **Tab 切换**：使用 `.tab-group` + `.tab-btn` / `.tab-btn-text`，整体高度 36px
+- **Tab 切换**：使用 `.tab-group` + `.tab-btn`，整体高度 36px
 - **协议/枚举选择按钮**：使用 `.btn-proto` + `.btn-proto-active` / `.btn-proto-inactive`
 - **虚线添加行按钮**：使用 `.btn-add-row`（表格式编辑区底部）
 - **概览统计卡片**：使用 `.stat-card`（规范 1.12）

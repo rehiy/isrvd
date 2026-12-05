@@ -97,7 +97,7 @@ export default toNative(ContainerTerminal)
           </div>
         </div>
         <div class="toolbar-mobile">
-          <div class="title-group">
+          <div class="title-group flex-1">
             <div :class="['page-icon', container?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
               <i class="fas fa-terminal text-white text-sm"></i>
             </div>

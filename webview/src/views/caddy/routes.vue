@@ -294,7 +294,7 @@ export default toNative(CaddyRoutes)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop flex-wrap gap-3">
-        <div class="title-group-static">
+        <div class="title-group">
           <div class="page-icon bg-indigo-500"><i class="fas fa-route text-white"></i></div>
           <div class="min-w-0"><h1 class="title-text">{{ $t('路由') }}</h1><p class="text-xs text-slate-500 truncate">{{ $t('配置请求匹配规则与处理器，支持多种转发方式') }}</p></div>
         </div>
@@ -310,7 +310,7 @@ export default toNative(CaddyRoutes)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile mb-3">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-indigo-500"><i class="fas fa-route text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('路由') }}</h1>
