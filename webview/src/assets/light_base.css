@@ -34,7 +34,7 @@
   }
 
   /* 移动端优化：防止 iOS 缩放 */
-  @media (max-width: 768px) {
+  @variant max-md {
     input, textarea, select {
       @apply text-base;
     }
@@ -67,7 +67,7 @@
   }
 
   /* 移动端滚动条 */
-  @media (max-width: 768px) {
+  @variant max-md {
     ::-webkit-scrollbar {
       @apply w-1 h-1;
     }
