@@ -70,7 +70,7 @@ export default toNative(ContainerSelect)
       <span class="text-xs text-slate-400">{{ matchCount(query.toLowerCase()) }} {{ $t('个匹配') }}</span>
     </template>
 
-    <template #default="{ query, select, isSelected }">
+    <template #default="{ query, select, isSelected, optionAttrs }">
       <div v-for="group in groupedBy(query)" :key="group.network" class="border-b border-slate-100 last:border-0">
         <div class="select-search-header">
           <i class="fas fa-network-wired text-xs" :style="{ color: networkColor(group.network) }"></i>
@@ -80,6 +80,7 @@ export default toNative(ContainerSelect)
         <div class="select-list">
           <button
             v-for="c in group.containers" :key="group.network + '-' + c.id" type="button"
+            v-bind="optionAttrs(c.name, group.network + ':' + c.id)"
             :class="['w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-all duration-150', isSelected(c.name) ? 'bg-primary-50 border border-primary-200' : 'hover:bg-slate-50 border border-transparent']"
             :disabled="disabled" :aria-pressed="isSelected(c.name)" @click="select(c.name)"
           >

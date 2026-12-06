@@ -42,17 +42,17 @@ class Dropdown extends Vue {
     }
 
     // ─── 方法 ───
-    async computePlacement(immediate = false) {
-        if (!this.containerRef) {
+    async computePlacement() {
+        await nextTick()
+        if (!this.isOpen || !this.containerRef || !this.panelRef) {
             return
-        }
-
-        if (!immediate) {
-            await nextTick()
         }
 
         const rect = this.containerRef.getBoundingClientRect()
         const viewportHeight = window.innerHeight
+        const viewportWidth = document.documentElement.clientWidth
+        const gutter = 8
+        const availableWidth = Math.max(0, viewportWidth - gutter * 2)
 
         // 计算上下空间
         const spaceBelow = viewportHeight - rect.bottom
@@ -70,37 +70,33 @@ class Dropdown extends Vue {
         }
 
         // 计算 fixed 定位坐标
-        const style: Record<string, string> = {}
+        const style: Record<string, string> = {
+            left: gutter + 'px',
+            width: this.align === 'match' || this.align === 'match-right' ? rect.width + 'px' : 'max-content',
+            maxWidth: this.maxWidth ? `min(${this.maxWidth}, ${availableWidth}px)` : availableWidth + 'px',
+        }
 
         if (this.actualPlacement === 'top') {
             style.bottom = (viewportHeight - rect.top + this.offset) + 'px'
             // 上方展开时限制最大高度不超过上方可用空间
             const availableHeight = spaceAbove - this.offset
-            style.maxHeight = Math.min(panelMaxH, availableHeight) + 'px'
+            style.maxHeight = Math.max(0, Math.min(panelMaxH, availableHeight)) + 'px'
         } else {
             style.top = (rect.bottom + this.offset) + 'px'
             // 下方展开时限制最大高度不超过下方可用空间
             const availableHeight = spaceBelow - this.offset
-            style.maxHeight = Math.min(panelMaxH, availableHeight) + 'px'
-        }
-
-        // 水平对齐
-        if (this.align === 'right' || this.align === 'match-right') {
-            style.right = (window.innerWidth - rect.right) + 'px'
-        } else {
-            style.left = rect.left + 'px'
-        }
-
-        // 宽度匹配
-        if (this.align === 'match' || this.align === 'match-right') {
-            style.width = rect.width + 'px'
-        }
-
-        if (this.maxWidth) {
-            style.maxWidth = this.maxWidth
+            style.maxHeight = Math.max(0, Math.min(panelMaxH, availableHeight)) + 'px'
         }
 
         this.panelStyle = style
+        await nextTick()
+        if (!this.isOpen || !this.panelRef) {
+            return
+        }
+
+        const width = this.panelRef.getBoundingClientRect().width
+        const left = this.align === 'right' || this.align === 'match-right' ? rect.right - width : rect.left
+        this.panelStyle = { ...style, left: Math.max(gutter, Math.min(left, viewportWidth - gutter - width)) + 'px' }
     }
 
     handleClickOutside(e: MouseEvent) {
@@ -116,7 +112,7 @@ class Dropdown extends Vue {
 
     handleScroll(e: Event) {
         // 如果滚动发生在面板内部，不关闭
-        if (this.panelRef && this.panelRef.contains(e.target as Node)) {
+        if (e.target instanceof Node && this.panelRef?.contains(e.target)) {
             return
         }
         if (this.isOpen) {
@@ -150,12 +146,12 @@ export default toNative(Dropdown)
   <!-- 下拉面板 - Teleport 到 body 以避免 overflow 裁剪 -->
   <Teleport to="body">
     <Transition
-      enter-active-class="transition duration-200 ease-out"
+      enter-active-class="transition duration-200 ease-out motion-reduce:transition-none"
       :enter-from-class="actualPlacement === 'top'
         ? 'opacity-0 translate-y-1'
         : 'opacity-0 -translate-y-1'"
       enter-to-class="opacity-100 translate-y-0"
-      leave-active-class="transition duration-150 ease-in"
+      leave-active-class="transition duration-150 ease-in motion-reduce:transition-none"
       leave-from-class="opacity-100 translate-y-0"
       :leave-to-class="actualPlacement === 'top'
         ? 'opacity-0 translate-y-1'
@@ -165,7 +161,6 @@ export default toNative(Dropdown)
         v-if="isOpen"
         ref="panelRef"
         class="dropdown-panel"
-        :class="{ 'min-w-max': align !== 'match' && align !== 'match-right' }"
         :style="panelStyle"
         @click="closeOnClick && (isOpen = false)"
       >

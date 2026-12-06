@@ -26,14 +26,14 @@ export default toNative(NotificationManager)
   <Teleport to="body">
     <div v-if="portal.notifications.length" class="fixed top-4 left-4 right-4 sm:top-6 sm:left-auto sm:right-6 sm:max-w-lg z-[9999] space-y-3">
       <TransitionGroup
-        enter-active-class="transition duration-300 ease-out"
+        enter-active-class="transition duration-300 ease-out motion-reduce:transition-none"
         enter-from-class="opacity-0 translate-x-4"
         enter-to-class="opacity-100 translate-x-0"
-        leave-active-class="transition duration-200 ease-in"
+        leave-active-class="transition duration-200 ease-in motion-reduce:transition-none"
         leave-from-class="opacity-100 translate-x-0"
         leave-to-class="opacity-0 translate-x-4"
       >
-        <div v-for="item in portal.notifications" :key="item.id" :role="item.type === 'error' ? 'alert' : 'status'" :class="['flex items-center px-5 py-4 rounded-xl min-w-0 sm:min-w-80 animate-slide-down', notificationStyle(item.type)]">
+        <div v-for="item in portal.notifications" :key="item.id" :role="item.type === 'error' ? 'alert' : 'status'" :class="['flex items-center px-5 py-4 rounded-xl min-w-0 sm:min-w-80 motion-safe:animate-slide-down', notificationStyle(item.type)]">
           <div class="row-icon bg-white/20 mr-3">
             <i :class="['fas', notificationIcon(item.type)]"></i>
           </div>

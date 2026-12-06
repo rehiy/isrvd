@@ -343,7 +343,7 @@ export default toNative(ExplorerPanel)
         <nav aria-label="breadcrumb" class="flex-1 min-w-0">
           <ol class="flex items-center space-x-2 text-sm overflow-x-auto">
             <li class="flex-shrink-0">
-              <button type="button" class="breadcrumb-btn" @click="navigate('/')">
+              <button type="button" class="breadcrumb-btn" :aria-label="$t('根目录')" @click="navigate('/')">
                 <i class="fas fa-home text-base"></i>
               </button>
             </li>

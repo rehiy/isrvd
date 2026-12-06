@@ -202,18 +202,27 @@
   }
 
   /* 颜色变体 */
-  .btn-primary   { @apply bg-primary-500  text-white hover:bg-primary-600;  }
-  .btn-blue      { @apply bg-blue-500     text-white hover:bg-blue-600;     }
-  .btn-cyan      { @apply bg-cyan-500     text-white hover:bg-cyan-600;     }
-  .btn-indigo    { @apply bg-indigo-500   text-white hover:bg-indigo-600;   }
-  .btn-amber     { @apply bg-amber-500    text-white hover:bg-amber-600;    }
-  .btn-emerald   { @apply bg-emerald-500  text-white hover:bg-emerald-600;  }
-  .btn-danger    { @apply bg-red-500      text-white hover:bg-red-600;      }
-  .btn-rose      { @apply bg-rose-500     text-white hover:bg-rose-600;     }
-  .btn-purple    { @apply bg-purple-500   text-white hover:bg-purple-600;   }
-  .btn-violet    { @apply bg-violet-500   text-white hover:bg-violet-600;   }
-  .btn-orange    { @apply bg-orange-500   text-white hover:bg-orange-600;   }
+  .btn-primary   { @apply bg-primary-500 text-black hover:bg-primary-600; }
+  .btn-blue      { @apply bg-blue-500 text-black hover:bg-blue-600; }
+  .btn-cyan      { @apply bg-cyan-500 text-black hover:bg-cyan-600; }
+  .btn-indigo    { @apply bg-indigo-500 text-black hover:bg-indigo-600; }
+  .btn-amber     { @apply bg-amber-500 text-black hover:bg-amber-600; }
+  .btn-emerald   { @apply bg-emerald-500 text-black hover:bg-emerald-600; }
+  .btn-danger    { @apply bg-red-500 text-black hover:bg-red-600; }
+  .btn-rose      { @apply bg-rose-500 text-black hover:bg-rose-600; }
+  .btn-purple    { @apply bg-purple-500 text-black hover:bg-purple-600; }
+  .btn-violet    { @apply bg-violet-500 text-black hover:bg-violet-600; }
+  .btn-orange    { @apply bg-orange-500 text-black hover:bg-orange-600; }
   .btn-secondary { @apply bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300; }
+
+  .btn-blue,
+  .btn-indigo,
+  .btn-danger,
+  .btn-rose,
+  .btn-purple,
+  .btn-violet {
+    @apply hover:text-[var(--solid-button-hover-color,#fff)];
+  }
 
   /* 方形按钮：toolbar 中仅显示图标的 36×36 按钮 */
   .btn-square { @apply w-9 h-9 !px-0; }
@@ -439,6 +448,11 @@
   /* 下拉选择器选项列表容器 */
   .select-list {
     @apply px-2 py-1.5 grid grid-cols-1 gap-0.5 bg-white;
+  }
+
+  .combobox-options [data-active] {
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: -2px;
   }
 
   /* 下拉选择器底部工具栏 */

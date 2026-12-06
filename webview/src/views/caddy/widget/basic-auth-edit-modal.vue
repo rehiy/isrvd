@@ -393,10 +393,11 @@ export default toNative(BasicAuthEditModal)
             <span class="text-xs text-slate-400">{{ filteredEditingUsers(query).length }} {{ $t('个可恢复') }}</span>
           </template>
 
-          <template #default="{ query, select }">
+          <template #default="{ query, select, optionAttrs }">
             <div class="select-list p-2">
               <button
                 v-for="user in filteredEditingUsers(query)"
+                v-bind="optionAttrs(user.username)"
                 :key="user.username"
                 type="button"
                 class="flex w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition-all duration-150 hover:bg-slate-50"

@@ -385,18 +385,18 @@ export default toNative(CaddyBasicAuth)
 
           <div class="card-prop-row-start">
             <span class="prop-label-start">{{ $t('账号') }}</span>
-            <div class="flex flex-wrap gap-1.5">
+            <div class="flex min-w-0 flex-wrap gap-1.5">
               <span
                 v-for="user in route.users"
                 :key="user.username"
-                class="badge bg-cyan-50 text-cyan-700 gap-1.5"
+                class="badge max-w-full bg-cyan-50 text-cyan-700 gap-1.5"
               >
-                <i class="fas fa-user text-cyan-500 text-[10px]"></i>
-                <span>{{ user.username }}</span>
+                <i class="fas fa-user shrink-0 text-cyan-500 text-[10px]"></i>
+                <span class="min-w-0 wrap-anywhere">{{ user.username }}</span>
                 <button
                   v-if="canDelete"
                   type="button"
-                  class="btn-tag-remove"
+                  class="btn-tag-remove shrink-0"
                   :disabled="deleteLoading"
                   :title="$t('删除账号「{0}」', user.username)"
                   :aria-label="$t('删除账号「{0}」', user.username)"
