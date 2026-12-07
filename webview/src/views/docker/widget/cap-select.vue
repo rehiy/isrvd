@@ -160,7 +160,7 @@ export default toNative(CapSelect)
     max-height="320px"
     @update:model-value="$emit('update:modelValue', $event)"
   >
-    <template #default="{ query, select, selected, isSelected }">
+    <template #default="{ query, select, selected, isSelected, optionAttrs }">
       <div v-for="cat in filteredCategories(query)" :key="cat.name" class="border-b border-slate-100 last:border-0">
         <div class="select-search-header">
           <i :class="['fas text-xs', cat.icon, iconColor(cat.tone)]"></i>
@@ -170,6 +170,7 @@ export default toNative(CapSelect)
         <div class="select-list">
           <button
             v-for="cap in cat.caps"
+            v-bind="optionAttrs(cap.name)"
             :key="cap.name"
             type="button"
             :class="[

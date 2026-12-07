@@ -233,7 +233,7 @@ export default toNative(Routes)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-indigo-500"><i class="fas fa-route text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('路由') }}</h1>
@@ -342,7 +342,7 @@ export default toNative(Routes)
           <div v-else v-show="!groupByHost || !collapsedHosts.includes(row.host)" class="card-interactive">
             <!-- 顶部：路由信息和状态 -->
             <div class="flex items-center justify-between mb-3">
-              <div class="title-group">
+              <div class="title-group flex-1">
                 <div class="list-icon bg-indigo-400">
                   <i class="fas fa-route text-white text-base"></i>
                 </div>

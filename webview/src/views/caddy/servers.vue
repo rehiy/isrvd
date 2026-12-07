@@ -142,7 +142,7 @@ export default toNative(CaddyServers)
   <div class="page">
     <div class="page-toolbar">
       <div class="toolbar-desktop">
-        <div class="title-group-static">
+        <div class="title-group">
           <div class="page-icon bg-rose-500"><i class="fas fa-server text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('服务') }}</h1>
@@ -157,7 +157,7 @@ export default toNative(CaddyServers)
       </div>
 
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-rose-500"><i class="fas fa-server text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('服务') }}</h1>

@@ -228,10 +228,11 @@ export default toNative(WhitelistEditModal)
               <span class="text-xs text-slate-400">{{ filteredConsumers(query).length }} {{ $t('个可选') }}</span>
             </template>
 
-            <template #default="{ query, select }">
+            <template #default="{ query, select, optionAttrs }">
               <div class="select-list p-2">
                 <button
                   v-for="consumer in filteredConsumers(query)"
+                  v-bind="optionAttrs(consumer.username)"
                   :key="consumer.username"
                   type="button"
                   class="flex w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition-all duration-150 hover:bg-slate-50"

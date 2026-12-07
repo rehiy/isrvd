@@ -31,7 +31,7 @@ export default toNative(LogControls)
 </script>
 
 <template>
-  <select v-model="tail" class="select-sm" :class="{ 'w-28': !mobile }">
+  <select v-model="tail" class="select-sm" :class="{ 'w-28': !mobile }" :aria-label="$t('日志行数')">
     <option v-for="item in tails" :key="item.value" :value="item.value">
       {{ $t(mobile ? item.short : item.label) }}
     </option>

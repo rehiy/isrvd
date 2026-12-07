@@ -232,7 +232,7 @@ function formatValue(value: unknown): string {
 
 <template>
   <!-- 工具 UI 不继承 Markdown 正文的段落/列表间距及 code 引号。 -->
-  <div ref="cardRef" class="copilot-api-card not-prose min-w-0 py-1.5">
+  <div ref="cardRef" class="min-w-0 py-1.5">
     <div class="card w-full bg-white">
       <button
         type="button"

@@ -135,7 +135,7 @@ export default toNative(SSLs)
       </div>
 
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-cyan-500">
             <i class="fas fa-certificate text-white"></i>
           </div>
@@ -196,14 +196,14 @@ export default toNative(SSLs)
                   </div>
                   <div class="min-w-0">
                     <span class="item-title">{{ getPrimarySNI(ssl) }}</span>
-                    <span class="text-mono-muted">{{ ssl.id }}</span>
+                    <span class="item-subtitle-mono">{{ ssl.id }}</span>
                   </div>
                 </div>
               </td>
               <td class="px-4 py-3">
                 <span :class="getStatusClass(ssl)" class="text-sm">{{ getStatusText(ssl) }}</span>
               </td>
-              <td class="td-text-nowrap">{{ formatTs(ssl.update_time || ssl.create_time) }}</td>
+              <td class="td-text whitespace-nowrap">{{ formatTs(ssl.update_time || ssl.create_time) }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PUT /api/apisix/ssl/:id')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" @click="openEditModal(ssl)">
@@ -228,7 +228,7 @@ export default toNative(SSLs)
               </div>
               <div class="min-w-0">
                 <span class="item-title-sm">{{ getPrimarySNI(ssl) }}</span>
-                <span class="text-mono-muted">{{ ssl.id }}</span>
+                <span class="item-subtitle-mono">{{ ssl.id }}</span>
               </div>
             </div>
             <span :class="getStatusClass(ssl)" class="text-xs flex-shrink-0">{{ getStatusText(ssl) }}</span>

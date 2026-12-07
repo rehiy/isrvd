@@ -173,7 +173,7 @@ export default toNative(Containers)
         <!-- 移动端 -->
         <div class="block md:hidden">
           <div class="flex items-center justify-between mb-3">
-            <div class="title-group">
+            <div class="title-group flex-1">
               <div class="page-icon bg-emerald-500">
                 <i class="fas fa-cube text-white"></i>
               </div>
@@ -262,7 +262,7 @@ export default toNative(Containers)
                   </template>
                   <template v-else><span class="text-slate-400">-</span></template>
                 </td>
-                <td class="td-text-nowrap">{{ formatTime(new Date(ct.created * 1000).toISOString()) }}</td>
+                <td class="td-text whitespace-nowrap">{{ formatTime(new Date(ct.created * 1000).toISOString()) }}</td>
                 <td class="px-4 py-3">
                   <div class="table-actions">
                     <button v-if="portal.hasPerm('GET /api/docker/container/:id')" class="btn-icon btn-icon-slate" :title="$t('详情')" @click="$router.push({ path: '/docker/container/' + ct.id })">

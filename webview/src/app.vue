@@ -28,6 +28,10 @@ const NodeSwitcher = defineAsyncComponent(() => import('@/component/node-switche
 class App extends Vue {
     portal = usePortal()
     sidebarCollapsed = false
+    mobileMenuOpen = false
+
+    @Ref readonly headerRef!: HTMLElement
+    @Ref readonly mobileMenuButton!: HTMLButtonElement
 
     get browserTitle() {
         if (!this.portal.username || !this.portal.permissionsLoaded) {
@@ -63,10 +67,35 @@ class App extends Vue {
         }
     }
 
-    @Ref readonly navigationRef!: InstanceType<typeof NavigationBar>
+    @Watch('mobileMenuOpen')
+    onMobileMenuChange(open: boolean) {
+        if (!open) {
+            void this.$nextTick(() => {
+                if (this.mobileMenuButton?.getClientRects().length) {
+                    this.mobileMenuButton.focus({ preventScroll: true })
+                }
+            })
+        }
+    }
 
-    toggleMobileMenu() {
-        this.navigationRef?.toggleMobileSidebar()
+    keepFocusVisible(event: FocusEvent) {
+        const target = event.target
+        const main = event.currentTarget
+        if (!(target instanceof HTMLElement) || !(main instanceof HTMLElement)
+            || !target.matches(':focus-visible') || target.closest('.page-toolbar')) {
+            return
+        }
+        const toolbar = main.querySelector('.page-toolbar:not(.page-toolbar-static)')
+        requestAnimationFrame(() => {
+            if (document.activeElement !== target) {
+                return
+            }
+            const top = Math.max(this.headerRef?.getBoundingClientRect().bottom ?? 0, toolbar?.getBoundingClientRect().bottom ?? 0)
+            const rect = target.getBoundingClientRect()
+            if (rect.top < top && rect.bottom > 0 && top < window.innerHeight) {
+                window.scrollBy({ top: rect.top - top - 4, behavior: 'instant' })
+            }
+        })
     }
 
     // 处理 OIDC 回调（query 参数中的 oidc_code / oidc_error）
@@ -126,11 +155,13 @@ export default toNative(App)
     <div v-else-if="portal.username" :key="portal.sessionVersion" class="flex min-h-dvh flex-col pt-16">
       <!-- 移动端顶部菜单栏 -->
       <header
-        class="fixed top-0 left-0 right-0 h-16 bg-white/80 backdrop-blur-xl border-b border-slate-200/50 z-30 flex items-center justify-between px-4 transition-all duration-300"
+        ref="headerRef"
+        :inert="mobileMenuOpen"
+        class="fixed top-0 left-0 right-0 h-16 translucent-surface backdrop-blur-xl border-b border-slate-200/50 z-30 flex items-center justify-between px-4 transition-all duration-300"
         :class="sidebarCollapsed ? 'lg:left-16' : 'lg:left-64'"
       >
         <!-- 移动端菜单切换按钮 -->
-        <button type="button" class="btn-icon btn-icon-slate lg:hidden" :aria-label="$t('展开菜单')" @click="toggleMobileMenu">
+        <button ref="mobileMenuButton" type="button" class="btn-icon btn-icon-slate lg:hidden" :aria-label="$t('展开菜单')" :aria-expanded="mobileMenuOpen" aria-controls="app-navigation" @click="mobileMenuOpen = true">
           <i class="fas fa-bars text-slate-600"></i>
         </button>
 
@@ -161,8 +192,8 @@ export default toNative(App)
         </div>
       </header>
 
-      <NavigationBar ref="navigationRef" v-model:collapsed="sidebarCollapsed" />
-      <main class="min-w-0 grow transition-all duration-300 lg:border-l lg:border-slate-200/50" :class="sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'">
+      <NavigationBar v-model:mobile-open="mobileMenuOpen" v-model:collapsed="sidebarCollapsed" />
+      <main :inert="mobileMenuOpen" class="min-w-0 grow transition-all duration-300 lg:border-l lg:border-slate-200/50" :class="sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'" @focusin="keepFocusVisible">
         <router-view v-if="portal.permissionsLoaded && !shouldRedirect" v-slot="{ Component, route }">
           <component :is="Component" :key="Object.keys(route.params).length ? route.path : undefined" />
         </router-view>

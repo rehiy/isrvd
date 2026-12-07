@@ -483,6 +483,7 @@ const messages: Record<string, string> = {
     '请输入搜索关键词...': 'Enter keywords to search...',
     '状态': 'Status',
     '日志': 'Logs',
+    '日志行数': 'Log lines',
     '描述': 'Description',
     '禁用': 'Disable',
     '可选': 'Optional',

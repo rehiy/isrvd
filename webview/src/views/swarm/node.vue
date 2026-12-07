@@ -93,7 +93,7 @@ export default toNative(NodeDetail)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-blue-500">
             <i class="fas fa-server text-white"></i>
           </div>

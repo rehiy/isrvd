@@ -343,7 +343,7 @@ export default toNative(ExplorerPanel)
         <nav aria-label="breadcrumb" class="flex-1 min-w-0">
           <ol class="flex items-center space-x-2 text-sm overflow-x-auto">
             <li class="flex-shrink-0">
-              <button type="button" class="breadcrumb-btn" @click="navigate('/')">
+              <button type="button" class="breadcrumb-btn" :aria-label="$t('根目录')" @click="navigate('/')">
                 <i class="fas fa-home text-base"></i>
               </button>
             </li>
@@ -363,7 +363,7 @@ export default toNative(ExplorerPanel)
         </div>
 
         <!-- 桌面端操作按钮 -->
-        <div class="action-group-desktop">
+        <div class="action-group hidden md:flex">
           <button v-if="can.list" class="btn btn-secondary" @click="refresh()">
             <i class="fas fa-rotate"></i><span>{{ $t('刷新') }}</span>
           </button>

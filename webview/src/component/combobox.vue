@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Prop, Vue, Watch, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Prop, Ref, Setup, Vue, Watch, toNative } from 'vue-facing-decorator'
 
 import Dropdown from '@/component/dropdown.vue'
 
@@ -20,11 +21,14 @@ class Combobox extends Vue {
     @Prop({ type: Function, default: () => 'bg-slate-100 text-slate-700 border border-slate-200' })
     readonly tagClass!: (val: string) => string
     @Prop({ type: Function, default: () => false }) readonly tagDisabled!: (val: string) => boolean
+    @Setup(() => useId()) readonly optionsId!: string
+    @Ref readonly optionsRef!: HTMLDivElement
 
     // ─── 数据属性 ───
     dropdownOpen = false
     searchQuery = ''
     justSelected = false
+    activeOptionId = ''
 
     // ─── 计算属性 ───
     get selected(): string[] {
@@ -71,6 +75,7 @@ class Combobox extends Vue {
 
     @Watch('dropdownOpen')
     onDropdownOpenChange(open: boolean) {
+        this.activeOptionId = ''
         if (this.multiple) {
             if (!open) {
                 this.searchQuery = ''
@@ -86,6 +91,11 @@ class Combobox extends Vue {
         }
     }
 
+    @Watch('searchQuery')
+    onSearchQueryChange() {
+        this.activeOptionId = ''
+    }
+
     @Watch('disabled')
     onDisabledChange(disabled: boolean) {
         if (disabled) {
@@ -96,6 +106,17 @@ class Combobox extends Vue {
     // ─── 方法 ───
     isSelected(value: string) {
         return this.multiple ? this.selected.includes(value) : this.singleValue === value
+    }
+
+    optionAttrs(value: string, key = value) {
+        const id = this.optionsId + '-' + encodeURIComponent(key)
+        return {
+            id,
+            role: 'option',
+            tabindex: -1,
+            'aria-selected': this.isSelected(value),
+            'data-active': this.activeOptionId === id ? '' : undefined,
+        }
     }
 
     select(value: string) {
@@ -174,6 +195,44 @@ class Combobox extends Vue {
         this.select(v)
     }
 
+    async handleKeydown(event: KeyboardEvent) {
+        if (this.disabled || event.isComposing) {
+            return
+        }
+        if (event.key === 'Tab') {
+            this.dropdownOpen = false
+        } else if (event.key === 'Escape' && this.dropdownOpen) {
+            event.preventDefault()
+            this.dropdownOpen = false
+        } else if (event.key === 'Enter') {
+            event.preventDefault()
+            const active = this.dropdownOpen && this.activeOptionId ? document.getElementById(this.activeOptionId) : null
+            if (active && this.optionsRef?.contains(active) && !active.matches(':disabled, [aria-disabled="true"]')) {
+                active.click()
+            } else {
+                this.handleEnter()
+            }
+        } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault()
+            this.dropdownOpen = true
+            await this.$nextTick()
+            if (!this.dropdownOpen || !this.optionsRef) {
+                return
+            }
+            const options = Array.from(this.optionsRef.querySelectorAll<HTMLElement>('[role="option"]:not(:disabled):not([aria-disabled="true"])'))
+            if (!options.length) {
+                return
+            }
+            const index = options.findIndex(option => option.id === this.activeOptionId)
+            const down = event.key === 'ArrowDown'
+            const start = down ? 0 : options.length - 1
+            const nextIndex = index < 0 ? start : Math.max(0, Math.min(index + (down ? 1 : -1), options.length - 1))
+            const next = options[nextIndex]
+            this.activeOptionId = next.id
+            next.scrollIntoView({ block: 'nearest' })
+        }
+    }
+
     focusInput() {
         if (this.disabled) {
             return
@@ -220,14 +279,18 @@ export default toNative(Combobox)
           ref="inputRef"
           v-model="searchQuery"
           type="text"
+          role="combobox"
           class="flex-1 min-w-[80px] border-0 outline-none bg-transparent text-sm text-slate-700 placeholder:text-slate-400 p-0 focus:ring-0 focus:border-0 focus:shadow-none"
           :placeholder="$t(effectivePlaceholder)"
           :disabled="disabled"
           :aria-label="$t(ariaLabel || searchPlaceholder || placeholder || $t('搜索选项'))"
           :aria-expanded="dropdownOpen"
+          :aria-controls="dropdownOpen ? optionsId : undefined"
+          :aria-activedescendant="activeOptionId || undefined"
+          aria-autocomplete="list"
           @focus="dropdownOpen = true"
           @input="handleInput"
-          @keydown.enter.prevent="handleEnter"
+          @keydown="handleKeydown"
         />
 
         <i v-if="!multiple" :class="['fas fa-chevron-down text-slate-400 text-xs transition-transform duration-200', open ? 'rotate-180' : '']"></i>
@@ -246,7 +309,9 @@ export default toNative(Combobox)
     </template>
 
     <template #default>
-      <slot :query="searchQuery.trim().toLowerCase()" :select="select" :selected="selected" :is-selected="isSelected" />
+      <div :id="optionsId" ref="optionsRef" class="combobox-options" role="listbox" :aria-label="$t(ariaLabel || searchPlaceholder || placeholder || '搜索选项')" :aria-multiselectable="multiple || undefined">
+        <slot :query="searchQuery.trim().toLowerCase()" :select="select" :selected="selected" :is-selected="isSelected" :option-attrs="optionAttrs" />
+      </div>
     </template>
 
     <template #empty>

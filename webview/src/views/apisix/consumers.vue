@@ -135,7 +135,7 @@ export default toNative(Consumers)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-violet-500">
             <i class="fas fa-users text-white"></i>
           </div>
@@ -224,7 +224,7 @@ export default toNative(Consumers)
                 </div>
                 <span v-else class="text-xs text-slate-400">-</span>
               </td>
-              <td class="td-text-nowrap">
+              <td class="td-text whitespace-nowrap">
                 {{ formatTs(consumer.create_time) }}
               </td>
               <td class="px-4 py-3">

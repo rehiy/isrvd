@@ -107,7 +107,7 @@ export default toNative(ConfigAuth)
           <span class="form-label">{{ $t('回调地址') }}</span>
           <input v-model="config.draft.oidc.redirectUrl" type="text" :placeholder="$t('请输入回调地址')" class="input" />
         </label>
-        <p class="form-help">{{ $t('示例：https://isrvd.example.com/api/account/oidc/callback；开发环境可留空自动生成，生产环境建议填写固定 HTTPS 回调地址') }}</p>
+        <p class="form-help wrap-anywhere">{{ $t('示例：https://isrvd.example.com/api/account/oidc/callback；开发环境可留空自动生成，生产环境建议填写固定 HTTPS 回调地址') }}</p>
       </div>
       <div>
         <label class="block">

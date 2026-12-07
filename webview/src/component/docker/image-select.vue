@@ -145,7 +145,7 @@ export default toNative(ImageSelect)
       <span class="text-xs text-slate-400">{{ matchCount(query.toLowerCase()) }} {{ $t('个匹配') }}</span>
     </template>
 
-    <template #default="{ query, select, isSelected }">
+    <template #default="{ query, select, isSelected, optionAttrs }">
       <div v-for="group in groupedBy(query)" :key="group.domain" class="border-b border-slate-100 last:border-0">
         <div class="select-search-header">
           <i :class="['text-xs', domainIcon(group.domain)]" :style="{ color: domainColor(group.domain) }"></i>
@@ -155,6 +155,7 @@ export default toNative(ImageSelect)
         <div class="select-list">
           <button
             v-for="img in group.images" :key="img.id + '-' + (img.repoTags?.[0] ?? '')" type="button"
+            v-bind="optionAttrs(img.repoTags?.[0] || '', group.domain + ':' + img.id + ':' + (img.repoTags?.[0] || ''))"
             :class="['w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed', isSelected(img.repoTags?.[0]) ? 'bg-primary-50 border border-primary-200' : 'hover:bg-slate-50 border border-transparent']"
             :disabled="disabled || !imageSelectable(img)" :aria-pressed="isSelected(img.repoTags?.[0])"
             @click="imageSelectable(img) && select(img.repoTags[0])"

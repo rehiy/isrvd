@@ -165,7 +165,7 @@ export default toNative(AuditLogs)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile mb-3">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-rose-500">
             <i class="fas fa-clipboard-list text-white"></i>
           </div>

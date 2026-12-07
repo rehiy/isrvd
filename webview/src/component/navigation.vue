@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Component, Prop, Vue, Watch, toNative } from 'vue-facing-decorator'
+import { Component, Prop, Ref, Vue, Watch, toNative } from 'vue-facing-decorator'
 
 import { configGroups, usePortal } from '@/stores'
 
@@ -21,12 +21,19 @@ type Menu = keyof typeof MENU_PREFIXES
 const menus = Object.keys(MENU_PREFIXES) as Menu[]
 
 @Component({
-    expose: ['toggleMobileSidebar', 'closeMobileSidebar', 'openMobileSidebar'],
-    emits: ['update:collapsed']
+    emits: ['update:collapsed', 'update:mobileOpen']
 })
 class NavigationBar extends Vue {
     portal = usePortal()
     @Prop({ type: Boolean, default: false }) readonly collapsed!: boolean
+    @Prop({ type: Boolean, default: false }) readonly mobileOpen!: boolean
+    @Ref readonly mobileCloseRef!: HTMLButtonElement
+
+    isDesktop = window.innerWidth >= 1024
+
+    get desktopCollapsed() {
+        return this.isDesktop && this.collapsed
+    }
 
     get configGroups() {
         return configGroups.filter(item => this.canView(`/system/config/${item.id}`))
@@ -44,7 +51,6 @@ class NavigationBar extends Vue {
         return links.filter(link => this.canView(link.path))
     }
 
-    mobileSidebarVisible = false
     expanded = new Set<Menu>()
 
     canView(path: string) {
@@ -65,7 +71,7 @@ class NavigationBar extends Vue {
 
     @Watch('$route.path', { immediate: true })
     onRoutePathChange(path: string, previousPath = '') {
-        if (this.collapsed) {
+        if (this.desktopCollapsed) {
             return
         }
         for (const menu of menus) {
@@ -85,7 +91,7 @@ class NavigationBar extends Vue {
     }
 
     toggleMenu(menu: Menu) {
-        if (this.collapsed) {
+        if (this.desktopCollapsed) {
             this.$emit('update:collapsed', false)
             this.expanded.add(menu)
         } else if (this.expanded.has(menu)) {
@@ -95,21 +101,23 @@ class NavigationBar extends Vue {
         }
     }
 
-    toggleMobileSidebar() {
-        this.mobileSidebarVisible = !this.mobileSidebarVisible
+    @Watch('mobileOpen')
+    onMobileOpenChange(open: boolean) {
+        if (open) {
+            void this.$nextTick(() => this.mobileCloseRef?.focus({ preventScroll: true }))
+        }
     }
 
     closeMobileSidebar() {
-        this.mobileSidebarVisible = false
-    }
-
-    openMobileSidebar() {
-        this.mobileSidebarVisible = true
+        if (this.mobileOpen) {
+            this.$emit('update:mobileOpen', false)
+        }
     }
 
     handleResize() {
-        if (window.innerWidth >= 1024) {
-            this.mobileSidebarVisible = false
+        this.isDesktop = window.innerWidth >= 1024
+        if (this.isDesktop) {
+            this.closeMobileSidebar()
         }
     }
 
@@ -133,39 +141,42 @@ export default toNative(NavigationBar)
 </script>
 
 <template>
-  <aside 
+  <aside
+    id="app-navigation"
+    :inert="!isDesktop && !mobileOpen"
     class="fixed left-0 inset-y-0 z-50 flex flex-col transition-all duration-300"
     :class="[
-      collapsed ? 'w-16' : 'w-64',
-      mobileSidebarVisible ? 'translate-x-0 bg-white/95 backdrop-blur-xl shadow-2xl' : '-translate-x-full lg:translate-x-0 lg:bg-white/80 lg:backdrop-blur-xl'
+      desktopCollapsed ? 'w-16' : 'w-64',
+      mobileOpen ? 'translate-x-0 navigation-drawer backdrop-blur-xl shadow-2xl' : '-translate-x-full lg:translate-x-0 lg:translucent-surface lg:backdrop-blur-xl'
     ]"
+    @keydown.esc="mobileOpen && closeMobileSidebar()"
   >
     <!-- Logo 区域 -->
-    <div class="h-16 flex items-center border-b border-slate-200/50" :class="collapsed ? 'justify-center' : 'px-4'">
-      <div class="flex items-center space-x-3 flex-1 min-w-0" :class="collapsed ? 'justify-center flex-none' : ''">
+    <div class="h-16 flex items-center border-b border-slate-200/50" :class="desktopCollapsed ? 'justify-center' : 'px-4'">
+      <div class="flex items-center space-x-3 flex-1 min-w-0" :class="desktopCollapsed ? 'justify-center flex-none' : ''">
         <img
           src="@/assets/logo.svg"
           alt="iSrvd"
           class="flex-shrink-0 transition-all duration-300"
-          :class="collapsed ? 'w-9 h-9 object-cover object-left' : 'w-auto h-9 max-w-[11rem] object-contain'"
+          :class="desktopCollapsed ? 'w-9 h-9 object-cover object-left' : 'w-auto h-9 max-w-[11rem] object-contain'"
         >
       </div>
       <!-- 移动端关闭按钮，仅展开状态下显示 -->
-      <button v-if="!collapsed" type="button" class="btn-icon btn-icon-slate lg:hidden ml-2" @click="closeMobileSidebar">
+      <button ref="mobileCloseRef" type="button" class="btn-icon btn-icon-slate lg:hidden ml-2" :aria-label="$t('关闭')" @click="closeMobileSidebar">
         <i class="fas fa-times text-sm"></i>
       </button>
     </div>
 
     <!-- 导航链接 -->
     <nav v-if="portal.username" class="flex-1 py-4 px-3 space-y-1 overflow-y-auto" @click="closeMobileSidebar">
-      <router-link to="/overview" class="nav-link" active-class="nav-link-active" :title="collapsed ? $t('资源概览') : ''">
+      <router-link to="/overview" class="nav-link" active-class="nav-link-active" :title="desktopCollapsed ? $t('资源概览') : ''">
         <i class="fas fa-gauge-high"></i>
-        <span v-if="!collapsed">{{ $t('资源概览') }}</span>
+        <span v-if="!desktopCollapsed">{{ $t('资源概览') }}</span>
       </router-link>
       <!-- 本机管理折叠子菜单 -->
       <div v-if="portal.hasPerm('GET /api/monitor/host') || portal.hasPerm('GET /api/filer/files') || portal.hasPerm('GET /api/local/processes') || portal.hasPerm('GET /api/shell')">
         <!-- 折叠状态只显示图标，点击展开侧边栏 -->
-        <button v-if="collapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('local') }" :title="$t('本机管理')" @click.stop="toggleMenu('local')">
+        <button v-if="desktopCollapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('local') }" :title="$t('本机管理')" @click.stop="toggleMenu('local')">
           <i class="fas fa-computer"></i>
         </button>
         <!-- 展开状态：显示完整子菜单 -->
@@ -197,7 +208,7 @@ export default toNative(NavigationBar)
       </div>
       <!-- SSH/SFTP 折叠子菜单 -->
       <div v-if="portal.hasPerm('GET /api/ssh/hosts') || portal.hasPerm('GET /api/ssh/credentials')">
-        <button v-if="collapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('ssh') }" title="SSH / SFTP" @click.stop="toggleMenu('ssh')">
+        <button v-if="desktopCollapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('ssh') }" title="SSH / SFTP" @click.stop="toggleMenu('ssh')">
           <i class="fas fa-server"></i>
         </button>
         <template v-else>
@@ -222,7 +233,7 @@ export default toNative(NavigationBar)
       <!-- APISIX 折叠子菜单 -->
       <div v-if="apisixLinks.length">
         <!-- 折叠状态只显示图标，点击展开侧边栏 -->
-        <button v-if="collapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('apisix') }" :title="$t('APISIX 网关')" @click.stop="toggleMenu('apisix')">
+        <button v-if="desktopCollapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('apisix') }" :title="$t('APISIX 网关')" @click.stop="toggleMenu('apisix')">
           <i class="fas fa-cloud"></i>
         </button>
         <!-- 有权限：展开状态显示完整子菜单 -->
@@ -243,7 +254,7 @@ export default toNative(NavigationBar)
 
       <!-- Caddy 折叠子菜单 -->
       <div v-if="portal.hasPerm('caddy')">
-        <button v-if="collapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('caddy') }" :title="$t('Caddy 网关')" @click.stop="toggleMenu('caddy')">
+        <button v-if="desktopCollapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('caddy') }" :title="$t('Caddy 网关')" @click.stop="toggleMenu('caddy')">
           <i class="fas fa-shield"></i>
         </button>
         <template v-else>
@@ -293,7 +304,7 @@ export default toNative(NavigationBar)
       <!-- Docker 折叠子菜单 -->
       <div v-if="portal.hasPerm('docker')">
         <!-- 折叠状态只显示图标，点击展开侧边栏 -->
-        <button v-if="collapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('docker') }" :title="$t('Docker 服务')" @click.stop="toggleMenu('docker')">
+        <button v-if="desktopCollapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('docker') }" :title="$t('Docker 服务')" @click.stop="toggleMenu('docker')">
           <i class="fab fa-docker"></i>
         </button>
         <!-- 展开状态：显示完整子菜单 -->
@@ -356,7 +367,7 @@ export default toNative(NavigationBar)
       <!-- Swarm 折叠子菜单 -->
       <div v-if="portal.hasPerm('swarm')">
         <!-- 折叠状态只显示图标，点击展开侧边栏 -->
-        <button v-if="collapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('swarm') }" :title="$t('Swarm 集群')" @click.stop="toggleMenu('swarm')">
+        <button v-if="desktopCollapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('swarm') }" :title="$t('Swarm 集群')" @click.stop="toggleMenu('swarm')">
           <i class="fas fa-circle-nodes"></i>
         </button>
         <!-- 有权限：展开状态显示完整子菜单 -->
@@ -394,7 +405,7 @@ export default toNative(NavigationBar)
       </div>
 
       <div v-if="composeVisible">
-        <button v-if="collapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('compose') }" :title="$t('Compose 部署')" @click.stop="toggleMenu('compose')">
+        <button v-if="desktopCollapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('compose') }" :title="$t('Compose 部署')" @click.stop="toggleMenu('compose')">
           <i class="fas fa-file-code"></i>
         </button>
         <template v-else>
@@ -431,26 +442,26 @@ export default toNative(NavigationBar)
       </div>
 
       <!-- 计划任务 -->
-      <router-link v-if="portal.hasPerm('GET /api/cron/jobs')" to="/cron/jobs" class="nav-link" active-class="nav-link-active" :title="collapsed ? $t('计划任务') : ''">
+      <router-link v-if="portal.hasPerm('GET /api/cron/jobs')" to="/cron/jobs" class="nav-link" active-class="nav-link-active" :title="desktopCollapsed ? $t('计划任务') : ''">
         <i class="fas fa-clock"></i>
-        <span v-if="!collapsed">{{ $t('计划任务') }}</span>
+        <span v-if="!desktopCollapsed">{{ $t('计划任务') }}</span>
       </router-link>
 
       <!-- 操作审计 -->
-      <router-link v-if="portal.hasPerm('GET /api/system/audit/logs')" to="/system/audit/logs" class="nav-link" active-class="nav-link-active" :title="collapsed ? $t('操作审计') : ''">
+      <router-link v-if="portal.hasPerm('GET /api/system/audit/logs')" to="/system/audit/logs" class="nav-link" active-class="nav-link-active" :title="desktopCollapsed ? $t('操作审计') : ''">
         <i class="fas fa-clipboard-list"></i>
-        <span v-if="!collapsed">{{ $t('操作审计') }}</span>
+        <span v-if="!desktopCollapsed">{{ $t('操作审计') }}</span>
       </router-link>
 
       <!-- 用户管理 -->
-      <router-link v-if="canView('/account/members')" to="/account/members" class="nav-link" active-class="nav-link-active" :title="collapsed ? $t('用户管理') : ''">
+      <router-link v-if="canView('/account/members')" to="/account/members" class="nav-link" active-class="nav-link-active" :title="desktopCollapsed ? $t('用户管理') : ''">
         <i class="fas fa-users"></i>
-        <span v-if="!collapsed">{{ $t('用户管理') }}</span>
+        <span v-if="!desktopCollapsed">{{ $t('用户管理') }}</span>
       </router-link>
 
       <!-- 受管机折叠子菜单 -->
       <div v-if="canView('/node')">
-        <button v-if="collapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('node') }" :title="$t('集中管控')" @click.stop="toggleMenu('node')">
+        <button v-if="desktopCollapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('node') }" :title="$t('集中管控')" @click.stop="toggleMenu('node')">
           <i class="fas fa-sitemap"></i>
         </button>
         <template v-else>
@@ -475,7 +486,7 @@ export default toNative(NavigationBar)
       <!-- 系统配置折叠子菜单 -->
       <div v-if="configGroups.length">
         <!-- 折叠状态只显示图标，点击展开侧边栏 -->
-        <button v-if="collapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('config') }" :title="$t('系统配置')" @click.stop="toggleMenu('config')">
+        <button v-if="desktopCollapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('config') }" :title="$t('系统配置')" @click.stop="toggleMenu('config')">
           <i class="fas fa-gear"></i>
         </button>
         <template v-else>
@@ -501,13 +512,13 @@ export default toNative(NavigationBar)
     </nav>
 
     <!-- 底部工具条：GitHub 链接 + API 文档 + 折叠按钮 -->
-    <div class="border-t border-slate-200/50 p-3" :class="collapsed ? 'space-y-1' : 'flex items-center gap-2'">
+    <div class="border-t border-slate-200/50 p-3" :class="desktopCollapsed ? 'space-y-1' : 'flex items-center gap-2'">
       <a
         href="https://github.com/rehiy/isrvd"
         target="_blank"
         rel="noopener noreferrer"
         class="btn-icon btn-icon-slate"
-        :class="collapsed ? 'w-full h-10' : 'w-10 h-10 flex-shrink-0'"
+        :class="desktopCollapsed ? 'w-full h-10' : 'w-10 h-10 flex-shrink-0'"
         :title="$t('GitHub 仓库')"
       >
         <i class="fab fa-github text-base"></i>
@@ -518,7 +529,7 @@ export default toNative(NavigationBar)
         target="_blank"
         rel="noopener noreferrer"
         class="btn-icon btn-icon-slate"
-        :class="collapsed ? 'w-full h-10' : 'w-10 h-10 flex-shrink-0'"
+        :class="desktopCollapsed ? 'w-full h-10' : 'w-10 h-10 flex-shrink-0'"
         :title="$t('API 文档')"
       >
         <i class="fas fa-code text-base"></i>
@@ -526,16 +537,16 @@ export default toNative(NavigationBar)
       <button
         type="button"
         class="btn-icon btn-icon-slate max-lg:hidden"
-        :class="collapsed ? 'w-full h-10' : 'flex-1 h-10 text-xs font-medium'"
-        :title="collapsed ? $t('展开菜单') : $t('收起菜单')"
-        @click="$emit('update:collapsed', !collapsed)"
+        :class="desktopCollapsed ? 'w-full h-10' : 'flex-1 h-10 text-xs font-medium'"
+        :title="desktopCollapsed ? $t('展开菜单') : $t('收起菜单')"
+        @click="$emit('update:collapsed', !desktopCollapsed)"
       >
-        <i :class="collapsed ? 'fas fa-chevron-right' : 'fas fa-chevron-left'"></i>
-        <span v-if="!collapsed">{{ $t('收起菜单') }}</span>
+        <i :class="desktopCollapsed ? 'fas fa-chevron-right' : 'fas fa-chevron-left'"></i>
+        <span v-if="!desktopCollapsed">{{ $t('收起菜单') }}</span>
       </button>
     </div>
   </aside>
 
   <!-- 移动端遮罩层 -->
-  <div v-if="mobileSidebarVisible" class="fixed inset-0 bg-black/30 backdrop-blur-sm z-40 lg:hidden" @click="closeMobileSidebar"></div>
+  <div v-if="mobileOpen" class="fixed inset-0 navigation-backdrop backdrop-blur-sm z-40 lg:hidden" @click="closeMobileSidebar"></div>
 </template>

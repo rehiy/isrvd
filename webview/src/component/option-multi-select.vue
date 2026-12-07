@@ -34,9 +34,7 @@ class OptionMultiSelect extends Vue {
     }
 
     get checkboxClass() {
-        return this.tone === 'rose'
-            ? 'text-rose-500 focus:ring-rose-500'
-            : 'text-primary-500 focus:ring-primary-500'
+        return this.tone === 'rose' ? 'text-rose-500' : 'text-primary-500'
     }
 
     labelFor(value: string) {
@@ -96,10 +94,11 @@ export default toNative(OptionMultiSelect)
   >
     <template #tag="{ value }">{{ labelFor(value) }}</template>
 
-    <template #default="{ query, isSelected }">
+    <template #default="{ query, isSelected, optionAttrs }">
       <div class="select-list" role="group" :aria-label="$t(ariaLabel)">
         <label
           v-for="option in filteredOptions(query)"
+          v-bind="optionAttrs(option.value)"
           :key="option.value"
           :class="[
             'check-label w-full px-2.5 py-2 rounded-lg border transition-colors',
@@ -112,6 +111,8 @@ export default toNative(OptionMultiSelect)
         >
           <input
             type="checkbox"
+            tabindex="-1"
+            aria-hidden="true"
             class="rounded border-slate-300"
             :class="checkboxClass"
             :checked="isSelected(option.value)"

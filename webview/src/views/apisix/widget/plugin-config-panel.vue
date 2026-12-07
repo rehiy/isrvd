@@ -227,7 +227,7 @@ export default toNative(PluginConfigPanel)
       <div v-else-if="Object.keys(importRoutePlugins).length > 0" class="p-2 space-y-2">
         <div class="max-h-32 overflow-y-auto space-y-0.5">
           <label v-for="(_, name) in importRoutePlugins" :key="name" class="check-label text-xs rounded-lg px-2.5 py-1.5 hover:bg-slate-50 transition-colors">
-            <input type="checkbox" :checked="selectedImportPlugins.has(name)" class="rounded border-slate-300 text-indigo-500 focus:ring-indigo-500" @change="toggleImportPlugin(name)" />
+            <input type="checkbox" :checked="selectedImportPlugins.has(name)" class="rounded border-slate-300 text-indigo-500" @change="toggleImportPlugin(name)" />
             <span class="text-slate-700">{{ name }}</span>
           </label>
         </div>

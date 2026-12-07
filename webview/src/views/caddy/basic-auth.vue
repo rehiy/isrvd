@@ -212,7 +212,7 @@ export default toNative(CaddyBasicAuth)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-cyan-500">
             <i class="fas fa-lock text-white text-sm"></i>
           </div>
@@ -236,7 +236,7 @@ export default toNative(CaddyBasicAuth)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile mb-3">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-cyan-500">
             <i class="fas fa-lock text-white text-sm"></i>
           </div>
@@ -339,7 +339,7 @@ export default toNative(CaddyBasicAuth)
                   </span>
                 </div>
               </td>
-              <td class="px-4 py-3 text-right text-sm text-slate-600">{{ route.users.length }}</td>
+              <td class="td-text text-right">{{ route.users.length }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
                   <button
@@ -385,18 +385,18 @@ export default toNative(CaddyBasicAuth)
 
           <div class="card-prop-row-start">
             <span class="prop-label-start">{{ $t('账号') }}</span>
-            <div class="flex flex-wrap gap-1.5">
+            <div class="flex min-w-0 flex-wrap gap-1.5">
               <span
                 v-for="user in route.users"
                 :key="user.username"
-                class="badge bg-cyan-50 text-cyan-700 gap-1.5"
+                class="badge max-w-full bg-cyan-50 text-cyan-700 gap-1.5"
               >
-                <i class="fas fa-user text-cyan-500 text-[10px]"></i>
-                <span>{{ user.username }}</span>
+                <i class="fas fa-user shrink-0 text-cyan-500 text-[10px]"></i>
+                <span class="min-w-0 wrap-anywhere">{{ user.username }}</span>
                 <button
                   v-if="canDelete"
                   type="button"
-                  class="btn-tag-remove"
+                  class="btn-tag-remove shrink-0"
                   :disabled="deleteLoading"
                   :title="$t('删除账号「{0}」', user.username)"
                   :aria-label="$t('删除账号「{0}」', user.username)"
@@ -449,7 +449,7 @@ export default toNative(CaddyBasicAuth)
       <template v-else>
         <p class="text-sm text-red-500">{{ $t('删除最后一个账号将解除此路由的 HTTP Basic 认证，任何人都可能访问受保护的资源。确定继续吗？') }}</p>
         <label class="check-label">
-          <input v-model="deleteAcknowledged" type="checkbox" class="rounded border-slate-300 text-red-500 focus:ring-red-500" />
+          <input v-model="deleteAcknowledged" type="checkbox" class="rounded border-slate-300 text-red-500" />
           <span class="text-sm text-slate-600">{{ $t('我了解这会解除路由认证') }}</span>
         </label>
       </template>

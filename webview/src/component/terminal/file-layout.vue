@@ -1,24 +1,32 @@
 <script lang="ts">
-import { Component, Ref, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Ref, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 @Component
 class TerminalFileLayout extends Vue {
     @Ref readonly contentRef!: HTMLDivElement
     @Ref readonly dividerRef!: HTMLDivElement
+    @Setup(() => useId()) readonly filePaneId!: string
 
     fileHeight: number | null = null
-    dragging = false
+    availableHeight = 0
     private observer: ResizeObserver | null = null
-    private moveHandler: ((event: MouseEvent) => void) | null = null
+    private drag: { pointerId: number; startY: number; startHeight: number } | null = null
 
-    availableHeight() {
-        return Math.max(0, this.contentRef.clientHeight - this.dividerRef.offsetHeight)
+    get minimumHeight() {
+        return Math.min(120, this.availableHeight / 2)
     }
 
-    clamp(height: number) {
-        const available = this.availableHeight()
-        const minimum = Math.min(120, available / 2)
-        return Math.min(Math.max(height, minimum), available - minimum)
+    get maximumHeight() {
+        return this.availableHeight - this.minimumHeight
+    }
+
+    get dragging() {
+        return this.drag !== null
+    }
+
+    setFileHeight(height: number) {
+        this.fileHeight = Math.min(Math.max(height, this.minimumHeight), this.maximumHeight)
     }
 
     mounted() {
@@ -30,33 +38,60 @@ class TerminalFileLayout extends Vue {
 
     measure() {
         this.stopDrag()
-        if (this.availableHeight() > 0) {
-            this.fileHeight = this.clamp(this.fileHeight ?? Math.floor(this.availableHeight() * 0.6))
+        this.availableHeight = Math.max(0, this.contentRef.clientHeight - this.dividerRef.offsetHeight)
+        if (this.availableHeight > 0) {
+            this.setFileHeight(this.fileHeight ?? Math.floor(this.availableHeight * 0.6))
         }
     }
 
-    startDrag(event: MouseEvent) {
-        if (event.button !== 0) {
+    startDrag(event: PointerEvent) {
+        if (!event.isPrimary || event.button !== 0 || this.drag) {
             return
         }
-        this.stopDrag()
-        const startY = event.clientY
-        const startHeight = this.fileHeight ?? 0
-        this.moveHandler = event => { this.fileHeight = this.clamp(startHeight + startY - event.clientY) }
-        this.dragging = true
-        document.addEventListener('mousemove', this.moveHandler)
-        document.addEventListener('mouseup', this.stopDrag)
+
+        this.dividerRef.setPointerCapture(event.pointerId)
+        this.drag = { pointerId: event.pointerId, startY: event.clientY, startHeight: this.fileHeight ?? 0 }
         document.body.classList.add('drag-resizing')
     }
 
-    stopDrag() {
-        if (this.moveHandler) {
-            document.removeEventListener('mousemove', this.moveHandler)
+    moveDivider(event: PointerEvent) {
+        if (this.drag?.pointerId === event.pointerId) {
+            this.setFileHeight(this.drag.startHeight + this.drag.startY - event.clientY)
         }
-        this.moveHandler = null
-        document.removeEventListener('mouseup', this.stopDrag)
-        this.dragging = false
+    }
+
+    stopDrag(event?: PointerEvent) {
+        if (!this.drag || (event && event.pointerId !== this.drag.pointerId)) {
+            return
+        }
+        const { pointerId } = this.drag
+        this.drag = null
+        if (this.dividerRef.hasPointerCapture(pointerId)) {
+            this.dividerRef.releasePointerCapture(pointerId)
+        }
         document.body.classList.remove('drag-resizing')
+    }
+
+    resizeWithKeyboard(event: KeyboardEvent) {
+        let height = this.fileHeight ?? 0
+        switch (event.key) {
+            case 'ArrowUp':
+                height += 24
+                break
+            case 'ArrowDown':
+                height -= 24
+                break
+            case 'Home':
+                height = this.minimumHeight
+                break
+            case 'End':
+                height = this.maximumHeight
+                break
+            default:
+                return
+        }
+        event.preventDefault()
+        this.setFileHeight(height)
     }
 
     beforeUnmount() {
@@ -76,12 +111,27 @@ export default toNative(TerminalFileLayout)
       </div>
     </div>
     <div
-      ref="dividerRef" class="flex-shrink-0 h-1.5 bg-slate-100 hover:bg-slate-200 cursor-row-resize transition-colors flex items-center justify-center group"
-      :class="{ 'bg-slate-200': dragging }" @mousedown.prevent="startDrag"
+      ref="dividerRef"
+      role="separator"
+      tabindex="0"
+      aria-orientation="horizontal"
+      :aria-label="$t('文件管理')"
+      :aria-controls="filePaneId"
+      :aria-valuemin="minimumHeight"
+      :aria-valuemax="maximumHeight"
+      :aria-valuenow="fileHeight ?? 0"
+      class="group flex h-3 shrink-0 touch-none cursor-row-resize items-center justify-center bg-slate-100 transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 pointer-coarse:h-6"
+      :class="{ 'bg-slate-200': dragging }"
+      @pointerdown="startDrag"
+      @pointermove="moveDivider"
+      @pointerup="stopDrag"
+      @pointercancel="stopDrag"
+      @lostpointercapture="stopDrag"
+      @keydown="resizeWithKeyboard"
     >
       <div class="w-8 h-0.5 rounded-full bg-slate-300 group-hover:bg-slate-400 transition-colors" :class="{ 'bg-slate-400': dragging }"></div>
     </div>
-    <div class="flex-shrink-0 min-h-0 overflow-auto" :style="{ height: (fileHeight ?? 0) + 'px' }">
+    <div :id="filePaneId" class="flex-shrink-0 min-h-0 overflow-auto" :style="{ height: (fileHeight ?? 0) + 'px' }">
       <slot name="files" />
     </div>
   </div>

@@ -84,7 +84,7 @@ export default toNative(UserMenu)
     <div class="border-t border-slate-100 my-1"></div>
 
     <!-- 注销选项 -->
-    <button class="dropdown-item-danger" @click="handleLogout">
+    <button class="dropdown-item dropdown-item-danger" @click="handleLogout">
       <i class="fas fa-sign-out-alt"></i>
       {{ $t('退出') }}
     </button>

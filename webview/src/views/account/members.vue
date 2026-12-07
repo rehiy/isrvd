@@ -116,7 +116,7 @@ export default toNative(Members)
       </div>
       <!-- 移动端 -->
       <div class="toolbar-mobile">
-        <div class="title-group">
+        <div class="title-group flex-1">
           <div class="page-icon bg-blue-500">
             <i class="fas fa-users text-white"></i>
           </div>
@@ -220,7 +220,7 @@ export default toNative(Members)
         <div v-for="m in filteredMembers" :key="m.username" class="card-interactive">
           <!-- 顶部：用户信息 -->
           <div class="flex items-center justify-between mb-3">
-            <div class="title-group">
+            <div class="title-group flex-1">
               <div class="list-icon bg-blue-500">
                 <i class="fas fa-user text-white text-base"></i>
               </div>

@@ -17,6 +17,13 @@
 
   /* white → 卡片色（比 slate-100 稍暗，与页面底色拉开层次）*/
   --color-white: oklch(16% 0.025 264);
+  --solid-button-hover-color: #000;
+
+  /* 半透明面板与遮罩 */
+  --translucent-surface-background: rgb(16 23 42 / 82%);
+  --navigation-drawer-background: rgb(16 23 42 / 95%);
+  --navigation-backdrop-background: rgb(0 0 0 / 50%);
+  --modal-backdrop-background: rgb(10 14 36 / 75%);
 
   /* 主色调 */
   --color-primary-50:  rgba(14, 165, 233, 0.10);
@@ -108,17 +115,6 @@
   --color-yellow-600: #fde68a;
   --color-yellow-700: #fef3c7;
 }
-
-/* 终端/日志区域 */
-.dark .bg-slate-900 { background-color: #0f172a !important; }
-.dark .bg-slate-900 .text-slate-100,
-.dark pre.bg-slate-900 { color: #f1f5f9 !important; }
-
-/* 遮罩层（含 / 透明度的类无法通过变量覆盖） */
-.dark .bg-slate-900\/60 { background-color: rgba(10, 14, 36, 0.75) !important; }
-.dark .bg-black\/30     { background-color: rgba(0, 0, 0, 0.5) !important; }
-.dark .bg-white\/80     { background-color: rgba(16, 23, 42, 0.82) !important; }
-.dark .bg-white\/95     { background-color: rgba(16, 23, 42, 0.95) !important; }
 
 /* CodeMirror 编辑器 */
 .dark .cm-editor                         { background-color: oklch(18% 0.025 264) !important; }

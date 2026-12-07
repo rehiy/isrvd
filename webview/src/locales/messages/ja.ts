@@ -732,6 +732,7 @@ const messages: Record<string, string> = {
     '状态': 'ステータス',
     // Logs
     '日志': 'ログ',
+    '日志行数': 'ログの行数',
     // Description
     '描述': '説明',
     // Disable

@@ -101,6 +101,7 @@ class BaseModal extends Vue {
             const dialog = this.dialogRef
             this.activeDialog = dialog
             openDialogs.push(dialog)
+            document.documentElement.classList.add('modal-open')
             if (!dialog.contains(document.activeElement)) {
                 dialog.focus({ preventScroll: true })
             }
@@ -118,6 +119,9 @@ class BaseModal extends Vue {
 
         const wasTop = topDialog() === dialog
         openDialogs.splice(openDialogs.indexOf(dialog), 1)
+        if (!openDialogs.length) {
+            document.documentElement.classList.remove('modal-open')
+        }
         if (!wasTop) {
             return
         }
@@ -192,21 +196,21 @@ export default toNative(BaseModal)
 <template>
   <Teleport to="body">
     <Transition
-      enter-active-class="transition duration-300 ease-out"
+      enter-active-class="transition duration-300 ease-out motion-reduce:transition-none"
       enter-from-class="opacity-0"
       enter-to-class="opacity-100"
-      leave-active-class="transition duration-200 ease-in"
+      leave-active-class="transition duration-200 ease-in motion-reduce:transition-none"
       leave-from-class="opacity-100"
       leave-to-class="opacity-0"
     >
       <div
         v-if="isOpen"
         ref="modalRef"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop backdrop-blur-sm"
         @mousedown="handleBackdropMouseDown"
         @click="handleBackdropClick"
       >
-        <div ref="dialogRef" tabindex="-1" class="w-full modal-card animate-scale-in flex flex-col overflow-hidden" :class="maxWidthClass" role="dialog" aria-modal="true" :aria-label="title || undefined" :aria-busy="loading">
+        <div ref="dialogRef" tabindex="-1" class="w-full modal-card motion-safe:animate-scale-in flex flex-col overflow-hidden" :class="maxWidthClass" role="dialog" aria-modal="true" :aria-label="title || undefined" :aria-busy="loading">
           <!-- Header -->
           <div class="flex items-start justify-between gap-3 px-4 py-4 sm:px-6 border-b border-slate-200/50 flex-shrink-0">
             <div class="min-w-0 flex-1 self-center">

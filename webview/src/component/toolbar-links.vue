@@ -41,7 +41,7 @@ export default toNative(ToolbarLinks)
 
       <a v-for="link in portal.toolbarLinks" :key="link.url" :href="link.url" target="_blank" rel="noopener noreferrer" class="dropdown-item" @click="menuOpen = false">
         <i v-if="link.icon" :class="link.icon.includes(' ') ? link.icon : `fas ${link.icon}`"></i>
-        <span>{{ $t(link.label) }}</span>
+        <span class="min-w-0 wrap-anywhere">{{ $t(link.label) }}</span>
       </a>
     </Dropdown>
   </div>
