@@ -179,7 +179,6 @@ export default toNative(NodeResources)
               :href="nodeOverviewPath(node.id)" :title="node.name"
               class="item-title-sm hover:text-primary-600 after:absolute after:inset-0"
             >
-              {{ node.name }} <i class="fas fa-arrow-right ml-1 text-[9px]" aria-hidden="true"></i>
             </a>
             <span v-else class="item-title-sm" :title="node.name">{{ node.name }}</span>
             <p v-if="node.hostname || node.os || node.arch" class="truncate text-xs text-slate-500">{{ [node.hostname, node.os, node.arch].filter(Boolean).join(' · ') }}</p>
