@@ -220,7 +220,7 @@ export default toNative(SystemUpdater)
         </button>
         <!-- 二进制原地升级 -->
         <button
-          v-if="portal.hasPerm('POST /api/overview/upgrade')"
+          v-if="!selfContainer && portal.hasPerm('POST /api/overview/upgrade')"
           class="btn btn-primary w-full xs:w-auto"
           :title="$t('下载最新版本并重启')"
           :disabled="deploying || upgrading"
