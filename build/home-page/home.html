@@ -72,9 +72,11 @@
         .nav-links a:hover, .text-link:hover { color: var(--accent); }
         .external-link { display: inline-flex; align-items: center; gap: .35rem; }
         .external-link::after { content: ''; flex: none; width: 10px; height: 10px; background: currentColor; opacity: .65; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3h4v4M13 3 7 9M6 3H3v10h10v-3'/%3E%3C/svg%3E") center / contain no-repeat; }
-        .nav-action { flex-shrink: 0; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 50%; color: var(--muted); background: transparent; }
+        :is(.nav-action, .primary-action, :where(.hero-actions) .text-link, .chip, .copy-btn) { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 6px; line-height: 1.3; font-weight: 600; transition: color .2s, background-color .2s, border-color .2s, transform .2s; }
+        :where(.nav-action, .chip, .copy-btn):disabled { opacity: .4; cursor: not-allowed; }
+        .nav-action { flex-shrink: 0; width: 36px; height: 36px; color: var(--muted); background: transparent; }
         .nav-action svg { width: 16px; height: 16px; }
-        .nav-action:hover { background: var(--accent-soft); color: var(--accent); }
+        .nav-action:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent); }
         #hero { position: relative; isolation: isolate; overflow: hidden; padding-block: 76px 56px; }
         #hero::before { content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 85% 45%, var(--accent-soft), transparent 60%); }
         .hero-layout { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1fr); align-items: center; gap: 3rem; }
@@ -85,12 +87,12 @@
         html[lang="en"] h1 { font-family: 'Avenir Next', 'Trebuchet MS', sans-serif; font-size: clamp(2.5rem, 3.8vw, 3.25rem); line-height: 1.12; }
         .hero-description { max-width: 27rem; margin: 0; color: var(--muted); font-size: .9375rem; line-height: 1.95; text-wrap: pretty; }
         .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 28px; }
-        .primary-action { display: inline-flex; align-items: center; justify-content: center; gap: 1.75rem; min-height: 48px; padding: .75rem 1.15rem; background: var(--ink); color: var(--page); border: 1px solid transparent; border-radius: 7px; font-size: .8125rem; font-weight: 600; transition: background .2s, transform .2s; }
+        .primary-action { gap: 1.75rem; min-height: 48px; padding: .75rem 1.15rem; background: var(--ink); color: var(--page); border-color: transparent; font-size: .8125rem; }
         .primary-action:hover { background: var(--accent); transform: translateY(-2px); }
         .primary-action span { transition: transform .2s; }
         .primary-action:hover span { transform: translateX(3px); }
         .text-link { display: inline-flex; align-items: center; gap: .5rem; color: var(--ink); font-size: .8125rem; }
-        .hero-actions .text-link { justify-content: center; min-height: 48px; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); transition: border-color .2s, background .2s; }
+        .hero-actions .text-link { min-height: 48px; padding: .75rem 1rem; background: var(--surface); }
         .hero-actions .text-link:hover { border-color: var(--accent); background: var(--accent-soft); }
         .hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-top: 22px; color: var(--muted); font-size: .6875rem; }
         .hero-meta svg { width: 14px; height: 14px; color: var(--accent); }
@@ -149,10 +151,9 @@
         .wizard-label { flex: 0 0 4.5rem; padding-top: .45rem; font-size: .75rem; font-weight: 600; }
         .wizard-body { flex: 1 1 auto; min-width: 0; }
         .chip-group { display: flex; flex-wrap: wrap; gap: .45rem; }
-        .chip { display: inline-flex; align-items: center; gap: .35rem; padding: .5rem .65rem; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--muted); font-size: .75rem; line-height: 1.3; transition: border-color .15s, background .15s; }
+        .chip { min-height: 32px; gap: .35rem; padding: .4rem .65rem; background: transparent; color: var(--muted); font-size: .75rem; }
         .chip:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
         .chip[aria-checked="true"], .chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-        .chip:disabled { opacity: .4; cursor: not-allowed; }
         .chip-tag { font-size: .5625rem; opacity: .8; }
         .wizard-hint { margin-top: .7rem; color: var(--muted); font-size: .6875rem; line-height: 1.8; }
         .field-input { width: 100%; padding: .55rem .65rem; border: 1px solid var(--line); border-radius: 4px; background: var(--page); color: var(--ink); font-size: .75rem; }
@@ -164,9 +165,8 @@
         .code-body { padding: 20px; overflow-x: auto; font-family: 'Cascadia Code', 'SFMono-Regular', Consolas, monospace; font-size: .75rem; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
         .code-url { color: #34d399; }
         .code-hint { color: #fbbf24; }
-        .copy-btn { flex-shrink: 0; padding: .25rem .6rem; border: 1px solid #52634b; border-radius: 3px; background: transparent; color: #d8e5c8; font-size: .6875rem; }
-        .copy-btn:hover { background: #354536; }
-        .copy-btn:disabled { opacity: .4; cursor: not-allowed; }
+        .copy-btn { flex-shrink: 0; min-height: 28px; padding: .25rem .6rem; border-color: #52634b; background: transparent; color: #d8e5c8; font-size: .6875rem; }
+        .copy-btn:hover:not(:disabled) { background: #354536; }
         #install-meta { display: flex; flex-wrap: wrap; gap: .35rem .75rem; margin-top: 14px; color: var(--muted); font-size: .625rem; overflow-wrap: anywhere; }
         #install-notes { margin: 18px 0 0; padding-left: 16px; color: var(--muted); font-size: .6875rem; line-height: 1.9; }
         #install-notes li + li { margin-top: .4rem; }
