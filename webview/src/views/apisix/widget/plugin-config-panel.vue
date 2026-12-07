@@ -231,14 +231,14 @@ export default toNative(PluginConfigPanel)
             <span class="text-slate-700">{{ name }}</span>
           </label>
         </div>
-        <button class="btn btn-indigo w-full text-xs" @click="importPluginsFromRoute">{{ $t('导入选中') }} {{ selectedImportPlugins.size }} {{ $t('个插件') }}</button>
+        <button type="button" class="btn btn-indigo btn-sm w-full" @click="importPluginsFromRoute">{{ $t('导入选中') }} {{ selectedImportPlugins.size }} {{ $t('个插件') }}</button>
       </div>
       <div v-else-if="importRouteId" class="py-5 text-center text-xs text-slate-400">{{ $t('该路由没有插件配置') }}</div>
     </div>
 
     <!-- 已添加插件 tags -->
     <div v-if="currentPluginNames.length > 0" class="flex flex-wrap gap-1 mt-3">
-      <span v-for="name in currentPluginNames" :key="name" class="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-lg text-xs">{{ name }}<button class="hover:text-red-500 transition-colors" @click="removePlugin(name)"><i class="fas fa-xmark text-[10px]"></i></button></span>
+      <span v-for="name in currentPluginNames" :key="name" class="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-lg text-xs">{{ name }}<button type="button" class="btn-tag-remove" :aria-label="`${$t('删除')} ${name}`" @click="removePlugin(name)"><i class="fas fa-xmark text-[10px]"></i></button></span>
     </div>
 
     <!-- JSON 编辑器 -->

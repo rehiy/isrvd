@@ -296,7 +296,7 @@ export default toNative(ConfigMetrics)
             </dl>
             <div class="flex items-start gap-2">
               <code class="detail-value-mono flex-1 min-w-0">{{ source.url }}</code>
-              <button type="button" class="btn-icon-slate flex-shrink-0" :title="$t('复制地址')" :aria-label="$t('复制地址')" :disabled="!source.permitted" @click="copyEndpoint(source.url)">
+              <button type="button" class="btn-icon btn-icon-slate shrink-0" :title="$t('复制地址')" :aria-label="$t('复制地址')" :disabled="!source.permitted" @click="copyEndpoint(source.url)">
                 <i class="fas fa-copy"></i>
               </button>
             </div>

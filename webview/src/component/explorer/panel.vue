@@ -504,8 +504,8 @@ export default toNative(ExplorerPanel)
                 </td>
                 <td class="px-4 py-3">
                   <span v-if="!file.isDir" class="text-sm text-slate-600">{{ formatFileSize(file.size) }}</span>
-                  <button v-else-if="adapter.dirSize" type="button" class="text-sm text-slate-400 hover:text-primary-600 transition-colors text-left" :title="$t('计算大小')" :disabled="calculatingDirs.has(fileOpenPath(file))" :aria-busy="calculatingDirs.has(fileOpenPath(file))" @click="calcDirSize(file)">
-                    <i v-if="calculatingDirs.has(fileOpenPath(file))" class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>{{ $t('计算大小') }}
+                  <button v-else-if="adapter.dirSize" type="button" class="btn btn-ghost btn-sm" :title="$t('计算大小')" :disabled="calculatingDirs.has(fileOpenPath(file))" :aria-busy="calculatingDirs.has(fileOpenPath(file))" @click="calcDirSize(file)">
+                    <i v-if="calculatingDirs.has(fileOpenPath(file))" class="fas fa-spinner fa-spin" aria-hidden="true"></i>{{ $t('计算大小') }}
                   </button>
                   <span v-if="file.isDir && calculatedDirs.has(fileOpenPath(file))" class="block text-sm text-slate-600">{{ formatFileSize(file.size) }}</span>
                 </td>
@@ -526,8 +526,8 @@ export default toNative(ExplorerPanel)
                       </button>
                     </template>
                     <template v-else>
-                      <button v-if="can.download" class="btn-icon" :class="downloadingFile === file.name ? 'btn-icon-primary' : 'btn-icon-slate'" :title="$t('下载')" :disabled="!!downloadingFile" :aria-busy="downloadingFile === file.name" @click="download(file)">
-                        <i class="fas text-xs" :class="downloadingFile === file.name ? 'fa-spinner animate-spin' : 'fa-download'"></i>
+                      <button v-if="can.download" class="btn-icon btn-icon-slate" :title="$t('下载')" :disabled="!!downloadingFile" :aria-busy="downloadingFile === file.name" @click="download(file)">
+                        <i class="fas text-xs" :class="downloadingFile === file.name ? 'fa-spinner fa-spin' : 'fa-download'"></i>
                       </button>
                       <button v-if="can.preview && isPreviewableFile(file.name)" class="btn-icon btn-icon-slate" :title="$t('预览')" @click="startPreview(file)">
                         <i class="fas fa-eye text-xs"></i>
@@ -535,7 +535,7 @@ export default toNative(ExplorerPanel)
                       <button v-if="can.unzip && file.name.endsWith('.zip')" class="btn-icon btn-icon-amber" :title="$t('解压')" @click="startUnzip(file)">
                         <i class="fas fa-file-zipper text-xs"></i>
                       </button>
-                      <button v-if="can.readFile && can.writeFile && isEditableFile(file.name, file.size, portal.maxEditSize)" class="btn-icon btn-icon-teal" :title="$t('编辑')" @click="startModify(file)">
+                      <button v-if="can.readFile && can.writeFile && isEditableFile(file.name, file.size, portal.maxEditSize)" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="startModify(file)">
                         <i class="fas fa-file-pen text-xs"></i>
                       </button>
                     </template>
@@ -583,8 +583,8 @@ export default toNative(ExplorerPanel)
             <div v-if="file.isDir && adapter.dirSize" class="card-prop-row-start">
               <span class="prop-label-start">{{ $t('大小') }}</span>
               <div class="inline-info">
-                <button type="button" class="text-xs text-slate-600 hover:text-primary-600" :title="$t('计算大小')" :disabled="calculatingDirs.has(fileOpenPath(file))" :aria-busy="calculatingDirs.has(fileOpenPath(file))" @click="calcDirSize(file)">
-                  <i v-if="calculatingDirs.has(fileOpenPath(file))" class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>{{ $t('计算大小') }}
+                <button type="button" class="btn btn-ghost btn-sm shrink-0" :title="$t('计算大小')" :disabled="calculatingDirs.has(fileOpenPath(file))" :aria-busy="calculatingDirs.has(fileOpenPath(file))" @click="calcDirSize(file)">
+                  <i v-if="calculatingDirs.has(fileOpenPath(file))" class="fas fa-spinner fa-spin" aria-hidden="true"></i>{{ $t('计算大小') }}
                 </button>
                 <span v-if="calculatedDirs.has(fileOpenPath(file))" class="text-xs text-slate-600">{{ formatFileSize(file.size) }}</span>
               </div>
@@ -598,7 +598,7 @@ export default toNative(ExplorerPanel)
                 <button v-if="can.download" class="btn-icon btn-icon-slate" :title="$t('下载')" :disabled="!!downloadingFile" :aria-busy="downloadingFile === file.name" @click="download(file)"><i class="fas text-xs" :class="downloadingFile === file.name ? 'fa-spinner fa-spin' : 'fa-download'"></i><span class="text-xs ml-1">{{ $t('下载') }}</span></button>
                 <button v-if="can.preview && isPreviewableFile(file.name)" class="btn-icon btn-icon-slate" @click="startPreview(file)"><i class="fas fa-eye text-xs"></i><span class="text-xs ml-1">{{ $t('预览') }}</span></button>
                 <button v-if="can.unzip && file.name.endsWith('.zip')" class="btn-icon btn-icon-amber" @click="startUnzip(file)"><i class="fas fa-file-zipper text-xs"></i><span class="text-xs ml-1">{{ $t('解压') }}</span></button>
-                <button v-if="can.readFile && can.writeFile && isEditableFile(file.name, file.size, portal.maxEditSize)" class="btn-icon btn-icon-teal" @click="startModify(file)"><i class="fas fa-file-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span></button>
+                <button v-if="can.readFile && can.writeFile && isEditableFile(file.name, file.size, portal.maxEditSize)" class="btn-icon btn-icon-blue" @click="startModify(file)"><i class="fas fa-file-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span></button>
               </template>
               <button v-if="can.rename" class="btn-icon btn-icon-blue" @click="startRename(file)"><i class="fas fa-file-export text-xs"></i><span class="text-xs ml-1">{{ $t('移动') }}</span></button>
               <button v-if="can.chmod" class="btn-icon btn-icon-indigo" @click="startChmod(file)"><i class="fas fa-key text-xs"></i><span class="text-xs ml-1">{{ $t('权限') }}</span></button>

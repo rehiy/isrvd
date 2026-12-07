@@ -246,7 +246,7 @@ export default toNative(Nodes)
                     <button v-if="n.availability !== 'active' && portal.hasPerm('POST /api/swarm/node/:id/action')" class="btn-icon btn-icon-emerald" :title="$t('激活')" @click="handleNodeAction(n, 'active')"><i class="fas fa-play text-xs"></i></button>
                     <button v-if="n.availability !== 'drain' && portal.hasPerm('POST /api/swarm/node/:id/action')" class="btn-icon btn-icon-amber" :title="$t('排空')" @click="handleNodeAction(n, 'drain')"><i class="fas fa-arrow-down text-xs"></i></button>
                     <button v-if="n.availability !== 'pause' && portal.hasPerm('POST /api/swarm/node/:id/action')" class="btn-icon btn-icon-slate" :title="$t('暂停')" @click="handleNodeAction(n, 'pause')"><i class="fas fa-pause text-xs"></i></button>
-                    <button v-if="portal.hasPerm('POST /api/swarm/node/:id/action')" :disabled="n.leader" :class="n.leader ? 'btn-icon text-slate-300 cursor-not-allowed' : 'btn-icon btn-icon-red'" :title="n.leader ? $t('不能移除 Leader 节点') : $t('移除')" @click="n.leader ? null : handleNodeAction(n, 'remove')"><i class="fas fa-trash text-xs"></i></button>
+                    <button v-if="portal.hasPerm('POST /api/swarm/node/:id/action')" :disabled="n.leader" class="btn-icon btn-icon-red" :title="n.leader ? $t('不能移除 Leader 节点') : $t('移除')" @click="n.leader ? null : handleNodeAction(n, 'remove')"><i class="fas fa-trash text-xs"></i></button>
                   </div>
                 </td>
               </tr>
@@ -310,7 +310,7 @@ export default toNative(Nodes)
               <button v-if="n.availability !== 'pause' && portal.hasPerm('POST /api/swarm/node/:id/action')" class="btn-icon btn-icon-slate" :title="$t('暂停')" @click="handleNodeAction(n, 'pause')">
                 <i class="fas fa-pause text-xs"></i><span class="text-xs ml-1">{{ $t('暂停') }}</span>
               </button>
-              <button v-if="portal.hasPerm('POST /api/swarm/node/:id/action')" :disabled="n.leader" :class="n.leader ? 'btn-icon text-slate-300 cursor-not-allowed' : 'btn-icon btn-icon-red'" :title="n.leader ? $t('不能移除 Leader 节点') : $t('移除')" @click="n.leader ? null : handleNodeAction(n, 'remove')">
+              <button v-if="portal.hasPerm('POST /api/swarm/node/:id/action')" :disabled="n.leader" class="btn-icon btn-icon-red" :title="n.leader ? $t('不能移除 Leader 节点') : $t('移除')" @click="n.leader ? null : handleNodeAction(n, 'remove')">
                 <i class="fas fa-trash text-xs"></i><span class="text-xs ml-1">{{ $t('移除') }}</span>
               </button>
             </div>
@@ -365,8 +365,9 @@ export default toNative(Nodes)
         <div class="relative">
           <pre class="terminal-surface text-emerald-400 rounded-xl p-4 text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all pr-12">{{ joinCommand }}</pre>
           <button
-            :class="copied ? 'text-emerald-400' : 'text-slate-400 hover:text-white'"
-            class="absolute top-3 right-3 w-7 h-7 flex items-center justify-center rounded transition-colors"
+            type="button"
+            :class="copied ? 'text-emerald-400!' : 'text-slate-400!'"
+            class="btn-icon-sm absolute top-2 right-2 hover:bg-white/10!"
             :title="copied ? $t('已复制') : $t('复制命令')"
             @click="copyJoinCommand"
           >

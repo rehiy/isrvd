@@ -35,13 +35,13 @@ const UploadNodeItem = defineComponent({
             const pl = `${12 + depth * 16}px`
             const uploadNodeItem = resolveComponent('UploadNodeItem')
 
-            // 操作按钮：与 btn-icon 尺寸对齐（28px）
             const actionBtn = (title: string, icon: string, onClick: (e: Event) => void) =>
                 h('button', {
-                    class: 'w-7 h-7 flex items-center justify-center rounded-lg hover:bg-slate-200 flex-shrink-0 transition-colors',
+                    type: 'button',
+                    class: 'btn-icon btn-icon-slate shrink-0',
                     title,
                     onClick,
-                }, h('i', { class: `fas ${icon} text-slate-400 text-xs` }))
+                }, h('i', { class: `fas ${icon} text-xs` }))
 
             if (node.type === 'dir') {
                 const dir = node as UploadDirNode

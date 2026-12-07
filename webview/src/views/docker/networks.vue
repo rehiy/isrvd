@@ -201,7 +201,7 @@ export default toNative(Networks)
                   <button v-if="canDeleteNetwork(net) && portal.hasPerm('POST /api/docker/network/:id/action')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleNetworkAction(net, 'remove')">
                     <i class="fas fa-trash text-xs"></i>
                   </button>
-                  <button v-else disabled class="btn-icon text-slate-300 cursor-not-allowed" :title="getDeleteDisabledReason(net)">
+                  <button v-else disabled class="btn-icon btn-icon-red" :title="getDeleteDisabledReason(net)">
                     <i class="fas fa-trash text-xs"></i>
                   </button>
                 </div>
@@ -249,7 +249,7 @@ export default toNative(Networks)
             <button v-if="canDeleteNetwork(net) && portal.hasPerm('POST /api/docker/network/:id/action')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleNetworkAction(net, 'remove')">
               <i class="fas fa-trash text-xs"></i><span class="text-xs ml-1">{{ $t('删除') }}</span>
             </button>
-            <button v-else disabled class="btn-icon text-slate-300 cursor-not-allowed" :title="getDeleteDisabledReason(net)">
+            <button v-else disabled class="btn-icon btn-icon-red" :title="getDeleteDisabledReason(net)">
               <i class="fas fa-trash text-xs"></i><span class="text-xs ml-1">{{ $t('删除') }}</span>
             </button>
           </div>

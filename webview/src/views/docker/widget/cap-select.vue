@@ -216,10 +216,10 @@ export default toNative(CapSelect)
         <button
           v-if="selected.length> 0"
           type="button"
-          class="text-xs text-red-500 hover:text-red-600 font-medium"
+          class="btn btn-ghost btn-sm"
           @click="clearAll"
         >
-          <i class="fas fa-trash-alt mr-1"></i>{{ $t('清空') }}
+          <i class="fas fa-trash-alt"></i>{{ $t('清空') }}
         </button>
       </div>
     </template>

@@ -227,8 +227,9 @@ export default toNative(CaddyServers)
                 <div class="table-actions">
                   <button
                     v-if="canEditServer"
-                    class="btn-icon btn-icon-blue disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="btn-icon btn-icon-blue"
                     :disabled="Boolean(editingServer)"
+                    :aria-busy="editingServer === serverID(server)"
                     :title="$t('编辑')"
                     @click="openEditModal(server)"
                   >
@@ -238,7 +239,7 @@ export default toNative(CaddyServers)
                     <i class="fas fa-trash text-xs"></i>
                   </button>
                   <span v-else-if="canDeleteServers" :title="deleteDisabledTitle(server)">
-                    <button disabled class="btn-icon text-slate-300 cursor-not-allowed" :aria-label="deleteDisabledTitle(server)">
+                    <button disabled class="btn-icon btn-icon-red" :aria-label="deleteDisabledTitle(server)">
                       <i class="fas fa-trash text-xs"></i>
                     </button>
                   </span>
@@ -280,8 +281,9 @@ export default toNative(CaddyServers)
           <div class="card-actions">
             <button
               v-if="canEditServer"
-              class="btn-icon btn-icon-blue disabled:opacity-50 disabled:cursor-not-allowed"
+              class="btn-icon btn-icon-blue"
               :disabled="Boolean(editingServer)"
+              :aria-busy="editingServer === serverID(server)"
               :title="$t('编辑')"
               @click="openEditModal(server)"
             >
@@ -291,7 +293,7 @@ export default toNative(CaddyServers)
               <i class="fas fa-trash text-xs"></i><span class="text-xs ml-1">{{ $t('删除') }}</span>
             </button>
             <span v-else-if="canDeleteServers" :title="deleteDisabledTitle(server)">
-              <button disabled class="btn-icon text-slate-300 cursor-not-allowed" :aria-label="deleteDisabledTitle(server)">
+              <button disabled class="btn-icon btn-icon-red" :aria-label="deleteDisabledTitle(server)">
                 <i class="fas fa-trash text-xs"></i><span class="text-xs ml-1">{{ $t('删除') }}</span>
               </button>
             </span>

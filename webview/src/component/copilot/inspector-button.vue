@@ -69,7 +69,7 @@ onUnmounted(() => {
     type="button"
     :title="$t('打开 Copilot 调试面板')"
     :aria-label="$t('打开 Copilot 调试面板')"
-    class="btn btn-icon btn-icon-slate"
+    class="btn-icon-sm"
     @click="openInspector"
   >
     <i class="fas fa-bug"></i>

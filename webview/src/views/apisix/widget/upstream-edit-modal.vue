@@ -289,7 +289,7 @@ export default toNative(UpstreamEditModal)
           <div>
             <h2 class="config-section-title">{{ $t('节点配置') }}</h2>
           </div>
-          <button type="button" class="btn btn-secondary text-xs text-emerald-600" @click="addNode()">
+          <button type="button" class="btn btn-secondary btn-sm" @click="addNode()">
             <i class="fas fa-plus"></i>{{ $t('添加节点') }}
           </button>
         </div>
@@ -316,7 +316,7 @@ export default toNative(UpstreamEditModal)
             <div class="col-span-2 md:col-span-1">
               <label class="form-label invisible" aria-hidden="true">·</label>
               <div class="flex h-[46px] items-center justify-end">
-                <button type="button" :disabled="formData.nodes.length <= 1" class="btn-icon btn-icon-red disabled:text-slate-300 disabled:cursor-not-allowed" :title="$t('删除节点')" @click="removeNode(index)">
+                <button type="button" :disabled="formData.nodes.length <= 1" class="btn-icon btn-icon-red" :title="$t('删除节点')" @click="removeNode(index)">
                   <i class="fas fa-trash text-xs"></i>
                 </button>
               </div>
@@ -326,7 +326,7 @@ export default toNative(UpstreamEditModal)
         <p class="form-help px-3 pb-3">{{ $t('填写后端服务地址和权重') }}</p>
       </div>
       <div class="border-t border-slate-200 pt-6">
-        <button type="button" class="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-800" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
+        <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
           <i :class="['fas fa-chevron-down text-xs transition-transform', showAdvanced ? 'rotate-180' : '']" aria-hidden="true"></i>
           {{ $t('高级选项') }}
         </button>

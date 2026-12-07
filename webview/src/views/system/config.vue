@@ -129,7 +129,7 @@ export default toNative(ConfigLayout)
           <button v-if="canView" type="button" class="btn btn-secondary" :disabled="config.loading || config.saving" :aria-busy="config.loading" @click="reloadConfig">
             <i :class="config.loading ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'"></i>{{ $t('重新加载') }}
           </button>
-          <button v-if="canUpdate" type="submit" form="config-form" class="btn btn-indigo rounded-xl whitespace-nowrap" :disabled="!config.loaded || config.saving || config.loading" :aria-busy="config.saving">
+          <button v-if="canUpdate" type="submit" form="config-form" class="btn btn-indigo whitespace-nowrap" :disabled="!config.loaded || config.saving || config.loading" :aria-busy="config.saving">
             <i v-if="config.saving" class="fas fa-spinner fa-spin"></i>
             <i v-else class="fas fa-save"></i>
             <span>{{ $t('保存') }}</span>
@@ -147,7 +147,7 @@ export default toNative(ConfigLayout)
             <p class="text-xs text-slate-500 truncate">{{ $t(pageDescription || '服务器、认证、网关与容器参数') }}</p>
           </div>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="action-group-sm">
           <button v-if="canView" type="button" class="btn btn-secondary btn-square" :title="$t('重新加载')" :disabled="config.loading || config.saving" :aria-busy="config.loading" @click="reloadConfig">
             <i :class="config.loading ? 'fas fa-spinner fa-spin text-sm' : 'fas fa-rotate text-sm'"></i>
           </button>

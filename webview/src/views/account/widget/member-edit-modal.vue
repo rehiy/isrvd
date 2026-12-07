@@ -298,10 +298,10 @@ export default toNative(MemberEditModal)
       <div>
         <div class="flex items-center gap-2 mb-2">
           <label class="form-label">{{ $t('路由权限') }}</label>
-          <div class="ml-auto flex items-center gap-1">
-            <button type="button" class="tab-btn bg-blue-50 text-blue-600 hover:bg-blue-100" @click="selectAllRoutes">{{ $t('全选') }}</button>
-            <button type="button" class="tab-btn bg-slate-50 text-slate-600 hover:bg-slate-100" @click="selectReadOnlyRoutes">{{ $t('只读') }}</button>
-            <button type="button" class="tab-btn bg-red-50 text-red-600 hover:bg-red-100" @click="clearRoutes">{{ $t('清空') }}</button>
+          <div class="action-group-sm ml-auto">
+            <button type="button" class="btn btn-secondary btn-sm" @click="selectAllRoutes">{{ $t('全选') }}</button>
+            <button type="button" class="btn btn-secondary btn-sm" @click="selectReadOnlyRoutes">{{ $t('只读') }}</button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="clearRoutes">{{ $t('清空') }}</button>
           </div>
         </div>
         <div class="space-y-2">

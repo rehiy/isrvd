@@ -63,12 +63,12 @@ class CronJobs extends Vue {
 
     runtimeStatusClass(job: CronJob): string {
         if (job.runtimeStatus === 'scheduled') {
-            return 'text-emerald-600 font-medium hover:text-emerald-700'
+            return 'text-emerald-600 font-medium'
         }
         if (job.runtimeStatus === 'unregistered') {
-            return 'text-amber-600 font-medium hover:text-amber-700'
+            return 'text-amber-600 font-medium'
         }
-        return 'text-slate-400 hover:text-slate-500'
+        return 'text-slate-500'
     }
 
     isDockerJob(job: CronJob): boolean {
@@ -271,8 +271,8 @@ export default toNative(CronJobs)
                 <span class="badge-sm font-mono bg-slate-100 text-slate-700">{{ job.type }}</span>
               </td>
               <td class="px-4 py-3">
-                <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" :title="job.enabled ? $t('点击禁用') : $t('点击启用')" class="text-xs font-medium transition-colors" :class="runtimeStatusClass(job)" :disabled="togglingJobs.has(job.id)" :aria-busy="togglingJobs.has(job.id)" @click="toggleEnabled(job)">
-                  <i v-if="togglingJobs.has(job.id)" class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>
+                <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" :title="job.enabled ? $t('点击禁用') : $t('点击启用')" type="button" class="btn btn-ghost btn-sm" :class="runtimeStatusClass(job)" :disabled="togglingJobs.has(job.id)" :aria-busy="togglingJobs.has(job.id)" @click="toggleEnabled(job)">
+                  <i v-if="togglingJobs.has(job.id)" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
                   {{ runtimeStatusText(job) }}
                 </button>
                 <span v-else class="text-xs" :class="runtimeStatusClass(job)">{{ runtimeStatusText(job) }}</span>
@@ -280,7 +280,7 @@ export default toNative(CronJobs)
               <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">{{ formatTime(job.nextRun) }}</td>
               <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">{{ formatTime(job.lastRun) }}</td>
               <td class="px-4 py-3">
-                <div class="flex items-center justify-end gap-1.5">
+                <div class="table-actions">
                   <button v-if="portal.hasPerm('POST /api/cron/jobs/:id/run') && canOperateJob(job)" class="btn-icon btn-icon-emerald" :title="$t('立即执行')" :disabled="runningJobs.has(job.id)" :aria-busy="runningJobs.has(job.id)" @click="runNow(job)">
                     <i :class="runningJobs.has(job.id) ? 'fas fa-spinner fa-spin text-xs' : 'fas fa-play text-xs'"></i>
                   </button>
@@ -312,8 +312,8 @@ export default toNative(CronJobs)
                 <span class="item-subtitle-mono">{{ job.id }}</span>
               </div>
             </div>
-            <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" :title="job.enabled ? $t('点击禁用') : $t('点击启用')" class="text-xs font-medium flex-shrink-0 transition-colors" :class="runtimeStatusClass(job)" :disabled="togglingJobs.has(job.id)" :aria-busy="togglingJobs.has(job.id)" @click="toggleEnabled(job)">
-              <i v-if="togglingJobs.has(job.id)" class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>
+            <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" :title="job.enabled ? $t('点击禁用') : $t('点击启用')" type="button" class="btn btn-ghost btn-sm shrink-0" :class="runtimeStatusClass(job)" :disabled="togglingJobs.has(job.id)" :aria-busy="togglingJobs.has(job.id)" @click="toggleEnabled(job)">
+              <i v-if="togglingJobs.has(job.id)" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
               {{ runtimeStatusText(job) }}
             </button>
             <span v-else class="text-xs font-medium flex-shrink-0" :class="runtimeStatusClass(job)">{{ runtimeStatusText(job) }}</span>
@@ -342,7 +342,7 @@ export default toNative(CronJobs)
             </div>
           </div>
 
-          <div class="flex items-center justify-end gap-1.5 pt-3 mt-3 border-t border-slate-100">
+          <div class="card-actions justify-end mt-3">
             <button v-if="portal.hasPerm('POST /api/cron/jobs/:id/run') && canOperateJob(job)" class="btn-icon btn-icon-emerald" :title="$t('立即执行')" :disabled="runningJobs.has(job.id)" :aria-busy="runningJobs.has(job.id)" @click="runNow(job)"><i :class="runningJobs.has(job.id) ? 'fas fa-spinner fa-spin text-xs' : 'fas fa-play text-xs'"></i></button>
             <button v-if="portal.hasPerm('GET /api/cron/jobs/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('执行日志')" @click="openLogs(job)"><i class="fas fa-list-ul text-xs"></i></button>
             <button v-if="portal.hasPerm('PUT /api/cron/jobs/:id') && canOperateJob(job)" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEdit(job)"><i class="fas fa-pen text-xs"></i></button>

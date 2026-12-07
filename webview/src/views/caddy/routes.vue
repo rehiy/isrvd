@@ -392,8 +392,8 @@ export default toNative(CaddyRoutes)
                 <td class="px-4 py-3">
                   <div class="table-actions">
                     <template v-if="viewMode === 'order' && portal.hasPerm('PUT /api/caddy/route/:index/position')">
-                      <button class="btn-icon" :class="canMove(row.route, -1) ? 'btn-icon-indigo' : 'text-slate-300 cursor-not-allowed'" :disabled="!canMove(row.route, -1)" :title="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas fa-arrow-up text-xs"></i></button>
-                      <button class="btn-icon" :class="canMove(row.route, 1) ? 'btn-icon-indigo' : 'text-slate-300 cursor-not-allowed'" :disabled="!canMove(row.route, 1)" :title="$t('下移')" @click="moveRoute(row.route, 1)"><i class="fas fa-arrow-down text-xs"></i></button>
+                      <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, -1)" :title="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas fa-arrow-up text-xs"></i></button>
+                      <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, 1)" :title="$t('下移')" @click="moveRoute(row.route, 1)"><i class="fas fa-arrow-down text-xs"></i></button>
                     </template>
                     <button v-if="portal.hasPerm('PUT /api/caddy/route/:index')" class="btn-icon btn-icon-indigo" :disabled="moving" :title="$t('编辑')" @click="openEditModal(row.route)"><i class="fas fa-pen text-xs"></i></button>
                     <button v-if="portal.hasPerm('DELETE /api/caddy/route/:index')" class="btn-icon btn-icon-red" :disabled="moving" :title="$t('删除')" @click="deleteRoute(row.route)"><i class="fas fa-trash text-xs"></i></button>
@@ -449,8 +449,8 @@ export default toNative(CaddyRoutes)
 
             <div class="card-actions">
               <template v-if="viewMode === 'order' && portal.hasPerm('PUT /api/caddy/route/:index/position')">
-                <button class="btn-icon" :class="canMove(row.route, -1) ? 'btn-icon-indigo' : 'text-slate-300 cursor-not-allowed'" :disabled="!canMove(row.route, -1)" :title="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas fa-arrow-up text-xs"></i><span class="text-xs ml-1">{{ $t('上移') }}</span></button>
-                <button class="btn-icon" :class="canMove(row.route, 1) ? 'btn-icon-indigo' : 'text-slate-300 cursor-not-allowed'" :disabled="!canMove(row.route, 1)" :title="$t('下移')" @click="moveRoute(row.route, 1)"><i class="fas fa-arrow-down text-xs"></i><span class="text-xs ml-1">{{ $t('下移') }}</span></button>
+                <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, -1)" :title="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas fa-arrow-up text-xs"></i><span class="text-xs ml-1">{{ $t('上移') }}</span></button>
+                <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, 1)" :title="$t('下移')" @click="moveRoute(row.route, 1)"><i class="fas fa-arrow-down text-xs"></i><span class="text-xs ml-1">{{ $t('下移') }}</span></button>
               </template>
               <button v-if="portal.hasPerm('PUT /api/caddy/route/:index')" class="btn-icon btn-icon-indigo" :disabled="moving" :title="$t('编辑')" @click="openEditModal(row.route)">
                 <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>

@@ -416,7 +416,7 @@ export default toNative(RouteEditModal)
         <p v-if="routeValidationMessage" class="modal-warning mt-3">{{ routeValidationMessage }}</p>
       </div>
       <div class="border-t border-slate-200 pt-6">
-        <button type="button" class="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-800" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
+        <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
           <i :class="['fas fa-chevron-down text-xs transition-transform', showAdvanced ? 'rotate-180' : '']" aria-hidden="true"></i>
           {{ $t('高级选项') }}
         </button>

@@ -162,7 +162,7 @@ onUnmounted(() => {
             <span class="text-sm font-semibold text-slate-700 truncate">{{ title }}</span>
             <div class="flex items-center gap-1">
               <InspectorButton />
-              <button type="button" :title="$t('关闭助手')" :aria-label="$t('关闭助手')" class="btn btn-icon btn-icon-slate" @click="onClose">
+              <button type="button" :title="$t('关闭助手')" :aria-label="$t('关闭助手')" class="btn-icon-sm" @click="onClose">
                 <i class="fas fa-xmark"></i>
               </button>
             </div>
