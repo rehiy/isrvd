@@ -296,7 +296,7 @@ webview/src/
 | 详情/日志/暂停 | `slate` | `fa-circle-info` / `fa-file-lines` / `fa-pause` |
 | 统计/扩缩容 | `indigo` | `fa-chart-line` / `fa-up-right-and-down-left-from-center` |
 | 终端 | `teal` | `fa-terminal` |
-| 禁用/只读 | `slate-300 cursor-not-allowed` | — |
+| 禁用/只读 | 行级按钮由原生 `disabled` 统一呈现灰色和禁用光标，不手写状态类 | — |
 
 > 编辑按钮颜色跟随资源主色：APISIX 路由 `indigo`、消费者 `violet`、SSL `cyan`、上游 `emerald`、插件配置 `rose`；Caddy 路由 `indigo`、证书 `cyan`；其他模块通常使用 `blue`，但可按资源主色保持一致。
 
@@ -522,13 +522,14 @@ try { await api.xxx() } catch { /* ... */ }
 
 | 类 | 用途 | 禁止手写 |
 | --- | --- | --- |
-| `.btn` | 基础按钮（inline-flex，焦点&禁用处理） | — |
+| `.btn` | 基础按钮（inline-flex，键盘焦点、禁用处理） | — |
+| `.btn-sm` | 32px 紧凑文字按钮，用于辅助操作，搭配 `.btn` + 颜色类 | `h-8 px-2.5 text-xs` |
 | `.btn-square` | toolbar 中仅显示图标的 36×36 方形按钮，需与 `.btn` + 颜色类组合使用 | `w-9 h-9 !px-0` |
 | `.btn-{color}` | 颜色变体（primary/blue/cyan/indigo/amber/emerald/danger/rose/purple/violet/orange/secondary） | — |
 | `.btn-ghost` | 幽灵按钮（透明背景） | — |
-| `.btn-icon` | 图标按钮（正方形 padding，工具栏通用） | — |
-| `.btn-icon-{color}` | 图标按钮语义色（slate/blue/indigo/violet/cyan/teal/emerald/amber/rose/red） | `text-{color}-600 hover:bg-{color}-50` |
-| `.btn-icon-sm` | 小型图标按钮 32×32（关闭/刷新等非行操作） | `w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100` |
+| `.btn-icon` | 表格和卡片行级操作，搭配 `.btn-icon-{color}` | — |
+| `.btn-icon-{color}` | 图标按钮语义色（primary/slate/blue/indigo/violet/cyan/teal/emerald/amber/rose/red） | 手写等价的文字色与悬停背景 |
+| `.btn-icon-sm` | 小型图标按钮 32×32（关闭/刷新等非行操作） | 手写等价的尺寸和悬停样式 |
 | `.tab-group` | Tab 切换按钮组容器（整体高度 36px） | `bg-slate-100 p-1 rounded-lg flex items-center gap-0.5` |
 | `.tab-btn` | Tab 按钮（文字与图标居中，h-7） | `h-7 px-3 text-xs font-medium rounded-md transition-colors flex items-center justify-center gap-1.5` |
 | `.tab-btn-active` | Tab 激活态（白底+阴影） | `bg-white shadow-sm` |

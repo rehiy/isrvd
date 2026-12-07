@@ -381,22 +381,32 @@ def check_mobile_action_gap(filepath, lines, tmpl, tmpl_line0):
 
 
 def check_action_buttons(filepath, lines, tmpl, tmpl_line0):
-    """6.10 操作按钮语义色：行级按钮必须使用 btn-icon-{color}，关闭/刷新等非行级按钮使用 btn-icon-sm。"""
-    semantic_re = re.compile(r'\bbtn-icon-(?:slate|blue|indigo|violet|cyan|teal|emerald|amber|rose|red)\b')
-    inline_re = re.compile(r'\btext-(?:slate|blue|indigo|violet|cyan|teal|emerald|amber|rose|red)-\d+\b.*\bhover:bg-(?:slate|blue|indigo|violet|cyan|teal|emerald|amber|rose|red)-50\b')
-    for i, line in enumerate(lines, 1):
-        stripped = line.strip()
-        if stripped.startswith('//') or stripped.startswith('<!--') or stripped.startswith('*'):
-            continue
-        if 'btn-icon' not in stripped or 'cursor-not-allowed' in stripped:
-            continue
-        if 'btn-icon-sm' in stripped:
-            continue
-        if inline_re.search(stripped):
-            report(filepath, i, "WARN", f"btn-icon 应使用 btn-icon-{{color}} 语义类，禁止手写 text/hover 组合: {stripped[:100]}")
-            continue
-        if 'btn-icon' in stripped and not semantic_re.search(stripped):
-            report(filepath, i, "WARN", f"btn-icon 缺少 btn-icon-{{color}} 语义类: {stripped[:100]}")
+    """检查按钮基类与语义变体，保留标签、菜单等专用控件。"""
+    parser = FormTemplateParser()
+    parser.feed(tmpl)
+    bases = {'btn', 'btn-icon', 'btn-icon-sm'}
+    colors = {'primary', 'slate', 'blue', 'indigo', 'violet', 'cyan', 'teal', 'emerald', 'amber', 'rose', 'red'}
+    icon_colors = {f'btn-icon-{color}' for color in colors}
+
+    def walk(node):
+        attrs = node['attrs']
+        static = set((attrs.get('class') or '').split())
+        binding = attrs.get(':class') or attrs.get('v-bind:class') or ''
+        tokens = static | set(re.findall(r'[\w-]+', binding))
+        base = bases & tokens
+        line = tmpl_line0 + node['line'] - 1
+        if len(base) > 1:
+            report(filepath, line, "WARN", "同一按钮只应使用一种标准基类")
+        if ('btn-icon' in base) != bool(icon_colors & tokens):
+            report(filepath, line, "WARN", "btn-icon 基类应与 btn-icon-{color} 语义类一起使用")
+        if {'btn-sm', 'btn-square'} & tokens and 'btn' not in base:
+            report(filepath, line, "WARN", "btn-sm 与 btn-square 必须搭配 btn 基类")
+        if base and any('cursor-not-allowed' in token for token in static | set(binding.split())):
+            report(filepath, line, "WARN", "标准按钮应由 disabled 属性统一呈现禁用样式")
+        for child in node['children']:
+            walk(child)
+
+    walk(parser.root)
 
 
 def check_desktop_badge_shape(filepath, lines, tmpl, tmpl_line0):
