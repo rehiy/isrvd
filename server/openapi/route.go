@@ -12,6 +12,8 @@ type RouteDef struct {
 	Path        string // /overview/probe
 	Label       string // 中文描述
 	Module      string // 模块名
+	Anonymous   bool   // AccessAnon
+	QueryToken  bool   // 允许从查询参数读取 JWT
 	Handler     string // 函数名，如 app.overviewProbe；内联 handler 为 inline:<id>
 	HandlerFile string // handler 所在 ctrl 文件
 
@@ -112,6 +114,14 @@ func (g *generator) parseRouteLiteral(cl *ast.CompositeLit) RouteDef {
 			continue
 		}
 		switch key.Name {
+		case "Access":
+			if ident, ok := kv.Value.(*ast.Ident); ok {
+				r.Anonymous = ident.Name == "AccessAnon"
+			}
+		case "QueryToken":
+			if ident, ok := kv.Value.(*ast.Ident); ok {
+				r.QueryToken = ident.Name == "true"
+			}
 		case "Method":
 			if lit, ok := kv.Value.(*ast.BasicLit); ok {
 				r.Method = strings.Trim(lit.Value, `"`)

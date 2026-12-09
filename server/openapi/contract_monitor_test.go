@@ -3,8 +3,107 @@ package openapi
 import (
 	"encoding/json"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 )
+
+func TestGeneratedOpenAPIContract(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := Generate(root, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type security = []map[string][]string
+	var doc struct {
+		OpenAPI    string      `json:"openapi"`
+		Info       OpenAPIInfo `json:"info"`
+		Security   security    `json:"security"`
+		Components struct {
+			SecuritySchemes map[string]map[string]string `json:"securitySchemes"`
+		} `json:"components"`
+		Paths map[string]map[string]struct {
+			Security  json.RawMessage `json:"security"`
+			Responses map[string]struct {
+				Content map[string]json.RawMessage `json:"content"`
+			} `json:"responses"`
+		} `json:"paths"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(doc.OpenAPI, "3.") || doc.Info.Title == "" {
+		t.Fatalf("unexpected OpenAPI header: version=%q title=%q", doc.OpenAPI, doc.Info.Title)
+	}
+	if want := (security{{"BearerAuth": {}}}); !reflect.DeepEqual(doc.Security, want) {
+		t.Fatalf("default security = %v, want %v", doc.Security, want)
+	}
+	for scheme, want := range map[string]map[string]string{
+		"BearerAuth":     {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+		"QueryTokenAuth": {"type": "apiKey", "in": "query", "name": "token"},
+	} {
+		if got := doc.Components.SecuritySchemes[scheme]; !reflect.DeepEqual(got, want) {
+			t.Fatalf("security scheme %s = %v, want %v", scheme, got, want)
+		}
+	}
+	for _, path := range []string{"/docker/containers", "/filer/files"} {
+		op, ok := doc.Paths[path]["get"]
+		if !ok || op.Security != nil {
+			t.Fatalf("GET %s must inherit default bearer authentication", path)
+		}
+	}
+	for _, path := range []string{"/docker/container/{id}/logs/stream", "/swarm/service/{id}/logs/stream"} {
+		responses := doc.Paths[path]["get"].Responses
+		if responses["200"].Content["text/event-stream"] == nil || responses["default"].Content["application/json"] == nil {
+			t.Fatalf("%s must declare SSE success and JSON errors", path)
+		}
+	}
+
+	overrides := map[string]security{
+		"post /account/login":                {},
+		"get /account/oidc/callback":         {},
+		"post /account/oidc/exchange":        {},
+		"get /account/oidc/login":            {},
+		"post /account/passkey/login/begin":  {},
+		"post /account/passkey/login/finish": {},
+		"get /overview/bootstrap":            {},
+	}
+	for _, path := range []string{
+		"/docker/container/{id}/exec",
+		"/docker/container/{id}/file/download",
+		"/docker/container/{id}/logs/stream",
+		"/filer/download",
+		"/sftp/{id}/download",
+		"/shell",
+		"/ssh/to/{id}",
+		"/swarm/service/{id}/logs/stream",
+	} {
+		overrides["get "+path] = security{{"BearerAuth": {}}, {"QueryTokenAuth": {}}}
+	}
+	for path, methods := range doc.Paths {
+		for method, op := range methods {
+			key := method + " " + path
+			want, explicit := overrides[key]
+			if !explicit {
+				if op.Security != nil {
+					t.Errorf("%s should inherit default security, got %s", key, op.Security)
+				}
+				continue
+			}
+			var got security
+			if err := json.Unmarshal(op.Security, &got); err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("%s security = %s, want %v", key, op.Security, want)
+			}
+			delete(overrides, key)
+		}
+	}
+	if len(overrides) != 0 {
+		t.Fatalf("missing operations with security overrides: %v", overrides)
+	}
+}
 
 func TestMonitorContractIsCompleteAndScoped(t *testing.T) {
 	root, err := filepath.Abs("../..")

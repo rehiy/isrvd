@@ -38,6 +38,19 @@ func (app *App) serviceLifecycleMiddleware() gin.HandlerFunc {
 			cancel()
 			app.servicesMu.RUnlock()
 		}()
+		if c.Request.Body != nil && c.Request.Body != http.NoBody && !helper.IsWebSocket(c.Request) {
+			controller := http.NewResponseController(c.Writer)
+			interrupted := make(chan struct{})
+			stopRead := context.AfterFunc(requestCtx, func() {
+				defer close(interrupted)
+				_ = controller.SetReadDeadline(time.Now())
+			})
+			defer func() {
+				if !stopRead() {
+					<-interrupted
+				}
+			}()
+		}
 		c.Next()
 	}
 }

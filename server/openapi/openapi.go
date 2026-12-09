@@ -2,8 +2,14 @@ package openapi
 
 import (
 	"maps"
+	"net/http"
 	"slices"
 	"strings"
+)
+
+const (
+	bearerAuth     = "BearerAuth"
+	queryTokenAuth = "QueryTokenAuth"
 )
 
 type OpenAPI struct {
@@ -11,6 +17,7 @@ type OpenAPI struct {
 	Info       OpenAPIInfo               `json:"info"`
 	Servers    []OpenAPIServer           `json:"servers"`
 	Paths      map[string]map[string]any `json:"paths"`
+	Security   []map[string][]string     `json:"security"`
 	Components OpenAPIComponents         `json:"components"`
 }
 
@@ -39,14 +46,20 @@ func (g *generator) buildOpenAPI() (*OpenAPI, error) {
 		Servers: []OpenAPIServer{
 			{URL: g.cfg.ServerURL, Description: g.cfg.ServerDesc},
 		},
-		Paths: make(map[string]map[string]any),
+		Paths:    make(map[string]map[string]any),
+		Security: []map[string][]string{{bearerAuth: {}}},
 		Components: OpenAPIComponents{
 			Schemas: make(map[string]any),
 			SecuritySchemes: map[string]any{
-				"BearerAuth": map[string]any{
+				bearerAuth: map[string]any{
 					"type":         "http",
 					"scheme":       "bearer",
 					"bearerFormat": "JWT",
+				},
+				queryTokenAuth: map[string]any{
+					"type": "apiKey",
+					"in":   "query",
+					"name": "token",
 				},
 			},
 		},
@@ -106,27 +119,29 @@ func (g *generator) addPathItem(oa *OpenAPI, r RouteDef, allSchemas map[string]*
 }
 
 func (g *generator) buildOperation(r RouteDef, allSchemas map[string]*SchemaInfo) map[string]any {
-	// 生成响应 schema
-	responseSchema := g.buildResponseSchema(r, allSchemas)
 	contentType := r.RawContentType
-	if contentType == "" {
-		contentType = "application/json"
+	var responseSchema map[string]any
+	if r.IsSSE {
+		contentType = "text/event-stream"
+		responseSchema = map[string]any{"type": "string"}
+	} else {
+		if contentType == "" {
+			contentType = "application/json"
+		}
+		responseSchema = g.buildResponseSchema(r, allSchemas)
 	}
 
+	responses := map[string]any{
+		"200": map[string]any{
+			"description": "成功",
+			"content":     map[string]any{contentType: map[string]any{"schema": responseSchema}},
+		},
+	}
 	op := map[string]any{
 		"summary":     r.Label,
 		"operationId": generateOperationID(r),
 		"tags":        []string{r.Module},
-		"responses": map[string]any{
-			"200": map[string]any{
-				"description": "成功",
-				"content": map[string]any{
-					contentType: map[string]any{
-						"schema": responseSchema,
-					},
-				},
-			},
-		},
+		"responses":   responses,
 	}
 
 	// 参数
@@ -219,8 +234,20 @@ func (g *generator) buildOperation(r RouteDef, allSchemas map[string]*SchemaInfo
 		op["description"] = "[WebSocket] " + r.Label
 	}
 
+	switch {
+	case r.Anonymous:
+		op["security"] = []map[string][]string{}
+	case r.Method == http.MethodGet && (r.QueryToken || r.IsWS):
+		op["security"] = []map[string][]string{{bearerAuth: {}}, {queryTokenAuth: {}}}
+	}
 	if r.IsSSE {
 		op["description"] = "[SSE] " + r.Label
+		responses["default"] = map[string]any{
+			"description": "请求失败",
+			"content": map[string]any{"application/json": map[string]any{
+				"schema": map[string]string{"$ref": "#/components/schemas/" + g.cfg.ResponseStruct},
+			}},
+		}
 	}
 
 	return op

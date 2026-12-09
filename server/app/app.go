@@ -145,8 +145,12 @@ func (app *App) initRoutes() {
 		app.registerRoute(r, route)
 	}
 
+	app.initStaticRoutes(http.FS(public.Efs))
+}
+
+func (app *App) initStaticRoutes(files http.FileSystem) {
 	// NoRoute: /api/* 返回 JSON 404，其他路径走静态文件 + SPA fallback
-	staticHandler := httpd.StaticServe(http.FS(public.Efs), "")
+	staticHandler := httpd.StaticServe(files, "")
 	app.NoRoute(func(c *gin.Context) {
 		path := c.Request.URL.Path
 		// 非 API 路径，直接返回 404
@@ -159,6 +163,10 @@ func (app *App) initRoutes() {
 			c.AbortWithStatus(http.StatusNotFound)
 			return
 		}
+		c.Header("X-Frame-Options", "DENY")
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
+		c.Header("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
 		staticHandler(c)
 	})
 }

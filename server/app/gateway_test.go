@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/gin-gonic/gin"
 	"github.com/rehiy/libgo/websocket"
@@ -151,6 +152,71 @@ func TestExternalAuthorizeUsesRouteMetadata(t *testing.T) {
 				t.Fatalf("authorization returned %d, user %q, audit %v, error %v", status, user, audit, err)
 			}
 		})
+	}
+}
+
+func TestOIDCLoginReusesBrowserCookie(t *testing.T) {
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		issuer := "http://" + r.Host
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"issuer": issuer, "authorization_endpoint": issuer + "/authorize",
+			"token_endpoint": issuer + "/token", "jwks_uri": issuer + "/keys",
+		})
+	}))
+	t.Cleanup(provider.Close)
+	previous := config.Current()
+	snapshot := *previous
+	snapshot.OIDC = &config.OIDCConfig{
+		Enabled: true, IssuerURL: provider.URL, ClientID: "fixture",
+		RedirectURL: "https://app.example.test/api/account/oidc/callback",
+	}
+	config.Publish(&snapshot)
+	t.Cleanup(func() { config.Publish(previous) })
+	accountSvc := account.NewService()
+	t.Cleanup(accountSvc.Close)
+	app := &App{serviceGeneration: &serviceGeneration{accountSvc: accountSvc}}
+	login := func(existing *http.Cookie) (*http.Cookie, string) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodGet, "/api/account/oidc/login", nil)
+		if existing != nil {
+			c.Request.AddCookie(existing)
+		}
+		app.accountOIDCLogin(c)
+		result := w.Result()
+		defer result.Body.Close()
+		location, err := result.Location()
+		if result.StatusCode != http.StatusFound || err != nil {
+			t.Fatalf("OIDC login returned %d: %s", result.StatusCode, w.Body.String())
+		}
+		cookies := result.Cookies()
+		if len(cookies) != 1 || cookies[0].Name != "__Host-isrvd-oidc-browser" || !cookies[0].Secure || !cookies[0].HttpOnly || cookies[0].Value == "" {
+			t.Fatal("missing secure browser binding cookie")
+		}
+		return cookies[0], location.Query().Get("state")
+	}
+	first, firstState := login(nil)
+	second, secondState := login(first)
+	if first.Value != second.Value || firstState == "" || secondState == "" || firstState == secondState {
+		t.Fatal("login attempts must share a browser binding but have different states")
+	}
+}
+
+func TestSPAFallbackSetsDocumentHeaders(t *testing.T) {
+	const document = "<!doctype html><html><title>SPA fixture</title></html>"
+	app := &App{Engine: gin.New()}
+	app.initStaticRoutes(http.FS(fstest.MapFS{"index.html": {Data: []byte(document)}}))
+	for _, path := range []string{"/", "/overview"} {
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		if w.Code != http.StatusOK || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") || w.Body.String() != document {
+			t.Fatalf("SPA %s: status=%d, type=%s, body=%q", path, w.Code, w.Header().Get("Content-Type"), w.Body.String())
+		}
+		if w.Header().Get("X-Frame-Options") != "DENY" || !strings.Contains(w.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+			t.Fatalf("SPA %s missing framing protections", path)
+		}
 	}
 }
 

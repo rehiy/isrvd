@@ -1,10 +1,8 @@
 package app
 
 import (
-	"context"
 	"mime/multipart"
 	"net/http"
-	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -44,6 +42,7 @@ func uploadFileBatch(c *gin.Context, uploadErrorStatus int, upload func(dirPath,
 		respondError(c, http.StatusBadRequest, "解析上传表单失败: "+err.Error())
 		return
 	}
+	defer c.Request.MultipartForm.RemoveAll()
 	files := c.Request.MultipartForm.File["file"]
 	if len(files) == 0 {
 		respondError(c, http.StatusBadRequest, "未找到上传文件")
@@ -72,19 +71,7 @@ func uploadFileBatch(c *gin.Context, uploadErrorStatus int, upload func(dirPath,
 	respondSuccess(c, "上传成功", nil)
 }
 
-// parseUploadForm 让服务重载也能中断尚未读完的 HTTP 请求体。
 func parseUploadForm(c *gin.Context) error {
-	controller := http.NewResponseController(c.Writer)
-	interrupted := make(chan struct{})
-	stop := context.AfterFunc(c.Request.Context(), func() {
-		defer close(interrupted)
-		_ = controller.SetReadDeadline(time.Now())
-	})
-	defer func() {
-		if !stop() {
-			<-interrupted
-		}
-	}()
 	err := c.Request.ParseMultipartForm(32 << 20)
 	if canceled := c.Request.Context().Err(); canceled != nil {
 		return canceled

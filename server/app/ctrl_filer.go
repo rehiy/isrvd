@@ -250,6 +250,11 @@ func (app *App) filerFileUpload(c *gin.Context) {
 	}
 
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxSize)
+	if err := parseUploadForm(c); err != nil {
+		respondError(c, http.StatusBadRequest, "未上传文件")
+		return
+	}
+	defer c.Request.MultipartForm.RemoveAll()
 
 	file, header, err := c.Request.FormFile("file")
 	if err != nil {

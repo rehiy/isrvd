@@ -179,6 +179,7 @@
             "description": "成功"
           }
         },
+        "security": [],
         "summary": "账号密码登录",
         "tags": [
           "account"
@@ -338,6 +339,7 @@
             "description": "成功"
           }
         },
+        "security": [],
         "summary": "处理 OIDC 回调",
         "tags": [
           "account"
@@ -382,6 +384,7 @@
             "description": "成功"
           }
         },
+        "security": [],
         "summary": "交换 OIDC 登录码",
         "tags": [
           "account"
@@ -403,6 +406,7 @@
             "description": "成功"
           }
         },
+        "security": [],
         "summary": "发起 OIDC 登录",
         "tags": [
           "account"
@@ -554,6 +558,7 @@
             "description": "成功"
           }
         },
+        "security": [],
         "summary": "开始 Passkey 登录",
         "tags": [
           "account"
@@ -598,6 +603,7 @@
             "description": "成功"
           }
         },
+        "security": [],
         "summary": "完成 Passkey 登录",
         "tags": [
           "account"
@@ -4204,6 +4210,14 @@
             "description": "成功"
           }
         },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "QueryTokenAuth": []
+          }
+        ],
         "summary": "打开容器终端",
         "tags": [
           "docker"
@@ -4285,6 +4299,14 @@
             "description": "成功"
           }
         },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "QueryTokenAuth": []
+          }
+        ],
         "summary": "容器文件下载",
         "tags": [
           "docker"
@@ -4713,15 +4735,33 @@
         "responses": {
           "200": {
             "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "default": {
+            "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIResponse"
                 }
               }
             },
-            "description": "成功"
+            "description": "请求失败"
           }
         },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "QueryTokenAuth": []
+          }
+        ],
         "summary": "实时查看容器日志",
         "tags": [
           "docker"
@@ -5876,6 +5916,14 @@
             "description": "成功"
           }
         },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "QueryTokenAuth": []
+          }
+        ],
         "summary": "下载文件",
         "tags": [
           "filer"
@@ -7026,6 +7074,7 @@
             "description": "成功"
           }
         },
+        "security": [],
         "summary": "获取启动数据",
         "tags": [
           "overview"
@@ -7267,6 +7316,14 @@
             "description": "成功"
           }
         },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "QueryTokenAuth": []
+          }
+        ],
         "summary": "SFTP 下载文件",
         "tags": [
           "ssh"
@@ -7679,6 +7736,14 @@
             "description": "成功"
           }
         },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "QueryTokenAuth": []
+          }
+        ],
         "summary": "打开 Shell 终端",
         "tags": [
           "shell"
@@ -8123,6 +8188,14 @@
             "description": "成功"
           }
         },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "QueryTokenAuth": []
+          }
+        ],
         "summary": "打开 SSH 终端",
         "tags": [
           "ssh"
@@ -8585,15 +8658,33 @@
         "responses": {
           "200": {
             "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "成功"
+          },
+          "default": {
+            "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIResponse"
                 }
               }
             },
-            "description": "成功"
+            "description": "请求失败"
           }
         },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "QueryTokenAuth": []
+          }
+        ],
         "summary": "实时查看 Swarm 服务日志",
         "tags": [
           "swarm"
@@ -8887,6 +8978,11 @@
       }
     }
   },
+  "security": [
+    {
+      "BearerAuth": []
+    }
+  ],
   "components": {
     "schemas": {
       "APIResponse": {
@@ -13840,6 +13936,11 @@
         "bearerFormat": "JWT",
         "scheme": "bearer",
         "type": "http"
+      },
+      "QueryTokenAuth": {
+        "in": "query",
+        "name": "token",
+        "type": "apiKey"
       }
     }
   }
