@@ -334,7 +334,6 @@ describe('component/compose', () => {
             await wrapper.get('button[aria-expanded="false"]').trigger('click')
             expect(wrapper.findAllComponents(ConfigDiff)).toHaveLength(1)
             expect(wrapper.getComponent(ConfigDiff).props()).toMatchObject({ filename: 'compose.yml', before: 'current', after: 'from-runtime' })
-            expect(wrapper.text()).toContain('已读取配置 → 待提交配置')
             expect(wrapper.text()).toContain('不代表实时配置或部署结果')
             const confirm = wrapper.get<HTMLButtonElement>('button.btn-emerald')
             expect(confirm.element.disabled).toBe(false)

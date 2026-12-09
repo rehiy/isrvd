@@ -337,7 +337,6 @@ export default toNative(RedeployModal)
         </button>
       </div>
       <div v-if="showDiff && diffFiles.length" class="space-y-3">
-        <p class="text-xs text-slate-500">{{ $t('已读取配置 → 待提交配置') }}</p>
         <ConfigDiff v-for="file in diffFiles" :key="file.filename" v-bind="file" />
         <p class="form-help">{{ $t('对比已读取的文本，不代表实时配置或部署结果。') }}</p>
       </div>
