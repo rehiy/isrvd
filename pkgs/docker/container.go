@@ -70,6 +70,17 @@ func (s *DockerService) ContainerInspect(ctx context.Context, id string) (contai
 // ContainerAction 容器操作（start/stop/restart/remove/pause/unpause）
 func (s *DockerService) ContainerAction(ctx context.Context, id, action string) error {
 	if s.config != nil && s.config.ContainerGuard != nil {
+		switch action {
+		case "stop", "restart", "remove", "pause":
+			info, err := s.ContainerInspect(ctx, id)
+			if err != nil {
+				return err
+			}
+			if info.ContainerJSONBase == nil || info.ID == "" {
+				return fmt.Errorf("容器数据不完整")
+			}
+			id = info.ID
+		}
 		if err := s.config.ContainerGuard(ctx, s, id, action); err != nil {
 			return err
 		}

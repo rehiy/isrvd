@@ -70,9 +70,9 @@ isrvd_post "/docker/image/build" '{"dockerfile":"<DOCKERFILE_CONTENT>","tag":"<I
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | dockerfile | string | ✅ | Dockerfile 内容（缺失返回 400） |
-| tag | string | ✅ | 构建产物标签（为空返回 500"镜像标签不能为空"） |
+| tag | string | | 构建产物标签，省略或为空时使用 `custom:latest` |
 
-返回 `{tag, message}`，`message` 为构建输出的最后一行。
+返回 `{tag, message}`，`tag` 是实际构建标签，`message` 为构建输出的最后一行。构建、拉取与推送的响应流无法完整解码时返回错误。
 
 ## 镜像打标签
 

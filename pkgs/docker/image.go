@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 
@@ -116,7 +117,11 @@ func (s *DockerService) ImageBuild(ctx context.Context, dockerfile, tag string) 
 			Error  string `json:"error"`
 		}
 		if err := decoder.Decode(&msg); err != nil {
-			break
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			logman.Error("Build image stream decode failed", "tag", tag, "error", err)
+			return "", err
 		}
 		if msg.Error != "" {
 			logman.Error("Build image stream error", "tag", tag, "error", msg.Error)

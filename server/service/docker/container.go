@@ -45,7 +45,7 @@ func (s *Service) ContainerList(ctx context.Context, all bool, filterJSON ...str
 	if err != nil {
 		return nil, fmt.Errorf("获取容器列表失败: %w", err)
 	}
-	selfID := s.docker.SelfContainerID(ctx)
+	selfID, _ := s.docker.SelfContainerID(ctx)
 	result := make([]*ContainerInfo, 0, len(list))
 	for _, ct := range list {
 		name := ""

@@ -161,17 +161,19 @@ func (s *Service) ImageSearch(ctx context.Context, term string) ([]*ImageSearchR
 
 // ImageBuild 构建镜像
 func (s *Service) ImageBuild(ctx context.Context, req ImageBuildRequest) (map[string]string, error) {
-	if req.Tag == "" {
-		return nil, fmt.Errorf("镜像标签不能为空")
-	}
 	if req.Dockerfile == "" {
 		return nil, fmt.Errorf("Dockerfile 内容不能为空")
 	}
-	msg, err := s.docker.ImageBuild(ctx, req.Dockerfile, req.Tag)
+	// 空标签使用与 pkgs/docker 一致的默认标签 custom:latest，返回值为实际构建标签
+	tag := req.Tag
+	if tag == "" {
+		tag = "custom:latest"
+	}
+	msg, err := s.docker.ImageBuild(ctx, req.Dockerfile, tag)
 	if err != nil {
 		return nil, fmt.Errorf("构建镜像失败: %w", err)
 	}
-	return map[string]string{"tag": req.Tag, "message": msg}, nil
+	return map[string]string{"tag": tag, "message": msg}, nil
 }
 
 // ImagePrune 清理未使用的镜像

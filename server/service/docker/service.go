@@ -56,8 +56,11 @@ func NewService(cfg *config.DockerConfig) (*Service, error) {
 func selfContainerGuard(ctx context.Context, s *docker.DockerService, id, action string) error {
 	switch action {
 	case "stop", "restart", "remove", "pause":
-		selfID := s.SelfContainerID(ctx)
-		if selfID != "" && (id == selfID || docker.ShortID(id) == docker.ShortID(selfID)) {
+		selfID, err := s.SelfContainerID(ctx)
+		if err != nil {
+			return err
+		}
+		if selfID != "" && id == selfID {
 			return fmt.Errorf("禁止操作当前 iSrvd 所在容器")
 		}
 	}

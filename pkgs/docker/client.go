@@ -44,10 +44,9 @@ type DockerService struct {
 
 	remote bool // daemon 是否位于当前进程所在主机之外，见 isRemoteHost
 
-	selfID     string
-	selfIDOnce sync.Once
-	closeOnce  sync.Once
-	closeErr   error
+	selfID      string
+	selfIDKnown bool
+	selfIDMu    sync.Mutex
 }
 
 // NewDockerService 创建 Docker 服务
@@ -87,14 +86,12 @@ func (s *DockerService) Client() *client.Client {
 	return s.client
 }
 
-// Close 幂等关闭底层 Docker SDK 客户端。
+// Close 关闭底层 Docker SDK 客户端的空闲连接。
 func (s *DockerService) Close() error {
-	s.closeOnce.Do(func() {
-		if s.client != nil {
-			s.closeErr = s.client.Close()
-		}
-	})
-	return s.closeErr
+	if s.client == nil {
+		return nil
+	}
+	return s.client.Close()
 }
 
 // Remote 返回 daemon 是否可能位于当前进程所在主机之外（tcp:// 且不是回环地址）。
@@ -106,7 +103,7 @@ func (s *DockerService) Remote() bool {
 
 // ContainerRoot 获取容器数据根目录
 func (s *DockerService) ContainerRoot() string {
-	if s.config == nil {
+	if s == nil || s.config == nil {
 		return ""
 	}
 	return s.config.ContainerRoot

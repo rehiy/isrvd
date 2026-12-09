@@ -3,14 +3,18 @@ package docker
 import (
 	"archive/tar"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net"
 	"os"
 	"strings"
 
 	"github.com/docker/docker/api/types/container"
+	"github.com/docker/docker/client"
 )
 
 // ShortID 返回 ID 的前 12 字符，不足 12 则返回原值
@@ -22,12 +26,21 @@ func ShortID(id string) string {
 	return id
 }
 
-// SelfContainerID 获取并缓存当前容器的完整 ID。如果不在容器中，返回空字符串。
-func (s *DockerService) SelfContainerID(ctx context.Context) string {
-	s.selfIDOnce.Do(func() {
-		s.selfID = s.resolveSelfContainerID(ctx)
-	})
-	return s.selfID
+// SelfContainerID 获取并缓存自身容器的完整 ID，未匹配时返回空字符串和 nil。
+func (s *DockerService) SelfContainerID(ctx context.Context) (string, error) {
+	s.selfIDMu.Lock()
+	defer s.selfIDMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if s.selfIDKnown {
+		return s.selfID, nil
+	}
+	id, err := s.resolveSelfContainerID(ctx)
+	if err == nil {
+		s.selfID, s.selfIDKnown = id, true
+	}
+	return id, err
 }
 
 // resolveSelfContainerID 解析当前运行的自身容器 ID。
@@ -39,7 +52,7 @@ func (s *DockerService) SelfContainerID(ctx context.Context) string {
 // daemon 位于其他主机时（Remote），只采用第 1 种：upperdir/workdir 是宿主机上带层哈希的路径，
 // 不会与另一台主机的容器碰撞；而 IP、hostname 在不同主机间极易重复（默认网桥都是 172.17.0.x），
 // 会把远程容器误判为自身，进而被禁止停止或删除。
-func (s *DockerService) resolveSelfContainerID(ctx context.Context) string {
+func (s *DockerService) resolveSelfContainerID(ctx context.Context) (string, error) {
 	selfMounts := make(map[string]bool)
 	if data, err := os.ReadFile("/proc/self/mountinfo"); err == nil {
 		for line := range strings.SplitSeq(string(data), "\n") {
@@ -62,7 +75,10 @@ func (s *DockerService) resolveSelfContainerID(ctx context.Context) string {
 			}
 		}
 	}
+	return s.findSelfContainerID(ctx, selfMounts)
+}
 
+func (s *DockerService) findSelfContainerID(ctx context.Context, selfMounts map[string]bool) (string, error) {
 	selfIPs := make(map[string]bool)
 	if ifaces, err := net.Interfaces(); err == nil {
 		for _, iface := range ifaces {
@@ -78,28 +94,49 @@ func (s *DockerService) resolveSelfContainerID(ctx context.Context) string {
 
 	remote := s.Remote()
 	if remote && len(selfMounts) == 0 {
-		return "" // 没有可靠的识别依据，宁可不识别
+		return "", nil
 	}
 
 	hostname, _ := os.Hostname()
 
 	containers, err := s.client.ContainerList(ctx, container.ListOptions{All: true})
 	if err != nil {
-		return ""
+		if client.IsErrNotFound(err) {
+			// 列表请求的 404 不代表操作目标不存在。
+			return "", fmt.Errorf("获取容器列表失败: %v", err)
+		}
+		return "", err
 	}
 
-	for _, ct := range containers {
-		if len(selfMounts) > 0 {
-			if info, err := s.client.ContainerInspect(ctx, ct.ID); err == nil {
-				for _, key := range []string{"UpperDir", "WorkDir"} {
-					if selfMounts[info.GraphDriver.Data[key]] {
-						return ct.ID
-					}
+	var inspectErr error
+	if len(selfMounts) > 0 {
+		for i, ct := range containers {
+			info, err := s.client.ContainerInspect(ctx, ct.ID)
+			if client.IsErrNotFound(err) {
+				containers[i].ID = ""
+				continue
+			}
+			if err != nil {
+				inspectErr = cmp.Or(inspectErr, err)
+				continue
+			}
+			if info.ContainerJSONBase == nil || info.ID == "" {
+				inspectErr = cmp.Or(inspectErr, errors.New("容器数据不完整"))
+				continue
+			}
+			for _, key := range []string{"UpperDir", "WorkDir"} {
+				if selfMounts[info.GraphDriver.Data[key]] {
+					return info.ID, nil
 				}
 			}
 		}
+	}
+	if remote {
+		return "", cmp.Or(ctx.Err(), inspectErr)
+	}
 
-		if remote {
+	for _, ct := range containers {
+		if ct.ID == "" {
 			continue
 		}
 
@@ -111,18 +148,18 @@ func (s *DockerService) resolveSelfContainerID(ctx context.Context) string {
 				}
 				hasIP = true
 				if selfIPs[ep.IPAddress] {
-					return ct.ID
+					return ct.ID, nil
 				}
 			}
 		}
 
 		if !hasIP {
 			if hostname != "" && strings.HasPrefix(hostname, ShortID(ct.ID)) {
-				return ct.ID
+				return ct.ID, nil
 			}
 		}
 	}
-	return ""
+	return "", cmp.Or(ctx.Err(), inspectErr)
 }
 
 // ─── 辅助函数 ───
@@ -165,7 +202,10 @@ func consumeImageStream(dec *json.Decoder) (string, error) {
 			Error  string `json:"error"`
 		}
 		if err := dec.Decode(&msg); err != nil {
-			break
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			return "", err
 		}
 		if msg.Error != "" {
 			return "", errors.New(msg.Error)
