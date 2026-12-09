@@ -27,6 +27,7 @@ class ComposeDeploy extends Vue {
     content = ''
     envContent = ''
     envTouched = false
+    activeFile: 'compose.yml' | '.env' = 'compose.yml'
 
     // 预填态（来自应用市场一键选择）：仅用于头部提示徽章，不锁定输入
     fromMarketplace = false
@@ -82,6 +83,7 @@ class ComposeDeploy extends Vue {
             this.portal.showNotification('warning', this.$t('模板格式异常，已按原文加载：{0}', msg))
         }
         this.content = composeContent
+        this.activeFile = 'compose.yml'
         this.initURL = payload.initURL || ''
         this.fromMarketplace = true
     }
@@ -146,6 +148,7 @@ class ComposeDeploy extends Vue {
     }
 
     resetForm() {
+        this.activeFile = 'compose.yml'
         this.content = ''
         this.envContent = ''
         this.envTouched = false
@@ -164,7 +167,7 @@ export default toNative(ComposeDeploy)
 
 <template>
   <div>
-    <div class="page">
+    <div class="page editor-page">
       <!-- Toolbar -->
       <div class="page-toolbar">
         <div class="toolbar-desktop">
@@ -211,39 +214,46 @@ export default toNative(ComposeDeploy)
       </div>
 
       <!-- 表单 -->
-      <div class="card-body space-y-4">
-        <!-- Compose 内容 + 环境变量 .env：左右布局（compose 左，.env 右） -->
-        <div class="grid gap-4 lg:grid-cols-2">
-          <div class="min-w-0">
-            <ComposeEditor v-model="content" :disabled="loading" />
+      <div class="card-body gap-4">
+        <section class="flex min-h-min flex-1 flex-col gap-3" :aria-label="$t('配置文件')" :aria-busy="loading">
+          <div class="tab-group w-fit shrink-0 lg:hidden" role="group" :aria-label="$t('配置文件')">
+            <button type="button" class="tab-btn font-mono" :class="activeFile === 'compose.yml' ? 'tab-btn-active' : 'tab-btn-inactive'" :aria-pressed="activeFile === 'compose.yml'" :disabled="loading" @click="activeFile = 'compose.yml'">compose.yml</button>
+            <button type="button" class="tab-btn font-mono" :class="activeFile === '.env' ? 'tab-btn-active' : 'tab-btn-inactive'" :aria-pressed="activeFile === '.env'" :disabled="loading" @click="activeFile = '.env'">.env</button>
           </div>
-          <div class="min-w-0">
-            <ComposeEditor filename=".env" :model-value="envContent" :disabled="loading" @update:model-value="onEnvContentChange" />
+          <div class="grid min-h-min flex-1 gap-4 lg:grid-cols-2">
+            <div class="flex min-h-min min-w-0 flex-col" :class="activeFile === 'compose.yml' ? '' : 'hidden lg:flex'" @focusin="activeFile = 'compose.yml'">
+              <ComposeEditor v-model="content" class="editor-file" :disabled="loading" :line-wrapping="false" height="100%">
+                <template #help>
+                  <p class="form-help">{{ dynamicWarning }}</p>
+                </template>
+              </ComposeEditor>
+            </div>
+            <div class="flex min-h-min min-w-0 flex-col" :class="activeFile === '.env' ? '' : 'hidden lg:flex'" @focusin="activeFile = '.env'">
+              <ComposeEditor filename=".env" class="editor-file" :model-value="envContent" :disabled="loading" :line-wrapping="false" height="100%" @update:model-value="onEnvContentChange">
+                <template #help>
+                  <p class="form-help">{{ $t('每行 KEY=VALUE，用于 Compose 变量插值') }}</p>
+                  <p class="form-help lg:hidden">{{ dynamicWarning }}</p>
+                </template>
+              </ComposeEditor>
+            </div>
           </div>
-        </div>
-
-        <!-- 提示：整行展示，不随左右分栏被截断 -->
-        <div v-if="dynamicWarning" class="bg-amber-50 border border-amber-200 rounded-lg p-3">
-          <p class="text-sm text-amber-700">
-            <i class="fas fa-exclamation-triangle mr-1"></i>{{ dynamicWarning }}
-          </p>
-        </div>
+        </section>
 
         <!-- 附加文件 -->
-        <div>
+        <div class="shrink-0">
           <label class="form-label">{{ $t('附加文件') }}</label>
           <div class="flex items-center gap-2">
-            <input v-model="initURL" type="text" :placeholder="$t('请输入 zip 下载 URL')" class="input flex-1" :disabled="loading || !!initFile" />
+            <input v-model="initURL" type="text" :placeholder="$t('请输入 zip 下载 URL')" class="input min-w-0 flex-1" :disabled="loading || !!initFile" />
             <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('或') }}</span>
             <!-- 隐藏真实 input，用自定义按钮触发 -->
             <label
-              :class="['inline-flex items-center gap-1.5 h-[46px] px-4 rounded-xl border text-sm font-medium cursor-pointer transition-colors select-none',
+              :class="['inline-flex min-w-0 max-w-1/2 items-center gap-1.5 h-[46px] px-4 rounded-xl border text-sm font-medium cursor-pointer transition-colors select-none',
                        loading ? 'opacity-50 cursor-not-allowed' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50',
                        initFile ? 'border-blue-300 bg-blue-50 text-blue-600' : '']"
             >
-              <i class="fas fa-paperclip"></i>
-              <span>{{ initFile ? initFile.name : $t('上传 zip') }}</span>
-              <i v-if="initFile" class="fas fa-xmark ml-1 hover:text-red-500" @click.prevent="clearInitFile()"></i>
+              <i class="fas fa-paperclip flex-shrink-0"></i>
+              <span class="truncate" :title="initFile?.name">{{ initFile ? initFile.name : $t('上传 zip') }}</span>
+              <i v-if="initFile" class="fas fa-xmark flex-shrink-0 ml-1 hover:text-red-500" @click.prevent="clearInitFile()"></i>
               <input ref="fileInput" type="file" accept=".zip,application/zip" class="hidden" :disabled="loading" @change="onInitFileChange" />
             </label>
           </div>
@@ -251,7 +261,7 @@ export default toNative(ComposeDeploy)
             {{ $t('选填，URL 与上传文件二选一，仅支持 .zip 格式，部署前解压到项目目录') }}
             <template v-if="target === 'swarm'">
               ；
-              <span class="mt-1 text-xs text-amber-600">
+              <span class="mt-1 text-xs text-amber-700">
                 {{ $t('Swarm 模式下，附加文件仅落盘到管理节点；如需各节点共享，请将容器数据根目录配置为 NFS 等共享存储') }}
               </span>
             </template>

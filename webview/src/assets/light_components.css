@@ -11,6 +11,35 @@
     @apply sticky top-16 z-30 bg-slate-50/80 backdrop-blur-xl border-b border-slate-200/70 px-4 py-3;
   }
 
+  .editor-page {
+    @apply flex flex-col;
+    height: calc(100dvh - 4rem);
+  }
+
+  .editor-page > .page-toolbar {
+    @apply shrink-0;
+  }
+
+  .editor-page > .card-body {
+    @apply flex min-h-0 flex-1 flex-col overflow-y-auto;
+  }
+
+  .editor-page .editor-file,
+  .editor-page .editor-file > div:first-child {
+    @apply flex flex-1 flex-col min-h-min;
+  }
+
+  .editor-page .panel-frame {
+    flex: 1 1 0;
+    height: 0;
+    min-height: 0;
+  }
+
+  .editor-page .editor-file .form-label,
+  .editor-page .editor-file .form-help {
+    @apply shrink-0;
+  }
+
   /* 内嵌面板工具栏：不参与页面吸顶 */
   .page-toolbar-static {
     position: static;

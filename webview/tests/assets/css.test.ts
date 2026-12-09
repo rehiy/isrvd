@@ -11,6 +11,20 @@ describe('assets', () => {
         }
     })
 
+    it('shares viewport filling and local scrolling between editor pages', () => {
+        const styles = css('light_components.css')
+        const page = styles.match(/\.editor-page \{([^}]+)\}/)?.[1]
+        expect(page).toContain('flex flex-col')
+        expect(page).toContain('height: calc(100dvh - 4rem)')
+        expect(styles.match(/\.editor-page > \.page-toolbar \{([^}]+)\}/)?.[1]).toContain('shrink-0')
+        expect(styles.match(/\.editor-page > \.card-body \{([^}]+)\}/)?.[1]).toContain('flex min-h-0 flex-1 flex-col overflow-y-auto')
+        const editor = styles.match(/\.editor-page \.panel-frame \{([^}]+)\}/)?.[1]
+        expect(editor).toContain('flex: 1 1 0')
+        expect(editor).toContain('height: 0')
+        expect(editor).toContain('min-height: 0')
+        expect(styles).toMatch(/\.editor-page \.editor-file > div:first-child \{\s*@apply flex flex-1 flex-col min-h-min;/)
+    })
+
     it('limits long-label action styling to compact compose footers', () => {
         const styles = css('light_components.css')
         const actions = styles.match(/\.modal-footer-inline > \.btn \{([^}]+)\}/)?.[1]
