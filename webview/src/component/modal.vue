@@ -16,6 +16,8 @@ class BaseModal extends Vue {
     @Prop({ type: String, default: '' }) readonly title!: string
     @Prop({ type: String, default: '' }) readonly subtitle!: string
     @Prop({ type: Boolean, default: false }) readonly loading!: boolean
+    @Prop({ type: Boolean, default: undefined }) readonly confirmLoading!: boolean | undefined
+    @Prop({ type: Boolean, default: false }) readonly inlineFooterNote!: boolean
     @Prop({ type: Boolean, default: false }) readonly confirmDisabled!: boolean
     @Prop({ type: Boolean, default: false }) readonly closeDisabled!: boolean
     @Prop({ type: Boolean, default: false }) readonly allowCloseWhileLoading!: boolean
@@ -52,14 +54,14 @@ class BaseModal extends Vue {
     }
 
     handleConfirm() {
-        if (this.loading || this.confirmDisabled || !this.showConfirm) {
+        if (this.loading || this.confirmLoading || this.confirmDisabled || !this.showConfirm) {
             return
         }
         this.$emit('confirm')
     }
 
     handleSubmit(event: Event) {
-        if (this.loading || this.confirmDisabled || !this.showConfirm) {
+        if (this.loading || this.confirmLoading || this.confirmDisabled || !this.showConfirm) {
             event.preventDefault()
             event.stopPropagation()
         }
@@ -231,15 +233,15 @@ export default toNative(BaseModal)
           </div>
 
           <!-- Footer -->
-          <div class="flex flex-wrap justify-end gap-3 px-4 py-4 sm:px-6 border-t border-slate-200/50 bg-slate-50/50 flex-shrink-0">
-            <div v-if="$slots['footer-note']" class="w-full min-w-0">
+          <div class="modal-footer" :class="{ 'modal-footer-inline': inlineFooterNote }">
+            <div v-if="$slots['footer-note']" class="modal-footer-note" :tabindex="inlineFooterNote ? 0 : undefined">
               <slot name="footer-note"></slot>
             </div>
             <button type="button" class="btn btn-secondary" :disabled="closeDisabled || (loading && !allowCloseWhileLoading)" @click="handleCancel">
               {{ showConfirm ? $t('取消') : $t('关闭') }}
             </button>
-            <button v-if="showConfirm" type="button" class="btn" :class="confirmClass" :disabled="loading || confirmDisabled" :aria-busy="loading" @click="handleConfirm">
-              <i v-if="loading" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+            <button v-if="showConfirm" type="button" class="btn" :class="confirmClass" :disabled="loading || confirmDisabled || confirmLoading" :aria-busy="confirmLoading ?? loading" @click="handleConfirm">
+              <i v-if="confirmLoading ?? loading" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
               <slot name="confirm-text">{{ $t('确认') }}</slot>
             </button>
           </div>

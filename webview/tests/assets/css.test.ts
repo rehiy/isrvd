@@ -11,6 +11,33 @@ describe('assets', () => {
         }
     })
 
+    it('limits long-label action styling to compact compose footers', () => {
+        const styles = css('light_components.css')
+        const actions = styles.match(/\.modal-footer-inline > \.btn \{([^}]+)\}/)?.[1]
+        expect(actions).toContain('w-auto min-w-0 h-auto min-h-9 whitespace-normal')
+        expect(actions).not.toMatch(/\bpy-/)
+        expect(actions).toContain('overflow-wrap: anywhere')
+        expect(styles).toMatch(/\.modal-footer-inline > \.btn > i \{\s*flex-shrink: 0;/)
+        expect(styles).not.toMatch(/\.modal-footer > \.btn \{/)
+    })
+
+    it('keeps compact modal notes beside desktop actions and out of mobile footers', () => {
+        const styles = css('light_components.css')
+        expect(styles.match(/\.modal-footer-inline \{([\s\S]*?)\n {2}\}/)?.[1]).toContain('grid-template-columns: minmax(0, 1fr) auto auto')
+        expect(styles.match(/\.modal-footer-inline > \.modal-footer-note \{([^}]+)\}/)?.[1]).toContain('hidden sm:block w-auto truncate')
+        expect(styles.match(/\.modal-footer-inline > \.btn \{([^}]+)\}/)?.[1]).toContain('w-auto min-w-0')
+    })
+
+    it('uses standard form dimensions for compose version controls', () => {
+        const styles = css('light_components.css')
+        const select = styles.match(/\.compose-version-toolbar select\.compose-version-select \{([^}]+)\}/)?.[1]
+        expect(select).toContain('min-w-0 flex-1 basis-48')
+        expect(select).not.toMatch(/\bh-|\bpy-|\btext-|height:/)
+        expect(styles.match(/select\.input \{([^}]+)\}/)?.[1]).toContain('height: 46px')
+        expect(styles.match(/\.compose-version-toolbar > \.action-group > \.btn \{([^}]+)\}/)?.[1]).toContain('height: 46px')
+        expect(styles.match(/\.compose-version-toolbar > \.action-group > \.btn-square \{([^}]+)\}/)?.[1]).toContain('width: 46px')
+    })
+
     it('declares light theme tokens and dark overrides', () => {
         expect(css('light.css')).toContain('--color-primary-500: #0ea5e9')
         expect(css('dark.css')).toContain('--color-primary-500')

@@ -35,7 +35,7 @@ function mountEditor(target: ComposeDeployTarget, canReadHistory = false) {
                 Teleport: true,
                 ComposeEditor: {
                     props: ['modelValue', 'filename'],
-                    template: '<textarea :aria-label="filename || \'compose\'" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />'
+                    template: '<div><textarea :aria-label="filename || \'compose\'" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /><slot name="help" /></div>'
                 }
             }
         }
@@ -45,6 +45,21 @@ function mountEditor(target: ComposeDeployTarget, canReadHistory = false) {
 describe('component/compose', () => {
     it('mounts exportable Vue components', () => {
         expectVueComponents([ComposeEditor, RedeployModal])
+    })
+
+    it('places custom hints below the editor without changing the default env help', () => {
+        const global = { mocks: { $t: (key: string) => key }, stubs: { CodeEditor: true } }
+        const env = mount(ComposeEditor, { props: { filename: '.env' }, global })
+        const compose = mount(ComposeEditor, { slots: { help: '<p class="form-help">影响运行实例</p>' }, global })
+        try {
+            expect(env.get('.form-help').text()).toBe('每行 KEY=VALUE，用于 Compose 变量插值')
+            expect(compose.get('.form-help').text()).toBe('影响运行实例')
+            expect(compose.get('.form-help').element.previousElementSibling?.tagName).toBe('CODE-EDITOR-STUB')
+            expect(compose.find('.border-amber-200').exists()).toBe(false)
+        } finally {
+            env.unmount()
+            compose.unmount()
+        }
     })
 
     it.each([
@@ -63,8 +78,10 @@ describe('component/compose', () => {
             await wrapper.vm.show()
             const unchanged = wrapper.get<HTMLButtonElement>('button.btn-emerald')
             const footer = unchanged.element.parentElement
-            expect(footer?.textContent).toContain('项目：actual-project')
-            expect(footer?.textContent).toContain('更新会影响运行中的实例')
+            expect(footer?.textContent).not.toContain('项目：actual-project')
+            expect(wrapper.get('.editor-file:first-child .form-help').text()).toBe(target === 'docker' ? '重建将停止并替换关联容器。' : '更新将替换运行中的服务实例。')
+            expect(wrapper.find('.modal-footer-note').exists()).toBe(false)
+            expect(wrapper.find('.modal-footer .modal-warning').exists()).toBe(false)
             expect(unchanged.element.disabled).toBe(true)
             unchanged.element.click()
             expect(redeploy).not.toHaveBeenCalled()
@@ -113,6 +130,146 @@ describe('component/compose', () => {
         }
     })
 
+    it.each(['docker', 'swarm'] as const)('keeps %s read progress out of the footer and standalone text rows', async target => {
+        const inspect = vi.mocked(target === 'docker' ? api.composeDockerInspect : api.composeSwarmInspect)
+        let finishRead!: (result: Awaited<ReturnType<typeof inspect>>) => void
+        let finishHistory!: (result: Awaited<ReturnType<typeof api.composeHistoryList>>) => void
+        inspect.mockReturnValueOnce(new Promise(resolve => { finishRead = resolve }))
+        vi.mocked(api.composeHistoryList).mockReturnValueOnce(new Promise(resolve => { finishHistory = resolve }))
+        const wrapper = mountEditor(target, true)
+        try {
+            const showing = wrapper.vm.show()
+            await flushPromises()
+            const confirm = wrapper.get<HTMLButtonElement>('button.btn-emerald')
+            expect(confirm.element.disabled).toBe(true)
+            expect(confirm.attributes('aria-busy')).toBe('false')
+            expect(confirm.find('.fa-spinner').exists()).toBe(false)
+            expect(wrapper.get('.modal-footer').classes()).toContain('modal-footer-inline')
+            const files = wrapper.get('section[aria-label="配置文件"]')
+            expect(files.attributes('aria-busy')).toBe('true')
+            expect(files.get('[role="status"][aria-label="正在读取配置..."]').find('.fa-spinner').exists()).toBe(true)
+            expect(wrapper.text()).not.toContain('正在读取配置...')
+            expect(wrapper.text()).not.toContain('正在重建应用...')
+            finishRead({ success: true, payload: { content: 'services: {}' } })
+            await flushPromises()
+            const loadedFiles = wrapper.get('section[aria-label="配置文件"]')
+            expect(loadedFiles.attributes('aria-busy')).toBe('false')
+            expect(loadedFiles.find('[aria-label="正在读取配置..."]').exists()).toBe(false)
+            expect(wrapper.get('button[aria-label="刷新部署记录"]').find('.fa-spinner').exists()).toBe(true)
+            expect(wrapper.text()).not.toContain('正在加载部署记录...')
+            finishHistory({ success: true, payload: [] })
+            await showing
+            await flushPromises()
+            expect(wrapper.get('button[aria-label="刷新部署记录"]').find('.fa-spinner').exists()).toBe(false)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('keeps read failures visible and preserves the original configuration', async () => {
+        vi.mocked(api.composeDockerInspect)
+            .mockResolvedValueOnce({ success: true, payload: { content: 'original' } })
+            .mockRejectedValueOnce(new Error('read failed'))
+        const wrapper = mountEditor('docker')
+        try {
+            await wrapper.vm.show()
+            await wrapper.get('button[title="刷新"]').trigger('click')
+            await flushPromises()
+            expect(wrapper.get('[role="alert"]').text()).toContain('配置加载失败，已保留原内容')
+            expect(wrapper.get<HTMLTextAreaElement>('textarea[aria-label="compose"]').element.value).toBe('original')
+            expect(wrapper.find('button[title="重试加载配置"]').exists()).toBe(true)
+            expect(wrapper.get('button.btn-emerald').find('.fa-spinner').exists()).toBe(false)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('shows runtime configuration without redundant explanation or empty-history notes', async () => {
+        vi.mocked(api.composeDockerInspect).mockResolvedValueOnce({ success: true, payload: { content: 'services: {}', source: 'runtime' } })
+        vi.mocked(api.composeHistoryList).mockResolvedValueOnce({ success: true, payload: [] })
+        const wrapper = mountEditor('docker', true)
+        try {
+            await wrapper.vm.show()
+            const version = wrapper.get('section[aria-label="配置版本"]')
+            expect(version.classes()).not.toContain('panel-frame')
+            expect(version.find('.compose-version-toolbar').exists()).toBe(true)
+            expect(version.get('select').classes()).toContain('compose-version-select')
+            expect(version.text()).not.toContain('当前为运行态反推结果，建议核对后再提交')
+            expect(version.text()).not.toContain('暂无部署记录')
+            expect(wrapper.get<HTMLButtonElement>('button.btn-emerald').element.disabled).toBe(true)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it.each(['docker', 'swarm'] as const)('preserves %s drafts and synchronizes the selector with editor focus', async target => {
+        vi.mocked(target === 'docker' ? api.composeDockerInspect : api.composeSwarmInspect).mockResolvedValue({ success: true, payload: { content: 'original', envContent: 'MODE=old', fileModTime: 1700000000 } })
+        const wrapper = mountEditor(target)
+        try {
+            await wrapper.vm.show()
+            expect(wrapper.get<HTMLButtonElement>('button[aria-expanded="false"]').element.disabled).toBe(true)
+            expect(wrapper.get('button.tab-btn:first-child').attributes('aria-pressed')).toBe('true')
+            await wrapper.get('textarea[aria-label="compose"]').setValue('edited')
+            expect(wrapper.get('section[aria-label="配置文件"]').text()).toContain('未提交修改')
+            await wrapper.get('button.tab-btn:nth-child(2)').trigger('click')
+            expect(wrapper.get('button.tab-btn:nth-child(2)').attributes('aria-pressed')).toBe('true')
+            await wrapper.get('textarea[aria-label=".env"]').setValue('MODE=new')
+            await wrapper.get('textarea[aria-label="compose"]').trigger('focusin')
+            expect(wrapper.get('button.tab-btn:first-child').attributes('aria-pressed')).toBe('true')
+            await wrapper.get('textarea[aria-label=".env"]').trigger('focusin')
+            expect(wrapper.get('button.tab-btn:nth-child(2)').attributes('aria-pressed')).toBe('true')
+            await wrapper.get('button.tab-btn:first-child').trigger('click')
+            expect(wrapper.get<HTMLTextAreaElement>('textarea[aria-label="compose"]').element.value).toBe('edited')
+            expect(wrapper.get<HTMLTextAreaElement>('textarea[aria-label=".env"]').element.value).toBe('MODE=new')
+            await wrapper.get('button[aria-expanded="false"]').trigger('click')
+            const version = wrapper.get('section[aria-label="配置版本"]')
+            expect(version.text()).toContain(new Date(1700000000 * 1000).toLocaleString(usePortal().localeMeta.tag, { hour12: false }))
+            expect(version.text()).not.toContain('文件更新时间')
+            expect(version.findAll('p.text-xs')).toHaveLength(0)
+            expect(wrapper.findAllComponents(ConfigDiff)).toHaveLength(2)
+            await wrapper.vm.show()
+            expect(wrapper.findAll('button[aria-pressed]')[0]?.attributes('aria-pressed')).toBe('true')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('keeps drafts until a pending version switch is explicitly confirmed', async () => {
+        vi.mocked(api.composeDockerInspect).mockResolvedValueOnce({ success: true, payload: { content: 'current', envContent: 'MODE=current', fileModTime: 1700000000 } })
+        vi.mocked(api.composeHistoryList).mockResolvedValueOnce({
+            success: true, payload: [{ id: 'before', time: '2026-12-09T00:00:00Z', action: 'snapshot', success: true, hasSnapshot: true }]
+        })
+        vi.mocked(api.composeHistoryInspect).mockResolvedValueOnce({ success: true, payload: { content: 'saved', envContent: 'MODE=saved', fileModTime: 1600000000 } })
+        const wrapper = mountEditor('docker', true)
+        try {
+            await wrapper.vm.show()
+            const currentLabel = wrapper.get('option[value=""]').text()
+            expect(currentLabel).toContain(new Date(1700000000 * 1000).toLocaleString(usePortal().localeMeta.tag, { hour12: false }))
+            await wrapper.get('textarea[aria-label="compose"]').setValue('draft')
+            await wrapper.get('select').setValue('before')
+            expect(api.composeHistoryInspect).not.toHaveBeenCalled()
+            expect(wrapper.get<HTMLSelectElement>('select').element.value).toBe('')
+            expect(wrapper.get<HTMLButtonElement>('button.btn-emerald').element.disabled).toBe(true)
+            expect(wrapper.get('button[title="刷新"]').attributes('disabled')).toBeDefined()
+            await wrapper.get('[role="alert"] button.btn-secondary').trigger('click')
+            expect(wrapper.get<HTMLTextAreaElement>('textarea[aria-label="compose"]').element.value).toBe('draft')
+            await wrapper.get('select').setValue('before')
+            await wrapper.get('[role="alert"] button.btn-amber').trigger('click')
+            await flushPromises()
+            expect(api.composeHistoryInspect).toHaveBeenCalledExactlyOnceWith('docker', 'demo', 'before')
+            expect(wrapper.get<HTMLTextAreaElement>('textarea[aria-label="compose"]').element.value).toBe('saved')
+            expect(wrapper.get<HTMLTextAreaElement>('textarea[aria-label=".env"]').element.value).toBe('MODE=saved')
+            expect(wrapper.get('button.btn-emerald').text()).toBe('使用此配置重建')
+            expect(wrapper.get('option[value=""]').text()).toBe(currentLabel)
+            const help = wrapper.get('.editor-file:first-child .form-help')
+            expect(help.text()).toContain('数据卷与数据库内容不会恢复')
+            expect(help.text()).not.toContain('重建将停止并替换关联容器')
+            expect(wrapper.find('.modal-footer-note').exists()).toBe(false)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('applies an explicitly selected snapshot with its .env without further edits', async () => {
         vi.mocked(api.composeSwarmInspect).mockResolvedValueOnce({ success: true, payload: { content: 'current', envContent: 'MODE=current' } })
         vi.mocked(api.composeHistoryList).mockResolvedValueOnce({
@@ -132,7 +289,8 @@ describe('component/compose', () => {
             const confirm = wrapper.get<HTMLButtonElement>('button.btn-emerald')
             expect(confirm.text()).toBe('使用此配置更新')
             expect(confirm.element.disabled).toBe(false)
-            expect(confirm.element.parentElement?.textContent).toContain('数据卷与数据库内容不会恢复')
+            expect(wrapper.get('section[aria-label="配置文件"]').text()).toContain('数据卷与数据库内容不会恢复')
+            expect(confirm.element.parentElement?.textContent).not.toContain('数据卷与数据库内容不会恢复')
             await confirm.trigger('click')
             expect(redeploy).toHaveBeenCalledExactlyOnceWith('demo', { content: 'saved', envContent: '' })
         } finally {

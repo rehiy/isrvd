@@ -62,10 +62,50 @@
     @apply flex flex-wrap gap-1.5 pt-2 border-t border-slate-100;
   }
 
+  .compose-version-toolbar {
+    @apply flex flex-wrap items-center gap-2 min-w-0;
+  }
+
+  .compose-version-toolbar select.compose-version-select {
+    @apply min-w-0 flex-1 basis-48;
+  }
+
+  .compose-version-toolbar > .action-group > .btn {
+    @apply whitespace-nowrap;
+    height: 46px;
+  }
+
+  .compose-version-toolbar > .action-group > .btn-square {
+    width: 46px;
+  }
+
+  .compose-editor-grid {
+    --compose-editor-offset: 540px;
+    @variant lg {
+      --compose-editor-offset: 460px;
+    }
+  }
+
   .panel-frame { @apply rounded-xl border border-slate-200 overflow-hidden; }
 
   .panel-frame .cm-scroller {
     overflow: auto;
+  }
+
+  .editor-file .form-label {
+    @apply hidden lg:flex items-center mb-0 px-3 py-2 bg-slate-50 border border-slate-200 border-b-0 rounded-t-xl font-mono normal-case tracking-normal text-slate-600;
+  }
+
+  .editor-file .panel-frame {
+    @apply lg:rounded-t-none;
+  }
+
+  .editor-file .form-help {
+    @apply text-slate-500 leading-relaxed;
+  }
+
+  .editor-file .form-help.text-amber-700 {
+    @apply text-amber-700;
   }
 
   /* 列表/表格主副标题文字 */
@@ -122,6 +162,38 @@
     @apply bg-white rounded-xl shadow-2xl border border-slate-200;
     max-height: calc(100vh - 2rem);
     max-height: calc(100dvh - 2rem);
+  }
+
+  .modal-footer {
+    @apply flex flex-wrap justify-end gap-3 px-4 py-4 sm:px-6 border-t border-slate-200/50 bg-slate-50/50 flex-shrink-0;
+  }
+
+  .modal-footer-note {
+    @apply w-full min-w-0;
+  }
+
+  .modal-footer-inline {
+    @apply grid grid-cols-2 items-center;
+    @variant sm {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+  }
+
+  .modal-footer-inline > .modal-footer-note {
+    @apply hidden sm:block w-auto truncate;
+  }
+
+  .modal-footer-inline > .btn {
+    @apply w-auto min-w-0 h-auto min-h-9 whitespace-normal;
+    overflow-wrap: anywhere;
+  }
+
+  .modal-footer-inline > .btn:first-child {
+    @apply sm:col-start-2;
+  }
+
+  .modal-footer-inline > .btn > i {
+    flex-shrink: 0;
   }
 
   .modal-backdrop {

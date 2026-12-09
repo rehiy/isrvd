@@ -42,8 +42,9 @@ class RedeployModal extends Vue {
     submitting = false
     loadedContent = ''
     loadedEnv = ''
-    currentConfig: { content: string, env: string } | null = null
+    currentConfig: { content: string, env: string, fileModTime: number } | null = null
     showDiff = false
+    activeFile: 'compose.yml' | '.env' = 'compose.yml'
     pendingSwitch: { force: boolean, revision: string } | null = null
     lastLoad = { force: false, revision: '' }
     loadGeneration = 0
@@ -112,14 +113,21 @@ class RedeployModal extends Vue {
     }
 
     get configDetails() {
-        const parts: string[] = []
-        if (this.composeSource === 'runtime') {
-            parts.push(this.$t('当前为运行态反推结果，建议核对后再提交'))
-        }
-        if (this.composeFileModTime) {
-            parts.push(this.$t('文件更新时间：{0}', new Date(this.composeFileModTime * 1000).toLocaleString(this.portal.localeMeta.tag, { hour12: false })))
-        }
-        return parts.join('；')
+        return this.composeFileModTime
+            ? this.$t('文件更新时间：{0}', new Date(this.composeFileModTime * 1000).toLocaleString(this.portal.localeMeta.tag, { hour12: false }))
+            : ''
+    }
+
+    get currentConfigLabel() {
+        const time = this.currentConfig?.fileModTime
+        const label = this.$t('当前配置')
+        return time ? `${label} · ${new Date(time * 1000).toLocaleString(this.portal.localeMeta.tag, { hour12: false })}` : label
+    }
+
+    get configWarning() {
+        return this.loadedRevision
+            ? this.$t('历史配置将替换当前配置并重建实例；数据卷与数据库内容不会恢复。')
+            : this.$t(this.target === 'docker' ? '重建将停止并替换关联容器。' : '更新将替换运行中的服务实例。')
     }
 
     async show() {
@@ -142,6 +150,7 @@ class RedeployModal extends Vue {
         this.loadedEnv = ''
         this.currentConfig = null
         this.showDiff = false
+        this.activeFile = 'compose.yml'
         this.pendingSwitch = null
         this.isOpen = true
         await this.loadCompose()
@@ -197,7 +206,7 @@ class RedeployModal extends Vue {
             this.loadedEnv = this.envContent
             if (!revision) {
                 if (!force) {
-                    this.currentConfig = { content: this.loadedContent, env: this.loadedEnv }
+                    this.currentConfig = { content: this.loadedContent, env: this.loadedEnv, fileModTime: payload.fileModTime || 0 }
                 } else if (this.currentConfig) {
                     this.currentConfig.env = this.loadedEnv
                 }
@@ -283,70 +292,81 @@ export default toNative(RedeployModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="title" :loading="busy" allow-close-while-loading :close-disabled="submitting" :confirm-disabled="!canSubmit" max-width-class="max-w-6xl" confirm-class="btn-emerald" @confirm="handleConfirm">
-    <template #header-actions>
-      <button type="button" class="btn-icon-sm" :disabled="busy" :aria-busy="refreshing" :title="refreshTitle" @click="requestLoad(true)">
-        <i :class="refreshing ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'"></i>
-      </button>
-    </template>
-
-    <div v-if="canReadHistory" class="mb-3">
-      <div class="flex items-center justify-between gap-2 mb-1">
-        <label class="form-label mb-0">{{ $t('配置版本') }}</label>
-        <div class="action-group-sm">
-          <span v-if="dirty" class="text-xs text-amber-600">{{ $t('未提交修改') }}</span>
-          <button type="button" class="btn-icon-sm" :disabled="busy || historyLoading" :aria-busy="historyLoading" :title="$t('刷新部署记录')" @click="loadHistory">
-            <i :class="historyLoading ? 'fas fa-spinner fa-spin' : 'fas fa-clock-rotate-left'"></i>
+  <BaseModal v-model="isOpen" :title="title" :loading="busy" :confirm-loading="submitting" inline-footer-note allow-close-while-loading :close-disabled="submitting" :confirm-disabled="!canSubmit" max-width-class="max-w-6xl" body-class="px-4 py-4 sm:px-6 overflow-y-auto space-y-4" confirm-class="btn-emerald" @confirm="handleConfirm">
+    <section class="space-y-2" :aria-label="$t('配置版本')">
+      <h2 class="text-sm font-semibold text-slate-700">{{ $t('配置版本') }}</h2>
+      <div class="compose-version-toolbar">
+        <select v-if="canReadHistory" v-model="selectedRevision" class="input compose-version-select" :aria-label="$t('配置版本')" :title="configDetails" :disabled="busy || historyLoading || !!pendingSwitch" @change="requestLoad(false, selectedRevision)">
+          <option value="">{{ currentConfigLabel }}</option>
+          <option v-if="loadedVersionMissing" :value="loadedRevision" disabled>{{ $t('已加载的历史配置') }}</option>
+          <option v-for="record in history" :key="record.id" :value="record.id" :disabled="!record.hasSnapshot">{{ historyLabel(record) }}</option>
+        </select>
+        <p v-else class="text-sm font-semibold text-slate-700 flex-1 min-w-0" :title="configDetails">{{ currentConfigLabel }}</p>
+        <div class="action-group flex-wrap">
+          <button v-if="canReadHistory" type="button" class="btn btn-secondary btn-square" :disabled="busy || historyLoading" :aria-busy="historyLoading" :aria-label="$t('刷新部署记录')" :title="$t('刷新部署记录')" @click="loadHistory">
+            <i :class="historyLoading ? 'fas fa-spinner fa-spin' : 'fas fa-clock-rotate-left'" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="btn btn-secondary" :disabled="busy || !!pendingSwitch" :aria-busy="refreshing" :title="refreshTitle" @click="requestLoad(true)">
+            <i :class="refreshing ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('从运行态读取') }}
           </button>
         </div>
       </div>
-      <select v-model="selectedRevision" class="input" :disabled="busy || historyLoading || !!pendingSwitch" @change="requestLoad(false, selectedRevision)">
-        <option value="">{{ $t('当前配置') }}</option>
-        <option v-if="loadedVersionMissing" :value="loadedRevision" disabled>{{ $t('已加载的历史配置') }}</option>
-        <option v-for="record in history" :key="record.id" :value="record.id" :disabled="!record.hasSnapshot">{{ historyLabel(record) }}</option>
-      </select>
-      <p v-if="historyLoading" class="text-xs text-slate-500 mt-1" role="status">{{ $t('正在加载部署记录...') }}</p>
-      <p v-else-if="historyError" class="text-sm text-red-500 mt-1" role="alert">{{ $t('部署记录加载失败') }}</p>
-      <p v-else-if="history.length === 0" class="form-help">{{ $t('暂无部署记录') }}</p>
-    </div>
-    <div v-if="pendingSwitch" class="modal-warning mb-3" role="alert">
+      <p v-if="canReadHistory && historyError" class="text-sm text-red-500" role="alert">{{ $t('部署记录加载失败') }}</p>
+    </section>
+
+    <div v-if="pendingSwitch" class="modal-warning" role="alert">
       <p class="mb-2">{{ $t('当前修改尚未提交，切换配置将丢弃这些修改。') }}</p>
       <div class="flex flex-wrap gap-2">
         <button type="button" class="btn btn-secondary" @click="pendingSwitch = null">{{ $t('保留编辑') }}</button>
         <button type="button" class="btn btn-amber" @click="discardAndLoad"><i class="fas fa-rotate-left"></i>{{ $t('放弃修改并切换') }}</button>
       </div>
     </div>
-    <div v-if="loadError" class="flex flex-wrap items-center gap-2 mb-3" role="alert">
+    <div v-if="loadError" class="flex flex-wrap items-center gap-2" role="alert">
       <span class="text-sm text-red-500">{{ loadedContent ? $t('配置加载失败，已保留原内容') : $t('配置加载失败') }}</span>
       <button type="button" class="btn-icon-sm" :title="$t('重试加载配置')" @click="requestLoad(lastLoad.force, lastLoad.revision)"><i class="fas fa-rotate"></i></button>
     </div>
-    <p v-if="busy" class="text-sm text-slate-500 mb-3" role="status">{{ submitting ? $t('正在重建应用...') : $t('正在读取配置...') }}</p>
-    <div v-if="diffFiles.length" class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-      <button type="button" class="btn btn-secondary" :aria-expanded="showDiff" @click="showDiff = !showDiff">
-        <i class="fas fa-code-compare" aria-hidden="true"></i>{{ showDiff ? $t('返回编辑') : $t('查看改动') }}
-      </button>
-      <p v-if="showDiff" class="text-xs text-slate-500">{{ $t('已读取配置 → 待提交配置') }}</p>
-    </div>
-    <div v-if="showDiff && diffFiles.length" class="space-y-3">
-      <ConfigDiff v-for="file in diffFiles" :key="file.filename" v-bind="file" />
-      <p class="form-help">{{ $t('对比已读取的文本，不代表实时配置或部署结果。') }}</p>
-    </div>
-    <div v-show="!showDiff || !diffFiles.length" class="grid gap-3 sm:grid-cols-2">
-      <div class="min-w-0">
-        <ComposeEditor v-model="composeContent" :disabled="busy" height="min(42vh, 360px)" />
+    <section class="space-y-3" :aria-label="$t('配置文件')" :aria-busy="modalLoading">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-info flex-wrap">
+          <h2 class="text-sm font-semibold text-slate-700">{{ $t('配置文件') }}</h2>
+          <span v-if="modalLoading" class="text-xs text-slate-500" role="status" :aria-label="$t('正在读取配置...')"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i></span>
+          <span v-if="dirty" class="text-xs text-amber-600" role="status">{{ $t('未提交修改') }}</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="busy || !diffFiles.length" :aria-expanded="showDiff && !!diffFiles.length" @click="showDiff = !showDiff">
+          <i class="fas fa-code-compare" aria-hidden="true"></i>{{ showDiff && diffFiles.length ? $t('返回编辑') : $t('查看改动') }}
+        </button>
       </div>
-      <div class="min-w-0">
-        <ComposeEditor v-model="envContent" filename=".env" :disabled="busy" height="min(42vh, 360px)" />
+      <div v-if="showDiff && diffFiles.length" class="space-y-3">
+        <p class="text-xs text-slate-500">{{ $t('已读取配置 → 待提交配置') }}</p>
+        <ConfigDiff v-for="file in diffFiles" :key="file.filename" v-bind="file" />
+        <p class="form-help">{{ $t('对比已读取的文本，不代表实时配置或部署结果。') }}</p>
       </div>
-      <p v-if="configDetails" class="form-help sm:col-span-2">{{ configDetails }}</p>
-    </div>
-    <template #footer-note>
-      <div class="modal-warning">
-        <p v-if="projectName" class="font-semibold break-all">{{ $t('项目：{0}', projectName) }}</p>
-        <p>{{ warning }}</p>
-        <p v-if="loadedRevision">{{ $t('历史配置将替换当前配置并重建实例；数据卷与数据库内容不会恢复。') }}</p>
+      <div v-show="!showDiff || !diffFiles.length" class="space-y-3">
+        <div class="tab-group w-fit lg:hidden" role="group" :aria-label="$t('配置文件')">
+          <button type="button" class="tab-btn font-mono" :class="activeFile === 'compose.yml' ? 'tab-btn-active' : 'tab-btn-inactive'" :aria-pressed="activeFile === 'compose.yml'" :disabled="busy" @click="activeFile = 'compose.yml'">compose.yml</button>
+          <button type="button" class="tab-btn font-mono" :class="activeFile === '.env' ? 'tab-btn-active' : 'tab-btn-inactive'" :aria-pressed="activeFile === '.env'" :disabled="busy" @click="activeFile = '.env'">.env</button>
+        </div>
+        <div class="compose-editor-grid grid gap-4 lg:grid-cols-2">
+          <div class="min-w-0" :class="activeFile === 'compose.yml' ? '' : 'hidden lg:block'" @focusin="activeFile = 'compose.yml'">
+            <ComposeEditor v-model="composeContent" class="editor-file" :disabled="busy" :line-wrapping="false" height="clamp(220px, calc(100dvh - var(--compose-editor-offset)), 560px)">
+              <template #help>
+                <p class="form-help" :class="loadedRevision ? 'text-amber-700' : 'text-slate-500'" :title="warning">{{ configWarning }}</p>
+              </template>
+            </ComposeEditor>
+          </div>
+          <div class="min-w-0" :class="activeFile === '.env' ? '' : 'hidden lg:block'" @focusin="activeFile = '.env'">
+            <ComposeEditor v-model="envContent" class="editor-file" filename=".env" :disabled="busy" :line-wrapping="false" height="clamp(220px, calc(100dvh - var(--compose-editor-offset)), 560px)">
+              <template #help>
+                <p class="form-help">{{ $t('每行 KEY=VALUE，用于 Compose 变量插值') }}</p>
+                <p class="form-help lg:hidden" :class="loadedRevision ? 'text-amber-700' : 'text-slate-500'" :title="warning">{{ configWarning }}</p>
+              </template>
+            </ComposeEditor>
+          </div>
+        </div>
       </div>
-    </template>
+      <p v-if="showDiff && diffFiles.length" class="form-help" :class="loadedRevision ? 'text-amber-700' : 'text-slate-500'" :title="warning">{{ configWarning }}</p>
+    </section>
+
     <template #confirm-text>{{ confirmText }}</template>
   </BaseModal>
 </template>
