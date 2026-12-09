@@ -110,8 +110,8 @@ export default toNative(NodePortMaps)
         </div>
         <div class="action-group">
           <PageSearch v-model="searchText" search-key="node-portmaps" :placeholder="$t('搜索端口、目标或备注...')" focus-color="orange" type-to-search />
-          <button class="btn btn-secondary" @click="portal.nodeLoad()">
-            <i class="fas fa-rotate"></i>{{ $t('刷新') }}
+          <button class="btn btn-secondary" :disabled="portal.nodesFetching" :aria-busy="portal.nodesFetching" @click="portal.nodeLoad()">
+            <i :class="portal.nodesFetching ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('刷新') }}
           </button>
           <button v-if="canUpdate" class="btn btn-orange" @click="openAdd">
             <i class="fas fa-plus"></i>{{ $t('添加转发') }}
@@ -130,8 +130,8 @@ export default toNative(NodePortMaps)
           </div>
         </div>
         <div class="action-group-sm">
-          <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="portal.nodeLoad()">
-            <i class="fas fa-rotate text-sm"></i>
+          <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="portal.nodesFetching" :aria-busy="portal.nodesFetching" @click="portal.nodeLoad()">
+            <i :class="['fas text-sm', portal.nodesFetching ? 'fa-spinner fa-spin' : 'fa-rotate']" aria-hidden="true"></i>
           </button>
           <button v-if="canUpdate" class="btn btn-orange btn-square" :title="$t('添加转发')" @click="openAdd">
             <i class="fas fa-plus text-sm"></i>
@@ -208,7 +208,7 @@ export default toNative(NodePortMaps)
               </td>
               <td class="td-text font-mono">{{ item.target }}</td>
               <td class="px-4 py-3">
-                <PortMapActions :item="item" compact @edit="openEdit" @success="portal.nodeLoad(true)" />
+                <PortMapActions :item="item" compact @edit="openEdit" @success="portal.nodeRefreshAfterWrite()" />
               </td>
             </tr>
           </tbody>
@@ -242,11 +242,11 @@ export default toNative(NodePortMaps)
             <code class="code-chip bg-slate-100 min-w-0">{{ item.target }}</code>
           </div>
 
-          <PortMapActions :item="item" @edit="openEdit" @success="portal.nodeLoad(true)" />
+          <PortMapActions :item="item" @edit="openEdit" @success="portal.nodeRefreshAfterWrite()" />
         </div>
       </div>
     </template>
   </div>
 
-  <NodePortMapModal ref="portmapModalRef" @success="portal.nodeLoad(true)" />
+  <NodePortMapModal ref="portmapModalRef" @success="portal.nodeRefreshAfterWrite()" />
 </template>

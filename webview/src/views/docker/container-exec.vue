@@ -23,6 +23,7 @@ class ContainerTerminal extends Vue {
     private destroyed = false
 
     get containerId() { return this.$route.params.id as string }
+    get containerLabel() { return this.container ? `${this.container.name || this.containerId} · ${this.container.image}` : this.containerId }
     get connected() { return this.adapter?.connected ?? false }
 
     mounted() {
@@ -36,8 +37,12 @@ class ContainerTerminal extends Vue {
 
     async loadContainer() {
         const id = this.containerId
+        if (!this.portal.hasPerm('GET /api/docker/containers')) {
+            this.handleConnect()
+            return
+        }
         try {
-            const res = await api.dockerContainerList(true, { id: [id] })
+            const res = await api.dockerTerminalContainer(id)
             if (this.destroyed || id !== this.containerId) {
                 return
             }
@@ -48,11 +53,15 @@ class ContainerTerminal extends Vue {
                 return
             }
             this.handleConnect()
-        } catch {}
+        } catch {
+            if (!this.destroyed && id === this.containerId) {
+                this.handleConnect()
+            }
+        }
     }
 
     handleConnect() {
-        if (this.connected || !this.container) {
+        if (this.connected || !this.portal.hasPerm('GET /api/docker/container/:id/exec')) {
             return
         }
         this.adapter = new WsTerminal(wsUrl(`docker/container/${encodeURIComponent(this.containerId)}/exec?token=${this.portal.token ?? ''}&shell=${encodeURIComponent(this.shell)}`))
@@ -79,7 +88,7 @@ export default toNative(ContainerTerminal)
             </div>
             <div>
               <h1 class="title-text">{{ $t('容器终端') }}</h1>
-              <p class="text-xs text-slate-500 font-mono truncate max-w-xs">{{ container ? `${container.name || container.id} · ${container.image}` : $t('加载中...') }}</p>
+              <p class="text-xs text-slate-500 font-mono truncate max-w-xs">{{ containerLabel }}</p>
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -103,7 +112,7 @@ export default toNative(ContainerTerminal)
             </div>
             <div class="min-w-0">
               <h1 class="title-text">{{ $t('容器终端') }}</h1>
-              <p class="text-xs text-slate-500 font-mono truncate">{{ container ? `${container.name || container.id} · ${container.image}` : $t('加载中...') }}</p>
+              <p class="text-xs text-slate-500 font-mono truncate">{{ containerLabel }}</p>
             </div>
           </div>
           <div class="action-group-sm">

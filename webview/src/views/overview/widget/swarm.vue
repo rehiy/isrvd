@@ -19,7 +19,7 @@ class SwarmOverview extends Vue {
 
     // ─── 数据属性 ───
     swarmInfo: SwarmInfo | null = null
-    loading = false
+    private infoRequest: Promise<void> | null = null
     trendLoading = false
     trendFailed = false
     services: SwarmServiceTrend[] = []
@@ -92,7 +92,10 @@ class SwarmOverview extends Vue {
     }
 
     load() {
-        return Promise.all([this.loadInfo(), this.loadTrends(this.range)])
+        if (!this.trendLoading) {
+            void this.loadTrends(this.range)
+        }
+        return this.infoRequest ??= this.loadInfo().finally(() => { this.infoRequest = null })
     }
 
     @Watch('range')
@@ -105,9 +108,7 @@ class SwarmOverview extends Vue {
         const concurrency = 4
         for (let offset = 0; offset < targets.length && !signal.aborted; offset += concurrency) {
             const results = await Promise.allSettled(targets.slice(offset, offset + concurrency).map(async target => {
-                const { payload } = await api.monitorSwarmInspect(since, {
-                    signal, inlineErrors: true, timeout: 10000, nodeId: target,
-                })
+                const { payload } = await api.monitorSwarmInspect(since, target, signal)
                 return payload && { ...payload, target }
             }))
             for (const result of results) {
@@ -128,11 +129,10 @@ class SwarmOverview extends Vue {
         this.request = request
         this.trendLoading = true
         const range = this.range
-        const config = { signal: request.signal, inlineErrors: true, timeout: 10000 }
         try {
             const [{ payload: tasks = [] }, nodes] = await Promise.all([
-                api.swarmTaskList('', config),
-                this.portal.hasPerm('GET /api/swarm/nodes') ? api.swarmNodeList(config).catch(() => undefined) : undefined,
+                api.swarmTaskList(undefined, { signal: request.signal, inlineErrors: true }),
+                this.portal.hasPerm('GET /api/swarm/nodes') ? api.swarmMonitorNodes(request.signal).catch(() => undefined) : undefined,
             ])
             const clusterNodes = new Set([...tasks.map(task => task.nodeID), ...(nodes?.payload?.map(node => node.id) ?? [])])
             const hasRunningTasks = tasks.some(task => task.state === 'running')
@@ -179,8 +179,11 @@ class SwarmOverview extends Vue {
         }
     }
 
-    async loadInfo() {
-        this.loading = true
+    get loading() {
+        return this.infoRequest !== null
+    }
+
+    private async loadInfo() {
         try {
             if (!this.portal.hasPerm('GET /api/swarm/info')) {
                 this.swarmInfo = null
@@ -190,8 +193,6 @@ class SwarmOverview extends Vue {
             this.swarmInfo = payload && Object.keys(payload).length ? { ...payload } : null
         } catch {
             this.swarmInfo = null
-        } finally {
-            this.loading = false
         }
     }
 }

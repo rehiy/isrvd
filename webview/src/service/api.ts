@@ -1,7 +1,8 @@
-import type { AxiosRequestConfig } from 'axios'
+import { isAxiosError } from 'axios'
+
+import { nodePath } from '@/helper/node'
 
 import { http, httpBlob, absUrl } from './client'
-import type { HttpRequestConfig } from './client'
 import type {
     // Overview
     BootstrapData,
@@ -143,28 +144,51 @@ import type {
     NodeCreateResult,
 } from './types'
 
+const MONITOR_TIMEOUT = 5_000
+const CONFIG_RELOAD_STATUSES = [502, 503]
+
+const remoteUploadOptions = (onProgress?: (percent: number) => void) => ({
+    headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress: onProgress && (({ loaded, total }: { loaded: number; total?: number }) => {
+        if (total) {
+            onProgress(Math.floor((loaded / total) * 100))
+        }
+    }),
+})
+
+export const isConfigReloadError = (error: unknown) => {
+    const status = isAxiosError(error) ? error.response?.status : undefined
+    return status !== undefined && CONFIG_RELOAD_STATUSES.includes(status)
+}
+
 // API 服务类，统一管理所有 API 请求
 class ApiService {
     // ==================== Overview 系统概览 ====================
 
-    overviewBootstrap(config?: AxiosRequestConfig) {
-        return http.get<BootstrapData>('overview/bootstrap', config)
+    overviewBootstrap(afterConfigSave = false) {
+        return http.get<BootstrapData>('overview/bootstrap', afterConfigSave
+            ? { headers: { 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(15_000) }
+            : { timeout: 10_000 })
     }
 
-    overviewVersion(config?: AxiosRequestConfig) {
-        return http.get<SystemVersionInfo>('overview/version', config)
+    overviewVersion() {
+        return http.get<SystemVersionInfo>('overview/version', { timeout: 35_000 })
     }
 
-    overviewUpgrade(config?: AxiosRequestConfig) {
-        return http.post('overview/upgrade', {}, config)
+    overviewCurrentVersion(signal: AbortSignal, deadline?: number) {
+        const timeout = deadline === undefined ? 10_000 : Math.min(10_000, Math.max(1, deadline - Date.now()))
+        return http.get<SystemVersionInfo>('overview/version', { params: { current: 1 }, timeout, signal })
+    }
+
+    overviewUpgrade(signal: AbortSignal) {
+        return http.post('overview/upgrade', {}, { timeout: 10_000, signal })
     }
 
     // ==================== System 系统相关 ====================
 
-    systemConfig(config?: HttpRequestConfig) {
+    systemConfig(signal?: AbortSignal, revision?: string) {
         return http.get<AllConfig | SystemConfigResult>('system/config', {
-            ...config,
-            params: { stored: true },
+            params: { stored: true }, signal, silentStatuses: revision ? CONFIG_RELOAD_STATUSES : undefined,
         })
     }
 
@@ -286,8 +310,8 @@ class ApiService {
         return http.post<void>('filer/rename', { path, target })
     }
 
-    filerMkdir(path: string, config?: AxiosRequestConfig) {
-        return http.post<void>('filer/dir', { path }, config)
+    filerMkdir(path: string) {
+        return http.post<void>('filer/dir', { path })
     }
 
     filerCreate(path: string, content = '', createOnly?: boolean) {
@@ -318,12 +342,11 @@ class ApiService {
         return http.post<void>('filer/unzip', { path, targetDir: targetDir || undefined })
     }
 
-    filerUpload(formData: FormData, config: AxiosRequestConfig = {}) {
+    filerUpload(formData: FormData, onProgress?: (percent: number) => void, signal?: AbortSignal) {
         return http.post<void>('filer/upload', formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data'
-            },
-            ...config
+            headers: { 'Content-Type': 'multipart/form-data' },
+            onUploadProgress: onProgress && (e => onProgress(e.total ? Math.round((e.loaded / e.total) * 100) : 0)),
+            signal,
         })
     }
 
@@ -345,8 +368,8 @@ class ApiService {
     // ==================== APISIX 管理相关 ====================
 
     // 路由管理
-    apisixRouteList() {
-        return http.get<ApisixRoute[]>('apisix/routes')
+    apisixRouteList(signal?: AbortSignal) {
+        return http.get<ApisixRoute[]>('apisix/routes', { signal })
     }
 
     apisixRouteInspect(id: string) {
@@ -370,8 +393,8 @@ class ApiService {
     }
 
     // Consumer 管理
-    apisixConsumerList() {
-        return http.get<ApisixConsumer[]>('apisix/consumers')
+    apisixConsumerList(signal?: AbortSignal) {
+        return http.get<ApisixConsumer[]>('apisix/consumers', { signal })
     }
 
     apisixConsumerCreate(data: ApisixConsumerCreate) {
@@ -387,8 +410,8 @@ class ApiService {
     }
 
     // 访问授权管理
-    apisixWhitelistInspect() {
-        return http.get<ApisixRoute[]>('apisix/whitelist')
+    apisixWhitelistInspect(signal?: AbortSignal) {
+        return http.get<ApisixRoute[]>('apisix/whitelist', { signal })
     }
 
     apisixWhitelistCreate(payload: ApisixWhitelistCreate) {
@@ -400,8 +423,8 @@ class ApiService {
     }
 
     // PluginConfig 管理
-    apisixPluginConfigList() {
-        return http.get<ApisixPluginConfig[]>('apisix/plugin-configs')
+    apisixPluginConfigList(signal?: AbortSignal) {
+        return http.get<ApisixPluginConfig[]>('apisix/plugin-configs', { signal })
     }
 
     apisixPluginConfigCreate(data: ApisixPluginConfigUpsert) {
@@ -417,8 +440,8 @@ class ApiService {
     }
 
     // Upstream 管理
-    apisixUpstreamList() {
-        return http.get<ApisixUpstream[]>('apisix/upstreams')
+    apisixUpstreamList(signal?: AbortSignal) {
+        return http.get<ApisixUpstream[]>('apisix/upstreams', { signal })
     }
 
     apisixUpstreamCreate(data: ApisixUpstreamCreate) {
@@ -434,8 +457,8 @@ class ApiService {
     }
 
     // SSL 管理
-    apisixSSLList() {
-        return http.get<ApisixSSL[]>('apisix/ssls')
+    apisixSSLList(signal?: AbortSignal) {
+        return http.get<ApisixSSL[]>('apisix/ssls', { signal })
     }
 
     apisixSSLCreate(data: ApisixSSLCreate) {
@@ -457,7 +480,7 @@ class ApiService {
     // ==================== Caddy 网关相关 ====================
 
     caddyInfoInspect() {
-        return http.get<CaddyInfo>('caddy/info')
+        return http.get<CaddyInfo>('caddy/info', { timeout: 10_000 })
     }
 
     caddyGlobalInspect() {
@@ -576,14 +599,26 @@ class ApiService {
 
     // Docker 概览信息
     dockerInfo() {
-        return http.get<DockerInfo>('docker/info')
+        return http.get<DockerInfo>('docker/info', { timeout: 10_000 })
     }
 
     // 容器管理
-    dockerContainerList(all = false, filters?: { id?: string[]; name?: string[]; health?: string[] }, config?: HttpRequestConfig) {
+    dockerContainerList(all = false, filters?: { id?: string[]; name?: string[] }, signal?: AbortSignal) {
         return http.get<DockerContainerInfo[]>('docker/containers', {
-            ...config,
-            params: { all, filters: filters && JSON.stringify(filters) }
+            params: { all, filters: filters && JSON.stringify(filters) }, signal, timeout: 10_000,
+        })
+    }
+
+    dockerUnhealthyContainers(signal: AbortSignal) {
+        return http.get<DockerContainerInfo[]>('docker/containers', {
+            params: { all: true, filters: JSON.stringify({ health: ['unhealthy'] }) },
+            signal, timeout: MONITOR_TIMEOUT, inlineErrors: true,
+        })
+    }
+
+    dockerTerminalContainer(id: string) {
+        return http.get<DockerContainerInfo[]>('docker/containers', {
+            params: { all: true, filters: JSON.stringify({ id: [id] }) }, timeout: 10_000, inlineErrors: true,
         })
     }
 
@@ -595,8 +630,8 @@ class ApiService {
         return http.post<void>(`docker/container/${id}/action`, { action })
     }
 
-    dockerContainerCreate(data: DockerContainerCreate, config?: AxiosRequestConfig) {
-        return http.post<DockerContainerCreateResult>('docker/container', data, config)
+    dockerContainerCreate(data: DockerContainerCreate, signal: AbortSignal) {
+        return http.post<DockerContainerCreateResult>('docker/container', data, { timeout: 120_000, signal })
     }
 
     dockerContainerLogs(id: string, tail = '100', signal?: AbortSignal) {
@@ -635,18 +670,9 @@ class ApiService {
         return absUrl(`docker/container/${id}/file/download?${params.toString()}`)
     }
 
-    dockerContainerFileUpload(id: string, path: string, formData: FormData, onProgress?: (percent: number) => void, config: AxiosRequestConfig = {}) {
+    dockerContainerFileUpload(id: string, path: string, formData: FormData, onProgress?: (percent: number) => void, signal?: AbortSignal) {
         return http.post<void>(`docker/container/${id}/file/upload`, formData, {
-            ...config,
-            params: { ...config.params, path },
-            headers: { ...config.headers, 'Content-Type': 'multipart/form-data' },
-            onUploadProgress: onProgress
-                ? (e) => {
-                    if (e.total) {
-                        onProgress(Math.floor((e.loaded / e.total) * 100))
-                    }
-                }
-                : undefined,
+            ...remoteUploadOptions(onProgress), params: { path }, signal,
         })
     }
 
@@ -654,8 +680,8 @@ class ApiService {
         return http.delete<void>(`docker/container/${id}/file/rm`, { params: { path, recursive: recursive || undefined } })
     }
 
-    dockerContainerFileMkdir(id: string, path: string, config?: AxiosRequestConfig) {
-        return http.post<void>(`docker/container/${id}/file/mkdir`, { path }, config)
+    dockerContainerFileMkdir(id: string, path: string) {
+        return http.post<void>(`docker/container/${id}/file/mkdir`, { path })
     }
 
     dockerContainerFileRename(id: string, oldPath: string, newPath: string) {
@@ -777,11 +803,15 @@ class ApiService {
     // ==================== Docker Swarm ====================
 
     swarmInfo() {
-        return http.get<SwarmInfo>('swarm/info')
+        return http.get<SwarmInfo>('swarm/info', { timeout: 10_000 })
     }
 
-    swarmNodeList(config?: HttpRequestConfig) {
-        return http.get<SwarmNodeInfo[]>('swarm/nodes', config)
+    swarmNodeList() {
+        return http.get<SwarmNodeInfo[]>('swarm/nodes')
+    }
+
+    swarmMonitorNodes(signal: AbortSignal) {
+        return http.get<SwarmNodeInfo[]>('swarm/nodes', { signal, timeout: 10_000, inlineErrors: true })
     }
 
     swarmJoinToken() {
@@ -810,7 +840,7 @@ class ApiService {
     }
 
     swarmServiceInspect(id: string) {
-        return http.get<SwarmServiceDetail>(`swarm/service/${id}`)
+        return http.get<SwarmServiceDetail>(`swarm/service/${id}`, { timeout: 10_000 })
     }
 
     swarmServiceAction(id: string, action: string, replicas?: number) {
@@ -829,8 +859,10 @@ class ApiService {
         return http.get<{ logs: string[] }>(`swarm/service/${id}/logs`, { params: { tail }, signal })
     }
 
-    swarmTaskList(serviceID = '', config?: HttpRequestConfig) {
-        return http.get<SwarmTask[]>('swarm/tasks', { ...config, params: serviceID ? { serviceID } : {} })
+    swarmTaskList(serviceID?: string, options?: { signal?: AbortSignal; inlineErrors?: boolean }) {
+        return http.get<SwarmTask[]>('swarm/tasks', {
+            ...options, params: serviceID ? { serviceID } : undefined, timeout: 10_000,
+        })
     }
 
     // ==================== Compose 部署 ====================
@@ -888,32 +920,38 @@ class ApiService {
 
     // ==================== 监控查询 ====================
 
-    monitorHostInspect(params: { since: 0 }, config?: HttpRequestConfig): Promise<{ payload?: MonitorHostRecord | null }>
-    monitorHostInspect(params?: { since?: number }, config?: HttpRequestConfig): Promise<{ payload?: MonitorHostRecord[] }>
-    monitorHostInspect(params?: { since?: number }, config?: HttpRequestConfig): Promise<{ payload?: MonitorHostRecord | MonitorHostRecord[] | null }> {
-        return http.get<MonitorHostRecord | MonitorHostRecord[] | null>('monitor/host', { ...config, params })
+    monitorHostInspect(params: { since: 0 }, signal?: AbortSignal): Promise<{ payload?: MonitorHostRecord | null }>
+    monitorHostInspect(params: { since: number }, signal?: AbortSignal): Promise<{ payload?: MonitorHostRecord[] }>
+    monitorHostInspect(params: { since: number }, signal?: AbortSignal): Promise<{ payload?: MonitorHostRecord | MonitorHostRecord[] | null }> {
+        return http.get<MonitorHostRecord | MonitorHostRecord[] | null>('monitor/host', { params, signal, timeout: 10_000 })
     }
 
-    monitorContainerInspect(params: { id: string; since: 0 }, config?: HttpRequestConfig): Promise<{ payload?: MonitorContainerRecord | null }>
-    monitorContainerInspect(params: { id: string; name?: string; since?: number }, config?: HttpRequestConfig): Promise<{ payload?: MonitorContainerRecord[] }>
-    monitorContainerInspect(params: { id: string; name?: string; since?: number }, config?: HttpRequestConfig): Promise<{ payload?: MonitorContainerRecord | MonitorContainerRecord[] | null }> {
-        return http.get<MonitorContainerRecord | MonitorContainerRecord[] | null>('monitor/container', { ...config, params })
+    monitorContainerHistory(params: { id: string; name?: string; since: number }, options?: { signal?: AbortSignal; timeout?: number; inlineErrors?: boolean }) {
+        return http.get<MonitorContainerRecord[]>('monitor/container', { ...options, params })
     }
 
-    monitorContainerSnapshotInspect(config?: HttpRequestConfig) {
-        return http.get<ContainerSnapshotResult>('monitor/containers', config)
+    monitorContainerSample(id: string, signal: AbortSignal) {
+        return http.get<MonitorContainerRecord | null>('monitor/container', {
+            params: { id, since: 0 }, signal, timeout: MONITOR_TIMEOUT, inlineErrors: true,
+        })
     }
 
-    monitorApisixInspect(since = 0, config?: HttpRequestConfig) {
-        return http.get<ApisixMonitorResult>('monitor/apisix', { ...config, params: { since } })
+    monitorContainerSnapshotInspect(signal: AbortSignal) {
+        return http.get<ContainerSnapshotResult>('monitor/containers', { signal, timeout: 10_000, inlineErrors: true })
     }
 
-    monitorCaddyInspect(since = 0, config?: HttpRequestConfig) {
-        return http.get<CaddyMonitorResult>('monitor/caddy', { ...config, params: { since } })
+    monitorApisixInspect(since: number, signal: AbortSignal) {
+        return http.get<ApisixMonitorResult>('monitor/apisix', { params: { since }, signal, timeout: 10_000, inlineErrors: true })
     }
 
-    monitorSwarmInspect(since = 0, config?: HttpRequestConfig) {
-        return http.get<SwarmResourcesResult>('monitor/swarm', { ...config, params: { since } })
+    monitorCaddyInspect(since: number, signal: AbortSignal) {
+        return http.get<CaddyMonitorResult>('monitor/caddy', { params: { since }, signal, timeout: 10_000, inlineErrors: true })
+    }
+
+    monitorSwarmInspect(since: number, nodeId: string, signal: AbortSignal) {
+        return http.get<SwarmResourcesResult>('monitor/swarm', {
+            baseURL: nodePath(nodeId) + 'api/', params: { since }, signal, timeout: 10_000, inlineErrors: true,
+        })
     }
 
     // ==================== Cron 计划任务 ====================
@@ -997,16 +1035,13 @@ class ApiService {
     // ==================== Node 节点管理 ====================
 
     nodeHostSample(id: string, signal: AbortSignal) {
-        return this.monitorHostInspect({ since: 0 }, {
-            nodeId: id,
-            signal,
-            timeout: 5000,
-            inlineErrors: !!id
+        return http.get<MonitorHostRecord | null>('monitor/host', {
+            baseURL: nodePath(id) + 'api/', params: { since: 0 }, signal, timeout: MONITOR_TIMEOUT, inlineErrors: !!id,
         })
     }
 
     nodeList() {
-        return http.get<NodeInfo[]>('node/nodes')
+        return http.get<NodeInfo[]>('node/nodes', { timeout: 10_000 })
     }
 
     nodeCreate(data: NodeCreate) {
@@ -1035,18 +1070,9 @@ class ApiService {
         return http.get<SFTPListResult>(`sftp/${hostId}/ls`, { params: { path } })
     }
 
-    sftpUpload(hostId: string, path: string, formData: FormData, onProgress?: (percent: number) => void, config: AxiosRequestConfig = {}) {
+    sftpUpload(hostId: string, path: string, formData: FormData, onProgress?: (percent: number) => void, signal?: AbortSignal) {
         return http.post<void>(`sftp/${hostId}/upload`, formData, {
-            ...config,
-            params: { ...config.params, path },
-            headers: { ...config.headers, 'Content-Type': 'multipart/form-data' },
-            onUploadProgress: onProgress
-                ? (e) => {
-                    if (e.total) {
-                        onProgress(Math.floor((e.loaded / e.total) * 100))
-                    }
-                }
-                : undefined,
+            ...remoteUploadOptions(onProgress), params: { path }, signal,
         })
     }
 
@@ -1076,8 +1102,8 @@ class ApiService {
         return http.delete<void>(`sftp/${hostId}/rm`, { params: { path, recursive: recursive || undefined } })
     }
 
-    sftpMkdir(hostId: string, data: SFTPMkdir, config?: AxiosRequestConfig) {
-        return http.post<void>(`sftp/${hostId}/mkdir`, data, config)
+    sftpMkdir(hostId: string, data: SFTPMkdir) {
+        return http.post<void>(`sftp/${hostId}/mkdir`, data)
     }
 
     sftpRename(hostId: string, data: SFTPRename) {

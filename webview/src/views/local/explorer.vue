@@ -46,10 +46,7 @@ function createFilerAdapter(): ExplorerAdapter {
             const formData = new FormData()
             formData.append('file', file)
             formData.append('path', destDir)
-            await api.filerUpload(formData, {
-                signal,
-                onUploadProgress: (e) => onProgress?.(e.total ? Math.round((e.loaded / e.total) * 100) : 0),
-            })
+            await api.filerUpload(formData, onProgress, signal)
         },
         async remove(path): Promise<void> { await api.filerDelete(path) },
         async rename(oldPath, newPath): Promise<void> { await api.filerRename(oldPath, newPath) },

@@ -52,8 +52,8 @@ class WorkloadTrend extends Vue {
         this.failed = false
         this.loading = true
         try {
-            const { payload } = await api.monitorContainerInspect({ id: this.container.historyID, since: this.range }, {
-                signal: request.signal, inlineErrors: true, timeout: 10000,
+            const { payload } = await api.monitorContainerHistory({ id: this.container.historyID, since: this.range }, {
+                signal: request.signal, timeout: 10_000, inlineErrors: true,
             })
             if (!request.signal.aborted) {
                 for (const record of payload ?? []) {

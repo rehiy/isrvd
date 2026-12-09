@@ -2,17 +2,20 @@ import axios, { AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } 
 
 import { useLocaleStore } from '@/stores/locale'
 
-import { nodePath } from '@/helper/node'
-
 export interface APIResponse<T = unknown> {
     success: boolean
     message?: string
     payload?: T
 }
 
+type RequestPolicy = {
+    inlineErrors?: boolean
+    silentStatuses?: readonly number[]
+}
+
 // 响应拦截器已将 AxiosResponse 解包为 APIResponse。
-export interface HttpClient {
-    get<T = unknown>(url: string, config?: HttpRequestConfig): Promise<APIResponse<T>>
+interface HttpClient {
+    get<T = unknown>(url: string, config?: AxiosRequestConfig & RequestPolicy): Promise<APIResponse<T>>
     post<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<APIResponse<T>>
     put<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<APIResponse<T>>
     patch<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<APIResponse<T>>
@@ -20,20 +23,12 @@ export interface HttpClient {
 }
 
 // Blob 请求由独立拦截器直接解包为 Blob。
-export interface HttpBlobClient {
+interface HttpBlobClient {
     get(url: string, config?: AxiosRequestConfig): Promise<Blob>
     post(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<Blob>
 }
 
 export type NotificationType = 'success' | 'error' | 'warning' | 'info'
-
-export type HttpRequestConfig = AxiosRequestConfig & {
-    // 指定目标视角；空字符串指向中控或单机，省略时使用当前页面视角。
-    nodeId?: string
-    // 由调用方处理请求错误。
-    inlineErrors?: boolean
-    silentStatuses?: readonly number[]
-}
 
 // API 使用相对 baseURL，业务接口只传模块路径
 const axiosInstance = axios.create({ baseURL: 'api/' })
@@ -88,10 +83,7 @@ export const interceptors = (
         return session !== undefined
     }
 
-    const attachAuth = (config: InternalAxiosRequestConfig & Pick<HttpRequestConfig, 'nodeId'>) => {
-        if (config.nodeId !== undefined) {
-            config.baseURL = nodePath(config.nodeId) + 'api/'
-        }
+    const attachAuth = (config: InternalAxiosRequestConfig) => {
         requestSessions.set(config, state.sessionVersion)
         if (state.token) {
             config.headers['Authorization'] = state.token
@@ -113,7 +105,7 @@ export const interceptors = (
             throw error
         }
         const tracked = checkSession(error.config)
-        const config = error.config as HttpRequestConfig | undefined
+        const config = error.config as (InternalAxiosRequestConfig & RequestPolicy) | undefined
         const status = error.response?.status
         if (config?.inlineErrors || (status !== undefined && config?.silentStatuses?.includes(status))) {
             throw error

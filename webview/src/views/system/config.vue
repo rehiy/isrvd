@@ -81,7 +81,7 @@ class ConfigLayout extends Vue {
         const session = this.portal.sessionVersion
         let refreshed = false
         const result = await this.config.saveAll(async () => {
-            refreshed = await this.portal.refresh(AbortSignal.timeout(15_000))
+            refreshed = await this.portal.refreshAfterConfigSave()
         })
         if (!result || session !== this.portal.sessionVersion) {
             return

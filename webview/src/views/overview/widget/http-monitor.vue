@@ -1,7 +1,6 @@
 <script lang="ts">
 import { Component, Prop, Ref, Vue, Watch, toNative } from 'vue-facing-decorator'
 
-import type { HttpRequestConfig } from '@/service/client'
 import type { HttpMonitorRecord, HttpMonitorResult, HttpMonitorValues } from '@/service/types'
 
 import { makeLineDataset, makeMonitorChartOptions, makeMonitorScale } from '@/helper/chart'
@@ -17,7 +16,7 @@ class HttpMonitor extends Vue {
     @Prop({ type: String, required: true }) readonly requestLabel!: string
     @Prop({ type: String, required: true }) readonly connectionLabel!: string
     @Prop({ type: Function, required: true }) readonly connectionValue!: (values: HttpMonitorValues) => number | undefined
-    @Prop({ type: Function, required: true }) readonly inspect!: (since: number, config: HttpRequestConfig) => Promise<{ payload?: HttpMonitorResult }>
+    @Prop({ type: Function, required: true }) readonly inspect!: (since: number, signal: AbortSignal) => Promise<{ payload?: HttpMonitorResult }>
     @Prop({ type: Number, required: true }) readonly range!: number
     @Ref readonly requestChartRef!: InstanceType<typeof MonitorLineChart>
     @Ref readonly trafficChartRef!: InstanceType<typeof MonitorLineChart>
@@ -66,16 +65,15 @@ class HttpMonitor extends Vue {
         const request = new AbortController()
         this.request = request
         try {
-            const config = { signal: request.signal, inlineErrors: true, timeout: 10000 }
             let result
             try {
-                result = await this.inspect(history ? this.range : 0, config)
+                result = await this.inspect(history ? this.range : 0, request.signal)
             } catch (error) {
                 if (!history || request.signal.aborted || this.destroyed) {
                     throw error
                 }
                 history = false
-                result = await this.inspect(0, config)
+                result = await this.inspect(0, request.signal)
             }
             const { payload } = result
             if (request.signal.aborted || this.destroyed) {

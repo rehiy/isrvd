@@ -50,15 +50,15 @@ export const usePortalStore = defineStore('portal', () => {
         await loadBootstrap(true)
     }
 
-    async function loadBootstrap(clearOnEmpty = false, signal?: AbortSignal) {
+    async function loadBootstrap(clearOnEmpty = false, afterConfigSave = false) {
         systemStore.initialized = false
         const request = ++bootstrapRequest
         const sessionVersion = authStore.sessionVersion
         const isLatest = () => request === bootstrapRequest
         const isCurrent = () => isLatest() && authStore.sessionVersion === sessionVersion
         try {
-            const res = await api.overviewBootstrap(signal ? { signal, headers: { 'Cache-Control': 'no-cache' } } : undefined)
-            if (!isCurrent() || signal?.aborted) {
+            const res = await api.overviewBootstrap(afterConfigSave)
+            if (!isCurrent()) {
                 return false
             }
             if (res?.payload) {
@@ -69,7 +69,7 @@ export const usePortalStore = defineStore('portal', () => {
                 clearAuth()
             }
         } catch (e) {
-            if (isCurrent() && !signal?.aborted) {
+            if (isCurrent()) {
                 console.error('Portal bootstrap failed:', e)
             }
         } finally {
@@ -112,7 +112,8 @@ export const usePortalStore = defineStore('portal', () => {
     return {
         // Portal 方法
         initialize,
-        refresh: (signal?: AbortSignal) => loadBootstrap(false, signal),
+        refresh: () => loadBootstrap(),
+        refreshAfterConfigSave: () => loadBootstrap(false, true),
 
         // Auth Store 状态（响应式）
         authMode: authRefs.authMode,
@@ -147,9 +148,11 @@ export const usePortalStore = defineStore('portal', () => {
         currentNodeId: nodeLocation().id,
         nodes: nodeRefs.nodes,
         nodesLoading: nodeRefs.loading,
+        nodesFetching: nodeRefs.fetching,
         nodesLoadFailed: nodeRefs.loadFailed,
         // Node Store 方法
         nodeLoad: nodeStore.load,
+        nodeRefreshAfterWrite: nodeStore.refreshAfterWrite,
         nodePoll: nodeStore.poll,
 
         // UI Store 状态（响应式）

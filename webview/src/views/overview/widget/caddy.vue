@@ -19,7 +19,11 @@ class CaddyOverview extends Vue {
 
     // ─── 数据属性 ───
     info: CaddyInfo | null = null
-    loading = false
+    private infoRequest: Promise<void> | null = null
+
+    get loading() {
+        return this.infoRequest !== null
+    }
 
     readonly statCards: { key: Exclude<keyof CaddyInfo, 'available'>; label: string; icon: string }[] = [
         { key: 'routes', label: '路由总数', icon: 'fa-route' },
@@ -29,11 +33,14 @@ class CaddyOverview extends Vue {
     ]
 
     // ─── 方法 ───
-    async load(refreshMonitor = true) {
+    load(refreshMonitor = true) {
         if (refreshMonitor) {
-            this.monitorRef?.load()
+            void this.monitorRef?.load()
         }
-        this.loading = true
+        return this.infoRequest ??= this.loadInfo().finally(() => { this.infoRequest = null })
+    }
+
+    private async loadInfo() {
         try {
             if (!this.portal.hasPerm('GET /api/caddy/info')) {
                 this.info = null
@@ -43,8 +50,6 @@ class CaddyOverview extends Vue {
             this.info = (await api.caddyInfoInspect()).payload || null
         } catch {
             this.info = null
-        } finally {
-            this.loading = false
         }
     }
 

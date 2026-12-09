@@ -19,7 +19,11 @@ class ApisixOverview extends Vue {
 
     // ─── 数据属性 ───
     info: Partial<ApisixInfo> | null = null
-    loading = false
+    private infoRequest: Promise<void> | null = null
+
+    get loading() {
+        return this.infoRequest !== null
+    }
 
     readonly statCards = [
         { key: 'routes', permission: 'GET /api/apisix/routes', label: '路由总数', icon: 'fa-route' },
@@ -39,20 +43,24 @@ class ApisixOverview extends Vue {
     }
 
     // ─── 方法 ───
-    async load(refreshMonitor = true) {
+    load(refreshMonitor = true) {
         if (refreshMonitor) {
-            this.monitorRef?.load()
+            void this.monitorRef?.load()
         }
         if (!this.visibleStatCards.length) {
             return
         }
-        this.loading = true
+        return this.infoRequest ??= this.loadInfo().finally(() => { this.infoRequest = null })
+    }
+
+    private async loadInfo() {
         try {
+            const signal = AbortSignal.timeout(10_000)
             const info: Partial<ApisixInfo> = {}
             const requests: Promise<void>[] = []
 
             if (this.portal.hasPerm('GET /api/apisix/routes')) {
-                requests.push(api.apisixRouteList().then(({ payload }) => {
+                requests.push(api.apisixRouteList(signal).then(({ payload }) => {
                     const routes = payload || []
                     info.routes = routes.length
                     info.routesEnabled = routes.filter(route => route.status !== 0).length
@@ -61,39 +69,37 @@ class ApisixOverview extends Vue {
                 }))
             }
             if (this.portal.hasPerm('GET /api/apisix/consumers')) {
-                requests.push(api.apisixConsumerList().then(({ payload }) => {
+                requests.push(api.apisixConsumerList(signal).then(({ payload }) => {
                     info.consumers = payload?.length ?? 0
                 }))
             }
             if (this.portal.hasPerm('GET /api/apisix/upstreams')) {
-                requests.push(api.apisixUpstreamList().then(({ payload }) => {
+                requests.push(api.apisixUpstreamList(signal).then(({ payload }) => {
                     info.upstreams = payload?.length ?? 0
                 }))
             }
             if (this.portal.hasPerm('GET /api/apisix/plugin-configs')) {
-                requests.push(api.apisixPluginConfigList().then(({ payload }) => {
+                requests.push(api.apisixPluginConfigList(signal).then(({ payload }) => {
                     info.pluginConfigs = payload?.length ?? 0
                 }))
             }
             if (this.portal.hasPerm('GET /api/apisix/ssls')) {
-                requests.push(api.apisixSSLList().then(({ payload }) => {
+                requests.push(api.apisixSSLList(signal).then(({ payload }) => {
                     const ssls = payload || []
                     info.ssl = ssls.length
                     info.sslEnabled = ssls.filter(ssl => ssl.status !== 0).length
                 }))
             }
             if (this.portal.hasPerm('GET /api/apisix/whitelist')) {
-                requests.push(api.apisixWhitelistInspect().then(({ payload }) => {
+                requests.push(api.apisixWhitelistInspect(signal).then(({ payload }) => {
                     info.whitelist = payload?.length ?? 0
                 }))
             }
 
-            await Promise.all(requests)
-            this.info = info
+            const results = await Promise.allSettled(requests)
+            this.info = results.some(result => result.status === 'rejected') ? null : info
         } catch {
             this.info = null
-        } finally {
-            this.loading = false
         }
     }
 

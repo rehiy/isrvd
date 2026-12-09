@@ -105,7 +105,7 @@ class ContainerStats extends Vue {
             return
         }
         try {
-            const res = await api.monitorContainerInspect({ id: this.containerId, name: this.container?.name, since: 3600 })
+            const res = await api.monitorContainerHistory({ id: this.containerId, name: this.container?.name, since: 3600 })
             if (this.destroyed || generation !== this.generation) {
                 return
             }

@@ -25,7 +25,6 @@ class WorkloadsOverview extends Vue {
     unhealthyIDs: Set<string> | null = null
     ranking: 'cpu' | 'memory' = 'cpu'
     trendRange = 300
-    loading = false
     sampling = false
     healthLoading = false
     failed = false
@@ -35,6 +34,12 @@ class WorkloadsOverview extends Vue {
     private timer: ReturnType<typeof setInterval> | null = null
     private clockTimer: ReturnType<typeof setInterval> | null = null
     private readonly lifetime = new AbortController()
+    private listRequest: Promise<void> | null = null
+    private detailsRequest: AbortController | null = null
+
+    get loading() {
+        return this.listRequest !== null
+    }
 
     get canMonitor() {
         return this.portal.hasPerm('GET /api/monitor/container') || this.portal.hasPerm('GET /api/monitor/containers')
@@ -122,11 +127,10 @@ class WorkloadsOverview extends Vue {
         return (this.containers ?? []).filter(container => container.state === 'paused').length
     }
 
-    async loadHealth() {
-        const { signal } = this.lifetime
+    async loadHealth(signal: AbortSignal) {
         this.healthLoading = true
         try {
-            const { payload } = await api.dockerContainerList(true, { health: ['unhealthy'] }, { signal, timeout: 5000, inlineErrors: true })
+            const { payload } = await api.dockerUnhealthyContainers(signal)
             if (!signal.aborted) {
                 this.unhealthyIDs = Array.isArray(payload) ? new Set(payload.map(container => container.id)) : null
             }
@@ -135,12 +139,13 @@ class WorkloadsOverview extends Vue {
                 this.unhealthyIDs = null
             }
         } finally {
-            this.healthLoading = false
+            if (!signal.aborted) {
+                this.healthLoading = false
+            }
         }
     }
 
-    async loadReadings() {
-        const { signal } = this.lifetime
+    async loadReadings(signal: AbortSignal) {
         const containers = this.runningContainers
         if (!this.canMonitor || !containers.length) {
             this.readings.clear()
@@ -157,7 +162,9 @@ class WorkloadsOverview extends Vue {
         } catch {
             // 保留尚未过期的已有样本，等待下次刷新。
         } finally {
-            this.sampling = false
+            if (!signal.aborted) {
+                this.sampling = false
+            }
         }
     }
 
@@ -165,7 +172,7 @@ class WorkloadsOverview extends Vue {
         if (!this.portal.hasPerm('GET /api/monitor/containers')) {
             return null
         }
-        const { payload } = await api.monitorContainerSnapshotInspect({ signal, timeout: 10000, inlineErrors: true })
+        const { payload } = await api.monitorContainerSnapshotInspect(signal)
         if (signal.aborted) {
             return new Map<string, ContainerReading>()
         }
@@ -210,7 +217,7 @@ class WorkloadsOverview extends Vue {
             while (!signal.aborted && !document.hidden && index < containers.length) {
                 const container = containers[index++]
                 try {
-                    const { payload } = await api.monitorContainerInspect({ id: container.id, since: 0 }, { signal, timeout: 5000, inlineErrors: true })
+                    const { payload } = await api.monitorContainerSample(container.id, signal)
                     if (!signal.aborted && payload?.data && Number.isFinite(payload.ts)) {
                         const statsID = 'id' in payload.data ? payload.data.id : undefined
                         readings.set(container.id, {
@@ -228,15 +235,15 @@ class WorkloadsOverview extends Vue {
         return readings
     }
 
-    async load() {
-        if (this.loading) {
-            return
-        }
+    load() {
+        return this.listRequest ??= this.loadList().finally(() => { this.listRequest = null })
+    }
+
+    private async loadList() {
         const { signal } = this.lifetime
-        this.loading = true
         this.clock = performance.now()
         try {
-            const { payload } = await api.dockerContainerList(true, undefined, { signal, timeout: 10000 })
+            const { payload } = await api.dockerContainerList(true, undefined, signal)
             if (signal.aborted) {
                 return
             }
@@ -246,16 +253,21 @@ class WorkloadsOverview extends Vue {
             this.containers = payload
             this.failed = false
             this.$emit('self-container', payload.find(container => container.isSelf) ?? null)
-            await Promise.all([this.loadHealth(), this.loadReadings()])
+            this.detailsRequest?.abort()
+            this.detailsRequest = new AbortController()
+            this.sampling = false
+            void this.loadHealth(this.detailsRequest.signal)
+            void this.loadReadings(this.detailsRequest.signal)
         } catch {
             if (!signal.aborted) {
+                this.detailsRequest?.abort()
+                this.healthLoading = false
+                this.sampling = false
                 this.failed = true
                 this.readings.clear()
                 this.unhealthyIDs = null
                 this.$emit('self-container', null)
             }
-        } finally {
-            this.loading = false
         }
     }
 
@@ -275,6 +287,7 @@ class WorkloadsOverview extends Vue {
 
     unmounted() {
         this.lifetime.abort()
+        this.detailsRequest?.abort()
         document.removeEventListener('visibilitychange', this.handleVisibility)
         if (this.timer) {
             clearInterval(this.timer)

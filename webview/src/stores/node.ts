@@ -17,6 +17,7 @@ export const useNodeStore = defineStore('node', () => {
 
     const nodes = ref<NodeInfo[]>([])
     const loading = ref(true) // 首次加载或手动刷新期间为 true；静默刷新不改变它
+    const fetching = ref(false)
     const loadFailed = ref(false) // 最近一次加载失败；用于区分「加载失败」与「暂无节点」
 
     // ─── 操作定义 ───
@@ -30,8 +31,12 @@ export const useNodeStore = defineStore('node', () => {
         if (!silent) {
             loading.value = true
         }
+        if (inflight) {
+            return inflight
+        }
         const requestGeneration = generation
-        inflight ??= api.nodeList()
+        fetching.value = true
+        inflight = api.nodeList()
             .then(res => {
                 if (requestGeneration === generation) {
                     nodes.value = res.payload || []
@@ -46,10 +51,17 @@ export const useNodeStore = defineStore('node', () => {
             .finally(() => {
                 if (requestGeneration === generation) {
                     inflight = null
+                    fetching.value = false
                     loading.value = false
                 }
             })
         return inflight
+    }
+
+    function refreshAfterWrite() {
+        generation++
+        inflight = null
+        return load(true)
     }
 
     // 进入节点管理页面时立即静默刷新，再开始轮询。
@@ -64,6 +76,7 @@ export const useNodeStore = defineStore('node', () => {
         inflight = null
         nodes.value = []
         loading.value = true
+        fetching.value = false
         loadFailed.value = false
     }
 
@@ -71,9 +84,11 @@ export const useNodeStore = defineStore('node', () => {
         // 状态
         nodes,
         loading,
+        fetching,
         loadFailed,
         // 操作
         load,
+        refreshAfterWrite,
         poll,
         reset,
     }

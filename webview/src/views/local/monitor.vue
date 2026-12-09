@@ -70,13 +70,13 @@ class MonitorPage extends Vue {
     }
 
     private async fetchRealtime(signal: AbortSignal): Promise<boolean> {
-        const res = await api.monitorHostInspect({ since: 0 }, { signal })
+        const res = await api.monitorHostInspect({ since: 0 }, signal)
         return !signal.aborted && !!res.payload && this.dispatchData(res.payload)
     }
 
     private async loadHistory(signal: AbortSignal) {
         try {
-            const res = await api.monitorHostInspect({ since: this.selectedRange }, { signal })
+            const res = await api.monitorHostInspect({ since: this.selectedRange }, signal)
             if (!signal.aborted && Array.isArray(res.payload)) {
                 for (const record of res.payload) {
                     this.dispatchData(record)

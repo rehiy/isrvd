@@ -5,7 +5,7 @@ import { ref } from 'vue'
 import { useLocaleStore } from './locale'
 
 import { nodeLocation } from '@/helper/node'
-import api from '@/service/api'
+import api, { isConfigReloadError } from '@/service/api'
 import type {
     AllConfig,
     NotifyConfig,
@@ -34,7 +34,6 @@ interface ConfigSaveResult {
     saved?: SystemConfigResult
 }
 
-const RELOAD_STATUSES = [502, 503]
 const RELOAD_POLL_INTERVAL = 500
 const RELOAD_CONFIRM_TIMEOUT = 15_000
 const LEGACY_READBACK_TIMEOUT = 5_000
@@ -231,7 +230,7 @@ export const useConfigStore = defineStore('config', () => {
         let saved: SystemConfigResult | undefined
         while (isCurrent()) {
             try {
-                const res = await api.systemConfig({ signal, silentStatuses: revision ? RELOAD_STATUSES : undefined })
+                const res = await api.systemConfig(signal, revision)
                 if (!isCurrent()) {
                     break
                 }
@@ -262,8 +261,7 @@ export const useConfigStore = defineStore('config', () => {
                 if (!isAxiosError(e)) {
                     throw e
                 }
-                const status = e.response?.status
-                if (!revision || status === undefined || !RELOAD_STATUSES.includes(status)) {
+                if (!revision || !isConfigReloadError(e)) {
                     break
                 }
             }

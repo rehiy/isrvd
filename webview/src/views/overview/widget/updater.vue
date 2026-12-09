@@ -85,11 +85,11 @@ class SystemUpdater extends Vue {
             ],
             cmd: [containerName],
         }
-        await this.startUpgrade(signal => api.dockerContainerCreate(spec, { timeout: 120_000, signal }))
+        await this.startUpgrade(signal => api.dockerContainerCreate(spec, signal))
     }
 
     async handleBinaryUpgrade() {
-        await this.startUpgrade(signal => api.overviewUpgrade({ timeout: 10_000, signal }))
+        await this.startUpgrade(signal => api.overviewUpgrade(signal))
     }
 
     async startUpgrade(submit: (signal: AbortSignal) => Promise<unknown>) {
@@ -148,8 +148,7 @@ class SystemUpdater extends Vue {
                 break
             }
             try {
-                const options = { params: { current: 1 }, timeout: Math.min(10_000, deadline - Date.now()), signal: controller.signal }
-                const current = (await api.overviewVersion(options)).payload?.current
+                const current = (await api.overviewCurrentVersion(controller.signal, deadline)).payload?.current
                 if (controller.signal.aborted) {
                     return
                 }
@@ -213,6 +212,7 @@ export default toNative(SystemUpdater)
           class="btn btn-emerald w-full xs:w-auto"
           :title="$t('升级当前容器')"
           :disabled="deploying || upgrading"
+          :aria-busy="deploying || upgrading"
           @click="openUpdaterModal"
         >
           <i class="fas fa-rotate-right" :class="{ 'fa-spin': deploying || upgrading }"></i>
@@ -224,6 +224,7 @@ export default toNative(SystemUpdater)
           class="btn btn-primary w-full xs:w-auto"
           :title="$t('下载最新版本并重启')"
           :disabled="deploying || upgrading"
+          :aria-busy="deploying || upgrading"
           @click="handleBinaryUpgrade"
         >
           <i class="fas fa-rotate-right" :class="{ 'fa-spin': deploying || upgrading }"></i>

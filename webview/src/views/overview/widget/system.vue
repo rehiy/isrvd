@@ -39,6 +39,7 @@ class SystemOverview extends Vue {
     private timer: ReturnType<typeof setInterval> | null = null
     private readonly lifetime = new AbortController()
     private historyRequest: AbortController | null = null
+    private refreshRequest: Promise<PromiseSettledResult<void>[]> | null = null
     private sampling = false
 
     @Ref readonly canvas!: HTMLCanvasElement
@@ -122,7 +123,8 @@ class SystemOverview extends Vue {
     }
 
     load() {
-        return Promise.all([this.loadHistory(), this.sample(), this.loadVersion()])
+        return this.refreshRequest ??= Promise.allSettled([this.loadHistory(), this.sample(), this.loadVersion()])
+            .finally(() => { this.refreshRequest = null })
     }
 
     async loadHistory() {
@@ -132,7 +134,7 @@ class SystemOverview extends Vue {
         this.historyState = 'loading'
         let records: MonitorHostRecord[]
         try {
-            const { payload } = await api.monitorHostInspect({ since: this.range }, { signal: request.signal })
+            const { payload } = await api.monitorHostInspect({ since: this.range }, request.signal)
             records = payload ?? []
         } catch {
             if (!request.signal.aborted) {
@@ -154,7 +156,7 @@ class SystemOverview extends Vue {
         this.sampling = true
         let reading: MonitorHostRecord | null
         try {
-            const { payload } = await api.monitorHostInspect({ since: 0 }, { signal })
+            const { payload } = await api.monitorHostInspect({ since: 0 }, signal)
             reading = payload?.data?.system ? payload : null
         } catch {
             reading = null
@@ -173,7 +175,7 @@ class SystemOverview extends Vue {
 
     async loadVersion() {
         if (this.portal.hasPerm('GET /api/overview/version')) {
-            const { payload } = await api.overviewVersion({ params: { current: 1 }, signal: this.lifetime.signal })
+            const { payload } = await api.overviewCurrentVersion(this.lifetime.signal)
             this.version = payload?.current ?? ''
         }
     }

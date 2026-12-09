@@ -75,14 +75,22 @@ class Overview extends Vue {
     }
 
     // ─── 方法 ───
-    refreshAll() {
-        this.systemRef?.load()
-        this.nodesRef?.load()
-        this.apisixRef?.load()
-        this.caddyRef?.load()
-        this.workloadsRef?.load()
-        this.dockerRef?.load()
-        this.swarmRef?.load()
+    refreshing = false
+
+    async refreshAll() {
+        if (this.refreshing) {
+            return
+        }
+        this.refreshing = true
+        try {
+            void this.nodesRef?.load()
+            await Promise.allSettled([
+                this.systemRef?.load(), this.apisixRef?.load(), this.caddyRef?.load(),
+                this.dockerRef?.load(), this.swarmRef?.load(), this.workloadsRef?.load(),
+            ])
+        } finally {
+            this.refreshing = false
+        }
     }
 }
 
@@ -104,8 +112,8 @@ export default toNative(Overview)
             <p class="text-xs text-slate-500">{{ $t('主机指标与容器运行状态') }}</p>
           </div>
         </div>
-        <button class="btn btn-secondary" @click="refreshAll">
-          <i class="fas fa-rotate"></i>{{ $t('刷新') }}
+        <button class="btn btn-secondary" :disabled="refreshing" :aria-busy="refreshing" @click="refreshAll">
+          <i :class="refreshing ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('刷新') }}
         </button>
       </div>
       <!-- 移动端 -->
@@ -119,8 +127,8 @@ export default toNative(Overview)
             <p class="text-xs text-slate-500 truncate">{{ $t('主机指标与容器运行状态') }}</p>
           </div>
         </div>
-        <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="refreshAll">
-          <i class="fas fa-rotate text-sm"></i>
+        <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="refreshing" :aria-busy="refreshing" @click="refreshAll">
+          <i :class="['fas text-sm', refreshing ? 'fa-spinner fa-spin' : 'fa-rotate']" aria-hidden="true"></i>
         </button>
       </div>
     </div>

@@ -13,7 +13,11 @@ class DockerOverview extends Vue {
 
     // ─── 数据属性 ───
     info: DockerInfo | null = null
-    loading = false
+    private infoRequest: Promise<void> | null = null
+
+    get loading() {
+        return this.infoRequest !== null
+    }
 
     readonly statCards: { key: keyof DockerInfo; label: string; icon: string }[] = [
         { key: 'containersRunning', label: '运行中容器', icon: 'fa-play' },
@@ -30,8 +34,11 @@ class DockerOverview extends Vue {
     }
 
     // ─── 方法 ───
-    async load() {
-        this.loading = true
+    load() {
+        return this.infoRequest ??= this.loadInfo().finally(() => { this.infoRequest = null })
+    }
+
+    private async loadInfo() {
         try {
             if (!this.portal.hasPerm('GET /api/docker/info')) {
                 this.info = null
@@ -41,8 +48,6 @@ class DockerOverview extends Vue {
             this.info = payload && Object.keys(payload).length ? { ...payload } : null
         } catch {
             this.info = null
-        } finally {
-            this.loading = false
         }
     }
 

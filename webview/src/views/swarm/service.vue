@@ -51,14 +51,24 @@ class ServiceInfo extends Vue {
     }
 
     async loadDetail() {
+        if (this.loading) {
+            return
+        }
+        const serviceId = this.serviceId
         this.loading = true
         try {
-            const [detailRes, tasksRes] = await Promise.all([
-                api.swarmServiceInspect(this.serviceId),
-                api.swarmTaskList(this.serviceId),
+            const [detail, tasks] = await Promise.allSettled([
+                api.swarmServiceInspect(serviceId),
+                this.portal.hasPerm('GET /api/swarm/tasks') ? api.swarmTaskList(serviceId) : undefined,
             ])
-            this.serviceData = detailRes.payload ?? null
-            this.tasks = tasksRes.payload ?? []
+            if (serviceId !== this.serviceId || detail.status === 'rejected') {
+                return
+            }
+            if (tasks.status === 'rejected' && this.serviceData) {
+                return
+            }
+            this.serviceData = detail.value.payload ?? null
+            this.tasks = tasks.status === 'fulfilled' ? tasks.value?.payload ?? [] : []
         } finally {
             this.loading = false
         }
@@ -97,8 +107,8 @@ export default toNative(ServiceInfo)
               <i class="fas fa-file-lines"></i><span>{{ $t('日志') }}</span>
             </button>
           </div>
-          <button class="btn btn-secondary" @click="loadDetail()">
-            <i class="fas fa-rotate"></i>{{ $t('刷新') }}
+          <button class="btn btn-secondary" :disabled="loading" :aria-busy="loading" @click="loadDetail()">
+            <i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('刷新') }}
           </button>
         </div>
       </div>
@@ -114,8 +124,8 @@ export default toNative(ServiceInfo)
               <p class="text-xs text-slate-600 font-mono truncate">{{ serviceId.slice(0, 12) }}</p>
             </div>
           </div>
-          <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadDetail()">
-            <i class="fas fa-rotate text-sm"></i>
+          <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="loading" :aria-busy="loading" @click="loadDetail()">
+            <i :class="['fas text-sm', loading ? 'fa-spinner fa-spin' : 'fa-rotate']" aria-hidden="true"></i>
           </button>
         </div>
         <div class="tab-group justify-center">

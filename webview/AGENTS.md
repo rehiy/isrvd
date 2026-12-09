@@ -51,6 +51,7 @@ webview/src/
 | 改动 Explorer 或 SFTP | 1.18 强一致性规范（**两边必须同步改**） | `npm run lint` + 人工对照 1.18.5 清单 |
 | 集中管理（center 模式）相关 | 1.2 状态管理的多节点约定、`helper/node.ts` | `npm run lint` |
 | 新增/翻译前端文案 | 1.19 国际化（以中文为 key） | `npm run lint` |
+| 新增模块目录或测试文件 | 0.1 目录归属、本节测试约定 | `npm test` |
 
 ---
 
@@ -76,7 +77,7 @@ webview/src/
 
 `service/api.ts` 单例 `class ApiService`，`export default new ApiService()`。请求统一通过 `http`/`httpBlob`（`service/client.ts`），前者类型安全已解包为 `APIResponse`，后者 Blob 下载专用；WebSocket 地址统一取 `wsUrl`
 
-跨节点读请求在请求配置中传入 `nodeId`，由 `client.ts` 解析目标地址。空字符串表示中控或单机，省略表示当前视角。
+跨节点读请求由 `ApiService` 使用 `nodePath(nodeId)` 设置目标 `baseURL`。空节点 ID 表示中控或单机；未指定目标的接口使用当前页面视角。
 
 ### 1.4 类型定义与命名（强制）
 
@@ -720,6 +721,8 @@ Explorer（文件管理器）与 SFTP（SSH 文件传输）是两个功能相似
 
 ```bash
 npm run lint                             # 类型检查 + ESLint
+npm test                                 # Vitest 回归测试，用例位于 tests/，只读
+npm run test:coverage                    # 按需生成覆盖率摘要
 npm run format:check                     # Vue import / ESLint / 类型只读检查，失败非零退出
 python3 scripts/check-api-contract.py        # 前端 API 方法与路由契约核对
 python3 scripts/check-locales.py --strict     # 前端多语言词典与占位符核对
@@ -727,6 +730,8 @@ python3 scripts/gen-zh-hant.py --check         # 繁体生成物只读校验
 python3 scripts/review-style.py          # 前端样式一致性辅助检查
 npm run build                            # Vite 生产构建
 ```
+
+CI 执行 `npm run format:check` 和 `npm test`。行为测试按 `src/` 目录结构放在 `tests/`，共享夹具放在 `tests/support/`；使用 jsdom，不依赖开发服务器或真实 API。组件测试按需挂载与卸载，不能替代桌面和移动端的真实浏览器验证。覆盖率摘要可用 `npm run test:coverage` 单独查看。
 
 提交前另需人工确认：新增的 `if` / `for` / `while` / `try` / `catch` / `finally` 符合 1.14.1（带 `{}`、不单行），页面 `catch` 中没有重复的请求失败提示。
 

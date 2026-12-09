@@ -41,7 +41,7 @@ function createSftpAdapter(hostId: string): ExplorerAdapter {
             formData.append('file', file)
             formData.append('path', destDir)
             formData.append('relativePath', relativePath)
-            await api.sftpUpload(hostId, destDir, formData, onProgress, { signal })
+            await api.sftpUpload(hostId, destDir, formData, onProgress, signal)
         },
         async remove(path, recursive = false): Promise<void> { await api.sftpFileDelete(hostId, path, recursive) },
         async rename(oldPath, newPath): Promise<void> { await api.sftpRename(hostId, { oldPath, newPath }) },
