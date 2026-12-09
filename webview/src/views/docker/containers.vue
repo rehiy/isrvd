@@ -243,18 +243,18 @@ export default toNative(Containers)
                     <div :class="['row-icon', ct.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
                       <i class="fas fa-cube text-white text-sm"></i>
                     </div>
-                    <div class="min-w-0">
+                    <div class="min-w-0 flex-1">
                       <router-link v-if="portal.hasPerm('GET /api/docker/container/:id')" :to="'/docker/container/' + ct.id" class="font-medium text-slate-800 hover:text-emerald-600 transition-colors truncate block" :title="ct.name || ct.id">{{ ct.name || ct.id }}</router-link>
                       <span v-else class="item-title" :title="ct.name || ct.id">{{ ct.name || ct.id }}</span>
-                      <code class="text-xs text-slate-400 truncate block min-w-0 mt-0.5" :title="ct.image">{{ formatImageName(ct.image) }}</code>
+                      <div class="flex min-w-0 items-center gap-2 mt-0.5">
+                        <code class="text-xs text-slate-400 min-w-0 truncate" :title="ct.image">{{ formatImageName(ct.image) }}</code>
+                        <span v-if="isCompose(ct)" class="badge-xs badge-muted shrink-0" :title="composeBadgeTitle(ct)">Compose</span>
+                      </div>
                     </div>
                   </div>
                 </td>
                 <td class="px-4 py-3">
-                  <div class="flex flex-wrap gap-1">
-                    <span class="text-sm" :class="containerStateTextClass(ct.state)" :title="ct.status">{{ ct.state }}</span>
-                    <span v-if="isCompose(ct)" class="badge badge-warning" :title="composeBadgeTitle(ct)">Compose</span>
-                  </div>
+                  <span class="text-sm" :class="containerStateTextClass(ct.state)" :title="ct.status">{{ ct.state }}</span>
                 </td>
                 <td class="px-4 py-3 font-mono text-xs text-slate-600">
                   <template v-if="ct.ports && ct.ports.length > 0">
@@ -307,17 +307,19 @@ export default toNative(Containers)
               <div :class="['list-icon', ct.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
                 <i class="fas fa-cube text-white text-base"></i>
               </div>
-              <div class="min-w-0">
+              <div class="min-w-0 flex-1">
                 <router-link v-if="portal.hasPerm('GET /api/docker/container/:id')" :to="'/docker/container/' + ct.id" class="font-medium text-slate-800 hover:text-emerald-600 transition-colors text-sm truncate block" :title="ct.name || ct.id">{{ ct.name || ct.id }}</router-link>
                 <span v-else class="item-title-sm" :title="ct.name || ct.id">{{ ct.name || ct.id }}</span>
-                <code class="text-xs text-slate-400 truncate block min-w-0 mt-0.5" :title="ct.image">{{ formatImageName(ct.image) }}</code>
+                <div class="flex min-w-0 items-center gap-2 mt-0.5">
+                  <code class="text-xs text-slate-400 min-w-0 truncate" :title="ct.image">{{ formatImageName(ct.image) }}</code>
+                  <span v-if="isCompose(ct)" class="badge-xs badge-muted shrink-0" :title="composeBadgeTitle(ct)">Compose</span>
+                </div>
               </div>
             </div>
 
             <!-- 状态 -->
-            <div class="flex items-center gap-1 flex-wrap mb-3">
+            <div class="mb-3">
               <span class="text-sm" :class="containerStateTextClass(ct.state)" :title="ct.status">{{ ct.state }}</span>
-              <span v-if="isCompose(ct)" class="badge badge-warning" :title="composeBadgeTitle(ct)">Compose</span>
             </div>
             <!-- 创建时间 -->
             <div class="card-prop-row">
