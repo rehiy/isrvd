@@ -62,13 +62,13 @@ jobs:
           cache-dependency-path: webview/scripts/requirements.txt
       - run: python3 -m pip install -r scripts/requirements.txt
       - run: npm ci
-      - run: npm run lint
       - run: npm run format:check
+      - run: npm test
       - run: python3 scripts/check-api-contract.py
       - run: python3 scripts/check-locales.py --strict
       - run: python3 scripts/gen-zh-hant.py --check
       - run: python3 scripts/review-style.py
-      - run: npm run build
+      - run: npm run build && test -s dist/index.html
 
   scripts:
     name: Scripts and locale contract

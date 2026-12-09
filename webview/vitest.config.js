@@ -1,13 +1,10 @@
-import { resolve } from 'path'
 import { defineConfig } from 'vitest/config'
 import viteConfig from './vite.config.js'
 
 // 只复用构建配置的插件与别名，避免把 dev server proxy 带进测试进程。
 export default defineConfig({
   plugins: viteConfig.plugins,
-  resolve: {
-    alias: { '@': resolve(import.meta.dirname, 'src') }
-  },
+  resolve: viteConfig.resolve,
   test: {
     environment: 'jsdom',
     setupFiles: ['tests/support/setup.ts'],

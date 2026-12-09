@@ -77,8 +77,12 @@ pnpm-debug.log*
 coverage/
 *.lcov
 
-# Runtime data
-public/
+# Runtime data（静态资源由构建生成，仅放行源码和 OpenAPI 文档）
+public/**
+!public/embed.go
+!public/openapi/
+!public/openapi/data.json
+!public/openapi/index.html
 storage/
 cron.yml
 pids/
