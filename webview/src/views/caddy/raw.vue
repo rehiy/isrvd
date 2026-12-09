@@ -105,7 +105,7 @@ export default toNative(CaddyRaw)
 </script>
 
 <template>
-  <div class="page flex flex-col h-[calc(100dvh-4rem)]">
+  <div class="page editor-page">
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
@@ -144,8 +144,10 @@ export default toNative(CaddyRaw)
         <p class="text-slate-500">{{ portal.hasPerm('GET /api/caddy/config') ? $t('加载失败，请刷新重试') : $t('没有权限') }}</p>
       </div>
     </div>
-    <div v-else class="card-body flex-1 min-h-0 flex flex-col gap-3">
-      <CodeEditor v-model="raw" language="json" :label="$t('原始配置')" height="100%" class="flex-1 min-h-[16rem]" :disabled="saving" />
+    <div v-else class="card-body gap-3">
+      <div class="flex min-h-min flex-1 flex-col">
+        <CodeEditor v-model="raw" language="json" :label="$t('原始配置')" height="100%" :line-wrapping="false" :disabled="saving" />
+      </div>
       <p class="text-xs text-slate-400 flex items-start gap-1 flex-shrink-0">
         <i class="fas fa-circle-info mt-0.5 flex-shrink-0"></i>
         <span>{{ $t('提交将通过') }} <code class="px-1 bg-slate-100 rounded">POST /load</code> {{ $t('整体替换 Caddy 运行配置，操作前请确保已备份。') }}</span>
