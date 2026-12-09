@@ -63,6 +63,9 @@ go.work.sum
 !*_test.go
 *.test.*
 *.spec.*
+!/webview/tests/**/*.test.ts
+/webview/tests/**/*.local.test.ts
+/webview/tests/**/tmp*
 
 # Node.js specific
 npm-debug.log*

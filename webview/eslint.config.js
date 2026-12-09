@@ -20,7 +20,7 @@ export default tseslint.config(
 
   // 项目自定义规则
   {
-    files: ['src/**/*.ts', 'src/**/*.vue'],
+    files: ['src/**/*.ts', 'src/**/*.vue', 'tests/**/*.ts'],
     languageOptions: {
       globals: {
         ...globals.browser,

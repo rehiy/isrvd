@@ -58,7 +58,7 @@ def run_typescript_check() -> bool:
 
 def run_eslint_check(dry_run: bool = False) -> bool:
     print('执行 ESLint 检查...' if dry_run else '执行 ESLint 修复...', flush=True)
-    args = ['src', '--ext', '.ts,.vue']
+    args = ['src', 'tests', '--ext', '.ts,.vue']
     if not dry_run:
         args.append('--fix')
     return run_node_tool('eslint', 'bin/eslint.js', *args)

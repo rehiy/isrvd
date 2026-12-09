@@ -47,13 +47,13 @@
     "src/**/*.tsx",
     "src/**/*.vue",
     "src/**/*.d.ts",
-    "src/**/*.md"
+    "src/**/*.md",
+    "tests/**/*.ts"
   ],
   "exclude": [
     "node_modules",
     "dist",
-    "**/*.spec.ts",
-    "**/*.test.ts"
+    "**/*.spec.ts"
   ],
   "references": [
     {
