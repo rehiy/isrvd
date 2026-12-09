@@ -50,17 +50,11 @@ func init() {
 		"；回滚：":                "; rollback: ",
 		"，":                   ", ",
 
-		// ─── Compose 变更预览与重部署 ───
-		"预览 Docker Compose 变更":         "Preview Docker Compose changes",
-		"预览 Swarm Compose 变更":          "Preview Swarm Compose changes",
-		"变更预览已生成":                      "Change preview generated",
-		"重新部署 Compose 应用":              "Redeploy Compose application",
+		// ─── Compose 重部署 ───
 		"重部署预检失败: %w":                  "Redeployment preflight check failed: %w",
 		"服务 %s 预检失败: %w":               "Preflight check failed for service %s: %w",
 		"重部署预检失败: 容器名称 %s 重复":          "Redeployment preflight check failed: duplicate container name %s",
 		"原配置无法用于回滚，已取消重部署: %w":         "The original configuration cannot be used for rollback; redeployment has been cancelled: %w",
-		"不支持的 compose 目标 %s":           "Unsupported Compose target %s",
-		"读取原配置失败: %w":                  "Failed to load the original configuration: %w",
 		"compose 文件不存在且项目 %s 没有可读取的服务": "The Compose file does not exist and project %s has no services available to inspect",
 		"服务 %s 属于其他项目 %s":              "Service %s belongs to another project %s",
 		"%w; 恢复配置失败: %v":               "%w; failed to restore configuration files: %v",
@@ -79,6 +73,9 @@ func init() {
 		"移除服务 %s 前状态已变化":                                      "The state of service %s changed before removal",
 		"移除服务 %s 失败或状态未知: %w":                                 "Removal of service %s failed or its state is unknown: %w",
 		"无法从运行态安全还原 Swarm configs 或 secrets，请使用原始 Compose 文件": "Cannot safely reconstruct Swarm configs or secrets from runtime state; use the original Compose file",
+		"service %q: Docker 仅支持连接一个网络":                        "service %q: Docker supports only one network",
+		"service %q: Docker 不支持网络配置 %s":                       "service %q: Docker does not support network configuration %s",
+		"service %q: network %q 不支持 %s":                       "service %q: network %q does not support %s",
 		"service %q: Swarm configs 和 secrets 暂不支持":            "service %q: Swarm configs and secrets are not supported yet",
 		"service %q: 不支持 Swarm 模式 %s":                         "service %q: unsupported Swarm mode %s",
 		"service %q: healthcheck retries 超出范围":                "service %q: healthcheck retries is out of range",

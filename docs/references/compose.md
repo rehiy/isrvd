@@ -4,6 +4,8 @@ Compose 接口用于单机 Docker Compose 与 Swarm Stack 的部署、读取配�
 
 Docker 不可用时 `/compose/*` 返回 `503`；未配置 `docker.containerRoot` 时部署、读取配置和历史接口返回 `500`「未配置容器数据根目录」。
 
+> 升级提示：已移除 `POST /api/compose/docker/:name/preview` 和 `POST /api/compose/swarm/:name/preview`。若升级前已打开 Webview，请刷新页面再编辑。重部署的 `PUT` 会修改运行中的项目，不是只读预览接口的替代。
+
 ## Webview 部署入口
 
 桌面和移动端共用「Compose 部署」导航，包含「单机容器」「Swarm 服务」和「应用市场」。
@@ -44,6 +46,8 @@ Docker 和 Swarm 的部署、重部署均保留现有 `.env` 的权限，Unix �
 附加 ZIP 的归档大小和解压总量分别限制为 512 MiB。附加文件与现有文件重名时拒绝部署，`compose.yml` 由请求中的 Compose 配置生成。请求取消会中止附加文件下载和解压。部署失败时清理本次新建的文件与空目录，并恢复原 `.env`。
 
 Docker 和 Swarm 仅检查启用服务实际引用的网络及具名 `network_mode`；这些引用中的 `external: true` 网络必须已存在。未使用或仅禁用 profile 引用的顶层网络不检查、不创建。部署失败后尝试清理本次确认新建的网络，网络仍有连接或清理失败时报告错误。
+
+单机 Docker 的每个服务只支持连接一个网络，可省略 `networks` 使用项目默认网络，或用简写列表／空配置连接某个网络（包括 Docker 内置 `bridge`）。顶层网络仅支持 `name`、`driver` 和 `external`；也可用 `network_mode` 指定 Docker 内置模式、现有网络或 `container:<名称或 ID>`。用户定义的单个网络支持 `aliases`，以保留服务间 DNS 名称；内置 `bridge` 不支持别名。不支持 `network_mode: service:...`、静态 IP、IPAM、接口名、优先级、MAC 地址、驱动选项等设置。此类配置在创建 Docker 资源前报错，重部署不会为此移除旧容器。Swarm 的网络别名支持不变。
 
 状态码：`400` 为 JSON/表单解析失败、`content` 为空、请求体超过 `server.maxUploadSize`、路径参数 `:name` 非法；其余错误（含项目名非法、冲突校验、重部署参数校验、部署忙碌）返回 `500`。
 
@@ -112,7 +116,7 @@ isrvd_put "/compose/swarm/<NAME>" '{"content":"<HISTORICAL_COMPOSE_YAML>","envCo
 
 ### 变量插值优先级
 
-进程环境优先于项目 `.env`。省略 `envContent` 时使用磁盘 `.env`，提交时以请求内容作为完整 `.env`，空字符串表示清空。预览时，变量插值与指向项目 `.env` 的 `env_file` 引用均使用提交的内容，磁盘文件保留原样。
+进程环境优先于项目 `.env`。省略 `envContent` 时使用磁盘 `.env`，提交时以请求内容作为完整 `.env`，空字符串表示清空。重部署解析配置时，变量插值和指向项目 `.env` 的 `env_file` 引用使用待部署的内容；解析阶段不修改磁盘文件。
 
 ### 部署结果
 
@@ -211,7 +215,7 @@ services:
 
 执行前检查创建参数、名称冲突和旧容器状态。同名容器仅在项目标签匹配，或由请求明确指定且用它生成原始配置时，才纳入重建。预检失败时保留运行中的项目。
 
-点击重部署窗口的「预览」后，先读取服务级变更清单，再次确认才真正更新。预览接口为 `POST /api/compose/docker/<NAME>/preview`，使用与重部署相同的 JSON 请求体，仅解析配置，不写文件或拉取镜像。Docker 对已有服务显示 `recreate`（仍将重建），并用 `configChanged` 标出配置是否发生变化；`create` 和 `remove` 分别代表新增与移除。预览基于当前配置，不保证运行态无漂移、端口可用或应用健康。预览权限与对应的 `PUT /api/compose/docker/:name` 一致。
+容器编辑窗口点击「更新并重建」后直接提交。
 
 ```bash
 isrvd_put "/compose/docker/<NAME>" "$(jq -n --arg content "$(cat docker-compose.yml)" '{content:$content}')"
@@ -233,7 +237,7 @@ isrvd_put "/compose/docker/<NAME>" "$(jq -n --arg envContent "$(cat .env)" '{env
 
 清空 `.env`（提交空字符串）：
 
-空字符串在解析和预检阶段也会忽略磁盘旧 `.env` 中的变量，确保变更预览、预检和实际部署使用一致的插值环境。
+提交空字符串时，预检和实际部署均不使用磁盘上旧 `.env` 的变量。
 
 ```bash
 isrvd_put "/compose/docker/<NAME>" "$(jq -n --arg content "$(cat docker-compose.yml)" '{content:$content,envContent:""}')"
@@ -251,7 +255,7 @@ Swarm Compose 创建或更新服务时由 manager 查询仓库中的镜像摘要
 
 Swarm 服务详情中的「更新状态」直接展示 Docker Engine 返回的更新状态与说明，使用页面已有的「刷新」获取最新结果。服务运行任务数与应用健康状态不能等同，更新请求成功只代表 Docker Engine 接收了操作。
 
-Swarm 重部署窗口也会先使用 `POST /api/compose/swarm/<NAME>/preview` 只读预览，按服务显示 `create`、`update`、`unchanged`、`remove`。该清单只比较 Compose 规范生成的服务配置，不代表当前 Swarm 任务实际健康；未变化的配置也可能与运行态发生漂移。预览权限与对应重部署 PUT 接口一致。
+Swarm 服务编辑窗口点击「提交更新」后直接提交。
 
 ### 部署策略与网络别名
 

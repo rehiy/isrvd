@@ -3425,60 +3425,6 @@
         ]
       }
     },
-    "/compose/docker/{name}/preview": {
-      "post": {
-        "operationId": "post_compose_docker_name_preview",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/compose.RedeployRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "message": {
-                      "description": "提示信息",
-                      "type": "string"
-                    },
-                    "payload": {
-                      "$ref": "#/components/schemas/compose.RedeployPreview"
-                    },
-                    "success": {
-                      "description": "请求是否成功",
-                      "type": "boolean"
-                    }
-                  },
-                  "type": "object"
-                }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "summary": "预览 Docker Compose 变更",
-        "tags": [
-          "compose"
-        ]
-      }
-    },
     "/compose/swarm": {
       "post": {
         "operationId": "post_compose_swarm",
@@ -3697,60 +3643,6 @@
           }
         },
         "summary": "读取 Swarm Stack 部署记录",
-        "tags": [
-          "compose"
-        ]
-      }
-    },
-    "/compose/swarm/{name}/preview": {
-      "post": {
-        "operationId": "post_compose_swarm_name_preview",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/compose.RedeployRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "message": {
-                      "description": "提示信息",
-                      "type": "string"
-                    },
-                    "payload": {
-                      "$ref": "#/components/schemas/compose.RedeployPreview"
-                    },
-                    "success": {
-                      "description": "请求是否成功",
-                      "type": "boolean"
-                    }
-                  },
-                  "type": "object"
-                }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "summary": "预览 Swarm Compose 变更",
         "tags": [
           "compose"
         ]
@@ -10354,26 +10246,6 @@
         },
         "type": "object"
       },
-      "compose.RedeployPreview": {
-        "properties": {
-          "changes": {
-            "description": "changes",
-            "items": {
-              "$ref": "#/components/schemas/compose.RedeployServiceChange"
-            },
-            "type": "array"
-          },
-          "projectName": {
-            "description": "projectName",
-            "type": "string"
-          },
-          "target": {
-            "description": "target",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "compose.RedeployRequest": {
         "properties": {
           "content": {
@@ -10394,23 +10266,6 @@
           },
           "serviceName": {
             "description": "目标服务名（与 image 配合，仅更新该服务镜像后重建）",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "compose.RedeployServiceChange": {
-        "properties": {
-          "action": {
-            "description": "create / recreate / update / unchanged / remove",
-            "type": "string"
-          },
-          "configChanged": {
-            "description": "configChanged",
-            "type": "boolean"
-          },
-          "service": {
-            "description": "service",
             "type": "string"
           }
         },

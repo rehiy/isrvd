@@ -258,7 +258,7 @@ func (s *Service) projectDeploy(ctx context.Context, req DeployRequest, rollback
 	return &DeployResult{ProjectName: projectName, Items: items, InstallDir: installDir}, nil
 }
 
-// resolveRedeployContent 解析待部署内容并返回项目，供预览与实际部署共用。
+// resolveRedeployContent 解析并校验待重部署配置，不写入文件。
 func (s *Service) resolveRedeployContent(ctx context.Context, name, installDir, oldContent string, req RedeployRequest) (string, *types.Project, error) {
 	content := oldContent
 	switch {

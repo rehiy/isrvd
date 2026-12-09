@@ -660,6 +660,8 @@ const messages: Record<string, string> = {
     '文件系统': 'ファイルシステム',
     // Related containers are rebuilt from the Compose project after updating, old containers are stopped and deleted
     '更新配置后将会按 Compose 项目重建关联容器，旧容器将被停止并删除': '設定を更新すると Compose プロジェクトに従って関連コンテナが再作成され、古いコンテナは停止して削除されます',
+    // Project: {0}
+    '项目：{0}': 'プロジェクト：{0}',
     // Add
     '添加': '追加する',
     // Add Authentication Account

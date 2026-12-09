@@ -52,17 +52,11 @@ func init() {
 		"；回滚：":                "、ロールバック：",
 		"，":                   "、",
 
-		// ─── Compose 变更预览与重部署 ───
-		"预览 Docker Compose 变更":         "Docker Compose の変更をプレビュー",
-		"预览 Swarm Compose 变更":          "Swarm Compose の変更をプレビュー",
-		"变更预览已生成":                      "変更プレビューを生成しました",
-		"重新部署 Compose 应用":              "Compose アプリケーションを再デプロイ",
+		// ─── Compose 重部署 ───
 		"重部署预检失败: %w":                  "再デプロイの事前チェックに失敗しました: %w",
 		"服务 %s 预检失败: %w":               "サービス %s の事前チェックに失敗しました: %w",
 		"重部署预检失败: 容器名称 %s 重复":          "再デプロイの事前チェックに失敗しました: コンテナー名 %s が重複しています",
 		"原配置无法用于回滚，已取消重部署: %w":         "元の設定をロールバックに使用できないため、再デプロイを中止しました: %w",
-		"不支持的 compose 目标 %s":           "Compose の対象 %s はサポートされていません",
-		"读取原配置失败: %w":                  "元の設定の読み込みに失敗しました: %w",
 		"compose 文件不存在且项目 %s 没有可读取的服务": "Compose ファイルが存在せず、プロジェクト %s に取得可能なサービスもありません",
 		"服务 %s 属于其他项目 %s":              "サービス %s は別のプロジェクト %s に属しています",
 		"%w; 恢复配置失败: %v":               "%w; 設定ファイルの復元に失敗しました: %v",
@@ -81,6 +75,9 @@ func init() {
 		"移除服务 %s 前状态已变化":                                      "サービス %s は削除前に状態が変わりました",
 		"移除服务 %s 失败或状态未知: %w":                                 "サービス %s の削除に失敗したか、状態が不明です: %w",
 		"无法从运行态安全还原 Swarm configs 或 secrets，请使用原始 Compose 文件": "実行状態から Swarm configs または secrets を安全に復元できません。元の Compose ファイルを使用してください",
+		"service %q: Docker 仅支持连接一个网络":                        "service %q: Docker ではネットワークを 1 つだけ接続できます",
+		"service %q: Docker 不支持网络配置 %s":                       "service %q: Docker はネットワーク設定 %s に対応していません",
+		"service %q: network %q 不支持 %s":                       "service %q: ネットワーク %q は %s に対応していません",
 		"service %q: Swarm configs 和 secrets 暂不支持":            "service %q: Swarm configs と secrets は現在サポートされていません",
 		"service %q: 不支持 Swarm 模式 %s":                         "service %q: Swarm モード %s はサポートされていません",
 		"service %q: healthcheck retries 超出范围":                "service %q: healthcheck retries が範囲外です",

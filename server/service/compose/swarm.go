@@ -454,7 +454,7 @@ func (s *Service) swarmServicesReconcile(ctx context.Context, project, original 
 	return items, nil
 }
 
-// swarmServiceSpecMatches 比较原项目中的服务规格，供预览和实际重部署使用。
+// swarmServiceSpecMatches 判断服务规格是否与原项目一致。
 func swarmServiceSpecMatches(original *types.Project, name string, spec swarm.ServiceSpec) bool {
 	if original == nil {
 		return false

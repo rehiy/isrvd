@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/compose-spec/compose-go/v2/types"
 	"github.com/docker/docker/api/types/container"
@@ -84,7 +85,34 @@ func ServiceToDockerCreateSpec(project *types.Project, svc types.ServiceConfig) 
 		},
 	}
 
-	applyDockerNetwork(project, svc, spec.HostConfig)
+	if err := applyDockerNetwork(project, svc, &spec); err != nil {
+		return DockerCreateSpec{}, err
+	}
+	if h := svc.HealthCheck; h != nil {
+		check := &container.HealthConfig{Test: slices.Clone([]string(h.Test))}
+		if h.Disable {
+			check.Test = []string{"NONE"}
+		}
+		if h.Interval != nil {
+			check.Interval = time.Duration(*h.Interval)
+		}
+		if h.Timeout != nil {
+			check.Timeout = time.Duration(*h.Timeout)
+		}
+		if h.StartPeriod != nil {
+			check.StartPeriod = time.Duration(*h.StartPeriod)
+		}
+		if h.StartInterval != nil {
+			check.StartInterval = time.Duration(*h.StartInterval)
+		}
+		if h.Retries != nil {
+			if *h.Retries > uint64(^uint(0)>>1) {
+				return DockerCreateSpec{}, fmt.Errorf("service %q: healthcheck retries 超出范围", svc.Name)
+			}
+			check.Retries = int(*h.Retries)
+		}
+		spec.Config.Healthcheck = check
+	}
 	applyDockerExpose(svc, spec.Config)
 	applyDockerPorts(svc, spec.Config, spec.HostConfig)
 	spec.HostConfig.Mounts = dockerMounts(svc.Volumes)
@@ -107,15 +135,87 @@ func restartPolicyName(name string) string {
 	}
 }
 
-func applyDockerNetwork(project *types.Project, svc types.ServiceConfig, hostConfig *container.HostConfig) {
-	if svc.NetworkMode != "" {
-		hostConfig.NetworkMode = container.NetworkMode(svc.NetworkMode)
-		return
+func applyDockerNetwork(project *types.Project, svc types.ServiceConfig, spec *DockerCreateSpec) error {
+	switch {
+	case len(svc.Networks) > 1:
+		return fmt.Errorf("service %q: Docker 仅支持连接一个网络", svc.Name)
+	case svc.NetworkMode != "" && len(svc.Networks) != 0:
+		return fmt.Errorf("service %q: Docker 不支持网络配置 %s", svc.Name, "network_mode + networks")
+	case strings.HasPrefix(strings.ToLower(svc.NetworkMode), "service:"):
+		return fmt.Errorf("service %q: Docker 不支持网络配置 %s", svc.Name, svc.NetworkMode)
+	case svc.MacAddress != "":
+		return fmt.Errorf("service %q: Docker 不支持网络配置 %s", svc.Name, "mac_address")
 	}
-	for _, k := range svc.NetworksByPriority() {
-		hostConfig.NetworkMode = container.NetworkMode(resolveNetworkName(project, k))
-		break
+	for key, cfg := range svc.Networks {
+		if field := unsupportedDockerNetworkOption(cfg); field != "" {
+			return fmt.Errorf("service %q: network %q 不支持 %s", svc.Name, key, field)
+		}
+		if project != nil {
+			if field := unsupportedDockerNetworkDefinition(project.Networks[key]); field != "" {
+				return fmt.Errorf("service %q: network %q 不支持 %s", svc.Name, key, field)
+			}
+		}
+		name := resolveNetworkName(project, key)
+		spec.HostConfig.NetworkMode = container.NetworkMode(name)
+		if cfg != nil && len(cfg.Aliases) > 0 {
+			if !spec.HostConfig.NetworkMode.IsUserDefined() {
+				return fmt.Errorf("service %q: network %q 不支持 %s", svc.Name, key, "aliases")
+			}
+			spec.NetworkingConfig = &network.NetworkingConfig{EndpointsConfig: map[string]*network.EndpointSettings{
+				name: {Aliases: slices.Clone(cfg.Aliases)},
+			}}
+		}
+		return nil
 	}
+	spec.HostConfig.NetworkMode = container.NetworkMode(svc.NetworkMode)
+	return nil
+}
+
+func unsupportedDockerNetworkOption(cfg *types.ServiceNetworkConfig) string {
+	if cfg == nil {
+		return ""
+	}
+	switch {
+	case len(cfg.DriverOpts) > 0:
+		return "driver_opts"
+	case cfg.GatewayPriority != 0:
+		return "gw_priority"
+	case cfg.InterfaceName != "":
+		return "interface_name"
+	case cfg.Ipv4Address != "":
+		return "ipv4_address"
+	case cfg.Ipv6Address != "":
+		return "ipv6_address"
+	case len(cfg.LinkLocalIPs) > 0:
+		return "link_local_ips"
+	case cfg.MacAddress != "":
+		return "mac_address"
+	case cfg.Priority != 0:
+		return "priority"
+	case cfg.UseServiceNameAlias != nil:
+		return "use_service_name_alias"
+	}
+	return ""
+}
+
+func unsupportedDockerNetworkDefinition(cfg types.NetworkConfig) string {
+	switch {
+	case len(cfg.DriverOpts) > 0:
+		return "driver_opts"
+	case cfg.Ipam.Driver != "" || len(cfg.Ipam.Config) > 0 || len(cfg.Ipam.Options) > 0:
+		return "ipam"
+	case cfg.Internal:
+		return "internal"
+	case cfg.Attachable:
+		return "attachable"
+	case len(cfg.Labels) > 0:
+		return "labels"
+	case cfg.EnableIPv4 != nil:
+		return "enable_ipv4"
+	case cfg.EnableIPv6 != nil:
+		return "enable_ipv6"
+	}
+	return ""
 }
 
 func applyDockerExpose(svc types.ServiceConfig, containerConfig *container.Config) {

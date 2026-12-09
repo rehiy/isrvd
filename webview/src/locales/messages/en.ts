@@ -447,6 +447,7 @@ const messages: Record<string, string> = {
     '搜索': 'Search',
     '文件系统': 'File System',
     '更新配置后将会按 Compose 项目重建关联容器，旧容器将被停止并删除': 'Related containers are rebuilt from the Compose project after updating, old containers are stopped and deleted',
+    '项目：{0}': 'Project: {0}',
     '添加': 'Add',
     '添加认证账号': 'Add Authentication Account',
     '清理': 'Prune',

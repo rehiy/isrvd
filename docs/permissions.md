@@ -17,9 +17,7 @@
 | 级别 | 路由 |
 | ------ | ------ |
 | 匿名（`AccessAnon`） | `GET /api/overview/bootstrap`、`POST /api/account/login`、`POST /api/account/passkey/login/begin`、`POST /api/account/passkey/login/finish`、`GET /api/account/oidc/login`、`GET /api/account/oidc/callback`、`POST /api/account/oidc/exchange` |
-| 登录即可（`AccessAuth`） | `PUT /api/account/password`、`GET /api/account/routes`、`GET /api/copilot/catalog`、`GET /api/cron/types`、`POST /api/compose/docker/:name/preview`、`POST /api/compose/swarm/:name/preview` |
-
-Compose 预览接口另需对应的 `PUT /api/compose/{docker,swarm}/:name` 重部署权限（否则 `403`），只读且不记审计。
+| 登录即可（`AccessAuth`） | `PUT /api/account/password`、`GET /api/account/routes`、`GET /api/copilot/catalog`、`GET /api/cron/types` |
 
 可用 `?token=` 认证的路由：WebSocket 升级请求，以及声明了 `QueryToken` 的 `GET` 路由（`/api/filer/download`、`/api/docker/container/:id/logs/stream`、`/api/docker/container/:id/file/download`、`/api/swarm/service/:id/logs/stream`、`/api/sftp/:id/download`、`/api/ssh/to/:id`）；其余请求必须使用 `Authorization` 头。
 

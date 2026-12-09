@@ -232,6 +232,9 @@ export default toNative(BaseModal)
 
           <!-- Footer -->
           <div class="flex flex-wrap justify-end gap-3 px-4 py-4 sm:px-6 border-t border-slate-200/50 bg-slate-50/50 flex-shrink-0">
+            <div v-if="$slots['footer-note']" class="w-full min-w-0">
+              <slot name="footer-note"></slot>
+            </div>
             <button type="button" class="btn btn-secondary" :disabled="closeDisabled || (loading && !allowCloseWhileLoading)" @click="handleCancel">
               {{ showConfirm ? $t('取消') : $t('关闭') }}
             </button>

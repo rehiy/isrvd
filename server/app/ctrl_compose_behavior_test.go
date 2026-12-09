@@ -186,17 +186,12 @@ func TestComposeHandlerBranches(t *testing.T) {
 		{name: "swarm redeploy bind", handler: app.composeSwarmRedeploy, method: http.MethodPut, target: "/api/compose/swarm/demo", body: `[1]`, params: valid, status: http.StatusBadRequest},
 		{name: "swarm redeploy invalid name", handler: app.composeSwarmRedeploy, method: http.MethodPut, target: "/api/compose/swarm/Bad%20Name", body: `{}`, params: invalid, status: http.StatusBadRequest},
 		{name: "swarm redeploy unavailable", handler: app.composeSwarmRedeploy, method: http.MethodPut, target: "/api/compose/swarm/demo", body: `{"envContent":"A=B"}`, params: valid, status: http.StatusInternalServerError, message: "Swarm 不可用"},
-		{name: "docker preview invalid name", handler: app.composeDockerPreview, method: http.MethodPost, target: "/api/compose/docker/Bad%20Name/preview", body: `{}`, params: invalid, status: http.StatusBadRequest},
-		{name: "docker preview bind", handler: app.composeDockerPreview, method: http.MethodPost, target: "/api/compose/docker/demo/preview", body: `[1]`, params: valid, status: http.StatusBadRequest},
-		{name: "swarm preview bind", handler: app.composeSwarmPreview, method: http.MethodPost, target: "/api/compose/swarm/demo/preview", body: `[1]`, params: valid, status: http.StatusBadRequest},
-		{name: "swarm preview unavailable", handler: app.composeSwarmPreview, method: http.MethodPost, target: "/api/compose/swarm/demo/preview", body: `{"envContent":"A=B"}`, params: valid, status: http.StatusInternalServerError, message: "Swarm 不可用"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			callWebssh(t, app, tt.handler, tt.method, tt.target, tt.body, tt.params, tt.status, tt.message)
 		})
 	}
 
-	// A persisted compose file makes inspect and preview succeed.
 	dir := filepath.Join(root, "demo")
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatal(err)
@@ -206,13 +201,4 @@ func TestComposeHandlerBranches(t *testing.T) {
 		t.Fatal(err)
 	}
 	callWebssh(t, app, app.composeDockerInspect, http.MethodGet, "/api/compose/docker/demo", nil, valid, http.StatusOK, "获取 compose 文件成功")
-	callWebssh(t, app, app.composeDockerPreview, http.MethodPost, "/api/compose/docker/demo/preview", `{"envContent":"A=B"}`, valid, http.StatusOK, "变更预览已生成")
-
-	// Preview requires redeploy permission of the same target.
-	previous := config.Current()
-	cfg := *previous
-	cfg.Members = map[string]*config.MemberConfig{"member": {Username: "member"}}
-	config.Publish(&cfg)
-	callWebssh(t, app, app.composeDockerPreview, http.MethodPost, "/api/compose/docker/demo/preview", `{"envContent":"A=B"}`, valid, http.StatusForbidden, "")
-	config.Publish(previous)
 }

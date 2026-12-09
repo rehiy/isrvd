@@ -13,6 +13,7 @@ import (
 	"github.com/compose-spec/compose-go/v2/types"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/mount"
+	"github.com/docker/docker/api/types/network"
 	"github.com/moby/docker-image-spec/specs-go/v1"
 )
 
@@ -151,7 +152,7 @@ func ProjectFromDockerInspects(infos []container.InspectResponse, imageConfigs m
 // ─── 辅助函数 ───
 
 func serviceFromDockerInspect(info container.InspectResponse, imageConfig *v1.DockerOCIImageConfig, containerDir, serviceName, containerName string) (types.ServiceConfig, types.Networks, error) {
-	if info.Config == nil || info.HostConfig == nil {
+	if info.ContainerJSONBase == nil || info.Config == nil || info.HostConfig == nil {
 		return types.ServiceConfig{}, nil, fmt.Errorf("容器 inspect 数据不完整")
 	}
 
@@ -221,6 +222,9 @@ func serviceFromDockerInspect(info container.InspectResponse, imageConfig *v1.Do
 }
 
 func dockerInspectName(info container.InspectResponse) string {
+	if info.ContainerJSONBase == nil {
+		return ""
+	}
 	return cmp.Or(strings.TrimPrefix(info.Name, "/"), info.ID)
 }
 
@@ -249,30 +253,30 @@ func applyInspectDNS(svc *types.ServiceConfig, info container.InspectResponse) {
 
 func applyInspectNetworks(svc *types.ServiceConfig, info container.InspectResponse, name string) types.Networks {
 	networkMode := string(info.HostConfig.NetworkMode)
-	// 内置模式（bridge/host/none/container:*/service:*）直接写入 network_mode，不解析 NetworkSettings
-	if isBuiltinNetworkMode(networkMode) {
+	var endpoints map[string]*network.EndpointSettings
+	if info.NetworkSettings != nil {
+		endpoints = info.NetworkSettings.Networks
+	}
+	// 保留多网络拓扑，避免以内置 network_mode 隐去额外连接后重部署。
+	if len(endpoints) == 0 || (len(endpoints) == 1 && isBuiltinNetworkMode(networkMode)) {
 		svc.NetworkMode = networkMode
 		return nil
 	}
-	// networkMode 为空或自定义网络名时，优先从 NetworkSettings.Networks 读取实际连接的网络
-	if info.NetworkSettings == nil || len(info.NetworkSettings.Networks) == 0 {
-		if networkMode != "" {
-			svc.NetworkMode = networkMode
-		}
-		return nil
-	}
 
-	svc.Networks = make(map[string]*types.ServiceNetworkConfig, len(info.NetworkSettings.Networks))
-	projectNetworks := make(types.Networks, len(info.NetworkSettings.Networks))
-	for netName, ep := range info.NetworkSettings.Networks {
+	svc.Networks = make(map[string]*types.ServiceNetworkConfig, len(endpoints))
+	projectNetworks := make(types.Networks, len(endpoints))
+	for netName, ep := range endpoints {
 		netCfg := &types.ServiceNetworkConfig{}
-		if ep.IPAMConfig != nil {
-			netCfg.Ipv4Address = ep.IPAMConfig.IPv4Address
-			netCfg.Ipv6Address = ep.IPAMConfig.IPv6Address
-		}
-		for _, alias := range ep.Aliases {
-			if alias != name && !isContainerID(alias) {
-				netCfg.Aliases = append(netCfg.Aliases, alias)
+		if ep != nil {
+			if ep.IPAMConfig != nil {
+				netCfg.Ipv4Address = ep.IPAMConfig.IPv4Address
+				netCfg.Ipv6Address = ep.IPAMConfig.IPv6Address
+				netCfg.LinkLocalIPs = ep.IPAMConfig.LinkLocalIPs
+			}
+			for _, alias := range ep.Aliases {
+				if alias != name && !isContainerID(alias) {
+					netCfg.Aliases = append(netCfg.Aliases, alias)
+				}
 			}
 		}
 		svc.Networks[netName] = netCfg
@@ -388,6 +392,8 @@ func applyInspectResources(svc *types.ServiceConfig, info container.InspectRespo
 	svc.Deploy.Resources.Limits = &types.Resource{
 		MemoryBytes: types.UnitBytes(info.HostConfig.Memory),
 		NanoCPUs:    types.NanoCPUs(float64(info.HostConfig.NanoCPUs) / 1e9),
+		// compose-go 要求 pids_limit 与 deploy.resources.limits.pids 取值一致。
+		Pids: int64Value(info.HostConfig.PidsLimit),
 	}
 }
 
