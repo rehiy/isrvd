@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"slices"
 	"sync"
-	"time"
 
 	"github.com/go-webauthn/webauthn/webauthn"
 
@@ -17,7 +16,6 @@ import (
 
 // Service 账号业务服务
 type Service struct {
-	done         chan struct{}
 	memberMu     sync.Mutex
 	credentialMu sync.Mutex
 
@@ -42,7 +40,6 @@ type Service struct {
 // NewService 创建账号业务服务
 func NewService() *Service {
 	s := &Service{
-		done:           make(chan struct{}),
 		oidcStates:     make(map[string]oidcState),
 		oidcLoginCodes: make(map[string]oidcLoginCode),
 		passkeyStore:   newPasskeySessionStore(),
@@ -50,25 +47,11 @@ func NewService() *Service {
 		signCounts:     make(map[string]uint32),
 	}
 	s.initPasskey()
-	// 后台定期清理过期的 OIDC 临时状态
-	go func() {
-		ticker := time.NewTicker(5 * time.Minute)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ticker.C:
-				s.cleanupOIDC()
-			case <-s.done:
-				return
-			}
-		}
-	}()
 	return s
 }
 
 // Close 释放账号服务持有的后台资源。
 func (s *Service) Close() {
-	close(s.done)
 	s.passkeyStore.Stop()
 }
 

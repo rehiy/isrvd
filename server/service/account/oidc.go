@@ -3,7 +3,9 @@ package account
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -32,11 +34,15 @@ const (
 // oidcState 保存授权请求的临时状态（state → nonce 映射）
 type oidcState struct {
 	Nonce     string
+	Browser   [sha256.Size]byte
 	ExpiresAt time.Time
 }
 
 // OIDCLoginURL 生成 OIDC 授权跳转地址
-func (s *Service) OIDCLoginURL(ctx context.Context) (string, error) {
+func (s *Service) OIDCLoginURL(ctx context.Context, browser string) (string, error) {
+	if browser == "" {
+		return "", errors.New("OIDC 登录失败，请重试")
+	}
 	_, oauthConfig, err := s.newOAuthConfig(ctx, config.Current().OIDC)
 	if err != nil {
 		return "", err
@@ -62,7 +68,7 @@ func (s *Service) OIDCLoginURL(ctx context.Context) (string, error) {
 		s.oidcMu.Unlock()
 		return "", fmt.Errorf("OIDC 登录请求过多，请稍后重试")
 	}
-	s.oidcStates[state] = oidcState{Nonce: nonce, ExpiresAt: now.Add(oidcStateTTL)}
+	s.oidcStates[state] = oidcState{Nonce: nonce, Browser: sha256.Sum256([]byte(browser)), ExpiresAt: now.Add(oidcStateTTL)}
 	s.oidcMu.Unlock()
 
 	return oauthConfig.AuthCodeURL(state, oidc.Nonce(nonce)), nil
@@ -71,11 +77,12 @@ func (s *Service) OIDCLoginURL(ctx context.Context) (string, error) {
 // oidcLoginCode 保存验证通过后的一次性登录码（loginCode → username 映射）
 type oidcLoginCode struct {
 	Username  string
+	Browser   [sha256.Size]byte
 	ExpiresAt time.Time
 }
 
 // OIDCCallback 校验 OIDC 回调，成功时返回一次性登录码
-func (s *Service) OIDCCallback(ctx context.Context, query url.Values) (string, error) {
+func (s *Service) OIDCCallback(ctx context.Context, query url.Values, browser string) (string, error) {
 	snapshot := config.Current()
 	if errText := query.Get("error"); errText != "" {
 		logman.Warn("OIDC callback error from IdP", "error", errText,
@@ -84,18 +91,16 @@ func (s *Service) OIDCCallback(ctx context.Context, query url.Values) (string, e
 	}
 
 	code := query.Get("code")
-	state := query.Get("state")
-	if code == "" {
-		return "", fmt.Errorf("OIDC 登录失败，请重试")
+	if code == "" || browser == "" {
+		return "", errors.New("OIDC 登录失败，请重试")
 	}
 
-	// 先查询 state（不删除），等全流程成功后再消费，避免失败后无法重试
-	nonce, ok := s.lookupOIDCState(state)
+	binding := sha256.Sum256([]byte(browser))
+	nonce, ok := s.consumeOIDCState(query.Get("state"), binding)
 	if !ok {
-		return "", fmt.Errorf("OIDC 登录失败，请重试")
+		return "", errors.New("OIDC 登录失败，请重试")
 	}
 
-	// 根据 state 获取 OAuth 配置
 	provider, oauthConfig, err := s.newOAuthConfig(ctx, snapshot.OIDC)
 	if err != nil {
 		return "", err
@@ -144,12 +149,12 @@ func (s *Service) OIDCCallback(ctx context.Context, query url.Values) (string, e
 		return "", fmt.Errorf("生成登录码失败: %w", err)
 	}
 
-	// 全流程验证通过，消费 state（一次性使用）并保存登录码。
 	s.oidcMu.Lock()
+	defer s.oidcMu.Unlock()
 	now := time.Now()
 	memberCodes := 0
 	for key, value := range s.oidcLoginCodes {
-		if value.ExpiresAt.Before(now) {
+		if !now.Before(value.ExpiresAt) {
 			delete(s.oidcLoginCodes, key)
 			continue
 		}
@@ -158,12 +163,9 @@ func (s *Service) OIDCCallback(ctx context.Context, query url.Values) (string, e
 		}
 	}
 	if len(s.oidcLoginCodes) >= oidcLoginCodeMaxSize || memberCodes >= oidcLoginCodeMaxPerMember {
-		s.oidcMu.Unlock()
-		return "", fmt.Errorf("OIDC 登录请求过多，请稍后重试")
+		return "", errors.New("OIDC 登录请求过多，请稍后重试")
 	}
-	delete(s.oidcStates, state)
-	s.oidcLoginCodes[loginCode] = oidcLoginCode{Username: username, ExpiresAt: now.Add(oidcLoginCodeTTL)}
-	s.oidcMu.Unlock()
+	s.oidcLoginCodes[loginCode] = oidcLoginCode{Username: username, Browser: binding, ExpiresAt: now.Add(oidcLoginCodeTTL)}
 
 	return loginCode, nil
 }
@@ -174,8 +176,8 @@ type OIDCExchangeRequest struct {
 }
 
 // OIDCExchange 使用一次性登录码换取系统 JWT
-func (s *Service) OIDCExchange(code string) (*LoginResponse, error) {
-	username, ok := s.consumeOIDCLoginCode(code)
+func (s *Service) OIDCExchange(code, browser string) (*LoginResponse, error) {
+	username, ok := s.consumeOIDCLoginCode(code, browser)
 	if !ok {
 		return nil, fmt.Errorf("登录码无效或已过期")
 	}
@@ -229,27 +231,28 @@ func (s *Service) newOAuthConfig(ctx context.Context, conf *config.OIDCConfig) (
 	return provider, oauthConfig, nil
 }
 
-// lookupOIDCState 查询 state 对应的 nonce（只读，不删除）
-func (s *Service) lookupOIDCState(state string) (string, bool) {
-	if state == "" {
-		return "", false
-	}
+// consumeOIDCState 仅允许发起登录的浏览器使用一次 state，并返回 nonce。
+func (s *Service) consumeOIDCState(state string, binding [sha256.Size]byte) (string, bool) {
 	s.oidcMu.Lock()
 	defer s.oidcMu.Unlock()
 	stored, ok := s.oidcStates[state]
 	if !ok {
 		return "", false
 	}
-	if time.Now().After(stored.ExpiresAt) {
+	if !time.Now().Before(stored.ExpiresAt) {
 		delete(s.oidcStates, state)
 		return "", false
 	}
+	if stored.Browser != binding {
+		return "", false
+	}
+	delete(s.oidcStates, state)
 	return stored.Nonce, true
 }
 
 // consumeOIDCLoginCode 消费一次性登录码，返回对应用户名
-func (s *Service) consumeOIDCLoginCode(code string) (string, bool) {
-	if code == "" {
+func (s *Service) consumeOIDCLoginCode(code, browser string) (string, bool) {
+	if code == "" || browser == "" {
 		return "", false
 	}
 	s.oidcMu.Lock()
@@ -258,28 +261,15 @@ func (s *Service) consumeOIDCLoginCode(code string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	delete(s.oidcLoginCodes, code)
-	if time.Now().After(stored.ExpiresAt) {
+	if !time.Now().Before(stored.ExpiresAt) {
+		delete(s.oidcLoginCodes, code)
 		return "", false
 	}
+	if stored.Browser != sha256.Sum256([]byte(browser)) {
+		return "", false
+	}
+	delete(s.oidcLoginCodes, code)
 	return stored.Username, true
-}
-
-// cleanupOIDC 清理过期的 state 和 loginCode（由后台 goroutine 定期调用）
-func (s *Service) cleanupOIDC() {
-	s.oidcMu.Lock()
-	defer s.oidcMu.Unlock()
-	now := time.Now()
-	for k, v := range s.oidcStates {
-		if now.After(v.ExpiresAt) {
-			delete(s.oidcStates, k)
-		}
-	}
-	for k, v := range s.oidcLoginCodes {
-		if now.After(v.ExpiresAt) {
-			delete(s.oidcLoginCodes, k)
-		}
-	}
 }
 
 // ─── 辅助函数 ──────────
@@ -303,6 +293,9 @@ func oidcUsername(ctx context.Context, provider *oidc.Provider, tokenSource oaut
 	userInfo, err := provider.UserInfo(ctx, tokenSource)
 	if err != nil {
 		return "", fmt.Errorf("获取 UserInfo 失败: %w", err)
+	}
+	if userInfo.Subject == "" || userInfo.Subject != idToken.Subject {
+		return "", errors.New("UserInfo 主体与 ID Token 不一致")
 	}
 	var uClaims map[string]any
 	if err := userInfo.Claims(&uClaims); err != nil {

@@ -2,15 +2,20 @@ package app
 
 import (
 	"cmp"
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"io"
 	"maps"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
+	"isrvd/server/config"
 	"isrvd/server/service/account"
 )
 
@@ -129,34 +134,87 @@ func (app *App) accountPasskeyLoginFinish(c *gin.Context) {
 	respondSuccess(c, "登录成功", resp)
 }
 
+func oidcBrowserCookie(c *gin.Context) http.Cookie {
+	cookie := http.Cookie{
+		Name: "isrvd-oidc-browser", Path: "/", MaxAge: 12 * 60,
+		HttpOnly: true, Secure: oidcCookieSecure(c), SameSite: http.SameSiteLaxMode,
+	}
+	if cookie.Secure {
+		cookie.Name = "__Host-" + cookie.Name
+	}
+	value, _ := c.Cookie(cookie.Name)
+	if decoded, err := base64.RawURLEncoding.DecodeString(value); err == nil && len(decoded) == 32 {
+		cookie.Value = value
+	}
+	return cookie
+}
+
+func oidcCookieSecure(c *gin.Context) bool {
+	if c.Request.TLS != nil {
+		return true
+	}
+	if oidcConfig := config.Current().OIDC; oidcConfig != nil {
+		redirect, err := url.Parse(oidcConfig.RedirectURL)
+		return err == nil && redirect.Scheme == "https"
+	}
+	return false
+}
+
 // accountOIDCLogin 跳转到 OIDC Provider 登录页
 func (app *App) accountOIDCLogin(c *gin.Context) {
-	loginURL, err := app.accountSvc.OIDCLoginURL(c.Request.Context())
+	cookie := oidcBrowserCookie(c)
+	if cookie.Value == "" {
+		var random [32]byte
+		rand.Read(random[:])
+		cookie.Value = base64.RawURLEncoding.EncodeToString(random[:])
+	}
+	loginURL, err := app.accountSvc.OIDCLoginURL(c.Request.Context(), cookie.Value)
 	if err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
+	c.Header("Cache-Control", "no-store")
+	http.SetCookie(c.Writer, &cookie)
 	c.Redirect(http.StatusFound, loginURL)
+}
+
+func oidcReturnPath(conf *config.OIDCConfig) string {
+	if conf == nil {
+		return "/"
+	}
+	redirect, err := url.Parse(conf.RedirectURL)
+	if err != nil {
+		return "/"
+	}
+	prefix, ok := strings.CutSuffix(redirect.Path, "/api/account/oidc/callback")
+	if !ok || prefix == "/" || !strings.HasPrefix(prefix, "/") || path.Clean(prefix) != prefix || strings.Contains(prefix, `\`) {
+		return "/"
+	}
+	return (&url.URL{Path: prefix + "/"}).EscapedPath()
 }
 
 // accountOIDCCallback 处理 OIDC Provider 回调
 func (app *App) accountOIDCCallback(c *gin.Context) {
-	code, err := app.accountSvc.OIDCCallback(c.Request.Context(), c.Request.URL.Query())
+	c.Header("Cache-Control", "no-store")
+	c.Header("Referrer-Policy", "no-referrer")
+	returnPath := oidcReturnPath(config.Current().OIDC)
+	code, err := app.accountSvc.OIDCCallback(c.Request.Context(), c.Request.URL.Query(), oidcBrowserCookie(c).Value)
 	if err != nil {
-		c.Redirect(http.StatusFound, "/?oidc_error="+url.QueryEscape(err.Error()))
+		c.Redirect(http.StatusFound, returnPath+"?oidc_error="+url.QueryEscape(err.Error()))
 		return
 	}
-	c.Redirect(http.StatusFound, "/?oidc_code="+url.QueryEscape(code))
+	c.Redirect(http.StatusFound, returnPath+"?oidc_code="+url.QueryEscape(code))
 }
 
 // accountOIDCExchange 使用一次性登录码换取 JWT Token
 func (app *App) accountOIDCExchange(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
 	var req account.OIDCExchangeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	resp, err := app.accountSvc.OIDCExchange(req.Code)
+	resp, err := app.accountSvc.OIDCExchange(req.Code, oidcBrowserCookie(c).Value)
 	if err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return

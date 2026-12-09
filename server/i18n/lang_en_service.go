@@ -209,6 +209,7 @@ func init() {
 		"OIDC 登录请求过多，请稍后重试":            "too many OIDC login requests, please retry later",
 		"获取 UserInfo 失败":               "get UserInfo failed",
 		"UserInfo claims 解析失败":         "parse UserInfo claims failed",
+		"UserInfo 主体与 ID Token 不一致":    "UserInfo subject does not match the ID token",
 		"生成 nonce 失败":                  "generate nonce failed",
 		"生成 state 失败":                  "generate state failed",
 		"生成登录码失败":                      "generate login code failed",

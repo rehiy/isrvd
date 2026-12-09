@@ -127,12 +127,51 @@ func TestAccountPasskeyHandlerErrorPaths(t *testing.T) {
 		{name: "login finish missing session", handler: app.accountPasskeyLoginFinish, method: http.MethodPost, target: "/api/account/passkey/login/finish", body: `{}`, status: http.StatusBadRequest, message: "缺少 sessionId"},
 		{name: "login finish", handler: app.accountPasskeyLoginFinish, method: http.MethodPost, target: "/api/account/passkey/login/finish?sessionId=missing", body: `{}`, status: http.StatusBadRequest},
 		{name: "oidc login", handler: app.accountOIDCLogin, method: http.MethodGet, target: "/api/account/oidc/login", status: http.StatusBadRequest},
-		{name: "oidc callback", handler: app.accountOIDCCallback, method: http.MethodGet, target: "/api/account/oidc/callback", status: http.StatusFound},
 		{name: "oidc exchange bind", handler: app.accountOIDCExchange, method: http.MethodPost, target: "/api/account/oidc/exchange", body: `[1]`, status: http.StatusBadRequest},
 		{name: "oidc exchange", handler: app.accountOIDCExchange, method: http.MethodPost, target: "/api/account/oidc/exchange", body: `{"code":"invalid"}`, status: http.StatusBadRequest},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			callWebssh(t, app, tt.handler, tt.method, tt.target, tt.body, nil, tt.status, tt.message)
+		})
+	}
+}
+
+func TestAccountOIDCCallbackReturnsToDeploymentPath(t *testing.T) {
+	baseline := config.Current()
+	t.Cleanup(func() { config.Publish(baseline) })
+	svc := account.NewService()
+	t.Cleanup(svc.Close)
+	app := &App{serviceGeneration: &serviceGeneration{accountSvc: svc}}
+	for _, tt := range []struct {
+		name, redirectURL, want string
+	}{
+		{"unconfigured", "", "/"},
+		{"root", "https://console.example.test/api/account/oidc/callback", "/"},
+		{"subpath", "https://console.example.test/ops/isrvd/api/account/oidc/callback", "/ops/isrvd/"},
+		{"encoded subpath", "https://console.example.test/my%20panel/api/account/oidc/callback?config=ignored", "/my%20panel/"},
+		{"custom callback", "https://console.example.test/oidc-return", "/"},
+		{"noncanonical path", "https://console.example.test/ops/../isrvd/api/account/oidc/callback", "/"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			snapshot := *baseline
+			snapshot.OIDC = nil
+			if tt.redirectURL != "" {
+				snapshot.OIDC = &config.OIDCConfig{RedirectURL: tt.redirectURL}
+			}
+			config.Publish(&snapshot)
+			c, w := caddyJSONContext(t, http.MethodGet, "/api/account/oidc/callback?ignored=1", nil)
+			c.Request.Header.Set("X-Forwarded-Prefix", "/other")
+			app.accountOIDCCallback(c)
+			location, err := w.Result().Location()
+			if w.Code != http.StatusFound || err != nil || location.Host != "" || location.Scheme != "" || location.EscapedPath() != tt.want {
+				t.Fatalf("callback status = %d, Location = %q, error = %v", w.Code, w.Header().Get("Location"), err)
+			}
+			if query := location.Query(); len(query) != 1 || query.Get("oidc_error") == "" {
+				t.Fatalf("unexpected callback query: %v", query)
+			}
+			if w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Referrer-Policy") != "no-referrer" {
+				t.Fatal("callback lost cache or referrer protection")
+			}
 		})
 	}
 }

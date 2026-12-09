@@ -340,6 +340,7 @@ func init() {
 		"OIDC 登录请求过多，请稍后重试":            "OIDC 登錄請求過多，請稍後重試",
 		"获取 UserInfo 失败":               "獲取 UserInfo 失敗",
 		"UserInfo claims 解析失败":         "UserInfo claims 解析失敗",
+		"UserInfo 主体与 ID Token 不一致":    "UserInfo 主體與 ID Token 不一致",
 		"生成 nonce 失败":                  "生成 nonce 失敗",
 		"生成 state 失败":                  "生成 state 失敗",
 		"生成登录码失败":                      "生成登錄碼失敗",
