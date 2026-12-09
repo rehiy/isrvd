@@ -253,7 +253,7 @@ export default toNative(Images)
           <button v-if="portal.hasPerm('POST /api/docker/image/prune')" class="btn btn-danger" @click="handleImagePrune()">
             <i class="fas fa-broom"></i>{{ $t('清理') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/docker/image/:id/action')" class="btn btn-blue" @click="buildModalRef?.show()">
+          <button v-if="portal.hasPerm('POST /api/docker/image/build')" class="btn btn-blue" @click="buildModalRef?.show()">
             <i class="fas fa-hammer"></i>{{ $t('构建') }}
           </button>
           <button v-if="portal.hasPerm('POST /api/docker/image/pull')" class="btn btn-blue" @click="pullModalRef?.show()">
@@ -280,7 +280,7 @@ export default toNative(Images)
             <button v-if="portal.hasPerm('POST /api/docker/image/prune')" class="btn btn-danger btn-square" :title="$t('清理镜像')" @click="handleImagePrune()">
               <i class="fas fa-broom text-sm"></i>
             </button>
-            <button v-if="portal.hasPerm('POST /api/docker/image/:id/action')" class="btn btn-blue btn-square" :title="$t('构建')" @click="buildModalRef?.show()">
+            <button v-if="portal.hasPerm('POST /api/docker/image/build')" class="btn btn-blue btn-square" :title="$t('构建')" @click="buildModalRef?.show()">
               <i class="fas fa-hammer text-sm"></i>
             </button>
             <button v-if="portal.hasPerm('POST /api/docker/image/pull')" class="btn btn-blue btn-square" :title="$t('拉取')" @click="pullModalRef?.show()">
@@ -370,7 +370,7 @@ export default toNative(Images)
                   <button v-if="portal.hasPerm('GET /api/docker/image/:id')" class="btn-icon btn-icon-slate" :title="$t('查看详情')" @click="$router.push('/docker/image/' + img.id)">
                     <i class="fas fa-circle-info text-xs"></i>
                   </button>
-                  <button v-if="portal.hasPerm('POST /api/docker/image/:id/action')" class="btn-icon btn-icon-blue" :title="$t('打标签')" @click="tagModalRef?.show(img)">
+                  <button v-if="portal.hasPerm('POST /api/docker/image/:id/tag')" class="btn-icon btn-icon-blue" :title="$t('打标签')" @click="tagModalRef?.show(img)">
                     <i class="fas fa-tag text-xs"></i>
                   </button>
                   <button v-if="portal.hasPerm('POST /api/docker/image/pull')" class="btn-icon btn-icon-blue" :title="$t('拉取（更新）')" @click="pullImage(img)">
@@ -428,7 +428,7 @@ export default toNative(Images)
             <button v-if="portal.hasPerm('GET /api/docker/image/:id')" class="btn-icon btn-icon-slate" :title="$t('查看详情')" @click="$router.push('/docker/image/' + img.id)">
               <i class="fas fa-circle-info text-xs"></i><span class="text-xs ml-1">{{ $t('详情') }}</span>
             </button>
-            <button v-if="portal.hasPerm('POST /api/docker/image/:id/action')" class="btn-icon btn-icon-blue" :title="$t('打标签')" @click="tagModalRef?.show(img)">
+            <button v-if="portal.hasPerm('POST /api/docker/image/:id/tag')" class="btn-icon btn-icon-blue" :title="$t('打标签')" @click="tagModalRef?.show(img)">
               <i class="fas fa-tag text-xs"></i><span class="text-xs ml-1">{{ $t('标签') }}</span>
             </button>
             <button v-if="portal.hasPerm('POST /api/docker/image/pull')" class="btn-icon btn-icon-blue" :title="$t('拉取（更新）')" @click="pullImage(img)">

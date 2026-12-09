@@ -165,7 +165,7 @@ export default toNative(Containers)
             <button class="btn btn-secondary" @click="loadContainers()">
               <i class="fas fa-rotate"></i>{{ $t('刷新') }}
             </button>
-            <button v-if="portal.hasPerm('POST /api/docker/container')" class="btn btn-emerald" @click="createContainerModal()">
+            <button v-if="portal.hasPerm('POST /api/compose/docker')" class="btn btn-emerald" @click="createContainerModal()">
               <i class="fas fa-plus"></i>{{ $t('新建容器') }}
             </button>
           </div>
@@ -186,7 +186,7 @@ export default toNative(Containers)
               <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadContainers()">
                 <i class="fas fa-rotate text-sm"></i>
               </button>
-              <button v-if="portal.hasPerm('POST /api/docker/container')" class="btn btn-emerald btn-square" :title="$t('新建容器')" @click="createContainerModal()">
+              <button v-if="portal.hasPerm('POST /api/compose/docker')" class="btn btn-emerald btn-square" :title="$t('新建容器')" @click="createContainerModal()">
                 <i class="fas fa-plus text-sm"></i>
               </button>
             </div>

@@ -25,6 +25,16 @@ class LogControls extends Vue {
     set tail(value: string) {
         this.$emit('tail-change', value)
     }
+
+    get refreshDisabled() {
+        return this.logs.active || this.logs.loading
+    }
+
+    refresh() {
+        if (this.canRefresh && !this.refreshDisabled) {
+            this.$emit('refresh')
+        }
+    }
 }
 
 export default toNative(LogControls)
@@ -36,8 +46,8 @@ export default toNative(LogControls)
       {{ $t(mobile ? item.short : item.label) }}
     </option>
   </select>
-  <button v-if="canRefresh" type="button" class="btn btn-secondary" :class="{ 'btn-square': mobile }" :title="mobile ? $t('刷新') : undefined" :disabled="logs.active" @click="$emit('refresh')">
-    <i class="fas fa-rotate" :class="{ 'text-sm': mobile }"></i>
+  <button v-if="canRefresh" type="button" class="btn btn-secondary" :class="{ 'btn-square': mobile }" :title="mobile ? $t('刷新') : undefined" :disabled="refreshDisabled" :aria-busy="logs.loading" @click="refresh">
+    <i :class="['fas', logs.loading ? 'fa-spinner fa-spin' : 'fa-rotate', { 'text-sm': mobile }]" aria-hidden="true"></i>
     <template v-if="!mobile">{{ $t('刷新') }}</template>
   </button>
   <button v-if="!logs.active && canStream" type="button" class="btn btn-emerald" :class="{ 'btn-square': mobile }" :title="mobile ? $t('实时') : undefined" @click="$emit('start')">

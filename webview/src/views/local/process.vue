@@ -33,7 +33,6 @@ class SystemProcessInfoView extends Vue {
     // 避免采集抖动（采样失败或进程瞬时释放设备）导致表格列反复显隐
     showGPUColumn = false
     private pollTimer: ReturnType<typeof setInterval> | null = null
-    private polling = false
 
     // ─── 计算属性 ───
 
@@ -202,11 +201,10 @@ class SystemProcessInfoView extends Vue {
     // ─── 数据加载 ───
 
     async loadProcesses() {
-        if (!this.canList || this.polling) {
+        if (!this.canList || this.loading) {
             return
         }
 
-        this.polling = true
         this.loading = true
         try {
             const res = await api.localProcessList()
@@ -216,7 +214,6 @@ class SystemProcessInfoView extends Vue {
             }
         } finally {
             this.loading = false
-            this.polling = false
         }
     }
 
@@ -315,8 +312,8 @@ export default toNative(SystemProcessInfoView)
           <button class="btn btn-secondary btn-square" :title="sortDescending ? $t('降序排列') : $t('升序排列')" @click="toggleSortDirection()">
             <i :class="['fas', sortDescending ? 'fa-arrow-down' : 'fa-arrow-up', 'text-sm']"></i>
           </button>
-          <button class="btn btn-secondary" @click="loadProcesses()">
-            <i class="fas fa-rotate"></i>{{ $t('刷新') }}
+          <button class="btn btn-secondary" :disabled="loading" :aria-busy="loading" @click="loadProcesses()">
+            <i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('刷新') }}
           </button>
         </div>
       </div>
@@ -335,8 +332,8 @@ export default toNative(SystemProcessInfoView)
           <button class="btn btn-secondary btn-square" :title="sortDescending ? $t('降序排列') : $t('升序排列')" @click="toggleSortDirection()">
             <i :class="['fas', sortDescending ? 'fa-arrow-down' : 'fa-arrow-up', 'text-sm']"></i>
           </button>
-          <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadProcesses()">
-            <i class="fas fa-rotate text-sm"></i>
+          <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="loading" :aria-busy="loading" @click="loadProcesses()">
+            <i :class="['fas text-sm', loading ? 'fa-spinner fa-spin' : 'fa-rotate']" aria-hidden="true"></i>
           </button>
         </div>
       </div>

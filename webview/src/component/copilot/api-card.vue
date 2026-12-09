@@ -289,7 +289,7 @@ function formatValue(value: unknown): string {
             <button type="button" class="btn btn-secondary" :disabled="submitting" @click="cancel">
               {{ $t('取消') }}
             </button>
-            <button type="button" class="btn" :class="isDanger ? 'btn-danger' : 'btn-primary'" :disabled="submitting || !!previewError" @click="approve">
+            <button type="button" class="btn" :class="isDanger ? 'btn-danger' : 'btn-primary'" :disabled="submitting || !!previewError" :aria-busy="submitting" @click="approve">
               <span v-if="submitting" class="spinner w-3.5 h-3.5"></span>
               {{ $t('确认执行') }}
             </button>

@@ -80,6 +80,9 @@ class AuditLogs extends Vue {
     }
 
     async loadLogs() {
+        if (this.loading) {
+            return
+        }
         this.loading = true
         try {
             const res = await api.systemAuditLogList()
@@ -158,8 +161,8 @@ export default toNative(AuditLogs)
           <button class="btn" :class="hideAGUIRequests ? 'btn-rose' : 'btn-secondary'" :aria-pressed="hideAGUIRequests" @click="hideAGUIRequests = !hideAGUIRequests">
             <i class="fas fa-eye-slash"></i>{{ hideAGUIRequests ? $t('已屏蔽 AI 助手') : $t('不看 AI 助手') }}
           </button>
-          <button class="btn btn-secondary" @click="loadLogs()">
-            <i class="fas fa-rotate"></i>{{ $t('刷新') }}
+          <button class="btn btn-secondary" :disabled="loading" :aria-busy="loading" @click="loadLogs()">
+            <i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('刷新') }}
           </button>
         </div>
       </div>
@@ -178,8 +181,8 @@ export default toNative(AuditLogs)
           <button class="btn btn-square" :class="hideAGUIRequests ? 'btn-rose' : 'btn-secondary'" :aria-pressed="hideAGUIRequests" :title="hideAGUIRequests ? $t('显示 /api/copilot/agui 请求') : $t('屏蔽 /api/copilot/agui 请求')" @click="hideAGUIRequests = !hideAGUIRequests">
             <i class="fas fa-eye-slash text-sm"></i>
           </button>
-          <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadLogs()">
-            <i class="fas fa-rotate text-sm"></i>
+          <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="loading" :aria-busy="loading" @click="loadLogs()">
+            <i :class="['fas text-sm', loading ? 'fa-spinner fa-spin' : 'fa-rotate']" aria-hidden="true"></i>
           </button>
         </div>
       </div>
