@@ -156,6 +156,7 @@ export default toNative(AccountPassword)
         <button
           type="button"
           :disabled="passwordLoading || !passwordForm.newPassword || passwordForm.newPassword !== passwordForm.confirmPassword"
+          :aria-busy="passwordLoading"
           class="btn btn-blue flex-shrink-0"
           @click="handleChangePassword"
         >
@@ -178,6 +179,7 @@ export default toNative(AccountPassword)
         <button
           type="button"
           :disabled="passwordLoading || !passwordForm.newPassword || passwordForm.newPassword !== passwordForm.confirmPassword"
+          :aria-busy="passwordLoading"
           class="btn btn-blue flex-shrink-0"
           @click="handleChangePassword"
         >
@@ -248,7 +250,7 @@ export default toNative(AccountPassword)
               <label class="form-label">{{ $t('验证码') }}</label>
               <div class="flex gap-2">
                 <input v-model="totpSetup.code" type="text" inputmode="numeric" autocomplete="one-time-code" class="input flex-1 font-mono" :placeholder="$t('请输入 App 中的 6 位验证码')" />
-                <button type="button" class="btn btn-indigo flex-shrink-0" :disabled="twoFactorLoading || !totpSetup.code" @click="handleTOTPEnable">
+                <button type="button" class="btn btn-indigo flex-shrink-0" :disabled="twoFactorLoading || !totpSetup.code" :aria-busy="twoFactorLoading" @click="handleTOTPEnable">
                   <i v-if="twoFactorLoading" class="fas fa-spinner fa-spin"></i>
                   <i v-else class="fas fa-check"></i> {{ $t('绑定') }}
                 </button>
@@ -269,7 +271,7 @@ export default toNative(AccountPassword)
               class="input flex-1 font-mono"
               :placeholder="$t('请输入认证器中的 6 位验证码')"
             />
-            <button type="button" class="btn btn-danger flex-shrink-0" :disabled="twoFactorLoading || !totpDisableCode" @click="handleTOTPDisable">
+            <button type="button" class="btn btn-danger flex-shrink-0" :disabled="twoFactorLoading || !totpDisableCode" :aria-busy="twoFactorLoading" @click="handleTOTPDisable">
               <i v-if="twoFactorLoading" class="fas fa-spinner fa-spin"></i>
               <i v-else class="fas fa-ban"></i>
               {{ $t('禁用') }}

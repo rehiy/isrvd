@@ -6,7 +6,7 @@ import { usePortal } from '@/stores'
 import api from '@/service/api'
 import type { PasskeyCredential } from '@/service/types'
 
-import { registerPasskey, isWebAuthnSupported } from '@/helper/webauthn'
+import { registerPasskey, isWebAuthnSupported, PasskeyLocalError } from '@/helper/webauthn'
 
 import BaseModal from '@/component/modal.vue'
 import PageSearch from '@/component/page-search.vue'
@@ -99,6 +99,10 @@ class AccountPasskeys extends Vue {
             this.portal.showNotification('success', this.$t('Passkey 绑定成功！'))
             this.showRegisterDialog = false
             await this.loadPasskeyCredentials()
+        } catch (error) {
+            if (error instanceof PasskeyLocalError) {
+                this.portal.showNotification('error', error.message)
+            }
         } finally {
             this.registerLoading = false
         }

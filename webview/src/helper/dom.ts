@@ -1,3 +1,14 @@
+export const withLocalStorage = <T>(access: (storage: Storage) => T): T | undefined => {
+    try {
+        return access(window.localStorage)
+    } catch (error) {
+        if (!(error instanceof DOMException) || !['SecurityError', 'QuotaExceededError'].includes(error.name)) {
+            throw error
+        }
+        return undefined
+    }
+}
+
 type SearchInputRef = HTMLInputElement | HTMLInputElement[] | null | undefined
 
 const isEditableElement = (el: Element | null): boolean => {

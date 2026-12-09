@@ -3,6 +3,8 @@ import { ref } from 'vue'
 
 import type { BootstrapData } from '@/service/types'
 
+import { withLocalStorage } from '@/helper/dom'
+
 export const useAuthStore = defineStore('auth', () => {
     // ─── 状态定义 ───
 
@@ -31,8 +33,10 @@ export const useAuthStore = defineStore('auth', () => {
             resetSession()
         }
         if (data.authMode === 'jwt') {
-            localStorage.setItem('app-token', data.token)
-            localStorage.setItem('app-username', data.username)
+            withLocalStorage(storage => {
+                storage.setItem('app-token', data.token)
+                storage.setItem('app-username', data.username)
+            })
         }
     }
 
@@ -41,8 +45,10 @@ export const useAuthStore = defineStore('auth', () => {
         token.value = null
         username.value = null
         resetSession()
-        localStorage.removeItem('app-token')
-        localStorage.removeItem('app-username')
+        withLocalStorage(storage => {
+            storage.removeItem('app-token')
+            storage.removeItem('app-username')
+        })
     }
 
     function resetSession() {
@@ -78,10 +84,12 @@ export const useAuthStore = defineStore('auth', () => {
 
     // restoreToken 从 localStorage 恢复 token（冷启动时使用）
     function restoreToken() {
-        const savedToken = localStorage.getItem('app-token')
-        const savedUsername = localStorage.getItem('app-username')
-        if (savedToken && savedUsername) {
-            setAuth({ authMode: 'jwt', token: savedToken, username: savedUsername })
+        const saved = withLocalStorage(storage => ({
+            token: storage.getItem('app-token'),
+            username: storage.getItem('app-username')
+        }))
+        if (saved?.token && saved.username) {
+            setAuth({ authMode: 'jwt', token: saved.token, username: saved.username })
         }
     }
 

@@ -6,7 +6,7 @@ import { usePortal } from '@/stores'
 import api from '@/service/api'
 import { absUrl } from '@/service/client'
 
-import { loginWithPasskey } from '@/helper/webauthn'
+import { loginWithPasskey, PasskeyLocalError } from '@/helper/webauthn'
 
 import LocaleSwitch from '@/component/locale-switch.vue'
 
@@ -115,8 +115,10 @@ class Login extends Vue {
             const result = await loginWithPasskey(this.loginForm.username || undefined)
             this.portal.setAuth({ authMode: 'jwt', ...result })
             await this.portal.refresh()
-        } catch (e) {
-            console.error('Passkey 登录失败:', e)
+        } catch (error) {
+            if (error instanceof PasskeyLocalError) {
+                this.portal.showNotification('error', error.message)
+            }
         } finally {
             this.passkeyLoading = false
         }

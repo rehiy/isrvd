@@ -52,8 +52,8 @@ export default toNative(LocaleSwitch)
       :class="{ 'dropdown-item-active': item.code === portal.locale }"
       @click="select(item.code)"
     >
-      <i class="fas fa-check w-4 text-center" :class="item.code === portal.locale ? '' : 'invisible'"></i>
       <span>{{ item.label }}</span>
+      <i v-if="item.code === portal.locale" class="fas fa-check text-xs ml-auto" aria-hidden="true"></i>
     </button>
   </Dropdown>
 </template>

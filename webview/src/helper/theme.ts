@@ -1,6 +1,9 @@
+import { withLocalStorage } from './dom'
+
 export type ThemeMode = 'light' | 'dark' | 'system'
 
 const THEME_KEY = 'app-theme'
+let temporaryMode: ThemeMode | undefined
 const THEME_ORDER: ThemeMode[] = ['system', 'light', 'dark']
 
 export const THEME_META: Record<ThemeMode, { icon: string; label: string }> = {
@@ -18,7 +21,7 @@ const applyTheme = (mode: ThemeMode): void => {
 
 /** 读取已保存的主题模式，未保存则视为 system */
 export const getThemeMode = (): ThemeMode => {
-    const stored = localStorage.getItem(THEME_KEY)
+    const stored = temporaryMode ?? withLocalStorage(storage => storage.getItem(THEME_KEY))
     return stored === 'light' || stored === 'dark' ? stored : 'system'
 }
 
@@ -34,11 +37,15 @@ export const initTheme = (): void => {
 
 /** 设置主题：light/dark 持久化，system 清除存储以恢复跟随系统 */
 export const setThemeMode = (mode: ThemeMode): void => {
-    if (mode === 'system') {
-        localStorage.removeItem(THEME_KEY)
-    } else {
-        localStorage.setItem(THEME_KEY, mode)
-    }
+    const saved = withLocalStorage(storage => {
+        if (mode === 'system') {
+            storage.removeItem(THEME_KEY)
+        } else {
+            storage.setItem(THEME_KEY, mode)
+        }
+        return true
+    })
+    temporaryMode = saved ? undefined : mode
     applyTheme(mode)
 }
 

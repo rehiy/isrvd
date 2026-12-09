@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 
 import { isLocale, localeMeta, LOCALES, matchLocale, SOURCE, translate, type Locale } from '@/locales'
 
+import { withLocalStorage } from '@/helper/dom'
+
 // ─── 本地存储 ───
 
 const LOCALE_KEY = 'app-locale'
@@ -13,16 +15,11 @@ const LOCALE_KEY = 'app-locale'
  * 只有用户主动切换过才会写入存储，所以未切换时始终跟随浏览器语言。
  */
 const readLocale = (): Locale => {
-    const saved = localStorage.getItem(LOCALE_KEY)
+    const saved = withLocalStorage(storage => storage.getItem(LOCALE_KEY))
     if (isLocale(saved)) {
         return saved
     }
     return matchLocale(navigator.languages ?? [navigator.language]) ?? SOURCE
-}
-
-/** 保存用户的选择 */
-const writeLocale = (locale: Locale): void => {
-    localStorage.setItem(LOCALE_KEY, locale)
 }
 
 /** 同步 <html lang> */
@@ -63,7 +60,7 @@ export const useLocaleStore = defineStore('locale', () => {
         if (!isLocale(next)) {
             return
         }
-        writeLocale(next)
+        withLocalStorage(storage => storage.setItem(LOCALE_KEY, next))
         locale.value = next
         applyLocale(next)
     }

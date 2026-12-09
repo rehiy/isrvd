@@ -91,6 +91,7 @@ export default toNative(AccountTokens)
             type="submit"
             form="apikey-form"
             :disabled="tokenLoading || !tokenForm.name.trim()"
+            :aria-busy="tokenLoading"
             class="btn btn-blue"
           >
             <i v-if="!tokenLoading" class="fas fa-plus"></i>
@@ -125,6 +126,7 @@ export default toNative(AccountTokens)
             type="submit"
             form="apikey-form"
             :disabled="tokenLoading || !tokenForm.name.trim()"
+            :aria-busy="tokenLoading"
             class="btn btn-blue btn-square"
             :title="$t('生成令牌')"
           >
