@@ -8,6 +8,7 @@ import api from '@/service/api'
 import type { ComposeDeployTarget } from '@/service/types'
 
 import ComposeEditor from '@/component/compose/compose-editor.vue'
+import ConfigDiff from '@/component/compose/config-diff.vue'
 import RedeployModal from '@/component/compose/redeploy-modal.vue'
 import { expectVueComponents } from '../../support/component'
 
@@ -75,6 +76,18 @@ describe('component/compose', () => {
             } else {
                 await wrapper.get('textarea[aria-label=".env"]').setValue('')
             }
+            const toggle = wrapper.get('button[aria-expanded="false"]')
+            expect(toggle.text()).toBe('查看改动')
+            expect(wrapper.findComponent(ConfigDiff).exists()).toBe(false)
+            await toggle.trigger('click')
+            const diff = wrapper.getComponent(ConfigDiff)
+            expect(wrapper.findAllComponents(ConfigDiff)).toHaveLength(1)
+            expect(diff.props()).toMatchObject(target === 'docker'
+                ? { filename: 'compose.yml', before: 'original', after: 'edited' }
+                : { filename: '.env', before: 'MODE=old', after: '' })
+            expect(toggle.text()).toBe('返回编辑')
+            expect(wrapper.get('textarea[aria-label="compose"]').isVisible()).toBe(false)
+            expect(redeploy).not.toHaveBeenCalled()
             const confirm = wrapper.get<HTMLButtonElement>('button.btn-emerald')
             expect(confirm.text()).toBe(label)
             expect(confirm.element.disabled).toBe(false)
@@ -112,6 +125,10 @@ describe('component/compose', () => {
             await wrapper.vm.show()
             await wrapper.get('select').setValue('before')
             await flushPromises()
+            await wrapper.get('button[aria-expanded="false"]').trigger('click')
+            const [composeDiff, envDiff] = wrapper.findAllComponents(ConfigDiff)
+            expect(composeDiff?.props()).toMatchObject({ filename: 'compose.yml', before: 'current', after: 'saved' })
+            expect(envDiff?.props()).toMatchObject({ filename: '.env', before: 'MODE=current', after: '' })
             const confirm = wrapper.get<HTMLButtonElement>('button.btn-emerald')
             expect(confirm.text()).toBe('使用此配置更新')
             expect(confirm.element.disabled).toBe(false)
@@ -123,23 +140,87 @@ describe('component/compose', () => {
         }
     })
 
-    it('only allows deploying unedited runtime config after explicitly regenerating it', async () => {
-        const runtime = { content: 'from-runtime', source: 'runtime' as const }
-        const inspect = vi.mocked(api.composeDockerInspect)
-            .mockResolvedValueOnce({ success: true, payload: runtime })
-            .mockResolvedValueOnce({ success: true, payload: runtime })
-        const redeploy = vi.mocked(api.composeDockerRedeploy).mockResolvedValueOnce({ success: true })
-        const wrapper = mountEditor('docker')
+    it('shows line numbers, escapes text, and marks a missing final newline', async () => {
+        const wrapper = mount(ConfigDiff, {
+            props: { filename: 'compose.yml', before: 'first\nold\n', after: 'first\n<img>' },
+            global: { mocks: { $t: (key: string, value: string) => key.replace('{0}', value) } }
+        })
+        try {
+            const rows = wrapper.findAll('tbody tr').map(row => row.findAll('td').map(cell => cell.text()))
+            expect(rows).toContainEqual(['2', '', '-old'])
+            expect(rows).toContainEqual(['', '2', '+<img>'])
+            expect(wrapper.find('img').exists()).toBe(false)
+            expect(wrapper.text()).toContain('文件末尾无换行')
+            expect(wrapper.find('tr.text-emerald-700').exists()).toBe(true)
+            expect(wrapper.find('tr.text-red-700').exists()).toBe(true)
+            await wrapper.setProps({ after: 'x\n'.repeat(401) })
+            expect(wrapper.find('table').exists()).toBe(false)
+            expect(wrapper.text()).toContain('仍可继续编辑或提交')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it.each(['docker', 'swarm'] as const)('does not show or submit an externally changed .env after regenerating %s config', async target => {
+        const inspect = vi.mocked(target === 'docker' ? api.composeDockerInspect : api.composeSwarmInspect)
+            .mockResolvedValueOnce({ success: true, payload: { content: 'current', envContent: 'LOG_LEVEL=info' } })
+            .mockResolvedValueOnce({ success: true, payload: { content: 'from-runtime', envContent: 'LOG_LEVEL=debug', source: 'runtime' } })
+        const redeploy = vi.mocked(target === 'docker' ? api.composeDockerRedeploy : api.composeSwarmRedeploy).mockResolvedValueOnce({ success: true })
+        const wrapper = mountEditor(target)
         try {
             await wrapper.vm.show()
             expect(wrapper.get<HTMLButtonElement>('button.btn-emerald').element.disabled).toBe(true)
             await wrapper.get('button[title="刷新"]').trigger('click')
             await flushPromises()
             expect(inspect).toHaveBeenLastCalledWith('demo', true)
+            await wrapper.get('button[aria-expanded="false"]').trigger('click')
+            expect(wrapper.findAllComponents(ConfigDiff)).toHaveLength(1)
+            expect(wrapper.getComponent(ConfigDiff).props()).toMatchObject({ filename: 'compose.yml', before: 'current', after: 'from-runtime' })
+            expect(wrapper.text()).toContain('已读取配置 → 待提交配置')
+            expect(wrapper.text()).toContain('不代表实时配置或部署结果')
             const confirm = wrapper.get<HTMLButtonElement>('button.btn-emerald')
             expect(confirm.element.disabled).toBe(false)
             await confirm.trigger('click')
             expect(redeploy).toHaveBeenCalledExactlyOnceWith('demo', { content: 'from-runtime', envContent: undefined })
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it.each(['LOG_LEVEL=info', ''])('compares an explicit .env edit %j against the latest read after regenerating config', async envContent => {
+        vi.mocked(api.composeDockerInspect)
+            .mockResolvedValueOnce({ success: true, payload: { content: 'current', envContent: 'LOG_LEVEL=info' } })
+            .mockResolvedValueOnce({ success: true, payload: { content: 'from-runtime', envContent: 'LOG_LEVEL=debug', source: 'runtime' } })
+        const redeploy = vi.mocked(api.composeDockerRedeploy).mockResolvedValueOnce({ success: true })
+        const wrapper = mountEditor('docker')
+        try {
+            await wrapper.vm.show()
+            await wrapper.get('button[title="刷新"]').trigger('click')
+            await flushPromises()
+            await wrapper.get('textarea[aria-label=".env"]').setValue(envContent)
+            await wrapper.get('button[aria-expanded="false"]').trigger('click')
+            const diffs = wrapper.findAllComponents(ConfigDiff)
+            expect(diffs).toHaveLength(2)
+            expect(diffs[1]?.props()).toMatchObject({ filename: '.env', before: 'LOG_LEVEL=debug', after: envContent })
+            await wrapper.get('button.btn-emerald').trigger('click')
+            expect(redeploy).toHaveBeenCalledExactlyOnceWith('demo', { content: 'from-runtime', envContent })
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it.each([
+        { before: '', after: 'new\n', heading: '@@ -0,0 +1,1 @@', cells: ['', '1', '+new'] },
+        { before: 'old\n', after: '', heading: '@@ -1,1 +0,0 @@', cells: ['1', '', '-old'] }
+    ])('uses standard zero-length ranges for $heading', ({ before, after, heading, cells }) => {
+        const wrapper = mount(ConfigDiff, {
+            props: { filename: '.env', before, after },
+            global: { mocks: { $t: (key: string) => key } }
+        })
+        try {
+            const rows = wrapper.findAll('tbody tr').map(row => row.findAll('td').map(cell => cell.text()))
+            expect(rows).toContainEqual([heading])
+            expect(rows).toContainEqual(cells)
         } finally {
             wrapper.unmount()
         }

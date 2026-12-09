@@ -2532,6 +2532,28 @@ const messages: Record<string, string> = {
     '部署记录加载失败': 'デプロイメントレコードのロードに失敗しました',
     // No deploy records yet
     '暂无部署记录': '導入実績はまだありません',
+    // View Changes
+    '查看改动': '変更を表示',
+    // Back to Editing
+    '返回编辑': '編集に戻る',
+    // Loaded config → draft
+    '已读取配置 → 待提交配置': '読み込み済みの構成 → 下書き',
+    // Compares loaded text, not live configuration or deployment results.
+    '对比已读取的文本，不代表实时配置或部署结果。': '読み込み済みのテキストを比較します。現在の実際の構成やデプロイ結果を示すものではありません。',
+    // File diff
+    '文件差异': 'ファイルの差分',
+    // {0} lines added
+    '新增 {0} 行': '{0} 行追加',
+    // {0} lines removed
+    '删除 {0} 行': '{0} 行削除',
+    // Original line
+    '原行号': '変更前の行番号',
+    // New line
+    '新行号': '変更後の行番号',
+    // No newline at end of file
+    '文件末尾无换行': 'ファイル末尾に改行がありません',
+    // Too many changes to show here. You can still edit or submit.
+    '改动过多，无法在此显示差异。仍可继续编辑或提交。': '変更が多いため差分を表示できません。編集や送信は引き続き可能です。',
     // The historical config replaces the current one and rebuilds the instance; volumes and database contents are not restored.
     '历史配置将替换当前配置并重建实例；数据卷与数据库内容不会恢复。': '現在の構成が履歴構成に置き換えられ、インスタンスが再構築されます。データ ボリュームとデータベースの内容は復元されません。',
     // Current changes are not committed, switching config discards them.

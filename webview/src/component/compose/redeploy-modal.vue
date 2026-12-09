@@ -7,11 +7,12 @@ import api from '@/service/api'
 import type { ComposeDeployTarget, ComposeHistoryInfo } from '@/service/types'
 
 import ComposeEditor from '@/component/compose/compose-editor.vue'
+import ConfigDiff from '@/component/compose/config-diff.vue'
 import BaseModal from '@/component/modal.vue'
 
 @Component({
     expose: ['show'],
-    components: { BaseModal, ComposeEditor },
+    components: { BaseModal, ComposeEditor, ConfigDiff },
     emits: ['success']
 })
 class RedeployModal extends Vue {
@@ -41,6 +42,8 @@ class RedeployModal extends Vue {
     submitting = false
     loadedContent = ''
     loadedEnv = ''
+    currentConfig: { content: string, env: string } | null = null
+    showDiff = false
     pendingSwitch: { force: boolean, revision: string } | null = null
     lastLoad = { force: false, revision: '' }
     loadGeneration = 0
@@ -69,6 +72,23 @@ class RedeployModal extends Vue {
 
     get dirty() {
         return this.composeContent !== this.loadedContent || this.envContent !== this.loadedEnv
+    }
+
+    get envContentToSubmit() {
+        return this.loadedRevision || this.envContent !== this.loadedEnv ? this.envContent : undefined
+    }
+
+    get diffFiles() {
+        const current = this.currentConfig
+        if (!current) {
+            return []
+        }
+        const files = [{ filename: 'compose.yml', before: current.content, after: this.composeContent }]
+        const env = this.envContentToSubmit
+        if (env !== undefined) {
+            files.push({ filename: '.env', before: current.env, after: env })
+        }
+        return files.filter(file => file.before !== file.after)
     }
 
     get canSubmit() {
@@ -120,6 +140,8 @@ class RedeployModal extends Vue {
         this.submitting = false
         this.loadedContent = ''
         this.loadedEnv = ''
+        this.currentConfig = null
+        this.showDiff = false
         this.pendingSwitch = null
         this.isOpen = true
         await this.loadCompose()
@@ -173,6 +195,14 @@ class RedeployModal extends Vue {
             this.envContent = payload.envContent || ''
             this.loadedContent = this.composeContent
             this.loadedEnv = this.envContent
+            if (!revision) {
+                if (!force) {
+                    this.currentConfig = { content: this.loadedContent, env: this.loadedEnv }
+                } else if (this.currentConfig) {
+                    this.currentConfig.env = this.loadedEnv
+                }
+            }
+            this.showDiff = false
             this.applyRuntimeConfig = force && payload.source === 'runtime'
             this.selectedRevision = revision
             this.loadedRevision = revision
@@ -227,7 +257,7 @@ class RedeployModal extends Vue {
         const generation = this.loadGeneration
         const data = {
             content: this.composeContent,
-            envContent: this.loadedRevision || this.envContent !== this.loadedEnv ? this.envContent : undefined
+            envContent: this.envContentToSubmit
         }
         this.submitting = true
         try {
@@ -291,7 +321,17 @@ export default toNative(RedeployModal)
       <button type="button" class="btn-icon-sm" :title="$t('重试加载配置')" @click="requestLoad(lastLoad.force, lastLoad.revision)"><i class="fas fa-rotate"></i></button>
     </div>
     <p v-if="busy" class="text-sm text-slate-500 mb-3" role="status">{{ submitting ? $t('正在重建应用...') : $t('正在读取配置...') }}</p>
-    <div class="grid gap-3 sm:grid-cols-2">
+    <div v-if="diffFiles.length" class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+      <button type="button" class="btn btn-secondary" :aria-expanded="showDiff" @click="showDiff = !showDiff">
+        <i class="fas fa-code-compare" aria-hidden="true"></i>{{ showDiff ? $t('返回编辑') : $t('查看改动') }}
+      </button>
+      <p v-if="showDiff" class="text-xs text-slate-500">{{ $t('已读取配置 → 待提交配置') }}</p>
+    </div>
+    <div v-if="showDiff && diffFiles.length" class="space-y-3">
+      <ConfigDiff v-for="file in diffFiles" :key="file.filename" v-bind="file" />
+      <p class="form-help">{{ $t('对比已读取的文本，不代表实时配置或部署结果。') }}</p>
+    </div>
+    <div v-show="!showDiff || !diffFiles.length" class="grid gap-3 sm:grid-cols-2">
       <div class="min-w-0">
         <ComposeEditor v-model="composeContent" :disabled="busy" height="min(42vh, 360px)" />
       </div>
