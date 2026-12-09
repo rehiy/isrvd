@@ -133,6 +133,14 @@ func (app *App) apisixConsumerCreate(c *gin.Context) {
 		return
 	}
 	result, err := app.availability.Load().apisixSvc.ConsumerCreate(c.Request.Context(), req.Username, req.Desc, req.Plugins)
+	switch {
+	case errors.Is(err, pkgApisix.ErrConsumerExists):
+		respondError(c, http.StatusConflict, err.Error())
+		return
+	case errors.Is(err, pkgApisix.ErrConsumerKeyInvalid):
+		respondError(c, http.StatusBadRequest, err.Error())
+		return
+	}
 	respondResultMsg(c, "消费者创建成功", result, err)
 }
 

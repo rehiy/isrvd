@@ -13,6 +13,9 @@ func (s *Service) SSLList(ctx context.Context) ([]apisix.SSL, error) {
 	if err != nil {
 		return nil, fmt.Errorf("获取证书列表失败: %w", err)
 	}
+	for i := range list {
+		list[i].Key = ""
+	}
 	return list, nil
 }
 
@@ -25,6 +28,7 @@ func (s *Service) SSLInspect(ctx context.Context, sslID string) (*apisix.SSL, er
 	if err != nil {
 		return nil, fmt.Errorf("获取证书详情失败: %w", err)
 	}
+	ssl.Key = ""
 	return ssl, nil
 }
 
@@ -43,6 +47,7 @@ func (s *Service) SSLCreate(ctx context.Context, req apisix.SSL) (*apisix.SSL, e
 	if err != nil {
 		return nil, fmt.Errorf("创建证书失败: %w", err)
 	}
+	ssl.Key = ""
 	return ssl, nil
 }
 
@@ -58,6 +63,7 @@ func (s *Service) SSLUpdate(ctx context.Context, sslID string, req apisix.SSL) (
 	if err != nil {
 		return nil, fmt.Errorf("更新证书失败: %w", err)
 	}
+	ssl.Key = ""
 	return ssl, nil
 }
 

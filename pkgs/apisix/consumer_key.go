@@ -16,6 +16,7 @@ import (
 
 var (
 	ErrConsumerNotFound        = errors.New("消费者不存在")
+	ErrConsumerExists          = errors.New("消费者已存在")
 	ErrConsumerKeyMissing      = errors.New("消费者未配置 key-auth Token")
 	ErrConsumerKeyInvalid      = errors.New("消费者账号或 Token 参数无效")
 	ErrConsumerResponseInvalid = errors.New("消费者响应无效")

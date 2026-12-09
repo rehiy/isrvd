@@ -148,6 +148,7 @@ func init() {
 		"读取 APISIX 消费者完整 Token":   "讀取 APISIX 消費者完整 Token",
 		"签发 APISIX 消费者 Token":     "簽發 APISIX 消費者 Token",
 		"消费者不存在":                  "消費者不存在",
+		"消费者已存在":                  "消費者已存在",
 		"消费者未配置 key-auth Token":   "消費者未配置 key-auth Token",
 		"消费者账号或 Token 参数无效":       "消費者帳號或 Token 參數無效",
 		"消费者响应无效":                 "消費者響應無效",

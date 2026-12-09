@@ -63,7 +63,7 @@ isrvd_put "/apisix/consumer/<USERNAME>/key" '{"key":"<AUTH_KEY>","desc":"<DESC>"
 isrvd_post "/apisix/consumer" '{"username":"<USERNAME>","desc":"<DESC>","plugins":{"key-auth":{"key":"<AUTH_KEY>"}}}'
 ```
 
-`username` 必填（缺失返回 400）。`plugins` 为空时自动生成 32 位随机 key 的 `key-auth`（响应中为脱敏值）。创建调用 APISIX `PUT /consumers/<USERNAME>`，不检查重名，同名 Consumer 会被直接覆盖。
+`username` 必填且遵循上述账号限制（无效返回 400）。`plugins` 为空时自动生成 32 位随机 key 的 `key-auth`（响应中为脱敏值）。已存在的同名 Consumer 返回 409，不修改凭据或插件；只有上游明确返回 404 才发起创建。同一 iSrvd 实例按账号串行化，跨实例与直连 APISIX 写入不具备原子创建保证。
 
 ## 更新消费者
 

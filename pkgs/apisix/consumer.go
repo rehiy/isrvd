@@ -2,6 +2,7 @@ package apisix
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -68,8 +69,15 @@ func (c *Client) ConsumerUpdate(ctx context.Context, username, desc string, plug
 }
 
 // ConsumerCreate 创建 Consumer，支持传入完整 plugins。
+// 仅在上游确认账号不存在（404）时才写入，已存在返回 ErrConsumerExists，不覆盖既有凭据；
+// 读取失败（403/5xx 等）不降级为写入。APISIX PUT 本身为 upsert，调用方需在同一服务实例内按账号串行化。
 // 若 plugins 为空，自动生成 32 位随机 key 的 key-auth；返回值中的敏感字段已脱敏。
 func (c *Client) ConsumerCreate(ctx context.Context, username, desc string, plugins map[string]any) (*Consumer, error) {
+	if _, err := c.consumerKeyValue(ctx, username); err == nil {
+		return nil, ErrConsumerExists
+	} else if !errors.Is(err, ErrConsumerNotFound) {
+		return nil, err
+	}
 	if len(plugins) == 0 {
 		apiKey := strutil.Rand(32)
 		plugins = map[string]any{

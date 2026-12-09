@@ -21,7 +21,7 @@ type Client struct {
 }
 
 // APIError 表示 Apisix Admin API 返回的非 2xx 响应。
-// 涉及消费者凭据的请求不保留响应体，避免日志或错误消息泄露密钥。
+// 涉及消费者凭据或证书私钥的请求不保留错误响应体。
 type APIError struct {
 	StatusCode int
 	Body       string
@@ -77,7 +77,7 @@ func (c *Client) doRequest(ctx context.Context, method, path string, body any) (
 	}
 
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		if strings.HasPrefix(path, "/consumers") {
+		if strings.HasPrefix(path, "/consumers") || path == "/ssls" || strings.HasPrefix(path, "/ssls/") {
 			logman.Error("Apisix request error", "method", method, "path", path, "status", resp.StatusCode)
 			return nil, &APIError{StatusCode: resp.StatusCode}
 		}

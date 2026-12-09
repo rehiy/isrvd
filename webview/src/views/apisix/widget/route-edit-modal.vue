@@ -19,8 +19,12 @@ import type {
 import {
     buildRoutePayload,
     detectRouteUpstreamMode,
+    formatRouteUpstreamSummary,
+    isComplexInlineUpstream,
     normalizeUpstreamFormNodes,
     normalizeUpstreamScheme,
+    preserveRouteUpstream,
+    routeUpstreamSignature,
     upstreamAdvancedSummary,
     upstreamHostError
 } from '@/helper/apisix'
@@ -92,6 +96,7 @@ class RouteEditModal extends Vue {
     showAdvanced = false
     editingRouteId = ''
     originalUpstream: ApisixUpstreamConfig | null = null
+    initialUpstream: string | undefined = undefined
     declare $refs: { pluginPanel: InstanceType<typeof PluginConfigPanel>; upstreamHost: InstanceType<typeof UpstreamHostFields> }
 
     pluginConfigs: ApisixPluginConfig[] = []
@@ -110,12 +115,25 @@ class RouteEditModal extends Vue {
         return this.portal.hasPerm('GET /api/docker/containers')
     }
 
+    get inlineUpstreamReadOnly() {
+        return !!this.originalUpstream && isComplexInlineUpstream(this.originalUpstream)
+    }
+
+    get checkInlineUpstream() {
+        const form = this.formData
+        return form.upstream_mode === 'nodes' && !preserveRouteUpstream(form, this.originalUpstream, this.initialUpstream)
+    }
+
+    get upstreamSummary() {
+        return formatRouteUpstreamSummary({ upstream: this.originalUpstream ?? undefined })
+    }
+
     get routeValidationMessage() {
         const mode = this.formData.upstream_mode
         if (mode === 'upstream_id') {
             return this.formData.upstream_id.trim() ? '' : this.$t('请选择要引用的上游对象')
         }
-        if (mode !== 'nodes') {
+        if (!this.checkInlineUpstream) {
             return ''
         }
 
@@ -137,7 +155,7 @@ class RouteEditModal extends Vue {
 
     get advancedSummary() {
         const f = this.formData
-        const items = f.upstream_mode === 'nodes'
+        const items = f.upstream_mode === 'nodes' && !this.inlineUpstreamReadOnly
             ? upstreamAdvancedSummary(f.upstream_scheme, f.upstream_pass_host, f.upstream_host, [f.timeout_connect, f.timeout_send, f.timeout_read].some(v => Number(v) > 0))
             : []
         if (f.enable_websocket) {
@@ -182,6 +200,7 @@ class RouteEditModal extends Vue {
         Object.assign(this.formData, defaultFormData())
         this.editingRouteId = ''
         this.originalUpstream = null
+        this.initialUpstream = undefined
         this.showAdvanced = false
     }
 
@@ -256,7 +275,9 @@ class RouteEditModal extends Vue {
                     return
                 }
                 const plugins = r.plugins || {}
-                this.originalUpstream = r.upstream ? { ...(r.upstream as ApisixUpstreamConfig) } : null
+                const upstreamMode = detectRouteUpstreamMode(r)
+                const upstream = upstreamMode === 'nodes' ? r.upstream : undefined
+                this.originalUpstream = upstream ?? null
                 Object.assign(this.formData, {
                     name: r.name || '',
                     desc: r.desc || '',
@@ -267,16 +288,17 @@ class RouteEditModal extends Vue {
                     enable_websocket: r.enable_websocket || false,
                     plugin_config_id: r.plugin_config_id || '',
                     plugins,
-                    upstream_mode: detectRouteUpstreamMode(r),
+                    upstream_mode: upstreamMode,
                     upstream_id: r.upstream_id || '',
-                    upstream_nodes: normalizeUpstreamFormNodes(r.upstream).slice(0, 1),
-                    upstream_scheme: normalizeUpstreamScheme(r.upstream?.scheme),
-                    upstream_pass_host: r.upstream?.pass_host || 'pass',
-                    upstream_host: r.upstream?.upstream_host || '',
-                    timeout_connect: r.upstream?.timeout?.connect ?? '',
-                    timeout_send: r.upstream?.timeout?.send ?? '',
-                    timeout_read: r.upstream?.timeout?.read ?? '',
+                    upstream_nodes: normalizeUpstreamFormNodes(upstream).slice(0, 1),
+                    upstream_scheme: normalizeUpstreamScheme(upstream?.scheme),
+                    upstream_pass_host: upstream?.pass_host || 'pass',
+                    upstream_host: upstream?.upstream_host || '',
+                    timeout_connect: upstream?.timeout?.connect ?? '',
+                    timeout_send: upstream?.timeout?.send ?? '',
+                    timeout_read: upstream?.timeout?.read ?? '',
                 })
+                this.initialUpstream = upstream ? routeUpstreamSignature(this.formData) : undefined
             } catch {
                 this.isOpen = false
             } finally {
@@ -294,6 +316,9 @@ class RouteEditModal extends Vue {
     }
 
     async handleConfirm() {
+        if (this.modalLoading) {
+            return
+        }
         if (!this.formData.name.trim()) {
             return this.portal.showNotification('error', this.$t('路由名称不能为空'))
         }
@@ -307,7 +332,7 @@ class RouteEditModal extends Vue {
             return this.portal.showNotification('error', this.routeValidationMessage)
         }
 
-        if (this.formData.upstream_mode === 'nodes') {
+        if (this.checkInlineUpstream) {
             const message = upstreamHostError(this.formData.upstream_pass_host, this.formData.upstream_host)
             if (message) {
                 this.showAdvanced = true
@@ -318,7 +343,7 @@ class RouteEditModal extends Vue {
 
         this.modalLoading = true
         try {
-            const payload = buildRoutePayload(this.formData, this.originalUpstream)
+            const payload = buildRoutePayload(this.formData, this.originalUpstream, this.initialUpstream)
             if (this.isEditMode) {
                 await api.apisixRouteUpdate(this.editingRouteId, payload)
                 this.portal.showNotification('success', this.$t('路由更新成功'))
@@ -393,9 +418,10 @@ export default toNative(RouteEditModal)
             <div class="text-xs opacity-80 leading-5">{{ $t(item.desc) }}</div>
           </button>
         </div>
-        <p class="form-help mb-4">{{ $t('支持直接输入单个上游、引用已有上游或暂不配置上游') }}</p>
+        <p v-if="!inlineUpstreamReadOnly" class="form-help mb-4">{{ $t('支持直接输入单个上游、引用已有上游或暂不配置上游') }}</p>
 
-        <template v-if="formData.upstream_mode === 'nodes'">
+        <p v-if="formData.upstream_mode === 'nodes' && inlineUpstreamReadOnly" class="form-help">{{ $t('只读') }} · {{ upstreamSummary }}</p>
+        <template v-else-if="formData.upstream_mode === 'nodes'">
           <div class="grid grid-cols-[2fr_1fr] gap-2 items-center">
             <ContainerSelect v-if="canLoadDockerContainers" :model-value="formData.upstream_nodes[0]?.host || ''" :containers="containers" :placeholder="$t('请输入 Host（IP 或容器名）')" @update:model-value="updateUpstreamNode(0, 'host', $event)" />
             <input v-else :value="formData.upstream_nodes[0]?.host || ''" type="text" class="input" :placeholder="$t('请输入 Host（IP 或域名）')" @input="updateUpstreamNode(0, 'host', ($event.target as HTMLInputElement).value)" />
@@ -423,7 +449,7 @@ export default toNative(RouteEditModal)
         <p v-if="!showAdvanced && advancedSummary" class="form-help break-all">{{ advancedSummary }}</p>
         <div v-if="showAdvanced" class="mt-4 space-y-4">
           <ToggleCard v-model="formData.enable_websocket" :label="$t('WebSocket 代理')" :desc="$t('启用后支持 WebSocket 协议升级（ws:// / wss://）')" />
-          <template v-if="formData.upstream_mode === 'nodes'">
+          <template v-if="!inlineUpstreamReadOnly && formData.upstream_mode === 'nodes'">
             <ToggleCard :model-value="formData.upstream_scheme === 'https'" :label="$t('HTTPS 回源')" :desc="$t('启用后以 HTTPS 协议转发到该上游节点（默认 HTTP）')" @update:model-value="formData.upstream_scheme = $event ? 'https' : 'http'" />
 
             <UpstreamHostFields ref="upstreamHost" v-model:pass-host="formData.upstream_pass_host" v-model:upstream-host="formData.upstream_host" />

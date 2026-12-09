@@ -7,7 +7,7 @@
 | id | string | 证书 ID |
 | snis | string[] | 域名列表 |
 | cert | string | 证书（PEM） |
-| key | string | 私钥（PEM） |
+| key | string | 私钥（PEM，仅写入；读取和写入响应均不会返回） |
 | status | number | 可选；`1`=启用, `0`=禁用，不传时由 APISIX 默认为 `1` |
 | create_time | number | 创建时间（只读，Unix 秒） |
 | update_time | number | 更新时间（只读，Unix 秒） |
