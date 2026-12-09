@@ -37,7 +37,12 @@ func Parse(spec string) Lang {
 		tag, q := item, 1.0
 		if tagPart, qPart, ok := strings.Cut(item, ";"); ok {
 			tag = strings.TrimSpace(tagPart)
-			if value, err := strconv.ParseFloat(strings.TrimPrefix(strings.TrimSpace(qPart), "q="), 64); err == nil {
+			if raw, found := strings.CutPrefix(strings.TrimSpace(qPart), "q="); found {
+				value, err := strconv.ParseFloat(raw, 64)
+				// q=0 表示明确不接受该语言；非法、非有限或越界的权重同样不可作为候选
+				if err != nil || !(value > 0 && value <= 1) {
+					continue
+				}
 				q = value
 			}
 		}

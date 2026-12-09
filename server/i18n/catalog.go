@@ -103,7 +103,7 @@ func compilePattern(source string) (pattern *regexp.Regexp, head string, ok bool
 		case '%':
 			expr.WriteString(`%`)
 		default:
-			expr.WriteString(`(.+?)`)
+			expr.WriteString(`((?s:.+?))`)
 		}
 		pos = verb[1]
 	}

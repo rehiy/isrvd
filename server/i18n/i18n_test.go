@@ -27,6 +27,29 @@ func TestRequestLanguage(t *testing.T) {
 	}
 }
 
+func TestParseQuality(t *testing.T) {
+	for _, tc := range []struct {
+		name, spec string
+		want       Lang
+	}{
+		{"q zero excluded", "en;q=0", Default},
+		{"q zero falls to next", "en;q=0,zh-Hans;q=0.1", Parse("zh-Hans")},
+		{"invalid weight excluded", "en;q=abc", Default},
+		{"NaN excluded", "en;q=NaN", Default},
+		{"Inf excluded", "en;q=Inf", Default},
+		{"negative excluded", "en;q=-1", Default},
+		{"above one excluded", "en;q=2", Default},
+		{"valid weight picks highest", "zh-Hans;q=0.2,en;q=0.9", Parse("en")},
+		{"no weight means 1", "en", Parse("en")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Parse(tc.spec); got != tc.want {
+				t.Errorf("Parse(%q) = %q, want %q", tc.spec, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestContextLanguage(t *testing.T) {
 	ctx := context.Background()
 	if got := TC(WithLanguage(ctx, Parse("en")), "请求失败"); got != "request failed" {
