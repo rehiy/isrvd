@@ -461,6 +461,8 @@ func init() {
 		"删除节点失败":                            "delete node failed",
 		"配置节点端口转发":                          "Configure node port forwarding",
 		"端口转发已更新":                           "Port forwarding updated",
+		"端口转发规则已变更，请刷新后重试":                  "Port forwarding rules changed; refresh and try again",
+		"portmaps 必须是数组":                    "portmaps must be an array",
 		"保存端口转发失败":                          "save port forwarding failed",
 		"每个节点最多 %d 条转发规则":                   "at most %d forwarding rules per node",
 		"转发备注不能超过 64 个字符":                   "forwarding note cannot exceed 64 characters",

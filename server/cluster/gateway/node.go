@@ -47,10 +47,19 @@ func (g *gateway) nodeDelete(w http.ResponseWriter, r *http.Request) {
 
 func (g *gateway) nodePortMapUpdate(w http.ResponseWriter, r *http.Request) {
 	var req node.PortMapRequest
-	if decode(w, r, &req) {
-		n, err := g.Nodes.NodePortMapUpdate(r.PathValue("id"), &req)
-		reply(w, r, "端口转发已更新", n, err)
+	if !decode(w, r, &req) {
+		return
 	}
+	if req.PortMaps == nil {
+		fail(w, r, http.StatusBadRequest, "portmaps 必须是数组")
+		return
+	}
+	n, err := g.Nodes.NodePortMapUpdate(r.PathValue("id"), &req)
+	if errors.Is(err, node.ErrPortMapConflict) {
+		fail(w, r, http.StatusConflict, err.Error())
+		return
+	}
+	reply(w, r, "端口转发已更新", n, err)
 }
 
 // nodeConnect 受管机建立隧道的入口。WebSocket 升级与二进制流适配交给 libgo 的 websocket.ServerConfig，

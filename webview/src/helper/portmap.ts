@@ -9,17 +9,19 @@ import type { NodePortMap } from '@/service/types'
 export const portmapPatch = async (nodeId: string, fn: (list: NodePortMap[]) => NodePortMap[] | null): Promise<boolean> => {
     const res = await api.nodeList()
     const node = (res.payload || []).find(n => n.id === nodeId)
-    const next = node ? fn([...(node.portmaps || [])]) : null
+    const expected = node?.portmaps ?? []
+    const next = node ? fn(expected.map(rule => ({ ...rule }))) : null
     if (!next) {
         return false
     }
-    await api.nodePortMapUpdate(nodeId, { portmaps: next })
+    await api.nodePortMapUpdate(nodeId, { portmaps: next, expected_portmaps: expected })
     return true
 }
 
-/** 监听规则按协议、IP 和端口定位。 */
+/** 编辑和删除只作用于用户确认时看到的完整规则。 */
 export const portmapIs = (a: NodePortMap, b: NodePortMap): boolean =>
-    a.proto === b.proto && a.bind === b.bind && a.listen === b.listen
+    a.proto === b.proto && a.bind === b.bind && a.listen === b.listen &&
+    a.target === b.target && (a.name ?? '') === (b.name ?? '')
 
 export const portmapAddress = (rule: NodePortMap): string =>
     rule.bind.includes(':') ? `[${rule.bind}]:${rule.listen}` : `${rule.bind}:${rule.listen}`

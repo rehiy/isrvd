@@ -196,8 +196,7 @@ func (s *Service) connFor(id string) (*nodeConn, error) {
 // nodeInfo 将持久化快照与当前连接合并为响应；调用前须持有 mu 的读锁或写锁。
 func (s *Service) nodeInfo(n *Node) *NodeInfo {
 	info := &NodeInfo{Node: *n}
-	// 旧规则不出现在可编辑列表中，避免客户端整体保存时将其意外启用。
-	info.PortMaps = slices.DeleteFunc(slices.Clone(n.PortMaps), func(rule PortMap) bool { return !rule.hasStoredBind() })
+	info.PortMaps = editablePortMaps(n.PortMaps)
 	c := s.conns[n.ID]
 	if c == nil {
 		return info

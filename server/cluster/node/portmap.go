@@ -27,8 +27,11 @@ type PortMap struct {
 
 // PortMapRequest 整体替换某节点的端口转发规则
 type PortMapRequest struct {
-	PortMaps []PortMap `json:"portmaps"`
+	PortMaps         []PortMap `json:"portmaps"`
+	ExpectedPortMaps []PortMap `json:"expected_portmaps"`
 }
+
+var ErrPortMapConflict = errors.New("端口转发规则已变更，请刷新后重试")
 
 const maxPortMaps = 32
 

@@ -30,9 +30,17 @@ const PortMapMagic byte = 0x00
 
 // WritePortMapHeader 发送转发流头部，target 须经 NormalizeTarget 校验。
 func WritePortMapHeader(w io.Writer, proto, target string) error {
-	kind := byte(1)
-	if proto == UDP {
+	var kind byte
+	switch proto {
+	case TCP:
+		kind = 1
+	case UDP:
 		kind = 2
+	default:
+		return fmt.Errorf("未知的转发协议 %q", proto)
+	}
+	if len(target) > 0xff {
+		return fmt.Errorf("转发目标过长 %d", len(target))
 	}
 	_, err := w.Write(append([]byte{PortMapMagic, kind, byte(len(target))}, target...))
 	return err
@@ -43,6 +51,9 @@ func ReadPortMapHeader(r io.Reader) (proto, target string, err error) {
 	var head [3]byte
 	if _, err = io.ReadFull(r, head[:]); err != nil {
 		return "", "", err
+	}
+	if head[0] != PortMapMagic {
+		return "", "", fmt.Errorf("无效的转发流标识 %d", head[0])
 	}
 	switch head[1] {
 	case 1:

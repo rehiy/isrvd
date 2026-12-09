@@ -60,12 +60,22 @@ func TestNodeRestoresOnlyExplicitPortMapBinds(t *testing.T) {
 	if svc.listeners[legacyRule.key()] != nil {
 		t.Fatal("saved rule without an explicit bind was enabled")
 	}
-	if rules := svc.nodeInfo(svc.nodes.byID("stored-node")).PortMaps; len(rules) != 1 || rules[0] != oldRule {
-		t.Fatalf("only explicitly configured rules should be editable: %+v", rules)
+	snapshot := svc.nodeInfo(svc.nodes.byID("stored-node")).PortMaps
+	if len(snapshot) != 1 || snapshot[0] != oldRule {
+		t.Fatalf("only explicitly configured rules should be editable: %+v", snapshot)
 	}
 	listener := svc.listeners[key]
 	if listener == nil || listener.nodeID != "stored-node" {
 		t.Fatal("saved port map did not restore a loopback listener")
+	}
+	if _, err := svc.NodePortMapUpdate("stored-node", &PortMapRequest{PortMaps: []PortMap{}, ExpectedPortMaps: snapshot}); err != nil {
+		t.Fatalf("update using visible snapshot: %v", err)
+	}
+	if len(svc.nodes.byID("stored-node").PortMaps) != 0 || svc.listeners[key] != nil {
+		t.Fatal("clear must remove both visible and disabled rules")
+	}
+	if _, err := svc.NodePortMapUpdate("stored-node", &PortMapRequest{PortMaps: []PortMap{}, ExpectedPortMaps: snapshot}); !errors.Is(err, ErrPortMapConflict) {
+		t.Fatalf("stale snapshot: %v", err)
 	}
 }
 

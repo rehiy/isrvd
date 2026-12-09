@@ -10,6 +10,7 @@ export interface NodePortMap {
 // 端口转发规则整体替换请求
 export interface NodePortMapUpdate {
     portmaps: (Omit<NodePortMap, 'bind'> & { bind?: string })[]
+    expected_portmaps?: NodePortMap[]
 }
 
 // 端口转发列表项：规则及其所属节点（由节点列表展开得到，后端不返回）

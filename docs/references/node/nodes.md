@@ -89,10 +89,10 @@ isrvd_delete "/node/<ID>"
 在中控监听端口，经隧道转发到节点侧的任意 `host:port`（类似 frp），支持 TCP 与 UDP；也可在 Web 界面「集中管控 → 端口转发」中管理。中控可直接创建规则，部署方式详见 [集中管理](../../multi-node.md)。
 
 ```bash
-isrvd_put "/node/<ID>/portmap" '{"portmaps":[{"name":"SSH","proto":"tcp","bind":"127.0.0.1","listen":20022,"target":"127.0.0.1:22"},{"proto":"udp","bind":"::1","listen":25353,"target":"127.0.0.1:53"}]}'
+isrvd_put "/node/<ID>/portmap" '{"expected_portmaps":[],"portmaps":[{"name":"SSH","proto":"tcp","bind":"127.0.0.1","listen":20022,"target":"127.0.0.1:22"},{"proto":"udp","bind":"::1","listen":25353,"target":"127.0.0.1:53"}]}'
 ```
 
-请求体整体替换该节点的规则；传 `{"portmaps":[]}` 清空。保存前先绑定新增端口，保存成功后才开始转发。绑定或保存失败时保留原规则。
+`portmaps` 是完整的目标规则（`[]` 表示清空）。可选的 `expected_portmaps` 是刚从节点列表读取的当前规则（没有规则时为 `[]`），与当前规则不一致时返回 `409`，不会修改监听；请重新读取并确认后再提交。省略 `expected_portmaps` 时按旧接口整体替换，不检查并发更新。保存前先绑定新增端口，保存成功后才开始转发。绑定或保存失败时保留原规则。
 
 | 字段 | 类型 | 说明 |
 |------|------|------|

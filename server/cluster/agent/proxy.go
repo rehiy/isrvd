@@ -17,15 +17,12 @@ import (
 // newHandler 只放行 /api/ 与自身信息接口；其余路径一律 404。
 // 转发给本机 isrvd 的请求会换成本机签发的 API 令牌，用户凭据与来源 Origin 都不下发。
 func (a *Client) newHandler() http.Handler {
+	type tokenKey struct{}
 	proxy := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(a.opt.Upstream)
 			h := pr.Out.Header
-			token, err := a.opt.Token()
-			if err != nil {
-				logger.Warn("签发本机访问令牌失败", "error", err)
-			}
-			h.Set("Authorization", "Bearer "+token)
+			h.Set("Authorization", "Bearer "+pr.In.Context().Value(tokenKey{}).(string))
 			h.Del("Cookie")
 			h.Del("Origin") // 来源已由中控确认，本机 isrvd 若配置了 Origin 白名单不应拒绝它
 			q := pr.Out.URL.Query()
@@ -38,9 +35,7 @@ func (a *Client) newHandler() http.Handler {
 				return
 			}
 			logger.Warn("转发到本机 isrvd 失败", "path", r.URL.Path, "error", err)
-			w.Header().Set("Content-Type", "application/json; charset=utf-8")
-			w.WriteHeader(http.StatusBadGateway)
-			_ = json.NewEncoder(w).Encode(map[string]any{"success": false, "message": i18n.TR(r, "本机 isrvd 不可用")})
+			respondProxyUnavailable(w, r)
 		},
 	}
 
@@ -49,8 +44,26 @@ func (a *Client) newHandler() http.Handler {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_ = json.NewEncoder(w).Encode(tunnel.AgentInfoResponse{Success: true, Payload: localAgentInfo(a.opt.Version)})
 	})
-	mux.Handle("/api/", proxy)
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		if a.opt.Token == nil {
+			respondProxyUnavailable(w, r)
+			return
+		}
+		token, err := a.opt.Token()
+		if err != nil || token == "" {
+			logger.Warn("签发本机访问令牌失败", "error", err)
+			respondProxyUnavailable(w, r)
+			return
+		}
+		proxy.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), tokenKey{}, token)))
+	})
 	return mux
+}
+
+func respondProxyUnavailable(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusBadGateway)
+	_ = json.NewEncoder(w).Encode(map[string]any{"success": false, "message": i18n.TR(r, "本机 isrvd 不可用")})
 }
 
 // localAgentInfo 返回本机作为受管机对外报告的信息
