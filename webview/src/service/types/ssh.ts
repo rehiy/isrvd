@@ -5,8 +5,6 @@ export interface SSHCredentialInfo {
     description: string
     user: string
     authType?: string // "password" | "privateKey" | ""
-    password?: string
-    privateKey?: string
 }
 
 // SSH 凭据创建/更新请求

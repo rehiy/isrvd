@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -15,6 +16,7 @@ import BaseModal from '@/component/modal.vue'
 })
 class CredentialEditModal extends Vue {
     portal = usePortal()
+    @Setup(useId) readonly formId!: string
 
     // ─── 数据属性 ───
     isOpen = false
@@ -32,38 +34,20 @@ class CredentialEditModal extends Vue {
     }
 
     // ─── 方法 ───
-    async show(cred: SSHCredentialInfo | null = null) {
-        if (cred) {
-            this.editId = cred.id
-            this.formData = { name: cred.name, description: cred.description, user: cred.user, password: '', privateKey: '' }
-            this.isOpen = true
-            this.modalLoading = true
-            try {
-                const res = await api.sshCredentialInspect(cred.id)
-                const detail = res.payload
-                if (!detail) {
-                    throw new Error('凭据详情为空')
-                }
-                this.formData = {
-                    name: detail.name,
-                    description: detail.description,
-                    user: detail.user,
-                    password: detail.password || '',
-                    privateKey: detail.privateKey || '',
-                }
-            } finally {
-                this.modalLoading = false
-            }
+    show(cred: SSHCredentialInfo | null = null) {
+        if (this.modalLoading) {
             return
         }
-
-        this.editId = ''
-        this.formData = { name: '', description: '', user: '', password: '', privateKey: '' }
+        this.editId = cred?.id ?? ''
+        this.formData = {
+            name: cred?.name ?? '', description: cred?.description ?? '', user: cred?.user ?? '',
+            password: '', privateKey: '',
+        }
         this.isOpen = true
     }
 
     async handleConfirm() {
-        if (!this.formData.name?.trim() || !this.formData.user?.trim()) {
+        if (this.modalLoading || !this.formData.name?.trim() || !this.formData.user?.trim()) {
             return
         }
         this.modalLoading = true
@@ -87,8 +71,8 @@ export default toNative(CredentialEditModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="title" :loading="modalLoading" confirm-class="btn-purple" @confirm="handleConfirm">
-    <form class="space-y-4" @submit.prevent="handleConfirm">
+  <BaseModal v-model="isOpen" :title="title" :loading="modalLoading" :confirm-form="formId" confirm-class="btn-purple">
+    <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <div>
         <label class="block">
           <span class="form-label">{{ $t('凭据名称') }} <span class="text-red-500">*</span></span>
@@ -124,7 +108,10 @@ export default toNative(CredentialEditModal)
             v-model="formData.privateKey"
             rows="5"
             :placeholder="isEdit ? $t('留空则保持不变') : $t('请输入 SSH 私钥')"
-            class="input font-mono text-xs"
+            class="input secret-masked font-mono text-xs"
+            autocomplete="new-password"
+            autocapitalize="off"
+            :spellcheck="false"
           />
         </label>
         <p class="form-help">{{ $t('PEM 格式私钥，设置后优先使用私钥认证') }}</p>

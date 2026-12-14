@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -15,6 +16,7 @@ import BaseModal from '@/component/modal.vue'
 })
 class HostEditModal extends Vue {
     portal = usePortal()
+    @Setup(useId) readonly formId!: string
 
     // ─── 数据属性 ───
     isOpen = false
@@ -78,7 +80,7 @@ class HostEditModal extends Vue {
     }
 
     async handleConfirm() {
-        if (!this.formData.name?.trim() || !this.formData.addr?.trim()) {
+        if (this.modalLoading || !this.formData.name?.trim() || !this.formData.addr?.trim()) {
             return
         }
         if (!this.formData.credentialId && !this.formData.user?.trim()) {
@@ -120,8 +122,8 @@ export default toNative(HostEditModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="title" :loading="modalLoading" confirm-class="btn-emerald" @confirm="handleConfirm">
-    <form class="space-y-4" @submit.prevent="handleConfirm">
+  <BaseModal v-model="isOpen" :title="title" :loading="modalLoading" :confirm-form="formId" confirm-class="btn-emerald">
+    <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <div>
         <label class="block">
           <span class="form-label">{{ $t('名称') }} <span class="text-red-500">*</span></span>
@@ -187,7 +189,10 @@ export default toNative(HostEditModal)
               v-model="formData.privateKey"
               rows="5"
               :placeholder="isEdit ? $t('留空则保持不变') : $t('请输入 SSH 私钥')"
-              class="input font-mono text-xs"
+              class="input secret-masked font-mono text-xs"
+              autocomplete="new-password"
+              autocapitalize="off"
+              :spellcheck="false"
             />
           </label>
           <p class="form-help">{{ $t('可选，PEM 格式私钥，以 "-----BEGIN" 开头，设置后优先使用私钥认证') }}</p>

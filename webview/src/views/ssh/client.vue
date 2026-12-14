@@ -67,11 +67,11 @@ export default toNative(SSHClientPage)
             </div>
           </div>
           <div class="action-group">
-            <button v-if="!connected" class="btn btn-emerald" @click="handleReconnect()">
-              <i class="fas fa-plug"></i><span class="hidden md:inline">{{ $t('连接终端') }}</span>
+            <button v-if="!connected" class="btn btn-emerald" :aria-label="$t('连接终端')" @click="handleReconnect()">
+              <i class="fas fa-plug" aria-hidden="true"></i><span class="hidden md:inline">{{ $t('连接终端') }}</span>
             </button>
-            <button v-else class="btn btn-secondary" @click="handleDisconnect()">
-              <i class="fas fa-plug-circle-xmark"></i><span class="hidden md:inline">{{ $t('断开连接') }}</span>
+            <button v-else class="btn btn-secondary" :aria-label="$t('断开连接')" @click="handleDisconnect()">
+              <i class="fas fa-plug-circle-xmark" aria-hidden="true"></i><span class="hidden md:inline">{{ $t('断开连接') }}</span>
             </button>
           </div>
         </div>

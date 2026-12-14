@@ -68,5 +68,5 @@ export default toNative(SftpPanel)
 </script>
 
 <template>
-  <ExplorerPanel :adapter="adapter" :show-batch-ops="true" :show-mobile-view="true" />
+  <ExplorerPanel :adapter="adapter" :show-batch-ops="true" :show-mobile-view="true" show-search />
 </template>

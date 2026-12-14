@@ -91,7 +91,7 @@ export default toNative(ConfigGateway)
           <div>
             <label class="block">
               <span class="form-label">{{ $t('客户端私钥') }}</span>
-              <textarea v-model="config.draft.docker.tls.key" rows="5" :placeholder="$t('留空则保持不变')" class="input font-mono text-xs" autocomplete="off"></textarea>
+              <textarea v-model="config.draft.docker.tls.key" rows="5" :placeholder="$t('留空则保持不变')" class="input secret-masked font-mono text-xs" autocomplete="new-password" autocapitalize="off" :spellcheck="false"></textarea>
             </label>
             <p class="form-help">{{ $t('客户端证书对应的私钥（PEM，即 key.pem）；保存后不会再显示') }}</p>
           </div>
