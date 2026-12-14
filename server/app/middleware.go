@@ -15,10 +15,14 @@ import (
 
 // languageMiddleware 将协商后的语言写入普通请求 context。
 func languageMiddleware(c *gin.Context) {
+	setRequestLanguage(c)
+	c.Next()
+}
+
+func setRequestLanguage(c *gin.Context) {
 	c.Request = c.Request.WithContext(i18n.WithLanguage(c.Request.Context(), i18n.Negotiate(c.Request)))
 	// 查询参数已经体现在 URL 中，缓存只需额外按请求头区分。
 	c.Writer.Header().Add("Vary", "Accept-Language")
-	c.Next()
 }
 
 // serviceLifecycleMiddleware 固定一次请求使用的服务代际，并在重载时取消长请求。
@@ -136,6 +140,8 @@ func (app *App) checkRoutePerm(username, method string, route Route, routeIndex 
 	return nil
 }
 
+const webSocketUpgradedKey = "webSocketUpgraded"
+
 // AuditMiddleware 操作审计中间件
 // 根据路由 Audit 策略决定是否记录：0 按 Method，<0 忽略，>0 强制记录。
 func (app *App) auditMiddleware(routeIndex map[string]Route) gin.HandlerFunc {
@@ -154,7 +160,11 @@ func (app *App) auditMiddleware(routeIndex map[string]Route) gin.HandlerFunc {
 		}
 
 		c.Next()
-		app.auditSvc.AuditRecord(c.Request, c.GetString("username"), c.ClientIP(), c.Writer.Status(), startTime, body)
+		status := c.Writer.Status()
+		if c.GetBool(webSocketUpgradedKey) {
+			status = http.StatusSwitchingProtocols
+		}
+		app.auditSvc.AuditRecord(c.Request, c.GetString("username"), c.ClientIP(), status, startTime, body)
 	}
 }
 

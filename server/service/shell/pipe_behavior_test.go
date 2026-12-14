@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	gorilla "github.com/gorilla/websocket"
+	gorillawebsocket "github.com/gorilla/websocket"
 	"github.com/rehiy/libgo/websocket"
 )
 
@@ -26,7 +26,7 @@ func runShellOverWebSocket(t *testing.T, shell, homeDir string) string {
 	}))
 	server := httptest.NewServer(router)
 	defer server.Close()
-	ws, _, err := gorilla.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/ws", nil)
+	ws, _, err := gorillawebsocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/ws", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestRunWithPipeBridge(t *testing.T) {
 	}))
 	server := httptest.NewServer(router)
 	defer server.Close()
-	ws, _, err := gorilla.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/ws", nil)
+	ws, _, err := gorillawebsocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/ws", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

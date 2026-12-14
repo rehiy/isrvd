@@ -136,40 +136,30 @@ func (s *AuditService) LogList(username string, limit int) []AuditLog {
 }
 
 // AuditRecord 根据请求类型记录审计日志，供中间件在请求处理完成后调用。
-// WebSocket 升级请求记录 "WS" 方法；其余记录方法、URI、请求体、状态码。
+// WebSocket 升级请求记录 "WS" 方法，只有实际返回 101 才算成功。
 func (s *AuditService) AuditRecord(r *http.Request, username, ip string, statusCode int, startTime time.Time, body string) {
 	username = auditUsername(username, body, r)
-
-	// WebSocket
+	method := r.Method
+	var success bool
 	if helper.IsWebSocket(r) {
-		if statusCode == 0 || statusCode == http.StatusOK {
-			statusCode = http.StatusSwitchingProtocols
+		method = "WS"
+		body = ""
+		success = statusCode == http.StatusSwitchingProtocols
+	} else {
+		if statusCode == 0 {
+			statusCode = http.StatusOK
 		}
-		s.LogAdd(AuditLog{
-			Timestamp:  startTime,
-			Username:   username,
-			Method:     "WS",
-			URI:        maskSensitiveURI(r.RequestURI),
-			IP:         ip,
-			StatusCode: statusCode,
-			Success:    statusCode == http.StatusSwitchingProtocols,
-			Duration:   time.Since(startTime).Milliseconds(),
-		})
-		return
-	}
-
-	if statusCode == 0 {
-		statusCode = http.StatusOK
+		success = statusCode >= http.StatusOK && statusCode < http.StatusMultipleChoices
 	}
 	s.LogAdd(AuditLog{
 		Timestamp:  startTime,
 		Username:   username,
-		Method:     r.Method,
+		Method:     method,
 		URI:        maskSensitiveURI(r.RequestURI),
 		Body:       body,
 		IP:         ip,
 		StatusCode: statusCode,
-		Success:    statusCode >= http.StatusOK && statusCode < http.StatusMultipleChoices,
+		Success:    success,
 		Duration:   time.Since(startTime).Milliseconds(),
 	})
 }

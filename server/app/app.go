@@ -153,8 +153,8 @@ func (app *App) initStaticRoutes(files http.FileSystem) {
 	staticHandler := httpd.StaticServe(files, "")
 	app.NoRoute(func(c *gin.Context) {
 		path := c.Request.URL.Path
-		// 非 API 路径，直接返回 404
-		if strings.HasPrefix(path, APINamespace) {
+		if path == APINamespace || strings.HasPrefix(path, APINamespace+"/") {
+			setRequestLanguage(c)
 			respondError(c, http.StatusNotFound, "接口不存在")
 			return
 		}
@@ -210,6 +210,7 @@ func (app *App) registerRoute(group *gin.RouterGroup, route Route) {
 func (app *App) serveWebSocket(c *gin.Context, serve func(*websocket.ServerConn)) {
 	ctx := c.Request.Context()
 	app.wsConfig.Handler(func(conn *websocket.ServerConn) {
+		c.Set(webSocketUpgradedKey, true)
 		stop := context.AfterFunc(ctx, func() { _ = conn.Conn.Close() })
 		defer stop()
 		serve(conn)

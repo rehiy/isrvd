@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	gorilla "github.com/gorilla/websocket"
+	"github.com/gorilla/websocket"
 
 	"isrvd/server/cluster/node"
 	"isrvd/server/cluster/tunnel"
@@ -67,7 +67,7 @@ func TestNodeConnectWebSocketSession(t *testing.T) {
 	}
 	g.Nodes.ReleaseConnection(authenticated)
 
-	dialer := gorilla.Dialer{HandshakeTimeout: 5 * time.Second}
+	dialer := websocket.Dialer{HandshakeTimeout: 5 * time.Second}
 	header := http.Header{"Authorization": []string{"Bearer " + created.Token}}
 	ws, resp, err := dialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+tunnel.ConnectPath, header)
 	if err != nil {

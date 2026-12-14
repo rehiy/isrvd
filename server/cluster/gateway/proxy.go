@@ -15,16 +15,23 @@ import (
 // 业务模块经认证、权限与审计后转发到节点。
 func (g *gateway) nodePath(w http.ResponseWriter, r *http.Request) {
 	id, rest := r.PathValue("id"), r.PathValue("rest")
+	api := rest == "api" || strings.HasPrefix(rest, "api/")
 	if !nodeIDPattern.MatchString(id) {
-		http.NotFound(w, r)
+		if api {
+			fail(w, r, http.StatusNotFound, "节点不存在")
+		} else {
+			http.NotFound(w, r)
+		}
 		return
 	}
+
+	const bootstrapPath = "api/overview/bootstrap"
 	// 去掉 /n/<节点ID> 前缀后，其余处理与直接访问中控一致
 	r.URL.Path = "/" + rest
 	r.URL.RawPath = ""
 
-	if !strings.HasPrefix(rest, "api/") {
-		g.proxy.ServeHTTP(w, r) // 页面与静态资源
+	if !api || rest == "api" {
+		g.proxy.ServeHTTP(w, r) // 页面、静态资源及中控 API 根路径
 		return
 	}
 	module, _, _ := strings.Cut(strings.TrimPrefix(rest, "api/"), "/")
@@ -32,10 +39,14 @@ func (g *gateway) nodePath(w http.ResponseWriter, r *http.Request) {
 	case module == "node":
 		// 节点管理属于中控：在节点视角下打开的页面同样要能管理节点，按中控自己的接口处理
 		g.mux.ServeHTTP(w, r)
+	case rest == bootstrapPath:
+		if g.routeKey(r) == "GET /"+bootstrapPath {
+			g.nodeBootstrap(w, r, id)
+		} else {
+			fail(w, r, http.StatusNotFound, "接口不存在")
+		}
 	case !g.nodeModules[module]:
 		g.proxy.ServeHTTP(w, r) // 中控专属模块或不属于节点转发的路径
-	case rest == "api/overview/bootstrap":
-		g.nodeBootstrap(w, r, id)
 	default:
 		g.authorized(g.nodeForward)(w, r)
 	}
@@ -49,7 +60,10 @@ func (g *gateway) nodeForward(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusForbidden, "不允许的跨站来源")
 		return
 	}
-	g.Nodes.ProxyServe(w, g.withoutCredentials(r), r.PathValue("id"))
+	upgraded := g.Nodes.ProxyServe(w, g.withoutCredentials(r), r.PathValue("id"))
+	if rec, ok := w.(*statusRecorder); ok && upgraded && rec.hijacked && rec.status == 0 {
+		rec.status = http.StatusSwitchingProtocols
+	}
 }
 
 // withoutCredentials 返回去掉用户凭据的请求副本：用户凭据只属于中控，不下发给节点。

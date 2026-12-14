@@ -1,9 +1,11 @@
 package gateway
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -267,6 +269,26 @@ func TestAuthorizedAuditAndStatusRecorder(t *testing.T) {
 	}
 }
 
+type hijackRecorder struct {
+	*httptest.ResponseRecorder
+	conn net.Conn
+}
+
+func (r hijackRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	return r.conn, bufio.NewReadWriter(bufio.NewReader(r.conn), bufio.NewWriterSize(r.conn, 32)), nil
+}
+
+func TestStatusRecorderDoesNotInferUpgradeFromHijack(t *testing.T) {
+	front, peer := net.Pipe()
+	defer front.Close()
+	defer peer.Close()
+	r := &statusRecorder{ResponseWriter: hijackRecorder{httptest.NewRecorder(), front}}
+	conn, _, err := r.Hijack()
+	if err != nil || conn != front || r.status != 0 || !r.hijacked {
+		t.Fatalf("after Hijack: conn = %v, status = %d, err = %v", conn, r.status, err)
+	}
+}
+
 func TestNodeForwardCredentialsAndOrigins(t *testing.T) {
 	g, _, upstream := newGatewayFixture(t)
 	r := httptest.NewRequest(http.MethodGet, "/api/docker/list?token=secret&other=1", nil)
@@ -347,10 +369,16 @@ func TestGatewayDispatchAndBootstrap(t *testing.T) {
 		{http.MethodGet, "/api/node/nodes", http.StatusOK},
 		{http.MethodPost, "/api/node", http.StatusBadRequest},
 		{http.MethodGet, "/n/short/api/node/nodes", http.StatusNotFound},
+		{http.MethodGet, "/n/short", http.StatusNotFound},
+		{http.MethodGet, "/n/short/", http.StatusNotFound},
 		{http.MethodGet, "/n/sample-node", http.StatusFound},
 		{http.MethodGet, "/n/sample-node/", http.StatusNoContent},
 		{http.MethodGet, "/n/sample-node/api/node/nodes", http.StatusOK},
 		{http.MethodGet, "/n/sample-node/api/overview/bootstrap", http.StatusOK},
+		{http.MethodHead, "/n/sample-node/api/overview/bootstrap", http.StatusNotFound},
+		{http.MethodPost, "/n/sample-node/api/overview/bootstrap", http.StatusNotFound},
+		{http.MethodGet, "/n/sample-node/api/overview/%62ootstrap", http.StatusOK},
+		{http.MethodPost, "/n/sample-node/api/overview/%62ootstrap", http.StatusNotFound},
 		{http.MethodGet, "/n/sample-node/api/account/routes", http.StatusNoContent},
 		{http.MethodGet, "/n/sample-node/api/docker/container/x/logs/stream", http.StatusNotFound},
 		{http.MethodGet, "/anything-else", http.StatusNoContent},
@@ -362,6 +390,13 @@ func TestGatewayDispatchAndBootstrap(t *testing.T) {
 				t.Fatalf("status = %d, want %d, body %q", w.Code, tt.status, w.Body.String())
 			}
 		})
+	}
+	for _, path := range []string{"/n/short/api?lang=en", "/n/short/api/node/nodes?lang=en"} {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		if body := nodeJSON(t, w); w.Code != http.StatusNotFound || body["success"] != false || body["message"] != "node not found" {
+			t.Fatalf("invalid node API = %d, %+v", w.Code, body)
+		}
 	}
 	// 中控启动数据合并：节点不可达时仍保留中控配置
 	w := httptest.NewRecorder()

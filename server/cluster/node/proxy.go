@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 
+	"isrvd/pkgs/helper"
 	"isrvd/server/i18n"
 )
 
@@ -17,21 +18,38 @@ var errOffline = errors.New("节点离线")
 
 // ProxyServe 把请求原样转发到指定节点（含流式响应与 WebSocket 升级）。
 // 调用方须已完成认证、权限与审计，并剥离不应下发给节点的用户凭据。
-// 失败时直接写出统一格式的 JSON 错误：节点不存在 404，离线 503，节点认证或隧道错误 502，超时 504。
-func (s *Service) ProxyServe(w http.ResponseWriter, r *http.Request, id string) {
+// 失败时直接写出统一格式的 JSON 错误。返回值表示代理是否成功写出 WebSocket 握手。
+func (s *Service) ProxyServe(w http.ResponseWriter, r *http.Request, id string) bool {
 	c, err := s.connFor(id)
 	switch {
 	case errors.Is(err, ErrNotFound):
 		writeError(w, r, http.StatusNotFound, "节点不存在")
-		return
 	case errors.Is(err, errOffline):
 		writeError(w, r, http.StatusServiceUnavailable, "节点离线")
-		return
 	case err != nil:
 		writeError(w, r, http.StatusBadGateway, err.Error())
-		return
+	case helper.IsWebSocket(r):
+		return proxyUpgrade(c.proxy, w, r)
+	default:
+		c.proxy.ServeHTTP(w, r)
 	}
-	c.proxy.ServeHTTP(w, r)
+	return false
+}
+
+func proxyUpgrade(proxy *httputil.ReverseProxy, w http.ResponseWriter, r *http.Request) bool {
+	upgraded := false
+	requestProxy := *proxy
+	requestProxy.ModifyResponse = func(resp *http.Response) error {
+		upgraded = resp.StatusCode == http.StatusSwitchingProtocols
+		return proxy.ModifyResponse(resp)
+	}
+	// ReverseProxy 把劫持、握手写入和刷新失败交给 ErrorHandler；握手后的断流不走这里。
+	requestProxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+		upgraded = false
+		proxy.ErrorHandler(w, r, err)
+	}
+	requestProxy.ServeHTTP(w, r)
+	return upgraded
 }
 
 // Fetch 经隧道对节点发起一次 GET 请求并返回响应体（最多 1 MiB）。

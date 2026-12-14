@@ -8,8 +8,10 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/rehiy/libgo/logman"
+	"github.com/rehiy/libgo/websocket"
 
 	"isrvd/pkgs/helper"
 	"isrvd/server/cluster/node"
@@ -41,8 +43,9 @@ type Options struct {
 type gateway struct {
 	Options
 
-	proxy *httputil.ReverseProxy // 转发到中控自己的 isrvd
-	mux   *http.ServeMux         // 对外路由表；节点视角下的 /api/node/* 也经它分发
+	proxy    *httputil.ReverseProxy // 转发到中控自己的 isrvd
+	mux      *http.ServeMux         // 对外路由表；节点视角下的 /api/node/* 也经它分发
+	wsConfig websocket.ServerConfig
 
 	nodeModules map[string]bool // 节点视角下转发给受管机的业务模块
 	permissions *http.ServeMux
@@ -53,7 +56,11 @@ type gateway struct {
 // 其余请求（含全部页面）原样转发给 upstream（同进程的 isrvd，只监听回环地址）。
 // 节点切换与节点管理页面由 webview 实现，通过 isrvd 提供。
 func Handler(opt Options) http.Handler {
-	g := &gateway{Options: opt, proxy: newUpstreamProxy(opt.Upstream, opt.UserHeader)}
+	g := &gateway{
+		Options:  opt,
+		proxy:    newUpstreamProxy(opt.Upstream, opt.UserHeader),
+		wsConfig: websocket.ServerConfig{WriteTimeout: 15 * time.Second},
+	}
 	g.initPermissions(opt.RouteKeys)
 	g.mux = g.routes()
 	// 入口处先清理并重建内部身份头，之后的处理只会看到网关自己写入的身份
@@ -97,7 +104,12 @@ func (g *gateway) routes() *http.ServeMux {
 
 	// 以某个节点的视角访问：/n/<节点ID>/ 提供页面，/n/<节点ID>/api/ 转发业务接口
 	mux.HandleFunc("/n/{id}", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/n/"+r.PathValue("id")+"/", http.StatusFound)
+		id := r.PathValue("id")
+		if !nodeIDPattern.MatchString(id) {
+			http.NotFound(w, r)
+			return
+		}
+		http.Redirect(w, r, "/n/"+id+"/", http.StatusFound)
 	})
 	mux.HandleFunc("/n/{id}/{rest...}", g.nodePath)
 

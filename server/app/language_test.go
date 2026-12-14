@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"testing"
+	"testing/fstest"
 
 	"github.com/gin-gonic/gin"
 
@@ -41,5 +42,29 @@ func TestLanguageMiddleware(t *testing.T) {
 	}
 	if response.Message != "request failed" {
 		t.Errorf("message = %q, want request failed", response.Message)
+	}
+}
+
+func TestAPINoRouteLanguage(t *testing.T) {
+	app := &App{Engine: gin.New()}
+	app.initStaticRoutes(http.FS(fstest.MapFS{"index.html": {Data: []byte("spa entry")}}))
+	for _, path := range []string{"/api", "/api/unregistered?lang=en"} {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		if path == "/api" {
+			r.Header.Set("Accept-Language", "en")
+		} else {
+			r.Header.Set("Accept-Language", "ja")
+		}
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, r)
+		var response APIResponse
+		if w.Code != http.StatusNotFound || w.Header().Get("Vary") != "Accept-Language" || json.Unmarshal(w.Body.Bytes(), &response) != nil || response.Success || response.Message != "api not found" {
+			t.Fatalf("%s = %d, %v, %q", path, w.Code, w.Header(), w.Body.String())
+		}
+	}
+	w := httptest.NewRecorder()
+	app.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/apiculture", nil))
+	if w.Code != http.StatusOK || w.Body.String() != "spa entry" {
+		t.Fatalf("non-API path = %d, %q", w.Code, w.Body.String())
 	}
 }

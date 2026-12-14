@@ -60,9 +60,10 @@ func TestAuditLogAddAndList(t *testing.T) {
 func TestAuditRecordAndUsername(t *testing.T) {
 	s := &AuditService{}
 	start := time.Now().Add(-time.Millisecond)
-	s.AuditRecord(auditRequest(http.MethodPost, "/api/login?token=abc&name=keep", "application/json", ""), "", "127.0.0.1", 0, start, `{"username":"bob"}`)
+	const body = `{"username":"bob"}`
+	s.AuditRecord(auditRequest(http.MethodPost, "/api/login?token=abc&name=keep", "application/json", ""), "", "127.0.0.1", 0, start, body)
 	entry := s.LogList("", 1)[0]
-	if entry.Username != "bob" || entry.Method != http.MethodPost || entry.StatusCode != http.StatusOK || !entry.Success || entry.URI != "/api/login?token=******&name=keep" {
+	if entry.Username != "bob" || entry.Body != body || entry.Method != http.MethodPost || entry.StatusCode != http.StatusOK || !entry.Success || entry.URI != "/api/login?token=******&name=keep" {
 		t.Fatalf("record = %+v", entry)
 	}
 	s.AuditRecord(auditRequest(http.MethodGet, "/api/ws", "", ""), "alice", "::1", http.StatusInternalServerError, start, "")
@@ -72,10 +73,12 @@ func TestAuditRecordAndUsername(t *testing.T) {
 	}
 	wsReq := auditRequest(http.MethodGet, "/api/ws", "", "")
 	wsReq.Header.Set("Upgrade", "WebSocket")
-	s.AuditRecord(wsReq, "", "127.0.0.1", 0, start, "")
-	ws = s.LogList("", 1)[0]
-	if ws.Method != "WS" || ws.StatusCode != http.StatusSwitchingProtocols || !ws.Success || ws.Username == "" {
-		t.Fatalf("websocket record = %+v", ws)
+	for _, status := range []int{0, http.StatusOK, http.StatusBadRequest, http.StatusSwitchingProtocols} {
+		s.AuditRecord(wsReq, "", "127.0.0.1", status, start, body)
+		ws = s.LogList("", 1)[0]
+		if ws.Method != "WS" || ws.Body != "" || ws.StatusCode != status || ws.Success != (status == http.StatusSwitchingProtocols) || ws.Username != "bob" {
+			t.Fatalf("websocket record for status %d = %+v", status, ws)
+		}
 	}
 	if got := auditUsername("  alice  ", "", wsReq); got != "alice" {
 		t.Fatalf("auth username = %q", got)

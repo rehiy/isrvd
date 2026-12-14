@@ -43,21 +43,21 @@ func (g *gateway) audited(w http.ResponseWriter, r *http.Request, user string, h
 	rec := &statusRecorder{ResponseWriter: w}
 	h(rec, r)
 	status := rec.status
-	if status == 0 {
+	if status == 0 && !rec.hijacked {
 		status = http.StatusOK
 	}
 	g.Audit.AuditRecord(r, user, helper.RemoteHost(r), status, start, body)
 }
 
-// statusRecorder 记录响应状态码；Hijack（WebSocket 升级）由它接管以记录 101，
-// 其余能力（如 Flush）经 Unwrap 交给 http.ResponseController 透传。
+// statusRecorder 记录响应状态码；其余能力经 Unwrap 交给 http.ResponseController 透传。
 type statusRecorder struct {
 	http.ResponseWriter
-	status int
+	status   int
+	hijacked bool
 }
 
 func (s *statusRecorder) WriteHeader(code int) {
-	if s.status != 0 {
+	if s.status != 0 || s.hijacked {
 		return
 	}
 	// 1xx 临时响应不会决定最终状态，101 则是 WebSocket 升级的最终响应。
@@ -76,11 +76,11 @@ func (s *statusRecorder) Write(b []byte) (int, error) {
 
 func (s *statusRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	conn, rw, err := http.NewResponseController(s.ResponseWriter).Hijack()
-	if err == nil && s.status == 0 {
-		// WebSocket 握手劫持连接后直接写入 101，不再经过 WriteHeader。
-		s.status = http.StatusSwitchingProtocols
+	if err != nil {
+		return conn, rw, err
 	}
-	return conn, rw, err
+	s.hijacked = true
+	return conn, rw, nil
 }
 
 func (s *statusRecorder) Unwrap() http.ResponseWriter {

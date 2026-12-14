@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/rehiy/libgo/httpd"
@@ -65,7 +64,6 @@ func (g *gateway) nodePortMapUpdate(w http.ResponseWriter, r *http.Request) {
 // nodeConnect 受管机建立隧道的入口。WebSocket 升级与二进制流适配交给 libgo 的 websocket.ServerConfig，
 // 这里只做它不负责的两件事：拒绝浏览器发起的连接、校验节点令牌（令牌只经 Authorization 头传递，不进 URL）。
 func (g *gateway) nodeConnect() http.Handler {
-	ws := &websocket.ServerConfig{WriteTimeout: 15 * time.Second}
 	r := gin.New()
 	r.Use(httpd.Recovery())
 	r.GET(tunnel.ConnectPath, func(c *gin.Context) {
@@ -87,7 +85,7 @@ func (g *gateway) nodeConnect() http.Handler {
 			return
 		}
 		defer g.Nodes.ReleaseConnection(n)
-		ws.Handler(func(conn *websocket.ServerConn) {
+		g.wsConfig.Handler(func(conn *websocket.ServerConn) {
 			conn.SetMessageType(websocket.BinaryMessage)
 			g.Nodes.Serve(c.Request.Context(), conn, c.Request.RemoteAddr, n)
 		})(c)
