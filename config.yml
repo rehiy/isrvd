@@ -104,11 +104,3 @@ members:
     password: admin
     homeDirectory: .
     founder: true
-  - username: user1
-    password: password1
-    homeDirectory: member/user1/
-    permissions:
-      # 格式："METHOD /api/path"，如 "GET /api/docker/containers"
-      - GET /api/overview/status
-      - GET /api/docker/containers
-      - GET /api/docker/container/:id

@@ -68,7 +68,7 @@ CNB 流水线会同步推送到 CNB Docker 制品库，镜像路径为 `docker.c
 
 APISIX 镜像构建和系统服务新安装使用 `apache/apisix:3.21.0-debian`。其中 APISIX Runtime 1.4.3 包含 NGINX 1.31.9 内核及 2026-11-18 安全修复，包括 CVE-2026-123007、CVE-2026-123633。OpenResty 版本仍可能显示 `1.31.8.1`，验证修复时应核对 Runtime 版本与内置 NGINX 内核。详见[上游发布说明](https://apisix.apache.org/blog/2026/11/20/release-apache-apisix-3.21.0/)。
 
-Docker 版默认管理员账号为 `admin` / `admin`，首次登录成功后会自动跳转至修改密码页面。
+默认管理员账号为 `admin` / `admin`。使用默认密码登录后会跳转到修改密码页面。改密前，请仅允许可信网络访问管理界面。
 
 ### 脚本安装（推荐）
 

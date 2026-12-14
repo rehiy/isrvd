@@ -30,18 +30,27 @@ MAIN_CONFIG_ARCHIVE=""
 IMAGE_CONFIG=""
 EXTERNAL_MAIN_CONFIG=""
 INSTALL_CONFIG_IN_PROGRESS=false
+INSTALL_STATE_DIR=""
 UPDATE_BACKUP=""
 
 installer_exit() {
-    local status="$1"
+    local status="$1" id="" can_rollback=true
     trap - EXIT
     if [ -n "$UPDATE_BACKUP" ]; then
         restore_updated_container || echo "[error] Update rollback incomplete; check $UPDATE_BACKUP" >&2
         [ "$status" -ne 0 ] || status=1
-    elif [ "$INSTALL_CONFIG_IN_PROGRESS" = true ]; then
-        if container_exists "$SERVICE_NAME"; then
-            docker rm -f "$SERVICE_NAME" >/dev/null || exit 1
+    fi
+    if [ -n "$INSTALL_STATE_DIR" ]; then
+        if [ "$status" -ne 0 ] && [ -s "$INSTALL_STATE_DIR/cid" ]; then
+            id=$(cat -- "$INSTALL_STATE_DIR/cid")
+            if ! docker rm -f "$id" >/dev/null; then
+                echo "[error] Failed to remove the newly created container" >&2
+                can_rollback=false
+            fi
         fi
+        rm -f -- "$INSTALL_STATE_DIR/cid" && rmdir -- "$INSTALL_STATE_DIR" || status=1
+    fi
+    if [ "$INSTALL_CONFIG_IN_PROGRESS" = true ] && [ "$can_rollback" = true ]; then
         rollback_main_config || echo "[error] Main configuration rollback incomplete" >&2
         [ "$status" -ne 0 ] || status=1
     fi
@@ -321,10 +330,13 @@ data_config_path() {
 
 run_isrvd_container() {
     local variant="$1" image="$2" entry config
-    local ports=() environment=()
+    local ports=() environment=() install_args=()
     for entry in "${DEPLOYMENT_ENV[@]}"; do
         environment+=(-e "$entry")
     done
+    if [ -n "$INSTALL_STATE_DIR" ]; then
+        install_args+=(--cidfile "$INSTALL_STATE_DIR/cid")
+    fi
     # 对内置布局沿用已有文件。自定义镜像仍可提供自己的配置位置。
     config=$(data_config_path)
     if [ -n "$EXTERNAL_MAIN_CONFIG" ]; then
@@ -353,6 +365,7 @@ run_isrvd_container() {
         "${ports[@]+"${ports[@]}"}" \
         -v "$DATA_DIR:/data" \
         -v /var/run/docker.sock:/var/run/docker.sock \
+        "${install_args[@]+"${install_args[@]}"}" \
         "${environment[@]+"${environment[@]}"}" \
         "$image"
 }
@@ -387,6 +400,7 @@ install() {
         INSTALL_CONFIG_IN_PROGRESS=true
         stage_main_config || fail "Cannot stage the main configuration"
     fi
+    INSTALL_STATE_DIR=$(mktemp -d)
     run_isrvd_container "$DOCKER_VARIANT" "$DOCKER_IMAGE"
     container_started || fail "isrvd container exited unexpectedly"
     if [ "$MIGRATE_MAIN_CONFIG" = true ]; then
@@ -645,11 +659,12 @@ rollback_main_config() {
 main_config_ready() {
     local attempt pid previous=""
     for ((attempt=0; attempt<90; attempt++)); do
-        pid=$(docker top "$SERVICE_NAME" -eo pid,args | awk '$2 == "/usr/local/bin/isrvd" { print $1; exit }') || return 1
+        pid=$(docker top "$SERVICE_NAME" -eo pid,args 2>/dev/null | awk '$2 == "/usr/local/bin/isrvd" { print $1; exit }') || pid=""
         if [ -n "$pid" ] && [ "$pid" = "$previous" ]; then return 0; fi
         previous="$pid"
         sleep 1
     done
+    docker logs "$SERVICE_NAME" >&2 || true
     return 1
 }
 

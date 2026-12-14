@@ -68,7 +68,7 @@ For Docker deployments in mainland China, replace `rehiy/isrvd:<tag>` in the exa
 
 APISIX builds and new system installations use `apache/apisix:3.21.0-debian`. Its APISIX Runtime 1.4.3 includes the NGINX 1.31.9 core and the November 18, 2026 security fixes, including CVE-2026-123007 and CVE-2026-123633. The OpenResty version can still display `1.31.8.1`; use the Runtime version and bundled NGINX core to verify the fix. See the [upstream release notes](https://apisix.apache.org/blog/2026/11/20/release-apache-apisix-3.21.0/).
 
-The Docker edition ships with the default admin account `admin` / `admin`; the first successful login redirects to the change-password page.
+The default administrator account is `admin` / `admin`. Signing in with the default password opens the change-password page. Keep the management interface accessible only from a trusted network until you change the password.
 
 ### Script Install (recommended)
 

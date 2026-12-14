@@ -315,7 +315,7 @@ EOF
         for entry in "${DEPLOYMENT_ENV[@]}"; do
             systemd_environment "$entry" >> "$ROLE_FILE"
         done
-    )
+    ) || fail "Cannot configure the service environment"
     systemctl daemon-reload
     systemctl enable "$SERVICE_NAME"
 }
@@ -398,9 +398,11 @@ rollback_install() {
 install_binary() {
     [ ! -e "$INSTALL_DIR" ] && [ ! -L "$INSTALL_DIR" ] && [ ! -e "$SERVICE_FILE" ] && [ ! -L "$SERVICE_FILE" ] || fail "Already installed; use update"
     [ ! -e "$BIN_LINK" ] && [ ! -L "$BIN_LINK" ] || fail "Existing command path found; refusing to overwrite $BIN_LINK"
-    if [ -L "$ROLE_DIR" ] || [ -e "$ROLE_FILE" ] || [ -L "$ROLE_FILE" ] || [ -e "$ROLE_DIR/role.conf" ] || [ -L "$ROLE_DIR/role.conf" ]; then
-        fail "Existing role configuration found; refusing to overwrite it"
-    fi
+    [ ! -L "$ROLE_DIR" ] || fail "Role configuration directory must not be a symbolic link"
+    local file
+    for file in "$ROLE_FILE" "$ROLE_DIR/role.conf"; do
+        [ ! -e "$file" ] && [ ! -L "$file" ] || fail "Existing role configuration found; refusing to overwrite $file"
+    done
     command -v systemctl >/dev/null 2>&1 || fail "Systemd is required for --systemd"
     if has_docker && container_exists "$SERVICE_NAME"; then
         fail "Docker deployment already installed; uninstall before switching deployments"
