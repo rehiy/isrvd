@@ -245,7 +245,7 @@ func (s *Service) projectDeploy(ctx context.Context, req DeployRequest, rollback
 	}
 	project, err := compose.ProjectLoad(ctx, installDir, projectName)
 	if err != nil {
-		return nil, fmt.Errorf("加载 compose 失败: %w", err)
+		return nil, err
 	}
 	if len(project.Services) == 0 {
 		return nil, fmt.Errorf("compose 文件中没有定义服务")
