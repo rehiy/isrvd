@@ -7,8 +7,6 @@ import (
 	"path"
 
 	"github.com/gin-gonic/gin"
-
-	"isrvd/pkgs/helper"
 )
 
 func (app *App) dockerContainerFileList(c *gin.Context) {
@@ -20,9 +18,8 @@ func (app *App) dockerContainerFileList(c *gin.Context) {
 
 func (app *App) dockerContainerFileDownload(c *gin.Context) {
 	id := c.Param("id")
-	filePath := c.Query("path")
-	if filePath == "" {
-		respondError(c, http.StatusBadRequest, "path 参数不能为空")
+	filePath, ok := queryPath(c)
+	if !ok {
 		return
 	}
 	src, size, err := app.dockerSvc.ContainerFileOpen(c.Request.Context(), id, filePath)
@@ -35,9 +32,8 @@ func (app *App) dockerContainerFileDownload(c *gin.Context) {
 
 func (app *App) dockerContainerFileDelete(c *gin.Context) {
 	id := c.Param("id")
-	targetPath := c.Query("path")
-	if targetPath == "" {
-		respondError(c, http.StatusBadRequest, "path 参数不能为空")
+	targetPath, ok := queryPath(c)
+	if !ok {
 		return
 	}
 	recursive := c.Query("recursive") == "true"
@@ -74,9 +70,8 @@ func (app *App) dockerContainerFileRename(c *gin.Context) {
 
 func (app *App) dockerContainerFileRead(c *gin.Context) {
 	id := c.Param("id")
-	filePath := c.Query("path")
-	if filePath == "" {
-		respondError(c, http.StatusBadRequest, "path 参数不能为空")
+	filePath, ok := queryPath(c)
+	if !ok {
 		return
 	}
 	content, err := app.dockerSvc.ContainerFileRead(c.Request.Context(), id, filePath)
@@ -92,17 +87,8 @@ func (app *App) dockerContainerFileRead(c *gin.Context) {
 
 func (app *App) dockerContainerFileWrite(c *gin.Context) {
 	id := c.Param("id")
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxEditableJSONBytes)
-	var req struct {
-		Path    string `json:"path" binding:"required"` // 目标文件路径
-		Content string `json:"content"`                 // 文件文本内容
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		respondBindError(c, err, editableWriteLimitMessage)
-		return
-	}
-	if int64(len(req.Content)) > helper.MaxEditableFileBytes {
-		respondError(c, http.StatusRequestEntityTooLarge, editableWriteLimitMessage)
+	req, ok := bindEditableWrite(c)
+	if !ok {
 		return
 	}
 	var err error

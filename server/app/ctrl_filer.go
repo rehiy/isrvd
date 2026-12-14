@@ -12,7 +12,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/rehiy/libgo/logman"
 
-	"isrvd/pkgs/helper"
 	"isrvd/server/config"
 	"isrvd/server/service/filer"
 )
@@ -120,11 +119,6 @@ func (app *App) filerFileMkdir(c *gin.Context) {
 		return
 	}
 	respondSuccess(c, "目录创建成功", nil)
-}
-
-type filerContentBody struct {
-	Path    string `json:"path" binding:"required"` // 文件路径
-	Content string `json:"content"`                 // 文件内容
 }
 
 func (app *App) filerFileCreate(c *gin.Context) {
@@ -382,14 +376,8 @@ func (app *App) filerFileUnzip(c *gin.Context) {
 // ─── 内部方法 ───
 
 func bindFilerContent(c *gin.Context, app *App) (string, []byte, bool) {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxEditableJSONBytes)
-	var req filerContentBody
-	if err := c.ShouldBindJSON(&req); err != nil {
-		respondBindError(c, err, editableWriteLimitMessage)
-		return "", nil, false
-	}
-	if int64(len(req.Content)) > helper.MaxEditableFileBytes {
-		respondError(c, http.StatusRequestEntityTooLarge, editableWriteLimitMessage)
+	req, ok := bindEditableWrite(c)
+	if !ok {
 		return "", nil, false
 	}
 	path, ok := app.filerAbsPath(c, req.Path)

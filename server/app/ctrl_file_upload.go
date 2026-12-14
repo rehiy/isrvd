@@ -27,9 +27,8 @@ func (app *App) websshSFTPUpload(c *gin.Context) {
 // ─── 辅助函数 ───
 
 func uploadFileBatch(c *gin.Context, uploadErrorStatus int, upload func(dirPath, fileName string, file multipart.File, size int64) error) {
-	dirPath := c.Query("path")
-	if dirPath == "" {
-		respondError(c, http.StatusBadRequest, "path 参数不能为空")
+	dirPath, ok := queryPath(c)
+	if !ok {
 		return
 	}
 	maxSize := config.Current().Server.MaxUploadSize

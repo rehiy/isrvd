@@ -10,7 +10,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/rehiy/libgo/websocket"
 
-	"isrvd/pkgs/helper"
 	"isrvd/server/service/webssh"
 )
 
@@ -181,9 +180,8 @@ func (app *App) websshSFTPList(c *gin.Context) {
 
 func (app *App) websshSFTPDownload(c *gin.Context) {
 	id := c.Param("id")
-	filePath := c.Query("path")
-	if filePath == "" {
-		respondError(c, http.StatusBadRequest, "path 参数不能为空")
+	filePath, ok := queryPath(c)
+	if !ok {
 		return
 	}
 
@@ -197,9 +195,8 @@ func (app *App) websshSFTPDownload(c *gin.Context) {
 
 func (app *App) websshSFTPDelete(c *gin.Context) {
 	id := c.Param("id")
-	targetPath := c.Query("path")
-	if targetPath == "" {
-		respondError(c, http.StatusBadRequest, "path 参数不能为空")
+	targetPath, ok := queryPath(c)
+	if !ok {
 		return
 	}
 	recursive := c.Query("recursive") == "true"
@@ -292,9 +289,8 @@ func (app *App) websshSFTPChown(c *gin.Context) {
 // websshSFTPRead 读取文件内容
 func (app *App) websshSFTPRead(c *gin.Context) {
 	id := c.Param("id")
-	filePath := c.Query("path")
-	if filePath == "" {
-		respondError(c, http.StatusBadRequest, "path 参数不能为空")
+	filePath, ok := queryPath(c)
+	if !ok {
 		return
 	}
 
@@ -315,17 +311,8 @@ func (app *App) websshSFTPRead(c *gin.Context) {
 // websshSFTPWrite 写入文件内容
 func (app *App) websshSFTPWrite(c *gin.Context) {
 	id := c.Param("id")
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxEditableJSONBytes)
-	var req struct {
-		Path    string `json:"path" binding:"required"` // 目标文件路径
-		Content string `json:"content"`                 // 文件文本内容
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		respondBindError(c, err, editableWriteLimitMessage)
-		return
-	}
-	if int64(len(req.Content)) > helper.MaxEditableFileBytes {
-		respondError(c, http.StatusRequestEntityTooLarge, editableWriteLimitMessage)
+	req, ok := bindEditableWrite(c)
+	if !ok {
 		return
 	}
 
@@ -350,9 +337,8 @@ func (app *App) websshSFTPWrite(c *gin.Context) {
 // websshSFTPDirSize 计算远程目录大小
 func (app *App) websshSFTPDirSize(c *gin.Context) {
 	id := c.Param("id")
-	dirPath := c.Query("path")
-	if dirPath == "" {
-		respondError(c, http.StatusBadRequest, "path 参数不能为空")
+	dirPath, ok := queryPath(c)
+	if !ok {
 		return
 	}
 

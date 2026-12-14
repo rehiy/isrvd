@@ -58,12 +58,53 @@ func respondErrorPayload(c *gin.Context, statusCode int, message string, payload
 	})
 }
 
+// respondBindError 把请求体超限映射为 413，其余绑定错误按 400 处理。
 func respondBindError(c *gin.Context, err error, tooLargeMessage string) {
 	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 		respondError(c, http.StatusRequestEntityTooLarge, tooLargeMessage)
 		return
 	}
 	respondError(c, http.StatusBadRequest, err.Error())
+}
+
+// editableWriteBody 各文件后端共用的在线编辑写入请求。
+type editableWriteBody struct {
+	Path    string `json:"path" binding:"required"` // 文件路径
+	Content string `json:"content"`                 // 文件内容
+}
+
+// bindEditableWrite 解析在线编辑写入请求，请求体或正文超限时已写出错误响应。
+func bindEditableWrite(c *gin.Context) (editableWriteBody, bool) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxEditableJSONBytes)
+	var req editableWriteBody
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondBindError(c, err, editableWriteLimitMessage)
+		return req, false
+	}
+	if int64(len(req.Content)) > helper.MaxEditableFileBytes {
+		respondError(c, http.StatusRequestEntityTooLarge, editableWriteLimitMessage)
+		return req, false
+	}
+	return req, true
+}
+
+// queryPath 读取各文件后端共用的必填 path 查询参数，缺失时已写出错误响应。
+func queryPath(c *gin.Context) (string, bool) {
+	path := c.Query("path")
+	if path == "" {
+		respondError(c, http.StatusBadRequest, "path 参数不能为空")
+		return "", false
+	}
+	return path, true
+}
+
+// respondNotFoundError 把未找到映射为 404，其余按服务端错误处理。
+func respondNotFoundError(c *gin.Context, err error, notFound error) {
+	if errors.Is(err, notFound) {
+		respondError(c, http.StatusNotFound, err.Error())
+		return
+	}
+	respondError(c, http.StatusInternalServerError, err.Error())
 }
 
 // respondEditableReadError 处理各文件后端共用的在线编辑错误。
