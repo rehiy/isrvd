@@ -1,6 +1,7 @@
 package cstore
 
 import (
+	"context"
 	"fmt"
 	"reflect"
 
@@ -20,7 +21,7 @@ func NewTypedWith[T any](s Store, key string) *TypedStore[T] {
 
 // Get 读取并反序列化值。key 不存在时返回零值和 nil error。
 func (t *TypedStore[T]) Get() (val T, err error) {
-	_, err = t.document.Read(func(data []byte) error {
+	_, err = t.document.Read(context.Background(), func(data []byte) error {
 		val, err = decodeVal[T](data)
 		return err
 	})
@@ -36,7 +37,7 @@ func (t *TypedStore[T]) Set(val T) error {
 	if err != nil {
 		return fmt.Errorf("cstore: 序列化 %s 失败: %w", t.document.key, err)
 	}
-	return t.document.Set(data)
+	return t.document.Set(context.Background(), data)
 }
 
 // ─── 辅助函数 ───

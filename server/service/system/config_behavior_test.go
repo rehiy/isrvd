@@ -28,7 +28,7 @@ func TestConfigAllProjection(t *testing.T) {
 }
 
 func TestConfigUpdateValidation(t *testing.T) {
-	if _, err := ConfigUpdate(ConfigPatch{
+	if _, err := ConfigUpdate(t.Context(), ConfigPatch{
 		Notify: &config.NotifyConfig{Events: &config.FaultAlertConfig{RestartThreshold: 999999}},
 	}); !errors.Is(err, config.ErrInvalidNotifyConfig) {
 		t.Fatalf("invalid notify config = %v", err)

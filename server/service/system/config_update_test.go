@@ -19,7 +19,7 @@ func TestConfigUpdateWithFileStore(t *testing.T) {
 	t.Cleanup(func() { config.Publish(original) })
 
 	stale := "stale-revision"
-	if _, err := ConfigUpdate(ConfigPatch{BaseRevision: &stale}); err == nil {
+	if _, err := ConfigUpdate(t.Context(), ConfigPatch{BaseRevision: &stale}); err == nil {
 		t.Fatal("stale revision accepted")
 	}
 
@@ -30,7 +30,7 @@ func TestConfigUpdateWithFileStore(t *testing.T) {
 	apisixCfg := config.ApisixConfig{AdminURL: "https://apisix.test", MetricsURL: redactedMetricsURL}
 	dockerCfg := config.DockerConfig{Host: "unix:///var/run/docker.sock"}
 	links := []*config.LinkConfig{{Label: "Example", URL: "https://example.test"}}
-	revision, err := ConfigUpdate(ConfigPatch{
+	revision, err := ConfigUpdate(t.Context(), ConfigPatch{
 		BaseRevision: &empty,
 		Server:       &serverCfg,
 		Password:     config.Current().Password,
@@ -56,7 +56,7 @@ func TestConfigUpdateWithFileStore(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "config.yml")); err != nil {
 		t.Fatalf("config file was not persisted: %v", err)
 	}
-	stored, err := ConfigStored()
+	stored, err := ConfigStored(t.Context())
 	if err != nil || stored == nil || stored.Config == nil {
 		t.Fatalf("ConfigStored = %+v (%v)", stored, err)
 	}

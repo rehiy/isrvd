@@ -154,31 +154,34 @@ func TestDocumentRejectsStaleAndInvalidReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, b := NewDocument(store, "state.yml"), NewDocument(store, "state.yml")
-	if err := a.Set([]byte("one")); !errors.Is(err, ErrNotLoaded) {
+	ctx := t.Context()
+	if err := a.Set(ctx, []byte("one")); !errors.Is(err, ErrNotLoaded) {
 		t.Fatalf("unloaded Set must fail: %v", err)
 	}
-	if _, err := a.Read(nil); err != nil {
+	if _, err := a.Read(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Read(nil); err != nil {
+	if _, err := b.Read(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Set([]byte("one")); err != nil {
+	if err := a.Set(ctx, []byte("one")); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.Set([]byte("stale")); !errors.Is(err, ErrConflict) {
+	if err := b.Set(ctx, []byte("stale")); !errors.Is(err, ErrConflict) {
 		t.Fatalf("stale document must conflict: %v", err)
 	}
-	if _, err := b.Read(nil); err != nil {
+	if _, err := b.Read(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.Set([]byte("two")); err != nil {
+	if err := b.Set(ctx, []byte("two")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Read(func([]byte) error { return errors.New("invalid payload") }); err == nil {
+	if _, err := b.Read(ctx, func([]byte) error {
+		return errors.New("invalid payload")
+	}); err == nil {
 		t.Fatal("expected validation error")
 	}
-	if err := b.Set([]byte("overwrite")); !errors.Is(err, ErrNotLoaded) {
+	if err := b.Set(ctx, []byte("overwrite")); !errors.Is(err, ErrNotLoaded) {
 		t.Fatalf("failed validation must invalidate baseline: %v", err)
 	}
 }

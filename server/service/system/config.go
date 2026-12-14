@@ -2,6 +2,7 @@
 package system
 
 import (
+	"context"
 	"errors"
 	"strings"
 
@@ -40,7 +41,7 @@ type ConfigSaveResult struct {
 var ErrRootDirectoryReadOnly = errors.New("基础目录只能通过部署配置修改")
 
 // ConfigUpdate 一次性更新补丁指定的分区。
-func ConfigUpdate(req ConfigPatch) (string, error) {
+func ConfigUpdate(ctx context.Context, req ConfigPatch) (string, error) {
 	if config.IsAgent() {
 		// 受管机的登录认证由中控负责，本机不接受这些分区的修改。
 		req.Password, req.Passkey, req.OIDC, req.THA = nil, nil, nil, nil
@@ -49,7 +50,7 @@ func ConfigUpdate(req ConfigPatch) (string, error) {
 		return "", err
 	}
 
-	revision, err := config.UpdateStored(req.BaseRevision, func(draft *config.Snapshot) error {
+	revision, err := config.UpdateStored(ctx, req.BaseRevision, func(draft *config.Snapshot) error {
 		if req.Server != nil {
 			if req.Server.RootDirectory == "" {
 				req.Server.RootDirectory = draft.Server.RootDirectory

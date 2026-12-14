@@ -1,6 +1,7 @@
 package system
 
 import (
+	"context"
 	"encoding/json"
 	"net/url"
 
@@ -101,8 +102,8 @@ type StoredConfigView struct {
 	RunningRevision string      `json:"runningRevision"`
 }
 
-func ConfigStored() (*StoredConfigView, error) {
-	saved, running, err := config.StoredAndRunning()
+func ConfigStored(ctx context.Context) (*StoredConfigView, error) {
+	saved, running, err := config.StoredAndRunning(ctx)
 	if err != nil || saved == nil {
 		return nil, err
 	}

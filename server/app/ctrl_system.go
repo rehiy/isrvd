@@ -18,7 +18,7 @@ func (app *App) defineSystemRoutes() []Route {
 		{Method: "GET", Path: "/system/config", Handler: func(c *gin.Context) {
 			c.Header("Cache-Control", "no-store")
 			if c.Query("stored") == "true" {
-				saved, err := system.ConfigStored()
+				saved, err := system.ConfigStored(c.Request.Context())
 				if saved != nil || err != nil {
 					respondResultMsg(c, "ok", saved, err)
 					return
@@ -39,7 +39,7 @@ func (app *App) systemConfigUpdate(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	revision, err := system.ConfigUpdate(req)
+	revision, err := system.ConfigUpdate(c.Request.Context(), req)
 	if err != nil {
 		status := http.StatusInternalServerError
 		switch {

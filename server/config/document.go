@@ -1,6 +1,7 @@
 package config
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -16,9 +17,9 @@ import (
 )
 
 // runningRoot 非空时，候选配置必须沿用启动时的数据目录。
-func readSnapshot(saveMigration bool, runningRoot string) (*Snapshot, error) {
+func readSnapshot(ctx context.Context, saveMigration bool, runningRoot string) (*Snapshot, error) {
 	var conf *Config
-	raw, err := document.Read(func(data []byte) error {
+	raw, err := document.Read(ctx, func(data []byte) error {
 		conf = &Config{}
 		if data == nil {
 			return nil
@@ -67,7 +68,7 @@ func readSnapshot(saveMigration bool, runningRoot string) (*Snapshot, error) {
 		if marshalErr != nil {
 			return nil, fmt.Errorf("配置迁移序列化失败: %w", marshalErr)
 		}
-		if err := document.Set(data); err != nil {
+		if err := document.Set(ctx, data); err != nil {
 			return nil, fmt.Errorf("配置迁移保存失败: %w", err)
 		}
 		raw = data
@@ -77,12 +78,12 @@ func readSnapshot(saveMigration bool, runningRoot string) (*Snapshot, error) {
 	return snapshot, nil
 }
 
-func persistSnapshot(snapshot *Snapshot) error {
+func persistSnapshot(ctx context.Context, snapshot *Snapshot) error {
 	data, err := yaml.Marshal(configForStorage(snapshot))
 	if err != nil {
 		return err
 	}
-	if err := document.Set(data); err != nil {
+	if err := document.Set(ctx, data); err != nil {
 		return fmt.Errorf("保存配置失败: %w", err)
 	}
 	snapshot.revision = configRevision(data)

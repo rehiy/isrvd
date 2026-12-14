@@ -2,15 +2,19 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -71,7 +75,7 @@ func TestSystemRootDirectoryRequiresRestart(t *testing.T) {
 		}
 	}
 	save(fmt.Sprintf(`{"rootDirectory":%q}`, nextRoot), http.StatusBadRequest)
-	if saved, _, err := config.StoredAndRunning(); err != nil || saved == nil || saved.Revision() != running.Revision() {
+	if saved, _, err := config.StoredAndRunning(t.Context()); err != nil || saved == nil || saved.Revision() != running.Revision() {
 		t.Fatalf("rejected save changed the persisted revision: %v", err)
 	}
 	for _, server := range []string{
@@ -102,7 +106,7 @@ func TestSystemRootDirectoryRequiresRestart(t *testing.T) {
 	if config.Current() != running {
 		t.Fatal("reload partially applied a configuration with a changed deployment directory")
 	}
-	if saved, _, err := config.StoredAndRunning(); err != nil || saved == nil || saved.Server.RootDirectory != nextRoot {
+	if saved, _, err := config.StoredAndRunning(t.Context()); err != nil || saved == nil || saved.Server.RootDirectory != nextRoot {
 		t.Fatalf("reload did not preserve the saved deployment directory: %v", err)
 	}
 
@@ -138,6 +142,79 @@ func TestSystemConfigInvalidNotifyTranslation(t *testing.T) {
 			}
 			if res.Code != http.StatusBadRequest || envelope.Message != want {
 				t.Fatalf("response was %d %q; want 400 %q", res.Code, envelope.Message, want)
+			}
+		})
+	}
+}
+
+func TestSystemConfigRequestCancelEtcd(t *testing.T) {
+	var blockedPath atomic.Value
+	started, canceled := make(chan struct{}, 1), make(chan struct{}, 1)
+	etcd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		if r.URL.Path == blockedPath.Load() {
+			started <- struct{}{}
+			<-r.Context().Done()
+			canceled <- struct{}{}
+			return
+		}
+		switch r.URL.Path {
+		case "/v3/kv/range":
+			_, _ = io.WriteString(w, `{}`)
+		case "/v3/watch":
+			<-r.Context().Done()
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer etcd.Close()
+
+	previous := config.Current()
+	defer config.Publish(previous)
+	t.Setenv("ISRVD_CONFIG", "etcd://"+etcd.Listener.Addr().String()+"/config?timeout=10s")
+	t.Setenv("ISRVD_MODE", config.ModeServer)
+	t.Setenv("ETCD_USERNAME", "")
+	t.Setenv("ETCD_PASSWORD", "")
+	if err := config.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer config.Close()
+
+	router := gin.New()
+	for _, route := range (&App{}).defineSystemRoutes() {
+		if route.Path == "/system/config" {
+			router.Handle(route.Method, "/api"+route.Path, route.Handler)
+		}
+	}
+	for _, tc := range []struct{ method, query, body, rpc string }{
+		{http.MethodGet, "?stored=true", "", "/v3/kv/range"},
+		{http.MethodPut, "", `{"baseRevision":"","server":{"title":"draft"}}`, "/v3/kv/txn"},
+	} {
+		t.Run(tc.method, func(t *testing.T) {
+			blockedPath.Store(tc.rpc)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			req := httptest.NewRequestWithContext(ctx, tc.method, "/api/system/config"+tc.query, strings.NewReader(tc.body))
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				router.ServeHTTP(httptest.NewRecorder(), req)
+			}()
+			select {
+			case <-started:
+			case <-time.After(2 * time.Second):
+				t.Fatalf("etcd did not receive %s", tc.rpc)
+			}
+			cancel()
+			select {
+			case <-canceled:
+			case <-time.After(2 * time.Second):
+				t.Fatalf("etcd request %s did not inherit client cancellation", tc.rpc)
+			}
+			select {
+			case <-done:
+			case <-time.After(2 * time.Second):
+				t.Fatal("HTTP handler did not stop after cancellation")
 			}
 		})
 	}
@@ -302,7 +379,7 @@ links:
 	if got := config.Current().Server.Title; got != "original" {
 		t.Errorf("PUT changed the running snapshot before reload: %q", got)
 	}
-	stored, _, err := config.StoredAndRunning()
+	stored, _, err := config.StoredAndRunning(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +415,7 @@ links:
 	}
 	external := bytes.Clone(beforeConflict)
 	external = append(external, '\n', '#', '\n')
-	if _, err := config.UpdateStored(&revision, func(draft *config.Snapshot) error {
+	if _, err := config.UpdateStored(t.Context(), &revision, func(draft *config.Snapshot) error {
 		draft.Server.Title = "must not overwrite external changes"
 		return os.WriteFile(filename, external, 0600)
 	}); !errors.Is(err, config.ErrRevisionConflict) {

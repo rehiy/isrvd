@@ -98,23 +98,26 @@ func newEtcdStore(uri string, opt options) (*EtcdStore, error) {
 
 // Get 读取 key 对应的值；etcd 中不存在时若配置了 fallback 文件则读取并回写。
 func (e *EtcdStore) Get(key string) ([]byte, error) {
-	return e.get(key, nil)
+	return e.get(context.Background(), key, nil)
 }
 
-func (e *EtcdStore) get(key string, validate func([]byte) error) ([]byte, error) {
-	data, err := e.read(context.Background(), key)
+func (e *EtcdStore) get(ctx context.Context, key string, validate func([]byte) error) ([]byte, error) {
+	data, err := e.read(ctx, key)
 	if err != nil || data != nil || e.fallback == "" {
 		return validateValue(data, err, validate)
 	}
 
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	data, err = e.readFallback(key)
 	data, err = validateValue(data, err, validate)
 	if err != nil || data == nil {
 		return data, err
 	}
-	err = e.CheckAndSet(key, nil, data)
+	err = e.checkAndSet(ctx, key, nil, data)
 	if errors.Is(err, ErrConflict) {
-		data, err := e.read(context.Background(), key)
+		data, err := e.read(ctx, key)
 		return validateValue(data, err, validate)
 	}
 	if err != nil {
@@ -129,6 +132,9 @@ func (e *EtcdStore) read(parent context.Context, key string) ([]byte, error) {
 	defer cancel()
 
 	val, exists, err := e.client.Lookup(ctx, e.etcdKey(key))
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, ctxErr
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -160,10 +166,20 @@ func (e *EtcdStore) Set(key string, value []byte) error {
 
 // CheckAndSet 使用 etcd 事务进行跨实例的值比较与条件写入。
 func (e *EtcdStore) CheckAndSet(key string, expected, value []byte) error {
-	ctx, cancel := context.WithTimeout(context.Background(), e.timeout)
+	return e.checkAndSet(context.Background(), key, expected, value)
+}
+
+func (e *EtcdStore) checkAndSet(parent context.Context, key string, expected, value []byte) error {
+	if err := parent.Err(); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(parent, e.timeout)
 	defer cancel()
 	matched, err := e.client.CompareAndPut(ctx, e.etcdKey(key), expected, value)
 	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
 		return err
 	}
 	if !matched {

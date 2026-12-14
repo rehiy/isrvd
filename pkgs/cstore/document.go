@@ -2,6 +2,7 @@ package cstore
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"sync"
 )
@@ -27,11 +28,15 @@ func NewDocument(store Store, key string) *Document {
 }
 
 // Read 读取并验证文档。缺失时 validate 收到 nil，回退导入冲突时可能重验最新内容。
-func (d *Document) Read(validate func([]byte) error) ([]byte, error) {
+// etcd 读写均受 ctx 和存储超时时间约束。
+func (d *Document) Read(ctx context.Context, validate func([]byte) error) ([]byte, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.loaded = false
-	data, err := d.read(validate)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	data, err := d.read(ctx, validate)
 	if err != nil {
 		return nil, err
 	}
@@ -40,9 +45,9 @@ func (d *Document) Read(validate func([]byte) error) ([]byte, error) {
 	return data, nil
 }
 
-func (d *Document) read(validate func([]byte) error) ([]byte, error) {
+func (d *Document) read(ctx context.Context, validate func([]byte) error) ([]byte, error) {
 	if store, ok := d.store.(*EtcdStore); ok {
-		return store.get(d.key, validate)
+		return store.get(ctx, d.key, validate)
 	}
 	data, err := d.store.Get(d.key)
 	return validateValue(data, err, validate)
@@ -55,18 +60,27 @@ func validateValue(data []byte, err error, validate func([]byte) error) ([]byte,
 	return data, err
 }
 
-// Set 仅在持久化内容仍与加载基线一致时提交。
-func (d *Document) Set(data []byte) error {
-	// Set(nil) 仍写入一个存在的空文档，不能把它记成缺失基线。
+// Set 仅在持久化内容仍与加载基线一致时提交，并将 ctx 传给 etcd。
+func (d *Document) Set(ctx context.Context, data []byte) error {
+	// nil 内容仍写入一个存在的空文档，不能把它记成缺失基线。
 	if data == nil {
 		data = []byte{}
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if !d.loaded {
 		return ErrNotLoaded
 	}
-	if err := d.store.CheckAndSet(d.key, d.baseline, data); err != nil {
+	var err error
+	if store, ok := d.store.(*EtcdStore); ok {
+		err = store.checkAndSet(ctx, d.key, d.baseline, data)
+	} else {
+		err = d.store.CheckAndSet(d.key, d.baseline, data)
+	}
+	if err != nil {
 		return err
 	}
 	d.baseline = bytes.Clone(data)

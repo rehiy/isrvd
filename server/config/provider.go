@@ -41,7 +41,7 @@ func Init() error {
 	document = cstore.NewDocument(store, storeKey)
 
 	logman.Info("load config")
-	snapshot, err := readSnapshot(true, "")
+	snapshot, err := readSnapshot(context.Background(), true, "")
 	if err != nil {
 		return err
 	}

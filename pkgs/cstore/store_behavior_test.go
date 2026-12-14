@@ -312,7 +312,7 @@ func TestEtcdStoreReadWriteAndFallback(t *testing.T) {
 	if f.txns == 0 {
 		t.Fatal("fallback was not written back through a transaction")
 	}
-	if _, err := store.get("nodes.yml", func(data []byte) error {
+	if _, err := store.get(t.Context(), "nodes.yml", func(data []byte) error {
 		if string(data) != "imported" {
 			return errors.New("unexpected payload")
 		}
@@ -320,7 +320,9 @@ func TestEtcdStoreReadWriteAndFallback(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("validated get: %v", err)
 	}
-	if _, err := store.get("nodes.yml", func([]byte) error { return errors.New("rejected") }); err == nil || !strings.Contains(err.Error(), "rejected") {
+	if _, err := store.get(t.Context(), "nodes.yml", func([]byte) error {
+		return errors.New("rejected")
+	}); err == nil || !strings.Contains(err.Error(), "rejected") {
 		t.Fatalf("validation rejection = %v", err)
 	}
 	// 回写冲突时重新读取后端当前值

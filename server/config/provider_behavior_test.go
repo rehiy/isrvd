@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/goccy/go-yaml"
 	"github.com/rehiy/libgo/secure"
@@ -94,14 +95,14 @@ func TestConfigInitAndProviderHelpers(t *testing.T) {
 	if _, _, err := OpenDataWithIdentityAt[[]string]("../escape.yml", t.TempDir()); err == nil {
 		t.Fatal("invalid data key accepted")
 	}
-	stored, running, err := StoredAndRunning()
+	stored, running, err := StoredAndRunning(t.Context())
 	if err != nil || stored == nil || running != snapshot || stored.Revision() == "" {
 		t.Fatalf("StoredAndRunning = %v, %v, %v", stored, running, err)
 	}
-	if _, err := readSnapshot(false, ""); err != nil {
+	if _, err := readSnapshot(t.Context(), false, ""); err != nil {
 		t.Fatalf("readSnapshot: %v", err)
 	}
-	if _, err := readSnapshot(false, filepath.Join(t.TempDir(), "other-root")); err == nil || !strings.Contains(err.Error(), "基础目录已变更") {
+	if _, err := readSnapshot(t.Context(), false, filepath.Join(t.TempDir(), "other-root")); err == nil || !strings.Contains(err.Error(), "基础目录已变更") {
 		t.Fatalf("changed root = %v", err)
 	}
 	if got := envOrDefault("ISRVD_CONFIG_MISSING", "fallback"); got != "fallback" {
@@ -119,9 +120,42 @@ func TestConfigInitAndProviderHelpers(t *testing.T) {
 	}
 }
 
+func TestConfigRequestsStopWaitingForUpdateLock(t *testing.T) {
+	initFileConfig(t, "")
+	updateMu.Lock()
+	defer updateMu.Unlock()
+	for name, op := range map[string]func(context.Context) error{
+		"read": func(ctx context.Context) error {
+			_, _, err := StoredAndRunning(ctx)
+			return err
+		},
+		"write": func(ctx context.Context) error {
+			_, err := UpdateStored(ctx, nil, nil)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
+			defer cancel()
+			done := make(chan error, 1)
+			go func() {
+				done <- op(ctx)
+			}()
+			select {
+			case err := <-done:
+				if !errors.Is(err, context.DeadlineExceeded) {
+					t.Fatalf("expected deadline while waiting on the lock, got %v", err)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("request was still waiting on the configuration lock")
+			}
+		})
+	}
+}
+
 func TestConfigUpdateAndPreparedReload(t *testing.T) {
 	initFileConfig(t, "")
-	stored, _, err := StoredAndRunning()
+	stored, _, err := StoredAndRunning(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,33 +169,36 @@ func TestConfigUpdateAndPreparedReload(t *testing.T) {
 	if err := Update(func(*Snapshot) error { return errors.New("mutator failed") }); err == nil || err.Error() != "mutator failed" {
 		t.Fatalf("mutator error = %v", err)
 	}
-	if _, err := UpdateStored(nil, func(*Snapshot) error { return nil }); err != nil {
+	keepSnapshot := func(*Snapshot) error {
+		return nil
+	}
+	if _, err := UpdateStored(t.Context(), nil, keepSnapshot); err != nil {
 		t.Fatalf("UpdateStored(nil): %v", err)
 	}
-	stored, _, err = StoredAndRunning()
+	stored, _, err = StoredAndRunning(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	revision = stored.Revision()
 	stale := "stale-revision"
-	if _, err := UpdateStored(&stale, func(*Snapshot) error { return nil }); !errors.Is(err, ErrRevisionConflict) {
+	if _, err := UpdateStored(t.Context(), &stale, keepSnapshot); !errors.Is(err, ErrRevisionConflict) {
 		t.Fatalf("stale revision = %v", err)
 	}
 	if err := Update(nil); !errors.Is(err, ErrReloadPending) {
 		t.Fatalf("Update while stored config is pending = %v", err)
 	}
 	Publish(stored)
-	newRevision, err := UpdateStored(&revision, func(s *Snapshot) error {
+	newRevision, err := UpdateStored(t.Context(), &revision, func(s *Snapshot) error {
 		s.Server.Title = "updated"
 		return nil
 	})
 	if err != nil || newRevision == "" || newRevision == revision {
 		t.Fatalf("UpdateStored = %q, %v", newRevision, err)
 	}
-	if _, err := UpdateStored(&revision, func(*Snapshot) error { return nil }); !errors.Is(err, ErrRevisionConflict) {
+	if _, err := UpdateStored(t.Context(), &revision, keepSnapshot); !errors.Is(err, ErrRevisionConflict) {
 		t.Fatalf("stored revision reuse = %v", err)
 	}
-	if err := Update(func(*Snapshot) error { return nil }); !errors.Is(err, ErrReloadPending) {
+	if err := Update(keepSnapshot); !errors.Is(err, ErrReloadPending) {
 		t.Fatalf("Update while an updated config is stored = %v", err)
 	}
 	candidate, err := PreviewStored(true)
@@ -181,10 +218,10 @@ func TestConfigUpdateAndPreparedReload(t *testing.T) {
 	if _, _, err := ReservePrepared(true, func(*Snapshot) bool { return true }); !errors.Is(err, ErrReloadPending) {
 		t.Fatalf("double reservation = %v", err)
 	}
-	if err := Update(func(*Snapshot) error { return nil }); !errors.Is(err, ErrReloadPending) {
+	if err := Update(keepSnapshot); !errors.Is(err, ErrReloadPending) {
 		t.Fatalf("Update during reload = %v", err)
 	}
-	if _, err := UpdateStored(nil, func(*Snapshot) error { return nil }); !errors.Is(err, ErrReloadPending) {
+	if _, err := UpdateStored(t.Context(), nil, keepSnapshot); !errors.Is(err, ErrReloadPending) {
 		t.Fatalf("UpdateStored during reload = %v", err)
 	}
 	latest, matches, err := prepared.Recheck(true)

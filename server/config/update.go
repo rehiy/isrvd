@@ -1,10 +1,10 @@
 package config
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
-	"sync"
 
 	"isrvd/pkgs/cstore"
 )
@@ -13,9 +13,33 @@ var (
 	ErrReloadPending    = errors.New("配置正在重载，请稍后重试")
 	ErrRevisionConflict = errors.New("配置版本已变化，请复制草稿后重载")
 
-	updateMu       sync.Mutex
+	updateMu       = make(configUpdateMutex, 1)
 	preparedReload *PreparedReload // 受 updateMu 保护
 )
+
+// configUpdateMutex 允许取消请求等待，同时保持生命周期和请求使用同一串行边界。
+type configUpdateMutex chan struct{}
+
+func (m configUpdateMutex) Lock() {
+	m <- struct{}{}
+}
+
+func (m configUpdateMutex) Unlock() {
+	<-m
+}
+
+func (m configUpdateMutex) LockContext(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case m <- struct{}{}:
+		if err := ctx.Err(); err != nil {
+			m.Unlock()
+			return err
+		}
+		return nil
+	}
+}
 
 // PreparedReload 保留一个已经复核、可以安装的配置候选。
 type PreparedReload struct{ snapshot *Snapshot }
@@ -76,7 +100,7 @@ func Update(mutator func(*Snapshot) error, afterPublish ...func(*Snapshot)) erro
 	updateMu.Lock()
 	defer updateMu.Unlock()
 
-	candidate, err := updateSnapshot(nil, mutator)
+	candidate, err := updateSnapshot(context.Background(), nil, mutator)
 	if err != nil {
 		return err
 	}
@@ -89,12 +113,15 @@ func Update(mutator func(*Snapshot) error, afterPublish ...func(*Snapshot)) erro
 	return nil
 }
 
-// UpdateStored 更新持久化配置并返回提交版本。非 nil 的 baseRevision 校验已保存版本，空字符串表示尚未保存。
-func UpdateStored(baseRevision *string, mutator func(*Snapshot) error) (string, error) {
-	updateMu.Lock()
+// UpdateStored 更新持久化配置并返回提交版本，ctx 约束锁等待及存储访问。
+// 非 nil 的 baseRevision 校验已保存版本，空字符串表示尚未保存。
+func UpdateStored(ctx context.Context, baseRevision *string, mutator func(*Snapshot) error) (string, error) {
+	if err := updateMu.LockContext(ctx); err != nil {
+		return "", err
+	}
 	defer updateMu.Unlock()
 
-	snapshot, err := updateSnapshot(baseRevision, mutator)
+	snapshot, err := updateSnapshot(ctx, baseRevision, mutator)
 	if baseRevision != nil && errors.Is(err, cstore.ErrConflict) {
 		return "", ErrRevisionConflict
 	}
@@ -105,10 +132,12 @@ func UpdateStored(baseRevision *string, mutator func(*Snapshot) error) (string, 
 }
 
 // StoredAndRunning 返回同一次读取的持久化和运行快照，不写入迁移结果或发布快照。
-func StoredAndRunning() (stored, running *Snapshot, err error) {
-	updateMu.Lock()
+func StoredAndRunning(ctx context.Context) (stored, running *Snapshot, err error) {
+	if err := updateMu.LockContext(ctx); err != nil {
+		return nil, nil, err
+	}
 	defer updateMu.Unlock()
-	stored, err = readSnapshot(false, "")
+	stored, err = readSnapshot(ctx, false, "")
 	return stored, Current(), err
 }
 
@@ -116,7 +145,7 @@ func StoredAndRunning() (stored, running *Snapshot, err error) {
 
 func readStoredCandidate(force, saveMigration bool) (*Snapshot, error) {
 	running := Current()
-	snapshot, err := readSnapshot(saveMigration, running.Server.RootDirectory)
+	snapshot, err := readSnapshot(context.Background(), saveMigration, running.Server.RootDirectory)
 	if err != nil || snapshot == nil || !force && reflect.DeepEqual(snapshot, running) {
 		return nil, err
 	}
@@ -124,13 +153,13 @@ func readStoredCandidate(force, saveMigration bool) (*Snapshot, error) {
 }
 
 // updateSnapshot 在调用方持有 updateMu 时校验基线、构建并保存候选，不发布快照。
-func updateSnapshot(baseRevision *string, mutator func(*Snapshot) error) (*Snapshot, error) {
+func updateSnapshot(ctx context.Context, baseRevision *string, mutator func(*Snapshot) error) (*Snapshot, error) {
 	if preparedReload != nil {
 		return nil, ErrReloadPending
 	}
 	runtimeSnapshot := Current()
 	// 先比较草稿读取时的原始版本；冲突时不写入配置或迁移结果。
-	base, err := readSnapshot(baseRevision == nil, "")
+	base, err := readSnapshot(ctx, baseRevision == nil, "")
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +201,7 @@ func updateSnapshot(baseRevision *string, mutator func(*Snapshot) error) (*Snaps
 	if err := validateSnapshot(candidate); err != nil {
 		return nil, err
 	}
-	if err := persistSnapshot(candidate); err != nil {
+	if err := persistSnapshot(ctx, candidate); err != nil {
 		return nil, err
 	}
 	return candidate, nil
