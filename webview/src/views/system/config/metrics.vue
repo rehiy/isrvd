@@ -204,7 +204,11 @@ class ConfigMetrics extends Vue {
 
     async copyEndpoint(url: string) {
         const ok = await copyToClipboard(url)
-        this.portal.showNotification(ok ? 'success' : 'error', this.$t(ok ? '已复制' : '复制失败'))
+        if (ok) {
+            this.portal.showNotification('success', this.$t('已复制'))
+        } else {
+            this.portal.showNotification('error', this.$t('复制失败，请手动复制'))
+        }
     }
 
     mounted() {
