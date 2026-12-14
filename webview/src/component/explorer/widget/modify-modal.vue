@@ -77,7 +77,7 @@ export default toNative(ModifyModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('编辑: ') + formData.filename" :loading="loading" :confirm-loading="saving" :allow-close-while-loading="!saving" :close-disabled="saving" @confirm="handleConfirm" @cancel="handleCancel">
+  <BaseModal v-model="isOpen" :title="$t('编辑: ') + formData.filename" :loading="loading" :confirm-loading="saving" @confirm="handleConfirm" @cancel="handleCancel">
     <CodeEditor v-model="formData.content" :filename="formData.filename" height="60vh" :disabled="loading" />
     <template #confirm-text>{{ $t('保存') }}</template>
   </BaseModal>

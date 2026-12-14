@@ -292,7 +292,7 @@ export default toNative(RedeployModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="title" :loading="busy" :confirm-loading="submitting" inline-footer-note allow-close-while-loading :close-disabled="submitting" :confirm-disabled="!canSubmit" max-width-class="max-w-6xl" body-class="px-4 py-4 sm:px-6 overflow-y-auto space-y-4" confirm-class="btn-emerald" @confirm="handleConfirm">
+  <BaseModal v-model="isOpen" :title="title" :loading="busy" :confirm-loading="submitting" inline-footer-note :confirm-disabled="!canSubmit" max-width-class="max-w-6xl" body-class="px-4 py-4 sm:px-6 overflow-y-auto space-y-4" confirm-class="btn-emerald" @confirm="handleConfirm">
     <section class="space-y-2" :aria-label="$t('配置版本')">
       <h2 class="text-sm font-semibold text-slate-700">{{ $t('配置版本') }}</h2>
       <div class="compose-version-toolbar">

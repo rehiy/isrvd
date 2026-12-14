@@ -20,7 +20,6 @@ class BaseModal extends Vue {
     @Prop({ type: String, default: '' }) readonly confirmForm!: string
     @Prop({ type: Boolean, default: false }) readonly inlineFooterNote!: boolean
     @Prop({ type: Boolean, default: false }) readonly confirmDisabled!: boolean
-    @Prop({ type: Boolean, default: false }) readonly closeDisabled!: boolean
     @Prop({ type: Boolean, default: false }) readonly allowCloseWhileLoading!: boolean
     @Prop({ type: String, default: 'btn-primary' }) readonly confirmClass!: string
     @Prop({ type: Boolean, default: true }) readonly showConfirm!: boolean
@@ -46,7 +45,7 @@ class BaseModal extends Vue {
     }
 
     get cancelBlocked() {
-        return this.closeDisabled || (this.loading && !this.allowCloseWhileLoading)
+        return this.confirmBusy && !this.allowCloseWhileLoading
     }
 
     // ─── 监听器 ───
