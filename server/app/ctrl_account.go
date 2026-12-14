@@ -344,11 +344,7 @@ func (app *App) accountMemberUpdate(c *gin.Context) {
 		return
 	}
 	if err := app.accountSvc.MemberUpdate(username, req); err != nil {
-		if errors.Is(err, account.ErrMemberNotFound) {
-			respondError(c, http.StatusNotFound, err.Error())
-		} else {
-			respondError(c, http.StatusInternalServerError, err.Error())
-		}
+		respondNotFoundError(c, err, account.ErrMemberNotFound)
 		return
 	}
 	respondSuccess(c, "成员更新成功", nil)
@@ -358,12 +354,7 @@ func (app *App) accountMemberUpdate(c *gin.Context) {
 func (app *App) accountMemberDelete(c *gin.Context) {
 	username := c.Param("username")
 	if err := app.accountSvc.MemberDelete(username); err != nil {
-		switch {
-		case errors.Is(err, account.ErrMemberNotFound):
-			respondError(c, http.StatusNotFound, err.Error())
-		default:
-			respondError(c, http.StatusInternalServerError, err.Error())
-		}
+		respondNotFoundError(c, err, account.ErrMemberNotFound)
 		return
 	}
 	respondSuccess(c, "成员删除成功", nil)
@@ -388,12 +379,7 @@ func (app *App) accountPasskeyCredentialNameUpdate(c *gin.Context) {
 		return
 	}
 	if err := app.accountSvc.PasskeyCredentialNameUpdate(username, credentialID, req.DisplayName); err != nil {
-		switch {
-		case errors.Is(err, account.ErrPasskeyNotFound):
-			respondError(c, http.StatusNotFound, err.Error())
-		default:
-			respondError(c, http.StatusInternalServerError, err.Error())
-		}
+		respondNotFoundError(c, err, account.ErrPasskeyNotFound)
 		return
 	}
 	respondSuccess(c, "凭证重命名成功", nil)
@@ -404,12 +390,7 @@ func (app *App) accountPasskeyCredentialDelete(c *gin.Context) {
 	username := c.GetString("username")
 	credentialID := c.Param("id")
 	if err := app.accountSvc.PasskeyCredentialDelete(username, credentialID); err != nil {
-		switch {
-		case errors.Is(err, account.ErrPasskeyNotFound):
-			respondError(c, http.StatusNotFound, err.Error())
-		default:
-			respondError(c, http.StatusInternalServerError, err.Error())
-		}
+		respondNotFoundError(c, err, account.ErrPasskeyNotFound)
 		return
 	}
 	respondSuccess(c, "凭证删除成功", nil)
