@@ -83,6 +83,14 @@ func (s *statusRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return conn, rw, nil
 }
 
+// MarkUpgrade 补记一次成功的 WebSocket 升级：101 由劫持的连接直接写出，不经过 WriteHeader，
+// 因此只有转发方确认上游握手成功后，才把未定状态补成 101。
+func (s *statusRecorder) MarkUpgrade() {
+	if s.status == 0 {
+		s.status = http.StatusSwitchingProtocols
+	}
+}
+
 func (s *statusRecorder) Unwrap() http.ResponseWriter {
 	return s.ResponseWriter
 }

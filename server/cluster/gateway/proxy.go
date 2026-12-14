@@ -61,8 +61,8 @@ func (g *gateway) nodeForward(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	upgraded := g.Nodes.ProxyServe(w, g.withoutCredentials(r), r.PathValue("id"))
-	if rec, ok := w.(*statusRecorder); ok && upgraded && rec.hijacked && rec.status == 0 {
-		rec.status = http.StatusSwitchingProtocols
+	if rec, ok := w.(*statusRecorder); ok && upgraded {
+		rec.MarkUpgrade()
 	}
 }
 

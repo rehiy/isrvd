@@ -289,6 +289,19 @@ func TestStatusRecorderDoesNotInferUpgradeFromHijack(t *testing.T) {
 	}
 }
 
+func TestStatusRecorderMarkUpgrade(t *testing.T) {
+	rec := &statusRecorder{ResponseWriter: httptest.NewRecorder()}
+	rec.MarkUpgrade()
+	if rec.status != http.StatusSwitchingProtocols {
+		t.Fatalf("marked status = %d, want 101", rec.status)
+	}
+	written := &statusRecorder{ResponseWriter: httptest.NewRecorder(), status: http.StatusBadGateway}
+	written.MarkUpgrade()
+	if written.status != http.StatusBadGateway {
+		t.Fatalf("marked status overwrote the written status: %d", written.status)
+	}
+}
+
 func TestNodeForwardCredentialsAndOrigins(t *testing.T) {
 	g, _, upstream := newGatewayFixture(t)
 	r := httptest.NewRequest(http.MethodGet, "/api/docker/list?token=secret&other=1", nil)
