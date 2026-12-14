@@ -341,7 +341,7 @@ func translate(ctx context.Context, enc *Encoder, body io.Reader, input RunAgent
 	}
 
 	if !finished {
-		return io.ErrUnexpectedEOF
+		return fmt.Errorf("读取上游流式响应失败: %w", io.ErrUnexpectedEOF)
 	}
 	// 终止后按开始顺序结束工具调用。
 	for _, id := range toolIDs {

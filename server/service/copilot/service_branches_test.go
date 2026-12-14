@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"isrvd/server/config"
+	"isrvd/server/i18n"
 )
 
 type copilotUpstreamRequest struct {
@@ -71,11 +72,18 @@ func TestRunAGUIWithFakeUpstream(t *testing.T) {
 		t.Fatalf("failing upstream = %v", err)
 	}
 
-	var events bytes.Buffer
-	if err := AGUIErrorWrite(&events, AGUIInput{ThreadID: "thread-1", RunID: "run-1"}, errors.New("stream failed")); err != nil {
-		t.Fatal(err)
-	}
-	if text := events.String(); !strings.Contains(text, "RUN_ERROR") || !strings.Contains(text, "stream failed") || !strings.Contains(text, "run-1") {
-		t.Fatalf("RUN_ERROR event = %q", text)
+	ctx := i18n.WithLanguage(t.Context(), i18n.Parse("en"))
+	for _, tc := range []struct{ source, want string }{
+		{"stream failed", "stream failed"},
+		{"请求上游 LLM 失败: connection refused", "request upstream LLM failed: connection refused"},
+		{`上游 LLM 未正常结束（finish_reason="length"）`, `upstream LLM did not finish normally (finish_reason=\"length\")`},
+	} {
+		var events bytes.Buffer
+		if err := AGUIErrorWrite(ctx, &events, AGUIInput{ThreadID: "thread-1", RunID: "run-1"}, errors.New(tc.source)); err != nil {
+			t.Fatal(err)
+		}
+		if text := events.String(); !strings.Contains(text, "RUN_ERROR") || !strings.Contains(text, tc.want) || !strings.Contains(text, "run-1") {
+			t.Fatalf("RUN_ERROR event = %q, want %q", text, tc.want)
+		}
 	}
 }

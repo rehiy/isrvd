@@ -9,7 +9,7 @@ import { usePortal } from '@/stores'
 
 import api from '@/service/api'
 
-import { copilotSessionSignal, executeCopilotAPI, registerCopilotAPILookup, resetCopilotSession } from '@/helper/copilot/api'
+import { copilotSessionSignal, executeCopilotAPI, httpError, registerCopilotAPILookup, resetCopilotSession } from '@/helper/copilot/api'
 import { blobRead } from '@/helper/copilot/blob'
 import { systemInstruction, getPageInstruction } from '@/helper/copilot/instructions'
 
@@ -62,7 +62,7 @@ useFrontendTool({
             if (signal.aborted) {
                 return { success: false, canceled: true }
             }
-            return { success: false, message: e instanceof Error ? e.message : t('查阅 API 文档失败') }
+            return httpError(e instanceof Error ? e : new Error(t('查阅 API 文档失败')))
         }
     },
     render: (props: unknown) => h(ToolProgress, { ...(props as Record<string, unknown>), label: '查阅接口文档' }),

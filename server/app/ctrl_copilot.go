@@ -66,7 +66,7 @@ func (app *App) copilotAGUI(c *gin.Context) {
 
 	if err := app.copilotSvc.RunAGUI(c.Request.Context(), w, input); err != nil && !errors.Is(err, context.Canceled) {
 		logman.Error("copilot agui: run failed", "error", err)
-		_ = copilot.AGUIErrorWrite(w, input, err)
+		_ = copilot.AGUIErrorWrite(c.Request.Context(), w, input, err)
 	}
 }
 

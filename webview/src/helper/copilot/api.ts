@@ -3,7 +3,6 @@ import axios from 'axios'
 import { useLocaleStore } from '@/stores'
 
 import api from '@/service/api'
-import { http } from '@/service/client'
 
 import { clearCopilotBlobs, packToolResult } from './blob'
 import { sanitizeCopilotValue } from './sanitize'
@@ -159,27 +158,11 @@ export async function executeCopilotAPI(args: CopilotAPIArgs, mode: CopilotAPIMo
     }
 
     try {
-        const config = { params: resolved.value.query, signal }
-        let res
-        switch (resolved.value.method) {
-            case 'get':
-                res = await http.get(resolved.value.path, config)
-                break
-            case 'delete':
-                res = await http.delete(resolved.value.path, config)
-                break
-            case 'put':
-                res = await http.put(resolved.value.path, resolved.value.body ?? {}, config)
-                break
-            case 'patch':
-                res = await http.patch(resolved.value.path, resolved.value.body ?? {}, config)
-                break
-            case 'post':
-                res = await http.post(resolved.value.path, resolved.value.body ?? {}, config)
-                break
-            default:
-                return recordFailure(operation, failureKey, copilotError('UNKNOWN_OPERATION', t('OpenAPI 中的 HTTP 方法不受支持。'), false))
+        const { method, path, query, body } = resolved.value
+        if (method !== 'get' && method !== 'delete' && method !== 'put' && method !== 'patch' && method !== 'post') {
+            return recordFailure(operation, failureKey, copilotError('UNKNOWN_OPERATION', t('OpenAPI 中的 HTTP 方法不受支持。'), false))
         }
+        const res = await api.copilotOperationRun(method, path, query, body, signal)
 
         if (retired()) {
             return unavailable()
@@ -498,7 +481,7 @@ function copilotError(kind: string, message: string, recoverable: boolean, statu
     }
 }
 
-function httpError(error: unknown, prefix = ''): Record<string, unknown> {
+export function httpError(error: unknown, prefix = ''): Record<string, unknown> {
     if (!axios.isAxiosError(error)) {
         return copilotError('EXECUTION_FAILED', prefix || (error instanceof Error ? error.message : '请求失败'), false)
     }

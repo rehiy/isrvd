@@ -41,7 +41,8 @@ const props = withDefaults(defineProps<{
     approval: false,
 })
 
-const submitting = ref(false)
+const pendingAction = ref<'approve' | 'cancel' | null>(null)
+const responded = ref(false)
 const localError = ref('')
 const cardRef = ref<HTMLElement>()
 const expanded = ref(true)
@@ -143,31 +144,35 @@ const bodyPreview = computed(() => formatJSONPreview(preview.value.body))
 const paramsPreview = computed(() => formatJSONPreview(preview.value.query))
 
 async function approve() {
-    if (!props.respond || submitting.value) {
+    if (!props.respond || pendingAction.value || responded.value || previewError.value) {
         return
     }
-    submitting.value = true
+    pendingAction.value = 'approve'
     localError.value = ''
     try {
         const result = await executeCopilotAPI(normalizeArgs(props.args), 'mutation')
+        responded.value = true
         await props.respond(result)
     } catch (e) {
         localError.value = e instanceof Error ? e.message : t('执行失败')
     } finally {
-        submitting.value = false
+        pendingAction.value = null
     }
 }
 
 async function cancel() {
-    if (!props.respond || submitting.value) {
+    if (!props.respond || pendingAction.value || responded.value) {
         return
     }
-    submitting.value = true
+    pendingAction.value = 'cancel'
+    localError.value = ''
     try {
         await props.respond({ success: false, canceled: true, message: t('用户取消了操作') })
+        responded.value = true
     } catch (e) {
         localError.value = e instanceof Error ? e.message : t('取消失败')
-        submitting.value = false
+    } finally {
+        pendingAction.value = null
     }
 }
 
@@ -286,11 +291,12 @@ function formatValue(value: unknown): string {
 
           <p v-if="localError" class="text-xs text-red-600">{{ localError }}</p>
           <div class="flex items-center justify-end gap-2 pt-1">
-            <button type="button" class="btn btn-secondary" :disabled="submitting" @click="cancel">
+            <button type="button" class="btn btn-secondary" :disabled="!!pendingAction || responded" :aria-busy="pendingAction === 'cancel'" @click="cancel">
+              <span v-if="pendingAction === 'cancel'" class="spinner w-3.5 h-3.5" aria-hidden="true"></span>
               {{ $t('取消') }}
             </button>
-            <button type="button" class="btn" :class="isDanger ? 'btn-danger' : 'btn-primary'" :disabled="submitting || !!previewError" :aria-busy="submitting" @click="approve">
-              <span v-if="submitting" class="spinner w-3.5 h-3.5"></span>
+            <button type="button" class="btn" :class="isDanger ? 'btn-danger' : 'btn-primary'" :disabled="!!pendingAction || responded || !!previewError" :aria-busy="pendingAction === 'approve'" @click="approve">
+              <span v-if="pendingAction === 'approve'" class="spinner w-3.5 h-3.5" aria-hidden="true"></span>
               {{ $t('确认执行') }}
             </button>
           </div>

@@ -203,7 +203,15 @@ class ApiService {
     // ==================== Copilot 接口目录 ====================
 
     copilotCatalog(params?: { tag?: string; q?: string; path?: string; method?: string }, signal?: AbortSignal) {
-        return http.get('copilot/catalog', { params, signal })
+        return http.get('copilot/catalog', { params, signal, inlineErrors: true })
+    }
+
+    copilotOperationRun(method: 'get' | 'delete' | 'put' | 'patch' | 'post', path: string, query: Record<string, unknown>, body: unknown, signal: AbortSignal) {
+        const config = { params: query, signal, inlineErrors: true }
+        if (method === 'get' || method === 'delete') {
+            return http[method](path, config)
+        }
+        return http[method](path, body ?? {}, config)
     }
 
     // ==================== Account 账户相关 ====================
