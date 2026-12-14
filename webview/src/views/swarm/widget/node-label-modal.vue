@@ -1,6 +1,7 @@
 <script lang="ts">
 import axios from 'axios'
-import { Component, Ref, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Ref, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -15,6 +16,7 @@ import BaseModal from '@/component/modal.vue'
 })
 class NodeLabelModal extends Vue {
     portal = usePortal()
+    @Setup(useId) readonly formId!: string
     @Ref readonly formRef!: HTMLFormElement
 
     // ─── 数据属性 ───
@@ -121,7 +123,7 @@ class NodeLabelModal extends Vue {
     }
 
     async handleConfirm() {
-        if (this.loading || !this.isOpen || this.confirmDisabled || !this.formRef.reportValidity()) {
+        if (this.loading || !this.isOpen || this.confirmDisabled) {
             return
         }
         this.loading = true
@@ -148,14 +150,13 @@ export default toNative(NodeLabelModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('编辑节点标签')" :loading="loading" :confirm-disabled="confirmDisabled" confirm-class="btn-blue" @confirm="handleConfirm">
+  <BaseModal v-model="isOpen" :title="$t('编辑节点标签')" :loading="loading" :confirm-disabled="confirmDisabled" :confirm-form="formId" confirm-class="btn-blue">
     <template #confirm-text>{{ $t('保存') }}</template>
     <div v-if="!loaded" class="empty-state">
       <div class="spinner-lg"></div>
       <p class="text-slate-500">{{ $t('加载中...') }}</p>
     </div>
-    <form v-else ref="formRef" class="space-y-4" @submit.prevent="handleConfirm">
-      <button type="submit" class="sr-only" tabindex="-1" :disabled="loading || confirmDisabled">{{ $t('保存') }}</button>
+    <form v-else :id="formId" ref="formRef" class="space-y-4" @submit.prevent="handleConfirm">
       <div class="space-y-4">
         <p v-if="rows.length === 0" class="empty-note">{{ hasChanges ? $t('保存后将清空节点标签。') : $t('暂无节点标签') }}</p>
         <div v-for="(row, index) in rows" :key="row.id" class="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -3549,6 +3549,18 @@ const messages: Record<string, string> = {
     '加入命令': '結合コマンド',
     // Copied
     '已复制': 'コピーされました',
+    // Update status
+    '更新状态': '更新状態',
+    // Updating
+    '更新中': '更新処理中',
+    // Update complete
+    '更新完成': '更新完了',
+    // Rolling back
+    '回滚中': 'ロールバック中',
+    // Rollback paused
+    '回滚已暂停': 'ロールバックを一時停止',
+    // Rollback complete
+    '回滚完成': 'ロールバック完了',
     // Service scaled
     '服务扩缩容成功': 'サービスの拡張と縮小が成功',
     // Delete service <strong class="text-slate-900">{0}</strong>?

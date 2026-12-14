@@ -26,7 +26,7 @@ class ServiceScaleModal extends Vue {
     }
 
     async handleConfirm() {
-        if (!this.service) {
+        if (this.loading || !this.service) {
             return
         }
         this.loading = true

@@ -45,6 +45,28 @@ describe('views/swarm', () => {
         }
     })
 
+    it('shows the translated update state and preserves the Docker message', async () => {
+        const detail: SwarmServiceDetail = {
+            id: 'test-service', name: 'nginx', image: 'nginx', runningTasks: 1, createdAt: '', updatedAt: '',
+            updateState: 'rollback_paused', updateMessage: 'Waiting for a healthy task',
+        }
+        vi.mocked(api.swarmServiceInspect).mockResolvedValueOnce({ success: true, payload: detail })
+        const wrapper = mount(Service, {
+            global: {
+                plugins: [createPinia()],
+                mocks: { $t: (key: string) => key === '回滚已暂停' ? 'Rollback paused' : key, $route: { params: { id: detail.id } } },
+            },
+        })
+        try {
+            await flushPromises()
+            expect(wrapper.get('.detail-value.text-amber-600').text()).toBe('Rollback paused')
+            expect(wrapper.text()).toContain(detail.updateMessage)
+            expect(wrapper.text()).not.toContain('rollback_paused')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('keeps the last matching detail and task snapshot when either refresh request fails', async () => {
         const pinia = createPinia()
         vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(true)

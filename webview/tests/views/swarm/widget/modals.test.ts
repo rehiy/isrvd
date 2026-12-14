@@ -23,7 +23,7 @@ describe('views/swarm/widget', () => {
         expectVueComponents([NodeLabelModal, ServiceCreateModal, ServiceEditModal, ServiceScaleModal])
     })
 
-    it('trims the service name and only submits once while keeping the confirm label stable', async () => {
+    it.each(['click', 'requestSubmit'] as const)('validates and submits the service once via native %s', async (action) => {
         type Result = Awaited<ReturnType<typeof api.swarmServiceCreate>>
         let resolve!: (result: Result) => void
         const promise = new Promise<Result>(done => {
@@ -31,39 +31,77 @@ describe('views/swarm/widget', () => {
         })
         const create = vi.mocked(api.swarmServiceCreate).mockReset().mockReturnValueOnce(promise)
         const wrapper = mount(ServiceCreateModal, {
-            global: { mocks: { $t: (key: string) => key }, stubs: { Teleport: true, ImageSelect: true } }
+            attachTo: document.body,
+            global: { mocks: { $t: (key: string) => key }, stubs: { ImageSelect: true } }
         })
         try {
             wrapper.vm.show()
             await flushPromises()
-            const name = wrapper.get<HTMLInputElement>('input[placeholder="请输入服务名"]')
-            const confirm = wrapper.get<HTMLButtonElement>('button.btn-emerald')
-            await name.setValue('   ')
-            expect(confirm.element.disabled).toBe(true)
-            await wrapper.get('form').trigger('submit')
+            const getElement = <T extends Element>(root: ParentNode, selector: string): T => {
+                const element = root.querySelector<T>(selector)
+                if (!element) {
+                    throw new Error(`Missing element: ${selector}`)
+                }
+                return element
+            }
+            const dialog = getElement(document.body, '[role="dialog"]')
+            const getConfirm = () => {
+                return getElement<HTMLButtonElement>(dialog, 'button.btn-emerald')
+            }
+            const getForm = () => {
+                return getElement<HTMLFormElement>(dialog, 'form')
+            }
+            const submit = () => {
+                if (action === 'click') {
+                    getConfirm().click()
+                } else {
+                    getForm().requestSubmit()
+                }
+            }
+            const setInput = async (selector: string, value: string) => {
+                const input = getElement<HTMLInputElement>(dialog, selector)
+                input.value = value
+                input.dispatchEvent(new Event('input', { bubbles: true }))
+                await flushPromises()
+            }
+            const name = 'input[placeholder="请输入服务名"]'
+            const replicas = 'input[type="number"][min="1"]'
+            expect(getConfirm().type).toBe('submit')
+            expect(getConfirm().form).toBe(getForm())
+            await setInput(name, '   ')
+            expect(getConfirm().disabled).toBe(true)
+            getForm().requestSubmit()
             expect(create).not.toHaveBeenCalled()
 
-            name.element.value = '  demo  '
-            name.element.dispatchEvent(new Event('input', { bubbles: true }))
-            await flushPromises()
-            const submit = wrapper.get<HTMLButtonElement>('button.btn-emerald')
-            const idleLabel = submit.text()
+            await setInput(name, '  demo  ')
+            const idleLabel = getConfirm().textContent?.trim()
             expect(idleLabel).toBe('新建')
-            expect(submit.element.disabled).toBe(false)
-            await submit.trigger('click')
-            expect(create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'demo' }))
-            const busy = wrapper.get<HTMLButtonElement>('button.btn-emerald')
-            expect(busy.element.disabled).toBe(true)
-            expect(busy.attributes('aria-busy')).toBe('true')
-            expect(busy.find('.fa-spinner').exists()).toBe(true)
-            expect(busy.text()).toBe(idleLabel)
-            await wrapper.get('form').trigger('submit')
+            expect(getConfirm().disabled).toBe(false)
+            getElement<HTMLButtonElement>(dialog, 'button.btn-ghost').click()
+            await flushPromises()
+            await setInput(replicas, '0')
+            expect(getForm().checkValidity()).toBe(false)
+            submit()
+            expect(create).not.toHaveBeenCalled()
+
+            await setInput(replicas, '1')
+            submit()
+            expect(create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'demo', replicas: 1 }))
+            getForm().requestSubmit()
+            expect(create).toHaveBeenCalledOnce()
+            await flushPromises()
+            const busy = getConfirm()
+            expect(busy.disabled).toBe(true)
+            expect(busy.getAttribute('aria-busy')).toBe('true')
+            expect(busy.querySelector('.fa-spinner')).not.toBeNull()
+            expect(busy.textContent?.trim()).toBe(idleLabel)
+            getForm().requestSubmit()
             expect(create).toHaveBeenCalledOnce()
 
             resolve({ success: true })
             await flushPromises()
             expect(wrapper.emitted('success')).toHaveLength(1)
-            expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+            expect(document.body.contains(dialog)).toBe(false)
         } finally {
             wrapper.unmount()
         }

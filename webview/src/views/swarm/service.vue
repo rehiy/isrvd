@@ -22,6 +22,26 @@ class ServiceInfo extends Vue {
         return this.$route.params.id as string
     }
 
+    get updateStatus() {
+        const state = this.serviceData?.updateState
+        switch (state) {
+            case 'updating':
+                return { text: this.$t('更新中'), tone: 'text-amber-600 font-medium' }
+            case 'paused':
+                return { text: this.$t('已暂停'), tone: 'text-amber-600 font-medium' }
+            case 'completed':
+                return { text: this.$t('更新完成'), tone: 'text-emerald-600 font-medium' }
+            case 'rollback_started':
+                return { text: this.$t('回滚中'), tone: 'text-amber-600 font-medium' }
+            case 'rollback_paused':
+                return { text: this.$t('回滚已暂停'), tone: 'text-amber-600 font-medium' }
+            case 'rollback_completed':
+                return { text: this.$t('回滚完成'), tone: 'text-emerald-600 font-medium' }
+            default:
+                return state ? { text: state, tone: 'text-slate-500' } : null
+        }
+    }
+
     // ─── 方法 ───
     activeTab() {
         return this.$route.name
@@ -192,9 +212,9 @@ export default toNative(ServiceInfo)
               <label class="form-label">{{ $t('更新时间') }}</label>
               <div class="detail-value">{{ formatTime(serviceData.updatedAt) }}</div>
             </div>
-            <div v-if="serviceData.updateState" class="col-span-2">
+            <div v-if="updateStatus" class="col-span-2">
               <label class="form-label">{{ $t('更新状态') }}</label>
-              <div class="detail-value">{{ serviceData.updateState }}</div>
+              <div class="detail-value" :class="updateStatus.tone">{{ updateStatus.text }}</div>
               <p v-if="serviceData.updateMessage" class="text-xs text-slate-500">{{ serviceData.updateMessage }}</p>
             </div>
           </div>

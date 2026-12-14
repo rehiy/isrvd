@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import api from '@/service/api'
 import type { DockerImageInfo, DockerNetworkInfo, SwarmNodeInfo } from '@/service/types'
@@ -13,6 +14,8 @@ import BaseModal from '@/component/modal.vue'
     emits: ['success']
 })
 class ServiceCreateModal extends Vue {
+    @Setup(useId) readonly formId!: string
+
     // ─── 数据属性 ───
     isOpen = false
     loading = false
@@ -97,8 +100,8 @@ export default toNative(ServiceCreateModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('新建服务')" :loading="loading" :confirm-disabled="!form.name.trim()" confirm-class="btn-emerald" @confirm="handleConfirm">
-    <form class="space-y-4" @submit.prevent="handleConfirm">
+  <BaseModal v-model="isOpen" :title="$t('新建服务')" :loading="loading" :confirm-disabled="!form.name.trim()" :confirm-form="formId" confirm-class="btn-emerald">
+    <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <!-- 基础设置 -->
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div class="sm:col-span-2">
