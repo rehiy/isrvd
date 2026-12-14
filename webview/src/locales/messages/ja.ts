@@ -1829,6 +1829,50 @@ const messages: Record<string, string> = {
     '个插件': 'プラグイン',
     // This route has no plugin config
     '该路由没有插件配置': 'このルートにはプラグイン構成がありません',
+    // Edit the JSON directly
+    '可直接编辑 JSON': 'JSON を直接編集できます',
+    // Inline upstream node
+    '内联上游节点': 'インラインのアップストリームノード',
+    // Configure backend service addresses directly for this route
+    '为当前路由直接配置后端服务地址列表': 'このルートにバックエンドサービスのアドレスを直接設定します',
+    // Reference an existing upstream
+    '引用已有上游': '既存のアップストリームを参照',
+    // Reuse an existing upstream for centralized management
+    '复用已创建的上游对象，便于统一管理': '既存のアップストリームを再利用して一元管理します',
+    // No upstream
+    '空上游': 'アップストリームなし',
+    // Match requests and run route plugins without forwarding to a backend
+    '不配置后端转发，仅使用路由的匹配和插件': 'バックエンドには転送せず、ルートのマッチングとプラグインのみを使用します',
+    // Weighted round robin
+    '加权轮询': '重み付きラウンドロビン',
+    // Consistent hashing
+    '一致性哈希': 'コンシステントハッシュ',
+    // Lowest latency
+    '最小延迟': '最小レイテンシー',
+    // Least connections
+    '最少连接': '最小接続数',
+    // Variable
+    '变量': '変数',
+    // Combination of variables
+    '变量组合': '変数の組み合わせ',
+    // Enter a hash key (optional)
+    '请输入 Hash Key（可选）': 'ハッシュキーを入力（任意）',
+    // No input required
+    '无需填写': '入力不要',
+    // Use an NGINX variable, for example: remote_addr
+    '按 NGINX 变量取值，例如：remote_addr': 'NGINX の変数を使用します。例：remote_addr',
+    // Use a request header name, for example: X-User-ID
+    '按请求头名称取值，例如：X-User-ID': 'リクエストヘッダー名を使用します。例：X-User-ID',
+    // Use a cookie name, for example: session_id
+    '按 Cookie 名称取值，例如：session_id': 'Cookie 名を使用します。例：session_id',
+    // Use the APISIX Consumer, usually with no key required
+    '按 APISIX Consumer 取值，通常无需 key': 'APISIX Consumer を使用します。通常はキーが不要です',
+    // Combine multiple variables, for example: remote_addr,uri
+    '按多个变量组合取值，例如：remote_addr,uri': '複数の変数を組み合わせます。例：remote_addr,uri',
+    // Unencrypted backend connection (default)
+    '明文回源（默认）': 'バックエンドへの接続を暗号化しない（既定）',
+    // Encrypted backend connection (TLS)
+    '加密回源（TLS）': 'バックエンドへの接続を暗号化（TLS）',
     // Select the upstream to reference
     '请选择要引用的上游对象': '参照するアップストリームオブジェクトを選択してください',
     // Enter the upstream host and port

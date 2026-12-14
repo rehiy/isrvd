@@ -39,8 +39,12 @@ class PluginConfigEditModal extends Vue {
         this.formData = defaultFormData()
     }
 
-    async show(config: ApisixPluginConfig | null = null) {
-        await this.loadResources()
+    private resourceVersion = 0
+
+    show(config: ApisixPluginConfig | null = null) {
+        if (this.modalLoading || this.isOpen) {
+            return
+        }
         if (config) {
             this.isEditMode = true
             this.formData = {
@@ -53,19 +57,23 @@ class PluginConfigEditModal extends Vue {
             this.resetForm()
         }
         this.isOpen = true
-    }
-
-    async loadResources() {
-        try {
-            const [pluginsRes, routesRes] = await Promise.all([
-                api.apisixPluginList(),
-                api.apisixRouteList()
-            ])
-            this.availablePlugins = pluginsRes.payload || {}
-            this.routes = routesRes.payload || []
-        } catch {
-            this.availablePlugins = {}
-            this.routes = []
+        this.availablePlugins = {}
+        this.routes = []
+        const version = ++this.resourceVersion
+        const isCurrent = () => this.isOpen && version === this.resourceVersion
+        if (this.portal.hasPerm('GET /api/apisix/plugins')) {
+            void api.apisixPluginList().then(({ payload }) => {
+                if (isCurrent()) {
+                    this.availablePlugins = payload ?? {}
+                }
+            }).catch(() => {})
+        }
+        if (this.portal.hasPerm('GET /api/apisix/routes') && this.portal.hasPerm('GET /api/apisix/route/:id')) {
+            void api.apisixRouteList().then(({ payload }) => {
+                if (isCurrent()) {
+                    this.routes = payload ?? []
+                }
+            }).catch(() => {})
         }
     }
 
@@ -81,6 +89,9 @@ class PluginConfigEditModal extends Vue {
     }
 
     async handleConfirm() {
+        if (this.modalLoading) {
+            return
+        }
         if (this.$refs.pluginPanel?.pluginsJsonError) {
             this.portal.showNotification('error', this.$t('请修正 Plugin JSON 格式错误'))
             return

@@ -88,7 +88,13 @@ class WhitelistEditModal extends Vue {
     }
 
     async show(route?: ApisixRoute) {
+        const canListConsumers = this.portal.hasPerm('GET /api/apisix/consumers')
+        if (this.modalLoading || this.isOpen || (!route && !this.portal.hasPerm('GET /api/apisix/routes'))) {
+            return
+        }
         this.resetForm()
+        this.routes = []
+        this.consumers = []
         this.editingRoute = route || null
         if (route) {
             const keyAuth = (route.plugins?.['key-auth'] as Record<string, unknown>) || {}
@@ -104,13 +110,12 @@ class WhitelistEditModal extends Vue {
         this.isOpen = true
         this.modalLoading = true
         try {
-            if (route) {
-                this.consumers = (await api.apisixConsumerList()).payload || []
-            } else {
-                const [routesRes, consumersRes] = await Promise.all([api.apisixRouteList(), api.apisixConsumerList()])
-                this.routes = routesRes.payload || []
-                this.consumers = consumersRes.payload || []
-            }
+            const [routes, consumers] = await Promise.allSettled([
+                route ? undefined : api.apisixRouteList(),
+                canListConsumers ? api.apisixConsumerList() : undefined,
+            ])
+            this.routes = routes.status === 'fulfilled' ? routes.value?.payload ?? [] : []
+            this.consumers = consumers.status === 'fulfilled' ? consumers.value?.payload ?? [] : []
         } finally {
             this.modalLoading = false
         }
@@ -134,10 +139,15 @@ class WhitelistEditModal extends Vue {
     }
 
     updateWhitelistConsumers(value: string | string[]) {
-        this.whitelistConsumers = Array.isArray(value) ? value : []
+        if (!this.modalLoading) {
+            this.whitelistConsumers = Array.isArray(value) ? value : []
+        }
     }
 
     async handleConfirm() {
+        if (this.modalLoading) {
+            return
+        }
         if (!this.formData.routeId) {
             return this.portal.showNotification('error', this.$t('请选择要配置访问授权的路由'))
         }
@@ -145,14 +155,16 @@ class WhitelistEditModal extends Vue {
             return this.portal.showNotification('error', this.$t('授权用户不能为空'))
         }
 
+        const consumers = [...this.whitelistConsumers]
+        const deleting = consumers.length === 0
         this.modalLoading = true
         try {
             await api.apisixWhitelistCreate({
                 route_id: this.formData.routeId,
-                consumers: this.whitelistConsumers,
-                key_auth: this.whitelistConsumers.length > 0 ? this.keyAuthConfig : ({} as ApisixKeyAuthConfig),
+                consumers,
+                key_auth: deleting ? ({} as ApisixKeyAuthConfig) : this.keyAuthConfig,
             })
-            this.portal.showNotification('success', this.whitelistConsumers.length > 0 ? this.$t('访问授权更新成功') : this.$t('访问授权删除成功'))
+            this.portal.showNotification('success', deleting ? this.$t('访问授权删除成功') : this.$t('访问授权更新成功'))
             this.isOpen = false
             this.$emit('success')
         } finally {
@@ -166,7 +178,7 @@ export default toNative(WhitelistEditModal)
 
 <template>
   <BaseModal v-model="isOpen" :title="modalTitle" :loading="modalLoading" confirm-class="btn-amber" @confirm="handleConfirm">
-    <div class="space-y-4">
+    <fieldset class="space-y-4" :disabled="modalLoading">
       <div v-if="isEdit">
         <label class="form-label">{{ $t('路由') }}</label>
         <div class="detail-value text-sm text-slate-700">
@@ -217,6 +229,7 @@ export default toNative(WhitelistEditModal)
           <label class="form-label">{{ $t('授权用户') }} <span class="text-red-500">*</span></label>
           <Combobox
             :model-value="whitelistConsumers"
+            :disabled="modalLoading"
             multiple
             :placeholder="$t('搜索并选择 Consumer，可多选')"
             :search-placeholder="$t('搜索 Consumer')"
@@ -243,7 +256,7 @@ export default toNative(WhitelistEditModal)
                   </span>
                   <span class="min-w-0 flex-1">
                     <span class="block truncate text-sm font-medium text-slate-700">{{ consumer.username }}</span>
-                    <span v-if="consumer.desc" class="item-subtitle">{{ $t(consumer.desc) }}</span>
+                    <span v-if="consumer.desc" class="item-subtitle">{{ consumer.desc }}</span>
                   </span>
                   <span v-if="consumer.plugins?.['key-auth']" class="rounded-lg bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-700">key-auth</span>
                 </button>
@@ -260,7 +273,7 @@ export default toNative(WhitelistEditModal)
           <p class="form-help">{{ $t('路由使用 key-auth 认证时，仅已配置 key-auth 的 Consumer 可通过认证；如需添加新用户，请先在 Consumer 管理中创建') }}</p>
         </div>
       </div>
-    </div>
+    </fieldset>
 
     <template #confirm-text>
       {{ confirmText }}

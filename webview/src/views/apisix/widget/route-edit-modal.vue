@@ -236,39 +236,50 @@ class RouteEditModal extends Vue {
         this.formData.upstream_nodes = next
     }
 
-    async loadResources(allRoutes: ApisixRoute[]) {
-        this.routes = allRoutes
-        try {
-            const [pc, us, pl] = await Promise.all([
-                api.apisixPluginConfigList(),
-                api.apisixUpstreamList(),
-                api.apisixPluginList()
-            ])
-            this.pluginConfigs = pc.payload || []
-            this.upstreams = us.payload || []
-            this.availablePlugins = pl.payload || {}
-        } catch {}
+    private resourceVersion = 0
 
+    loadResources(allRoutes: ApisixRoute[]) {
+        this.routes = this.portal.hasPerm('GET /api/apisix/routes') ? allRoutes : []
+        this.pluginConfigs = []
+        this.upstreams = []
+        this.availablePlugins = {}
         this.containers = []
-        if (!this.canLoadDockerContainers) {
-            return
-        }
-        try {
-            const res = await api.dockerContainerList()
-            this.containers = (res.payload || []).filter(c => c.state === 'running')
-        } catch {}
+
+        const version = ++this.resourceVersion
+        void Promise.allSettled([
+            this.portal.hasPerm('GET /api/apisix/plugin-configs') ? api.apisixPluginConfigList() : undefined,
+            this.portal.hasPerm('GET /api/apisix/upstreams') ? api.apisixUpstreamList() : undefined,
+            this.portal.hasPerm('GET /api/apisix/plugins') ? api.apisixPluginList() : undefined,
+            this.canLoadDockerContainers ? api.dockerContainerList() : undefined,
+        ]).then(([configs, upstreams, plugins, containers]) => {
+            if (version !== this.resourceVersion || !this.isOpen) {
+                return
+            }
+            this.pluginConfigs = configs.status === 'fulfilled' ? configs.value?.payload ?? [] : []
+            this.upstreams = upstreams.status === 'fulfilled' ? upstreams.value?.payload ?? [] : []
+            this.availablePlugins = plugins.status === 'fulfilled' ? plugins.value?.payload ?? {} : {}
+            this.containers = containers.status === 'fulfilled' ? (containers.value?.payload ?? []).filter(c => c.state === 'running') : []
+        })
     }
 
     async show(route: ApisixRoute | null, allRoutes: ApisixRoute[]) {
-        await this.loadResources(allRoutes)
-        if (route?.id) {
-            this.isEditMode = true
-            this.resetForm()
-            this.editingRouteId = route.id
-            this.modalLoading = true
-            this.isOpen = true
-            try {
-                const r = (await api.apisixRouteInspect(route.id)).payload
+        if (this.modalLoading || this.isOpen || (route && (!route.id || !this.portal.hasPerm('GET /api/apisix/route/:id')))) {
+            return
+        }
+        this.resetForm()
+        this.isEditMode = !!route
+        this.modalLoading = true
+        this.isOpen = true
+        try {
+            this.loadResources(allRoutes)
+            if (route?.id) {
+                this.editingRouteId = route.id
+                const detail = await api.apisixRouteInspect(route.id).catch(() => null)
+                if (!detail) {
+                    this.isOpen = false
+                    return
+                }
+                const r = detail.payload
                 if (!r) {
                     this.portal.showNotification('error', this.$t('加载路由详情失败'))
                     this.isOpen = false
@@ -299,16 +310,10 @@ class RouteEditModal extends Vue {
                     timeout_read: upstream?.timeout?.read ?? '',
                 })
                 this.initialUpstream = upstream ? routeUpstreamSignature(this.formData) : undefined
-            } catch {
-                this.isOpen = false
-            } finally {
-                this.modalLoading = false
             }
-            return
+        } finally {
+            this.modalLoading = false
         }
-        this.isEditMode = false
-        this.resetForm()
-        this.isOpen = true
     }
 
     onPluginsUpdate(plugins: Record<string, unknown>) {
@@ -434,6 +439,7 @@ export default toNative(RouteEditModal)
         <template v-else-if="formData.upstream_mode === 'upstream_id'">
           <select v-model="formData.upstream_id" class="input">
             <option value="">{{ $t('请选择已有上游') }}</option>
+            <option v-if="formData.upstream_id && !upstreams.some(upstream => upstream.id === formData.upstream_id)" :value="formData.upstream_id">{{ formData.upstream_id }}</option>
             <option v-for="upstream in upstreams" :key="upstream.id" :value="upstream.id">{{ upstreamOptionLabel(upstream) }}</option>
           </select>
           <p class="form-help">{{ $t('回源协议、Host 传递和超时由引用的上游对象管理。') }}</p>
@@ -481,6 +487,7 @@ export default toNative(RouteEditModal)
             <span class="form-label">{{ $t('引用插件配置') }}</span>
             <select v-model="formData.plugin_config_id" class="input">
               <option value="">{{ $t('不使用') }}</option>
+              <option v-if="formData.plugin_config_id && !pluginConfigs.some(config => config.id === formData.plugin_config_id)" :value="formData.plugin_config_id">{{ formData.plugin_config_id }}</option>
               <option v-for="pc in pluginConfigs" :key="pc.id" :value="pc.id">{{ pc.desc || pc.id }}</option>
             </select>
           </label>

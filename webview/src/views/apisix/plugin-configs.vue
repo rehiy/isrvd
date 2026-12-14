@@ -181,7 +181,7 @@ export default toNative(PluginConfigs)
                   </div>
                   <div class="min-w-0">
                     <span class="item-title font-mono">{{ config.id || '-' }}</span>
-                    <span v-if="config.desc" class="item-subtitle">{{ $t(config.desc) }}</span>
+                    <span v-if="config.desc" class="item-subtitle">{{ config.desc }}</span>
                   </div>
                 </div>
               </td>
@@ -216,7 +216,7 @@ export default toNative(PluginConfigs)
               </div>
               <div class="min-w-0">
                 <div class="font-medium text-sm text-slate-800 truncate font-mono">{{ config.id || '-' }}</div>
-                <div v-if="config.desc" class="text-xs text-slate-400 mt-0.5 truncate">{{ $t(config.desc) }}</div>
+                <div v-if="config.desc" class="text-xs text-slate-400 mt-0.5 truncate">{{ config.desc }}</div>
               </div>
             </div>
           </div>

@@ -94,8 +94,10 @@ class UpstreamEditModal extends Vue {
     }
 
     async show(upstream: ApisixUpstream | null = null) {
+        if (this.modalLoading || this.isOpen) {
+            return
+        }
         this.showAdvanced = false
-        await this.loadContainers()
         if (upstream) {
             const upstreamType = normalizeUpstreamType(upstream.type)
             this.isEditMode = true
@@ -118,7 +120,13 @@ class UpstreamEditModal extends Vue {
             this.isEditMode = false
             this.resetForm()
         }
+        this.modalLoading = true
         this.isOpen = true
+        try {
+            await this.loadContainers()
+        } finally {
+            this.modalLoading = false
+        }
     }
 
     addNode() {
@@ -201,6 +209,9 @@ class UpstreamEditModal extends Vue {
     }
 
     async handleConfirm() {
+        if (this.modalLoading) {
+            return
+        }
         if (!this.formData.name.trim()) {
             this.portal.showNotification('error', this.$t('上游名称不能为空'))
             return

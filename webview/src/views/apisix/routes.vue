@@ -28,6 +28,7 @@ class Routes extends Vue {
     // ─── 数据属性 ───
     routes: ApisixRoute[] = []
     loading = false
+    private loadVersion = 0
     searchText = ''
     collapsedHosts: string[] = []
     upstreamMap: Record<string, ApisixUpstream> = {}
@@ -97,26 +98,30 @@ class Routes extends Vue {
         return rows
     }
 
-    // ─── 方法 ───
-    async loadRoutes() {
-        this.loading = true
-        try {
-            const [routes] = await Promise.all([api.apisixRouteList(), this.loadUpstreams()])
-            this.routes = routes.payload || []
-        } finally {
-            this.loading = false
-        }
+    get canEditRoute() {
+        return this.portal.hasPerm('PUT /api/apisix/route/:id') && this.portal.hasPerm('GET /api/apisix/route/:id')
     }
 
-    // 加载上游列表，用于把引用的上游 ID 显示为名称；无权限或失败时回落显示 ID
-    async loadUpstreams() {
-        if (!this.portal.hasPerm('GET /api/apisix/upstreams')) {
+    // ─── 方法 ───
+    async loadRoutes() {
+        const version = ++this.loadVersion
+        this.loading = true
+        const upstreams = this.portal.hasPerm('GET /api/apisix/upstreams')
+            ? api.apisixUpstreamList().catch(() => null)
+            : null
+        const routes = await api.apisixRouteList().catch(() => null)
+        if (version !== this.loadVersion) {
             return
         }
-        try {
-            const upstreams = (await api.apisixUpstreamList()).payload || []
-            this.upstreamMap = Object.fromEntries(upstreams.filter(u => u.id).map(u => [u.id as string, u]))
-        } catch {}
+        if (routes?.success) {
+            this.routes = routes.payload ?? []
+        }
+        this.loading = false
+
+        const result = await upstreams
+        if (version === this.loadVersion) {
+            this.upstreamMap = Object.fromEntries((result?.payload ?? []).filter(u => u.id).map(u => [u.id, u]))
+        }
     }
 
     toggleHost(host: string) {
@@ -131,8 +136,10 @@ class Routes extends Vue {
         this.editModalRef?.show(null, this.routes)
     }
 
-    openEditModal(route: ApisixRoute | null) {
-        this.editModalRef?.show(route, this.routes)
+    openEditModal(route: ApisixRoute) {
+        if (this.canEditRoute) {
+            this.editModalRef?.show(route, this.routes)
+        }
     }
 
     getRouteUri(r: ApisixRoute) {
@@ -303,7 +310,7 @@ export default toNative(Routes)
                     </div>
                     <div class="min-w-0">
                       <span class="item-title">{{ row.route.name || row.route.id }}</span>
-                      <span v-if="row.route.desc" class="item-subtitle">{{ $t(row.route.desc) }}</span>
+                      <span v-if="row.route.desc" class="item-subtitle">{{ row.route.desc }}</span>
                     </div>
                   </div>
                 </td>
@@ -315,7 +322,7 @@ export default toNative(Routes)
                     <button v-if="portal.hasPerm('PATCH /api/apisix/route/:id/status')" :class="['btn-icon', row.route.status === 1 ? 'btn-icon-amber' : 'btn-icon-emerald']" :title="row.route.status === 1 ? $t('禁用') : $t('启用')" @click="toggleStatus(row.route)">
                       <i :class="row.route.status === 1 ? 'fas fa-ban' : 'fas fa-play'" class="text-xs"></i>
                     </button>
-                    <button v-if="portal.hasPerm('PUT /api/apisix/route/:id')" class="btn-icon btn-icon-indigo" :title="$t('编辑')" @click="openEditModal(row.route)"><i class="fas fa-pen text-xs"></i></button>
+                    <button v-if="canEditRoute" class="btn-icon btn-icon-indigo" :title="$t('编辑')" @click="openEditModal(row.route)"><i class="fas fa-pen text-xs"></i></button>
                     <button v-if="portal.hasPerm('DELETE /api/apisix/route/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="deleteRoute(row.route)"><i class="fas fa-trash text-xs"></i></button>
                   </div>
                 </td>
@@ -348,7 +355,7 @@ export default toNative(Routes)
                 </div>
                 <div class="min-w-0">
                   <div class="font-medium text-sm text-slate-800 truncate">{{ row.route.name || row.route.id }}</div>
-                  <div v-if="row.route.desc" class="text-xs text-slate-400 mt-0.5 truncate">{{ $t(row.route.desc) }}</div>
+                  <div v-if="row.route.desc" class="text-xs text-slate-400 mt-0.5 truncate">{{ row.route.desc }}</div>
                 </div>
               </div>
             </div>
@@ -374,7 +381,7 @@ export default toNative(Routes)
               <button v-if="portal.hasPerm('PATCH /api/apisix/route/:id/status')" :class="['btn-icon', row.route.status === 1 ? 'btn-icon-amber' : 'btn-icon-emerald']" :title="row.route.status === 1 ? $t('禁用') : $t('启用')" @click="toggleStatus(row.route)">
                 <i :class="row.route.status === 1 ? 'fas fa-ban' : 'fas fa-play'" class="text-xs"></i><span class="text-xs ml-1">{{ row.route.status === 1 ? $t('禁用') : $t('启用') }}</span>
               </button>
-              <button v-if="portal.hasPerm('PUT /api/apisix/route/:id')" class="btn-icon btn-icon-indigo" :title="$t('编辑')" @click="openEditModal(row.route)">
+              <button v-if="canEditRoute" class="btn-icon btn-icon-indigo" :title="$t('编辑')" @click="openEditModal(row.route)">
                 <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
               </button>
               <button v-if="portal.hasPerm('DELETE /api/apisix/route/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="deleteRoute(row.route)">

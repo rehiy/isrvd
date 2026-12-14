@@ -68,8 +68,14 @@ class Whitelist extends Vue {
         return r.hosts?.length ? r.hosts.join(', ') : (r.host || '*')
     }
 
+    get canCreateWhitelist() {
+        return this.portal.hasPerm('POST /api/apisix/whitelist') && this.portal.hasPerm('GET /api/apisix/routes')
+    }
+
     openCreateModal() {
-        this.editModalRef?.show()
+        if (this.canCreateWhitelist) {
+            this.editModalRef?.show()
+        }
     }
 
     openEditModal(route: ApisixRoute) {
@@ -88,7 +94,7 @@ class Whitelist extends Vue {
 
     async handleAddUser() {
         const route = this.addUser.route
-        if (!route?.id) {
+        if (!route?.id || this.addUser.loading) {
             return
         }
 
@@ -151,7 +157,7 @@ export default toNative(Whitelist)
           <button class="btn btn-secondary" @click="loadWhitelist()">
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/apisix/whitelist')" class="btn btn-amber" @click="openCreateModal()">
+          <button v-if="canCreateWhitelist" class="btn btn-amber" @click="openCreateModal()">
             <i class="fas fa-plus"></i>{{ $t('配置授权') }}
           </button>
         </div>
@@ -171,7 +177,7 @@ export default toNative(Whitelist)
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadWhitelist()">
             <i class="fas fa-rotate text-sm"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/apisix/whitelist')" class="btn btn-amber btn-square" :title="$t('配置授权')" @click="openCreateModal()">
+          <button v-if="canCreateWhitelist" class="btn btn-amber btn-square" :title="$t('配置授权')" @click="openCreateModal()">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>

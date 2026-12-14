@@ -207,7 +207,7 @@ export default toNative(Upstreams)
                   </div>
                   <div class="min-w-0">
                     <span class="item-title">{{ upstream.name || upstream.id }}</span>
-                    <span v-if="upstream.desc" class="item-subtitle">{{ $t(upstream.desc) }}</span>
+                    <span v-if="upstream.desc" class="item-subtitle">{{ upstream.desc }}</span>
                   </div>
                 </div>
               </td>
@@ -241,7 +241,7 @@ export default toNative(Upstreams)
               </div>
               <div class="min-w-0">
                 <div class="font-medium text-sm text-slate-800 truncate">{{ upstream.name || upstream.id }}</div>
-                <div v-if="upstream.desc" class="text-xs text-slate-400 mt-0.5 truncate">{{ $t(upstream.desc) }}</div>
+                <div v-if="upstream.desc" class="text-xs text-slate-400 mt-0.5 truncate">{{ upstream.desc }}</div>
               </div>
             </div>
           </div>

@@ -82,6 +82,9 @@ class SSLEditModal extends Vue {
     }
 
     async handleConfirm() {
+        if (this.modalLoading) {
+            return
+        }
         const snis = this.parseSnis()
         if (snis.length === 0) {
             this.portal.showNotification('error', this.$t('至少需要填写一个 SNI 域名'))

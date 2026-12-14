@@ -208,7 +208,7 @@ export default toNative(Consumers)
                   </div>
                   <div class="min-w-0">
                     <span class="item-title">{{ consumer.username }}</span>
-                    <span v-if="consumer.desc" class="item-subtitle">{{ $t(consumer.desc) }}</span>
+                    <span v-if="consumer.desc" class="item-subtitle">{{ consumer.desc }}</span>
                   </div>
                 </div>
               </td>
@@ -252,7 +252,7 @@ export default toNative(Consumers)
             </div>
             <div class="min-w-0">
               <span class="item-title-sm">{{ consumer.username }}</span>
-              <span v-if="consumer.desc" class="item-subtitle">{{ $t(consumer.desc) }}</span>
+              <span v-if="consumer.desc" class="item-subtitle">{{ consumer.desc }}</span>
             </div>
           </div>
           

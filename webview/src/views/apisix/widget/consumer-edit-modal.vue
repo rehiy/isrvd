@@ -39,14 +39,18 @@ class ConsumerEditModal extends Vue {
     }
 
     async loadPlugins() {
-        try {
-            const pl = await api.apisixPluginList()
-            this.availablePlugins = pl.payload || {}
-        } catch {}
+        this.availablePlugins = {}
+        if (!this.portal.hasPerm('GET /api/apisix/plugins')) {
+            return
+        }
+        const plugins = await api.apisixPluginList().catch(() => null)
+        this.availablePlugins = plugins?.payload ?? {}
     }
 
     async show(consumer: ApisixConsumer | null = null) {
-        await this.loadPlugins()
+        if (this.modalLoading || this.isOpen) {
+            return
+        }
         if (consumer) {
             this.isEditMode = true
             this.formData = {
@@ -58,7 +62,13 @@ class ConsumerEditModal extends Vue {
             this.isEditMode = false
             this.resetForm()
         }
+        this.modalLoading = true
         this.isOpen = true
+        try {
+            await this.loadPlugins()
+        } finally {
+            this.modalLoading = false
+        }
     }
 
     onPluginsUpdate(plugins: Record<string, unknown>) {
@@ -66,6 +76,9 @@ class ConsumerEditModal extends Vue {
     }
 
     async handleConfirm() {
+        if (this.modalLoading) {
+            return
+        }
         if (!this.formData.username) {
             this.portal.showNotification('error', this.$t('消费者名称不能为空'))
             return

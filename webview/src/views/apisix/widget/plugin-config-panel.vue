@@ -34,6 +34,7 @@ class PluginConfigPanel extends Vue {
     importRoutePlugins: Record<string, unknown> = {}
     importRoutePluginsLoading = false
     selectedImportPlugins: Set<string> = new Set()
+    private importRequest = 0
 
     // ─── 生命周期 ───
     created() {
@@ -52,6 +53,21 @@ class PluginConfigPanel extends Vue {
     }
 
     // ─── 计算属性 ───
+    get canImport() {
+        return this.showImport && this.routes.length > 0 && this.portal.hasPerm('GET /api/apisix/routes') && this.portal.hasPerm('GET /api/apisix/route/:id')
+    }
+
+    get editorHelp() {
+        if (this.canImport) {
+            return this.$t('可直接编辑 JSON，也支持从现有路由导入')
+        }
+        return this.canAddPreset ? this.$t('可直接编辑 JSON，或从插件列表添加') : this.$t('可直接编辑 JSON')
+    }
+
+    get canAddPreset() {
+        return Object.keys(this.availablePlugins).length > 0 && this.portal.hasPerm('GET /api/apisix/plugins')
+    }
+
     get currentPluginNames() { return Object.keys(this.plugins || {}) }
 
     get filteredAvailablePlugins() {
@@ -135,18 +151,24 @@ class PluginConfigPanel extends Vue {
     }
 
     async onImportRouteChange() {
+        const request = ++this.importRequest
         this.importRoutePlugins = {}
         this.selectedImportPlugins = new Set()
-        if (!this.importRouteId) {
+        if (!this.importRouteId || !this.canImport) {
+            this.importRoutePluginsLoading = false
             return
         }
         this.importRoutePluginsLoading = true
         try {
-            const src = (await api.apisixRouteInspect(this.importRouteId)).payload?.plugins || {}
-            this.importRoutePlugins = src
-            this.selectedImportPlugins = new Set(Object.keys(src))
+            const src = (await api.apisixRouteInspect(this.importRouteId)).payload?.plugins ?? {}
+            if (request === this.importRequest && this.canImport) {
+                this.importRoutePlugins = src
+                this.selectedImportPlugins = new Set(Object.keys(src))
+            }
         } finally {
-            this.importRoutePluginsLoading = false
+            if (request === this.importRequest) {
+                this.importRoutePluginsLoading = false
+            }
         }
     }
 
@@ -189,13 +211,13 @@ export default toNative(PluginConfigPanel)
         <label class="form-label">{{ $t('插件配置') }}</label>
       </div>
       <div class="flex items-center gap-2">
-        <button class="btn-panel-toggle" :class="showPluginPanel ? 'btn-panel-toggle-active' : 'btn-panel-toggle-inactive'" @click="openPluginPanel"><i class="fas fa-puzzle-piece mr-1"></i>{{ $t('添加插件') }}</button>
-        <button v-if="showImport" class="btn-panel-toggle" :class="showImportPanel ? 'btn-panel-toggle-active' : 'btn-panel-toggle-inactive'" @click="openImportPanel"><i class="fas fa-file-import mr-1"></i>{{ $t('从路由导入') }}</button>
+        <button v-if="canAddPreset" type="button" class="btn-panel-toggle" :class="showPluginPanel ? 'btn-panel-toggle-active' : 'btn-panel-toggle-inactive'" @click="openPluginPanel"><i class="fas fa-puzzle-piece mr-1"></i>{{ $t('添加插件') }}</button>
+        <button v-if="canImport" type="button" class="btn-panel-toggle" :class="showImportPanel ? 'btn-panel-toggle-active' : 'btn-panel-toggle-inactive'" @click="openImportPanel"><i class="fas fa-file-import mr-1"></i>{{ $t('从路由导入') }}</button>
       </div>
     </div>
 
     <!-- 插件选择面板 -->
-    <div v-if="showPluginPanel" class="rounded-lg border border-slate-200 overflow-hidden mt-3">
+    <div v-if="canAddPreset && showPluginPanel" class="rounded-lg border border-slate-200 overflow-hidden mt-3">
       <div class="px-3 py-2 bg-slate-50 border-b border-slate-100">
         <div class="relative">
           <i class="fas fa-search absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
@@ -216,7 +238,7 @@ export default toNative(PluginConfigPanel)
     </div>
 
     <!-- 从路由导入面板 -->
-    <div v-if="showImportPanel" class="rounded-lg border border-slate-200 overflow-hidden mt-3">
+    <div v-if="canImport && showImportPanel" class="rounded-lg border border-slate-200 overflow-hidden mt-3">
       <div class="px-3 py-2 bg-slate-50 border-b border-slate-100">
         <select v-model="importRouteId" class="w-full text-xs bg-white border border-slate-200 rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-400 focus:border-indigo-300" @change="onImportRouteChange">
           <option value="">{{ $t('选择来源路由...') }}</option>
@@ -243,7 +265,7 @@ export default toNative(PluginConfigPanel)
 
     <!-- JSON 编辑器 -->
     <CodeEditor :model-value="pluginsJson" language="json" :label="$t('插件配置')" class="mt-3" :class="pluginsJsonError ? 'border-red-300 bg-red-50' : ''" :placeholder="$t('请输入插件配置 JSON...')" @update:model-value="onPluginsJsonInput" />
-    <p class="form-help">{{ showImport ? $t('可直接编辑 JSON，也支持从现有路由导入') : $t('可直接编辑 JSON，或从插件列表添加') }}；{{ $t('示例：') }}<code v-text="'{&quot;key-auth&quot;: {&quot;key&quot;: &quot;your-api-key&quot;}}'"></code></p>
+    <p class="form-help">{{ editorHelp }}；{{ $t('示例：') }}<code v-text="'{&quot;key-auth&quot;: {&quot;key&quot;: &quot;your-api-key&quot;}}'"></code></p>
     <p v-if="pluginsJsonError" class="text-xs text-red-500 mt-1">{{ pluginsJsonError }}</p>
   </div>
 </template>
