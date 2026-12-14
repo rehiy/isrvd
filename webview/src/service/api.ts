@@ -156,6 +156,14 @@ const remoteUploadOptions = (onProgress?: (percent: number) => void) => ({
     }),
 })
 
+const remoteDownloadOptions = (onProgress?: (percent: number) => void) => ({
+    onDownloadProgress: onProgress && (({ loaded, total }: { loaded: number; total?: number }) => {
+        if (total) {
+            onProgress(Math.round((loaded / total) * 100))
+        }
+    }),
+})
+
 export const isConfigReloadError = (error: unknown) => {
     const status = isAxiosError(error) ? error.response?.status : undefined
     return status !== undefined && CONFIG_RELOAD_STATUSES.includes(status)
@@ -685,13 +693,7 @@ class ApiService {
         return httpBlob.get(`docker/container/${id}/file/download`, {
             params: { path },
             responseType: 'blob',
-            onDownloadProgress: onProgress
-                ? (e) => {
-                    if (e.total) {
-                        onProgress(Math.round((e.loaded / e.total) * 100))
-                    }
-                }
-                : undefined,
+            ...remoteDownloadOptions(onProgress),
         })
     }
 
@@ -1027,10 +1029,6 @@ class ApiService {
         return http.get<SSHCredentialInfo[]>('ssh/credentials')
     }
 
-    sshCredentialInspect(id: string) {
-        return http.get<SSHCredentialInfo>(`ssh/credential/${id}`)
-    }
-
     sshCredentialCreate(data: SSHCredentialUpsert) {
         return http.post<SSHCredentialInfo>('ssh/credential', data)
     }
@@ -1113,13 +1111,7 @@ class ApiService {
         return httpBlob.get(`sftp/${hostId}/download`, {
             params: { path },
             responseType: 'blob',
-            onDownloadProgress: onProgress
-                ? (e) => {
-                    if (e.total) {
-                        onProgress(Math.round((e.loaded / e.total) * 100))
-                    }
-                }
-                : undefined,
+            ...remoteDownloadOptions(onProgress),
         })
     }
 
