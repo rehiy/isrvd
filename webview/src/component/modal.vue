@@ -17,6 +17,7 @@ class BaseModal extends Vue {
     @Prop({ type: String, default: '' }) readonly subtitle!: string
     @Prop({ type: Boolean, default: false }) readonly loading!: boolean
     @Prop({ type: Boolean, default: undefined }) readonly confirmLoading!: boolean | undefined
+    @Prop({ type: String, default: '' }) readonly confirmForm!: string
     @Prop({ type: Boolean, default: false }) readonly inlineFooterNote!: boolean
     @Prop({ type: Boolean, default: false }) readonly confirmDisabled!: boolean
     @Prop({ type: Boolean, default: false }) readonly closeDisabled!: boolean
@@ -36,6 +37,18 @@ class BaseModal extends Vue {
     private activeDialog: HTMLDivElement | null = null
     private previousFocus: HTMLElement | null = null
 
+    get confirmBusy() {
+        return this.confirmLoading ?? this.loading
+    }
+
+    get confirmBlocked() {
+        return this.loading || this.confirmDisabled || this.confirmBusy
+    }
+
+    get cancelBlocked() {
+        return this.closeDisabled || (this.loading && !this.allowCloseWhileLoading)
+    }
+
     // ─── 监听器 ───
     @Watch('modelValue')
     onModelValueChange(val: boolean) {
@@ -54,21 +67,14 @@ class BaseModal extends Vue {
     }
 
     handleConfirm() {
-        if (this.loading || this.confirmLoading || this.confirmDisabled || !this.showConfirm) {
+        if (this.confirmForm || this.confirmBlocked || !this.showConfirm) {
             return
         }
         this.$emit('confirm')
     }
 
-    handleSubmit(event: Event) {
-        if (this.loading || this.confirmLoading || this.confirmDisabled || !this.showConfirm) {
-            event.preventDefault()
-            event.stopPropagation()
-        }
-    }
-
     handleCancel() {
-        if (this.closeDisabled || (this.loading && !this.allowCloseWhileLoading)) {
+        if (this.cancelBlocked) {
             return
         }
         this.$emit('cancel')
@@ -221,14 +227,14 @@ export default toNative(BaseModal)
             </div>
             <div class="action-group">
               <slot name="header-actions"></slot>
-              <button type="button" class="btn-icon-sm" :aria-label="$t('关闭')" :disabled="closeDisabled || (loading && !allowCloseWhileLoading)" @click="handleCancel">
+              <button type="button" class="btn-icon-sm" :aria-label="$t('关闭')" :disabled="cancelBlocked" @click="handleCancel">
                 <i class="fas fa-times" aria-hidden="true"></i>
               </button>
             </div>
           </div>
 
           <!-- Body -->
-          <div :class="['relative flex-1 min-h-0', bodyClass]" :inert="loading" @submit.capture="handleSubmit">
+          <div :class="['relative flex-1 min-h-0', bodyClass]" :inert="loading">
             <slot></slot>
           </div>
 
@@ -237,11 +243,11 @@ export default toNative(BaseModal)
             <div v-if="$slots['footer-note']" class="modal-footer-note" :tabindex="inlineFooterNote ? 0 : undefined">
               <slot name="footer-note"></slot>
             </div>
-            <button type="button" class="btn btn-secondary" :disabled="closeDisabled || (loading && !allowCloseWhileLoading)" @click="handleCancel">
+            <button type="button" class="btn btn-secondary" :disabled="cancelBlocked" @click="handleCancel">
               {{ showConfirm ? $t('取消') : $t('关闭') }}
             </button>
-            <button v-if="showConfirm" type="button" class="btn" :class="confirmClass" :disabled="loading || confirmDisabled || confirmLoading" :aria-busy="confirmLoading ?? loading" @click="handleConfirm">
-              <i v-if="confirmLoading ?? loading" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+            <button v-if="showConfirm" :type="confirmForm ? 'submit' : 'button'" :form="confirmForm || undefined" class="btn" :class="confirmClass" :disabled="confirmBlocked" :aria-busy="confirmBusy" @click="handleConfirm">
+              <i v-if="confirmBusy" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
               <slot name="confirm-text">{{ $t('确认') }}</slot>
             </button>
           </div>

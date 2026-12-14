@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -16,6 +17,7 @@ import PageSearch from '@/component/page-search.vue'
 })
 class AccountPasskeys extends Vue {
     portal = usePortal()
+    @Setup(useId) readonly formId!: string
 
     passkeyLoading = false
     loadFailed = false
@@ -100,9 +102,10 @@ class AccountPasskeys extends Vue {
             this.showRegisterDialog = false
             await this.loadPasskeyCredentials()
         } catch (error) {
-            if (error instanceof PasskeyLocalError) {
-                this.portal.showNotification('error', error.message)
+            if (!(error instanceof PasskeyLocalError)) {
+                throw error
             }
+            this.portal.showNotification('error', error.message)
         } finally {
             this.registerLoading = false
         }
@@ -294,11 +297,11 @@ export default toNative(AccountPasskeys)
       :model-value="!!renamingCredId"
       :title="$t('重命名')"
       :loading="renameLoading"
+      :confirm-form="formId"
       confirm-class="btn-purple"
-      @confirm="confirmRename"
       @cancel="cancelRename"
     >
-      <form @submit.prevent="confirmRename">
+      <form :id="formId" @submit.prevent="confirmRename">
         <label class="block">
           <span class="form-label">{{ $t('凭证名称') }}</span>
           <input v-model="renameValue" type="text" class="input" autofocus />

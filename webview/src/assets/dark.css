@@ -102,6 +102,7 @@
   --color-teal-200: rgba(45, 212, 191, 0.30);
   --color-teal-600: #5eead4;
   --color-teal-700: #99f6e4;
+  --color-teal-800: var(--color-teal-600);
 
   --color-violet-50:  rgba(124, 58, 237, 0.12);
   --color-violet-100: rgba(124, 58, 237, 0.18);

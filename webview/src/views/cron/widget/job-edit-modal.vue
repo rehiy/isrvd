@@ -102,6 +102,9 @@ class JobEditModal extends Vue {
     }
 
     async handleConfirm() {
+        if (this.modalLoading) {
+            return
+        }
         if (!this.formData.name || !this.formData.schedule || !this.formData.content) {
             this.portal.showNotification('error', this.$t('请填写必填项：名称、执行计划、脚本内容'))
             return

@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -14,6 +15,8 @@ import BaseModal from '@/component/modal.vue'
     emits: ['success']
 })
 class RegistryEditModal extends Vue {
+    @Setup(useId) readonly formId!: string
+
     portal = usePortal()
 
     // ─── 数据属性 ───
@@ -51,7 +54,7 @@ class RegistryEditModal extends Vue {
     }
 
     async handleConfirm() {
-        if (!this.formData.name?.trim() || !this.formData.url?.trim()) {
+        if (this.modalLoading || !this.formData.name?.trim() || !this.formData.url?.trim()) {
             return
         }
         this.modalLoading = true
@@ -75,8 +78,8 @@ export default toNative(RegistryEditModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="title" :loading="modalLoading" confirm-class="btn-purple" @confirm="handleConfirm">
-    <form class="space-y-4" @submit.prevent="handleConfirm">
+  <BaseModal v-model="isOpen" :title="title" :loading="modalLoading" confirm-class="btn-purple" :confirm-form="formId">
+    <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <div>
         <label class="block">
           <span class="form-label">{{ $t('名称') }} <span class="text-red-500">*</span></span>

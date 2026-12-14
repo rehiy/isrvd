@@ -30,7 +30,7 @@ class ImageBuildModal extends Vue {
     }
 
     async handleConfirm() {
-        if (!this.buildDockerfile.trim()) {
+        if (this.modalLoading || !this.buildDockerfile.trim()) {
             return
         }
         this.modalLoading = true

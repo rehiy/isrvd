@@ -52,7 +52,11 @@ class CaddyRoutes extends Vue {
     collapsedHosts: string[] = []
     loadRequestID = 0
     viewMode = 'order'
-    moving = false
+    movingRoute: { serverName: string; index: number; offset: number } | null = null
+
+    get moving() {
+        return this.movingRoute !== null
+    }
 
     get canListServers() {
         return this.portal.hasPerm('GET /api/caddy/servers')
@@ -188,18 +192,23 @@ class CaddyRoutes extends Vue {
             !!snapshot?.revision && target >= 0 && target < snapshot.routes.length
     }
 
+    isMovingRoute(route: RouteWithServer, offset: number) {
+        const move = this.movingRoute
+        return move?.serverName === route.serverName && move.index === route.index && move.offset === offset
+    }
+
     async moveRoute(route: RouteWithServer, offset: number) {
         if (!this.canMove(route, offset)) {
             return
         }
-        this.moving = true
+        this.movingRoute = { serverName: route.serverName, index: route.index, offset }
         try {
             await api.caddyRouteMove(route.index, {
                 index: route.index + offset, revision: this.snapshots[route.serverName].revision
             }, route.serverName)
             this.portal.showNotification('success', this.$t('路由顺序已更新'))
         } finally {
-            this.moving = false
+            this.movingRoute = null
             await this.loadRoutes()
         }
     }
@@ -392,8 +401,8 @@ export default toNative(CaddyRoutes)
                 <td class="px-4 py-3">
                   <div class="table-actions">
                     <template v-if="viewMode === 'order' && portal.hasPerm('PUT /api/caddy/route/:index/position')">
-                      <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, -1)" :title="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas fa-arrow-up text-xs"></i></button>
-                      <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, 1)" :title="$t('下移')" @click="moveRoute(row.route, 1)"><i class="fas fa-arrow-down text-xs"></i></button>
+                      <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, -1)" :aria-busy="isMovingRoute(row.route, -1)" :title="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas text-xs" :class="isMovingRoute(row.route, -1) ? 'fa-spinner fa-spin' : 'fa-arrow-up'" aria-hidden="true"></i></button>
+                      <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, 1)" :aria-busy="isMovingRoute(row.route, 1)" :title="$t('下移')" @click="moveRoute(row.route, 1)"><i class="fas text-xs" :class="isMovingRoute(row.route, 1) ? 'fa-spinner fa-spin' : 'fa-arrow-down'" aria-hidden="true"></i></button>
                     </template>
                     <button v-if="portal.hasPerm('PUT /api/caddy/route/:index')" class="btn-icon btn-icon-indigo" :disabled="moving" :title="$t('编辑')" @click="openEditModal(row.route)"><i class="fas fa-pen text-xs"></i></button>
                     <button v-if="portal.hasPerm('DELETE /api/caddy/route/:index')" class="btn-icon btn-icon-red" :disabled="moving" :title="$t('删除')" @click="deleteRoute(row.route)"><i class="fas fa-trash text-xs"></i></button>
@@ -449,8 +458,8 @@ export default toNative(CaddyRoutes)
 
             <div class="card-actions">
               <template v-if="viewMode === 'order' && portal.hasPerm('PUT /api/caddy/route/:index/position')">
-                <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, -1)" :title="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas fa-arrow-up text-xs"></i><span class="text-xs ml-1">{{ $t('上移') }}</span></button>
-                <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, 1)" :title="$t('下移')" @click="moveRoute(row.route, 1)"><i class="fas fa-arrow-down text-xs"></i><span class="text-xs ml-1">{{ $t('下移') }}</span></button>
+                <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, -1)" :aria-busy="isMovingRoute(row.route, -1)" :title="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas text-xs" :class="isMovingRoute(row.route, -1) ? 'fa-spinner fa-spin' : 'fa-arrow-up'" aria-hidden="true"></i><span class="text-xs ml-1">{{ $t('上移') }}</span></button>
+                <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, 1)" :aria-busy="isMovingRoute(row.route, 1)" :title="$t('下移')" @click="moveRoute(row.route, 1)"><i class="fas text-xs" :class="isMovingRoute(row.route, 1) ? 'fa-spinner fa-spin' : 'fa-arrow-down'" aria-hidden="true"></i><span class="text-xs ml-1">{{ $t('下移') }}</span></button>
               </template>
               <button v-if="portal.hasPerm('PUT /api/caddy/route/:index')" class="btn-icon btn-icon-indigo" :disabled="moving" :title="$t('编辑')" @click="openEditModal(row.route)">
                 <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>

@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import BaseModal from '@/component/modal.vue'
 
@@ -11,6 +12,8 @@ import type { FileInfo, ExplorerAdapter } from '../types'
     components: { BaseModal },
 })
 class UnzipModal extends Vue {
+    @Setup(useId) readonly formId!: string
+
     isOpen = false
     loading = false
     adapter: ExplorerAdapter | null = null
@@ -25,7 +28,7 @@ class UnzipModal extends Vue {
     }
 
     async handleConfirm() {
-        if (!this.file || !this.adapter) {
+        if (this.loading || !this.file || !this.adapter) {
             return
         }
         this.loading = true
@@ -49,7 +52,7 @@ export default toNative(UnzipModal)
     :loading="loading"
     max-width-class="max-w-lg"
     :confirm-disabled="!file"
-    @confirm="handleConfirm"
+    :confirm-form="formId"
   >
     <div v-if="file" class="space-y-4">
       <div class="text-center">
@@ -60,7 +63,7 @@ export default toNative(UnzipModal)
           {{ $t('确定要解压') }} <strong class="text-slate-900">{{ file.name }}</strong> {{ $t('吗？') }}
         </p>
       </div>
-      <form class="space-y-4" @submit.prevent="handleConfirm">
+      <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
         <div>
           <label for="fmUnzipTarget" class="form-label">{{ $t('目标目录') }}</label>
           <div class="relative">

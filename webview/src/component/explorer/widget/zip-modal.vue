@@ -23,7 +23,7 @@ class ZipModal extends Vue {
     }
 
     async handleConfirm() {
-        if (!this.file || !this.adapter) {
+        if (this.loading || !this.file || !this.adapter) {
             return
         }
         this.loading = true

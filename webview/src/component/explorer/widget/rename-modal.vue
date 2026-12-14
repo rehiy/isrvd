@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import BaseModal from '@/component/modal.vue'
 
@@ -11,6 +12,8 @@ import type { FileInfo, ExplorerAdapter } from '../types'
     components: { BaseModal },
 })
 class RenameModal extends Vue {
+    @Setup(useId) readonly formId!: string
+
     isOpen = false
     loading = false
     adapter: ExplorerAdapter | null = null
@@ -81,7 +84,7 @@ class RenameModal extends Vue {
     }
 
     async handleConfirm() {
-        if (!this.isValidInput || this.files.length === 0 || !this.adapter) {
+        if (this.loading || !this.isValidInput || this.files.length === 0 || !this.adapter) {
             return
         }
         this.loading = true
@@ -107,8 +110,8 @@ export default toNative(RenameModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="title" :loading="loading" :confirm-disabled="!isValidInput" @confirm="handleConfirm">
-    <form class="space-y-4" @submit.prevent="handleConfirm">
+  <BaseModal v-model="isOpen" :title="title" :loading="loading" :confirm-disabled="!isValidInput" :confirm-form="formId">
+    <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <div>
         <label for="fmRenameInput" class="form-label">{{ $t('目标路径') }}</label>
         <div class="relative">

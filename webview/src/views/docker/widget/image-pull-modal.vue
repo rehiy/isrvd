@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -14,6 +15,8 @@ import BaseModal from '@/component/modal.vue'
     emits: ['success']
 })
 class ImagePullModal extends Vue {
+    @Setup(useId) readonly formId!: string
+
     portal = usePortal()
 
     // ─── 数据属性 ───
@@ -65,7 +68,7 @@ class ImagePullModal extends Vue {
 
     async handleConfirm() {
         const imageRef = this.formData.image.trim()
-        if (!imageRef) {
+        if (this.modalLoading || !imageRef) {
             return
         }
         this.modalLoading = true
@@ -80,6 +83,9 @@ class ImagePullModal extends Vue {
     }
 
     async handleSearchImage() {
+        if (this.searchLoading) {
+            return
+        }
         const keyword = this.searchKeyword.trim()
         if (!keyword) {
             this.searchResults = []
@@ -105,8 +111,8 @@ export default toNative(ImagePullModal)
 </script>
 
 <template>
-  <BaseModal ref="modalRef" v-model="isOpen" :title="$t('拉取镜像')" :loading="modalLoading" confirm-class="btn-blue" @confirm="handleConfirm">
-    <form class="space-y-4" @submit.prevent="handleConfirm">
+  <BaseModal ref="modalRef" v-model="isOpen" :title="$t('拉取镜像')" :loading="modalLoading" confirm-class="btn-blue" :confirm-form="formId">
+    <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <section>
         <div class="space-y-4">
           <div>

@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -13,6 +14,8 @@ import BaseModal from '@/component/modal.vue'
     emits: ['success']
 })
 class NetworkCreateModal extends Vue {
+    @Setup(useId) readonly formId!: string
+
     portal = usePortal()
 
     // ─── 数据属性 ───
@@ -27,7 +30,7 @@ class NetworkCreateModal extends Vue {
     }
 
     async handleConfirm() {
-        if (!this.formData.name?.trim()) {
+        if (this.modalLoading || !this.formData.name?.trim()) {
             return
         }
         this.modalLoading = true
@@ -45,8 +48,8 @@ export default toNative(NetworkCreateModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('新建网络')" :loading="modalLoading" confirm-class="btn-purple" @confirm="handleConfirm">
-    <form class="space-y-4" @submit.prevent="handleConfirm">
+  <BaseModal v-model="isOpen" :title="$t('新建网络')" :loading="modalLoading" confirm-class="btn-purple" :confirm-form="formId">
+    <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <div>
         <label class="block">
           <span class="form-label">{{ $t('网络名称') }}</span>

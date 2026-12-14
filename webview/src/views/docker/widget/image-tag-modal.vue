@@ -30,7 +30,7 @@ class ImageTagModal extends Vue {
     }
 
     async handleConfirm() {
-        if (!this.tagRepoTag.trim() || !this.tagImage) {
+        if (this.modalLoading || !this.tagRepoTag.trim() || !this.tagImage) {
             return
         }
         this.modalLoading = true

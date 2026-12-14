@@ -21,7 +21,7 @@ class Combobox extends Vue {
     @Prop({ type: Function, default: () => 'bg-slate-100 text-slate-700 border border-slate-200' })
     readonly tagClass!: (val: string) => string
     @Prop({ type: Function, default: () => false }) readonly tagDisabled!: (val: string) => boolean
-    @Setup(() => useId()) readonly optionsId!: string
+    @Setup(useId) readonly optionsId!: string
     @Ref readonly optionsRef!: HTMLDivElement
 
     // ─── 数据属性 ───

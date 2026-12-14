@@ -20,6 +20,8 @@ vi.mock('@/service/api', () => ({
         caddyConfigLoad: vi.fn(),
         caddyCertList: vi.fn().mockResolvedValue({ success: true, payload: [] }),
         caddyServerList: vi.fn().mockResolvedValue({ success: true, payload: [] }),
+        caddyRouteSnapshot: vi.fn(),
+        caddyRouteMove: vi.fn(),
         caddyBasicAuthList: vi.fn().mockResolvedValue({ success: true, payload: [] })
     }
 }))
@@ -47,6 +49,39 @@ function mountRaw() {
 describe('views/caddy', () => {
     it('exports all Caddy pages', () => {
         expectVueComponents([BasicAuth, Certs, Global, Raw, Routes, Servers])
+    })
+
+    it('shows busy feedback for the selected move on desktop and mobile', async () => {
+        vi.spyOn(api, 'caddyRouteSnapshot').mockResolvedValue({ success: true, payload: { revision: 'rev', routes: [{ index: 0 }, { index: 1 }] } })
+        let finish!: (result: Awaited<ReturnType<typeof api.caddyRouteMove>>) => void
+        const move = vi.spyOn(api, 'caddyRouteMove').mockReturnValue(new Promise(resolve => { finish = resolve }))
+        const pinia = createPinia()
+        vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(true)
+        const wrapper = mount(Routes, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { RouteEditModal: true } },
+        })
+        try {
+            await flushPromises()
+            const buttons = wrapper.findAll<HTMLButtonElement>('button[title="下移"]')
+            const enabled = buttons.filter(button => !button.element.disabled)
+            expect(enabled).toHaveLength(2)
+            await enabled[0].trigger('click')
+            await enabled[1].trigger('click')
+            expect(move).toHaveBeenCalledExactlyOnceWith(0, { index: 1, revision: 'rev' }, 'srv0')
+            for (const button of enabled) {
+                expect(button.attributes('title')).toBe('下移')
+                expect(button.attributes('aria-busy')).toBe('true')
+                expect(button.element.disabled).toBe(true)
+                expect(button.find('.fa-spinner').exists()).toBe(true)
+            }
+            expect(enabled[1].text()).toBe('下移')
+            finish({ success: true })
+            await flushPromises()
+            expect(wrapper.find('button[aria-busy="true"]').exists()).toBe(false)
+        } finally {
+            wrapper.unmount()
+            vi.restoreAllMocks()
+        }
     })
 
     it('uses the shared CSS editor layout without wrapping long JSON lines', async () => {

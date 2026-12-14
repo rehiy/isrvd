@@ -246,7 +246,7 @@ export default toNative(Containers)
                     <div class="min-w-0 flex-1">
                       <router-link v-if="portal.hasPerm('GET /api/docker/container/:id')" :to="'/docker/container/' + ct.id" class="font-medium text-slate-800 hover:text-emerald-600 transition-colors truncate block" :title="ct.name || ct.id">{{ ct.name || ct.id }}</router-link>
                       <span v-else class="item-title" :title="ct.name || ct.id">{{ ct.name || ct.id }}</span>
-                      <div class="flex min-w-0 items-center gap-2 mt-0.5">
+                      <div class="inline-info mt-0.5">
                         <code class="text-xs text-slate-400 min-w-0 truncate" :title="ct.image">{{ formatImageName(ct.image) }}</code>
                         <span v-if="isCompose(ct)" class="badge-xs badge-muted shrink-0" :title="composeBadgeTitle(ct)">Compose</span>
                       </div>
@@ -310,7 +310,7 @@ export default toNative(Containers)
               <div class="min-w-0 flex-1">
                 <router-link v-if="portal.hasPerm('GET /api/docker/container/:id')" :to="'/docker/container/' + ct.id" class="font-medium text-slate-800 hover:text-emerald-600 transition-colors text-sm truncate block" :title="ct.name || ct.id">{{ ct.name || ct.id }}</router-link>
                 <span v-else class="item-title-sm" :title="ct.name || ct.id">{{ ct.name || ct.id }}</span>
-                <div class="flex min-w-0 items-center gap-2 mt-0.5">
+                <div class="inline-info mt-0.5">
                   <code class="text-xs text-slate-400 min-w-0 truncate" :title="ct.image">{{ formatImageName(ct.image) }}</code>
                   <span v-if="isCompose(ct)" class="badge-xs badge-muted shrink-0" :title="composeBadgeTitle(ct)">Compose</span>
                 </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import CodeEditor from '@/component/code-editor.vue'
 import BaseModal from '@/component/modal.vue'
@@ -12,6 +13,8 @@ import type { ExplorerAdapter } from '../types'
     components: { BaseModal, CodeEditor },
 })
 class CreateModal extends Vue {
+    @Setup(useId) readonly formId!: string
+
     isOpen = false
     loading = false
     adapter: ExplorerAdapter | null = null
@@ -26,7 +29,7 @@ class CreateModal extends Vue {
     }
 
     async handleConfirm() {
-        if (!this.formData.name.trim() || !this.adapter) {
+        if (this.loading || !this.formData.name.trim() || !this.adapter) {
             return
         }
         this.loading = true
@@ -50,9 +53,9 @@ export default toNative(CreateModal)
     :title="$t('新建文件')"
     :loading="loading"
     :confirm-disabled="!formData.name.trim()"
-    @confirm="handleConfirm"
+    :confirm-form="formId"
   >
-    <form class="space-y-4" @submit.prevent="handleConfirm">
+    <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <div>
         <label for="fmCreateName" class="form-label">{{ $t('文件名称') }}</label>
         <div class="relative">

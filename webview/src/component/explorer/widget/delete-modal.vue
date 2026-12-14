@@ -31,7 +31,7 @@ class DeleteModal extends Vue {
     }
 
     async handleConfirm() {
-        if (this.files.length === 0 || !this.adapter) {
+        if (this.loading || this.files.length === 0 || !this.adapter) {
             return
         }
         this.loading = true

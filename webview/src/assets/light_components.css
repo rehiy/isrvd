@@ -315,6 +315,7 @@
   .btn-blue      { @apply bg-blue-500 text-white not-disabled:hover:bg-blue-600; }
   .btn-cyan      { @apply bg-cyan-500 text-white not-disabled:hover:bg-cyan-600; }
   .btn-indigo    { @apply bg-indigo-500 text-white not-disabled:hover:bg-indigo-600; }
+  .btn-teal      { @apply bg-teal-700 text-white not-disabled:hover:bg-teal-800; }
   .btn-amber     { @apply bg-amber-500 text-white not-disabled:hover:bg-amber-600; }
   .btn-emerald   { @apply bg-emerald-500 text-white not-disabled:hover:bg-emerald-600; }
   .btn-danger    { @apply bg-red-500 text-white not-disabled:hover:bg-red-600; }

@@ -6,7 +6,7 @@ import { Component, Ref, Setup, Vue, toNative } from 'vue-facing-decorator'
 class TerminalFileLayout extends Vue {
     @Ref readonly contentRef!: HTMLDivElement
     @Ref readonly dividerRef!: HTMLDivElement
-    @Setup(() => useId()) readonly filePaneId!: string
+    @Setup(useId) readonly filePaneId!: string
 
     fileHeight: number | null = null
     availableHeight = 0

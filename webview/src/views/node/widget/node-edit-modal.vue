@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -15,6 +16,7 @@ import BaseModal from '@/component/modal.vue'
 })
 class NodeEditModal extends Vue {
     portal = usePortal()
+    @Setup(useId) readonly formId!: string
 
     // ─── 数据属性 ───
     isOpen = false
@@ -31,7 +33,7 @@ class NodeEditModal extends Vue {
 
     async handleConfirm() {
         const name = this.name.trim()
-        if (!name) {
+        if (this.modalLoading || !name) {
             return
         }
 
@@ -51,8 +53,8 @@ export default toNative(NodeEditModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('重命名节点')" :loading="modalLoading" :confirm-disabled="!name.trim()" confirm-class="btn-orange" @confirm="handleConfirm">
-    <form class="space-y-4" @submit.prevent="handleConfirm">
+  <BaseModal v-model="isOpen" :title="$t('重命名节点')" :loading="modalLoading" :confirm-disabled="!name.trim()" :confirm-form="formId" confirm-class="btn-orange">
+    <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <div>
         <label class="block">
           <span class="form-label">{{ $t('节点名称') }} <span class="text-red-500">*</span></span>

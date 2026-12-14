@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -52,6 +53,7 @@ interface RouteGroup {
 })
 class MemberEditModal extends Vue {
     portal = usePortal()
+    @Setup(useId) readonly formId!: string
 
     // ─── 数据属性 ───
     isOpen = false
@@ -234,7 +236,7 @@ class MemberEditModal extends Vue {
     }
 
     async handleConfirm() {
-        if (!this.formData.username?.trim()) {
+        if (this.modalLoading || !this.formData.username?.trim()) {
             return
         }
         if (!this.isEdit && !this.formData.password?.trim()) {
@@ -262,8 +264,8 @@ export default toNative(MemberEditModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="title" :loading="modalLoading" confirm-class="btn-blue" @confirm="handleConfirm">
-    <form class="space-y-4" @submit.prevent="handleConfirm">
+  <BaseModal v-model="isOpen" :title="title" :loading="modalLoading" :confirm-form="formId" confirm-class="btn-blue">
+    <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <div>
         <label class="block">
           <span class="form-label">{{ $t('用户名') }} <span class="text-red-500">*</span></span>

@@ -374,7 +374,7 @@ export default toNative(ExplorerPanel)
             <button v-if="can.createFile" class="btn btn-secondary" @click="startCreate()">
               <i class="fas fa-file"></i><span>{{ $t('新建文件') }}</span>
             </button>
-            <button v-if="can.upload" class="btn btn-primary" @click="triggerUpload()">
+            <button v-if="can.upload" class="btn btn-teal" @click="triggerUpload()">
               <i class="fas fa-upload"></i><span>{{ $t('上传文件') }}</span>
             </button>
           </template>
@@ -400,7 +400,7 @@ export default toNative(ExplorerPanel)
             <button v-if="can.createFile" class="btn btn-secondary btn-square" :title="$t('新建文件')" @click="startCreate()">
               <i class="fas fa-file text-sm"></i>
             </button>
-            <button v-if="can.upload" class="btn btn-primary btn-square" :title="$t('上传文件')" @click="triggerUpload()">
+            <button v-if="can.upload" class="btn btn-teal btn-square" :title="$t('上传文件')" @click="triggerUpload()">
               <i class="fas fa-upload text-sm"></i>
             </button>
           </template>
@@ -485,7 +485,7 @@ export default toNative(ExplorerPanel)
               <tr v-for="file in filteredFiles" :key="file.path" class="hover:bg-slate-50 transition-colors">
                 <td v-if="canSelect" class="px-4 py-3 w-12">
                   <label class="check-label" :title="$t('选择 {0}', file.name)">
-                    <input type="checkbox" class="rounded border-slate-300 text-primary-500" :checked="isSelected(file)" @change="toggleFileSelection(file)">
+                    <input type="checkbox" class="rounded border-slate-300 text-primary-500" :aria-label="$t('选择 {0}', file.name)" :checked="isSelected(file)" @change="toggleFileSelection(file)">
                   </label>
                 </td>
                 <td class="px-4 py-3 max-w-[280px]">
@@ -542,7 +542,7 @@ export default toNative(ExplorerPanel)
                     <button v-if="can.rename" class="btn-icon btn-icon-blue" :title="$t('重命名 / 移动')" @click="startRename(file)">
                       <i class="fas fa-file-export text-xs"></i>
                     </button>
-                    <button v-if="can.chmod" class="btn-icon btn-icon-indigo" :title="$t('权限')" @click="startChmod(file)">
+                    <button v-if="can.chmod" class="btn-icon btn-icon-slate" :title="$t('权限')" @click="startChmod(file)">
                       <i class="fas fa-key text-xs"></i>
                     </button>
                     <button v-if="can.remove" class="btn-icon btn-icon-red" :title="$t('删除')" @click="startDelete(file)">
@@ -560,7 +560,7 @@ export default toNative(ExplorerPanel)
           <div v-for="file in filteredFiles" :key="file.path" class="card-interactive">
             <div class="card-info-row">
               <label v-if="canSelect" class="check-label flex-shrink-0">
-                <input type="checkbox" class="rounded border-slate-300 text-primary-500" :checked="isSelected(file)" @change="toggleFileSelection(file)">
+                <input type="checkbox" class="rounded border-slate-300 text-primary-500" :aria-label="$t('选择 {0}', file.name)" :checked="isSelected(file)" @change="toggleFileSelection(file)">
               </label>
               <div :class="['list-icon', file.isDir ? 'bg-amber-400' : 'bg-blue-400']">
                 <i :class="getFileIcon(file)" class="text-white text-base"></i>
@@ -601,7 +601,7 @@ export default toNative(ExplorerPanel)
                 <button v-if="can.readFile && can.writeFile && isEditableFile(file.name, file.size, portal.maxEditSize)" class="btn-icon btn-icon-blue" @click="startModify(file)"><i class="fas fa-file-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span></button>
               </template>
               <button v-if="can.rename" class="btn-icon btn-icon-blue" @click="startRename(file)"><i class="fas fa-file-export text-xs"></i><span class="text-xs ml-1">{{ $t('移动') }}</span></button>
-              <button v-if="can.chmod" class="btn-icon btn-icon-indigo" @click="startChmod(file)"><i class="fas fa-key text-xs"></i><span class="text-xs ml-1">{{ $t('权限') }}</span></button>
+              <button v-if="can.chmod" class="btn-icon btn-icon-slate" @click="startChmod(file)"><i class="fas fa-key text-xs"></i><span class="text-xs ml-1">{{ $t('权限') }}</span></button>
               <button v-if="can.remove" class="btn-icon btn-icon-red" @click="startDelete(file)"><i class="fas fa-trash text-xs"></i><span class="text-xs ml-1">{{ $t('删除') }}</span></button>
             </div>
           </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Ref, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -16,8 +17,7 @@ import BaseModal from '@/component/modal.vue'
 })
 class NodePortMapModal extends Vue {
     portal = usePortal()
-
-    @Ref readonly formRef!: HTMLFormElement
+    @Setup(useId) readonly formId!: string
 
     // ─── 数据属性 ───
     isOpen = false
@@ -65,7 +65,7 @@ class NodePortMapModal extends Vue {
     }
 
     async handleConfirm() {
-        if (this.invalid || this.modalLoading || !this.formRef.reportValidity()) {
+        if (this.modalLoading || this.invalid) {
             return
         }
         this.modalLoading = true
@@ -106,9 +106,8 @@ export default toNative(NodePortMapModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="editing ? $t('编辑转发') : $t('添加转发')" :loading="modalLoading" :confirm-disabled="invalid" confirm-class="btn-orange" @confirm="handleConfirm">
-    <form ref="formRef" class="space-y-4" @submit.prevent="handleConfirm">
-      <button type="submit" class="hidden"></button>
+  <BaseModal v-model="isOpen" :title="editing ? $t('编辑转发') : $t('添加转发')" :loading="modalLoading" :confirm-disabled="invalid" :confirm-form="formId" confirm-class="btn-orange">
+    <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <p class="text-sm text-slate-600">{{ $t('中控监听指定端口，经隧道连接到节点上的目标地址，支持 TCP 与 UDP。') }}</p>
 
       <div>

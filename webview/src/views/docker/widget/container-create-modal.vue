@@ -1,6 +1,7 @@
 <script lang="ts">
 import * as yaml from 'js-yaml'
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -19,6 +20,8 @@ import CapSelect from './cap-select.vue'
     emits: ['success']
 })
 class ContainerCreateModal extends Vue {
+    @Setup(useId) readonly formId!: string
+
     portal = usePortal()
 
     // ─── 数据属性 ───
@@ -161,6 +164,9 @@ class ContainerCreateModal extends Vue {
     }
 
     async handleConfirm() {
+        if (this.modalLoading) {
+            return
+        }
         const projectName = this.formData.name.trim()
         if (!projectName) {
             this.portal.showNotification('error', this.$t('请填写容器名称'))
@@ -188,8 +194,8 @@ export default toNative(ContainerCreateModal)
 </script>
 
 <template>
-  <BaseModal ref="modalRef" v-model="isOpen" :title="$t('新建容器')" :loading="modalLoading" confirm-class="btn-emerald" @confirm="handleConfirm">
-    <form class="space-y-4" @submit.prevent="handleConfirm">
+  <BaseModal ref="modalRef" v-model="isOpen" :title="$t('新建容器')" :loading="modalLoading" confirm-class="btn-emerald" :confirm-form="formId">
+    <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <!-- 基础设置 -->
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div class="sm:col-span-2">
@@ -278,7 +284,7 @@ export default toNative(ContainerCreateModal)
             <div>
               <label class="block">
                 <span class="form-label">{{ $t('CPU 限制 (核心)') }}</span>
-                <input v-model="formData.cpus" type="number" step="0.1" :placeholder="$t('请输入 CPU 限制（核心数）')" class="input" />
+                <input v-model="formData.cpus" type="number" step="any" :placeholder="$t('请输入 CPU 限制（核心数）')" class="input" />
               </label>
             </div>
           </div>

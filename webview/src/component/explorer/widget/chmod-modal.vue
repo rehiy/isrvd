@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import BaseModal from '@/component/modal.vue'
 
@@ -11,6 +12,8 @@ import type { FileInfo, ExplorerAdapter } from '../types'
     components: { BaseModal },
 })
 class ChmodModal extends Vue {
+    @Setup(useId) readonly formId!: string
+
     isOpen = false
     loading = false
     adapter: ExplorerAdapter | null = null
@@ -24,7 +27,7 @@ class ChmodModal extends Vue {
     }
 
     async handleConfirm() {
-        if (!this.formData.mode.trim() || !this.adapter) {
+        if (this.loading || !this.formData.mode.trim() || !this.adapter) {
             return
         }
         if (!/^[0-7]{3,4}$/.test(this.formData.mode)) {
@@ -45,8 +48,8 @@ export default toNative(ChmodModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('修改权限')" :loading="loading" :confirm-disabled="!formData.mode.trim()" @confirm="handleConfirm">
-    <form @submit.prevent="handleConfirm">
+  <BaseModal v-model="isOpen" :title="$t('修改权限')" :loading="loading" :confirm-disabled="!formData.mode.trim()" :confirm-form="formId">
+    <form :id="formId" @submit.prevent="handleConfirm">
       <div>
         <label for="fmFileMode" class="form-label">{{ $t('权限') }}</label>
         <div class="relative">

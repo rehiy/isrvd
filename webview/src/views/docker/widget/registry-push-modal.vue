@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -14,6 +15,8 @@ import BaseModal from '@/component/modal.vue'
     emits: ['success']
 })
 class RegistryPushModal extends Vue {
+    @Setup(useId) readonly formId!: string
+
     portal = usePortal()
 
     // ─── 数据属性 ───
@@ -65,7 +68,7 @@ class RegistryPushModal extends Vue {
     }
 
     async handleConfirm() {
-        if (!this.pushForm.image.trim() || !this.pushForm.registryUrl.trim()) {
+        if (this.modalLoading || !this.pushForm.image.trim() || !this.pushForm.registryUrl.trim()) {
             return
         }
         this.modalLoading = true
@@ -84,8 +87,8 @@ export default toNative(RegistryPushModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('推送镜像到仓库')" :loading="modalLoading" confirm-class="btn-blue" @confirm="handleConfirm">
-    <form class="space-y-4" @submit.prevent="handleConfirm">
+  <BaseModal v-model="isOpen" :title="$t('推送镜像到仓库')" :loading="modalLoading" confirm-class="btn-blue" :confirm-form="formId">
+    <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <div>
         <label class="block">
           <span class="form-label">{{ $t('本地镜像') }}</span>

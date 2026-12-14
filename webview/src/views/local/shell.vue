@@ -46,8 +46,8 @@ export default toNative(Shell)
     <div class="h-full page flex flex-col overflow-hidden">
       <!-- Toolbar -->
       <div class="page-toolbar page-toolbar-static">
-        <div class="hidden md:flex md:items-center justify-between">
-          <div class="flex items-center gap-3">
+        <div class="toolbar-desktop">
+          <div class="title-group">
             <div class="page-icon bg-slate-700">
               <i class="fas fa-terminal text-white text-sm"></i>
             </div>

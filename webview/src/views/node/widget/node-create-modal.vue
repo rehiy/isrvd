@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -17,6 +18,7 @@ import BaseModal from '@/component/modal.vue'
 })
 class NodeCreateModal extends Vue {
     portal = usePortal()
+    @Setup(useId) readonly formId!: string
 
     // ─── 数据属性 ───
     isOpen = false
@@ -49,7 +51,7 @@ class NodeCreateModal extends Vue {
     }
 
     async handleConfirm() {
-        if (!this.name.trim() || this.modalLoading) {
+        if (this.modalLoading || this.token || !this.name.trim()) {
             return
         }
         this.modalLoading = true
@@ -72,7 +74,7 @@ export default toNative(NodeCreateModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('接入节点')" :loading="modalLoading" :show-confirm="!token" :confirm-disabled="!name.trim()" confirm-class="btn-orange" @confirm="handleConfirm">
+  <BaseModal v-model="isOpen" :title="$t('接入节点')" :loading="modalLoading" :show-confirm="!token" :confirm-disabled="!name.trim()" :confirm-form="formId" confirm-class="btn-orange">
     <!-- 接入命令：仅在创建成功后展示 -->
     <div v-if="token" class="space-y-4">
       <p class="text-sm text-slate-600">{{ $t('token 仅在创建时显示，请妥善保存；长期有效，仅允许一个客户端在线。') }}</p>
@@ -97,7 +99,7 @@ export default toNative(NodeCreateModal)
     </div>
 
     <!-- 创建表单 -->
-    <form v-else class="space-y-4" @submit.prevent="handleConfirm">
+    <form v-else :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <div>
         <label class="block">
           <span class="form-label">{{ $t('备注') }} <span class="text-red-500">*</span></span>

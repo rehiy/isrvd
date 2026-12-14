@@ -201,6 +201,9 @@ class Images extends Vue {
     }
 
     async confirmPrune() {
+        if (this.pruneLoading) {
+            return
+        }
         this.pruneLoading = true
         try {
             const { payload } = await api.dockerImagePrune({ all: this.pruneAll })
