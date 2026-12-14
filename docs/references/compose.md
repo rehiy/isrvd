@@ -47,7 +47,9 @@ Docker 和 Swarm 的部署、重部署均保留现有 `.env` 的权限，Unix �
 
 Docker 和 Swarm 仅检查启用服务实际引用的网络及具名 `network_mode`；这些引用中的 `external: true` 网络必须已存在。未使用或仅禁用 profile 引用的顶层网络不检查、不创建。部署失败后尝试清理本次确认新建的网络，网络仍有连接或清理失败时报告错误。
 
-单机 Docker 的每个服务只支持连接一个网络，可省略 `networks` 使用项目默认网络，或用简写列表／空配置连接某个网络（包括 Docker 内置 `bridge`）。顶层网络仅支持 `name`、`driver` 和 `external`；也可用 `network_mode` 指定 Docker 内置模式、现有网络或 `container:<名称或 ID>`。用户定义的单个网络支持 `aliases`，以保留服务间 DNS 名称；内置 `bridge` 不支持别名。不支持 `network_mode: service:...`、静态 IP、IPAM、接口名、优先级、MAC 地址、驱动选项等设置。此类配置在创建 Docker 资源前报错，重部署不会为此移除旧容器。Swarm 的网络别名支持不变。
+单机 Docker 的每个服务只支持连接一个网络，可省略 `networks` 使用项目默认网络，或用简写列表／空配置连接某个网络（包括 Docker 内置 `bridge`）。顶层网络支持 `name`、`driver` 和 `external`；也可用 `network_mode` 指定 Docker 内置模式、现有网络或 `container:<名称或 ID>`。用户定义的单个网络支持 `aliases`，内置 `bridge` 不支持别名。不支持 `network_mode: service:...`、IPAM、接口名、优先级、MAC 地址和驱动选项等设置。Swarm 的网络支持不变。
+
+单机 Docker 不支持静态 IP：部署和重建遇到 `ipv4_address` 或 `ipv6_address` 时在预检拒绝，不会移除旧容器；需要固定 IP 请使用 Docker Compose CLI。运行态反推可能保留这类字段，重建前需自行删除。
 
 状态码：`400` 为 JSON/表单解析失败、`content` 为空、请求体超过 `server.maxUploadSize`、路径参数 `:name` 非法；其余错误（含项目名非法、冲突校验、重部署参数校验、部署忙碌）返回 `500`。
 
@@ -202,7 +204,7 @@ services:
               capabilities: [gpu]
 ```
 
-从运行态反推 `compose.yml` 时，bind mount 的 `source` 尽量输出为相对路径，命名卷只输出卷名；反推结果与镜像默认配置做差分，避免重复写入 `CMD`、`ENTRYPOINT`、`ENV` 等字段。
+从运行态反推 `compose.yml` 时，bind mount 的 `source` 尽量输出为相对路径，命名卷只输出卷名；反推结果与镜像默认配置做差分，避免重复写入 `CMD`、`ENTRYPOINT`、`ENV` 等字段。反推结果保留网络连接、别名和容器声明的固定地址；Swarm 任务由调度器分配的地址以及运行时的动态地址不会写成 `ipv4_address` 或 `ipv6_address`。读取已有的 `compose.yml` 时，文件内容不会被修改。
 
 外部 Compose 项目接管说明：
 

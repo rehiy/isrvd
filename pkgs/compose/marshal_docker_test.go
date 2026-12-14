@@ -136,7 +136,7 @@ func inspectFixture(dir string) container.InspectResponse {
 	info.NetworkSettings = &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
 		"custom-net": {
 			Aliases:    []string{"web", "abcdef123456", "alias"},
-			IPAMConfig: &network.EndpointIPAMConfig{IPv4Address: "10.0.0.2"},
+			IPAMConfig: &network.EndpointIPAMConfig{IPv4Address: "192.0.2.2", IPv6Address: "2001:db8::2"},
 		},
 	}}
 	return info
@@ -180,8 +180,8 @@ func TestProjectFromDockerInspect(t *testing.T) {
 	if netCfg, ok := project.Networks["custom-net"]; !ok || !bool(netCfg.External) {
 		t.Fatalf("project networks = %+v", project.Networks)
 	}
-	if alias := svc.Networks["custom-net"]; alias == nil || len(alias.Aliases) != 1 || alias.Aliases[0] != "alias" || alias.Ipv4Address != "10.0.0.2" {
-		t.Fatalf("network attachment = %+v", svc.Networks["custom-net"])
+	if netCfg := svc.Networks["custom-net"]; netCfg == nil || !reflect.DeepEqual(netCfg.Aliases, []string{"alias"}) || netCfg.Ipv4Address != "192.0.2.2" || netCfg.Ipv6Address != "2001:db8::2" {
+		t.Fatalf("network attachment = %+v", netCfg)
 	}
 	if len(svc.Volumes) != 2 || svc.Volumes[0].Source != "./config" || svc.Volumes[1].Source != "app-data" || !svc.Volumes[1].ReadOnly {
 		t.Fatalf("volumes = %+v", svc.Volumes)
@@ -239,6 +239,30 @@ func TestProjectFromDockerInspects(t *testing.T) {
 	}
 	if project.Services["api"].WorkingDir != "" || !bool(project.Networks["custom-net"].External) {
 		t.Fatal("image config cache or network merge was not applied")
+	}
+}
+
+func TestDockerInspectNetworkAddresses(t *testing.T) {
+	dir := t.TempDir()
+	info := newInspect("abcdef123456", "/demo-web-1", "sha256:image")
+	info.Config = &container.Config{Image: "alpine:3", Labels: map[string]string{
+		ComposeProjectLabel: "demo", ComposeServiceLabel: "web",
+	}}
+	info.HostConfig = &container.HostConfig{NetworkMode: "demo_default"}
+	info.NetworkSettings = &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
+		"demo_default": {
+			Aliases:           []string{"demo-web-1", "web"},
+			IPAMConfig:        &network.EndpointIPAMConfig{IPv4Address: "192.0.2.2"},
+			IPAddress:         "192.0.2.2",
+			GlobalIPv6Address: "2001:db8::2",
+		},
+	}}
+	yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(yaml, "ipv4_address: 192.0.2.2") || strings.Contains(yaml, "ipv6_address:") {
+		t.Fatalf("generated yaml should retain only the declared address:\n%s", yaml)
 	}
 }
 

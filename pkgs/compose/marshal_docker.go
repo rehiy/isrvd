@@ -20,6 +20,9 @@ import (
 // DockerImageConfigResolver 按镜像引用读取镜像 Dockerfile 默认配置。
 type DockerImageConfigResolver func(context.Context, string) (*v1.DockerOCIImageConfig, error)
 
+// swarmServiceLabel 标记 Swarm 任务容器；这类容器的 IPAMConfig 是调度结果而非用户请求。
+const swarmServiceLabel = "com.docker.swarm.service.id"
+
 // DockerImageConfigFromInspect 根据容器 inspect 信息解析镜像默认配置。
 // 优先使用容器创建时的镜像引用，失败后回退到 inspect 中的镜像 ID。
 func DockerImageConfigFromInspect(ctx context.Context, info container.InspectResponse, resolve DockerImageConfigResolver) *v1.DockerOCIImageConfig {
@@ -269,8 +272,11 @@ func applyInspectNetworks(svc *types.ServiceConfig, info container.InspectRespon
 		netCfg := &types.ServiceNetworkConfig{}
 		if ep != nil {
 			if ep.IPAMConfig != nil {
-				netCfg.Ipv4Address = ep.IPAMConfig.IPv4Address
-				netCfg.Ipv6Address = ep.IPAMConfig.IPv6Address
+				// Swarm 任务的 IPAMConfig 由调度器填充，不代表用户指定的地址。
+				if info.Config == nil || info.Config.Labels[swarmServiceLabel] == "" {
+					netCfg.Ipv4Address = ep.IPAMConfig.IPv4Address
+					netCfg.Ipv6Address = ep.IPAMConfig.IPv6Address
+				}
 				netCfg.LinkLocalIPs = ep.IPAMConfig.LinkLocalIPs
 			}
 			for _, alias := range ep.Aliases {

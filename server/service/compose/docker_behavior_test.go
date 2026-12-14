@@ -29,6 +29,7 @@ type composeEngine struct {
 	statuses map[string]int
 	fail     map[string]string
 	requests []string
+	bodies   map[string]string
 }
 
 func (f *composeEngine) set(method, path, body string, status int) {
@@ -71,8 +72,18 @@ func (f *composeEngine) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := r.Method + " " + path
+	var requestBody []byte
+	if key == "POST /containers/create" {
+		requestBody, _ = io.ReadAll(r.Body)
+	}
 	f.mu.Lock()
 	f.requests = append(f.requests, key)
+	if len(requestBody) > 0 {
+		if f.bodies == nil {
+			f.bodies = map[string]string{}
+		}
+		f.bodies[key] = string(requestBody)
+	}
 	message, failing := f.fail[key]
 	body, ok := f.replies[key]
 	status := f.statuses[key]
@@ -187,26 +198,82 @@ func TestDockerInspectSources(t *testing.T) {
 	if detail, err := svc.DockerInspect(ctx, "demo", false); err != nil || detail.Content != content || detail.Source != "file" || detail.ProjectName != "demo" {
 		t.Fatalf("file inspect = %+v, %v", detail, err)
 	}
-	// 强制运行态：带项目标签的容器列表
+	// 强制运行态：带项目标签的容器列表；Swarm 任务的调度地址不写成固定 IP
 	info := sampleInspect("c1", "demo-web-1", "demo")
-	fake.set(http.MethodGet, "/containers/json", `[{"Id":"c1","Names":["/demo-web-1"]}]`, 0)
+	info.HostConfig.NetworkMode = "custom"
+	info.NetworkSettings = &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
+		"custom": {
+			NetworkID: "local-id", IPAMConfig: &network.EndpointIPAMConfig{IPv4Address: "192.0.2.2"},
+			IPAddress: "192.0.2.2", GlobalIPv6Address: "2001:db8::2",
+		},
+	}}
+	task := sampleInspect("c3", "demo-worker-1", "demo")
+	task.Config.Labels[compose.ComposeServiceLabel] = "worker"
+	task.Config.Labels["com.docker.swarm.service.id"] = "service"
+	task.HostConfig.NetworkMode = "overlay"
+	task.NetworkSettings = &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
+		"overlay": {
+			NetworkID: "swarm-id", IPAMConfig: &network.EndpointIPAMConfig{IPv4Address: "198.51.100.2"},
+			IPAddress: "198.51.100.2", Aliases: []string{"worker-alias"},
+		},
+	}}
+	fake.set(http.MethodGet, "/containers/json", `[{"Id":"c1","Names":["/demo-web-1"]},{"Id":"c3","Names":["/demo-worker-1"]}]`, 0)
 	fake.set(http.MethodGet, "/containers/c1/json", inspectJSON(t, info), 0)
+	fake.set(http.MethodGet, "/containers/c3/json", inspectJSON(t, task), 0)
 	fake.set(http.MethodGet, "/images/sha256:image/json", `{"Id":"sha256:image","Config":{"Image":"nginx:1"}}`, 0)
 	runtime, err := svc.DockerInspect(ctx, "demo", true)
 	if err != nil || runtime == nil || !strings.HasPrefix(runtime.Content, generatedHeader) || runtime.Source != "runtime" {
 		t.Fatalf("runtime inspect = %+v, %v", runtime, err)
 	}
+	if !strings.Contains(runtime.Content, "ipv4_address: 192.0.2.2") || !strings.Contains(runtime.Content, "worker-alias") ||
+		strings.Contains(runtime.Content, "ipv6_address:") || strings.Contains(runtime.Content, "198.51.100.2") {
+		t.Fatalf("unexpected runtime addresses:\n%s", runtime.Content)
+	}
 	// 单容器反推（无项目标签）
 	standalone := sampleInspect("c2", "demo", "")
+	standalone.HostConfig.NetworkMode = info.HostConfig.NetworkMode
+	standalone.NetworkSettings = &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
+		"custom": info.NetworkSettings.Networks["custom"],
+	}}
 	fake.set(http.MethodGet, "/containers/json", `[]`, 0)
 	fake.set(http.MethodGet, "/containers/demo/json", inspectJSON(t, standalone), 0)
-	if detail, err := svc.DockerInspect(ctx, "demo", true); err != nil || detail.standaloneID != "c2" {
+	if detail, err := svc.DockerInspect(ctx, "demo", true); err != nil || detail.standaloneID != "c2" || !strings.Contains(detail.Content, "ipv4_address: 192.0.2.2") {
 		t.Fatalf("standalone inspect = %+v, %v", detail, err)
 	}
-	fake.clear(http.MethodGet, "/containers/demo/json")
+	if err := os.Remove(filepath.Join(dir, compose.ComposeFileName)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.DockerRedeploy(ctx, "demo", RedeployRequest{ServiceName: "demo", Image: "nginx:2"}); err == nil || !strings.Contains(err.Error(), "ipv4_address") {
+		t.Fatalf("redeploy from runtime should reject a fixed IP: %v", err)
+	}
+	if calls := strings.Join(fake.calls(), ","); strings.Contains(calls, "DELETE /containers/") || strings.Contains(calls, "POST /containers/create") {
+		t.Fatalf("redeploy modified Docker resources despite the fixed IP: %s", calls)
+	}
 	fake.set(http.MethodGet, "/containers/demo/json", `{}`, http.StatusNotFound)
 	if _, err := svc.DockerInspect(ctx, "demo", true); err == nil || !strings.Contains(err.Error(), "读取运行态失败") {
 		t.Fatalf("missing runtime = %v", err)
+	}
+}
+
+func TestDockerRollbackPreservesOriginalEndpoint(t *testing.T) {
+	svc, _, fake := newComposeEngineService(t)
+	old := sampleInspect("old-id", "web", "demo")
+	old.HostConfig.NetworkMode = "overlay"
+	old.NetworkSettings = &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
+		"overlay": {
+			NetworkID: "swarm-id", IPAMConfig: &network.EndpointIPAMConfig{IPv4Address: "198.51.100.2"},
+			IPAddress: "198.51.100.3", Aliases: []string{"old-alias"},
+		},
+	}}
+	fake.set(http.MethodPost, "/containers/create", `{"Id":"restored-id"}`, 0)
+	if err := svc.dockerRestore(t.Context(), []container.InspectResponse{old}); err != nil {
+		t.Fatal(err)
+	}
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	body := fake.bodies["POST /containers/create"]
+	if !strings.Contains(body, `"IPv4Address":"198.51.100.2"`) || !strings.Contains(body, `"Aliases":["old-alias"]`) || strings.Contains(body, "198.51.100.3") {
+		t.Fatalf("rollback did not use the original endpoint configuration: %s", body)
 	}
 }
 

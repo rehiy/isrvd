@@ -158,6 +158,8 @@ func TestDockerNetworkPreflightBeforeSideEffects(t *testing.T) {
 		{"    networks: [first, second]\nnetworks: {first: {}, second: {}}\n", "仅支持连接一个网络"},
 		{"    networks: {default: {aliases: [extra]}}\nnetworks: {default: {name: bridge, external: true}}\n", "aliases"},
 		{"networks: {default: {ipam: {config: [{subnet: 192.0.2.0/24}]}}}\n", "ipam"},
+		{"    networks: {default: {ipv4_address: '192.0.2.2'}}\n", "ipv4_address"},
+		{"    networks: {default: {ipv6_address: '2001:db8::2'}}\n", "ipv6_address"},
 	}
 	for _, tc := range cases {
 		content := dockerRedeployContent + tc.yaml
