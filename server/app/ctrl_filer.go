@@ -385,11 +385,11 @@ func bindFilerContent(c *gin.Context, app *App) (string, []byte, bool) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxEditableJSONBytes)
 	var req filerContentBody
 	if err := c.ShouldBindJSON(&req); err != nil {
-		respondBindError(c, err)
+		respondBindError(c, err, editableWriteLimitMessage)
 		return "", nil, false
 	}
 	if int64(len(req.Content)) > helper.MaxEditableFileBytes {
-		respondError(c, http.StatusRequestEntityTooLarge, "文件超过在线编辑上限，请使用上传功能")
+		respondError(c, http.StatusRequestEntityTooLarge, editableWriteLimitMessage)
 		return "", nil, false
 	}
 	path, ok := app.filerAbsPath(c, req.Path)

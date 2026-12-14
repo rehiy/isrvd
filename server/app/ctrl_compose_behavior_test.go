@@ -13,11 +13,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"isrvd/pkgs/compose"
+	pkgCompose "isrvd/pkgs/compose"
 	"isrvd/pkgs/docker"
 	"isrvd/server/config"
 	"isrvd/server/service/account"
-	composeSvc "isrvd/server/service/compose"
+	"isrvd/server/service/compose"
 )
 
 func newComposeHandlerApp(t *testing.T) (*App, string) {
@@ -42,7 +42,7 @@ func newComposeHandlerApp(t *testing.T) (*App, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = client.Close() })
-	svc, err := composeSvc.NewService(client, nil, nil)
+	svc, err := compose.NewService(client, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,11 +140,16 @@ func TestComposeNameParamAndBindRequest(t *testing.T) {
 	cfg.Server = &server
 	config.Publish(&cfg)
 	t.Cleanup(func() { config.Publish(previous) })
-	c, w = composeHandlerContext(t, http.MethodPost, "/api/compose/docker", `{"content":"`+strings.Repeat("x", 100)+`"}`, nil)
-	if _, ok := bindComposeDeployRequest(c); ok {
-		t.Fatal("oversized body accepted")
+	for _, sizeKnown := range []bool{true, false} {
+		c, w = composeHandlerContext(t, http.MethodPost, "/api/compose/docker", `{"content":"`+strings.Repeat("x", 100)+`"}`, nil)
+		if !sizeKnown {
+			c.Request.ContentLength = -1
+		}
+		if _, ok := bindComposeDeployRequest(c); ok {
+			t.Fatalf("oversized JSON accepted (known length: %t)", sizeKnown)
+		}
+		filerStatus(t, w, http.StatusRequestEntityTooLarge, "请求体过大")
 	}
-	filerStatus(t, w, http.StatusBadRequest, "文件大小超过限制")
 	c, w = composeMultipartContext(t, "name: demo", 128)
 	if _, ok := bindComposeDeployRequest(c); ok {
 		t.Fatal("oversized attachment accepted")
@@ -197,7 +202,7 @@ func TestComposeHandlerBranches(t *testing.T) {
 		t.Fatal(err)
 	}
 	content := "name: demo\nservices:\n  web:\n    image: nginx:1\n"
-	if err := os.WriteFile(filepath.Join(dir, compose.ComposeFileName), []byte(content), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, pkgCompose.ComposeFileName), []byte(content), 0644); err != nil {
 		t.Fatal(err)
 	}
 	callWebssh(t, app, app.composeDockerInspect, http.MethodGet, "/api/compose/docker/demo", nil, valid, http.StatusOK, "获取 compose 文件成功")

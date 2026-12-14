@@ -84,12 +84,12 @@ func (s *DockerService) ContainerExecAttach(ctx context.Context, containerID, sh
 
 	execResp, err := s.client.ContainerExecCreate(ctx, containerID, execConfig)
 	if err != nil {
-		return nil, fmt.Errorf("创建终端会话失败: %w", err)
+		return nil, err
 	}
 
 	hijackedResp, err := s.client.ContainerExecAttach(ctx, execResp.ID, container.ExecStartOptions{Tty: true})
 	if err != nil {
-		return nil, fmt.Errorf("连接终端失败: %w", err)
+		return nil, err
 	}
 
 	// closer 调用 hijackedResp.Close()，它会同时关闭底层连接的读端和写端，
@@ -151,7 +151,7 @@ func (s *DockerService) containerExecRun(ctx context.Context, containerID, shell
 	}
 	inspect, err := s.client.ContainerExecInspect(ctx, execResp.ID)
 	if err != nil {
-		return output, buf.truncated, fmt.Errorf("检查容器命令状态失败: %w", err)
+		return output, buf.truncated, err
 	}
 	if inspect.Running {
 		return output, buf.truncated, fmt.Errorf("容器命令仍在运行")

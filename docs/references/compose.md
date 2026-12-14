@@ -142,7 +142,7 @@ isrvd_put "/compose/swarm/<NAME>" '{"content":"<HISTORICAL_COMPOSE_YAML>","envCo
 
 Docker Compose 部署支持 JSON；上传附加运行文件时使用 multipart form。
 
-部署请求总大小受 `server.maxUploadSize` 限制。
+Docker 和 Swarm 的部署请求总大小均受 `server.maxUploadSize` 限制。JSON 请求超限返回 HTTP 413；普通 JSON 绑定错误和已知长度超限的 multipart 上传仍返回 HTTP 400。
 
 仅提交 compose 内容：
 

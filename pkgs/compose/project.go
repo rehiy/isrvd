@@ -142,7 +142,7 @@ func resolveProjectEnv(ctx context.Context, project *types.Project, content stri
 	if !replaceProjectEnvPath(project, original, original) {
 		return project.WithServicesEnvironmentResolved(false)
 	}
-	staged, err := os.CreateTemp("", "isrvd-compose-env-*")
+	staged, err := os.CreateTemp("", "compose-env-*")
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +184,7 @@ func replaceProjectEnvPath(project *types.Project, from, to string) bool {
 
 func loadProjectWithOptions(ctx context.Context, details types.ConfigDetails, projectName string, resolvePaths bool, setProjectName bool, configure func(*loader.Options)) (*types.Project, error) {
 	projectName = loader.NormalizeProjectName(projectName)
-	project, err := loader.LoadWithContext(ctx, details, func(o *loader.Options) {
+	return loader.LoadWithContext(ctx, details, func(o *loader.Options) {
 		if setProjectName && projectName != "" {
 			o.SetProjectName(projectName, true)
 		}
@@ -195,10 +195,6 @@ func loadProjectWithOptions(ctx context.Context, details types.ConfigDetails, pr
 			configure(o)
 		}
 	})
-	if err != nil {
-		return nil, fmt.Errorf("加载 compose 失败: %w", err)
-	}
-	return project, nil
 }
 
 func projectEnvironment(extra map[string]string) map[string]string {

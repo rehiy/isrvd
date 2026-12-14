@@ -246,7 +246,7 @@ func (s *Service) ContainerLogsStream(ctx context.Context, w io.Writer, req Cont
 func (s *Service) ContainerExec(ctx context.Context, conn *websocket.ServerConn, containerID, shellCmd string) {
 	session, err := s.docker.ContainerExecAttach(ctx, containerID, shellCmd)
 	if err != nil {
-		conn.Write([]byte("[" + i18n.TC(ctx, err.Error()) + "]\r\n"))
+		conn.Write([]byte("[" + i18n.TC(ctx, "连接终端失败: "+err.Error()) + "]\r\n"))
 		return
 	}
 

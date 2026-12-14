@@ -11,12 +11,13 @@ import (
 
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/mount"
-	dockerpkg "isrvd/pkgs/docker"
+
+	pkgDocker "isrvd/pkgs/docker"
 )
 
 func testService(t *testing.T, root string) *Service {
 	t.Helper()
-	svc, err := dockerpkg.NewDockerService(&dockerpkg.DockerConfig{
+	svc, err := pkgDocker.NewDockerService(&pkgDocker.DockerConfig{
 		Host:          "unix:///var/run/docker.sock",
 		ContainerRoot: root,
 	})

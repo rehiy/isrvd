@@ -67,7 +67,7 @@ func EnvSave(installDir, env string) error {
 		return fmt.Errorf("检查 .env 失败: %w", err)
 	}
 	// 在私有目录内完整写入，创建模式仍受 umask 限制。
-	stageDir, err := os.MkdirTemp(installDir, ".isrvd-env-*")
+	stageDir, err := os.MkdirTemp(installDir, ".env-stage-*")
 	if err != nil {
 		return fmt.Errorf("创建 .env 临时文件失败: %w", err)
 	}

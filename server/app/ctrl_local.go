@@ -54,7 +54,7 @@ func (app *App) localProcessKill(c *gin.Context) {
 			respondError(c, http.StatusForbidden, err.Error())
 			return
 		}
-		respondError(c, http.StatusInternalServerError, "终止进程失败："+err.Error())
+		respondError(c, http.StatusInternalServerError, "终止进程失败: "+err.Error())
 		return
 	}
 

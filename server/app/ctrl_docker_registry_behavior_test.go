@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"isrvd/server/config"
-	dockerService "isrvd/server/service/docker"
+	docker "isrvd/server/service/docker"
 )
 
 func newRegistryHandlerApp(t *testing.T) *App {
@@ -13,7 +13,7 @@ func newRegistryHandlerApp(t *testing.T) *App {
 	baseline := config.Current()
 	t.Cleanup(func() { config.Publish(baseline) })
 	initAppConfig(t)
-	svc, err := dockerService.NewService(config.Current().Docker)
+	svc, err := docker.NewService(config.Current().Docker)
 	if err != nil {
 		t.Fatal(err)
 	}

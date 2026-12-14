@@ -68,7 +68,7 @@ func (s *DockerService) ContainerRunScript(ctx context.Context, opts ScriptRunOp
 
 	resp, err := s.client.ContainerCreate(ctx, containerCfg, hostCfg, nil, nil, containerName)
 	if err != nil {
-		return "", fmt.Errorf("创建临时容器失败: %w", err)
+		return "", err
 	}
 	defer func() {
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -82,7 +82,7 @@ func (s *DockerService) ContainerRunScript(ctx context.Context, opts ScriptRunOp
 		return "", fmt.Errorf("写入临时容器脚本失败: %w", err)
 	}
 	if err := s.client.ContainerStart(ctx, resp.ID, container.StartOptions{}); err != nil {
-		return "", fmt.Errorf("启动临时容器失败: %w", err)
+		return "", err
 	}
 
 	// 等待容器退出
@@ -101,7 +101,7 @@ func (s *DockerService) ContainerRunScript(ctx context.Context, opts ScriptRunOp
 		if !ok || err == nil {
 			return "", fmt.Errorf("等待容器退出失败: 错误通道已关闭")
 		}
-		return "", fmt.Errorf("等待容器退出失败: %w", err)
+		return "", err
 	}
 
 	// 读取日志
@@ -113,7 +113,7 @@ func (s *DockerService) ContainerRunScript(ctx context.Context, opts ScriptRunOp
 		ShowStderr: true,
 	})
 	if err != nil {
-		return "", fmt.Errorf("读取临时容器日志失败: %w", err)
+		return "", err
 	}
 	defer logReader.Close()
 	logs, readErr := LogSnapshotRead(logReader, false)

@@ -130,10 +130,13 @@ func TestContainerServiceMethods(t *testing.T) {
 	if _, err := s.ContainerInspect(ctx, ""); err == nil {
 		t.Fatal("empty container ID accepted")
 	}
-	f.reply(http.MethodGet, "/containers/c1/json", `{"Id":"c1","Name":"/demo","Created":"2026-01-01","Config":{"Image":"alpine","Cmd":["sh"],"Labels":{"a":"b"}},"HostConfig":{"PortBindings":{"80/tcp":[{"HostIp":"127.0.0.1","HostPort":"8080"}]},"NetworkMode":"bridge","RestartPolicy":{"Name":"always"},"Memory":104857600,"NanoCPUs":1500000000},"State":{"Status":"running"},"Mounts":[{"Type":"volume","Source":"data","Destination":"/data","RW":false}]}`)
+	f.reply(http.MethodGet, "/containers/c1/json", `{"Id":"c1","Name":"/demo","Created":"2026-01-01","Config":{"Image":"alpine","Cmd":["sh"],"Labels":{"a":"b"},"Env":["KEEP=value=rest"]},"HostConfig":{"PortBindings":{"80/tcp":[{"HostIp":"127.0.0.1","HostPort":"8080"}]},"NetworkMode":"bridge","RestartPolicy":{"Name":"always"},"Memory":104857600,"NanoCPUs":1500000000},"State":{"Status":"running"},"Mounts":[{"Type":"volume","Source":"data","Destination":"/data","RW":false}]}`)
 	detail, err := s.ContainerInspect(ctx, "c1")
 	if err != nil || detail == nil || detail.Name != "demo" || detail.Restart != "always" || detail.Memory != 100 || detail.CPUs != 1.5 || len(detail.Volumes) != 1 || detail.Ports["127.0.0.1:8080/tcp"] != "80" {
 		t.Fatalf("ContainerInspect = %+v, %v", detail, err)
+	}
+	if len(detail.Env) != 1 || detail.Env[0] != "KEEP=value=rest" {
+		t.Fatal("container details did not preserve the environment entry")
 	}
 	f.reply(http.MethodGet, "/containers/c1/json", `{"Id":"c1"}`)
 	if _, err := s.ContainerInspect(ctx, "c1"); err == nil || !strings.Contains(err.Error(), "容器数据不完整") {

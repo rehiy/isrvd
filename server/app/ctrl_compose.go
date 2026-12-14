@@ -137,15 +137,20 @@ func composeNameParam(c *gin.Context) (string, bool) {
 func bindComposeDeployRequest(c *gin.Context) (compose.DeployRequest, bool) {
 	var req compose.DeployRequest
 	maxSize := config.Current().Server.MaxUploadSize
+	isJSON := strings.HasPrefix(c.ContentType(), "application/json")
 	if c.Request.ContentLength > maxSize {
-		respondError(c, http.StatusBadRequest, "文件大小超过限制")
+		if isJSON {
+			respondError(c, http.StatusRequestEntityTooLarge, "请求体过大")
+		} else {
+			respondError(c, http.StatusBadRequest, "文件大小超过限制")
+		}
 		return req, false
 	}
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxSize)
 
-	if strings.HasPrefix(c.ContentType(), "application/json") {
+	if isJSON {
 		if err := c.ShouldBindJSON(&req); err != nil {
-			respondError(c, http.StatusBadRequest, err.Error())
+			respondBindError(c, err, "请求体过大")
 			return req, false
 		}
 	} else {

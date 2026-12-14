@@ -68,7 +68,7 @@ func TestContainerExecRunBranches(t *testing.T) {
 	}
 	f.upgrade(stdcopyFrame(1, "ok"), 0)
 	f.errorReply(http.MethodGet, "/exec/exec-1/json", "inspect failed")
-	if _, err := s.ContainerExecRun(ctx, "c1", "", "", 0); err == nil || !strings.Contains(err.Error(), "检查容器命令状态失败") {
+	if _, err := s.ContainerExecRun(ctx, "c1", "", "", 0); err == nil || !strings.Contains(err.Error(), "inspect failed") {
 		t.Fatalf("inspect error = %v", err)
 	}
 }
@@ -286,7 +286,7 @@ func TestContainerFileOpenReadAndWrite(t *testing.T) {
 		t.Fatal("invalid tar accepted")
 	}
 	f.errorReply(http.MethodGet, "/containers/c1/archive", "download failed")
-	if _, _, err := s.ContainerFileOpen(ctx, "c1", "/etc/x"); err == nil || !strings.Contains(err.Error(), "下载失败") {
+	if _, _, err := s.ContainerFileOpen(ctx, "c1", "/etc/x"); err == nil || !strings.Contains(err.Error(), "download failed") {
 		t.Fatalf("download error = %v", err)
 	}
 	if err := s.ContainerFileWrite(ctx, "c1", "/etc/app.conf", "updated"); err != nil {
@@ -467,7 +467,7 @@ func TestContainerRunScript(t *testing.T) {
 	}
 	f.fallback(fakeReply{Status: http.StatusOK, Body: "{}"})
 	f.errorReply(http.MethodPost, "/containers/create", "create failed")
-	if _, err := s.ContainerRunScript(ctx, ScriptRunOptions{Image: "alpine"}); err == nil || !strings.Contains(err.Error(), "创建临时容器失败") {
+	if _, err := s.ContainerRunScript(ctx, ScriptRunOptions{Image: "alpine"}); err == nil || !strings.Contains(err.Error(), "create failed") {
 		t.Fatalf("create failure = %v", err)
 	}
 }

@@ -321,11 +321,11 @@ func (app *App) websshSFTPWrite(c *gin.Context) {
 		Content string `json:"content"`                 // 文件文本内容
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		respondBindError(c, err)
+		respondBindError(c, err, editableWriteLimitMessage)
 		return
 	}
 	if int64(len(req.Content)) > helper.MaxEditableFileBytes {
-		respondError(c, http.StatusRequestEntityTooLarge, "文件超过在线编辑上限，请使用上传功能")
+		respondError(c, http.StatusRequestEntityTooLarge, editableWriteLimitMessage)
 		return
 	}
 

@@ -14,14 +14,17 @@ import (
 	"isrvd/server/i18n"
 )
 
+const (
+	maxEditableJSONBytes      int64 = 32 << 20
+	editableWriteLimitMessage       = "文件超过在线编辑上限，请使用上传功能"
+)
+
 func translateResponse(c *gin.Context, message string) string {
 	if c == nil || c.Request == nil {
 		return i18n.Translate(i18n.Default, message)
 	}
 	return i18n.TC(c.Request.Context(), message)
 }
-
-const maxEditableJSONBytes int64 = 32 << 20
 
 // APIResponse 通用API响应结构
 type APIResponse struct {
@@ -55,9 +58,9 @@ func respondErrorPayload(c *gin.Context, statusCode int, message string, payload
 	})
 }
 
-func respondBindError(c *gin.Context, err error) {
+func respondBindError(c *gin.Context, err error, tooLargeMessage string) {
 	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-		respondError(c, http.StatusRequestEntityTooLarge, "文件超过在线编辑上限，请使用上传功能")
+		respondError(c, http.StatusRequestEntityTooLarge, tooLargeMessage)
 		return
 	}
 	respondError(c, http.StatusBadRequest, err.Error())

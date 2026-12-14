@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -63,10 +62,8 @@ func TestFileWriteFromDoesNotReplaceOnError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), ".isrvd-write-") {
-			t.Fatalf("temporary file leaked: %s", entry.Name())
-		}
+	if len(entries) != 1 || entries[0].Name() != filepath.Base(target) {
+		t.Fatalf("unexpected files after failed write: %v", entries)
 	}
 }
 

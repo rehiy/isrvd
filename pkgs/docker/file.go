@@ -102,7 +102,7 @@ func (s *DockerService) resolveContainerLinkTargets(ctx context.Context, contain
 func (s *DockerService) ContainerFileOpen(ctx context.Context, containerID, filePath string) (io.ReadCloser, int64, error) {
 	body, _, err := s.client.CopyFromContainer(ctx, containerID, filePath)
 	if err != nil {
-		return nil, 0, fmt.Errorf("下载失败: %w", err)
+		return nil, 0, err
 	}
 	tr := tar.NewReader(body)
 	hdr, err := tr.Next()
@@ -228,7 +228,7 @@ func (s *DockerService) ContainerFileWrite(ctx context.Context, containerID, fil
 
 // ContainerFileCreateOnly 写入临时文件，再以硬链接原子发布，避免容器内同名写入。
 func (s *DockerService) ContainerFileCreateOnly(ctx context.Context, containerID, filePath, content string) error {
-	staged := path.Join(path.Dir(filePath), ".isrvd-create-"+rand.Text())
+	staged := path.Join(path.Dir(filePath), ".create-"+rand.Text())
 	quotedStage := command.POSIXQuote(staged)
 	if _, err := s.ContainerExecRun(ctx, containerID, "/bin/sh", "mkdir -m 700 -- "+quotedStage, 10); err != nil {
 		return err
