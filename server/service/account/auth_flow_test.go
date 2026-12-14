@@ -28,30 +28,30 @@ func TestCreateJWTAndJWTCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if username, errMsg := s.jwtCheck(snapshot, requestWithToken(token, "127.0.0.1:1234"), false); username != "alice" || errMsg != "" {
-		t.Fatalf("jwtCheck = %q, %q", username, errMsg)
+	if username, errMsg := s.checkJWT(snapshot, requestWithToken(token, "127.0.0.1:1234"), false); username != "alice" || errMsg != "" {
+		t.Fatalf("checkJWT = %q, %q", username, errMsg)
 	}
-	if username, errMsg := s.jwtCheck(snapshot, requestWithToken("", "127.0.0.1:1234"), false); username != "" || errMsg != "未提供认证令牌" {
+	if username, errMsg := s.checkJWT(snapshot, requestWithToken("", "127.0.0.1:1234"), false); username != "" || errMsg != "未提供认证令牌" {
 		t.Fatalf("missing token = %q, %q", username, errMsg)
 	}
-	if _, errMsg := s.jwtCheck(snapshot, requestWithToken("not-a-jwt", "127.0.0.1:1234"), false); errMsg != "认证令牌无效" {
+	if _, errMsg := s.checkJWT(snapshot, requestWithToken("not-a-jwt", "127.0.0.1:1234"), false); errMsg != "认证令牌无效" {
 		t.Fatalf("malformed token message = %q", errMsg)
 	}
 	wrongSecret := *snapshot
 	wrong := *snapshot.Server
 	wrong.JWTSecret = "another-secret"
 	wrongSecret.Server = &wrong
-	if _, errMsg := s.jwtCheck(&wrongSecret, requestWithToken(token, "127.0.0.1:1234"), false); errMsg != "认证令牌无效" {
+	if _, errMsg := s.checkJWT(&wrongSecret, requestWithToken(token, "127.0.0.1:1234"), false); errMsg != "认证令牌无效" {
 		t.Fatalf("wrong secret message = %q", errMsg)
 	}
 	changed := *snapshot
 	changed.Members = map[string]*config.MemberConfig{"alice": {Username: "alice", Password: "new-password-hash"}}
-	if _, errMsg := s.jwtCheck(&changed, requestWithToken(token, "127.0.0.1:1234"), false); errMsg != "认证令牌无效" {
+	if _, errMsg := s.checkJWT(&changed, requestWithToken(token, "127.0.0.1:1234"), false); errMsg != "认证令牌无效" {
 		t.Fatalf("password rotation should invalidate token, got %q", errMsg)
 	}
 	removed := *snapshot
 	removed.Members = map[string]*config.MemberConfig{}
-	if _, errMsg := s.jwtCheck(&removed, requestWithToken(token, "127.0.0.1:1234"), false); errMsg != "认证令牌无效" {
+	if _, errMsg := s.checkJWT(&removed, requestWithToken(token, "127.0.0.1:1234"), false); errMsg != "认证令牌无效" {
 		t.Fatalf("removed member should invalidate token, got %q", errMsg)
 	}
 	if _, err := s.createJWT(snapshot, "nobody", nil); err == nil {
@@ -75,7 +75,7 @@ func TestLoginAndTokenCreation(t *testing.T) {
 	if err != nil || resp.Username != "alice" || resp.Token == "" || resp.TwoFactorRequired {
 		t.Fatalf("login = %+v (%v)", resp, err)
 	}
-	if user, errMsg := s.jwtCheck(snapshot, requestWithToken(resp.Token, "127.0.0.1:1234"), false); user != "alice" || errMsg != "" {
+	if user, errMsg := s.checkJWT(snapshot, requestWithToken(resp.Token, "127.0.0.1:1234"), false); user != "alice" || errMsg != "" {
 		t.Fatalf("login token = %q, %q", user, errMsg)
 	}
 	if _, err := s.Login(LoginRequest{Username: "alice", Password: "wrong"}); err == nil {
@@ -83,6 +83,12 @@ func TestLoginAndTokenCreation(t *testing.T) {
 	}
 	if _, err := s.Login(LoginRequest{Username: "ghost", Password: "secret"}); err == nil {
 		t.Fatal("unknown member accepted")
+	}
+	withoutPassword := *snapshot
+	withoutPassword.Members = map[string]*config.MemberConfig{"admin": {Username: "admin", Founder: true}}
+	config.Publish(&withoutPassword)
+	if _, err := s.Login(LoginRequest{Username: "admin"}); err == nil {
+		t.Fatal("an unset password must not permit password login")
 	}
 	disabled := *snapshot
 	pwd := *snapshot.Password

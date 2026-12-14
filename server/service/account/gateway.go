@@ -38,7 +38,7 @@ func (s *Service) GatewayUser(r *http.Request, allowQueryToken bool) string {
 	snapshot := config.Current()
 	username := r.Header.Get(GatewayUserHeader)
 	if !snapshot.THA.Enabled {
-		username, _ = s.jwtCheck(snapshot, r, allowQueryToken)
+		username, _ = s.checkJWT(snapshot, r, allowQueryToken)
 	}
 	if username == "" || snapshot.Members[username] == nil {
 		return ""

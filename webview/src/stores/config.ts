@@ -230,7 +230,7 @@ export const useConfigStore = defineStore('config', () => {
         let saved: SystemConfigResult | undefined
         while (isCurrent()) {
             try {
-                const res = await api.systemConfig(signal, revision)
+                const res = await api.systemConfig(signal, Boolean(revision))
                 if (!isCurrent()) {
                     break
                 }

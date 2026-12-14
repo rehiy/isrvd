@@ -126,7 +126,7 @@ class App extends Vue {
         window.history.replaceState({}, document.title, window.location.pathname + window.location.hash)
 
         if (error) {
-            this.portal.showNotification('error', error)
+            this.portal.showNotification('error', this.$t('登录失败'))
             return false
         }
 

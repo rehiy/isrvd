@@ -166,7 +166,7 @@ func TestAccountOIDCCallbackReturnsToDeploymentPath(t *testing.T) {
 			if w.Code != http.StatusFound || err != nil || location.Host != "" || location.Scheme != "" || location.EscapedPath() != tt.want {
 				t.Fatalf("callback status = %d, Location = %q, error = %v", w.Code, w.Header().Get("Location"), err)
 			}
-			if query := location.Query(); len(query) != 1 || query.Get("oidc_error") == "" {
+			if query := location.Query(); len(query) != 1 || query.Get("oidc_error") != "login_failed" {
 				t.Fatalf("unexpected callback query: %v", query)
 			}
 			if w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Referrer-Policy") != "no-referrer" {

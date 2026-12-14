@@ -37,7 +37,7 @@ isrvd_post "/account/login" '{"username":"<USER>","password":"<PASS>","totpCode"
 GET /api/account/oidc/login
 ```
 
-正常返回 302；OIDC 未启用或配置不全返回 400。回调成功和失败都重定向到应用首页，分别附带 `oidc_code` 或 `oidc_error`。子路径部署时，`oidc.redirectUrl` 应使用带完整部署前缀的公开回调地址，例如 `https://console.example.com/ops/isrvd/api/account/oidc/callback` 会回跳到 `/ops/isrvd/`。无法从配置推导部署前缀时回跳到 `/`。
+正常返回 302；OIDC 未启用或配置不全返回 400。回调成功和失败都重定向到应用首页，分别附带 `oidc_code` 或固定的 `oidc_error=login_failed`。失败详情不写入重定向地址，界面按当前语言展示提示。子路径部署时，`oidc.redirectUrl` 应使用带完整部署前缀的公开回调地址，例如 `https://console.example.com/ops/isrvd/api/account/oidc/callback` 会回跳到 `/ops/isrvd/`。无法从配置推导部署前缀时回跳到 `/`。
 
 回调中的 `state` 校验通过后立即作废。后续兑换或校验失败时，从登录页重新发起登录，无需刷新原回调地址。
 

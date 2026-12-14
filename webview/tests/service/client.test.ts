@@ -1,9 +1,9 @@
-import type { AxiosInstance, InternalAxiosRequestConfig } from 'axios'
+import { AxiosError, AxiosHeaders, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/service/api'
-import { absUrl, http, isHandledRequestError, wsUrl } from '@/service/client'
+import { absUrl, http, interceptors, isHandledRequestError, wsUrl } from '@/service/client'
 
 vi.unmock('@/service/api')
 
@@ -62,6 +62,88 @@ describe('service', () => {
         } finally {
             defaults.adapter = original
             window.history.replaceState(null, '', originalUrl)
+        }
+    })
+
+    it('clears inline 401 sessions without a toast and reports only unexpected upgrade errors', async () => {
+        const state = { token: 'fixture-token', sessionVersion: 0 }
+        const showNotification = vi.fn()
+        const clearAuth = vi.fn(() => {
+            state.sessionVersion++
+        })
+        const detach = interceptors(state, { showNotification, clearAuth })
+        const { defaults } = http as unknown as AxiosInstance
+        const original = defaults.adapter
+        const reject = (status: number, business = false) => {
+            defaults.adapter = async config => {
+                throw new AxiosError('fixture', undefined, config, {}, {
+                    status, statusText: '', config, headers: new AxiosHeaders(), data: business ? { success: false, message: 'rejected' } : ''
+                })
+            }
+        }
+        const signal = new AbortController().signal
+        try {
+            reject(401)
+            await expect(api.monitorContainerSample('id', signal)).rejects.toBeInstanceOf(AxiosError)
+            expect(clearAuth).toHaveBeenCalledOnce()
+            expect(showNotification).not.toHaveBeenCalled()
+            await expect(api.accountLogin({ username: 'fixture', password: 'fixture' })).rejects.toBeInstanceOf(AxiosError)
+            expect(clearAuth).toHaveBeenCalledOnce()
+            expect(showNotification).toHaveBeenCalledOnce()
+            showNotification.mockClear()
+
+            reject(503)
+            await expect(api.overviewCurrentVersion(signal)).rejects.toBeInstanceOf(AxiosError)
+            await expect(api.dockerContainerCreate({ image: 'fixture' }, signal)).rejects.toBeInstanceOf(AxiosError)
+            expect(showNotification).toHaveBeenCalledTimes(2)
+            showNotification.mockClear()
+
+            const pollVersion = () => api.overviewCurrentVersion(signal, Date.now() + 10_000)
+            await expect(pollVersion()).rejects.toBeInstanceOf(AxiosError)
+            await expect(api.overviewUpgrade(signal)).rejects.toBeInstanceOf(AxiosError)
+            await expect(api.dockerContainerCreate({ image: 'fixture' }, signal, true)).rejects.toBeInstanceOf(AxiosError)
+            expect(showNotification).not.toHaveBeenCalled()
+            for (const status of [502, 503]) {
+                reject(status, true)
+                await expect(api.overviewUpgrade(signal)).rejects.toBeInstanceOf(AxiosError)
+                await expect(api.dockerContainerCreate({ image: 'fixture' }, signal, true)).rejects.toBeInstanceOf(AxiosError)
+                expect(showNotification.mock.calls).toEqual([['error', 'rejected'], ['error', 'rejected']])
+                showNotification.mockClear()
+                await expect(pollVersion()).rejects.toBeInstanceOf(AxiosError)
+                expect(showNotification).not.toHaveBeenCalled()
+            }
+            reject(504, true)
+            await expect(api.overviewUpgrade(signal)).rejects.toBeInstanceOf(AxiosError)
+            expect(showNotification).not.toHaveBeenCalled()
+        } finally {
+            defaults.adapter = original
+            detach()
+        }
+    })
+
+    it('only silences retryable errors when rereading a saved config revision', async () => {
+        const showNotification = vi.fn()
+        const detach = interceptors({ token: 'fixture-token', sessionVersion: 0 }, { showNotification, clearAuth: vi.fn() })
+        const { defaults } = http as unknown as AxiosInstance
+        const original = defaults.adapter
+        let status = 503
+        defaults.adapter = async config => {
+            throw new AxiosError('fixture', undefined, config, {}, {
+                status, statusText: '', config, headers: new AxiosHeaders(), data: { success: false, message: 'config rejected' }
+            })
+        }
+        try {
+            await expect(api.systemConfig(undefined, true)).rejects.toBeInstanceOf(AxiosError)
+            expect(showNotification).not.toHaveBeenCalled()
+            await expect(api.systemConfig()).rejects.toBeInstanceOf(AxiosError)
+            expect(showNotification).toHaveBeenCalledOnce()
+            showNotification.mockClear()
+            status = 500
+            await expect(api.systemConfig(undefined, true)).rejects.toBeInstanceOf(AxiosError)
+            expect(showNotification).toHaveBeenCalledExactlyOnceWith('error', 'config rejected')
+        } finally {
+            defaults.adapter = original
+            detach()
         }
     })
 

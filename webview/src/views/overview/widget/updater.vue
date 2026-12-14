@@ -1,10 +1,11 @@
 <script lang="ts">
-import axios from 'axios'
-import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Prop, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
-import api from '@/service/api'
+import api, { isUpgradeDisconnect, isUpgradeSubmitDisconnect } from '@/service/api'
+import type { APIResponse } from '@/service/client'
 import type { DockerContainerCreate, DockerContainerInfo, SystemVersionInfo } from '@/service/types'
 
 import BaseModal from '@/component/modal.vue'
@@ -17,6 +18,7 @@ class SystemUpdater extends Vue {
     portal = usePortal()
 
     @Prop({ default: null }) readonly selfContainer!: DockerContainerInfo | null
+    @Setup(useId) readonly formId!: string
 
     version: SystemVersionInfo | null = null
 
@@ -85,14 +87,16 @@ class SystemUpdater extends Vue {
             ],
             cmd: [containerName],
         }
-        await this.startUpgrade(signal => api.dockerContainerCreate(spec, signal))
+        await this.startUpgrade(signal => {
+            return api.dockerContainerCreate(spec, signal, true)
+        })
     }
 
     async handleBinaryUpgrade() {
-        await this.startUpgrade(signal => api.overviewUpgrade(signal))
+        await this.startUpgrade(api.overviewUpgrade)
     }
 
-    async startUpgrade(submit: (signal: AbortSignal) => Promise<unknown>) {
+    async startUpgrade(submit: (signal: AbortSignal) => Promise<APIResponse>) {
         if (this.deploying || this.upgrading || !this.version?.current) {
             return
         }
@@ -101,12 +105,16 @@ class SystemUpdater extends Vue {
         const controller = new AbortController()
         this.pollController = controller
         try {
-            await submit(controller.signal)
+            const result = await submit(controller.signal)
+            if (!result.success && !controller.signal.aborted) {
+                this.finishUpgrade(result.message || this.$t('请求失败'))
+                return
+            }
         } catch (error) {
             if (controller.signal.aborted) {
                 return
             }
-            if (!this.isUpgradeDisconnect(error, true)) {
+            if (!isUpgradeSubmitDisconnect(error)) {
                 this.finishUpgrade()
                 return
             }
@@ -117,12 +125,6 @@ class SystemUpdater extends Vue {
         this.updaterModalOpen = false
         this.deploying = false
         await this.waitForNewVersion(controller, oldVersion)
-    }
-
-    isUpgradeDisconnect(error: unknown, submitting = false) {
-        return axios.isAxiosError<{ success?: boolean }>(error) && !axios.isCancel(error)
-            && !(submitting && error.response?.status === 503 && error.response.data?.success === false)
-            && (!error.response || [502, 503, 504, 524].includes(error.response.status))
     }
 
     finishUpgrade(message?: string, type: 'error' | 'success' = 'error') {
@@ -148,10 +150,15 @@ class SystemUpdater extends Vue {
                 break
             }
             try {
-                const current = (await api.overviewCurrentVersion(controller.signal, deadline)).payload?.current
+                const result = await api.overviewCurrentVersion(controller.signal, deadline)
                 if (controller.signal.aborted) {
                     return
                 }
+                if (!result.success) {
+                    this.finishUpgrade(result.message || this.$t('请求失败'))
+                    return
+                }
+                const current = result.payload?.current
                 if (current && oldVersion && current.replace(/^v/, '') !== oldVersion.replace(/^v/, '')) {
                     this.finishUpgrade(this.$t('升级成功，即将刷新页面...'), 'success')
                     return
@@ -160,7 +167,7 @@ class SystemUpdater extends Vue {
                 if (controller.signal.aborted) {
                     return
                 }
-                if (!this.isUpgradeDisconnect(error)) {
+                if (!isUpgradeDisconnect(error)) {
                     this.finishUpgrade()
                     return
                 }
@@ -239,10 +246,10 @@ export default toNative(SystemUpdater)
       :title="$t('升级当前 Docker 容器')"
       :loading="deploying || upgrading"
       :confirm-disabled="!updaterContainer.trim()"
+      :confirm-form="formId"
       confirm-class="btn-primary"
-      @confirm="handleDeployUpdater"
     >
-      <form class="space-y-4" @submit.prevent="handleDeployUpdater">
+      <form :id="formId" class="space-y-4" @submit.prevent="handleDeployUpdater">
         <div>
           <label for="updaterContainer" class="form-label">{{ $t('当前容器名称') }}</label>
           <input

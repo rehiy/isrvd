@@ -200,7 +200,7 @@ func (app *App) accountOIDCCallback(c *gin.Context) {
 	returnPath := oidcReturnPath(config.Current().OIDC)
 	code, err := app.accountSvc.OIDCCallback(c.Request.Context(), c.Request.URL.Query(), oidcBrowserCookie(c).Value)
 	if err != nil {
-		c.Redirect(http.StatusFound, returnPath+"?oidc_error="+url.QueryEscape(err.Error()))
+		c.Redirect(http.StatusFound, returnPath+"?oidc_error=login_failed")
 		return
 	}
 	c.Redirect(http.StatusFound, returnPath+"?oidc_code="+url.QueryEscape(code))

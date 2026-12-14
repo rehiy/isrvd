@@ -10,16 +10,18 @@ export interface APIResponse<T = unknown> {
 
 type RequestPolicy = {
     inlineErrors?: boolean
-    silentStatuses?: readonly number[]
+    silentError?: (error: unknown) => boolean
 }
+
+type APIRequestConfig = AxiosRequestConfig & RequestPolicy
 
 // 响应拦截器已将 AxiosResponse 解包为 APIResponse。
 interface HttpClient {
-    get<T = unknown>(url: string, config?: AxiosRequestConfig & RequestPolicy): Promise<APIResponse<T>>
-    post<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<APIResponse<T>>
-    put<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<APIResponse<T>>
-    patch<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<APIResponse<T>>
-    delete<T = unknown>(url: string, config?: AxiosRequestConfig): Promise<APIResponse<T>>
+    get<T = unknown>(url: string, config?: APIRequestConfig): Promise<APIResponse<T>>
+    post<T = unknown>(url: string, data?: unknown, config?: APIRequestConfig): Promise<APIResponse<T>>
+    put<T = unknown>(url: string, data?: unknown, config?: APIRequestConfig): Promise<APIResponse<T>>
+    patch<T = unknown>(url: string, data?: unknown, config?: APIRequestConfig): Promise<APIResponse<T>>
+    delete<T = unknown>(url: string, config?: APIRequestConfig): Promise<APIResponse<T>>
 }
 
 // Blob 请求由独立拦截器直接解包为 Blob。
@@ -107,7 +109,14 @@ export const interceptors = (
         const tracked = checkSession(error.config)
         const config = error.config as (InternalAxiosRequestConfig & RequestPolicy) | undefined
         const status = error.response?.status
-        if (config?.inlineErrors || (status !== undefined && config?.silentStatuses?.includes(status))) {
+        const path = config?.url?.split('?', 1)[0]?.replace(/^\/+/, '')
+        const isLoginRequest = path === 'account/login' || path === 'account/oidc/exchange' || path?.startsWith('account/passkey/login/')
+        const sessionExpired = status === 401 && !isLoginRequest
+        const silent = config?.inlineErrors || config?.silentError?.(error)
+        if (silent) {
+            if (sessionExpired && tracked) {
+                actions.clearAuth()
+            }
             throw error
         }
         let message = ''
@@ -123,9 +132,7 @@ export const interceptors = (
             message = data?.message || ''
         }
 
-        // 登录接口本身返回的 401（用户名/密码错误等）是登录失败，不是会话过期，走下方通用错误提示
-        const isLoginRequest = error.config?.url?.includes('account/login')
-        if (error.response?.status === 401 && !isLoginRequest) {
+        if (sessionExpired) {
             if (tracked) {
                 actions.showNotification('error', message || t('登录已过期，请重新登录'))
                 actions.clearAuth()
@@ -141,9 +148,10 @@ export const interceptors = (
         throw error
     }
 
-    for (const [instance, isBlob] of [[axiosInstance, false], [axiosBlobInstance, true]] as const) {
-        instance.interceptors.request.use(attachAuth, undefined, { synchronous: true })
-        instance.interceptors.response.use(
+    const detach = [[axiosInstance, false], [axiosBlobInstance, true]] as const
+    const remove = detach.map(([instance, isBlob]) => {
+        const requestID = instance.interceptors.request.use(attachAuth, undefined, { synchronous: true })
+        const responseID = instance.interceptors.response.use(
             ({ config, status, data }: AxiosResponse) => {
                 checkSession(config)
                 if (!isBlob && config.method?.toLowerCase() !== 'get' && status !== 200 && data?.message) {
@@ -153,5 +161,14 @@ export const interceptors = (
             },
             (error: unknown) => handleError(error, isBlob)
         )
+        return () => {
+            instance.interceptors.request.eject(requestID)
+            instance.interceptors.response.eject(responseID)
+        }
+    })
+    return () => {
+        for (const unregister of remove) {
+            unregister()
+        }
     }
 }

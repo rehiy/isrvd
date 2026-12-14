@@ -1,4 +1,4 @@
-import { isAxiosError } from 'axios'
+import { isAxiosError, isCancel } from 'axios'
 
 import { nodePath } from '@/helper/node'
 
@@ -161,6 +161,23 @@ export const isConfigReloadError = (error: unknown) => {
     return status !== undefined && CONFIG_RELOAD_STATUSES.includes(status)
 }
 
+export const isUpgradeDisconnect = (error: unknown): boolean => {
+    if (!isAxiosError<{ success?: boolean }>(error) || isCancel(error)) {
+        return false
+    }
+    const response = error.response
+    if (!response) {
+        return !!error.request || ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error.code ?? '')
+    }
+    return [502, 503, 504, 524].includes(response.status)
+}
+
+export const isUpgradeSubmitDisconnect = (error: unknown): boolean => {
+    const response = isAxiosError<{ success?: boolean }>(error) ? error.response : undefined
+    const rejected = response && [502, 503].includes(response.status) && response.data?.success === false
+    return !rejected && isUpgradeDisconnect(error)
+}
+
 // API 服务类，统一管理所有 API 请求
 class ApiService {
     // ==================== Overview 系统概览 ====================
@@ -177,18 +194,22 @@ class ApiService {
 
     overviewCurrentVersion(signal: AbortSignal, deadline?: number) {
         const timeout = deadline === undefined ? 10_000 : Math.min(10_000, Math.max(1, deadline - Date.now()))
-        return http.get<SystemVersionInfo>('overview/version', { params: { current: 1 }, timeout, signal })
+        return http.get<SystemVersionInfo>('overview/version', { params: { current: 1 }, timeout, signal, silentError: deadline === undefined ? undefined : isUpgradeDisconnect })
     }
 
     overviewUpgrade(signal: AbortSignal) {
-        return http.post('overview/upgrade', {}, { timeout: 10_000, signal })
+        return http.post('overview/upgrade', {}, {
+            timeout: 10_000,
+            signal,
+            silentError: isUpgradeSubmitDisconnect,
+        })
     }
 
     // ==================== System 系统相关 ====================
 
-    systemConfig(signal?: AbortSignal, revision?: string) {
+    systemConfig(signal?: AbortSignal, duringReload = false) {
         return http.get<AllConfig | SystemConfigResult>('system/config', {
-            params: { stored: true }, signal, silentStatuses: revision ? CONFIG_RELOAD_STATUSES : undefined,
+            params: { stored: true }, signal, silentError: duringReload ? isConfigReloadError : undefined,
         })
     }
 
@@ -638,8 +659,12 @@ class ApiService {
         return http.post<void>(`docker/container/${id}/action`, { action })
     }
 
-    dockerContainerCreate(data: DockerContainerCreate, signal: AbortSignal) {
-        return http.post<DockerContainerCreateResult>('docker/container', data, { timeout: 120_000, signal })
+    dockerContainerCreate(data: DockerContainerCreate, signal: AbortSignal, duringUpgrade = false) {
+        return http.post<DockerContainerCreateResult>('docker/container', data, {
+            timeout: 120_000,
+            signal,
+            silentError: duringUpgrade ? isUpgradeSubmitDisconnect : undefined,
+        })
     }
 
     dockerContainerLogs(id: string, tail = '100', signal?: AbortSignal) {

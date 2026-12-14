@@ -31,7 +31,7 @@ func (s *Service) Auth(r *http.Request, allowQueryToken bool) (username, errMsg 
 		}
 		return HeaderAuth(snapshot, r)
 	}
-	return s.jwtCheck(snapshot, r, allowQueryToken)
+	return s.checkJWT(snapshot, r, allowQueryToken)
 }
 
 // AuthInfoResponse 认证模式及当前用户信息
@@ -92,7 +92,7 @@ func (s *Service) Login(req LoginRequest) (*LoginResponse, error) {
 		return nil, fmt.Errorf("密码登录已禁用")
 	}
 	member, exists := snapshot.Members[req.Username]
-	if !exists || !secure.BcryptVerify(req.Password, member.Password) {
+	if !exists || member.Password == "" || !secure.BcryptVerify(req.Password, member.Password) {
 		logman.Warn("Login failed", "username", req.Username)
 		return nil, fmt.Errorf("用户名或密码错误")
 	}
@@ -170,7 +170,7 @@ func ServiceToken() (string, error) {
 	return (&Service{}).createJWT(snapshot, slices.Min(names), jwt.MapClaims{"type": "api", "name": "node-agent"})
 }
 
-func (s *Service) jwtCheck(snapshot *config.Snapshot, r *http.Request, allowQueryToken bool) (string, string) {
+func (s *Service) checkJWT(snapshot *config.Snapshot, r *http.Request, allowQueryToken bool) (string, string) {
 	tokenStr := s.extractJWT(r, allowQueryToken)
 	if tokenStr == "" {
 		return "", "未提供认证令牌"

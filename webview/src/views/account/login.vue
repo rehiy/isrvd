@@ -19,6 +19,7 @@ class Login extends Vue {
     // ─── 数据属性 ───
     loading = false
     passkeyLoading = false
+    oidcLoading = false
     loginForm = {
         username: '',
         password: ''
@@ -30,7 +31,7 @@ class Login extends Vue {
 
     // ─── 计算属性 ───
     get loginBusy() {
-        return this.loading || this.passkeyLoading
+        return this.loading || this.passkeyLoading || this.oidcLoading
     }
 
     get passwordLogin() {
@@ -84,7 +85,6 @@ class Login extends Vue {
             this.loginForm.password = ''
             this.totpForm.code = ''
             this.twoFactorRequired = false
-            // 使用默认密码登录，跳转修改密码页面
             if (isDefaultPassword) {
                 this.$router.push('/account/password')
             }
@@ -98,11 +98,31 @@ class Login extends Vue {
         this.totpForm.code = ''
     }
 
+    mounted() {
+        window.addEventListener('pageshow', this.resetOIDCLoading)
+    }
+
+    unmounted() {
+        window.removeEventListener('pageshow', this.resetOIDCLoading)
+    }
+
+    resetOIDCLoading() {
+        this.oidcLoading = false
+    }
+
     handleOIDCLogin() {
         if (this.loginBusy) {
             return
         }
-        window.location.href = absUrl('account/oidc/login')
+        this.oidcLoading = true
+        try {
+            const url = new URL(absUrl('account/oidc/login'))
+            url.searchParams.set('lang', this.portal.locale)
+            window.location.assign(url.toString())
+        } catch (error) {
+            this.resetOIDCLoading()
+            throw error
+        }
     }
 
     // ─── Passkey 登录 ───
@@ -116,9 +136,10 @@ class Login extends Vue {
             this.portal.setAuth({ authMode: 'jwt', ...result })
             await this.portal.refresh()
         } catch (error) {
-            if (error instanceof PasskeyLocalError) {
-                this.portal.showNotification('error', error.message)
+            if (!(error instanceof PasskeyLocalError)) {
+                throw error
             }
+            this.portal.showNotification('error', error.message)
         } finally {
             this.passkeyLoading = false
         }
@@ -207,8 +228,8 @@ export default toNative(Login)
                 <i v-else class="fas fa-fingerprint mr-2"></i>
                 {{ $t('使用 Passkey 登录') }}
               </button>
-              <button v-if="portal.oidcEnabled" type="button" class="btn btn-indigo w-full" :disabled="loginBusy" @click="handleOIDCLogin">
-                <i class="fas fa-id-badge mr-2"></i>
+              <button v-if="portal.oidcEnabled" type="button" class="btn btn-indigo w-full" :disabled="loginBusy" :aria-busy="oidcLoading" @click="handleOIDCLogin">
+                <i :class="oidcLoading ? 'fas fa-spinner fa-spin mr-2' : 'fas fa-id-badge mr-2'" aria-hidden="true"></i>
                 {{ portal.oidcLoginLabel || $t('使用 OIDC 登录') }}
               </button>
             </div>
