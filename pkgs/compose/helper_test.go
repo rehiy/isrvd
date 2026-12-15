@@ -130,3 +130,21 @@ func TestHealthConfigFromServiceRejectsRetriesOverflow(t *testing.T) {
 		t.Fatal("retries 溢出应返回错误")
 	}
 }
+
+func TestHealthConfigFromServiceRetriesBoundary(t *testing.T) {
+	maxInt := uint64(^uint(0) >> 1)
+	atLimit := maxInt
+	h, err := healthConfigFromService(types.ServiceConfig{
+		HealthCheck: &types.HealthCheckConfig{Retries: &atLimit},
+	})
+	if err != nil || h == nil || h.Retries != int(maxInt) {
+		t.Fatalf("上限值不应被判为溢出：%#v, %v", h, err)
+	}
+
+	overLimit := maxInt + 1
+	if _, err := healthConfigFromService(types.ServiceConfig{
+		HealthCheck: &types.HealthCheckConfig{Retries: &overLimit},
+	}); err == nil {
+		t.Fatal("超过上限应返回错误")
+	}
+}

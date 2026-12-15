@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { defineComponent, h, reactive } from 'vue'
 import { describe, expect, it } from 'vitest'
 
 import TimeoutFields from '@/views/apisix/widget/timeout-fields.vue'
@@ -32,5 +33,32 @@ describe('TimeoutFields', () => {
         const wrapper = mountFields({ connect: 5 })
         await wrapper.findAll('input')[0].setValue('')
         expect(wrapper.emitted('update:connect')).toEqual([['']])
+    })
+    it('通过 v-model 回写父级字段且保持数字类型', async () => {
+        const form = reactive<{ connect: string | number; send: string | number; read: string | number }>({
+            connect: '',
+            send: '',
+            read: ''
+        })
+        const Host = defineComponent({
+            setup() {
+                return () => h(TimeoutFields, {
+                    connect: form.connect,
+                    send: form.send,
+                    read: form.read,
+                    'onUpdate:connect': (value: string | number) => { form.connect = value },
+                    'onUpdate:send': (value: string | number) => { form.send = value },
+                    'onUpdate:read': (value: string | number) => { form.read = value }
+                })
+            }
+        })
+        const wrapper = mount(Host, { global: { mocks: { $t: (key: string) => key } } })
+        const inputs = wrapper.findAll('input')
+        await inputs[0].setValue('9')
+        await inputs[1].setValue('8')
+        await inputs[2].setValue('7')
+        expect(form).toEqual({ connect: 9, send: 8, read: 7 })
+        await inputs[0].setValue('')
+        expect(form.connect).toBe('')
     })
 })
