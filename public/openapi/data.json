@@ -4634,7 +4634,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/docker.dockerContainerFileWrite"
+                "$ref": "#/components/schemas/editableWriteBody"
               }
             }
           },
@@ -6020,7 +6020,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/filerContentBody"
+                "$ref": "#/components/schemas/editableWriteBody"
               }
             }
           },
@@ -6049,7 +6049,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/filerContentBody"
+                "$ref": "#/components/schemas/editableWriteBody"
               }
             }
           },
@@ -7686,7 +7686,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ssh.websshSFTPWrite"
+                "$ref": "#/components/schemas/editableWriteBody"
               }
             }
           },
@@ -12141,14 +12141,14 @@
         ],
         "type": "object"
       },
-      "docker.dockerContainerFileWrite": {
+      "editableWriteBody": {
         "properties": {
           "content": {
-            "description": "文件文本内容",
+            "description": "文件内容",
             "type": "string"
           },
           "path": {
-            "description": "目标文件路径",
+            "description": "文件路径",
             "type": "string"
           }
         },
@@ -12183,22 +12183,6 @@
         "required": [
           "path",
           "mode"
-        ],
-        "type": "object"
-      },
-      "filerContentBody": {
-        "properties": {
-          "content": {
-            "description": "文件内容",
-            "type": "string"
-          },
-          "path": {
-            "description": "文件路径",
-            "type": "string"
-          }
-        },
-        "required": [
-          "path"
         ],
         "type": "object"
       },
@@ -12970,22 +12954,6 @@
         "required": [
           "oldPath",
           "newPath"
-        ],
-        "type": "object"
-      },
-      "ssh.websshSFTPWrite": {
-        "properties": {
-          "content": {
-            "description": "文件文本内容",
-            "type": "string"
-          },
-          "path": {
-            "description": "目标文件路径",
-            "type": "string"
-          }
-        },
-        "required": [
-          "path"
         ],
         "type": "object"
       },
