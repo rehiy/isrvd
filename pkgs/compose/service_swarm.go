@@ -62,30 +62,11 @@ func ServiceToSwarmSpec(project *types.Project, svc types.ServiceConfig) (swarm.
 		Name:   name,
 		Labels: buildServiceLabels(project, svc, nil),
 	}
-	if svc.HealthCheck != nil {
-		h := svc.HealthCheck
-		check := &container.HealthConfig{Test: h.Test}
-		if h.Disable {
-			check.Test = []string{"NONE"}
-		}
-		if h.Interval != nil {
-			check.Interval = time.Duration(*h.Interval)
-		}
-		if h.Timeout != nil {
-			check.Timeout = time.Duration(*h.Timeout)
-		}
-		if h.StartPeriod != nil {
-			check.StartPeriod = time.Duration(*h.StartPeriod)
-		}
-		if h.StartInterval != nil {
-			check.StartInterval = time.Duration(*h.StartInterval)
-		}
-		if h.Retries != nil {
-			if *h.Retries > uint64(^uint(0)>>1) {
-				return swarm.ServiceSpec{}, fmt.Errorf("service %q: healthcheck retries 超出范围", svc.Name)
-			}
-			check.Retries = int(*h.Retries)
-		}
+	check, err := healthConfigFromService(svc)
+	if err != nil {
+		return swarm.ServiceSpec{}, err
+	}
+	if check != nil {
 		spec.TaskTemplate.ContainerSpec.Healthcheck = check
 	}
 	if svc.Logging != nil {

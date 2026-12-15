@@ -1,11 +1,14 @@
 package compose
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/compose-spec/compose-go/v2/types"
+	"github.com/docker/docker/api/types/container"
 )
 
 const (
@@ -104,4 +107,35 @@ func buildServiceLabels(project *types.Project, svc types.ServiceConfig, extraLa
 	labels[ComposeServiceLabel] = svc.Name
 	maps.Copy(labels, extraLabels)
 	return labels
+}
+// healthConfigFromService 将 compose 的 healthcheck 定义转为容器健康检查配置。
+// 未声明 healthcheck 时返回 nil。Test 与源配置不共享底层数组。
+func healthConfigFromService(svc types.ServiceConfig) (*container.HealthConfig, error) {
+	h := svc.HealthCheck
+	if h == nil {
+		return nil, nil
+	}
+	check := &container.HealthConfig{Test: slices.Clone([]string(h.Test))}
+	if h.Disable {
+		check.Test = []string{"NONE"}
+	}
+	if h.Interval != nil {
+		check.Interval = time.Duration(*h.Interval)
+	}
+	if h.Timeout != nil {
+		check.Timeout = time.Duration(*h.Timeout)
+	}
+	if h.StartPeriod != nil {
+		check.StartPeriod = time.Duration(*h.StartPeriod)
+	}
+	if h.StartInterval != nil {
+		check.StartInterval = time.Duration(*h.StartInterval)
+	}
+	if h.Retries != nil {
+		if *h.Retries > uint64(^uint(0)>>1) {
+			return nil, fmt.Errorf("service %q: healthcheck retries 超出范围", svc.Name)
+		}
+		check.Retries = int(*h.Retries)
+	}
+	return check, nil
 }
