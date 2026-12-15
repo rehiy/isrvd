@@ -1427,6 +1427,7 @@ const messages: Record<string, string> = {
     '当前修改尚未提交，切换配置将丢弃这些修改。': 'Current changes are not committed, switching config discards them.',
     '保留编辑': 'Keep Editing',
     '放弃修改并切换': 'Discard Changes and Switch',
+    '切换配置': 'Switch config',
     '重试加载配置': 'Retry loading config',
     '正在重建应用...': 'Rebuilding the application...',
     '正在读取配置...': 'Loading configuration...',

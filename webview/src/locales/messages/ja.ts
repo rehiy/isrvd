@@ -2610,6 +2610,8 @@ const messages: Record<string, string> = {
     '保留编辑': '編集内容を保持する',
     // Discard Changes and Switch
     '放弃修改并切换': '変更を破棄して切り替える',
+    // Switch config
+    '切换配置': '構成を切り替える',
     // Retry loading config
     '重试加载配置': '構成のロードを再試行します',
     // Rebuilding the application...

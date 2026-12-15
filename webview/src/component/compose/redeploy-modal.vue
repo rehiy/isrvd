@@ -45,7 +45,6 @@ class RedeployModal extends Vue {
     currentConfig: { content: string, env: string, fileModTime: number } | null = null
     showDiff = false
     activeFile: 'compose.yml' | '.env' = 'compose.yml'
-    pendingSwitch: { force: boolean, revision: string } | null = null
     lastLoad = { force: false, revision: '' }
     loadGeneration = 0
 
@@ -93,7 +92,7 @@ class RedeployModal extends Vue {
     }
 
     get canSubmit() {
-        return !this.pendingSwitch && !!this.composeContent.trim() && (this.dirty || !!this.loadedRevision || this.applyRuntimeConfig)
+        return !!this.composeContent.trim() && (this.dirty || !!this.loadedRevision || this.applyRuntimeConfig)
     }
 
     get loadedVersionMissing() {
@@ -151,7 +150,6 @@ class RedeployModal extends Vue {
         this.currentConfig = null
         this.showDiff = false
         this.activeFile = 'compose.yml'
-        this.pendingSwitch = null
         this.isOpen = true
         await this.loadCompose()
         if (generation === this.loadGeneration && this.isOpen && this.canReadHistory) {
@@ -243,20 +241,16 @@ class RedeployModal extends Vue {
         }
         this.selectedRevision = this.loadedRevision
         if (this.dirty) {
-            this.pendingSwitch = { force, revision }
+            this.portal.showConfirm({
+                title: this.$t('放弃修改并切换'),
+                message: this.$t('当前修改尚未提交，切换配置将丢弃这些修改。'),
+                confirmText: this.$t('切换配置'),
+                danger: true,
+                onConfirm: () => this.loadCompose(force, revision)
+            })
             return
         }
-        this.pendingSwitch = null
         await this.loadCompose(force, revision)
-    }
-
-    async discardAndLoad() {
-        const next = this.pendingSwitch
-        if (!next || this.busy) {
-            return
-        }
-        this.pendingSwitch = null
-        await this.loadCompose(next.force, next.revision)
     }
 
     async handleConfirm() {
@@ -296,7 +290,7 @@ export default toNative(RedeployModal)
     <section class="space-y-2" :aria-label="$t('配置版本')">
       <h2 class="text-sm font-semibold text-slate-700">{{ $t('配置版本') }}</h2>
       <div class="compose-version-toolbar">
-        <select v-if="canReadHistory" v-model="selectedRevision" class="input compose-version-select" :aria-label="$t('配置版本')" :title="configDetails" :disabled="busy || historyLoading || !!pendingSwitch" @change="requestLoad(false, selectedRevision)">
+        <select v-if="canReadHistory" v-model="selectedRevision" class="input compose-version-select" :aria-label="$t('配置版本')" :title="configDetails" :disabled="busy || historyLoading" @change="requestLoad(false, selectedRevision)">
           <option value="">{{ currentConfigLabel }}</option>
           <option v-if="loadedVersionMissing" :value="loadedRevision" disabled>{{ $t('已加载的历史配置') }}</option>
           <option v-for="record in history" :key="record.id" :value="record.id" :disabled="!record.hasSnapshot">{{ historyLabel(record) }}</option>
@@ -306,7 +300,7 @@ export default toNative(RedeployModal)
           <button v-if="canReadHistory" type="button" class="btn btn-secondary btn-square" :disabled="busy || historyLoading" :aria-busy="historyLoading" :aria-label="$t('刷新部署记录')" :title="$t('刷新部署记录')" @click="loadHistory">
             <i :class="historyLoading ? 'fas fa-spinner fa-spin' : 'fas fa-clock-rotate-left'" aria-hidden="true"></i>
           </button>
-          <button type="button" class="btn btn-secondary" :disabled="busy || !!pendingSwitch" :aria-busy="refreshing" :title="refreshTitle" @click="requestLoad(true)">
+          <button type="button" class="btn btn-secondary" :disabled="busy" :aria-busy="refreshing" :title="refreshTitle" @click="requestLoad(true)">
             <i :class="refreshing ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('从运行态读取') }}
           </button>
         </div>
@@ -314,13 +308,6 @@ export default toNative(RedeployModal)
       <p v-if="canReadHistory && historyError" class="text-sm text-red-500" role="alert">{{ $t('部署记录加载失败') }}</p>
     </section>
 
-    <div v-if="pendingSwitch" class="modal-warning" role="alert">
-      <p class="mb-2">{{ $t('当前修改尚未提交，切换配置将丢弃这些修改。') }}</p>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" class="btn btn-secondary" @click="pendingSwitch = null">{{ $t('保留编辑') }}</button>
-        <button type="button" class="btn btn-amber" @click="discardAndLoad"><i class="fas fa-rotate-left"></i>{{ $t('放弃修改并切换') }}</button>
-      </div>
-    </div>
     <div v-if="loadError" class="flex flex-wrap items-center gap-2" role="alert">
       <span class="text-sm text-red-500">{{ loadedContent ? $t('配置加载失败，已保留原内容') : $t('配置加载失败') }}</span>
       <button type="button" class="btn-icon-sm" :title="$t('重试加载配置')" @click="requestLoad(lastLoad.force, lastLoad.revision)"><i class="fas fa-rotate"></i></button>
