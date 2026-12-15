@@ -35,11 +35,11 @@ func NewService() (*Service, error) {
 		return nil, fmt.Errorf("初始化 WebSSH 加密失败: %w", err)
 	}
 	// 启动加载没有请求上下文，仅在此生命周期根使用 Background。
-	hs, err := newItemStore[Host](context.Background(), "webssh-host.yml", "主机", aead, hostPrepare)
+	hs, err := newItemStore(context.Background(), "webssh-host.yml", "主机", aead, hostPrepare)
 	if err != nil {
 		return nil, fmt.Errorf("初始化 WebSSH 存储失败: %w", err)
 	}
-	cs, err := newItemStore[Credential](context.Background(), "webssh-cred.yml", "凭据", aead, credentialPrepare)
+	cs, err := newItemStore(context.Background(), "webssh-cred.yml", "凭据", aead, credentialPrepare)
 	if err != nil {
 		return nil, fmt.Errorf("初始化凭据存储失败: %w", err)
 	}

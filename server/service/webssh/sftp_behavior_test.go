@@ -22,8 +22,8 @@ func newWebsshService(t *testing.T) (*Service, string, string) {
 	t.Helper()
 	workDir := t.TempDir()
 	s := &Service{
-		hostStore:       newTestStore[Host, *Host](t, "hosts.yml", "sftp-material", hostPrepare),
-		credentialStore: newTestStore[Credential, *Credential](t, "credentials.yml", "sftp-material", credentialPrepare),
+		hostStore:       newTestStore(t, "hosts.yml", "sftp-material", hostPrepare),
+		credentialStore: newTestStore(t, "credentials.yml", "sftp-material", credentialPrepare),
 	}
 	addr := startSSHFake(t, workDir)
 	host, err := s.HostCreate(context.Background(), &HostUpsertRequest{Name: "local", Addr: addr, User: "tester", Password: "secret"})

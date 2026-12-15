@@ -91,7 +91,7 @@ func TestKeepSecrets(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			item := &Credential{Password: tt.password, PrivateKey: tt.privateKey}
-			keepSecrets[Credential](item, tt.old)
+			keepSecrets(item, tt.old)
 			if item.Password != tt.wantPassword || item.PrivateKey != tt.wantPrivateKey {
 				t.Fatalf("secrets = %q / %q", item.Password, item.PrivateKey)
 			}
@@ -129,7 +129,7 @@ func TestPrepareHooks(t *testing.T) {
 }
 
 func TestItemStoreCRUD(t *testing.T) {
-	store := newTestStore[Credential, *Credential](t, "credentials.yml", "material", credentialPrepare)
+	store := newTestStore(t, "credentials.yml", "material", credentialPrepare)
 	item := &Credential{Name: "ci", User: "alice", Password: "secret"}
 	if err := store.create(context.Background(), item); err != nil {
 		t.Fatal(err)
@@ -180,8 +180,8 @@ func TestItemStoreCRUD(t *testing.T) {
 }
 
 func TestWebSSHServiceCRUD(t *testing.T) {
-	hosts := newTestStore[Host, *Host](t, "hosts.yml", "material", hostPrepare)
-	credentials := newTestStore[Credential, *Credential](t, "creds.yml", "material", credentialPrepare)
+	hosts := newTestStore(t, "hosts.yml", "material", hostPrepare)
+	credentials := newTestStore(t, "creds.yml", "material", credentialPrepare)
 	s := &Service{hostStore: hosts, credentialStore: credentials}
 
 	cred, err := s.CredentialCreate(context.Background(), &CredentialUpsertRequest{Name: "shared", User: "bob", Password: "cred-secret"})

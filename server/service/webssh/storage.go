@@ -57,7 +57,7 @@ func (s *itemStore[T, P]) list() []P {
 	defer s.mu.RUnlock()
 	result := make([]P, len(s.items))
 	for i, item := range s.items {
-		result[i] = clone[T](item)
+		result[i] = clone(item)
 	}
 	return result
 }
@@ -67,14 +67,14 @@ func (s *itemStore[T, P]) get(id string) P {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if i := s.indexOf(id); i >= 0 {
-		return clone[T](s.items[i])
+		return clone(s.items[i])
 	}
 	return nil
 }
 
 // create 新建条目，保存后的结果回写到 item
 func (s *itemStore[T, P]) create(ctx context.Context, item P) error {
-	next := clone[T](item)
+	next := clone(item)
 	id, _, _ := next.fields()
 	*id = strutil.NewString()
 	s.prepare(next, nil)
@@ -90,7 +90,7 @@ func (s *itemStore[T, P]) create(ctx context.Context, item P) error {
 
 // update 更新条目，保存后的结果回写到 item
 func (s *itemStore[T, P]) update(ctx context.Context, id string, item P) error {
-	next := clone[T](item)
+	next := clone(item)
 	nextID, _, _ := next.fields()
 	*nextID = id
 
@@ -124,7 +124,7 @@ func (s *itemStore[T, P]) delete(ctx context.Context, id string) error {
 func (s *itemStore[T, P]) commit(ctx context.Context, items []P) error {
 	sealed := make([]P, len(items))
 	for i, item := range items {
-		sealed[i] = clone[T](item)
+		sealed[i] = clone(item)
 		_, password, privateKey := sealed[i].fields()
 		var err error
 		if *password, err = sealSecret(s.aead, *password); err != nil {
