@@ -36,7 +36,9 @@ type Event struct {
 	Type  EventType // PUT | DELETE
 }
 
-// Store 配置存储接口
+// Store 配置存储接口。
+// 方法不带 ctx，供 cstore 内部与兼容层使用；业务读写经 Document/TypedStore 传入调用方 ctx，
+// etcd 实现在两者间都以存储超时兜底。
 type Store interface {
 	// Get 读取 key 对应的值，key 不存在时返回 nil, nil
 	Get(key string) ([]byte, error)

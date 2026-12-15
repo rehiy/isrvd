@@ -97,7 +97,6 @@ func newEtcdStore(uri string, opt options) (*EtcdStore, error) {
 }
 
 // Get 读取 key 对应的值；etcd 中不存在时若配置了 fallback 文件则读取并回写。
-// 这是不带 ctx 的 Store 接口实现，仅供接口兼容；业务读写经 Document 使用带 ctx 的 get。
 func (e *EtcdStore) Get(key string) ([]byte, error) {
 	return e.get(context.Background(), key, nil)
 }
@@ -157,7 +156,7 @@ func (e *EtcdStore) readFallback(key string) ([]byte, error) {
 	return data, nil
 }
 
-// Set 写入 key-value。Store 接口不带 ctx，调用受存储超时约束；业务写入经 Document.Set 传 ctx。
+// Set 写入 key-value。
 func (e *EtcdStore) Set(key string, value []byte) error {
 	ctx, cancel := context.WithTimeout(context.Background(), e.timeout)
 	defer cancel()
@@ -166,7 +165,6 @@ func (e *EtcdStore) Set(key string, value []byte) error {
 }
 
 // CheckAndSet 使用 etcd 事务进行跨实例的值比较与条件写入。
-// Store 接口不带 ctx，调用受存储超时约束；业务写入经 Document.Set 传 ctx。
 func (e *EtcdStore) CheckAndSet(key string, expected, value []byte) error {
 	return e.checkAndSet(context.Background(), key, expected, value)
 }

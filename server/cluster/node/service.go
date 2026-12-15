@@ -124,7 +124,7 @@ func (s *Service) NodeUpdate(ctx context.Context, id string, req *NodeRequest) (
 
 // NodeRevoke 吊销节点：令牌立即失效并断开在线会话
 func (s *Service) NodeRevoke(ctx context.Context, id string) error {
-	err := s.dropNode(ctx, id, func() error {
+	err := s.dropNode(id, func() error {
 		_, err := s.nodes.update(ctx, id, func(n *Node) error {
 			n.Status, n.TokenHash, n.PortMaps = StatusRevoked, "", nil
 			return nil
@@ -140,7 +140,7 @@ func (s *Service) NodeRevoke(ctx context.Context, id string) error {
 
 // NodeDelete 删除节点并断开在线会话
 func (s *Service) NodeDelete(ctx context.Context, id string) error {
-	err := s.dropNode(ctx, id, func() error {
+	err := s.dropNode(id, func() error {
 		return s.nodes.remove(ctx, id)
 	})
 	if err != nil {
@@ -151,7 +151,7 @@ func (s *Service) NodeDelete(ctx context.Context, id string) error {
 }
 
 // dropNode 在 s.mu 内执行 change（吊销或删除记录），成功后断开在线会话并撤销该节点的端口转发监听。
-func (s *Service) dropNode(ctx context.Context, id string, change func() error) error {
+func (s *Service) dropNode(id string, change func() error) error {
 	s.listenMu.Lock()
 	defer s.listenMu.Unlock()
 	s.mu.Lock()
