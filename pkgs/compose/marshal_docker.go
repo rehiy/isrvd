@@ -91,7 +91,7 @@ func DockerProjectYAMLFromInspects(ctx context.Context, infos []container.Inspec
 // containerDir 非空时，位于该目录内的 bind source 会输出为相对路径。
 func ProjectFromDockerInspect(info container.InspectResponse, imageConfig *v1.DockerOCIImageConfig, containerDir string) (*types.Project, error) {
 	containerName := dockerInspectName(info)
-	svc, projectNetworks, err := serviceFromDockerInspect(info, imageConfig, containerDir, containerName, containerName)
+	svc, projectNetworks, projectVolumes, err := serviceFromDockerInspect(info, imageConfig, containerDir, containerName, containerName)
 	if err != nil {
 		return nil, err
 	}
@@ -99,6 +99,7 @@ func ProjectFromDockerInspect(info container.InspectResponse, imageConfig *v1.Do
 		Name:     containerName,
 		Services: types.Services{containerName: svc},
 		Networks: projectNetworks,
+		Volumes:  projectVolumes,
 	}, nil
 }
 
@@ -114,6 +115,7 @@ func ProjectFromDockerInspects(infos []container.InspectResponse, imageConfigs m
 
 	services := make(types.Services, len(infos))
 	projectNetworks := types.Networks{}
+	projectVolumes := types.Volumes{}
 	for _, info := range infos {
 		if dockerComposeOneoff(info) {
 			continue
@@ -131,12 +133,13 @@ func ProjectFromDockerInspects(infos []container.InspectResponse, imageConfigs m
 		if info.Config != nil && imageConfigs != nil {
 			imageConfig = imageConfigs[info.Config.Image]
 		}
-		svc, networks, err := serviceFromDockerInspect(info, imageConfig, containerDir, serviceName, containerName)
+		svc, networks, volumes, err := serviceFromDockerInspect(info, imageConfig, containerDir, serviceName, containerName)
 		if err != nil {
 			return nil, err
 		}
 		services[serviceName] = svc
 		maps.Copy(projectNetworks, networks)
+		maps.Copy(projectVolumes, volumes)
 	}
 	if len(services) == 0 {
 		return nil, fmt.Errorf("compose project %s 未找到可接管服务容器", projectName)
@@ -146,14 +149,15 @@ func ProjectFromDockerInspects(infos []container.InspectResponse, imageConfigs m
 		Name:     projectName,
 		Services: services,
 		Networks: projectNetworks,
+		Volumes:  projectVolumes,
 	}, nil
 }
 
 // ─── 辅助函数 ───
 
-func serviceFromDockerInspect(info container.InspectResponse, imageConfig *v1.DockerOCIImageConfig, containerDir, serviceName, containerName string) (types.ServiceConfig, types.Networks, error) {
+func serviceFromDockerInspect(info container.InspectResponse, imageConfig *v1.DockerOCIImageConfig, containerDir, serviceName, containerName string) (types.ServiceConfig, types.Networks, types.Volumes, error) {
 	if info.ContainerJSONBase == nil || info.Config == nil || info.HostConfig == nil {
-		return types.ServiceConfig{}, nil, fmt.Errorf("容器 inspect 数据不完整")
+		return types.ServiceConfig{}, nil, nil, fmt.Errorf("容器 inspect 数据不完整")
 	}
 
 	var entrypoint types.ShellCommand
@@ -162,7 +166,7 @@ func serviceFromDockerInspect(info container.InspectResponse, imageConfig *v1.Do
 	}
 
 	hostname := info.Config.Hostname
-	if hostname == containerName || isContainerID(hostname) {
+	if hostname == containerName || isGeneratedID(hostname) {
 		hostname = ""
 	}
 
@@ -214,11 +218,11 @@ func serviceFromDockerInspect(info container.InspectResponse, imageConfig *v1.Do
 	applyInspectDNS(&svc, info)
 	projectNetworks := applyInspectNetworks(&svc, info, containerName)
 	applyInspectPorts(&svc, info, imageConfig)
-	applyInspectVolumes(&svc, info, containerDir)
+	projectVolumes := applyInspectVolumes(&svc, info, containerDir)
 	applyInspectResources(&svc, info)
 	applyInspectDeviceRequests(&svc, info)
 
-	return svc, projectNetworks, nil
+	return svc, projectNetworks, projectVolumes, nil
 }
 
 func dockerInspectName(info container.InspectResponse) string {
@@ -228,18 +232,20 @@ func dockerInspectName(info container.InspectResponse) string {
 	return cmp.Or(strings.TrimPrefix(info.Name, "/"), info.ID)
 }
 
-func dockerComposeServiceName(info container.InspectResponse) string {
-	if info.Config == nil || info.Config.Labels == nil {
+// dockerLabel 读取容器标签，inspect 数据缺失时返回空串。
+func dockerLabel(info container.InspectResponse, key string) string {
+	if info.Config == nil {
 		return ""
 	}
-	return info.Config.Labels[ComposeServiceLabel]
+	return info.Config.Labels[key]
+}
+
+func dockerComposeServiceName(info container.InspectResponse) string {
+	return dockerLabel(info, ComposeServiceLabel)
 }
 
 func dockerComposeOneoff(info container.InspectResponse) bool {
-	if info.Config == nil || info.Config.Labels == nil {
-		return false
-	}
-	return strings.EqualFold(info.Config.Labels[ComposeOneoffLabel], "true")
+	return strings.EqualFold(dockerLabel(info, ComposeOneoffLabel), "true")
 }
 
 func applyInspectDNS(svc *types.ServiceConfig, info container.InspectResponse) {
@@ -251,8 +257,25 @@ func applyInspectDNS(svc *types.ServiceConfig, info container.InspectResponse) {
 	}
 }
 
-// swarmServiceLabel 标记 Swarm 任务容器；这类容器的 IPAMConfig 是调度结果而非用户请求。
-const swarmServiceLabel = "com.docker.swarm.service.id"
+// swarmLabelPrefix 是 Swarm 托管对象的标签前缀。
+const swarmLabelPrefix = "com.docker.swarm."
+
+// swarmTaskLabel 是 Swarm 任务 ID 标签，任务 ID 会被写进网络别名。
+const swarmTaskLabel = swarmLabelPrefix + "task.id"
+
+// dockerSwarmManaged 判断容器是否由 Swarm 调度创建；
+// 任务容器可能只带 task.id / node.id 而缺少 service.id，按前缀统一识别。
+func dockerSwarmManaged(info container.InspectResponse) bool {
+	if info.Config == nil {
+		return false
+	}
+	for key := range info.Config.Labels {
+		if strings.HasPrefix(key, swarmLabelPrefix) {
+			return true
+		}
+	}
+	return false
+}
 
 func applyInspectNetworks(svc *types.ServiceConfig, info container.InspectResponse, name string) types.Networks {
 	networkMode := string(info.HostConfig.NetworkMode)
@@ -266,23 +289,26 @@ func applyInspectNetworks(svc *types.ServiceConfig, info container.InspectRespon
 		return nil
 	}
 
+	// 只写用户声明的网络参数：地址仅在非 Swarm 托管时取自 IPAMConfig；
+	// 别名里容器名、Docker 生成的 ID 和 Swarm 任务 ID 都来自运行时。
+	swarmManaged := dockerSwarmManaged(info)
+	taskID := dockerLabel(info, swarmTaskLabel)
+
 	svc.Networks = make(map[string]*types.ServiceNetworkConfig, len(endpoints))
 	projectNetworks := make(types.Networks, len(endpoints))
 	for netName, ep := range endpoints {
 		netCfg := &types.ServiceNetworkConfig{}
 		if ep != nil {
-			if ep.IPAMConfig != nil {
-				// Swarm 任务的 IPAMConfig 由调度器填充，不代表用户指定的地址。
-				if info.Config == nil || info.Config.Labels[swarmServiceLabel] == "" {
-					netCfg.Ipv4Address = ep.IPAMConfig.IPv4Address
-					netCfg.Ipv6Address = ep.IPAMConfig.IPv6Address
-				}
+			if ep.IPAMConfig != nil && !swarmManaged {
+				netCfg.Ipv4Address = ep.IPAMConfig.IPv4Address
+				netCfg.Ipv6Address = ep.IPAMConfig.IPv6Address
 				netCfg.LinkLocalIPs = ep.IPAMConfig.LinkLocalIPs
 			}
 			for _, alias := range ep.Aliases {
-				if alias != name && !isContainerID(alias) {
-					netCfg.Aliases = append(netCfg.Aliases, alias)
+				if alias == name || alias == taskID || isGeneratedID(alias) {
+					continue
 				}
+				netCfg.Aliases = append(netCfg.Aliases, alias)
 			}
 		}
 		svc.Networks[netName] = netCfg
@@ -305,8 +331,8 @@ func applyInspectPorts(svc *types.ServiceConfig, info container.InspectResponse,
 				Target:    target,
 				Published: b.HostPort,
 				HostIP:    b.HostIP,
-				Protocol:  proto,
-				Mode:      "ingress",
+				// tcp 是 compose 默认协议，省略后重建时依然按 tcp 处理。
+				Protocol: diffDefaultString(proto, "tcp"),
 			})
 		}
 	}
@@ -317,8 +343,23 @@ func applyInspectPorts(svc *types.ServiceConfig, info container.InspectResponse,
 		if imageHasExposedPort(imageConfig, string(containerPort)) {
 			continue
 		}
-		svc.Expose = append(svc.Expose, strconv.Itoa(containerPort.Int()))
+		// 同一端口号可能同时存在 tcp/udp，需保留协议后缀区分。
+		value := strconv.Itoa(containerPort.Int())
+		if proto := containerPort.Proto(); proto != "" && proto != "tcp" {
+			value += "/" + proto
+		}
+		svc.Expose = append(svc.Expose, value)
 	}
+	// 端口来自 map 遍历，排序后才能保证反推结果稳定，避免配置对比出现假差异。
+	slices.Sort(svc.Expose)
+	slices.SortFunc(svc.Ports, func(a, b types.ServicePortConfig) int {
+		return cmp.Or(
+			cmp.Compare(a.Target, b.Target),
+			cmp.Compare(a.Protocol, b.Protocol),
+			cmp.Compare(a.Published, b.Published),
+			cmp.Compare(a.HostIP, b.HostIP),
+		)
+	})
 }
 
 func imageHasExposedPort(imageConfig *v1.DockerOCIImageConfig, port string) bool {
@@ -329,21 +370,27 @@ func imageHasExposedPort(imageConfig *v1.DockerOCIImageConfig, port string) bool
 	return ok
 }
 
-func applyInspectVolumes(svc *types.ServiceConfig, info container.InspectResponse, containerDir string) {
+// applyInspectVolumes 反推服务的挂载，并返回需要声明的具名卷（匿名卷不留名字）。
+func applyInspectVolumes(svc *types.ServiceConfig, info container.InspectResponse, containerDir string) types.Volumes {
+	projectVolumes := types.Volumes{}
 	for _, m := range info.Mounts {
 		if m.Destination == "" {
 			continue
 		}
+		source := inspectMountSource(m, containerDir)
+		if source != "" && m.Type == mount.TypeVolume {
+			projectVolumes[source] = types.VolumeConfig{External: true}
+		}
 		// docker mount.Type 值（"bind"/"volume"/"tmpfs"）与 compose VolumeType 字符串一致
 		svc.Volumes = append(svc.Volumes, types.ServiceVolumeConfig{
 			Type:     string(m.Type),
-			Source:   inspectMountSource(m, containerDir),
+			Source:   source,
 			Target:   m.Destination,
 			ReadOnly: !m.RW,
 		})
 	}
 	if len(svc.Volumes) > 0 {
-		return
+		return projectVolumes
 	}
 	for _, bind := range info.HostConfig.Binds {
 		parts := strings.SplitN(bind, ":", 3)
@@ -360,6 +407,7 @@ func applyInspectVolumes(svc *types.ServiceConfig, info container.InspectRespons
 		}
 		svc.Volumes = append(svc.Volumes, vol)
 	}
+	return projectVolumes
 }
 
 func inspectMountSource(m container.MountPoint, containerDir string) string {
@@ -367,9 +415,11 @@ func inspectMountSource(m container.MountPoint, containerDir string) string {
 	case mount.TypeBind:
 		return relativeBindSource(m.Source, containerDir)
 	case mount.TypeVolume:
-		if m.Name != "" {
-			return m.Name
+		// 匿名卷名由 Docker 随机生成，写进 compose 会指向新卷并丢数据；留空由重建复用原卷。
+		if isGeneratedID(m.Name) {
+			return ""
 		}
+		return m.Name
 	}
 	return m.Source
 }
@@ -508,8 +558,8 @@ func extraHostsToMap(hosts []string) types.HostsList {
 	return result
 }
 
-// isContainerID 判断字符串是否为 Docker 容器 ID（12 或 64 位十六进制）
-func isContainerID(s string) bool {
+// isGeneratedID 判断字符串是否为 Docker 生成的标识（容器 ID 12/64 位、匿名卷名 64 位十六进制）。
+func isGeneratedID(s string) bool {
 	if len(s) != 12 && len(s) != 64 {
 		return false
 	}
@@ -522,11 +572,11 @@ func isContainerID(s string) bool {
 }
 
 // restartPolicy 将 Docker RestartPolicy.Name 映射到 compose restart 值。
-// Docker 的 "" 和 "no" 均表示不重启，compose 对应 "no"；
+// Docker 未指定时也返回 "no"，与 compose 默认行为一致，因此不再写入 compose；
 // 其他值（always/on-failure/unless-stopped）直接透传。
 func restartPolicy(name string) string {
-	if name == "" || name == "no" {
-		return "no"
+	if name == "no" {
+		return ""
 	}
 	return name
 }

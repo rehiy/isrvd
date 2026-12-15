@@ -19,12 +19,16 @@ func TestApplyInspectBindFallbackAndPortSkips(t *testing.T) {
 		},
 	}
 	info.Config = &container.Config{ExposedPorts: nat.PortSet{
-		"443/tcp": {}, "7000/tcp": {}, "9000/tcp": {},
+		"443/tcp": {}, "443/udp": {}, "7000/tcp": {}, "9000/tcp": {},
 	}}
 	imageConfig := &v1.DockerOCIImageConfig{ExposedPorts: map[string]struct{}{"9000/tcp": {}}}
 	svc := &types.ServiceConfig{}
-	applyInspectVolumes(svc, info, "/project")
+	projectVolumes := applyInspectVolumes(svc, info, "/project")
 	applyInspectPorts(svc, info, imageConfig)
+
+	if len(projectVolumes) != 0 {
+		t.Fatalf("bind volumes should not be declared: %+v", projectVolumes)
+	}
 
 	if len(svc.Volumes) != 3 || !svc.Volumes[0].ReadOnly || svc.Volumes[0].Target != "/app" || svc.Volumes[1].ReadOnly {
 		t.Fatalf("bind fallback = %+v", svc.Volumes)
@@ -32,7 +36,8 @@ func TestApplyInspectBindFallbackAndPortSkips(t *testing.T) {
 	if len(svc.Ports) != 1 || svc.Ports[0].Published != "8443" {
 		t.Fatalf("published ports = %+v", svc.Ports)
 	}
-	if len(svc.Expose) != 1 || svc.Expose[0] != "7000" {
+	// 已发布端口不重复写入 expose；同号不同协议要保留后缀，否则会退化成重复条目。
+	if len(svc.Expose) != 2 || svc.Expose[0] != "443/udp" || svc.Expose[1] != "7000" {
 		t.Fatalf("exposed ports = %+v", svc.Expose)
 	}
 }
@@ -53,7 +58,7 @@ func TestDockerProjectYAMLFailureBranches(t *testing.T) {
 	info := newInspect("id", "/name", "image")
 	info.Config = &container.Config{Image: "alpine:3", StopSignal: "SIGTERM"}
 	info.HostConfig = &container.HostConfig{}
-	svc, _, err := serviceFromDockerInspect(info, &v1.DockerOCIImageConfig{StopSignal: "SIGKILL"}, "", "svc", "name")
+	svc, _, _, err := serviceFromDockerInspect(info, &v1.DockerOCIImageConfig{StopSignal: "SIGKILL"}, "", "svc", "name")
 	if err != nil || svc.StopSignal != "SIGTERM" {
 		t.Fatalf("stop signal diff = %+v (%v)", svc, err)
 	}

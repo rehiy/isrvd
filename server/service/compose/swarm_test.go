@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/docker/docker/api/types/registry"
 	dockerswarm "github.com/docker/docker/api/types/swarm"
@@ -136,9 +137,14 @@ func TestSwarmComposeDelegatesImagePull(t *testing.T) {
 	}
 }
 
-func TestSwarmRuntimeProjectFiltersOnlyUpdateToken(t *testing.T) {
+func TestSwarmRuntimeProjectFiltersGeneratedLabels(t *testing.T) {
 	service := dockerswarm.Service{Spec: dockerswarm.ServiceSpec{
-		Annotations:  dockerswarm.Annotations{Name: "app", Labels: map[string]string{swarmUpdateTokenLabel: "update", "example.label": "public"}},
+		Annotations: dockerswarm.Annotations{Name: "app", Labels: map[string]string{
+			swarmUpdateTokenLabel:        "update",
+			"example.label":              "public",
+			"com.docker.stack.namespace": "demo",
+			"com.docker.stack.image":     "alpine",
+		}},
 		TaskTemplate: dockerswarm.TaskSpec{ContainerSpec: &dockerswarm.ContainerSpec{Image: "alpine"}},
 	}}
 	raw, err := pkgCompose.ProjectFromSwarmInspect(service, "")
@@ -156,7 +162,171 @@ func TestSwarmRuntimeProjectFiltersOnlyUpdateToken(t *testing.T) {
 	if _, exists := labels[swarmUpdateTokenLabel]; exists || labels["example.label"] != "public" {
 		t.Fatalf("unexpected runtime Compose labels: %v", labels)
 	}
+	for _, key := range []string{"com.docker.stack.namespace", "com.docker.stack.image"} {
+		if _, exists := labels[key]; exists {
+			t.Fatalf("generated label %s kept: %v", key, labels)
+		}
+	}
 	if service.Spec.Labels[swarmUpdateTokenLabel] != "update" {
 		t.Fatal("runtime Compose projection mutated the source service")
 	}
+}
+
+func TestSwarmRuntimeProjectDropsDefaultDeployValues(t *testing.T) {
+	render := func(t *testing.T, service dockerswarm.Service) string {
+		t.Helper()
+		raw, err := pkgCompose.ProjectFromSwarmInspect(service, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if raw.Services["app"].Deploy == nil {
+			t.Fatal("SDK conversion must keep the deploy section")
+		}
+		project, err := swarmRuntimeProject(service, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		project.Name = "demo"
+		data, err := pkgCompose.ProjectToYAML(project)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	t.Run("默认值不写进 Compose", func(t *testing.T) {
+		zero := time.Duration(0)
+		maxZero := uint64(0)
+		one := uint64(1)
+		// 与 docker service inspect 对未声明参数的返回一致：默认值同样出现在 spec 里。
+		data := render(t, dockerswarm.Service{Spec: dockerswarm.ServiceSpec{
+			Annotations: dockerswarm.Annotations{Name: "app"},
+			TaskTemplate: dockerswarm.TaskSpec{
+				ContainerSpec: &dockerswarm.ContainerSpec{Image: "alpine"},
+				Resources: &dockerswarm.ResourceRequirements{
+					Limits:       &dockerswarm.Limit{},
+					Reservations: &dockerswarm.Resources{},
+				},
+				Placement:     &dockerswarm.Placement{},
+				RestartPolicy: &dockerswarm.RestartPolicy{Condition: dockerswarm.RestartPolicyConditionAny, Delay: &zero, MaxAttempts: &maxZero, Window: &zero},
+			},
+			Mode: dockerswarm.ServiceMode{Replicated: &dockerswarm.ReplicatedService{Replicas: &one}},
+			EndpointSpec: &dockerswarm.EndpointSpec{
+				Mode: dockerswarm.ResolutionModeVIP,
+				Ports: []dockerswarm.PortConfig{
+					{TargetPort: 80, PublishedPort: 8080, Protocol: dockerswarm.PortConfigProtocolTCP, PublishMode: dockerswarm.PortConfigPublishModeIngress},
+				},
+			},
+			UpdateConfig: &dockerswarm.UpdateConfig{
+				Parallelism: 1, FailureAction: "pause", Monitor: 5 * time.Second, Order: "stop-first",
+			},
+			RollbackConfig: &dockerswarm.UpdateConfig{
+				Parallelism: 1, FailureAction: "pause", Monitor: 5 * time.Second, Order: "stop-first",
+			},
+		}})
+		if strings.Contains(data, "deploy:") {
+			t.Fatalf("默认值不应反推为 Compose 配置：\n%s", data)
+		}
+		for _, unwanted := range []string{"mode: ingress", "protocol: tcp"} {
+			if strings.Contains(data, unwanted) {
+				t.Fatalf("默认值 %q 不应反推为 Compose 配置：\n%s", unwanted, data)
+			}
+		}
+	})
+	t.Run("显式声明保留", func(t *testing.T) {
+		zero := time.Duration(0)
+		maxThree := uint64(3)
+		three := uint64(3)
+		two := uint64(2)
+		data := render(t, dockerswarm.Service{Spec: dockerswarm.ServiceSpec{
+			Annotations: dockerswarm.Annotations{Name: "app"},
+			TaskTemplate: dockerswarm.TaskSpec{
+				ContainerSpec: &dockerswarm.ContainerSpec{Image: "alpine"},
+				Resources: &dockerswarm.ResourceRequirements{
+					Limits:       &dockerswarm.Limit{NanoCPUs: 500000000},
+					Reservations: &dockerswarm.Resources{},
+				},
+				RestartPolicy: &dockerswarm.RestartPolicy{Condition: dockerswarm.RestartPolicyConditionOnFailure, Delay: &zero, MaxAttempts: &maxThree},
+			},
+			Mode: dockerswarm.ServiceMode{Replicated: &dockerswarm.ReplicatedService{Replicas: &three}},
+			EndpointSpec: &dockerswarm.EndpointSpec{
+				Mode: dockerswarm.ResolutionModeDNSRR,
+				Ports: []dockerswarm.PortConfig{
+					{TargetPort: 80, PublishedPort: 8080, Protocol: dockerswarm.PortConfigProtocolTCP, PublishMode: dockerswarm.PortConfigPublishModeIngress},
+					{TargetPort: 53, PublishedPort: 5353, Protocol: dockerswarm.PortConfigProtocolUDP, PublishMode: dockerswarm.PortConfigPublishModeHost},
+				},
+			},
+			UpdateConfig:   &dockerswarm.UpdateConfig{Parallelism: two, FailureAction: "pause", Monitor: 5 * time.Second, Order: "start-first"},
+			RollbackConfig: &dockerswarm.UpdateConfig{Parallelism: 1, FailureAction: "pause", Monitor: 5 * time.Second, Order: "stop-first"},
+		}})
+		for _, want := range []string{"replicas: 3", "endpoint_mode: dnsrr", "condition: on-failure", "max_attempts: 3", "cpus", "parallelism: 2", "order: start-first", "protocol: udp", "mode: host"} {
+			if !strings.Contains(data, want) {
+				t.Fatalf("%q missing from runtime Compose:\n%s", want, data)
+			}
+		}
+		for _, unwanted := range []string{"mode: replicated", "rollback_config", "failure_action", "monitor:", "parallelism: 1", "mode: ingress", "protocol: tcp"} {
+			if strings.Contains(data, unwanted) {
+				t.Fatalf("%q should not be reverse-derived:\n%s", unwanted, data)
+			}
+		}
+	})
+	t.Run("反推结果重新部署得到同一个服务", func(t *testing.T) {
+		zero := time.Duration(0)
+		maxThree := uint64(3)
+		three := uint64(3)
+		two := uint64(2)
+		data := render(t, dockerswarm.Service{Spec: dockerswarm.ServiceSpec{
+			Annotations: dockerswarm.Annotations{Name: "app"},
+			TaskTemplate: dockerswarm.TaskSpec{
+				ContainerSpec: &dockerswarm.ContainerSpec{Image: "alpine"},
+				Resources: &dockerswarm.ResourceRequirements{
+					Limits:       &dockerswarm.Limit{NanoCPUs: 500000000, MemoryBytes: 64 << 20},
+					Reservations: &dockerswarm.Resources{},
+				},
+				RestartPolicy: &dockerswarm.RestartPolicy{Condition: dockerswarm.RestartPolicyConditionOnFailure, Delay: &zero, MaxAttempts: &maxThree},
+			},
+			Mode: dockerswarm.ServiceMode{Replicated: &dockerswarm.ReplicatedService{Replicas: &three}},
+			EndpointSpec: &dockerswarm.EndpointSpec{
+				Mode: dockerswarm.ResolutionModeDNSRR,
+				Ports: []dockerswarm.PortConfig{
+					{TargetPort: 80, PublishedPort: 8080, Protocol: dockerswarm.PortConfigProtocolTCP, PublishMode: dockerswarm.PortConfigPublishModeIngress},
+					{TargetPort: 53, PublishedPort: 5353, Protocol: dockerswarm.PortConfigProtocolUDP, PublishMode: dockerswarm.PortConfigPublishModeHost},
+				},
+			},
+			UpdateConfig: &dockerswarm.UpdateConfig{Parallelism: two, FailureAction: "pause", Monitor: 5 * time.Second, Order: "start-first"},
+		}})
+		project, err := pkgCompose.ProjectLoadContent(t.Context(), data, t.TempDir(), "demo", nil)
+		if err != nil {
+			t.Fatalf("反推的 Compose 无法加载：%v\n%s", err, data)
+		}
+		spec, err := pkgCompose.ServiceToSwarmSpec(project, project.Services["app"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		// 用户声明的每一项都必须还原成原来的 service spec，默认值可以靠 Docker 补齐。
+		if spec.Mode.Replicated == nil || spec.Mode.Replicated.Replicas == nil || *spec.Mode.Replicated.Replicas != 3 {
+			t.Fatalf("replicas lost: %+v", spec.Mode)
+		}
+		if spec.EndpointSpec.Mode != dockerswarm.ResolutionModeDNSRR {
+			t.Fatalf("endpoint mode lost: %q", spec.EndpointSpec.Mode)
+		}
+		limits := spec.TaskTemplate.Resources.Limits
+		if limits == nil || limits.NanoCPUs != 500000000 || limits.MemoryBytes != 64<<20 {
+			t.Fatalf("limits lost: %+v", limits)
+		}
+		policy := spec.TaskTemplate.RestartPolicy
+		if policy == nil || policy.Condition != dockerswarm.RestartPolicyConditionOnFailure || policy.MaxAttempts == nil || *policy.MaxAttempts != 3 {
+			t.Fatalf("restart policy lost: %+v", policy)
+		}
+		if spec.UpdateConfig == nil || spec.UpdateConfig.Parallelism != 2 || spec.UpdateConfig.Order != "start-first" {
+			t.Fatalf("update config lost: %+v", spec.UpdateConfig)
+		}
+		if spec.RollbackConfig != nil {
+			t.Fatalf("全默认的 rollback config 不应存在：%+v", spec.RollbackConfig)
+		}
+		ports := spec.EndpointSpec.Ports
+		if len(ports) != 2 || ports[0].TargetPort != 80 || ports[0].Protocol != dockerswarm.PortConfigProtocolTCP || ports[0].PublishMode != dockerswarm.PortConfigPublishModeIngress ||
+			ports[1].TargetPort != 53 || ports[1].Protocol != dockerswarm.PortConfigProtocolUDP || ports[1].PublishMode != dockerswarm.PortConfigPublishModeHost {
+			t.Fatalf("ports lost: %+v", ports)
+		}
+	})
 }

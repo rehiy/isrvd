@@ -266,6 +266,90 @@ func TestDockerInspectNetworkAddresses(t *testing.T) {
 	}
 }
 
+func TestDockerInspectDropsSwarmAssignedAddresses(t *testing.T) {
+	for name, labels := range map[string]map[string]string{
+		"service": {"com.docker.swarm.service.id": "svc"},
+		"task":    {"com.docker.swarm.task.id": "task"},
+		"node":    {"com.docker.swarm.node.id": "node"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			labels[ComposeProjectLabel] = "demo"
+			labels[ComposeServiceLabel] = "web"
+			info := newInspect("abcdef123456", "/demo-web-1", "sha256:image")
+			info.Config = &container.Config{Image: "alpine:3", Labels: labels}
+			info.HostConfig = &container.HostConfig{NetworkMode: "overlay-net"}
+			info.NetworkSettings = &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
+				"overlay-net": {
+					Aliases:           []string{"demo-web-1", "web"},
+					IPAMConfig:        &network.EndpointIPAMConfig{IPv4Address: "198.51.100.2", IPv6Address: "2001:db8::3", LinkLocalIPs: []string{"169.254.1.2"}},
+					IPAddress:         "198.51.100.2",
+					GlobalIPv6Address: "2001:db8::3",
+				},
+			}}
+			yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			// 调度分配的地址与 link-local 地址都不是用户声明的，反向输出会让重建失败。
+			for _, unwanted := range []string{"ipv4_address", "ipv6_address", "link_local_ips", "198.51.100.2", "2001:db8::3"} {
+				if strings.Contains(yaml, unwanted) {
+					t.Fatalf("generated yaml should not contain %s:\n%s", unwanted, yaml)
+				}
+			}
+			if !strings.Contains(yaml, "overlay-net") {
+				t.Fatalf("network attachment dropped:\n%s", yaml)
+			}
+		})
+	}
+}
+
+func TestDockerInspectIgnoresRuntimeInjectedValues(t *testing.T) {
+	anonymous := strings.Repeat("d", 64)
+	info := newInspect("abcdef123456", "/demo-web-1", "sha256:image")
+	info.Config = &container.Config{
+		Image:  "alpine:3",
+		Labels: map[string]string{ComposeProjectLabel: "demo", ComposeServiceLabel: "web"},
+	}
+	info.HostConfig = &container.HostConfig{
+		NetworkMode:   "demo_default",
+		RestartPolicy: container.RestartPolicy{Name: "no"}, // Docker 未指定时同样返回 no
+		PortBindings:  nat.PortMap{"80/tcp": {{HostPort: "8080"}}},
+	}
+	info.Mounts = []container.MountPoint{
+		{Type: mount.TypeVolume, Name: anonymous, Source: "/var/lib/docker/volumes/" + anonymous + "/_data", Destination: "/data", RW: true},
+		{Type: mount.TypeVolume, Name: "app-data", Source: "/var/lib/docker/volumes/app-data/_data", Destination: "/var/data", RW: true},
+	}
+	info.NetworkSettings = &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
+		"demo_default": {Aliases: []string{"demo-web-1", "web", "abcdef123456", "extra"}},
+	}}
+	yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 匿名卷名、默认重启策略、端口上的默认值都来自运行时，不应写进 compose。
+	for _, unwanted := range []string{anonymous, "restart:", "mode: ingress", "protocol: tcp"} {
+		if strings.Contains(yaml, unwanted) {
+			t.Fatalf("generated yaml should not contain %q:\n%s", unwanted, yaml)
+		}
+	}
+	project, err := ProjectLoadContent(t.Context(), yaml, t.TempDir(), "demo", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := project.Services["web"]
+	// 匿名卷只保留挂载点，命名卷保留卷名，避免重建时绑定到新卷。
+	if len(svc.Volumes) != 2 || svc.Volumes[0].Source != "" || svc.Volumes[0].Target != "/data" || svc.Volumes[1].Source != "app-data" {
+		t.Fatalf("volumes = %+v", svc.Volumes)
+	}
+	// 用户别名保留，容器名与服务名别名按原样保留供 isrvd 重建 DNS，容器 ID 丢弃。
+	if !reflect.DeepEqual(svc.Networks["demo_default"].Aliases, []string{"web", "extra"}) {
+		t.Fatalf("aliases = %v", svc.Networks["demo_default"].Aliases)
+	}
+	if strings.Contains(yaml, "abcdef123456") {
+		t.Fatalf("container id alias kept:\n%s", yaml)
+	}
+}
+
 func TestDockerComposeServiceAliasRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	info := newInspect("abcdef123456", "/demo-web-1", "sha256:image")
@@ -295,6 +379,35 @@ func TestDockerComposeServiceAliasRoundTrip(t *testing.T) {
 	if endpoint == nil || !reflect.DeepEqual(endpoint.Aliases, []string{"web"}) {
 		t.Fatalf("service alias not preserved: %+v", endpoint)
 	}
+	// 单机部署创建的容器不带声明地址，重建时也不应凭空生成 IPAMConfig。
+	if endpoint.IPAMConfig != nil {
+		t.Fatalf("undeclared address turned into a fixed IP: %+v", endpoint.IPAMConfig)
+	}
+}
+
+func TestDockerInspectIgnoresEmptyIPAMConfig(t *testing.T) {
+	// 旧版 CLI / docker network connect 未指定 --ip 时可能提交空 IPAMConfig。
+	info := newInspect("abcdef123456", "/demo-web-1", "sha256:image")
+	info.Config = &container.Config{Image: "alpine:3", Labels: map[string]string{
+		ComposeProjectLabel: "demo", ComposeServiceLabel: "web",
+	}}
+	info.HostConfig = &container.HostConfig{NetworkMode: "demo_default"}
+	info.NetworkSettings = &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
+		"demo_default": {
+			Aliases:    []string{"demo-web-1", "web"},
+			IPAMConfig: &network.EndpointIPAMConfig{},
+			IPAddress:  "172.18.0.2",
+		},
+	}}
+	yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, unwanted := range []string{"ipv4_address", "ipv6_address", "link_local_ips", "172.18.0.2"} {
+		if strings.Contains(yaml, unwanted) {
+			t.Fatalf("generated yaml should not contain %s:\n%s", unwanted, yaml)
+		}
+	}
 }
 
 func TestDockerProjectYAMLFromInspects(t *testing.T) {
@@ -311,9 +424,11 @@ func TestDockerProjectYAMLFromInspects(t *testing.T) {
 			t.Fatalf("yaml missing %q:\n%s", want, yaml)
 		}
 	}
-	// 反推结果不包含具名 volume 声明，加载时按生成的挂载名补齐声明。
-	declared := yaml + "\nvolumes:\n  app-data:\n    external: true\n"
-	if _, err := ProjectLoadContent(t.Context(), declared, dir, "web", nil); err != nil {
+	// 具名卷由反推结果自行声明为 external，加载时不再需要补齐。
+	if !strings.Contains(yaml, "volumes:\n  app-data:\n    external: true") {
+		t.Fatalf("named volume declaration missing:\n%s", yaml)
+	}
+	if _, err := ProjectLoadContent(t.Context(), yaml, dir, "web", nil); err != nil {
 		t.Fatalf("generated yaml is not loadable: %v", err)
 	}
 
@@ -336,11 +451,11 @@ func TestMarshalDockerValueConverters(t *testing.T) {
 		in   string
 		want bool
 	}{{"abcdef123456", true}, {strings.Repeat("a", 64), true}, {"abcdef12345", false}, {"ABCDEF123456", false}, {strings.Repeat("z", 12), false}} {
-		if got := isContainerID(tt.in); got != tt.want {
-			t.Fatalf("isContainerID(%q) = %v", tt.in, got)
+		if got := isGeneratedID(tt.in); got != tt.want {
+			t.Fatalf("isGeneratedID(%q) = %v", tt.in, got)
 		}
 	}
-	if restartPolicy("") != "no" || restartPolicy("no") != "no" || restartPolicy("always") != "always" {
+	if restartPolicy("") != "" || restartPolicy("no") != "" || restartPolicy("always") != "always" {
 		t.Fatal("restartPolicy mapping changed")
 	}
 	if got := extraHostsToMap([]string{"a:1.1.1.1", "a:2.2.2.2", ":bad", "broken"}); len(got) != 1 || len(got["a"]) != 2 {

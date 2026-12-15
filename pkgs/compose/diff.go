@@ -62,8 +62,34 @@ func diffLabels(containerLabels map[string]string, imageConfig *v1.DockerOCIImag
 	return result
 }
 
+// generatedLabelPrefixes 是运行时注入的标签前缀：
+// Compose/Swarm 元数据、stack 命名空间，以及 isrvd 自身的部署记账。
+var generatedLabelPrefixes = []string{"com.docker.compose.", "com.docker.swarm.", "com.docker.stack.", "io.isrvd."}
+
 func ignoreGeneratedDockerLabel(key string) bool {
-	return strings.HasPrefix(key, "com.docker.compose.") || strings.HasPrefix(key, "com.docker.swarm.")
+	for _, prefix := range generatedLabelPrefixes {
+		if strings.HasPrefix(key, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// DropGeneratedLabels 返回移除运行时注入标签后的副本，结果为空时返回 nil。
+func DropGeneratedLabels(labels map[string]string) map[string]string {
+	if len(labels) == 0 {
+		return nil
+	}
+	result := make(map[string]string, len(labels))
+	for key, value := range labels {
+		if !ignoreGeneratedDockerLabel(key) {
+			result[key] = value
+		}
+	}
+	if len(result) == 0 {
+		return nil
+	}
+	return result
 }
 
 // diffString 若容器字段值与镜像默认值相同则返回空字符串（不写入 compose）

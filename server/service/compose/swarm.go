@@ -125,15 +125,21 @@ func (s *Service) SwarmInspect(ctx context.Context, name string, forceRuntime bo
 	return detail, err
 }
 
+// swarmRuntimeProject 在 SDK 转换结果上剥离运行时注入的标签和默认值，只保留用户声明的部分。
 func swarmRuntimeProject(service swarm.Service, installDir string) (*types.Project, error) {
 	project, err := compose.ProjectFromSwarmInspect(service, installDir)
 	if err != nil {
 		return nil, err
 	}
-	for _, config := range project.Services {
+	for name, config := range project.Services {
 		if config.Deploy != nil {
-			delete(config.Deploy.Labels, swarmUpdateTokenLabel)
+			config.Deploy.Labels = compose.DropGeneratedLabels(config.Deploy.Labels)
+			if compose.DropDefaultDeployValues(config.Deploy) {
+				config.Deploy = nil
+			}
 		}
+		compose.DropDefaultPortValues(config.Ports)
+		project.Services[name] = config
 	}
 	return project, nil
 }

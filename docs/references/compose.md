@@ -204,7 +204,7 @@ services:
               capabilities: [gpu]
 ```
 
-从运行态反推 `compose.yml` 时，bind mount 的 `source` 尽量输出为相对路径，命名卷只输出卷名；反推结果与镜像默认配置做差分，避免重复写入 `CMD`、`ENTRYPOINT`、`ENV` 等字段。反推结果保留网络连接、别名和容器声明的固定地址；Swarm 任务由调度器分配的地址以及运行时的动态地址不会写成 `ipv4_address` 或 `ipv6_address`。读取已有的 `compose.yml` 时，文件内容不会被修改。
+从运行态反推 `compose.yml` 时，只写用户声明的参数，运行态注入的默认值一律丢弃。bind mount 的 `source` 尽量输出为相对路径；具名卷输出卷名并在顶层 `volumes` 中声明为 `external: true`，匿名卷只保留挂载点（Docker 生成的随机卷名不写入，重建时复用原卷）。反推结果与镜像默认配置做差分，避免重复写入 `CMD`、`ENTRYPOINT`、`ENV`、`LABEL` 等字段；Docker 默认重启策略（`no`）、端口默认的 `protocol: tcp` 与 Swarm 专有的 `mode: ingress`、容器 ID 与服务名之外的注入别名同样不写入。网络部分保留连接、别名和容器声明的固定地址；Swarm 托管的容器（按 `com.docker.swarm.*` 标签识别）其地址与任务 ID 别名由调度器生成，不会写成 `ipv4_address`、`ipv6_address` 或 `link_local_ips`。读取已有的 `compose.yml` 时，文件内容不会被修改。
 
 外部 Compose 项目接管说明：
 
@@ -261,15 +261,15 @@ Swarm 服务编辑窗口点击「提交更新」后直接提交。
 
 ### 部署策略与网络别名
 
-以下字段在创建服务时下发到 Docker ServiceSpec，并在运行态反推 Compose 时保留，供再次编辑、保存或重部署：
+以下字段在创建服务时下发到 Docker ServiceSpec，并在运行态反推 Compose 时保留，供再次编辑、保存或重部署；取值等于 Docker 默认值的不写出：
 
 | Compose 字段 | Docker ServiceSpec 字段 | 空值、零值与默认值 |
 |---|---|---|
 | `services.<svc>.networks.<network>.aliases` | `TaskTemplate.Networks[].Aliases` | 未填写或 `[]` 表示不配置额外别名；网络简写或空网络配置仍可使用 |
 | `deploy.restart_policy.condition` | `TaskTemplate.RestartPolicy.Condition` | 支持 `none`、`on-failure`、`any`；未填写由 Docker 默认使用 `any` |
 | `deploy.restart_policy.delay` | `TaskTemplate.RestartPolicy.Delay` | 未填写保留 Docker 默认延迟；显式 `0s` 表示立即重试，与未填写不同 |
-| `deploy.restart_policy.max_attempts` | `TaskTemplate.RestartPolicy.MaxAttempts` | 未填写或 `0` 表示不限制重试次数；显式零值在回读 YAML 中保留 |
-| `deploy.restart_policy.window` | `TaskTemplate.RestartPolicy.Window` | 按时长传递；显式 `0s` 保留，表示不限制重试计数窗口 |
+| `deploy.restart_policy.max_attempts` | `TaskTemplate.RestartPolicy.MaxAttempts` | 未填写或 `0` 都表示不限制重试次数，两者等价，反推时不单独写出 |
+| `deploy.restart_policy.window` | `TaskTemplate.RestartPolicy.Window` | 按时长传递；`0s` 与未填写都表示不限制重试计数窗口，反推时不单独写出 |
 | `deploy.update_config.parallelism` / `deploy.rollback_config.parallelism` | `UpdateConfig.Parallelism` / `RollbackConfig.Parallelism` | 策略存在但未填写该字段时使用 `1`；显式 `0` 表示全部并行，回读、保存后仍为 `0` |
 | `deploy.update_config.delay` / `deploy.rollback_config.delay` | `UpdateConfig.Delay` / `RollbackConfig.Delay` | 未填写或 `0s` 表示批次之间不等待 |
 | `deploy.update_config.failure_action` / `deploy.rollback_config.failure_action` | `UpdateConfig.FailureAction` / `RollbackConfig.FailureAction` | 更新支持 `pause` / `continue` / `rollback`；回滚支持 `pause` / `continue`；默认 `pause` |
@@ -277,7 +277,7 @@ Swarm 服务编辑窗口点击「提交更新」后直接提交。
 | `deploy.update_config.max_failure_ratio` / `deploy.rollback_config.max_failure_ratio` | `UpdateConfig.MaxFailureRatio` / `RollbackConfig.MaxFailureRatio` | 未填写或 `0` 表示不容忍失败；非零比例原样传递 |
 | `deploy.update_config.order` / `deploy.rollback_config.order` | `UpdateConfig.Order` / `RollbackConfig.Order` | 支持 `stop-first` / `start-first`，默认 `stop-first` |
 
-整段策略未填写时不创建对应 ServiceSpec 对象，交由 Docker 使用默认策略；`{}` 表示使用该策略的默认值。当前 Compose 解析器不接受这三段策略的显式 `null`，需要使用 `{}` 或删除该字段。运行态读取包含 Docker 补齐后的默认值，因此 YAML 文本可能与输入不同；重新保存保留的是已支持转换的生效策略，未支持转换的字段不能保证保留。时长字段支持 `ms`、`s`、`m` 等单位。
+整段策略未填写时不创建对应 ServiceSpec 对象，交由 Docker 使用默认策略；`{}` 表示使用该策略的默认值。当前 Compose 解析器不接受这三段策略的显式 `null`，需要使用 `{}` 或删除该字段。运行态读取使用 Docker 补齐后的 ServiceSpec，但只有与默认值不同的部分会写回 YAML：`deploy.mode`（`replicated`）、`replicas: 1`、`endpoint_mode: vip`、空的 `limits` / `reservations`、`restart_policy`（`condition: any` 且各项为 `0`）、整段为默认值的 `update_config` / `rollback_config`（`parallelism: 1`、`failure_action: pause`、`monitor: 5s`、`order: stop-first`）都不会出现在反推结果里，省略后 Docker 会补回同样的值。因此 YAML 文本可能与输入不同；重新保存保留的是已支持转换的生效策略，未支持转换的字段不能保证保留。时长字段支持 `ms`、`s`、`m` 等单位。
 
 例如 `stack.yml`：
 
