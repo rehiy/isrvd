@@ -1,6 +1,8 @@
 <script lang="ts">
 import { Component, Vue, toNative } from 'vue-facing-decorator'
 
+import { runInBatches } from '@/helper/batch'
+
 import BaseModal from '@/component/modal.vue'
 
 import type { FileInfo, ExplorerAdapter } from '../types'
@@ -36,12 +38,10 @@ class DeleteModal extends Vue {
         }
         this.loading = true
         try {
-            for (let i = 0; i < this.files.length; i += 5) {
-                const batch = this.files.slice(i, i + 5)
-                await Promise.all(batch.map(f => this.adapter?.remove(f.path, f.isDir)))
-            }
-            this.$emit('success')
+            const adapter = this.adapter
+            await runInBatches(this.files, 5, f => adapter.remove(f.path, f.isDir))
             this.isOpen = false
+            this.$emit('success')
         } finally {
             this.loading = false
         }

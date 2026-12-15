@@ -36,8 +36,8 @@ class ChmodModal extends Vue {
         this.loading = true
         try {
             await this.adapter.chmod(this.formData.path, this.formData.mode)
-            this.$emit('success')
             this.isOpen = false
+            this.$emit('success')
         } finally {
             this.loading = false
         }

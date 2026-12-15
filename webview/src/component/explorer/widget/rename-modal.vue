@@ -2,6 +2,8 @@
 import { useId } from 'vue'
 import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
+import { runInBatches } from '@/helper/batch'
+
 import BaseModal from '@/component/modal.vue'
 
 import type { FileInfo, ExplorerAdapter } from '../types'
@@ -89,17 +91,10 @@ class RenameModal extends Vue {
         }
         this.loading = true
         try {
-            for (let i = 0; i < this.files.length; i += 5) {
-                const batch = this.files.slice(i, i + 5)
-                await Promise.all(
-                    batch.map(f => {
-                        const newPath = this.toAbs(this.resolveTarget(f), f)
-                        return this.adapter?.rename(f.path, newPath)
-                    })
-                )
-            }
-            this.$emit('success')
+            const adapter = this.adapter
+            await runInBatches(this.files, 5, f => adapter.rename(f.path, this.toAbs(this.resolveTarget(f), f)))
             this.isOpen = false
+            this.$emit('success')
         } finally {
             this.loading = false
         }

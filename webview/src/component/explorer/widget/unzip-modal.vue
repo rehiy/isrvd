@@ -34,8 +34,8 @@ class UnzipModal extends Vue {
         this.loading = true
         try {
             await this.adapter.unzip?.(this.file.path, this.targetDir.trim() || undefined)
-            this.$emit('success')
             this.isOpen = false
+            this.$emit('success')
         } finally {
             this.loading = false
         }

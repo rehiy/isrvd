@@ -29,8 +29,8 @@ class ZipModal extends Vue {
         this.loading = true
         try {
             await this.adapter.zip?.(this.file.path)
-            this.$emit('success')
             this.isOpen = false
+            this.$emit('success')
         } finally {
             this.loading = false
         }

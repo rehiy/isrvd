@@ -36,8 +36,8 @@ class CreateModal extends Vue {
         try {
             const path = this.currentPath.replace(/\/+$/, '') + '/' + this.formData.name.trim()
             await this.adapter.createFile?.(path, this.formData.content)
-            this.$emit('success')
             this.isOpen = false
+            this.$emit('success')
         } finally {
             this.loading = false
         }

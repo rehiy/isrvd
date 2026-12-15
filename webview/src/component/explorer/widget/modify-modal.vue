@@ -64,8 +64,8 @@ class ModifyModal extends Vue {
         try {
             await this.adapter.writeFile(this.formData.path, this.formData.content)
             this.portal.showNotification('success', this.$t('文件保存成功'))
-            this.$emit('success')
             this.isOpen = false
+            this.$emit('success')
         } finally {
             this.loading = false
             this.saving = false
