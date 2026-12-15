@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"isrvd/server/config"
-	docker "isrvd/server/service/docker"
+	"isrvd/server/service/docker"
 )
 
 func newRegistryHandlerApp(t *testing.T) *App {

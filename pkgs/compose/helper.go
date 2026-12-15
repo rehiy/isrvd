@@ -108,6 +108,7 @@ func buildServiceLabels(project *types.Project, svc types.ServiceConfig, extraLa
 	maps.Copy(labels, extraLabels)
 	return labels
 }
+
 // healthConfigFromService 将 compose 的 healthcheck 定义转为容器健康检查配置。
 // 未声明 healthcheck 时返回 nil。Test 与源配置不共享底层数组。
 func healthConfigFromService(svc types.ServiceConfig) (*container.HealthConfig, error) {
