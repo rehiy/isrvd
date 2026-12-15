@@ -96,11 +96,14 @@ func (p *PreparedReload) Release() {
 }
 
 // Update 在配置副本上串行修改，持久化成功后发布新快照；可选回调用于同步运行态派生数据。
-func Update(mutator func(*Snapshot) error, afterPublish ...func(*Snapshot)) error {
-	updateMu.Lock()
+// ctx 约束锁等待及存储访问，请求取消时写入不会继续占用串行边界。
+func Update(ctx context.Context, mutator func(*Snapshot) error, afterPublish ...func(*Snapshot)) error {
+	if err := updateMu.LockContext(ctx); err != nil {
+		return err
+	}
 	defer updateMu.Unlock()
 
-	candidate, err := updateSnapshot(context.Background(), nil, mutator)
+	candidate, err := updateSnapshot(ctx, nil, mutator)
 	if err != nil {
 		return err
 	}

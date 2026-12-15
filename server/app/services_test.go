@@ -133,7 +133,7 @@ func TestReloadProbesBeforeInterruptingRequests(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("accepted reload did not cancel the old request")
 	}
-	if err := config.Update(func(*config.Snapshot) error { return nil }); !errors.Is(err, config.ErrReloadPending) {
+	if err := config.Update(context.Background(), func(*config.Snapshot) error { return nil }); !errors.Is(err, config.ErrReloadPending) {
 		t.Fatalf("configuration write during request drain returned %v", err)
 	}
 	writeConfig("during-drain.example.test")

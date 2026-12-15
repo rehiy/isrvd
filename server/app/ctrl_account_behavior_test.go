@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -22,7 +23,7 @@ func newAccountHandlerApp(t *testing.T) *App {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := config.Update(func(draft *config.Snapshot) error {
+	if err := config.Update(context.Background(), func(draft *config.Snapshot) error {
 		draft.Password.Disabled = false
 		draft.Members = map[string]*config.MemberConfig{
 			"member": {Username: "member", Password: hash, Founder: true},
@@ -92,7 +93,7 @@ func TestAccountMemberHandlerSuccessPaths(t *testing.T) {
 func TestAccountPasskeyCredentialHandlerSuccessPaths(t *testing.T) {
 	app := newAccountHandlerApp(t)
 	credentialID := "credential-1"
-	if err := config.Update(func(draft *config.Snapshot) error {
+	if err := config.Update(context.Background(), func(draft *config.Snapshot) error {
 		draft.Members["member"].Passkeys = []*config.PasskeyCredential{{IDBase64: credentialID, DisplayName: "old"}}
 		return nil
 	}); err != nil {

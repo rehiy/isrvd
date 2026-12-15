@@ -1,6 +1,7 @@
 package account
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"net/http"
@@ -23,7 +24,7 @@ func newPasskeyService() *Service {
 func initPasskeyConfig(t *testing.T) *Service {
 	t.Helper()
 	initAccountConfig(t)
-	if err := config.Update(func(draft *config.Snapshot) error {
+	if err := config.Update(context.Background(), func(draft *config.Snapshot) error {
 		draft.Passkey.Enabled = true
 		draft.Passkey.RPName = "iSrvd"
 		draft.Passkey.RPID = "localhost"
@@ -78,7 +79,7 @@ func TestInitPasskeyBranches(t *testing.T) {
 
 func TestPasskeyRegistrationAndLoginBegin(t *testing.T) {
 	s := initPasskeyConfig(t)
-	if err := config.Update(func(draft *config.Snapshot) error {
+	if err := config.Update(context.Background(), func(draft *config.Snapshot) error {
 		draft.Members["bob"].Passkeys = []*config.PasskeyCredential{{
 			IDBase64:        base64.RawURLEncoding.EncodeToString([]byte("credential-id")),
 			PublicKeyBase64: base64.RawURLEncoding.EncodeToString([]byte("public-key")),
@@ -163,16 +164,16 @@ func TestPasskeyCredentialManagement(t *testing.T) {
 	if list, err := s.PasskeyCredentialList("bob"); err != nil || len(list) != 0 {
 		t.Fatalf("empty credentials = %+v, %v", list, err)
 	}
-	if err := s.PasskeyCredentialNameUpdate("bob", credID, "name"); err == nil {
+	if err := s.PasskeyCredentialNameUpdate(context.Background(), "bob", credID, "name"); err == nil {
 		t.Fatal("unknown credential renamed")
 	}
-	if err := s.PasskeyCredentialDelete("bob", credID); err == nil {
+	if err := s.PasskeyCredentialDelete(context.Background(), "bob", credID); err == nil {
 		t.Fatal("unknown credential deleted")
 	}
-	if err := s.PasskeyCredentialDelete("missing", credID); err == nil {
+	if err := s.PasskeyCredentialDelete(context.Background(), "missing", credID); err == nil {
 		t.Fatal("unknown member delete accepted")
 	}
-	if err := config.Update(func(draft *config.Snapshot) error {
+	if err := config.Update(context.Background(), func(draft *config.Snapshot) error {
 		draft.Members["bob"].Passkeys = []*config.PasskeyCredential{
 			nil,
 			{IDBase64: credID, PublicKeyBase64: base64.RawURLEncoding.EncodeToString([]byte("public-key")), AAGUIDBase64: base64.RawURLEncoding.EncodeToString([]byte("aaguid")), SignCount: 2, BackupEligible: true, DisplayName: "Key"},
@@ -189,18 +190,18 @@ func TestPasskeyCredentialManagement(t *testing.T) {
 	if again, err := s.PasskeyCredentialList("bob"); err != nil || again[0].DisplayName != "Key" {
 		t.Fatal("credential list did not return copies")
 	}
-	if err := s.PasskeyCredentialNameUpdate("bob", credID, "Renamed"); err != nil {
+	if err := s.PasskeyCredentialNameUpdate(context.Background(), "bob", credID, "Renamed"); err != nil {
 		t.Fatalf("rename: %v", err)
 	}
 	if got := config.Current().Members["bob"].Passkeys[0].DisplayName; got != "Renamed" {
 		t.Fatalf("renamed = %q", got)
 	}
-	if err := s.PasskeyCredentialNameUpdate("missing", credID, "x"); err == nil {
+	if err := s.PasskeyCredentialNameUpdate(context.Background(), "missing", credID, "x"); err == nil {
 		t.Fatal("unknown member rename accepted")
 	}
 	s.credIndex[credID] = "bob"
 	s.signCounts[credID] = 2
-	if err := s.PasskeyCredentialDelete("bob", credID); err != nil {
+	if err := s.PasskeyCredentialDelete(context.Background(), "bob", credID); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 	if _, ok := s.credIndex[credID]; ok {
@@ -214,41 +215,41 @@ func TestPasskeyCredentialManagement(t *testing.T) {
 func TestPasskeyCredentialStateAndUser(t *testing.T) {
 	s := initPasskeyConfig(t)
 	const credID = "c3RhdGUtY3JlZA"
-	if err := config.Update(func(draft *config.Snapshot) error {
+	if err := config.Update(context.Background(), func(draft *config.Snapshot) error {
 		draft.Members["bob"].Passkeys = []*config.PasskeyCredential{{IDBase64: credID, SignCount: 3}}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	s.signCounts[credID] = 3
-	if err := s.verifyAndUpdateCredentialState("bob", credID, 2, false); err == nil || !strings.Contains(err.Error(), "可能被克隆") {
+	if err := s.verifyAndUpdateCredentialState(context.Background(), "bob", credID, 2, false); err == nil || !strings.Contains(err.Error(), "可能被克隆") {
 		t.Fatalf("cloned credential = %v", err)
 	}
-	if err := s.verifyAndUpdateCredentialState("bob", credID, 4, false); err != nil {
+	if err := s.verifyAndUpdateCredentialState(context.Background(), "bob", credID, 4, false); err != nil {
 		t.Fatalf("state update: %v", err)
 	}
 	if s.signCounts[credID] != 4 {
 		t.Fatalf("signCounts = %d", s.signCounts[credID])
 	}
-	if err := s.verifyAndUpdateCredentialState("bob", credID, 0, false); err != nil {
+	if err := s.verifyAndUpdateCredentialState(context.Background(), "bob", credID, 0, false); err != nil {
 		t.Fatalf("idempotent state update = %v", err)
 	}
-	if err := s.verifyAndUpdateCredentialState("missing", credID, 5, true); err == nil {
+	if err := s.verifyAndUpdateCredentialState(context.Background(), "missing", credID, 5, true); err == nil {
 		t.Fatal("missing member accepted")
 	}
-	if err := s.verifyAndUpdateCredentialState("bob", "unknown", 5, true); err == nil {
+	if err := s.verifyAndUpdateCredentialState(context.Background(), "bob", "unknown", 5, true); err == nil {
 		t.Fatal("missing credential accepted")
 	}
-	if err := s.updateCredentialState("missing", credID, 6, false); !errors.Is(err, ErrMemberNotFound) {
+	if err := s.updateCredentialState(context.Background(), "missing", credID, 6, false); !errors.Is(err, ErrMemberNotFound) {
 		t.Fatalf("missing member state = %v", err)
 	}
-	if err := s.updateCredentialState("bob", "unknown", 6, false); !errors.Is(err, ErrPasskeyNotFound) {
+	if err := s.updateCredentialState(context.Background(), "bob", "unknown", 6, false); !errors.Is(err, ErrPasskeyNotFound) {
 		t.Fatalf("missing credential state = %v", err)
 	}
-	if err := s.updateCredentialState("bob", credID, 6, false); err != nil {
+	if err := s.updateCredentialState(context.Background(), "bob", credID, 6, false); err != nil {
 		t.Fatalf("unchanged state = %v", err)
 	}
-	if err := s.updateCredentialState("bob", credID, 7, true); err != nil {
+	if err := s.updateCredentialState(context.Background(), "bob", credID, 7, true); err != nil {
 		t.Fatalf("changed state = %v", err)
 	}
 	credential := config.Current().Members["bob"].Passkeys[0]

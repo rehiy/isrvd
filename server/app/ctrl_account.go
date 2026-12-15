@@ -242,7 +242,7 @@ func (app *App) accountPasswordChange(c *gin.Context) {
 		return
 	}
 	username := c.GetString("username")
-	if err := app.accountSvc.PasswordChange(username, req); err != nil {
+	if err := app.accountSvc.PasswordChange(c.Request.Context(), username, req); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -279,7 +279,7 @@ func (app *App) accountTOTPEnable(c *gin.Context) {
 		return
 	}
 	username := c.GetString("username")
-	if err := app.accountSvc.TOTPEnable(username, req); err != nil {
+	if err := app.accountSvc.TOTPEnable(c.Request.Context(), username, req); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -294,7 +294,7 @@ func (app *App) accountTOTPDisable(c *gin.Context) {
 		return
 	}
 	username := c.GetString("username")
-	if err := app.accountSvc.TOTPDisable(username, req); err != nil {
+	if err := app.accountSvc.TOTPDisable(c.Request.Context(), username, req); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -323,7 +323,7 @@ func (app *App) accountMemberCreate(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := app.accountSvc.MemberCreate(req); err != nil {
+	if err := app.accountSvc.MemberCreate(c.Request.Context(), req); err != nil {
 		switch {
 		case errors.Is(err, account.ErrInvalidRequest), errors.Is(err, account.ErrMemberExists):
 			respondError(c, http.StatusBadRequest, err.Error())
@@ -343,7 +343,7 @@ func (app *App) accountMemberUpdate(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := app.accountSvc.MemberUpdate(username, req); err != nil {
+	if err := app.accountSvc.MemberUpdate(c.Request.Context(), username, req); err != nil {
 		respondNotFoundError(c, err, account.ErrMemberNotFound)
 		return
 	}
@@ -353,7 +353,7 @@ func (app *App) accountMemberUpdate(c *gin.Context) {
 // accountMemberDelete 删除成员
 func (app *App) accountMemberDelete(c *gin.Context) {
 	username := c.Param("username")
-	if err := app.accountSvc.MemberDelete(username); err != nil {
+	if err := app.accountSvc.MemberDelete(c.Request.Context(), username); err != nil {
 		respondNotFoundError(c, err, account.ErrMemberNotFound)
 		return
 	}
@@ -378,7 +378,7 @@ func (app *App) accountPasskeyCredentialNameUpdate(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := app.accountSvc.PasskeyCredentialNameUpdate(username, credentialID, req.DisplayName); err != nil {
+	if err := app.accountSvc.PasskeyCredentialNameUpdate(c.Request.Context(), username, credentialID, req.DisplayName); err != nil {
 		respondNotFoundError(c, err, account.ErrPasskeyNotFound)
 		return
 	}
@@ -389,7 +389,7 @@ func (app *App) accountPasskeyCredentialNameUpdate(c *gin.Context) {
 func (app *App) accountPasskeyCredentialDelete(c *gin.Context) {
 	username := c.GetString("username")
 	credentialID := c.Param("id")
-	if err := app.accountSvc.PasskeyCredentialDelete(username, credentialID); err != nil {
+	if err := app.accountSvc.PasskeyCredentialDelete(c.Request.Context(), username, credentialID); err != nil {
 		respondNotFoundError(c, err, account.ErrPasskeyNotFound)
 		return
 	}

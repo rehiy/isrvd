@@ -1,6 +1,7 @@
 package account
 
 import (
+	"context"
 	"encoding/base64"
 	"fmt"
 	"net/http"
@@ -120,7 +121,7 @@ func (s *Service) PasskeyRegistrationFinish(r *http.Request, username, sessionID
 	}
 	s.credentialMu.Lock()
 	defer s.credentialMu.Unlock()
-	if err := config.Update(func(draft *config.Snapshot) error {
+	if err := config.Update(r.Context(), func(draft *config.Snapshot) error {
 		currentMember, exists := draft.Members[session.Username]
 		if !exists {
 			return fmt.Errorf("用户不存在")
@@ -210,7 +211,7 @@ func (s *Service) PasskeyLoginFinish(r *http.Request, sessionID string) (*LoginR
 		credID = credential.ID
 
 		credIDStr := base64.RawURLEncoding.EncodeToString(credID)
-		if err := s.verifyAndUpdateCredentialState(username, credIDStr, credential.Authenticator.SignCount, credential.Flags.BackupState); err != nil {
+		if err := s.verifyAndUpdateCredentialState(r.Context(), username, credIDStr, credential.Authenticator.SignCount, credential.Flags.BackupState); err != nil {
 			return nil, err
 		}
 	} else {
@@ -235,7 +236,7 @@ func (s *Service) PasskeyLoginFinish(r *http.Request, sessionID string) (*LoginR
 		credID = credential.ID
 
 		credIDStr := base64.RawURLEncoding.EncodeToString(credID)
-		if err := s.verifyAndUpdateCredentialState(username, credIDStr, credential.Authenticator.SignCount, credential.Flags.BackupState); err != nil {
+		if err := s.verifyAndUpdateCredentialState(r.Context(), username, credIDStr, credential.Authenticator.SignCount, credential.Flags.BackupState); err != nil {
 			return nil, err
 		}
 	}
@@ -265,10 +266,10 @@ func (s *Service) PasskeyCredentialList(username string) ([]*config.PasskeyCrede
 }
 
 // PasskeyCredentialDelete 删除用户的指定 Passkey 凭证
-func (s *Service) PasskeyCredentialDelete(username, credentialID string) error {
+func (s *Service) PasskeyCredentialDelete(ctx context.Context, username, credentialID string) error {
 	s.credentialMu.Lock()
 	defer s.credentialMu.Unlock()
-	if err := config.Update(func(draft *config.Snapshot) error {
+	if err := config.Update(ctx, func(draft *config.Snapshot) error {
 		member, exists := draft.Members[username]
 		if !exists {
 			return fmt.Errorf("用户不存在")
@@ -297,8 +298,8 @@ func (s *Service) PasskeyCredentialDelete(username, credentialID string) error {
 }
 
 // PasskeyCredentialNameUpdate 更新凭证显示名称
-func (s *Service) PasskeyCredentialNameUpdate(username, credentialID, displayName string) error {
-	return config.Update(func(draft *config.Snapshot) error {
+func (s *Service) PasskeyCredentialNameUpdate(ctx context.Context, username, credentialID, displayName string) error {
+	return config.Update(ctx, func(draft *config.Snapshot) error {
 		member, exists := draft.Members[username]
 		if !exists {
 			return fmt.Errorf("用户不存在")
@@ -336,7 +337,7 @@ func (u *passkeyUser) WebAuthnCredentials() []webauthn.Credential {
 	return u.credentials
 }
 
-func (s *Service) verifyAndUpdateCredentialState(username, credIDStr string, signCount uint32, backupState bool) error {
+func (s *Service) verifyAndUpdateCredentialState(ctx context.Context, username, credIDStr string, signCount uint32, backupState bool) error {
 	s.credentialMu.Lock()
 	defer s.credentialMu.Unlock()
 
@@ -346,7 +347,7 @@ func (s *Service) verifyAndUpdateCredentialState(username, credIDStr string, sig
 	if signCount != 0 && signCount <= stored {
 		return fmt.Errorf("凭证可能被克隆，登录被拒绝")
 	}
-	if err := s.updateCredentialState(username, credIDStr, signCount, backupState); err != nil {
+	if err := s.updateCredentialState(ctx, username, credIDStr, signCount, backupState); err != nil {
 		return fmt.Errorf("保存 Passkey 状态失败: %w", err)
 	}
 	if signCount > stored {
@@ -358,7 +359,7 @@ func (s *Service) verifyAndUpdateCredentialState(username, credIDStr string, sig
 }
 
 // updateCredentialState 持久化认证器签名计数与备份状态。调用前须持有 indexMu 写锁。
-func (s *Service) updateCredentialState(username, credIDStr string, signCount uint32, backupState bool) error {
+func (s *Service) updateCredentialState(ctx context.Context, username, credIDStr string, signCount uint32, backupState bool) error {
 	snapshot := config.Current()
 	member := snapshot.Members[username]
 	if member == nil {
@@ -379,7 +380,7 @@ func (s *Service) updateCredentialState(username, credIDStr string, signCount ui
 	if !needsUpdate {
 		return nil
 	}
-	return config.Update(func(draft *config.Snapshot) error {
+	return config.Update(ctx, func(draft *config.Snapshot) error {
 		member := draft.Members[username]
 		if member == nil {
 			return ErrMemberNotFound

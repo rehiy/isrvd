@@ -1,6 +1,7 @@
 package account
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -129,7 +130,7 @@ func TestMemberCreateUpdateDeleteAndPasswordChange(t *testing.T) {
 		{MemberUpsertRequest{Username: "alice", Password: "abcdef"}, ErrMemberExists},
 		{MemberUpsertRequest{Username: "carol", Password: "short"}, nil},
 	} {
-		err := s.MemberCreate(tt.req)
+		err := s.MemberCreate(context.Background(), tt.req)
 		if tt.want != nil {
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("MemberCreate(%+v) = %v, want %v", tt.req, err, tt.want)
@@ -139,7 +140,7 @@ func TestMemberCreateUpdateDeleteAndPasswordChange(t *testing.T) {
 		}
 	}
 	newHome := filepath.Join(dir, "carol-home")
-	if err := s.MemberCreate(MemberUpsertRequest{
+	if err := s.MemberCreate(context.Background(), MemberUpsertRequest{
 		Username: "carol", Password: "abcdef", HomeDirectory: newHome,
 		Description: "demo", Permissions: []string{"GET /api/system/config"},
 	}); err != nil {
@@ -152,32 +153,32 @@ func TestMemberCreateUpdateDeleteAndPasswordChange(t *testing.T) {
 	if carol == nil || !secure.IsBcrypt(carol.Password) || carol.Description != "demo" || carol.HomeDirectory != newHome || len(carol.Permissions) != 1 {
 		t.Fatalf("created member = %+v", carol)
 	}
-	if err := s.MemberCreate(MemberUpsertRequest{Username: "carol", Password: "abcdef"}); !errors.Is(err, ErrMemberExists) {
+	if err := s.MemberCreate(context.Background(), MemberUpsertRequest{Username: "carol", Password: "abcdef"}); !errors.Is(err, ErrMemberExists) {
 		t.Fatalf("duplicate = %v", err)
 	}
-	if err := s.MemberUpdate("missing", MemberUpsertRequest{}); !errors.Is(err, ErrMemberNotFound) {
+	if err := s.MemberUpdate(context.Background(), "missing", MemberUpsertRequest{}); !errors.Is(err, ErrMemberNotFound) {
 		t.Fatalf("missing update = %v", err)
 	}
-	if err := s.MemberUpdate("alice", MemberUpsertRequest{}); !errors.Is(err, ErrFounderProtected) {
+	if err := s.MemberUpdate(context.Background(), "alice", MemberUpsertRequest{}); !errors.Is(err, ErrFounderProtected) {
 		t.Fatalf("founder update = %v", err)
 	}
-	if err := s.MemberUpdate("carol", MemberUpsertRequest{Password: "x"}); err == nil || !strings.Contains(err.Error(), "密码长度不能少于") {
+	if err := s.MemberUpdate(context.Background(), "carol", MemberUpsertRequest{Password: "x"}); err == nil || !strings.Contains(err.Error(), "密码长度不能少于") {
 		t.Fatalf("short update password = %v", err)
 	}
-	if err := s.MemberUpdate("carol", MemberUpsertRequest{Description: "changed", Password: "ghijkl"}); err != nil {
+	if err := s.MemberUpdate(context.Background(), "carol", MemberUpsertRequest{Description: "changed", Password: "ghijkl"}); err != nil {
 		t.Fatalf("MemberUpdate: %v", err)
 	}
 	carol = config.Current().Members["carol"]
 	if carol.Description != "changed" || !secure.BcryptVerify("ghijkl", carol.Password) || len(carol.Permissions) != 0 {
 		t.Fatalf("updated member = %+v", carol)
 	}
-	if err := s.MemberUpdate("carol", MemberUpsertRequest{Description: "kept"}); err != nil {
+	if err := s.MemberUpdate(context.Background(), "carol", MemberUpsertRequest{Description: "kept"}); err != nil {
 		t.Fatalf("update without password: %v", err)
 	}
 	if !secure.BcryptVerify("ghijkl", config.Current().Members["carol"].Password) {
 		t.Fatal("password was dropped when omitted")
 	}
-	if err := s.PasswordChange("missing", ChangePasswordRequest{}); !errors.Is(err, ErrMemberNotFound) {
+	if err := s.PasswordChange(context.Background(), "missing", ChangePasswordRequest{}); !errors.Is(err, ErrMemberNotFound) {
 		t.Fatalf("missing password change = %v", err)
 	}
 	for _, tt := range []struct {
@@ -188,23 +189,23 @@ func TestMemberCreateUpdateDeleteAndPasswordChange(t *testing.T) {
 		{ChangePasswordRequest{OldPassword: "wrong", NewPassword: "abcdef"}, "原密码错误"},
 		{ChangePasswordRequest{OldPassword: "ghijkl", NewPassword: "x"}, "密码长度不能少于"},
 	} {
-		if err := s.PasswordChange("carol", tt.req); err == nil || !strings.Contains(err.Error(), tt.want) {
+		if err := s.PasswordChange(context.Background(), "carol", tt.req); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Fatalf("PasswordChange(%+v) = %v, want %q", tt.req, err, tt.want)
 		}
 	}
-	if err := s.PasswordChange("carol", ChangePasswordRequest{OldPassword: "ghijkl", NewPassword: "mnopqr"}); err != nil {
+	if err := s.PasswordChange(context.Background(), "carol", ChangePasswordRequest{OldPassword: "ghijkl", NewPassword: "mnopqr"}); err != nil {
 		t.Fatalf("PasswordChange: %v", err)
 	}
 	if !secure.BcryptVerify("mnopqr", config.Current().Members["carol"].Password) {
 		t.Fatal("new password was not persisted")
 	}
-	if err := s.MemberDelete("missing"); err == nil || !errors.Is(err, ErrMemberNotFound) && !strings.Contains(err.Error(), ErrMemberNotFound.Error()) {
+	if err := s.MemberDelete(context.Background(), "missing"); err == nil || !errors.Is(err, ErrMemberNotFound) && !strings.Contains(err.Error(), ErrMemberNotFound.Error()) {
 		t.Fatalf("missing delete = %v", err)
 	}
-	if err := s.MemberDelete("alice"); err == nil || !strings.Contains(err.Error(), ErrFounderProtected.Error()) {
+	if err := s.MemberDelete(context.Background(), "alice"); err == nil || !strings.Contains(err.Error(), ErrFounderProtected.Error()) {
 		t.Fatalf("founder delete = %v", err)
 	}
-	if err := s.MemberDelete("carol"); err != nil {
+	if err := s.MemberDelete(context.Background(), "carol"); err != nil {
 		t.Fatalf("MemberDelete: %v", err)
 	}
 	if config.Current().Members["carol"] != nil {
@@ -220,7 +221,7 @@ func TestMemberCreateHomeRollback(t *testing.T) {
 	if err := os.WriteFile(file, []byte("x"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.MemberCreate(MemberUpsertRequest{Username: "dana", Password: "abcdef", HomeDirectory: file}); err == nil || !strings.Contains(err.Error(), "创建 home 目录失败") {
+	if err := s.MemberCreate(context.Background(), MemberUpsertRequest{Username: "dana", Password: "abcdef", HomeDirectory: file}); err == nil || !strings.Contains(err.Error(), "创建 home 目录失败") {
 		t.Fatalf("invalid home = %v", err)
 	}
 	if config.Current().Members["dana"] != nil {
@@ -256,14 +257,14 @@ func TestTOTPStatusEnableAndDisable(t *testing.T) {
 		{TOTPVerifyRequest{Secret: "  ", Code: "000000"}, "缺少 TOTP 密钥"},
 		{TOTPVerifyRequest{Secret: begin.Secret, Code: "000000"}, "验证码无效"},
 	} {
-		if err := s.TOTPEnable("bob", tt.req); err == nil || !strings.Contains(err.Error(), tt.want) {
+		if err := s.TOTPEnable(context.Background(), "bob", tt.req); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Fatalf("TOTPEnable(%+v) = %v, want %q", tt.req, err, tt.want)
 		}
 	}
-	if err := s.TOTPEnable("missing", TOTPVerifyRequest{Secret: begin.Secret, Code: valid(begin.Secret)}); !errors.Is(err, ErrMemberNotFound) {
+	if err := s.TOTPEnable(context.Background(), "missing", TOTPVerifyRequest{Secret: begin.Secret, Code: valid(begin.Secret)}); !errors.Is(err, ErrMemberNotFound) {
 		t.Fatalf("missing enable = %v", err)
 	}
-	if err := s.TOTPEnable("bob", TOTPVerifyRequest{Secret: begin.Secret, Code: valid(begin.Secret)}); err != nil {
+	if err := s.TOTPEnable(context.Background(), "bob", TOTPVerifyRequest{Secret: begin.Secret, Code: valid(begin.Secret)}); err != nil {
 		t.Fatalf("TOTPEnable: %v", err)
 	}
 	if status, err := s.TwoFactorStatus("bob"); err != nil || !status.Enabled {
@@ -275,19 +276,19 @@ func TestTOTPStatusEnableAndDisable(t *testing.T) {
 	if _, err := s.TOTPBegin("bob"); err == nil || !strings.Contains(err.Error(), "已启用") {
 		t.Fatalf("begin while enabled = %v", err)
 	}
-	if err := s.TOTPEnable("bob", TOTPVerifyRequest{Secret: begin.Secret, Code: valid(begin.Secret)}); err == nil || !strings.Contains(err.Error(), "已启用") {
+	if err := s.TOTPEnable(context.Background(), "bob", TOTPVerifyRequest{Secret: begin.Secret, Code: valid(begin.Secret)}); err == nil || !strings.Contains(err.Error(), "已启用") {
 		t.Fatalf("duplicate enable = %v", err)
 	}
-	if err := s.TOTPDisable("missing", TOTPVerifyRequest{}); !errors.Is(err, ErrMemberNotFound) {
+	if err := s.TOTPDisable(context.Background(), "missing", TOTPVerifyRequest{}); !errors.Is(err, ErrMemberNotFound) {
 		t.Fatalf("missing disable = %v", err)
 	}
-	if err := s.TOTPDisable("alice", TOTPVerifyRequest{}); err == nil || !strings.Contains(err.Error(), "未启用") {
+	if err := s.TOTPDisable(context.Background(), "alice", TOTPVerifyRequest{}); err == nil || !strings.Contains(err.Error(), "未启用") {
 		t.Fatalf("disable without TOTP = %v", err)
 	}
-	if err := s.TOTPDisable("bob", TOTPVerifyRequest{Code: "000000"}); err == nil || !strings.Contains(err.Error(), "验证码无效") {
+	if err := s.TOTPDisable(context.Background(), "bob", TOTPVerifyRequest{Code: "000000"}); err == nil || !strings.Contains(err.Error(), "验证码无效") {
 		t.Fatalf("invalid disable code = %v", err)
 	}
-	if err := s.TOTPDisable("bob", TOTPVerifyRequest{Code: valid(begin.Secret)}); err != nil {
+	if err := s.TOTPDisable(context.Background(), "bob", TOTPVerifyRequest{Code: valid(begin.Secret)}); err != nil {
 		t.Fatalf("TOTPDisable: %v", err)
 	}
 	if status, err := s.TwoFactorStatus("bob"); err != nil || status.Enabled {

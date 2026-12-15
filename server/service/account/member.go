@@ -1,6 +1,7 @@
 package account
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -66,7 +67,7 @@ type MemberUpsertRequest struct {
 }
 
 // MemberCreate 新建成员
-func (s *Service) MemberCreate(req MemberUpsertRequest) error {
+func (s *Service) MemberCreate(ctx context.Context, req MemberUpsertRequest) error {
 	s.memberMu.Lock()
 	defer s.memberMu.Unlock()
 
@@ -88,7 +89,7 @@ func (s *Service) MemberCreate(req MemberUpsertRequest) error {
 	if err != nil {
 		return fmt.Errorf("创建 home 目录失败: %w", err)
 	}
-	if err := config.Update(func(draft *config.Snapshot) error {
+	if err := config.Update(ctx, func(draft *config.Snapshot) error {
 		if _, exists := draft.Members[req.Username]; exists {
 			return ErrMemberExists
 		}
@@ -116,7 +117,7 @@ func (s *Service) MemberCreate(req MemberUpsertRequest) error {
 }
 
 // MemberUpdate 更新成员
-func (s *Service) MemberUpdate(username string, req MemberUpsertRequest) error {
+func (s *Service) MemberUpdate(ctx context.Context, username string, req MemberUpsertRequest) error {
 	s.memberMu.Lock()
 	defer s.memberMu.Unlock()
 
@@ -139,7 +140,7 @@ func (s *Service) MemberUpdate(username string, req MemberUpsertRequest) error {
 	if err != nil {
 		return fmt.Errorf("创建 home 目录失败: %w", err)
 	}
-	if err := config.Update(func(draft *config.Snapshot) error {
+	if err := config.Update(ctx, func(draft *config.Snapshot) error {
 		member, exists := draft.Members[username]
 		if !exists {
 			return ErrMemberNotFound
@@ -170,8 +171,8 @@ func (s *Service) MemberUpdate(username string, req MemberUpsertRequest) error {
 }
 
 // MemberDelete 删除成员
-func (s *Service) MemberDelete(username string) error {
-	if err := config.Update(func(draft *config.Snapshot) error {
+func (s *Service) MemberDelete(ctx context.Context, username string) error {
+	if err := config.Update(ctx, func(draft *config.Snapshot) error {
 		member, exists := draft.Members[username]
 		if !exists {
 			return ErrMemberNotFound
@@ -197,7 +198,7 @@ type ChangePasswordRequest struct {
 }
 
 // PasswordChange 修改当前用户密码
-func (s *Service) PasswordChange(username string, req ChangePasswordRequest) error {
+func (s *Service) PasswordChange(ctx context.Context, username string, req ChangePasswordRequest) error {
 	member, exists := config.Current().Members[username]
 	if !exists {
 		return ErrMemberNotFound
@@ -220,7 +221,7 @@ func (s *Service) PasswordChange(username string, req ChangePasswordRequest) err
 		return fmt.Errorf("密码加密失败: %w", err)
 	}
 
-	if err := config.Update(func(draft *config.Snapshot) error {
+	if err := config.Update(ctx, func(draft *config.Snapshot) error {
 		currentMember, exists := draft.Members[username]
 		if !exists {
 			return ErrMemberNotFound

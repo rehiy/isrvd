@@ -21,7 +21,7 @@ func (app *App) dockerRegistryCreate(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := app.dockerSvc.RegistryCreate(req); err != nil {
+	if err := app.dockerSvc.RegistryCreate(c.Request.Context(), req); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -39,7 +39,7 @@ func (app *App) dockerRegistryUpdate(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := app.dockerSvc.RegistryUpdate(originalURL, req); err != nil {
+	if err := app.dockerSvc.RegistryUpdate(c.Request.Context(), originalURL, req); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -52,7 +52,7 @@ func (app *App) dockerRegistryDelete(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, "缺少 url 参数")
 		return
 	}
-	if err := app.dockerSvc.RegistryDelete(url); err != nil {
+	if err := app.dockerSvc.RegistryDelete(c.Request.Context(), url); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}

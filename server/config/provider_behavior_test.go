@@ -163,10 +163,10 @@ func TestConfigUpdateAndPreparedReload(t *testing.T) {
 	if revision == "" {
 		t.Fatal("stored snapshot has no revision")
 	}
-	if err := Update(nil); err == nil || !strings.Contains(err.Error(), "不能为空") {
+	if err := Update(context.Background(), nil); err == nil || !strings.Contains(err.Error(), "不能为空") {
 		t.Fatalf("Update(nil) = %v", err)
 	}
-	if err := Update(func(*Snapshot) error { return errors.New("mutator failed") }); err == nil || err.Error() != "mutator failed" {
+	if err := Update(context.Background(), func(*Snapshot) error { return errors.New("mutator failed") }); err == nil || err.Error() != "mutator failed" {
 		t.Fatalf("mutator error = %v", err)
 	}
 	keepSnapshot := func(*Snapshot) error {
@@ -184,7 +184,7 @@ func TestConfigUpdateAndPreparedReload(t *testing.T) {
 	if _, err := UpdateStored(t.Context(), &stale, keepSnapshot); !errors.Is(err, ErrRevisionConflict) {
 		t.Fatalf("stale revision = %v", err)
 	}
-	if err := Update(nil); !errors.Is(err, ErrReloadPending) {
+	if err := Update(context.Background(), nil); !errors.Is(err, ErrReloadPending) {
 		t.Fatalf("Update while stored config is pending = %v", err)
 	}
 	Publish(stored)
@@ -198,7 +198,7 @@ func TestConfigUpdateAndPreparedReload(t *testing.T) {
 	if _, err := UpdateStored(t.Context(), &revision, keepSnapshot); !errors.Is(err, ErrRevisionConflict) {
 		t.Fatalf("stored revision reuse = %v", err)
 	}
-	if err := Update(keepSnapshot); !errors.Is(err, ErrReloadPending) {
+	if err := Update(context.Background(), keepSnapshot); !errors.Is(err, ErrReloadPending) {
 		t.Fatalf("Update while an updated config is stored = %v", err)
 	}
 	candidate, err := PreviewStored(true)
@@ -218,7 +218,7 @@ func TestConfigUpdateAndPreparedReload(t *testing.T) {
 	if _, _, err := ReservePrepared(true, func(*Snapshot) bool { return true }); !errors.Is(err, ErrReloadPending) {
 		t.Fatalf("double reservation = %v", err)
 	}
-	if err := Update(keepSnapshot); !errors.Is(err, ErrReloadPending) {
+	if err := Update(context.Background(), keepSnapshot); !errors.Is(err, ErrReloadPending) {
 		t.Fatalf("Update during reload = %v", err)
 	}
 	if _, err := UpdateStored(t.Context(), nil, keepSnapshot); !errors.Is(err, ErrReloadPending) {
@@ -241,7 +241,7 @@ func TestConfigUpdateAndPreparedReload(t *testing.T) {
 	}
 	prepared.Release()
 	var called bool
-	if err := Update(func(s *Snapshot) error { s.Server.Title = "runtime"; return nil }, func(s *Snapshot) { called = s.Server.Title == "runtime" }); err != nil {
+	if err := Update(context.Background(), func(s *Snapshot) error { s.Server.Title = "runtime"; return nil }, func(s *Snapshot) { called = s.Server.Title == "runtime" }); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
 	if !called || Current().Server.Title != "runtime" {
@@ -511,3 +511,27 @@ func (channelStore) Set(string, []byte) error                            { retur
 func (channelStore) CheckAndSet(string, []byte, []byte) error            { return nil }
 func (s channelStore) Watch(context.Context, string) <-chan cstore.Event { return s.events }
 func (channelStore) Close() error                                        { return nil }
+
+// 取消的请求不得进入配置修改，也不得发布新快照。
+func TestUpdateHonorsCanceledContext(t *testing.T) {
+	initFileConfig(t, "")
+	before := Current().Server.Title
+	mutated := false
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	err := Update(ctx, func(draft *Snapshot) error {
+		mutated = true
+		draft.Server.Title = "canceled"
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Update with canceled ctx = %v", err)
+	}
+	if mutated {
+		t.Fatal("mutator ran after the request context was canceled")
+	}
+	if got := Current().Server.Title; got != before {
+		t.Fatalf("running snapshot changed to %q after canceled update", got)
+	}
+}

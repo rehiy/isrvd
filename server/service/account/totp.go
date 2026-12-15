@@ -1,6 +1,7 @@
 package account
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -64,7 +65,7 @@ func (s *Service) TOTPBegin(username string) (*TOTPBeginResponse, error) {
 }
 
 // TOTPEnable 完成 TOTP 绑定，验证通过后保存密钥并启用
-func (s *Service) TOTPEnable(username string, req TOTPVerifyRequest) error {
+func (s *Service) TOTPEnable(ctx context.Context, username string, req TOTPVerifyRequest) error {
 	member, exists := config.Current().Members[username]
 	if !exists {
 		return ErrMemberNotFound
@@ -80,7 +81,7 @@ func (s *Service) TOTPEnable(username string, req TOTPVerifyRequest) error {
 		return fmt.Errorf("验证码无效")
 	}
 
-	if err := config.Update(func(draft *config.Snapshot) error {
+	if err := config.Update(ctx, func(draft *config.Snapshot) error {
 		currentMember, exists := draft.Members[username]
 		if !exists {
 			return ErrMemberNotFound
@@ -101,7 +102,7 @@ func (s *Service) TOTPEnable(username string, req TOTPVerifyRequest) error {
 }
 
 // TOTPDisable 禁用当前用户 TOTP 二次验证，需提供当前验证码
-func (s *Service) TOTPDisable(username string, req TOTPVerifyRequest) error {
+func (s *Service) TOTPDisable(ctx context.Context, username string, req TOTPVerifyRequest) error {
 	member, exists := config.Current().Members[username]
 	if !exists {
 		return ErrMemberNotFound
@@ -113,7 +114,7 @@ func (s *Service) TOTPDisable(username string, req TOTPVerifyRequest) error {
 		return fmt.Errorf("验证码无效")
 	}
 
-	if err := config.Update(func(draft *config.Snapshot) error {
+	if err := config.Update(ctx, func(draft *config.Snapshot) error {
 		currentMember, exists := draft.Members[username]
 		if !exists {
 			return ErrMemberNotFound

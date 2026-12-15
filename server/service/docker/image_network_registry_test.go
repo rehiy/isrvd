@@ -228,41 +228,41 @@ func TestRegistryServiceMethods(t *testing.T) {
 		t.Fatalf("initial registries = %+v", got)
 	}
 	for _, req := range []RegistryUpsertRequest{{}, {Name: "hub"}, {URL: "https://hub.example.invalid"}} {
-		if err := s.RegistryCreate(req); err == nil {
+		if err := s.RegistryCreate(context.Background(), req); err == nil {
 			t.Fatal("incomplete registry create accepted")
 		}
 	}
-	if err := s.RegistryCreate(RegistryUpsertRequest{Name: "hub", URL: "https://hub.example.invalid", Username: "u", Password: "p", Description: "d"}); err != nil {
+	if err := s.RegistryCreate(context.Background(), RegistryUpsertRequest{Name: "hub", URL: "https://hub.example.invalid", Username: "u", Password: "p", Description: "d"}); err != nil {
 		t.Fatalf("RegistryCreate: %v", err)
 	}
 	if len(s.RegistryList()) != 1 || s.RegistryList()[0].Description != "d" || config.Current().Docker.Registries[0].Password != "p" {
 		t.Fatalf("registry after create = %+v", s.RegistryList())
 	}
-	if err := s.RegistryCreate(RegistryUpsertRequest{Name: "dup", URL: "https://hub.example.invalid"}); err == nil || !strings.Contains(err.Error(), "已存在") {
+	if err := s.RegistryCreate(context.Background(), RegistryUpsertRequest{Name: "dup", URL: "https://hub.example.invalid"}); err == nil || !strings.Contains(err.Error(), "已存在") {
 		t.Fatalf("duplicate registry = %v", err)
 	}
-	if err := s.RegistryUpdate("", RegistryUpsertRequest{}); err == nil {
+	if err := s.RegistryUpdate(context.Background(), "", RegistryUpsertRequest{}); err == nil {
 		t.Fatal("empty original URL accepted")
 	}
-	if err := s.RegistryUpdate("https://hub.example.invalid", RegistryUpsertRequest{}); err == nil {
+	if err := s.RegistryUpdate(context.Background(), "https://hub.example.invalid", RegistryUpsertRequest{}); err == nil {
 		t.Fatal("incomplete update accepted")
 	}
-	if err := s.RegistryUpdate("https://missing.example.invalid", RegistryUpsertRequest{Name: "x", URL: "https://x.example.invalid"}); err == nil || !strings.Contains(err.Error(), "仓库不存在") {
+	if err := s.RegistryUpdate(context.Background(), "https://missing.example.invalid", RegistryUpsertRequest{Name: "x", URL: "https://x.example.invalid"}); err == nil || !strings.Contains(err.Error(), "仓库不存在") {
 		t.Fatalf("missing registry update = %v", err)
 	}
-	if err := s.RegistryUpdate("https://hub.example.invalid", RegistryUpsertRequest{Name: "renamed", URL: "https://hub.example.invalid", Description: "updated"}); err != nil {
+	if err := s.RegistryUpdate(context.Background(), "https://hub.example.invalid", RegistryUpsertRequest{Name: "renamed", URL: "https://hub.example.invalid", Description: "updated"}); err != nil {
 		t.Fatalf("RegistryUpdate: %v", err)
 	}
 	if got := s.RegistryList()[0]; got.Name != "renamed" || got.Description != "updated" || config.Current().Docker.Registries[0].Password != "p" {
 		t.Fatalf("registry after update = %+v", got)
 	}
-	if err := s.RegistryDelete(""); err == nil {
+	if err := s.RegistryDelete(context.Background(), ""); err == nil {
 		t.Fatal("empty delete URL accepted")
 	}
-	if err := s.RegistryDelete("https://missing.example.invalid"); err == nil || !strings.Contains(err.Error(), "仓库不存在") {
+	if err := s.RegistryDelete(context.Background(), "https://missing.example.invalid"); err == nil || !strings.Contains(err.Error(), "仓库不存在") {
 		t.Fatalf("missing registry delete = %v", err)
 	}
-	if err := s.RegistryDelete("https://hub.example.invalid"); err != nil {
+	if err := s.RegistryDelete(context.Background(), "https://hub.example.invalid"); err != nil {
 		t.Fatalf("RegistryDelete: %v", err)
 	}
 	if len(s.RegistryList()) != 0 {

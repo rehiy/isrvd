@@ -55,9 +55,9 @@ func (s *Service) RegistryList() []*RegistryInfo {
 	return result
 }
 
-func (s *Service) updateRegistries(mutate func(*config.DockerConfig) error) error {
+func (s *Service) updateRegistries(ctx context.Context, mutate func(*config.DockerConfig) error) error {
 	var committed []*docker.RegistryConfig
-	return config.Update(func(draft *config.Snapshot) error {
+	return config.Update(ctx, func(draft *config.Snapshot) error {
 		if err := mutate(draft.Docker); err != nil {
 			return err
 		}
@@ -77,11 +77,11 @@ func (s *Service) updateRegistries(mutate func(*config.DockerConfig) error) erro
 }
 
 // RegistryCreate 新建镜像仓库
-func (s *Service) RegistryCreate(req RegistryUpsertRequest) error {
+func (s *Service) RegistryCreate(ctx context.Context, req RegistryUpsertRequest) error {
 	if req.Name == "" || req.URL == "" {
 		return fmt.Errorf("仓库名称和地址不能为空")
 	}
-	return s.updateRegistries(func(dockerConfig *config.DockerConfig) error {
+	return s.updateRegistries(ctx, func(dockerConfig *config.DockerConfig) error {
 		if registryIndex(dockerConfig.Registries, req.URL) >= 0 {
 			return fmt.Errorf("仓库地址已存在: %s", req.URL)
 		}
@@ -94,14 +94,14 @@ func (s *Service) RegistryCreate(req RegistryUpsertRequest) error {
 }
 
 // RegistryUpdate 更新镜像仓库
-func (s *Service) RegistryUpdate(originalURL string, req RegistryUpsertRequest) error {
+func (s *Service) RegistryUpdate(ctx context.Context, originalURL string, req RegistryUpsertRequest) error {
 	if originalURL == "" {
 		return fmt.Errorf("缺少 url 参数")
 	}
 	if req.Name == "" || req.URL == "" {
 		return fmt.Errorf("仓库名称和地址不能为空")
 	}
-	return s.updateRegistries(func(dockerConfig *config.DockerConfig) error {
+	return s.updateRegistries(ctx, func(dockerConfig *config.DockerConfig) error {
 		index := registryIndex(dockerConfig.Registries, originalURL)
 		if index < 0 {
 			return fmt.Errorf("仓库不存在: %s", originalURL)
@@ -119,11 +119,11 @@ func (s *Service) RegistryUpdate(originalURL string, req RegistryUpsertRequest) 
 }
 
 // RegistryDelete 删除镜像仓库
-func (s *Service) RegistryDelete(url string) error {
+func (s *Service) RegistryDelete(ctx context.Context, url string) error {
 	if url == "" {
 		return fmt.Errorf("缺少 url 参数")
 	}
-	return s.updateRegistries(func(dockerConfig *config.DockerConfig) error {
+	return s.updateRegistries(ctx, func(dockerConfig *config.DockerConfig) error {
 		index := registryIndex(dockerConfig.Registries, url)
 		if index < 0 {
 			return fmt.Errorf("仓库不存在: %s", url)

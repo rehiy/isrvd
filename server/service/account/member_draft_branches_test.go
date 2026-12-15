@@ -1,6 +1,7 @@
 package account
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,7 +29,7 @@ func TestMemberCreateDraftRejections(t *testing.T) {
 	rewriteStoredAccountConfig(t, dir, func(content string) string {
 		return strings.Replace(content, "minLength: 6", "minLength: 20", 1)
 	})
-	if err := s.MemberCreate(MemberUpsertRequest{Username: "erin", Password: "abcdef", HomeDirectory: home}); err == nil || !strings.Contains(err.Error(), "保存配置失败") {
+	if err := s.MemberCreate(context.Background(), MemberUpsertRequest{Username: "erin", Password: "abcdef", HomeDirectory: home}); err == nil || !strings.Contains(err.Error(), "保存配置失败") {
 		t.Fatalf("draft rejection = %v", err)
 	}
 	if _, err := os.Stat(home); !os.IsNotExist(err) {
@@ -42,16 +43,16 @@ func TestMemberCreateDraftRejections(t *testing.T) {
 func TestMemberUpdateAndPasswordChangeDraftRejections(t *testing.T) {
 	dir := initAccountConfig(t)
 	s := &Service{}
-	if err := s.MemberCreate(MemberUpsertRequest{Username: "carol", Password: "abcdef"}); err != nil {
+	if err := s.MemberCreate(context.Background(), MemberUpsertRequest{Username: "carol", Password: "abcdef"}); err != nil {
 		t.Fatal(err)
 	}
 	rewriteStoredAccountConfig(t, dir, func(content string) string {
 		return strings.Replace(content, "minLength: 6", "minLength: 20", 1)
 	})
-	if err := s.MemberUpdate("carol", MemberUpsertRequest{Password: "ghijkl"}); err == nil || !strings.Contains(err.Error(), "保存配置失败") {
+	if err := s.MemberUpdate(context.Background(), "carol", MemberUpsertRequest{Password: "ghijkl"}); err == nil || !strings.Contains(err.Error(), "保存配置失败") {
 		t.Fatalf("update draft rejection = %v", err)
 	}
-	if err := s.PasswordChange("bob", ChangePasswordRequest{OldPassword: "secret", NewPassword: "abcdef"}); err == nil || !strings.Contains(err.Error(), "保存配置失败") {
+	if err := s.PasswordChange(context.Background(), "bob", ChangePasswordRequest{OldPassword: "secret", NewPassword: "abcdef"}); err == nil || !strings.Contains(err.Error(), "保存配置失败") {
 		t.Fatalf("password draft rejection = %v", err)
 	}
 }
