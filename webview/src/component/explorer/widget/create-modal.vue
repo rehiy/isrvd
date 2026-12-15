@@ -16,7 +16,7 @@ class CreateModal extends Vue {
     @Setup(useId) readonly formId!: string
 
     isOpen = false
-    loading = false
+    modalLoading = false
     adapter: ExplorerAdapter | null = null
     currentPath = '/'
     formData = { name: '', content: '' }
@@ -29,17 +29,17 @@ class CreateModal extends Vue {
     }
 
     async handleConfirm() {
-        if (this.loading || !this.formData.name.trim() || !this.adapter) {
+        if (this.modalLoading || !this.formData.name.trim() || !this.adapter) {
             return
         }
-        this.loading = true
+        this.modalLoading = true
         try {
             const path = this.currentPath.replace(/\/+$/, '') + '/' + this.formData.name.trim()
             await this.adapter.createFile?.(path, this.formData.content)
             this.isOpen = false
             this.$emit('success')
         } finally {
-            this.loading = false
+            this.modalLoading = false
         }
     }
 }
@@ -51,7 +51,7 @@ export default toNative(CreateModal)
   <BaseModal
     v-model="isOpen"
     :title="$t('新建文件')"
-    :loading="loading"
+    :loading="modalLoading"
     :confirm-disabled="!formData.name.trim()"
     :confirm-form="formId"
   >
@@ -66,7 +66,7 @@ export default toNative(CreateModal)
             id="fmCreateName"
             v-model="formData.name"
             type="text"
-            :disabled="loading"
+            :disabled="modalLoading"
             required
             autofocus
             class="input pl-11"
@@ -76,7 +76,7 @@ export default toNative(CreateModal)
       </div>
       <div>
         <label class="form-label">{{ $t('文件内容') }}</label>
-        <CodeEditor v-model="formData.content" :filename="formData.name" :disabled="loading" :placeholder="$t('请输入文件内容...')" />
+        <CodeEditor v-model="formData.content" :filename="formData.name" :disabled="modalLoading" :placeholder="$t('请输入文件内容...')" />
       </div>
     </form>
     <template #confirm-text>{{ $t('新建') }}</template>

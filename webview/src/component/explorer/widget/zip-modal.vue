@@ -12,7 +12,7 @@ import type { FileInfo, ExplorerAdapter } from '../types'
 })
 class ZipModal extends Vue {
     isOpen = false
-    loading = false
+    modalLoading = false
     adapter: ExplorerAdapter | null = null
     file: FileInfo | null = null
 
@@ -23,16 +23,16 @@ class ZipModal extends Vue {
     }
 
     async handleConfirm() {
-        if (this.loading || !this.file || !this.adapter) {
+        if (this.modalLoading || !this.file || !this.adapter) {
             return
         }
-        this.loading = true
+        this.modalLoading = true
         try {
             await this.adapter.zip?.(this.file.path)
             this.isOpen = false
             this.$emit('success')
         } finally {
-            this.loading = false
+            this.modalLoading = false
         }
     }
 }
@@ -44,7 +44,7 @@ export default toNative(ZipModal)
   <BaseModal
     v-model="isOpen"
     :title="$t('压缩确认')"
-    :loading="loading"
+    :loading="modalLoading"
     max-width-class="max-w-lg"
     :confirm-disabled="!file"
     @confirm="handleConfirm"

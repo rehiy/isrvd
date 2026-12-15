@@ -14,7 +14,7 @@ import type { FileInfo, ExplorerAdapter } from '../types'
 })
 class DeleteModal extends Vue {
     isOpen = false
-    loading = false
+    modalLoading = false
     adapter: ExplorerAdapter | null = null
     files: FileInfo[] = []
 
@@ -33,17 +33,17 @@ class DeleteModal extends Vue {
     }
 
     async handleConfirm() {
-        if (this.loading || this.files.length === 0 || !this.adapter) {
+        if (this.modalLoading || this.files.length === 0 || !this.adapter) {
             return
         }
-        this.loading = true
+        this.modalLoading = true
         try {
             const adapter = this.adapter
             await runInBatches(this.files, 5, f => adapter.remove(f.path, f.isDir))
             this.isOpen = false
             this.$emit('success')
         } finally {
-            this.loading = false
+            this.modalLoading = false
         }
     }
 }
@@ -55,7 +55,7 @@ export default toNative(DeleteModal)
   <BaseModal
     v-model="isOpen"
     :title="$t('确认删除')"
-    :loading="loading"
+    :loading="modalLoading"
     confirm-class="btn-danger"
     max-width-class="max-w-lg"
     :confirm-disabled="files.length === 0"

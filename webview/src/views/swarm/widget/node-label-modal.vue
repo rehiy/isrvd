@@ -21,7 +21,7 @@ class NodeLabelModal extends Vue {
 
     // ─── 数据属性 ───
     isOpen = false
-    loading = false
+    modalLoading = false
     loaded = false
     conflicted = false
     nodeId = ''
@@ -64,7 +64,7 @@ class NodeLabelModal extends Vue {
 
     // ─── 方法 ───
     async show(nodeId: string) {
-        if (this.loading || this.isOpen || !this.canEdit) {
+        if (this.modalLoading || this.isOpen || !this.canEdit) {
             return
         }
         this.nodeId = nodeId
@@ -84,10 +84,10 @@ class NodeLabelModal extends Vue {
     }
 
     async loadLabels() {
-        if (this.loading || !this.isOpen || !this.canEdit) {
+        if (this.modalLoading || !this.isOpen || !this.canEdit) {
             return
         }
-        this.loading = true
+        this.modalLoading = true
         try {
             const node = (await api.swarmNodeInspect(this.nodeId)).payload
             if (!node) {
@@ -101,12 +101,12 @@ class NodeLabelModal extends Vue {
             this.loaded = true
             this.conflicted = false
         } finally {
-            this.loading = false
+            this.modalLoading = false
         }
     }
 
     async addLabel() {
-        if (this.loading || !this.loaded || !this.isOpen || !this.canEdit) {
+        if (this.modalLoading || !this.loaded || !this.isOpen || !this.canEdit) {
             return
         }
         this.rows.push({ id: this.nextRowId++, key: '', value: '' })
@@ -116,17 +116,17 @@ class NodeLabelModal extends Vue {
     }
 
     removeLabel(id: number) {
-        if (this.loading || !this.loaded || !this.isOpen || !this.canEdit) {
+        if (this.modalLoading || !this.loaded || !this.isOpen || !this.canEdit) {
             return
         }
         this.rows = this.rows.filter(row => row.id !== id)
     }
 
     async handleConfirm() {
-        if (this.loading || !this.isOpen || this.confirmDisabled) {
+        if (this.modalLoading || !this.isOpen || this.confirmDisabled) {
             return
         }
-        this.loading = true
+        this.modalLoading = true
         try {
             await api.swarmNodeLabelUpdate(this.nodeId, {
                 version: this.version,
@@ -141,7 +141,7 @@ class NodeLabelModal extends Vue {
             }
             throw error
         } finally {
-            this.loading = false
+            this.modalLoading = false
         }
     }
 }
@@ -150,7 +150,7 @@ export default toNative(NodeLabelModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('编辑节点标签')" :loading="loading" :confirm-disabled="confirmDisabled" :confirm-form="formId" confirm-class="btn-blue">
+  <BaseModal v-model="isOpen" :title="$t('编辑节点标签')" :loading="modalLoading" :confirm-disabled="confirmDisabled" :confirm-form="formId" confirm-class="btn-blue">
     <template #confirm-text>{{ $t('保存') }}</template>
     <div v-if="!loaded" class="empty-state">
       <div class="spinner-lg"></div>

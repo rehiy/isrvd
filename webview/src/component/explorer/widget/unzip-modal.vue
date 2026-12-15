@@ -15,7 +15,7 @@ class UnzipModal extends Vue {
     @Setup(useId) readonly formId!: string
 
     isOpen = false
-    loading = false
+    modalLoading = false
     adapter: ExplorerAdapter | null = null
     file: FileInfo | null = null
     targetDir = ''
@@ -28,16 +28,16 @@ class UnzipModal extends Vue {
     }
 
     async handleConfirm() {
-        if (this.loading || !this.file || !this.adapter) {
+        if (this.modalLoading || !this.file || !this.adapter) {
             return
         }
-        this.loading = true
+        this.modalLoading = true
         try {
             await this.adapter.unzip?.(this.file.path, this.targetDir.trim() || undefined)
             this.isOpen = false
             this.$emit('success')
         } finally {
-            this.loading = false
+            this.modalLoading = false
         }
     }
 }
@@ -49,7 +49,7 @@ export default toNative(UnzipModal)
   <BaseModal
     v-model="isOpen"
     :title="$t('解压确认')"
-    :loading="loading"
+    :loading="modalLoading"
     max-width-class="max-w-lg"
     :confirm-disabled="!file"
     :confirm-form="formId"
@@ -74,7 +74,7 @@ export default toNative(UnzipModal)
               id="fmUnzipTarget"
               v-model="targetDir"
               type="text"
-              :disabled="loading"
+              :disabled="modalLoading"
               class="input pl-11"
             >
           </div>

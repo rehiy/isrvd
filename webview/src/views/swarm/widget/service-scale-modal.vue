@@ -14,7 +14,7 @@ import BaseModal from '@/component/modal.vue'
 class ServiceScaleModal extends Vue {
     // ─── 数据属性 ───
     isOpen = false
-    loading = false
+    modalLoading = false
     service: SwarmServiceInfo | null = null
     replicas = 1
 
@@ -26,16 +26,16 @@ class ServiceScaleModal extends Vue {
     }
 
     async handleConfirm() {
-        if (this.loading || !this.service) {
+        if (this.modalLoading || !this.service) {
             return
         }
-        this.loading = true
+        this.modalLoading = true
         try {
             await api.swarmServiceAction(this.service.id, 'scale', this.replicas)
             this.isOpen = false
             this.$emit('success')
         } finally {
-            this.loading = false
+            this.modalLoading = false
         }
     }
 }
@@ -44,7 +44,7 @@ export default toNative(ServiceScaleModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('服务扩缩容')" :loading="loading" confirm-class="btn-emerald" @confirm="handleConfirm">
+  <BaseModal v-model="isOpen" :title="$t('服务扩缩容')" :loading="modalLoading" confirm-class="btn-emerald" @confirm="handleConfirm">
     <div v-if="service" class="space-y-4">
       <div>
         <label class="form-label">{{ $t('服务') }}</label>

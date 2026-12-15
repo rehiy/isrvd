@@ -18,7 +18,7 @@ class ServiceCreateModal extends Vue {
 
     // ─── 数据属性 ───
     isOpen = false
-    loading = false
+    modalLoading = false
     showAdvanced = false
     form = { name: '', image: '', mode: 'replicated', replicas: 1, env: '', args: '', network: '', node: '', ports: '', mounts: '' }
     images: DockerImageInfo[] = []
@@ -58,10 +58,10 @@ class ServiceCreateModal extends Vue {
     }
 
     async handleConfirm() {
-        if (this.loading || !this.form.name.trim()) {
+        if (this.modalLoading || !this.form.name.trim()) {
             return
         }
-        this.loading = true
+        this.modalLoading = true
         try {
             const parseLines = (s: string) => s.split('\n').map(l => l.trim()).filter(Boolean)
             const parsePorts = (s: string) => parseLines(s).map(l => {
@@ -91,7 +91,7 @@ class ServiceCreateModal extends Vue {
             this.isOpen = false
             this.$emit('success')
         } finally {
-            this.loading = false
+            this.modalLoading = false
         }
     }
 }
@@ -100,7 +100,7 @@ export default toNative(ServiceCreateModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('新建服务')" :loading="loading" :confirm-disabled="!form.name.trim()" :confirm-form="formId" confirm-class="btn-emerald">
+  <BaseModal v-model="isOpen" :title="$t('新建服务')" :loading="modalLoading" :confirm-disabled="!form.name.trim()" :confirm-form="formId" confirm-class="btn-emerald">
     <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <!-- 基础设置 -->
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">

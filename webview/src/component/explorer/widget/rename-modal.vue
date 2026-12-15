@@ -17,7 +17,7 @@ class RenameModal extends Vue {
     @Setup(useId) readonly formId!: string
 
     isOpen = false
-    loading = false
+    modalLoading = false
     adapter: ExplorerAdapter | null = null
     files: FileInfo[] = []
     input = ''
@@ -86,17 +86,17 @@ class RenameModal extends Vue {
     }
 
     async handleConfirm() {
-        if (this.loading || !this.isValidInput || this.files.length === 0 || !this.adapter) {
+        if (this.modalLoading || !this.isValidInput || this.files.length === 0 || !this.adapter) {
             return
         }
-        this.loading = true
+        this.modalLoading = true
         try {
             const adapter = this.adapter
             await runInBatches(this.files, 5, f => adapter.rename(f.path, this.toAbs(this.resolveTarget(f), f)))
             this.isOpen = false
             this.$emit('success')
         } finally {
-            this.loading = false
+            this.modalLoading = false
         }
     }
 }
@@ -105,7 +105,7 @@ export default toNative(RenameModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="title" :loading="loading" :confirm-disabled="!isValidInput" :confirm-form="formId">
+  <BaseModal v-model="isOpen" :title="title" :loading="modalLoading" :confirm-disabled="!isValidInput" :confirm-form="formId">
     <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <div>
         <label for="fmRenameInput" class="form-label">{{ $t('目标路径') }}</label>
@@ -117,7 +117,7 @@ export default toNative(RenameModal)
             id="fmRenameInput"
             v-model="input"
             type="text"
-            :disabled="loading"
+            :disabled="modalLoading"
             autofocus
             class="input pl-9"
             :placeholder="$t('请输入目标路径')"

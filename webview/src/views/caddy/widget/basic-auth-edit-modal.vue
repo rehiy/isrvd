@@ -33,7 +33,7 @@ class BasicAuthEditModal extends Vue {
     @Prop({ type: String, default: 'srv0' }) readonly server!: string
 
     open = false
-    loading = false
+    modalLoading = false
     mode: Mode = 'setup'
     targetServer = 'srv0'
     routes: CaddyRoute[] = []
@@ -108,7 +108,7 @@ class BasicAuthEditModal extends Vue {
     }
 
     async showSetup() {
-        if (this.loading || !this.canCreate) {
+        if (this.modalLoading || !this.canCreate) {
             return
         }
         this.targetServer = this.server
@@ -118,7 +118,7 @@ class BasicAuthEditModal extends Vue {
         this.revision = ''
         this.mode = 'setup'
         this.open = true
-        this.loading = true
+        this.modalLoading = true
         try {
             const [authRes, routeRes] = await Promise.all([
                 api.caddyBasicAuthSnapshot(this.targetServer),
@@ -138,12 +138,12 @@ class BasicAuthEditModal extends Vue {
             this.invalidateDraft()
             throw error
         } finally {
-            this.loading = false
+            this.modalLoading = false
         }
     }
 
     showEdit(route: CaddyBasicAuthRoute) {
-        if (this.loading || !this.canUpdate) {
+        if (this.modalLoading || !this.canUpdate) {
             return
         }
         this.revision = route.revision
@@ -163,7 +163,7 @@ class BasicAuthEditModal extends Vue {
 
     // 为已配置认证的路由追加账号：沿用其 realm 与透传头，仅录入用户名/密码
     showAddUser(route: CaddyBasicAuthRoute) {
-        if (this.loading || !this.canCreate) {
+        if (this.modalLoading || !this.canCreate) {
             return
         }
         this.revision = route.revision
@@ -209,7 +209,7 @@ class BasicAuthEditModal extends Vue {
 
     updateEditingUsers(value: string | string[]) {
         const route = this.editingRoute
-        if (!route || !Array.isArray(value) || this.loading || !this.canDelete) {
+        if (!route || !Array.isArray(value) || this.modalLoading || !this.canDelete) {
             return
         }
         const allowed = new Set(route.users.map(user => user.username))
@@ -222,7 +222,7 @@ class BasicAuthEditModal extends Vue {
     }
 
     async handleConfirm() {
-        if (this.loading || this.confirmDisabled || !this.open) {
+        if (this.modalLoading || this.confirmDisabled || !this.open) {
             return
         }
         if (this.mode === 'setup') {
@@ -246,7 +246,7 @@ class BasicAuthEditModal extends Vue {
             return this.portal.showNotification('error', this.$t('请输入密码'))
         }
 
-        this.loading = true
+        this.modalLoading = true
         try {
             await api.caddyBasicAuthUserCreate(routeIndex, {
                 username: username.trim(),
@@ -262,7 +262,7 @@ class BasicAuthEditModal extends Vue {
             this.invalidateDraft()
             throw error
         } finally {
-            this.loading = false
+            this.modalLoading = false
         }
     }
 
@@ -275,7 +275,7 @@ class BasicAuthEditModal extends Vue {
             return this.portal.showNotification('error', this.$t('请输入密码'))
         }
 
-        this.loading = true
+        this.modalLoading = true
         try {
             await api.caddyBasicAuthUserCreate(routeIndex, {
                 username: username.trim(),
@@ -291,7 +291,7 @@ class BasicAuthEditModal extends Vue {
             this.invalidateDraft()
             throw error
         } finally {
-            this.loading = false
+            this.modalLoading = false
         }
     }
 
@@ -309,7 +309,7 @@ class BasicAuthEditModal extends Vue {
             return this.portal.showNotification('error', this.$t('请至少保留一个账号；解除认证请使用账号删除操作'))
         }
 
-        this.loading = true
+        this.modalLoading = true
         try {
             await api.caddyBasicAuthConfigUpdate(routeIndex, {
                 realm,
@@ -324,7 +324,7 @@ class BasicAuthEditModal extends Vue {
             this.invalidateDraft()
             throw error
         } finally {
-            this.loading = false
+            this.modalLoading = false
         }
     }
 }
@@ -333,7 +333,7 @@ export default toNative(BasicAuthEditModal)
 </script>
 
 <template>
-  <BaseModal v-model="open" :title="title" :loading="loading" :confirm-disabled="confirmDisabled" :confirm-class="mode === 'addUser' ? 'btn-emerald' : 'btn-cyan'" @confirm="handleConfirm">
+  <BaseModal v-model="open" :title="title" :loading="modalLoading" :confirm-disabled="confirmDisabled" :confirm-class="mode === 'addUser' ? 'btn-emerald' : 'btn-cyan'" @confirm="handleConfirm">
     <div class="space-y-4">
       <div v-if="mode === 'setup'">
         <label class="block">
@@ -385,7 +385,7 @@ export default toNative(BasicAuthEditModal)
           max-height="240px"
           :tag-class="userTagClass"
           :tag-disabled="userTagDisabled"
-          :disabled="loading || !canDelete"
+          :disabled="modalLoading || !canDelete"
           :allow-custom="false"
           @update:model-value="updateEditingUsers"
         >

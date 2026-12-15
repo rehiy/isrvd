@@ -15,7 +15,7 @@ class ChmodModal extends Vue {
     @Setup(useId) readonly formId!: string
 
     isOpen = false
-    loading = false
+    modalLoading = false
     adapter: ExplorerAdapter | null = null
     formData = { path: '', mode: '' }
 
@@ -27,19 +27,19 @@ class ChmodModal extends Vue {
     }
 
     async handleConfirm() {
-        if (this.loading || !this.formData.mode.trim() || !this.adapter) {
+        if (this.modalLoading || !this.formData.mode.trim() || !this.adapter) {
             return
         }
         if (!/^[0-7]{3,4}$/.test(this.formData.mode)) {
             return
         }
-        this.loading = true
+        this.modalLoading = true
         try {
             await this.adapter.chmod(this.formData.path, this.formData.mode)
             this.isOpen = false
             this.$emit('success')
         } finally {
-            this.loading = false
+            this.modalLoading = false
         }
     }
 }
@@ -48,7 +48,7 @@ export default toNative(ChmodModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('修改权限')" :loading="loading" :confirm-disabled="!formData.mode.trim()" :confirm-form="formId">
+  <BaseModal v-model="isOpen" :title="$t('修改权限')" :loading="modalLoading" :confirm-disabled="!formData.mode.trim()" :confirm-form="formId">
     <form :id="formId" @submit.prevent="handleConfirm">
       <div>
         <label for="fmFileMode" class="form-label">{{ $t('权限') }}</label>
@@ -60,7 +60,7 @@ export default toNative(ChmodModal)
             id="fmFileMode"
             v-model="formData.mode"
             type="text"
-            :disabled="loading"
+            :disabled="modalLoading"
             required
             :placeholder="$t('请输入文件权限')"
             class="input pl-11"

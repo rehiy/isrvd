@@ -44,7 +44,7 @@ class ServerEditModal extends Vue {
     portal = usePortal()
 
     isOpen = false
-    loading = false
+    modalLoading = false
     editingID = ''
     originalConfig: Partial<CaddyServerUpdate> = {}
     formData = defaultFormData()
@@ -139,7 +139,7 @@ class ServerEditModal extends Vue {
     }
 
     async handleConfirm() {
-        if (this.loading) {
+        if (this.modalLoading) {
             return
         }
         const config = this.buildPayload()
@@ -147,7 +147,7 @@ class ServerEditModal extends Vue {
             return
         }
 
-        this.loading = true
+        this.modalLoading = true
         try {
             if (this.isEditMode) {
                 await api.caddyServerUpdate(this.editingID, config)
@@ -160,7 +160,7 @@ class ServerEditModal extends Vue {
             this.isOpen = false
             this.$emit('success')
         } finally {
-            this.loading = false
+            this.modalLoading = false
         }
     }
 }
@@ -169,7 +169,7 @@ export default toNative(ServerEditModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="isEditMode ? $t('编辑服务') : $t('新建服务')" :loading="loading" confirm-class="btn-rose" @confirm="handleConfirm">
+  <BaseModal v-model="isOpen" :title="isEditMode ? $t('编辑服务') : $t('新建服务')" :loading="modalLoading" confirm-class="btn-rose" @confirm="handleConfirm">
     <div class="space-y-4">
       <div>
         <label class="block">

@@ -17,7 +17,7 @@ class ModifyModal extends Vue {
     portal = usePortal()
 
     isOpen = false
-    loading = false
+    modalLoading = false
     saving = false
     loadGeneration = 0
     adapter: ExplorerAdapter | null = null
@@ -33,7 +33,7 @@ class ModifyModal extends Vue {
         this.formData.filename = file.name
         this.formData.content = ''
         this.isOpen = true
-        this.loading = true
+        this.modalLoading = true
         try {
             const content = await adapter.readFile(file.path)
             if (generation === this.loadGeneration && this.isOpen) {
@@ -45,21 +45,21 @@ class ModifyModal extends Vue {
             }
         } finally {
             if (generation === this.loadGeneration) {
-                this.loading = false
+                this.modalLoading = false
             }
         }
     }
 
     handleCancel() {
         this.loadGeneration++
-        this.loading = false
+        this.modalLoading = false
     }
 
     async handleConfirm() {
-        if (this.loading || !this.isOpen || !this.adapter) {
+        if (this.modalLoading || !this.isOpen || !this.adapter) {
             return
         }
-        this.loading = true
+        this.modalLoading = true
         this.saving = true
         try {
             await this.adapter.writeFile(this.formData.path, this.formData.content)
@@ -67,7 +67,7 @@ class ModifyModal extends Vue {
             this.isOpen = false
             this.$emit('success')
         } finally {
-            this.loading = false
+            this.modalLoading = false
             this.saving = false
         }
     }
@@ -77,8 +77,8 @@ export default toNative(ModifyModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('编辑: ') + formData.filename" :loading="loading" :confirm-loading="saving" @confirm="handleConfirm" @cancel="handleCancel">
-    <CodeEditor v-model="formData.content" :filename="formData.filename" height="60vh" :disabled="loading" />
+  <BaseModal v-model="isOpen" :title="$t('编辑: ') + formData.filename" :loading="modalLoading" :confirm-loading="saving" @confirm="handleConfirm" @cancel="handleCancel">
+    <CodeEditor v-model="formData.content" :filename="formData.filename" height="60vh" :disabled="modalLoading" />
     <template #confirm-text>{{ $t('保存') }}</template>
   </BaseModal>
 </template>
