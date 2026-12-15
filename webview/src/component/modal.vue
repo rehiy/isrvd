@@ -3,6 +3,10 @@ import { Component, Prop, Ref, Vue, Watch, toNative } from 'vue-facing-decorator
 
 const openDialogs: HTMLDivElement[] = []
 
+// 弹窗层级栈：后打开的弹窗压在前一个之上，避免嵌套弹窗（如确认框）被遮住
+const MODAL_LAYER_BASE = 50
+const modalLayers: symbol[] = []
+
 function topDialog() {
     return openDialogs[openDialogs.length - 1]
 }
@@ -33,6 +37,8 @@ class BaseModal extends Vue {
     // ─── 数据属性 ───
     isOpen = this.modelValue
     mouseDownTarget: EventTarget | null = null
+    layer = MODAL_LAYER_BASE
+    private layerToken: symbol | null = null
     private activeDialog: HTMLDivElement | null = null
     private previousFocus: HTMLElement | null = null
 
@@ -63,6 +69,27 @@ class BaseModal extends Vue {
     close() {
         this.isOpen = false
         this.$emit('update:modelValue', false)
+    }
+
+    // ─── 层级 ───
+    private acquireLayer() {
+        if (this.layerToken) {
+            return
+        }
+        this.layerToken = Symbol('modal')
+        modalLayers.push(this.layerToken)
+        this.layer = MODAL_LAYER_BASE + modalLayers.length - 1
+    }
+
+    private releaseLayer() {
+        if (!this.layerToken) {
+            return
+        }
+        const index = modalLayers.indexOf(this.layerToken)
+        if (index >= 0) {
+            modalLayers.splice(index, 1)
+        }
+        this.layerToken = null
     }
 
     handleConfirm() {
@@ -96,10 +123,12 @@ class BaseModal extends Vue {
     @Watch('isOpen')
     onOpenChange(open: boolean) {
         if (!open) {
+            this.releaseLayer()
             this.deactivateDialog()
             return
         }
 
+        this.acquireLayer()
         this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
         void this.$nextTick(() => {
             if (!this.isOpen || this.activeDialog || !this.dialogRef) {
@@ -193,6 +222,7 @@ class BaseModal extends Vue {
     unmounted() {
         document.removeEventListener('keydown', this.handleKeydown)
         document.removeEventListener('focusin', this.handleFocusIn)
+        this.releaseLayer()
         this.deactivateDialog()
     }
 }
@@ -213,7 +243,8 @@ export default toNative(BaseModal)
       <div
         v-if="isOpen"
         ref="modalRef"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop backdrop-blur-sm"
+        class="fixed inset-0 flex items-center justify-center p-4 modal-backdrop backdrop-blur-sm"
+        :style="{ '--modal-layer': layer }"
         @mousedown="handleBackdropMouseDown"
         @click="handleBackdropClick"
       >

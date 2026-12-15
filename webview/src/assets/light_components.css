@@ -225,8 +225,10 @@
     flex-shrink: 0;
   }
 
+  /* 弹窗遮罩：层级由 BaseModal 按打开顺序写入 --modal-layer */
   .modal-backdrop {
     background-color: var(--modal-backdrop-background, rgb(15 23 42 / 60%));
+    z-index: var(--modal-layer, 50);
   }
 
   /* 单选模式 / 来源选择卡片 */
