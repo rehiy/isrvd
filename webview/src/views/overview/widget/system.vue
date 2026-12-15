@@ -221,7 +221,7 @@ class SystemOverview extends Vue {
         chart.update('none')
     }
 
-    handleVisibility() {
+    handleVisibilityChange() {
         if (!document.hidden) {
             this.load()
         }
@@ -263,7 +263,7 @@ class SystemOverview extends Vue {
             options
         }))
         this.load()
-        document.addEventListener('visibilitychange', this.handleVisibility)
+        document.addEventListener('visibilitychange', this.handleVisibilityChange)
         this.timer = setInterval(() => {
             if (!document.hidden) {
                 this.sample()
@@ -278,7 +278,7 @@ class SystemOverview extends Vue {
         if (this.timer) {
             clearInterval(this.timer)
         }
-        document.removeEventListener('visibilitychange', this.handleVisibility)
+        document.removeEventListener('visibilitychange', this.handleVisibilityChange)
     }
 }
 

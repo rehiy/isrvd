@@ -271,7 +271,7 @@ class WorkloadsOverview extends Vue {
         }
     }
 
-    handleVisibility() {
+    handleVisibilityChange() {
         this.clock = performance.now()
         if (!document.hidden) {
             this.load()
@@ -280,15 +280,15 @@ class WorkloadsOverview extends Vue {
 
     mounted() {
         this.load()
-        document.addEventListener('visibilitychange', this.handleVisibility)
-        this.timer = setInterval(this.handleVisibility, POLL_INTERVAL * 6)
+        document.addEventListener('visibilitychange', this.handleVisibilityChange)
+        this.timer = setInterval(this.handleVisibilityChange, POLL_INTERVAL * 6)
         this.clockTimer = setInterval(() => { this.clock = performance.now() }, POLL_INTERVAL)
     }
 
     unmounted() {
         this.lifetime.abort()
         this.detailsRequest?.abort()
-        document.removeEventListener('visibilitychange', this.handleVisibility)
+        document.removeEventListener('visibilitychange', this.handleVisibilityChange)
         if (this.timer) {
             clearInterval(this.timer)
         }

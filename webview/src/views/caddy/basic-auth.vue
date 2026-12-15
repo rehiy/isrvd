@@ -141,7 +141,7 @@ class CaddyBasicAuth extends Vue {
         return r.handlers?.map(h => h.handler).join(', ') || '—'
     }
 
-    openAddModal() {
+    openCreateModal() {
         if (this.loading || this.deleteOpen || this.deleteLoading) {
             return
         }
@@ -229,7 +229,7 @@ export default toNative(CaddyBasicAuth)
           <button class="btn btn-secondary" :disabled="loading || deleteLoading" :aria-busy="loading" @click="load()">
             <i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/caddy/basic-auth/:index/users')" class="btn btn-cyan" :disabled="loading || deleteLoading" @click="openAddModal()">
+          <button v-if="portal.hasPerm('POST /api/caddy/basic-auth/:index/users')" class="btn btn-cyan" :disabled="loading || deleteLoading" @click="openCreateModal()">
             <i class="fas fa-plus"></i>{{ $t('配置认证') }}
           </button>
         </div>
@@ -249,7 +249,7 @@ export default toNative(CaddyBasicAuth)
           <button class="btn btn-secondary btn-square" :disabled="loading || deleteLoading" :aria-busy="loading" :title="$t('刷新')" @click="load()">
             <i :class="loading ? 'fas fa-spinner fa-spin text-sm' : 'fas fa-rotate text-sm'"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/caddy/basic-auth/:index/users')" class="btn btn-cyan btn-square" :disabled="loading || deleteLoading" :title="$t('配置认证')" @click="openAddModal()">
+          <button v-if="portal.hasPerm('POST /api/caddy/basic-auth/:index/users')" class="btn btn-cyan btn-square" :disabled="loading || deleteLoading" :title="$t('配置认证')" @click="openCreateModal()">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>

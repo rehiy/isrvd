@@ -30,7 +30,7 @@ function createContainerFileAdapter(containerId: string): ExplorerAdapter {
     return {
         can,
         async list(path: string) {
-            const res = await api.dockerContainerFileLs(containerId, path)
+            const res = await api.dockerContainerFileList(containerId, path)
             return remoteListResult(res.payload)
         },
         async download(path: string, onProgress): Promise<Blob> {

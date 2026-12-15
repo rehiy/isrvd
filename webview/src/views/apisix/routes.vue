@@ -187,7 +187,7 @@ class Routes extends Vue {
             iconColor: ns === 1 ? 'emerald' : 'amber',
             confirmText: this.$t('确认{0}', label),
             onConfirm: async () => {
-                await api.apisixRouteStatus(id, ns)
+                await api.apisixRouteStatusPatch(id, ns)
                 this.portal.showNotification('success', this.$t('路由已{0}', label))
                 this.loadRoutes()
             }

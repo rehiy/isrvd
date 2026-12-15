@@ -55,11 +55,11 @@ class SSHHosts extends Vue {
         }
     }
 
-    openAdd() {
+    openCreateModal() {
         this.editModalRef?.show(null)
     }
 
-    openEdit(host: SSHHostInfo) {
+    openEditModal(host: SSHHostInfo) {
         this.editModalRef?.show(host)
     }
 
@@ -112,7 +112,7 @@ export default toNative(SSHHosts)
           <button class="btn btn-secondary" @click="loadHosts()">
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/ssh/host')" class="btn btn-emerald" @click="openAdd">
+          <button v-if="portal.hasPerm('POST /api/ssh/host')" class="btn btn-emerald" @click="openCreateModal">
             <i class="fas fa-plus"></i>{{ $t('添加主机') }}
           </button>
         </div>
@@ -132,7 +132,7 @@ export default toNative(SSHHosts)
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadHosts()">
             <i class="fas fa-rotate text-sm"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/ssh/host')" class="btn btn-emerald btn-square" :title="$t('添加主机')" @click="openAdd">
+          <button v-if="portal.hasPerm('POST /api/ssh/host')" class="btn btn-emerald btn-square" :title="$t('添加主机')" @click="openCreateModal">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>
@@ -213,7 +213,7 @@ export default toNative(SSHHosts)
                   <button v-if="portal.hasPerm('GET /api/ssh/host/:id')" class="btn-icon btn-icon-teal" :title="$t('打开 SSH/SFTP')" @click="openTerminal(host)">
                     <i class="fas fa-external-link-alt text-xs"></i>
                   </button>
-                  <button v-if="portal.hasPerm('PUT /api/ssh/host/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEdit(host)">
+                  <button v-if="portal.hasPerm('PUT /api/ssh/host/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(host)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
                   <button v-if="portal.hasPerm('DELETE /api/ssh/host/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleDelete(host)">
@@ -259,7 +259,7 @@ export default toNative(SSHHosts)
             <button v-if="portal.hasPerm('GET /api/ssh/host/:id')" class="btn-icon btn-icon-teal" :title="$t('连接终端')" @click="openTerminal(host)">
               <i class="fas fa-terminal text-xs"></i><span class="text-xs ml-1">{{ $t('连接') }}</span>
             </button>
-            <button v-if="portal.hasPerm('PUT /api/ssh/host/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEdit(host)">
+            <button v-if="portal.hasPerm('PUT /api/ssh/host/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(host)">
               <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
             </button>
             <button v-if="portal.hasPerm('DELETE /api/ssh/host/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleDelete(host)">

@@ -69,7 +69,7 @@ class SwarmOverview extends Vue {
 
     mounted() {
         this.load()
-        document.addEventListener('visibilitychange', this.handleVisibility)
+        document.addEventListener('visibilitychange', this.handleVisibilityChange)
         this.timer = setInterval(() => {
             if (!document.hidden && !this.trendLoading) {
                 this.loadTrends(this.trendFailed ? this.range : 0)
@@ -79,13 +79,13 @@ class SwarmOverview extends Vue {
 
     beforeUnmount() {
         this.request?.abort()
-        document.removeEventListener('visibilitychange', this.handleVisibility)
+        document.removeEventListener('visibilitychange', this.handleVisibilityChange)
         if (this.timer) {
             clearInterval(this.timer)
         }
     }
 
-    handleVisibility() {
+    handleVisibilityChange() {
         if (!document.hidden) {
             this.loadTrends(this.range)
         }

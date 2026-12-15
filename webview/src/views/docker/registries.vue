@@ -76,11 +76,11 @@ class Registries extends Vue {
             this.loading = false
         }
     }
-    openAdd() {
+    openCreateModal() {
         this.editModalRef?.show(null)
     }
 
-    openEdit(reg: DockerRegistryInfo) {
+    openEditModal(reg: DockerRegistryInfo) {
         this.editModalRef?.show(reg)
     }
 
@@ -131,7 +131,7 @@ export default toNative(Registries)
             <button class="btn btn-secondary" @click="loadRegistries()">
               <i class="fas fa-rotate"></i>{{ $t('刷新') }}
             </button>
-            <button v-if="portal.hasPerm('POST /api/docker/registry')" class="btn btn-purple" @click="openAdd">
+            <button v-if="portal.hasPerm('POST /api/docker/registry')" class="btn btn-purple" @click="openCreateModal">
               <i class="fas fa-plus"></i>{{ $t('添加仓库') }}
             </button>
           </div>
@@ -151,7 +151,7 @@ export default toNative(Registries)
             <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadRegistries()">
               <i class="fas fa-rotate text-sm"></i>
             </button>
-            <button v-if="portal.hasPerm('POST /api/docker/registry')" class="btn btn-purple btn-square" :title="$t('添加仓库')" @click="openAdd">
+            <button v-if="portal.hasPerm('POST /api/docker/registry')" class="btn btn-purple btn-square" :title="$t('添加仓库')" @click="openCreateModal">
               <i class="fas fa-plus text-sm"></i>
             </button>
           </div>
@@ -252,7 +252,7 @@ export default toNative(Registries)
                 </td>
                 <td class="px-4 py-3">
                   <div class="table-actions">
-                    <button v-if="portal.hasPerm('PUT /api/docker/registry')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEdit(reg)">
+                    <button v-if="portal.hasPerm('PUT /api/docker/registry')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(reg)">
                       <i class="fas fa-pen text-xs"></i>
                     </button>
                     <button v-if="portal.hasPerm('DELETE /api/docker/registry')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleDelete(reg)">
@@ -327,7 +327,7 @@ export default toNative(Registries)
 
             <!-- 底部：操作按钮 -->
             <div class="card-actions">
-              <button v-if="portal.hasPerm('PUT /api/docker/registry')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEdit(reg)">
+              <button v-if="portal.hasPerm('PUT /api/docker/registry')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(reg)">
                 <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
               </button>
               <button v-if="portal.hasPerm('DELETE /api/docker/registry')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleDelete(reg)">

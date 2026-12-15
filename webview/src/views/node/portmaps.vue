@@ -73,7 +73,7 @@ class NodePortMaps extends Vue {
     }
 
     // ─── 操作 ───
-    openAdd() {
+    openCreateModal() {
         if (!this.portal.nodes.some(node => node.status !== 'revoked')) {
             this.portal.showNotification('error', this.$t('暂无可用节点，请先在「节点管理」中接入节点'))
             return
@@ -81,7 +81,7 @@ class NodePortMaps extends Vue {
         this.portmapModalRef?.show(this.portal.nodes)
     }
 
-    openEdit(item: NodePortMapInfo) {
+    openEditModal(item: NodePortMapInfo) {
         this.portmapModalRef?.show(this.portal.nodes, item)
     }
 
@@ -113,7 +113,7 @@ export default toNative(NodePortMaps)
           <button class="btn btn-secondary" :disabled="portal.nodesFetching" :aria-busy="portal.nodesFetching" @click="portal.nodeLoad()">
             <i :class="portal.nodesFetching ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="canUpdate" class="btn btn-orange" @click="openAdd">
+          <button v-if="canUpdate" class="btn btn-orange" @click="openCreateModal">
             <i class="fas fa-plus"></i>{{ $t('添加转发') }}
           </button>
         </div>
@@ -133,7 +133,7 @@ export default toNative(NodePortMaps)
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="portal.nodesFetching" :aria-busy="portal.nodesFetching" @click="portal.nodeLoad()">
             <i :class="['fas text-sm', portal.nodesFetching ? 'fa-spinner fa-spin' : 'fa-rotate']" aria-hidden="true"></i>
           </button>
-          <button v-if="canUpdate" class="btn btn-orange btn-square" :title="$t('添加转发')" @click="openAdd">
+          <button v-if="canUpdate" class="btn btn-orange btn-square" :title="$t('添加转发')" @click="openCreateModal">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>
@@ -208,7 +208,7 @@ export default toNative(NodePortMaps)
               </td>
               <td class="td-text font-mono">{{ item.target }}</td>
               <td class="px-4 py-3">
-                <PortMapActions :item="item" compact @edit="openEdit" @success="portal.nodeRefreshAfterWrite()" />
+                <PortMapActions :item="item" compact @edit="openEditModal" @success="portal.nodeRefreshAfterWrite()" />
               </td>
             </tr>
           </tbody>
@@ -242,7 +242,7 @@ export default toNative(NodePortMaps)
             <code class="code-chip bg-slate-100 min-w-0">{{ item.target }}</code>
           </div>
 
-          <PortMapActions :item="item" @edit="openEdit" @success="portal.nodeRefreshAfterWrite()" />
+          <PortMapActions :item="item" @edit="openEditModal" @success="portal.nodeRefreshAfterWrite()" />
         </div>
       </div>
     </template>

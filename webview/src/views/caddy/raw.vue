@@ -27,7 +27,7 @@ class CaddyRaw extends Vue {
             this.portal.hasPerm('POST /api/caddy/config')
     }
 
-    async loadConfig() {
+    async load() {
         if (this.loading || this.saving) {
             return
         }
@@ -58,7 +58,7 @@ class CaddyRaw extends Vue {
         }
     }
 
-    async saveConfig() {
+    async save() {
         if (!this.canSave) {
             return
         }
@@ -97,7 +97,7 @@ class CaddyRaw extends Vue {
     }
 
     mounted() {
-        this.loadConfig()
+        this.load()
     }
 }
 
@@ -114,8 +114,8 @@ export default toNative(CaddyRaw)
           <div class="min-w-0"><h1 class="title-text">{{ $t('原始配置') }}</h1><p class="text-xs text-slate-500 truncate">{{ $t('直接查看和编辑 Caddy 的 JSON 运行配置') }}</p></div>
         </div>
         <div class="action-group">
-          <button class="btn btn-secondary" :disabled="loading || saving || !portal.hasPerm('GET /api/caddy/config')" @click="loadConfig()"><i class="fas fa-rotate"></i>{{ $t('刷新') }}</button>
-          <button v-if="portal.hasPerm('POST /api/caddy/config')" :disabled="!canSave" :aria-busy="saving" class="btn btn-secondary" @click="saveConfig()">
+          <button class="btn btn-secondary" :disabled="loading || saving || !portal.hasPerm('GET /api/caddy/config')" @click="load()"><i class="fas fa-rotate"></i>{{ $t('刷新') }}</button>
+          <button v-if="portal.hasPerm('POST /api/caddy/config')" :disabled="!canSave" :aria-busy="saving" class="btn btn-secondary" @click="save()">
             <i v-if="saving" class="fas fa-spinner fa-spin"></i>
             <i v-else class="fas fa-cloud-arrow-up"></i>
             <span>{{ $t('提交配置') }}</span>
@@ -132,8 +132,8 @@ export default toNative(CaddyRaw)
           </div>
         </div>
         <div class="action-group-sm">
-          <button class="btn btn-secondary btn-square" :disabled="loading || saving || !portal.hasPerm('GET /api/caddy/config')" :title="$t('刷新')" @click="loadConfig()"><i class="fas fa-rotate text-sm"></i></button>
-          <button v-if="portal.hasPerm('POST /api/caddy/config')" :disabled="!canSave" :aria-busy="saving" class="btn btn-secondary btn-square" :title="$t('提交配置')" @click="saveConfig()"><i :class="saving ? 'fas fa-spinner fa-spin text-sm' : 'fas fa-cloud-arrow-up text-sm'"></i></button>
+          <button class="btn btn-secondary btn-square" :disabled="loading || saving || !portal.hasPerm('GET /api/caddy/config')" :title="$t('刷新')" @click="load()"><i class="fas fa-rotate text-sm"></i></button>
+          <button v-if="portal.hasPerm('POST /api/caddy/config')" :disabled="!canSave" :aria-busy="saving" class="btn btn-secondary btn-square" :title="$t('提交配置')" @click="save()"><i :class="saving ? 'fas fa-spinner fa-spin text-sm' : 'fas fa-cloud-arrow-up text-sm'"></i></button>
         </div>
       </div>
     </div>

@@ -101,7 +101,7 @@ class CronJobs extends Vue {
         }
     }
 
-    openCreate() {
+    openCreateModal() {
         if (this.types.length === 0) {
             this.portal.showNotification('error', this.$t('暂无可用脚本类型'))
             return
@@ -109,7 +109,7 @@ class CronJobs extends Vue {
         this.editModalRef?.show(null, this.types)
     }
 
-    openEdit(job: CronJob) {
+    openEditModal(job: CronJob) {
         this.editModalRef?.show(job, this.types)
     }
 
@@ -188,7 +188,7 @@ export default toNative(CronJobs)
           <button class="btn btn-secondary" @click="loadJobs()">
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/cron/jobs')" class="btn btn-amber" @click="openCreate()">
+          <button v-if="portal.hasPerm('POST /api/cron/jobs')" class="btn btn-amber" @click="openCreateModal()">
             <i class="fas fa-plus"></i>{{ $t('新建任务') }}
           </button>
         </div>
@@ -209,7 +209,7 @@ export default toNative(CronJobs)
             <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadJobs()">
               <i class="fas fa-rotate text-sm"></i>
             </button>
-            <button v-if="portal.hasPerm('POST /api/cron/jobs')" class="btn btn-amber btn-square" :title="$t('新建任务')" @click="openCreate()">
+            <button v-if="portal.hasPerm('POST /api/cron/jobs')" class="btn btn-amber btn-square" :title="$t('新建任务')" @click="openCreateModal()">
               <i class="fas fa-plus text-sm"></i>
             </button>
           </div>
@@ -287,7 +287,7 @@ export default toNative(CronJobs)
                   <button v-if="portal.hasPerm('GET /api/cron/jobs/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('执行日志')" @click="openLogs(job)">
                     <i class="fas fa-list-ul text-xs"></i>
                   </button>
-                  <button v-if="portal.hasPerm('PUT /api/cron/jobs/:id') && canOperateJob(job)" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEdit(job)">
+                  <button v-if="portal.hasPerm('PUT /api/cron/jobs/:id') && canOperateJob(job)" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(job)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
                   <button v-if="portal.hasPerm('DELETE /api/cron/jobs/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="openDelete(job)">
@@ -345,7 +345,7 @@ export default toNative(CronJobs)
           <div class="card-actions justify-end mt-3">
             <button v-if="portal.hasPerm('POST /api/cron/jobs/:id/run') && canOperateJob(job)" class="btn-icon btn-icon-emerald" :title="$t('立即执行')" :disabled="runningJobs.has(job.id)" :aria-busy="runningJobs.has(job.id)" @click="runNow(job)"><i :class="runningJobs.has(job.id) ? 'fas fa-spinner fa-spin text-xs' : 'fas fa-play text-xs'"></i></button>
             <button v-if="portal.hasPerm('GET /api/cron/jobs/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('执行日志')" @click="openLogs(job)"><i class="fas fa-list-ul text-xs"></i></button>
-            <button v-if="portal.hasPerm('PUT /api/cron/jobs/:id') && canOperateJob(job)" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEdit(job)"><i class="fas fa-pen text-xs"></i></button>
+            <button v-if="portal.hasPerm('PUT /api/cron/jobs/:id') && canOperateJob(job)" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(job)"><i class="fas fa-pen text-xs"></i></button>
             <button v-if="portal.hasPerm('DELETE /api/cron/jobs/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="openDelete(job)"><i class="fas fa-trash text-xs"></i></button>
           </div>
         </div>

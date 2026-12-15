@@ -56,7 +56,7 @@ class Members extends Vue {
         }
     }
 
-    openAddMember() {
+    openCreateMember() {
         this.memberEditModalRef?.show(null)
     }
 
@@ -109,7 +109,7 @@ export default toNative(Members)
           <button type="button" class="btn btn-secondary" @click="loadMembers">
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/account/member')" type="button" class="btn btn-blue" @click="openAddMember">
+          <button v-if="portal.hasPerm('POST /api/account/member')" type="button" class="btn btn-blue" @click="openCreateMember">
             <i class="fas fa-plus"></i>{{ $t('新建用户') }}
           </button>
         </div>
@@ -129,7 +129,7 @@ export default toNative(Members)
           <button type="button" class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadMembers">
             <i class="fas fa-rotate text-sm"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/account/member')" type="button" class="btn btn-blue btn-square" :title="$t('新建用户')" @click="openAddMember">
+          <button v-if="portal.hasPerm('POST /api/account/member')" type="button" class="btn btn-blue btn-square" :title="$t('新建用户')" @click="openCreateMember">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>

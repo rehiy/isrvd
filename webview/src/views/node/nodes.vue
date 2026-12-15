@@ -72,11 +72,11 @@ class NodeManage extends Vue {
     }
 
     // ─── 操作 ───
-    openAdd() {
+    openCreateModal() {
         this.createModalRef.show()
     }
 
-    openEdit(node: NodeInfo) {
+    openEditModal(node: NodeInfo) {
         this.editModalRef.show(node)
     }
 
@@ -108,7 +108,7 @@ export default toNative(NodeManage)
           <button class="btn btn-secondary" :disabled="portal.nodesFetching" :aria-busy="portal.nodesFetching" @click="portal.nodeLoad()">
             <i :class="portal.nodesFetching ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/node')" class="btn btn-orange" @click="openAdd">
+          <button v-if="portal.hasPerm('POST /api/node')" class="btn btn-orange" @click="openCreateModal">
             <i class="fas fa-plus"></i>{{ $t('接入节点') }}
           </button>
         </div>
@@ -128,7 +128,7 @@ export default toNative(NodeManage)
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="portal.nodesFetching" :aria-busy="portal.nodesFetching" @click="portal.nodeLoad()">
             <i :class="['fas text-sm', portal.nodesFetching ? 'fa-spinner fa-spin' : 'fa-rotate']" aria-hidden="true"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/node')" class="btn btn-orange btn-square" :title="$t('接入节点')" @click="openAdd">
+          <button v-if="portal.hasPerm('POST /api/node')" class="btn btn-orange btn-square" :title="$t('接入节点')" @click="openCreateModal">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>
@@ -203,7 +203,7 @@ export default toNative(NodeManage)
               <td class="td-text">{{ node.agentVersion || '-' }}</td>
               <td class="td-text">{{ latencyText(node) }}</td>
               <td class="px-4 py-3">
-                <NodeActions :node="node" compact @edit="openEdit" @success="portal.nodeRefreshAfterWrite()" />
+                <NodeActions :node="node" compact @edit="openEditModal" @success="portal.nodeRefreshAfterWrite()" />
               </td>
             </tr>
           </tbody>
@@ -241,7 +241,7 @@ export default toNative(NodeManage)
             <span class="text-xs text-slate-500">{{ latencyText(node) }}</span>
           </div>
 
-          <NodeActions :node="node" @edit="openEdit" @success="portal.nodeRefreshAfterWrite()" />
+          <NodeActions :node="node" @edit="openEditModal" @success="portal.nodeRefreshAfterWrite()" />
         </div>
       </div>
     </template>

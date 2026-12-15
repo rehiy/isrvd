@@ -52,7 +52,7 @@ function createFilerAdapter(): ExplorerAdapter {
         async rename(oldPath, newPath): Promise<void> { await api.filerRename(oldPath, newPath) },
         async mkdir(path): Promise<void> { await api.filerMkdir(path) },
         async readFile(path): Promise<string> { return (await api.filerRead(path)).payload?.content ?? '' },
-        async writeFile(path, content): Promise<void> { await api.filerModify(path, content) },
+        async writeFile(path, content): Promise<void> { await api.filerUpdate(path, content) },
         async chmod(path, mode): Promise<void> { await api.filerChmod(path, mode) },
         async dirSize(path): Promise<number | null> { return (await api.filerDirSize(path)).payload?.size ?? null },
         async createFile(path, content = ''): Promise<void> { await api.filerCreate(path, content, true) },

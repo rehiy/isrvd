@@ -359,7 +359,7 @@ class ApiService {
         return http.get<FilerRead>('filer/file', { params: { path } })
     }
 
-    filerModify(path: string, content: string) {
+    filerUpdate(path: string, content: string) {
         return http.put<void>('filer/file', { path, content })
     }
 
@@ -421,7 +421,7 @@ class ApiService {
         return http.put(`apisix/route/${id}`, data)
     }
 
-    apisixRouteStatus(id: string, status: number) {
+    apisixRouteStatusPatch(id: string, status: number) {
         return http.patch<void>(`apisix/route/${id}/status`, { status })
     }
 
@@ -685,7 +685,7 @@ class ApiService {
 
     // ==================== 容器文件管理 ====================
 
-    dockerContainerFileLs(id: string, path: string) {
+    dockerContainerFileList(id: string, path: string) {
         return http.get<{ path: string; files: ContainerFileInfo[] }>(`docker/container/${id}/file/ls`, { params: { path } })
     }
 
@@ -1065,7 +1065,7 @@ class ApiService {
 
     // ==================== Node 节点管理 ====================
 
-    nodeHostSample(id: string, signal: AbortSignal) {
+    nodeHostInspect(id: string, signal: AbortSignal) {
         return http.get<MonitorHostRecord | null>('monitor/host', {
             baseURL: nodePath(id) + 'api/', params: { since: 0 }, signal, timeout: MONITOR_TIMEOUT, inlineErrors: !!id,
         })
@@ -1123,7 +1123,7 @@ class ApiService {
         return absUrl(`sftp/${hostId}/download?${params.toString()}`)
     }
 
-    sftpFileDelete(hostId: string, path: string, recursive = false) {
+    sftpDelete(hostId: string, path: string, recursive = false) {
         return http.delete<void>(`sftp/${hostId}/rm`, { params: { path, recursive: recursive || undefined } })
     }
 

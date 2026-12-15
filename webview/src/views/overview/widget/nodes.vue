@@ -119,7 +119,7 @@ class NodeResources extends Vue {
     async loadSample(id: string, signal: AbortSignal) {
         let record: MonitorHostRecord | null
         try {
-            const { payload } = await api.nodeHostSample(id, signal)
+            const { payload } = await api.nodeHostInspect(id, signal)
             record = payload?.data?.system ? payload : null
         } catch {
             record = null
@@ -129,7 +129,7 @@ class NodeResources extends Vue {
         }
     }
 
-    handleVisibility() {
+    handleVisibilityChange() {
         if (!document.hidden) {
             this.load()
         }
@@ -137,8 +137,8 @@ class NodeResources extends Vue {
 
     mounted() {
         this.load()
-        document.addEventListener('visibilitychange', this.handleVisibility)
-        this.timer = setInterval(this.handleVisibility, POLL_INTERVAL * 3)
+        document.addEventListener('visibilitychange', this.handleVisibilityChange)
+        this.timer = setInterval(this.handleVisibilityChange, POLL_INTERVAL * 3)
     }
 
     unmounted() {
@@ -146,7 +146,7 @@ class NodeResources extends Vue {
         if (this.timer) {
             clearInterval(this.timer)
         }
-        document.removeEventListener('visibilitychange', this.handleVisibility)
+        document.removeEventListener('visibilitychange', this.handleVisibilityChange)
     }
 }
 

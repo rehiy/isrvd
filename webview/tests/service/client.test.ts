@@ -43,8 +43,8 @@ describe('service', () => {
             } finally {
                 now.mockRestore()
             }
-            await api.nodeHostSample('', signal)
-            await api.nodeHostSample('target-node', signal)
+            await api.nodeHostInspect('', signal)
+            await api.nodeHostInspect('target-node', signal)
             expect(adapter.mock.calls.map(([config]) => config.timeout)).toEqual([0, 0, 35_000, 500, 5_000, 5_000])
             expect(adapter.mock.calls[0]?.[0].baseURL).toBe('api/')
             expect(adapter.mock.calls[3]?.[0]).toMatchObject({ signal, params: { current: 1 } })

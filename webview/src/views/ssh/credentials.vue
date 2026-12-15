@@ -54,11 +54,11 @@ class SSHCredentials extends Vue {
         }
     }
 
-    openAdd() {
+    openCreateModal() {
         this.editModalRef?.show(null)
     }
 
-    openEdit(cred: SSHCredentialInfo) {
+    openEditModal(cred: SSHCredentialInfo) {
         this.editModalRef?.show(cred)
     }
 
@@ -107,7 +107,7 @@ export default toNative(SSHCredentials)
           <button class="btn btn-secondary" @click="loadCredentials()">
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/ssh/credential')" class="btn btn-purple" @click="openAdd">
+          <button v-if="portal.hasPerm('POST /api/ssh/credential')" class="btn btn-purple" @click="openCreateModal">
             <i class="fas fa-plus"></i>{{ $t('添加凭据') }}
           </button>
         </div>
@@ -127,7 +127,7 @@ export default toNative(SSHCredentials)
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadCredentials()">
             <i class="fas fa-rotate text-sm"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/ssh/credential')" class="btn btn-purple btn-square" :title="$t('添加凭据')" @click="openAdd">
+          <button v-if="portal.hasPerm('POST /api/ssh/credential')" class="btn btn-purple btn-square" :title="$t('添加凭据')" @click="openCreateModal">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>
@@ -202,7 +202,7 @@ export default toNative(SSHCredentials)
               </td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('PUT /api/ssh/credential/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEdit(cred)">
+                  <button v-if="portal.hasPerm('PUT /api/ssh/credential/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(cred)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
                   <button v-if="portal.hasPerm('DELETE /api/ssh/credential/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleDelete(cred)">
@@ -242,7 +242,7 @@ export default toNative(SSHCredentials)
           </div>
 
           <div class="card-actions">
-            <button v-if="portal.hasPerm('PUT /api/ssh/credential/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEdit(cred)">
+            <button v-if="portal.hasPerm('PUT /api/ssh/credential/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(cred)">
               <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
             </button>
             <button v-if="portal.hasPerm('DELETE /api/ssh/credential/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleDelete(cred)">

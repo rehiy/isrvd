@@ -32,7 +32,7 @@ class BasicAuthEditModal extends Vue {
 
     @Prop({ type: String, default: 'srv0' }) readonly server!: string
 
-    open = false
+    isOpen = false
     modalLoading = false
     mode: Mode = 'setup'
     targetServer = 'srv0'
@@ -62,7 +62,7 @@ class BasicAuthEditModal extends Vue {
         this.authRoutes = []
         this.routes = []
         this.revision = ''
-        this.open = false
+        this.isOpen = false
         this.$emit('refresh')
     }
 
@@ -117,7 +117,7 @@ class BasicAuthEditModal extends Vue {
         this.routes = []
         this.revision = ''
         this.mode = 'setup'
-        this.open = true
+        this.isOpen = true
         this.modalLoading = true
         try {
             const [authRes, routeRes] = await Promise.all([
@@ -158,7 +158,7 @@ class BasicAuthEditModal extends Vue {
             forwardHeader: route.forwardHeader || 'X-Remote-User',
             users: route.users.map(user => user.username),
         })
-        this.open = true
+        this.isOpen = true
     }
 
     // 为已配置认证的路由追加账号：沿用其 realm 与透传头，仅录入用户名/密码
@@ -177,7 +177,7 @@ class BasicAuthEditModal extends Vue {
             forwardUser: !!route.forwardHeader,
             forwardHeader: route.forwardHeader || 'X-Remote-User',
         })
-        this.open = true
+        this.isOpen = true
     }
 
     getRouteLabel(route: CaddyRoute) {
@@ -222,7 +222,7 @@ class BasicAuthEditModal extends Vue {
     }
 
     async handleConfirm() {
-        if (this.modalLoading || this.confirmDisabled || !this.open) {
+        if (this.modalLoading || this.confirmDisabled || !this.isOpen) {
             return
         }
         if (this.mode === 'setup') {
@@ -256,7 +256,7 @@ class BasicAuthEditModal extends Vue {
                 forwardHeader: this.forwardHeaderValue,
             }, this.targetServer)
             this.portal.showNotification('success', this.$t('认证配置成功'))
-            this.open = false
+            this.isOpen = false
             this.$emit('success')
         } catch (error) {
             this.invalidateDraft()
@@ -285,7 +285,7 @@ class BasicAuthEditModal extends Vue {
                 forwardHeader: this.forwardHeaderValue,
             }, this.targetServer)
             this.portal.showNotification('success', this.$t('账号 "{0}" 添加成功', username.trim()))
-            this.open = false
+            this.isOpen = false
             this.$emit('success')
         } catch (error) {
             this.invalidateDraft()
@@ -318,7 +318,7 @@ class BasicAuthEditModal extends Vue {
                 removeUsers: removedUsers,
             }, this.targetServer)
             this.portal.showNotification('success', this.$t('配置更新成功'))
-            this.open = false
+            this.isOpen = false
             this.$emit('success')
         } catch (error) {
             this.invalidateDraft()
@@ -333,7 +333,7 @@ export default toNative(BasicAuthEditModal)
 </script>
 
 <template>
-  <BaseModal v-model="open" :title="title" :loading="modalLoading" :confirm-disabled="confirmDisabled" :confirm-class="mode === 'addUser' ? 'btn-emerald' : 'btn-cyan'" @confirm="handleConfirm">
+  <BaseModal v-model="isOpen" :title="title" :loading="modalLoading" :confirm-disabled="confirmDisabled" :confirm-class="mode === 'addUser' ? 'btn-emerald' : 'btn-cyan'" @confirm="handleConfirm">
     <div class="space-y-4">
       <div v-if="mode === 'setup'">
         <label class="block">
