@@ -72,18 +72,18 @@ func TestHistoryAppendListInspectAndOpen(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, name), 0755); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.historyBegin("docker", name, nil); err == nil {
+	if err := svc.historyBegin(context.Background(), "docker", name, nil); err == nil {
 		t.Fatal("empty snapshot accepted")
 	}
 	detail := &ConfigDetail{Content: "name: demo\nservices:\n  web:\n    image: nginx:1\n", EnvContent: "KEY=one\n", ProjectName: name, Source: "file"}
-	if err := svc.historyBegin("docker", name, detail); err != nil {
+	if err := svc.historyBegin(context.Background(), "docker", name, detail); err != nil {
 		t.Fatalf("historyBegin: %v", err)
 	}
 	// 相同内容不重复保存快照
-	if err := svc.historyBegin("docker", name, detail); err != nil {
+	if err := svc.historyBegin(context.Background(), "docker", name, detail); err != nil {
 		t.Fatal(err)
 	}
-	records, err := svc.historyList("docker", name)
+	records, err := svc.historyList(context.Background(), "docker", name)
 	if err != nil || len(records) != 1 || !records[0].HasSnapshot {
 		t.Fatalf("historyList = %+v, %v", records, err)
 	}
@@ -137,17 +137,17 @@ func TestHistoryAppendListInspectAndOpen(t *testing.T) {
 	}
 	// 大快照拒绝
 	large := &ConfigDetail{Content: strings.Repeat("x", historySnapshotBytes+1)}
-	if err := svc.historyAppend("docker", name, "snapshot", true, large); err == nil || !strings.Contains(err.Error(), "512 KiB") {
+	if err := svc.historyAppend(context.Background(), "docker", name, "snapshot", true, large); err == nil || !strings.Contains(err.Error(), "512 KiB") {
 		t.Fatalf("large snapshot = %v", err)
 	}
 	// 裁剪到上限
 	for i := 0; i < historyLimit+5; i++ {
 		record := &ConfigDetail{Content: fmt.Sprintf("name: demo\n# %d\n", i)}
-		if err := svc.historyAppend("docker", name, "deploy", true, record); err != nil {
+		if err := svc.historyAppend(context.Background(), "docker", name, "deploy", true, record); err != nil {
 			t.Fatal(err)
 		}
 	}
-	records, err = svc.historyList("docker", name)
+	records, err = svc.historyList(context.Background(), "docker", name)
 	if err != nil || len(records) > historyLimit {
 		t.Fatalf("history limit = %d, %v", len(records), err)
 	}
@@ -155,13 +155,13 @@ func TestHistoryAppendListInspectAndOpen(t *testing.T) {
 
 func TestHistoryStoreValidationAndMigration(t *testing.T) {
 	svc, root := newHistoryService(t)
-	if _, _, err := svc.historyStore("unknown", "demo"); err == nil {
+	if _, _, err := svc.historyStore(context.Background(), "unknown", "demo"); err == nil {
 		t.Fatal("unknown target accepted")
 	}
-	if _, _, err := svc.historyStore("docker", "../escape"); err == nil {
+	if _, _, err := svc.historyStore(context.Background(), "docker", "../escape"); err == nil {
 		t.Fatal("invalid name accepted")
 	}
-	if _, _, err := (&Service{}).historyStore("docker", "demo"); err == nil || !strings.Contains(err.Error(), "容器数据根目录") {
+	if _, _, err := (&Service{}).historyStore(context.Background(), "docker", "demo"); err == nil || !strings.Contains(err.Error(), "容器数据根目录") {
 		t.Fatalf("missing root = %v", err)
 	}
 	dir := filepath.Join(root, "demo")
@@ -173,7 +173,7 @@ func TestHistoryStoreValidationAndMigration(t *testing.T) {
 	if err := os.Symlink(filepath.Join(root, "target.yml"), link); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := svc.historyStore("docker", "demo"); err == nil || !strings.Contains(err.Error(), "符号链接") {
+	if _, _, err := svc.historyStore(context.Background(), "docker", "demo"); err == nil || !strings.Contains(err.Error(), "符号链接") {
 		t.Fatalf("symlink history = %v", err)
 	}
 	if err := os.Remove(link); err != nil {
@@ -184,32 +184,32 @@ func TestHistoryStoreValidationAndMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := legacy.Get(); err != nil {
+	if _, err := legacy.Get(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	legacyData := []HistoryRecord{{ID: "legacy-1", Time: time.Now(), Action: "deploy", Success: true}}
-	if err := legacy.Set(legacyData); err != nil {
+	if err := legacy.Set(context.Background(), legacyData); err != nil {
 		t.Fatal(err)
 	}
-	store, records, err := svc.historyStore("docker", "demo")
+	store, records, err := svc.historyStore(context.Background(), "docker", "demo")
 	if err != nil || store == nil || len(records) != 1 || records[0].ID != "legacy-1" {
 		t.Fatalf("legacy migration = %+v, %v", records, err)
 	}
-	if _, _, err := svc.historyVersionStore("docker", "demo", "bad/id"); err == nil {
+	if _, _, err := svc.historyVersionStore(context.Background(), "docker", "demo", "bad/id"); err == nil {
 		t.Fatal("invalid version id accepted")
 	}
-	if _, _, err := svc.historyVersionStore("docker", "demo", "legacy-1"); err != nil {
+	if _, _, err := svc.historyVersionStore(context.Background(), "docker", "demo", "legacy-1"); err != nil {
 		t.Fatalf("historyVersionStore: %v", err)
 	}
 	// 版本文件读取一致性检查
-	versionStore, _, err := svc.historyVersionStore("docker", "demo", "legacy-1")
+	versionStore, _, err := svc.historyVersionStore(context.Background(), "docker", "demo", "legacy-1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := versionStore.Set(&HistoryRecord{ID: "other", Snapshot: "encrypted"}); err != nil {
+	if err := versionStore.Set(context.Background(), &HistoryRecord{ID: "other", Snapshot: "encrypted"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := svc.historyVersionStore("docker", "demo", "legacy-1"); err == nil || !strings.Contains(err.Error(), "ID 不匹配") {
+	if _, _, err := svc.historyVersionStore(context.Background(), "docker", "demo", "legacy-1"); err == nil || !strings.Contains(err.Error(), "ID 不匹配") {
 		t.Fatalf("mismatched version = %v", err)
 	}
 }
@@ -241,12 +241,12 @@ func TestHistoryProjectNameAndFinish(t *testing.T) {
 	// 失败部署不采集快照，成功部署采集失败时仅记录元数据
 	svc.historyFinish(ctx, "docker", "demo", "deploy", false)
 	svc.historyFinish(ctx, "swarm", "demo", "deploy", false)
-	records, err := svc.historyList("docker", "demo")
+	records, err := svc.historyList(context.Background(), "docker", "demo")
 	if err != nil || len(records) != 1 || records[0].Action != "deploy" || records[0].Success || records[0].HasSnapshot {
 		t.Fatalf("failure history = %+v, %v", records, err)
 	}
 	svc.historyFinish(ctx, "docker", "demo", "deploy", true)
-	records, err = svc.historyList("docker", "demo")
+	records, err = svc.historyList(context.Background(), "docker", "demo")
 	if err != nil || len(records) != 2 {
 		t.Fatalf("successful history = %+v, %v", records, err)
 	}

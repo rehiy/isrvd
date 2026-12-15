@@ -2,6 +2,7 @@
 package webssh
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
@@ -33,11 +34,12 @@ func NewService() (*Service, error) {
 	if err != nil {
 		return nil, fmt.Errorf("初始化 WebSSH 加密失败: %w", err)
 	}
-	hs, err := newItemStore[Host]("webssh-host.yml", "主机", aead, hostPrepare)
+	// 启动加载没有请求上下文，仅在此生命周期根使用 Background。
+	hs, err := newItemStore[Host](context.Background(), "webssh-host.yml", "主机", aead, hostPrepare)
 	if err != nil {
 		return nil, fmt.Errorf("初始化 WebSSH 存储失败: %w", err)
 	}
-	cs, err := newItemStore[Credential]("webssh-cred.yml", "凭据", aead, credentialPrepare)
+	cs, err := newItemStore[Credential](context.Background(), "webssh-cred.yml", "凭据", aead, credentialPrepare)
 	if err != nil {
 		return nil, fmt.Errorf("初始化凭据存储失败: %w", err)
 	}
@@ -66,9 +68,9 @@ type CredentialUpsertRequest struct {
 }
 
 // CredentialCreate 新建凭据
-func (s *Service) CredentialCreate(req *CredentialUpsertRequest) (*Credential, error) {
+func (s *Service) CredentialCreate(ctx context.Context, req *CredentialUpsertRequest) (*Credential, error) {
 	c := credentialFromRequest(req)
-	if err := s.credentialStore.create(c); err != nil {
+	if err := s.credentialStore.create(ctx, c); err != nil {
 		return nil, fmt.Errorf("创建凭据失败: %w", err)
 	}
 	logger.Info("SSH 凭据已创建", "id", c.ID, "name", c.Name, "user", c.User)
@@ -76,9 +78,9 @@ func (s *Service) CredentialCreate(req *CredentialUpsertRequest) (*Credential, e
 }
 
 // CredentialUpdate 更新凭据
-func (s *Service) CredentialUpdate(id string, req *CredentialUpsertRequest) (*Credential, error) {
+func (s *Service) CredentialUpdate(ctx context.Context, id string, req *CredentialUpsertRequest) (*Credential, error) {
 	c := credentialFromRequest(req)
-	if err := s.credentialStore.update(id, c); err != nil {
+	if err := s.credentialStore.update(ctx, id, c); err != nil {
 		return nil, fmt.Errorf("更新凭据失败: %w", err)
 	}
 	logger.Info("SSH 凭据已更新", "id", id, "name", req.Name)
@@ -86,7 +88,7 @@ func (s *Service) CredentialUpdate(id string, req *CredentialUpsertRequest) (*Cr
 }
 
 // CredentialDelete 删除凭据
-func (s *Service) CredentialDelete(id string) error {
+func (s *Service) CredentialDelete(ctx context.Context, id string) error {
 	s.hostBindingsMu.Lock()
 	defer s.hostBindingsMu.Unlock()
 
@@ -95,7 +97,7 @@ func (s *Service) CredentialDelete(id string) error {
 			return fmt.Errorf("%w: %s", ErrCredentialInUse, host.Name)
 		}
 	}
-	if err := s.credentialStore.delete(id); err != nil {
+	if err := s.credentialStore.delete(ctx, id); err != nil {
 		return fmt.Errorf("删除凭据失败: %w", err)
 	}
 	logger.Info("SSH 凭据已删除", "id", id)
@@ -143,7 +145,7 @@ type HostUpsertRequest struct {
 }
 
 // HostCreate 新建主机配置
-func (s *Service) HostCreate(req *HostUpsertRequest) (*Host, error) {
+func (s *Service) HostCreate(ctx context.Context, req *HostUpsertRequest) (*Host, error) {
 	s.hostBindingsMu.Lock()
 	defer s.hostBindingsMu.Unlock()
 
@@ -151,7 +153,7 @@ func (s *Service) HostCreate(req *HostUpsertRequest) (*Host, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.hostStore.create(h); err != nil {
+	if err := s.hostStore.create(ctx, h); err != nil {
 		return nil, fmt.Errorf("创建主机失败: %w", err)
 	}
 	logger.Info("WebSSH 主机已创建", "id", h.ID, "name", h.Name, "addr", h.Addr)
@@ -159,7 +161,7 @@ func (s *Service) HostCreate(req *HostUpsertRequest) (*Host, error) {
 }
 
 // HostUpdate 更新主机配置
-func (s *Service) HostUpdate(id string, req *HostUpsertRequest) (*Host, error) {
+func (s *Service) HostUpdate(ctx context.Context, id string, req *HostUpsertRequest) (*Host, error) {
 	s.hostBindingsMu.Lock()
 	defer s.hostBindingsMu.Unlock()
 
@@ -168,7 +170,7 @@ func (s *Service) HostUpdate(id string, req *HostUpsertRequest) (*Host, error) {
 		return nil, err
 	}
 
-	if err := s.hostStore.update(id, h); err != nil {
+	if err := s.hostStore.update(ctx, id, h); err != nil {
 		return nil, fmt.Errorf("更新主机失败: %w", err)
 	}
 	logger.Info("WebSSH 主机已更新", "id", id, "name", req.Name)
@@ -198,11 +200,11 @@ func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 }
 
 // HostDelete 删除主机配置
-func (s *Service) HostDelete(id string) error {
+func (s *Service) HostDelete(ctx context.Context, id string) error {
 	s.hostBindingsMu.Lock()
 	defer s.hostBindingsMu.Unlock()
 
-	if err := s.hostStore.delete(id); err != nil {
+	if err := s.hostStore.delete(ctx, id); err != nil {
 		return fmt.Errorf("删除主机失败: %w", err)
 	}
 	logger.Info("WebSSH 主机已删除", "id", id)

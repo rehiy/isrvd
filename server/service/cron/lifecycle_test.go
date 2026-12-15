@@ -37,7 +37,7 @@ func TestRunIdentityAcrossGenerations(t *testing.T) {
 	}
 	job := &Job{ID: "shared-id", Name: "initial", Schedule: "0 0 * * *", Type: "EXEC", Content: "not executed"}
 	a1 := newService(cfgA, runtime)
-	if err := a1.JobCreate(job); err != nil {
+	if err := a1.JobCreate(context.Background(), job); err != nil {
 		t.Fatal(err)
 	}
 	accept := func(s *Service) *jobRun {
@@ -66,7 +66,7 @@ func TestRunIdentityAcrossGenerations(t *testing.T) {
 	a2 := newService(cfgA, runtime)
 	work := cloneJob(job)
 	work.Name = "updated"
-	if err := a2.JobUpdate(work); err != nil {
+	if err := a2.JobUpdate(context.Background(), work); err != nil {
 		t.Fatal(err)
 	}
 	if old.executor != a1 || old.job.Name != "initial" {
@@ -80,7 +80,7 @@ func TestRunIdentityAcrossGenerations(t *testing.T) {
 	}
 
 	b := newService(cfgB, runtime)
-	if err := b.JobCreate(job); err != nil {
+	if err := b.JobCreate(context.Background(), job); err != nil {
 		t.Fatal(err)
 	}
 	otherDatabase := accept(b)
@@ -152,7 +152,7 @@ func TestDirectoryAliasesShareActiveRunsAndLogWriter(t *testing.T) {
 	}
 	old := newService(alias)
 	job := &Job{ID: "same", Name: "test", Schedule: "0 0 * * *", Type: "EXEC", Content: "unused"}
-	if err := old.JobCreate(job); err != nil {
+	if err := old.JobCreate(context.Background(), job); err != nil {
 		t.Fatal(err)
 	}
 	active, err := old.prepareRun(job.ID, nil)

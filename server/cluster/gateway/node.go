@@ -23,7 +23,7 @@ func (g *gateway) nodeList(w http.ResponseWriter, r *http.Request) {
 func (g *gateway) nodeCreate(w http.ResponseWriter, r *http.Request) {
 	var req node.NodeRequest
 	if decode(w, r, &req) {
-		resp, err := g.Nodes.NodeCreate(&req)
+		resp, err := g.Nodes.NodeCreate(r.Context(), &req)
 		reply(w, r, "创建成功", resp, err)
 	}
 }
@@ -31,17 +31,17 @@ func (g *gateway) nodeCreate(w http.ResponseWriter, r *http.Request) {
 func (g *gateway) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 	var req node.NodeRequest
 	if decode(w, r, &req) {
-		n, err := g.Nodes.NodeUpdate(r.PathValue("id"), &req)
+		n, err := g.Nodes.NodeUpdate(r.Context(), r.PathValue("id"), &req)
 		reply(w, r, "节点更新成功", n, err)
 	}
 }
 
 func (g *gateway) nodeRevoke(w http.ResponseWriter, r *http.Request) {
-	reply(w, r, "节点已吊销", nil, g.Nodes.NodeRevoke(r.PathValue("id")))
+	reply(w, r, "节点已吊销", nil, g.Nodes.NodeRevoke(r.Context(), r.PathValue("id")))
 }
 
 func (g *gateway) nodeDelete(w http.ResponseWriter, r *http.Request) {
-	reply(w, r, "节点删除成功", nil, g.Nodes.NodeDelete(r.PathValue("id")))
+	reply(w, r, "节点删除成功", nil, g.Nodes.NodeDelete(r.Context(), r.PathValue("id")))
 }
 
 func (g *gateway) nodePortMapUpdate(w http.ResponseWriter, r *http.Request) {
@@ -53,7 +53,7 @@ func (g *gateway) nodePortMapUpdate(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadRequest, "portmaps 必须是数组")
 		return
 	}
-	n, err := g.Nodes.NodePortMapUpdate(r.PathValue("id"), &req)
+	n, err := g.Nodes.NodePortMapUpdate(r.Context(), r.PathValue("id"), &req)
 	if errors.Is(err, node.ErrPortMapConflict) {
 		fail(w, r, http.StatusConflict, err.Error())
 		return
@@ -78,7 +78,7 @@ func (g *gateway) nodeConnect() http.Handler {
 		if !ok {
 			token = ""
 		}
-		n, err := g.Nodes.Authenticate(token, helper.RemoteHost(c.Request))
+		n, err := g.Nodes.Authenticate(c.Request.Context(), token, helper.RemoteHost(c.Request))
 		if err != nil {
 			nodeFail(c.Writer, c.Request, err)
 			c.Abort()

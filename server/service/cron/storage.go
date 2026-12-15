@@ -1,6 +1,7 @@
 package cron
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -133,11 +134,11 @@ func (r *Runtime) releaseLogs(dir string) error {
 }
 
 // JobLoad 从 cron.yml 加载任务列表，WorkDir 转为绝对路径。
-func (s *Store) JobLoad() ([]*Job, error) {
+func (s *Store) JobLoad(ctx context.Context) ([]*Job, error) {
 	if s.ts == nil {
 		return nil, fmt.Errorf("cron: 配置存储未初始化")
 	}
-	raw, err := s.ts.Get()
+	raw, err := s.ts.Get(ctx)
 	if err != nil || raw == nil {
 		return nil, err
 	}
@@ -155,7 +156,7 @@ func (s *Store) JobLoad() ([]*Job, error) {
 }
 
 // JobSave 将任务列表写入 cron.yml，WorkDir 还原为相对路径。
-func (s *Store) JobSave(jobs []*Job) error {
+func (s *Store) JobSave(ctx context.Context, jobs []*Job) error {
 	if s.ts == nil {
 		return fmt.Errorf("cron: 配置存储未初始化")
 	}
@@ -172,7 +173,7 @@ func (s *Store) JobSave(jobs []*Job) error {
 	}
 
 	logger.Debug("Save cron jobs", "key", "cron.yml", "count", len(jobs))
-	return s.ts.Set(snapshot)
+	return s.ts.Set(ctx, snapshot)
 }
 
 // AppendJobLog 将任务执行日志追加到 cron/YYYY-MM-DD.jsonl。

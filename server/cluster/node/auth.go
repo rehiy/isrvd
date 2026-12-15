@@ -1,6 +1,7 @@
 package node
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -18,7 +19,7 @@ var (
 )
 
 // Authenticate 按完整 token 的哈希查找节点，并在同一把锁内激活及预占握手。
-func (s *Service) Authenticate(token, ip string) (*Node, error) {
+func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Node, error) {
 	if !s.authLimit.allow(ip) {
 		return nil, ErrRateLimited
 	}
@@ -48,7 +49,7 @@ func (s *Service) Authenticate(token, ip string) (*Node, error) {
 		return nil, ErrAlreadyOnline
 	}
 	if n.Status == StatusPending {
-		activated, err := s.nodes.update(n.ID, func(n *Node) error {
+		activated, err := s.nodes.update(ctx, n.ID, func(n *Node) error {
 			if n.Status != StatusPending || !secretsEqual(n.TokenHash, tokenHash) {
 				return ErrUnauthorized
 			}

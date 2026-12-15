@@ -178,7 +178,7 @@ func (s *Service) SwarmRedeploy(ctx context.Context, name string, req RedeployRe
 	if err != nil {
 		return nil, err
 	}
-	if err := s.historyBegin("swarm", name, currentConfig); err != nil {
+	if err := s.historyBegin(ctx, "swarm", name, currentConfig); err != nil {
 		return nil, err
 	}
 	defer func() { s.historyFinish(ctx, "swarm", name, "redeploy", resultErr == nil) }()

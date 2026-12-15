@@ -26,11 +26,11 @@ func TestHistoryFinishUnavailableAndOversizedSnapshot(t *testing.T) {
 	}
 	// Swarm inspection is unavailable; only metadata should be recorded.
 	svc.historyFinish(ctx, "swarm", "demo", "deploy", true)
-	records, err := svc.historyList("docker", "demo")
+	records, err := svc.historyList(context.Background(), "docker", "demo")
 	if err != nil {
 		t.Fatal(err)
 	}
-	swarmRecords, err := svc.historyList("swarm", "demo")
+	swarmRecords, err := svc.historyList(context.Background(), "swarm", "demo")
 	if err != nil || len(swarmRecords) != 1 || swarmRecords[0].HasSnapshot {
 		t.Fatalf("swarm metadata history = %+v (%v)", swarmRecords, err)
 	}
@@ -41,7 +41,7 @@ func TestHistoryFinishUnavailableAndOversizedSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc.historyFinish(ctx, "docker", "demo", "deploy", true)
-	records, err = svc.historyList("docker", "demo")
+	records, err = svc.historyList(context.Background(), "docker", "demo")
 	if err != nil || len(records) != 1 || records[0].HasSnapshot || !records[0].Success {
 		t.Fatalf("oversized snapshot history = %+v (%v)", records, err)
 	}
@@ -53,19 +53,19 @@ func TestHistorySaveConflictingVersion(t *testing.T) {
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	store, _, err := svc.historyStore("docker", "demo")
+	store, _, err := svc.historyStore(context.Background(), "docker", "demo")
 	if err != nil {
 		t.Fatal(err)
 	}
 	id := strutil.NewString()
-	version, _, err := svc.historyVersionStore("docker", "demo", id)
+	version, _, err := svc.historyVersionStore(context.Background(), "docker", "demo", id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := version.Set(&HistoryRecord{ID: id, Snapshot: "stored"}); err != nil {
+	if err := version.Set(context.Background(), &HistoryRecord{ID: id, Snapshot: "stored"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.historySave(store, "docker", "demo", []HistoryRecord{{ID: id, Snapshot: "different"}}); err == nil || !strings.Contains(err.Error(), "内容不一致") {
+	if err := svc.historySave(context.Background(), store, "docker", "demo", []HistoryRecord{{ID: id, Snapshot: "different"}}); err == nil || !strings.Contains(err.Error(), "内容不一致") {
 		t.Fatalf("conflicting version = %v", err)
 	}
 }

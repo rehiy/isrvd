@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -46,7 +47,7 @@ func TestNodeConnectRejections(t *testing.T) {
 
 func TestNodeConnectWebSocketSession(t *testing.T) {
 	g, _, _ := newGatewayFixture(t)
-	created, err := g.Nodes.NodeCreate(&node.NodeRequest{Name: "ws-node"})
+	created, err := g.Nodes.NodeCreate(context.Background(), &node.NodeRequest{Name: "ws-node"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +57,7 @@ func TestNodeConnectWebSocketSession(t *testing.T) {
 	// A second authentication for the same token must be reported as already online.
 	req := httptest.NewRequest(http.MethodGet, tunnel.ConnectPath, nil)
 	req.Header.Set("Authorization", "Bearer "+created.Token)
-	authenticated, err := g.Nodes.Authenticate(created.Token, "10.0.0.2")
+	authenticated, err := g.Nodes.Authenticate(context.Background(), created.Token, "10.0.0.2")
 	if err != nil {
 		t.Fatal(err)
 	}

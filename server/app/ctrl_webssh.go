@@ -67,7 +67,7 @@ func (app *App) websshCredentialCreate(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	cred, err := app.websshSvc.CredentialCreate(&req)
+	cred, err := app.websshSvc.CredentialCreate(c.Request.Context(), &req)
 	if err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
@@ -82,7 +82,7 @@ func (app *App) websshCredentialUpdate(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	cred, err := app.websshSvc.CredentialUpdate(id, &req)
+	cred, err := app.websshSvc.CredentialUpdate(c.Request.Context(), id, &req)
 	if err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
@@ -92,7 +92,7 @@ func (app *App) websshCredentialUpdate(c *gin.Context) {
 
 func (app *App) websshCredentialDelete(c *gin.Context) {
 	id := c.Param("id")
-	if err := app.websshSvc.CredentialDelete(id); err != nil {
+	if err := app.websshSvc.CredentialDelete(c.Request.Context(), id); err != nil {
 		if errors.Is(err, webssh.ErrCredentialInUse) {
 			respondError(c, http.StatusConflict, err.Error())
 			return
@@ -128,7 +128,7 @@ func (app *App) websshHostCreate(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	host, err := app.websshSvc.HostCreate(&req)
+	host, err := app.websshSvc.HostCreate(c.Request.Context(), &req)
 	if err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
@@ -143,7 +143,7 @@ func (app *App) websshHostUpdate(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	host, err := app.websshSvc.HostUpdate(id, &req)
+	host, err := app.websshSvc.HostUpdate(c.Request.Context(), id, &req)
 	if err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
@@ -153,7 +153,7 @@ func (app *App) websshHostUpdate(c *gin.Context) {
 
 func (app *App) websshHostDelete(c *gin.Context) {
 	id := c.Param("id")
-	if err := app.websshSvc.HostDelete(id); err != nil {
+	if err := app.websshSvc.HostDelete(c.Request.Context(), id); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}

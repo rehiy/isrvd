@@ -1,6 +1,7 @@
 package node
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net"
@@ -44,10 +45,10 @@ func TestNodeRestoresOnlyExplicitPortMapBinds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ts.Get(); err != nil {
+	if _, err := ts.Get(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if err := ts.Set([]*Node{
+	if err := ts.Set(context.Background(), []*Node{
 		{ID: "stored-node", Status: StatusActive, PortMaps: []PortMap{oldRule, legacyRule}},
 	}); err != nil {
 		t.Fatal(err)
@@ -68,13 +69,13 @@ func TestNodeRestoresOnlyExplicitPortMapBinds(t *testing.T) {
 	if listener == nil || listener.nodeID != "stored-node" {
 		t.Fatal("saved port map did not restore a loopback listener")
 	}
-	if _, err := svc.NodePortMapUpdate("stored-node", &PortMapRequest{PortMaps: []PortMap{}, ExpectedPortMaps: snapshot}); err != nil {
+	if _, err := svc.NodePortMapUpdate(context.Background(), "stored-node", &PortMapRequest{PortMaps: []PortMap{}, ExpectedPortMaps: snapshot}); err != nil {
 		t.Fatalf("update using visible snapshot: %v", err)
 	}
 	if len(svc.nodes.byID("stored-node").PortMaps) != 0 || svc.listeners[key] != nil {
 		t.Fatal("clear must remove both visible and disabled rules")
 	}
-	if _, err := svc.NodePortMapUpdate("stored-node", &PortMapRequest{PortMaps: []PortMap{}, ExpectedPortMaps: snapshot}); !errors.Is(err, ErrPortMapConflict) {
+	if _, err := svc.NodePortMapUpdate(context.Background(), "stored-node", &PortMapRequest{PortMaps: []PortMap{}, ExpectedPortMaps: snapshot}); !errors.Is(err, ErrPortMapConflict) {
 		t.Fatalf("stale snapshot: %v", err)
 	}
 }
@@ -86,7 +87,7 @@ func TestNodePortMapRebindRollsBackListener(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(svc.Close)
-	node, err := svc.NodeCreate(&NodeRequest{Name: "rebind"})
+	node, err := svc.NodeCreate(context.Background(), &NodeRequest{Name: "rebind"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +107,7 @@ func TestNodePortMapRebindRollsBackListener(t *testing.T) {
 	}
 	id := node.Node.ID
 	update := func(rules ...PortMap) error {
-		_, err := svc.NodePortMapUpdate(id, &PortMapRequest{PortMaps: rules})
+		_, err := svc.NodePortMapUpdate(context.Background(), id, &PortMapRequest{PortMaps: rules})
 		return err
 	}
 	withoutBind := original
@@ -164,7 +165,7 @@ func TestNodePortMapWaitsForPersistence(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			backend := &pendingPortMapStore{saving: make(chan struct{}), resume: make(chan struct{}), saveErr: tc.saveErr}
 			ts := cstore.NewTypedWith[[]*Node](backend, nodeListFile)
-			if _, err := ts.Get(); err != nil {
+			if _, err := ts.Get(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			svc := &Service{
@@ -185,7 +186,7 @@ func TestNodePortMapWaitsForPersistence(t *testing.T) {
 			}
 			done := make(chan error, 1)
 			go func() {
-				_, err := svc.NodePortMapUpdate("node", &PortMapRequest{PortMaps: []PortMap{rule}})
+				_, err := svc.NodePortMapUpdate(context.Background(), "node", &PortMapRequest{PortMaps: []PortMap{rule}})
 				done <- err
 			}()
 			select {

@@ -1,6 +1,7 @@
 package cron
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,10 +30,10 @@ func TestCronStoreInitFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 	broken := newStore(file, NewRuntime())
-	if _, err := broken.JobLoad(); err == nil || !strings.Contains(err.Error(), "配置存储未初始化") {
+	if _, err := broken.JobLoad(context.Background()); err == nil || !strings.Contains(err.Error(), "配置存储未初始化") {
 		t.Fatalf("broken JobLoad = %v", err)
 	}
-	if err := broken.JobSave([]*Job{{ID: "a"}}); err == nil || !strings.Contains(err.Error(), "配置存储未初始化") {
+	if err := broken.JobSave(context.Background(), []*Job{{ID: "a"}}); err == nil || !strings.Contains(err.Error(), "配置存储未初始化") {
 		t.Fatalf("broken JobSave = %v", err)
 	}
 	broken.AppendJobLog(nil)
@@ -107,13 +108,13 @@ func TestCronStoreLoadSaveAndLogBranches(t *testing.T) {
 	dir := t.TempDir()
 	store := newStore(dir, NewRuntime())
 	defer store.Close()
-	if _, err := store.JobLoad(); err != nil {
+	if _, err := store.JobLoad(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.JobSave([]*Job{nil, {ID: "job", Name: "job", WorkDir: dir}}); err != nil {
+	if err := store.JobSave(context.Background(), []*Job{nil, {ID: "job", Name: "job", WorkDir: dir}}); err != nil {
 		t.Fatal(err)
 	}
-	jobs, err := store.JobLoad()
+	jobs, err := store.JobLoad(context.Background())
 	if err != nil || len(jobs) != 1 || jobs[0].ID != "job" {
 		t.Fatalf("loaded jobs = %+v (%v)", jobs, err)
 	}

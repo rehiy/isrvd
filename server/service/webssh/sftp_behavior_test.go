@@ -26,7 +26,7 @@ func newWebsshService(t *testing.T) (*Service, string, string) {
 		credentialStore: newTestStore[Credential, *Credential](t, "credentials.yml", "sftp-material", credentialPrepare),
 	}
 	addr := startSSHFake(t, workDir)
-	host, err := s.HostCreate(&HostUpsertRequest{Name: "local", Addr: addr, User: "tester", Password: "secret"})
+	host, err := s.HostCreate(context.Background(), &HostUpsertRequest{Name: "local", Addr: addr, User: "tester", Password: "secret"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,39 +50,39 @@ func TestSFTPConnectionBranches(t *testing.T) {
 	if _, err := s.hostOption("missing"); err == nil {
 		t.Fatal("unknown host option accepted")
 	}
-	if _, err := s.HostCreate(&HostUpsertRequest{Name: "bad", Addr: "127.0.0.1:1"}); err != nil {
+	if _, err := s.HostCreate(context.Background(), &HostUpsertRequest{Name: "bad", Addr: "127.0.0.1:1"}); err != nil {
 		t.Fatal(err)
 	}
 	bad := s.HostList()[1].ID
 	if _, _, err := s.sftpConnect(ctx, bad); err == nil {
 		t.Fatal("host without credentials accepted")
 	}
-	keyHost, err := s.HostCreate(&HostUpsertRequest{Name: "key", Addr: "127.0.0.1:1", User: "tester", PrivateKey: "not-a-key"})
+	keyHost, err := s.HostCreate(context.Background(), &HostUpsertRequest{Name: "key", Addr: "127.0.0.1:1", User: "tester", PrivateKey: "not-a-key"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := s.sftpConnect(ctx, keyHost.ID); err == nil {
 		t.Fatal("invalid private key accepted")
 	}
-	wrong, err := s.HostCreate(&HostUpsertRequest{Name: "wrong", Addr: s.HostInspect(hostID).Addr, User: "tester", Password: "wrong"})
+	wrong, err := s.HostCreate(context.Background(), &HostUpsertRequest{Name: "wrong", Addr: s.HostInspect(hostID).Addr, User: "tester", Password: "wrong"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := s.sftpConnect(ctx, wrong.ID); err == nil {
 		t.Fatal("wrong password accepted")
 	}
-	noPort, err := s.HostCreate(&HostUpsertRequest{Name: "no-port", Addr: "127.0.0.1", User: "tester", Password: "secret"})
+	noPort, err := s.HostCreate(context.Background(), &HostUpsertRequest{Name: "no-port", Addr: "127.0.0.1", User: "tester", Password: "secret"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := s.sftpConnect(ctx, noPort.ID); err == nil {
 		t.Fatal("unreachable default port accepted")
 	}
-	credential, err := s.CredentialCreate(&CredentialUpsertRequest{Name: "main", User: "tester", Password: "secret"})
+	credential, err := s.CredentialCreate(context.Background(), &CredentialUpsertRequest{Name: "main", User: "tester", Password: "secret"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	withCred, err := s.HostCreate(&HostUpsertRequest{Name: "credential", Addr: s.HostInspect(hostID).Addr, CredentialID: credential.ID})
+	withCred, err := s.HostCreate(context.Background(), &HostUpsertRequest{Name: "credential", Addr: s.HostInspect(hostID).Addr, CredentialID: credential.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestSFTPConnectionBranches(t *testing.T) {
 	if got := s.HostList(); len(got) != 6 || got[0].CredentialName != "" {
 		t.Fatalf("HostList = %d entries", len(got))
 	}
-	if _, err := s.HostCreate(&HostUpsertRequest{Name: "missing-cred", Addr: "127.0.0.1:22", CredentialID: "missing"}); err == nil {
+	if _, err := s.HostCreate(context.Background(), &HostUpsertRequest{Name: "missing-cred", Addr: "127.0.0.1:22", CredentialID: "missing"}); err == nil {
 		t.Fatal("unknown credential accepted")
 	}
 }
@@ -316,10 +316,10 @@ server:
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	if _, err := service.CredentialCreate(&CredentialUpsertRequest{Name: "main", User: "tester", Password: "secret"}); err != nil {
+	if _, err := service.CredentialCreate(context.Background(), &CredentialUpsertRequest{Name: "main", User: "tester", Password: "secret"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.HostCreate(&HostUpsertRequest{Name: "local", Addr: "127.0.0.1:22", User: "tester", Password: "secret"}); err != nil {
+	if _, err := service.HostCreate(context.Background(), &HostUpsertRequest{Name: "local", Addr: "127.0.0.1:22", User: "tester", Password: "secret"}); err != nil {
 		t.Fatal(err)
 	}
 	reloaded, err := NewService()

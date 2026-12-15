@@ -33,12 +33,12 @@ func freeUDPPort(t *testing.T) int {
 
 func activeNode(t *testing.T, s *Service, name string) *Node {
 	t.Helper()
-	created, err := s.NodeCreate(&NodeRequest{Name: name})
+	created, err := s.NodeCreate(context.Background(), &NodeRequest{Name: name})
 	if err != nil {
 		t.Fatal(err)
 	}
 	n := s.nodes.byID(created.Node.ID)
-	if _, err := s.nodes.update(n.ID, func(node *Node) error { node.Status = StatusActive; return nil }); err != nil {
+	if _, err := s.nodes.update(context.Background(), n.ID, func(node *Node) error { node.Status = StatusActive; return nil }); err != nil {
 		t.Fatal(err)
 	}
 	s.mu.Lock()

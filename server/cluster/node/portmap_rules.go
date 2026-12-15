@@ -1,6 +1,7 @@
 package node
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -16,7 +17,7 @@ func editablePortMaps(rules []PortMap) []PortMap {
 
 // NodePortMapUpdate 整体替换节点的端口转发规则。先绑定端口，保存成功后开始转发。
 // 修改到重叠地址时先释放旧监听，失败时尝试恢复。
-func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, error) {
+func (s *Service) NodePortMapUpdate(ctx context.Context, id string, req *PortMapRequest) (*NodeInfo, error) {
 	rules, err := normalizePortMaps(req.PortMaps)
 	if err != nil {
 		return nil, err
@@ -101,7 +102,7 @@ func (s *Service) NodePortMapUpdate(id string, req *PortMapRequest) (*NodeInfo, 
 		pending = append(pending, listener)
 	}
 
-	updated, err := s.nodes.update(id, func(m *Node) error {
+	updated, err := s.nodes.update(ctx, id, func(m *Node) error {
 		m.PortMaps = rules
 		return nil
 	})

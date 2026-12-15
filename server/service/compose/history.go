@@ -44,17 +44,17 @@ func (s *Service) HistoryList(ctx context.Context, target, name string) ([]Histo
 	if err != nil {
 		return nil, err
 	}
-	records, err := s.historyList(target, name)
+	records, err := s.historyList(ctx, target, name)
 	for i := range records {
 		records[i].Snapshot = ""
 	}
 	return records, err
 }
 
-func (s *Service) historyList(target, name string) ([]HistoryRecord, error) {
+func (s *Service) historyList(ctx context.Context, target, name string) ([]HistoryRecord, error) {
 	s.historyMu.Lock()
 	defer s.historyMu.Unlock()
-	_, records, err := s.historyStore(target, name)
+	_, records, err := s.historyStore(ctx, target, name)
 	if records == nil {
 		records = []HistoryRecord{}
 	}
@@ -66,7 +66,7 @@ func (s *Service) HistoryInspect(ctx context.Context, target, name, id string) (
 	if err != nil {
 		return nil, err
 	}
-	records, err := s.historyList(target, name)
+	records, err := s.historyList(ctx, target, name)
 	if err != nil {
 		return nil, err
 	}
@@ -80,11 +80,11 @@ func (s *Service) HistoryInspect(ctx context.Context, target, name, id string) (
 }
 
 // 先保存当前配置，再允许破坏性重部署；记录写入失败时保留现有实例。
-func (s *Service) historyBegin(target, name string, current *ConfigDetail) error {
+func (s *Service) historyBegin(ctx context.Context, target, name string, current *ConfigDetail) error {
 	if current == nil || current.Content == "" {
 		return fmt.Errorf("无法保存重部署前的配置快照")
 	}
-	return s.historyAppend(target, name, "snapshot", true, current)
+	return s.historyAppend(ctx, target, name, "snapshot", true, current)
 }
 
 func (s *Service) historyFinish(ctx context.Context, target, name, action string, success bool) {
@@ -101,20 +101,20 @@ func (s *Service) historyFinish(ctx context.Context, target, name, action string
 		logman.Warn("Compose history snapshot failed", "name", name, "error", err)
 		detail = nil
 	}
-	if err := s.historyAppend(target, name, action, success, detail); err != nil {
+	if err := s.historyAppend(ctx, target, name, action, success, detail); err != nil {
 		logman.Warn("Compose history save failed", "name", name, "error", err)
 		if detail != nil {
-			if err := s.historyAppend(target, name, action, success, nil); err != nil {
+			if err := s.historyAppend(ctx, target, name, action, success, nil); err != nil {
 				logman.Warn("Compose history metadata save failed", "name", name, "error", err)
 			}
 		}
 	}
 }
 
-func (s *Service) historyAppend(target, name, action string, success bool, detail *ConfigDetail) error {
+func (s *Service) historyAppend(ctx context.Context, target, name, action string, success bool, detail *ConfigDetail) error {
 	s.historyMu.Lock()
 	defer s.historyMu.Unlock()
-	store, records, err := s.historyStore(target, name)
+	store, records, err := s.historyStore(ctx, target, name)
 	if err != nil {
 		return err
 	}
@@ -153,7 +153,7 @@ func (s *Service) historyAppend(target, name, action string, success bool, detai
 			break
 		}
 	}
-	return s.historySave(store, target, name, records)
+	return s.historySave(ctx, store, target, name, records)
 }
 
 func (s *Service) historyProjectName(ctx context.Context, target, name string) (string, error) {
@@ -175,7 +175,7 @@ func (s *Service) historyProjectName(ctx context.Context, target, name string) (
 }
 
 // 调用方持有 historyMu；旧记录只在项目历史文件不存在时复制，不删除源数据。
-func (s *Service) historyStore(target, name string) (*cstore.TypedStore[[]HistoryRecord], []HistoryRecord, error) {
+func (s *Service) historyStore(ctx context.Context, target, name string) (*cstore.TypedStore[[]HistoryRecord], []HistoryRecord, error) {
 	if err := compose.ProjectNameValidate(name); err != nil {
 		return nil, nil, err
 	}
@@ -192,7 +192,7 @@ func (s *Service) historyStore(target, name string) (*cstore.TypedStore[[]Histor
 		return nil, nil, err
 	}
 	store := cstore.NewTypedWith[[]HistoryRecord](local, file)
-	records, err := store.Get()
+	records, err := store.Get(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -202,7 +202,7 @@ func (s *Service) historyStore(target, name string) (*cstore.TypedStore[[]Histor
 		if err != nil {
 			return nil, nil, err
 		}
-		records, err = legacy.Get()
+		records, err = legacy.Get(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -214,7 +214,7 @@ func (s *Service) historyStore(target, name string) (*cstore.TypedStore[[]Histor
 		if records[i].Snapshot != "" {
 			migrate = true
 		} else if records[i].HasSnapshot {
-			_, stored, err := s.historyVersionStore(target, name, records[i].ID)
+			_, stored, err := s.historyVersionStore(ctx, target, name, records[i].ID)
 			if err != nil {
 				logman.Warn("Compose history version unavailable", "name", name, "id", records[i].ID, "error", err)
 			} else if stored == nil || stored.Snapshot == "" {
@@ -226,14 +226,14 @@ func (s *Service) historyStore(target, name string) (*cstore.TypedStore[[]Histor
 		records[i].HasSnapshot = records[i].Snapshot != ""
 	}
 	if migrate {
-		if err := s.historySave(store, target, name, records); err != nil {
+		if err := s.historySave(ctx, store, target, name, records); err != nil {
 			return nil, nil, err
 		}
 	}
 	return store, records, nil
 }
 
-func (s *Service) historySave(store *cstore.TypedStore[[]HistoryRecord], target, name string, records []HistoryRecord) error {
+func (s *Service) historySave(ctx context.Context, store *cstore.TypedStore[[]HistoryRecord], target, name string, records []HistoryRecord) error {
 	created := []string{}
 	committed := false
 	defer func() {
@@ -248,12 +248,12 @@ func (s *Service) historySave(store *cstore.TypedStore[[]HistoryRecord], target,
 	metadata := append([]HistoryRecord{}, records...)
 	for i, record := range records {
 		if record.Snapshot != "" {
-			version, stored, err := s.historyVersionStore(target, name, record.ID)
+			version, stored, err := s.historyVersionStore(ctx, target, name, record.ID)
 			if err != nil {
 				return err
 			}
 			if stored == nil {
-				if err := version.Set(&record); err != nil {
+				if err := version.Set(ctx, &record); err != nil {
 					return err
 				}
 				created = append(created, filepath.Join(s.docker.ContainerRoot(), name, historyVersionFile(target, record.ID)))
@@ -264,7 +264,7 @@ func (s *Service) historySave(store *cstore.TypedStore[[]HistoryRecord], target,
 		metadata[i].HasSnapshot = record.Snapshot != ""
 		metadata[i].Snapshot = ""
 	}
-	if err := store.Set(metadata); err != nil {
+	if err := store.Set(ctx, metadata); err != nil {
 		return err
 	}
 	committed = true
@@ -299,7 +299,7 @@ func (s *Service) historyCleanup(target, name string, records []HistoryRecord) {
 	}
 }
 
-func (s *Service) historyVersionStore(target, name, id string) (*cstore.TypedStore[*HistoryRecord], *HistoryRecord, error) {
+func (s *Service) historyVersionStore(ctx context.Context, target, name, id string) (*cstore.TypedStore[*HistoryRecord], *HistoryRecord, error) {
 	if err := compose.ProjectNameValidate(id); err != nil {
 		return nil, nil, err
 	}
@@ -310,7 +310,7 @@ func (s *Service) historyVersionStore(target, name, id string) (*cstore.TypedSto
 		return nil, nil, err
 	}
 	store := cstore.NewTypedWith[*HistoryRecord](local, file)
-	record, err := store.Get()
+	record, err := store.Get(ctx)
 	if err == nil && record != nil && record.ID != id {
 		err = fmt.Errorf("历史版本文件 ID 不匹配")
 	}

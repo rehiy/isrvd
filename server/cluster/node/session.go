@@ -142,7 +142,8 @@ func (s *Service) syncInfo(n *Node, c *nodeConn) {
 	if s.conns[n.ID] != c {
 		return
 	}
-	if _, err := s.nodes.update(n.ID, func(m *Node) error {
+	// 隧道会话协程没有请求上下文，仅在此后台路径使用 Background。
+	if _, err := s.nodes.update(context.Background(), n.ID, func(m *Node) error {
 		if m.Status != StatusActive || m.TokenHash != n.TokenHash {
 			return ErrUnauthorized
 		}

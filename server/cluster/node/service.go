@@ -2,6 +2,7 @@
 package node
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"sync"
@@ -83,7 +84,7 @@ type NodeCreateResult struct {
 }
 
 // NodeCreate 创建待接入节点，令牌由密码学随机数采样为 86 个字母数字字符。
-func (s *Service) NodeCreate(req *NodeRequest) (*NodeCreateResult, error) {
+func (s *Service) NodeCreate(ctx context.Context, req *NodeRequest) (*NodeCreateResult, error) {
 	name, err := req.name()
 	if err != nil {
 		return nil, err
@@ -95,7 +96,7 @@ func (s *Service) NodeCreate(req *NodeRequest) (*NodeCreateResult, error) {
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	if err := s.nodes.insert(n); err != nil {
+	if err := s.nodes.insert(ctx, n); err != nil {
 		return nil, fmt.Errorf("创建节点失败: %w", err)
 	}
 	logger.Info("节点已创建", "id", n.ID, "name", n.Name)
@@ -103,14 +104,14 @@ func (s *Service) NodeCreate(req *NodeRequest) (*NodeCreateResult, error) {
 }
 
 // NodeUpdate 重命名节点
-func (s *Service) NodeUpdate(id string, req *NodeRequest) (*NodeInfo, error) {
+func (s *Service) NodeUpdate(ctx context.Context, id string, req *NodeRequest) (*NodeInfo, error) {
 	name, err := req.name()
 	if err != nil {
 		return nil, err
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	n, err := s.nodes.update(id, func(n *Node) error {
+	n, err := s.nodes.update(ctx, id, func(n *Node) error {
 		n.Name = name
 		return nil
 	})
@@ -122,9 +123,9 @@ func (s *Service) NodeUpdate(id string, req *NodeRequest) (*NodeInfo, error) {
 }
 
 // NodeRevoke 吊销节点：令牌立即失效并断开在线会话
-func (s *Service) NodeRevoke(id string) error {
-	err := s.dropNode(id, func() error {
-		_, err := s.nodes.update(id, func(n *Node) error {
+func (s *Service) NodeRevoke(ctx context.Context, id string) error {
+	err := s.dropNode(ctx, id, func() error {
+		_, err := s.nodes.update(ctx, id, func(n *Node) error {
 			n.Status, n.TokenHash, n.PortMaps = StatusRevoked, "", nil
 			return nil
 		})
@@ -138,9 +139,9 @@ func (s *Service) NodeRevoke(id string) error {
 }
 
 // NodeDelete 删除节点并断开在线会话
-func (s *Service) NodeDelete(id string) error {
-	err := s.dropNode(id, func() error {
-		return s.nodes.remove(id)
+func (s *Service) NodeDelete(ctx context.Context, id string) error {
+	err := s.dropNode(ctx, id, func() error {
+		return s.nodes.remove(ctx, id)
 	})
 	if err != nil {
 		return fmt.Errorf("删除节点失败: %w", err)
@@ -150,7 +151,7 @@ func (s *Service) NodeDelete(id string) error {
 }
 
 // dropNode 在 s.mu 内执行 change（吊销或删除记录），成功后断开在线会话并撤销该节点的端口转发监听。
-func (s *Service) dropNode(id string, change func() error) error {
+func (s *Service) dropNode(ctx context.Context, id string, change func() error) error {
 	s.listenMu.Lock()
 	defer s.listenMu.Unlock()
 	s.mu.Lock()

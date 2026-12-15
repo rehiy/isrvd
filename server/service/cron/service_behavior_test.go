@@ -81,7 +81,7 @@ func TestCronJobLifecycle(t *testing.T) {
 		Name: "echo", Schedule: "0 3 * * *", Type: "SHELL", Content: "echo cron-ok",
 		WorkDir: "work", Description: "demo", Enabled: true, Timeout: 5,
 	}
-	created, err := s.JobCreateFromRequest(req)
+	created, err := s.JobCreateFromRequest(context.Background(), req)
 	if err != nil || created == nil || created.ID == "" || !filepath.IsAbs(created.WorkDir) {
 		t.Fatalf("JobCreateFromRequest = %+v, %v", created, err)
 	}
@@ -89,30 +89,30 @@ func TestCronJobLifecycle(t *testing.T) {
 	if len(list) != 1 || !list[0].Registered || list[0].RuntimeStatus != "scheduled" || list[0].EntryID == 0 || list[0].NextRun == nil {
 		t.Fatalf("JobList = %+v", list[0])
 	}
-	if err := s.JobCreate(&Job{ID: created.ID, Name: "dup", Schedule: "0 3 * * *", Type: "SHELL", Content: "x"}); err == nil || !strings.Contains(err.Error(), "already exists") {
+	if err := s.JobCreate(context.Background(), &Job{ID: created.ID, Name: "dup", Schedule: "0 3 * * *", Type: "SHELL", Content: "x"}); err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Fatalf("duplicate create = %v", err)
 	}
-	if _, err := s.JobUpdateFromRequest("", req); err == nil {
+	if _, err := s.JobUpdateFromRequest(context.Background(), "", req); err == nil {
 		t.Fatal("empty update ID accepted")
 	}
 	req.Name, req.Description, req.Enabled = "renamed", "changed", false
-	updated, err := s.JobUpdateFromRequest(created.ID, req)
+	updated, err := s.JobUpdateFromRequest(context.Background(), created.ID, req)
 	if err != nil || updated.Name != "renamed" || updated.Enabled {
 		t.Fatalf("JobUpdateFromRequest = %+v, %v", updated, err)
 	}
 	if list := s.JobList(); len(list) != 1 || list[0].Registered || list[0].RuntimeStatus != "disabled" {
 		t.Fatalf("JobList after disable = %+v", list[0])
 	}
-	if _, err := s.JobUpdateFromRequest("missing", req); err == nil {
+	if _, err := s.JobUpdateFromRequest(context.Background(), "missing", req); err == nil {
 		t.Fatal("missing update accepted")
 	}
-	if err := s.JobStatusPatch("missing", true); err == nil {
+	if err := s.JobStatusPatch(context.Background(), "missing", true); err == nil {
 		t.Fatal("missing status patch accepted")
 	}
-	if err := s.JobStatusPatch(created.ID, false); err != nil {
+	if err := s.JobStatusPatch(context.Background(), created.ID, false); err != nil {
 		t.Fatalf("noop status patch: %v", err)
 	}
-	if err := s.JobStatusPatch(created.ID, true); err != nil {
+	if err := s.JobStatusPatch(context.Background(), created.ID, true); err != nil {
 		t.Fatalf("status patch: %v", err)
 	}
 	if list := s.JobList(); !list[0].Registered || list[0].RuntimeStatus != "scheduled" {
@@ -137,22 +137,22 @@ func TestCronJobLifecycle(t *testing.T) {
 	if got := s.JobLogs("", 10); len(got) != 0 {
 		t.Fatal("empty job id returned logs")
 	}
-	if err := s.JobStatusPatch(created.ID, false); err != nil {
+	if err := s.JobStatusPatch(context.Background(), created.ID, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.JobDelete(created.ID); err != nil {
+	if err := s.JobDelete(context.Background(), created.ID); err != nil {
 		t.Fatalf("JobDelete: %v", err)
 	}
-	if err := s.JobDelete(created.ID); err == nil {
+	if err := s.JobDelete(context.Background(), created.ID); err == nil {
 		t.Fatal("duplicate delete accepted")
 	}
 	if len(s.JobList()) != 0 {
 		t.Fatal("job was not deleted")
 	}
-	if err := s.JobUpdate(&Job{ID: "missing", Name: "x", Schedule: "0 3 * * *", Type: "SHELL", Content: "x"}); err == nil {
+	if err := s.JobUpdate(context.Background(), &Job{ID: "missing", Name: "x", Schedule: "0 3 * * *", Type: "SHELL", Content: "x"}); err == nil {
 		t.Fatal("missing job update accepted")
 	}
-	if err := s.JobCreate(&Job{ID: "bad", Name: "x", Schedule: "bad", Type: "SHELL", Content: "x"}); err == nil {
+	if err := s.JobCreate(context.Background(), &Job{ID: "bad", Name: "x", Schedule: "bad", Type: "SHELL", Content: "x"}); err == nil {
 		t.Fatal("invalid schedule accepted")
 	}
 }
@@ -231,13 +231,13 @@ func TestCronExecutorHelpers(t *testing.T) {
 
 func TestCronStoreAndRunPreparation(t *testing.T) {
 	s := newCronService(t)
-	if jobs, err := s.store.JobLoad(); err != nil || len(jobs) != 0 {
+	if jobs, err := s.store.JobLoad(context.Background()); err != nil || len(jobs) != 0 {
 		t.Fatalf("JobLoad = %+v, %v", jobs, err)
 	}
-	if err := s.store.JobSave([]*Job{nil, {ID: "persisted", Name: "p", Schedule: "0 3 * * *", Type: "SHELL", Content: "true"}}); err != nil {
+	if err := s.store.JobSave(context.Background(), []*Job{nil, {ID: "persisted", Name: "p", Schedule: "0 3 * * *", Type: "SHELL", Content: "true"}}); err != nil {
 		t.Fatalf("JobSave: %v", err)
 	}
-	loaded, err := s.store.JobLoad()
+	loaded, err := s.store.JobLoad(context.Background())
 	if err != nil || len(loaded) != 1 || loaded[0].ID != "persisted" {
 		t.Fatalf("JobLoad = %+v, %v", loaded, err)
 	}
@@ -275,16 +275,16 @@ func TestCronStoreAndRunPreparation(t *testing.T) {
 	if _, err := s.prepareRun("persisted", nil); err == nil {
 		t.Fatal("closed service accepted a run")
 	}
-	if err := s.JobCreate(&Job{ID: "x", Name: "x", Schedule: "0 3 * * *", Type: "SHELL", Content: "x"}); err == nil {
+	if err := s.JobCreate(context.Background(), &Job{ID: "x", Name: "x", Schedule: "0 3 * * *", Type: "SHELL", Content: "x"}); err == nil {
 		t.Fatal("closed service accepted a create")
 	}
-	if err := s.JobDelete("persisted"); err == nil {
+	if err := s.JobDelete(context.Background(), "persisted"); err == nil {
 		t.Fatal("closed service accepted a delete")
 	}
-	if err := s.JobStatusPatch("persisted", true); err == nil {
+	if err := s.JobStatusPatch(context.Background(), "persisted", true); err == nil {
 		t.Fatal("closed service accepted a status patch")
 	}
-	if err := s.JobUpdate(&Job{ID: "persisted", Name: "x", Schedule: "0 3 * * *", Type: "SHELL", Content: "x"}); err == nil {
+	if err := s.JobUpdate(context.Background(), &Job{ID: "persisted", Name: "x", Schedule: "0 3 * * *", Type: "SHELL", Content: "x"}); err == nil {
 		t.Fatal("closed service accepted an update")
 	}
 	select {

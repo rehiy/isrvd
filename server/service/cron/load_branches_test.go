@@ -31,10 +31,10 @@ func TestNewServiceLoadsStoredJobs(t *testing.T) {
 		{ID: "enabled", Name: "duplicate", Schedule: "0 0 * * *", Type: "SHELL", Content: "echo hi"},
 		{ID: "disabled", Name: "disabled", Schedule: "0 0 * * *", Type: "SHELL", Content: "echo hi"},
 	}
-	if _, err := store.JobLoad(); err != nil {
+	if _, err := store.JobLoad(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.JobSave(jobs); err != nil {
+	if err := store.JobSave(context.Background(), jobs); err != nil {
 		t.Fatal(err)
 	}
 	runtime := NewRuntime()
@@ -65,7 +65,7 @@ func TestNewServiceLoadsStoredJobs(t *testing.T) {
 			}
 		}
 	}
-	reread, err := newStore(root, runtime).JobLoad()
+	reread, err := newStore(root, runtime).JobLoad(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

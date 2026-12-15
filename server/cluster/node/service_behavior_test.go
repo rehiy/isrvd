@@ -56,13 +56,13 @@ server:
 
 func TestNodeManagementAndAuthentication(t *testing.T) {
 	s := newNodeTestService(t)
-	if _, err := s.NodeCreate(&NodeRequest{Name: " "}); err == nil {
+	if _, err := s.NodeCreate(context.Background(), &NodeRequest{Name: " "}); err == nil {
 		t.Fatal("empty name accepted")
 	}
-	if _, err := s.NodeCreate(&NodeRequest{Name: strings.Repeat("x", 65)}); err == nil {
+	if _, err := s.NodeCreate(context.Background(), &NodeRequest{Name: strings.Repeat("x", 65)}); err == nil {
 		t.Fatal("long name accepted")
 	}
-	created, err := s.NodeCreate(&NodeRequest{Name: "  node-1  "})
+	created, err := s.NodeCreate(context.Background(), &NodeRequest{Name: "  node-1  "})
 	if err != nil || created == nil || len(created.Token) != 86 || created.Node.Status != StatusPending || created.Node.Online {
 		t.Fatalf("NodeCreate = %+v, %v", created, err)
 	}
@@ -71,14 +71,14 @@ func TestNodeManagementAndAuthentication(t *testing.T) {
 	if len(list) != 1 || list[0].Name != "node-1" || list[0].Negotiated || list[0].Features != nil {
 		t.Fatalf("NodeList = %+v", list)
 	}
-	if _, err := s.NodeUpdate(id, &NodeRequest{}); err == nil {
+	if _, err := s.NodeUpdate(context.Background(), id, &NodeRequest{}); err == nil {
 		t.Fatal("invalid rename accepted")
 	}
-	updated, err := s.NodeUpdate(id, &NodeRequest{Name: "renamed"})
+	updated, err := s.NodeUpdate(context.Background(), id, &NodeRequest{Name: "renamed"})
 	if err != nil || updated.Name != "renamed" {
 		t.Fatalf("NodeUpdate = %+v, %v", updated, err)
 	}
-	if _, err := s.NodeUpdate("missing", &NodeRequest{Name: "x"}); err == nil {
+	if _, err := s.NodeUpdate(context.Background(), "missing", &NodeRequest{Name: "x"}); err == nil {
 		t.Fatal("missing rename accepted")
 	}
 	if hash := hashToken(token); len(hash) != 64 || hash == token {
@@ -87,17 +87,17 @@ func TestNodeManagementAndAuthentication(t *testing.T) {
 	if secretsEqual("", "x") || secretsEqual("x", "") || !secretsEqual("x", "x") || secretsEqual("x", "y") {
 		t.Fatal("secretsEqual mismatch")
 	}
-	if _, err := s.Authenticate("short", "10.0.0.1"); !errors.Is(err, ErrUnauthorized) {
+	if _, err := s.Authenticate(context.Background(), "short", "10.0.0.1"); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("short token = %v", err)
 	}
-	if _, err := s.Authenticate(strings.Repeat("a", 86), "10.0.0.2"); !errors.Is(err, ErrUnauthorized) {
+	if _, err := s.Authenticate(context.Background(), strings.Repeat("a", 86), "10.0.0.2"); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("unknown token = %v", err)
 	}
-	n, err := s.Authenticate(token, "10.0.0.3")
+	n, err := s.Authenticate(context.Background(), token, "10.0.0.3")
 	if err != nil || n == nil || n.Status != StatusActive {
 		t.Fatalf("Authenticate = %+v, %v", n, err)
 	}
-	if _, err := s.Authenticate(token, "10.0.0.3"); !errors.Is(err, ErrAlreadyOnline) {
+	if _, err := s.Authenticate(context.Background(), token, "10.0.0.3"); !errors.Is(err, ErrAlreadyOnline) {
 		t.Fatalf("duplicate authenticate = %v", err)
 	}
 	s.ReleaseConnection(n)
@@ -105,7 +105,7 @@ func TestNodeManagementAndAuthentication(t *testing.T) {
 		t.Fatal("connection reservation was not released")
 	}
 	s.ReleaseConnection(n)
-	if _, err := s.Authenticate(token, "10.0.0.3"); err != nil {
+	if _, err := s.Authenticate(context.Background(), token, "10.0.0.3"); err != nil {
 		t.Fatalf("authenticate after release: %v", err)
 	}
 	limiter := &rateLimiter{hits: map[string][]time.Time{}}
@@ -129,22 +129,22 @@ func TestNodeManagementAndAuthentication(t *testing.T) {
 	if _, ok := limiter.hits["new-source"]; !ok || len(limiter.hits) > 4097 {
 		t.Fatalf("rate limiter source capacity exceeded: %d", len(limiter.hits))
 	}
-	if err := s.NodeRevoke("missing"); err == nil || !strings.Contains(err.Error(), "吊销节点失败") {
+	if err := s.NodeRevoke(context.Background(), "missing"); err == nil || !strings.Contains(err.Error(), "吊销节点失败") {
 		t.Fatalf("missing revoke = %v", err)
 	}
-	if err := s.NodeRevoke(id); err != nil {
+	if err := s.NodeRevoke(context.Background(), id); err != nil {
 		t.Fatalf("NodeRevoke: %v", err)
 	}
-	if _, err := s.Authenticate(token, "10.0.0.3"); !errors.Is(err, ErrUnauthorized) {
+	if _, err := s.Authenticate(context.Background(), token, "10.0.0.3"); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("revoked token = %v", err)
 	}
 	if got := s.NodeList()[0]; got.Status != StatusRevoked || got.Online {
 		t.Fatalf("revoked node = %+v", got)
 	}
-	if err := s.NodeDelete("missing"); err == nil || !strings.Contains(err.Error(), "删除节点失败") {
+	if err := s.NodeDelete(context.Background(), "missing"); err == nil || !strings.Contains(err.Error(), "删除节点失败") {
 		t.Fatalf("missing delete = %v", err)
 	}
-	if err := s.NodeDelete(id); err != nil {
+	if err := s.NodeDelete(context.Background(), id); err != nil {
 		t.Fatalf("NodeDelete: %v", err)
 	}
 	if len(s.NodeList()) != 0 {
@@ -153,14 +153,14 @@ func TestNodeManagementAndAuthentication(t *testing.T) {
 	s.mu.Lock()
 	s.closed = true
 	s.mu.Unlock()
-	if _, err := s.Authenticate(token, "10.0.0.3"); !errors.Is(err, ErrUnauthorized) {
+	if _, err := s.Authenticate(context.Background(), token, "10.0.0.3"); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("closed service authenticate = %v", err)
 	}
 }
 
 func TestNodeProxyHelpers(t *testing.T) {
 	s := newNodeTestService(t)
-	created, err := s.NodeCreate(&NodeRequest{Name: "node"})
+	created, err := s.NodeCreate(context.Background(), &NodeRequest{Name: "node"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestNodeSessionHelpers(t *testing.T) {
 	if got := clip(" short ", 100); got != "short" {
 		t.Fatalf("clip short = %q", got)
 	}
-	created, err := s.NodeCreate(&NodeRequest{Name: "node"})
+	created, err := s.NodeCreate(context.Background(), &NodeRequest{Name: "node"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +276,7 @@ func TestNodeSessionHelpers(t *testing.T) {
 	if s.attach(conn2, pending) {
 		t.Fatal("attach accepted while a session was online")
 	}
-	if _, err := s.nodes.update(id, func(n *Node) error { n.Status = StatusActive; return nil }); err != nil {
+	if _, err := s.nodes.update(context.Background(), id, func(n *Node) error { n.Status = StatusActive; return nil }); err != nil {
 		t.Fatal(err)
 	}
 	s.mu.Lock()

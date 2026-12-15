@@ -89,7 +89,7 @@ func NewService(parent context.Context, snapshot *config.Snapshot, dockerRaw *do
 	}
 
 	// 从 cron.yml 加载任务
-	jobs, err := s.store.JobLoad()
+	jobs, err := s.store.JobLoad(s.ctx)
 	if err != nil {
 		logger.Warn("Load cron jobs failed", "error", err)
 	}
@@ -124,7 +124,7 @@ func NewService(parent context.Context, snapshot *config.Snapshot, dockerRaw *do
 		}
 	}
 	if migrated {
-		if err := s.store.JobSave(jobs); err != nil {
+		if err := s.store.JobSave(s.ctx, jobs); err != nil {
 			logger.Warn("Cron legacy job migration save failed", "error", err)
 		}
 	}
@@ -268,21 +268,21 @@ type JobUpsertRequest struct {
 }
 
 // JobCreateFromRequest 从请求创建任务（生成 ID、构建 Job、持久化）
-func (s *Service) JobCreateFromRequest(req JobUpsertRequest) (*Job, error) {
+func (s *Service) JobCreateFromRequest(ctx context.Context, req JobUpsertRequest) (*Job, error) {
 	job := s.jobFromRequest(strutil.NewString(), req)
-	if err := s.JobCreate(job); err != nil {
+	if err := s.JobCreate(ctx, job); err != nil {
 		return nil, err
 	}
 	return job, nil
 }
 
 // JobUpdateFromRequest 从请求更新任务
-func (s *Service) JobUpdateFromRequest(id string, req JobUpsertRequest) (*Job, error) {
+func (s *Service) JobUpdateFromRequest(ctx context.Context, id string, req JobUpsertRequest) (*Job, error) {
 	if id == "" {
 		return nil, fmt.Errorf("任务 ID 不能为空")
 	}
 	job := s.jobFromRequest(id, req)
-	if err := s.JobUpdate(job); err != nil {
+	if err := s.JobUpdate(ctx, job); err != nil {
 		return nil, err
 	}
 	return job, nil
@@ -307,7 +307,7 @@ func (s *Service) jobFromRequest(id string, req JobUpsertRequest) *Job {
 }
 
 // JobCreate 创建任务并持久化
-func (s *Service) JobCreate(job *Job) error {
+func (s *Service) JobCreate(ctx context.Context, job *Job) error {
 	if err := s.validateJob(job); err != nil {
 		return err
 	}
@@ -323,11 +323,11 @@ func (s *Service) JobCreate(job *Job) error {
 		return fmt.Errorf("job already exists: %s", job.ID)
 	}
 
-	return s.jobReplace(storedJob.ID, storedJob)
+	return s.jobReplace(ctx, storedJob.ID, storedJob)
 }
 
 // JobUpdate 更新任务并重新注册
-func (s *Service) JobUpdate(job *Job) error {
+func (s *Service) JobUpdate(ctx context.Context, job *Job) error {
 	if err := s.validateJob(job); err != nil {
 		return err
 	}
@@ -342,11 +342,11 @@ func (s *Service) JobUpdate(job *Job) error {
 	if _, ok := s.jobs[job.ID]; !ok {
 		return fmt.Errorf("job not found: %s", job.ID)
 	}
-	return s.jobReplace(storedJob.ID, storedJob)
+	return s.jobReplace(ctx, storedJob.ID, storedJob)
 }
 
 // JobDelete 删除任务
-func (s *Service) JobDelete(id string) error {
+func (s *Service) JobDelete(ctx context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -356,11 +356,11 @@ func (s *Service) JobDelete(id string) error {
 	if _, ok := s.jobs[id]; !ok {
 		return fmt.Errorf("job not found: %s", id)
 	}
-	return s.jobReplace(id, nil)
+	return s.jobReplace(ctx, id, nil)
 }
 
 // JobStatusPatch 启用或禁用任务
-func (s *Service) JobStatusPatch(id string, enabled bool) error {
+func (s *Service) JobStatusPatch(ctx context.Context, id string, enabled bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -378,7 +378,7 @@ func (s *Service) JobStatusPatch(id string, enabled bool) error {
 
 	job := cloneJob(oldJob)
 	job.Enabled = enabled
-	return s.jobReplace(id, job)
+	return s.jobReplace(ctx, id, job)
 }
 
 // JobRun 立即触发一次任务（异步执行）
@@ -404,7 +404,7 @@ func (s *Service) JobLogs(id string, limit int) []*JobLog {
 
 // jobReplace 同步任务、调度条目与持久化；失败时恢复原状态。nil 表示删除。
 // 调用前须持有写锁。
-func (s *Service) jobReplace(id string, job *Job) error {
+func (s *Service) jobReplace(ctx context.Context, id string, job *Job) error {
 	var schedule cron.Schedule
 	if job != nil && job.Enabled {
 		var err error
@@ -419,7 +419,7 @@ func (s *Service) jobReplace(id string, job *Job) error {
 	} else {
 		s.jobs[id] = job
 	}
-	if err := s.persist(); err != nil {
+	if err := s.persist(ctx); err != nil {
 		if oldJob == nil {
 			delete(s.jobs, id)
 		} else {
@@ -459,10 +459,10 @@ func (s *Service) unregister(id string) {
 }
 
 // persist 将当前 jobs 及加载时被跳过的任务持久化到 cron.yml（调用前须持有锁）
-func (s *Service) persist() error {
+func (s *Service) persist(ctx context.Context) error {
 	jobs := slices.AppendSeq(make([]*Job, 0, len(s.jobs)+len(s.skipped)), maps.Values(s.jobs))
 	jobs = append(jobs, s.skipped...)
-	return s.store.JobSave(jobs)
+	return s.store.JobSave(ctx, jobs)
 }
 
 func (s *Service) validateJob(job *Job) error {

@@ -129,7 +129,7 @@ func (s *Service) DockerRedeploy(ctx context.Context, name string, req RedeployR
 	if err := s.imagesEnsure(ctx, project, req.ForcePull); err != nil {
 		return nil, err
 	}
-	if err := s.historyBegin("docker", name, current); err != nil {
+	if err := s.historyBegin(ctx, "docker", name, current); err != nil {
 		return nil, err
 	}
 	defer func() { s.historyFinish(ctx, "docker", name, "redeploy", resultErr == nil) }()

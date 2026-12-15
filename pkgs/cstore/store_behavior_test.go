@@ -368,40 +368,41 @@ func TestEtcdStoreWatchEvents(t *testing.T) {
 	}
 }
 
+type typedStoreConfig struct {
+	Name  string `yaml:"name"`
+	Count int    `yaml:"count"`
+}
+
 func TestTypedStoreSetAndDecodeVal(t *testing.T) {
 	store, err := newFileStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	type config struct {
-		Name  string `yaml:"name"`
-		Count int    `yaml:"count"`
-	}
-	typed := NewTypedWith[config](store, "typed.yml")
-	if err := typed.Set(config{Name: "first", Count: 1}); !errors.Is(err, ErrNotLoaded) {
+	typed := NewTypedWith[typedStoreConfig](store, "typed.yml")
+	if err := typed.Set(context.Background(), typedStoreConfig{Name: "first", Count: 1}); !errors.Is(err, ErrNotLoaded) {
 		t.Fatalf("Set before Get = %v", err)
 	}
-	if value, err := typed.Get(); err != nil || value.Name != "" {
+	if value, err := typed.Get(context.Background()); err != nil || value.Name != "" {
 		t.Fatalf("Get of missing key = %+v, %v", value, err)
 	}
-	if err := typed.Set(config{Name: "first", Count: 1}); err != nil {
+	if err := typed.Set(context.Background(), typedStoreConfig{Name: "first", Count: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if value, err := typed.Get(); err != nil || value.Name != "first" || value.Count != 1 {
+	if value, err := typed.Get(context.Background()); err != nil || value.Name != "first" || value.Count != 1 {
 		t.Fatalf("Get after Set = %+v, %v", value, err)
 	}
-	pointer := NewTypedWith[*config](store, "typed.yml")
-	if value, err := pointer.Get(); err != nil || value == nil || value.Name != "first" {
+	pointer := NewTypedWith[*typedStoreConfig](store, "typed.yml")
+	if value, err := pointer.Get(context.Background()); err != nil || value == nil || value.Name != "first" {
 		t.Fatalf("pointer TypedStore = %+v, %v", value, err)
 	}
-	if _, err := decodeVal[config](nil); err != nil {
+	if _, err := decodeVal[typedStoreConfig](nil); err != nil {
 		t.Fatalf("decodeVal(nil): %v", err)
 	}
-	if _, err := decodeVal[config]([]byte("name: [unterminated")); err == nil {
+	if _, err := decodeVal[typedStoreConfig]([]byte("name: [unterminated")); err == nil {
 		t.Fatal("malformed YAML accepted")
 	}
 	bad := NewTypedWith[chan int](store, "bad.yml")
-	if err := bad.Set(make(chan int)); err == nil || !strings.Contains(err.Error(), "序列化") {
+	if err := bad.Set(context.Background(), make(chan int)); err == nil || !strings.Contains(err.Error(), "序列化") {
 		t.Fatalf("unsupported type = %v", err)
 	}
 }
@@ -416,5 +417,22 @@ func TestFileStoreWatchAndClose(t *testing.T) {
 	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TypedStore 必须把调用方 ctx 传给底层文档，取消后不读写。
+func TestTypedStoreHonorsContext(t *testing.T) {
+	store, err := newFileStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	typed := NewTypedWith[typedStoreConfig](store, "typed-ctx.yml")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := typed.Get(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Get with canceled ctx = %v", err)
+	}
+	if err := typed.Set(ctx, typedStoreConfig{Name: "canceled"}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Set with canceled ctx = %v", err)
 	}
 }

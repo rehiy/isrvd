@@ -8,32 +8,32 @@ import (
 
 func TestAlertWatchFirstIteration(t *testing.T) {
 	s := newNodeTestService(t)
-	offline, err := s.NodeCreate(&NodeRequest{Name: "offline"})
+	offline, err := s.NodeCreate(context.Background(), &NodeRequest{Name: "offline"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	online, err := s.NodeCreate(&NodeRequest{Name: "online"})
+	online, err := s.NodeCreate(context.Background(), &NodeRequest{Name: "online"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	pending, err := s.NodeCreate(&NodeRequest{Name: "pending"})
+	pending, err := s.NodeCreate(context.Background(), &NodeRequest{Name: "pending"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.nodes.update(offline.Node.ID, func(n *Node) error {
+	if _, err := s.nodes.update(context.Background(), offline.Node.ID, func(n *Node) error {
 		n.Status = StatusActive
 		n.TokenHash = hashToken("offline-token")
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.nodes.update(online.Node.ID, func(n *Node) error {
+	if _, err := s.nodes.update(context.Background(), online.Node.ID, func(n *Node) error {
 		n.Status = StatusActive
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.nodes.update(pending.Node.ID, func(n *Node) error {
+	if _, err := s.nodes.update(context.Background(), pending.Node.ID, func(n *Node) error {
 		n.Status = StatusPending
 		return nil
 	}); err != nil {

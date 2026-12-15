@@ -1,6 +1,7 @@
 package webssh
 
 import (
+	"context"
 	"crypto/cipher"
 	"errors"
 	"strings"
@@ -33,7 +34,7 @@ func newTestStore[T any, P storeItem[T]](t *testing.T, file, material string, pr
 		t.Fatal(err)
 	}
 	ts := cstore.NewTypedWith[[]P](data, file)
-	if _, err := ts.Get(); err != nil {
+	if _, err := ts.Get(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	return &itemStore[T, P]{
@@ -130,7 +131,7 @@ func TestPrepareHooks(t *testing.T) {
 func TestItemStoreCRUD(t *testing.T) {
 	store := newTestStore[Credential, *Credential](t, "credentials.yml", "material", credentialPrepare)
 	item := &Credential{Name: "ci", User: "alice", Password: "secret"}
-	if err := store.create(item); err != nil {
+	if err := store.create(context.Background(), item); err != nil {
 		t.Fatal(err)
 	}
 	if item.ID == "" || item.AuthType != "password" {
@@ -152,7 +153,7 @@ func TestItemStoreCRUD(t *testing.T) {
 	}
 
 	// 持久化时加密，内存中保持明文。
-	stored, err := store.ts.Get()
+	stored, err := store.ts.Get(context.Background())
 	if err != nil || len(stored) != 1 || !strings.HasPrefix(stored[0].Password, helper.SecretPrefix) || stored[0].PrivateKey != "" {
 		t.Fatalf("persisted = %+v (%v)", stored, err)
 	}
@@ -161,19 +162,19 @@ func TestItemStoreCRUD(t *testing.T) {
 	}
 
 	update := &Credential{Name: "ci-2", User: "alice"}
-	if err := store.update(item.ID, update); err != nil {
+	if err := store.update(context.Background(), item.ID, update); err != nil {
 		t.Fatal(err)
 	}
 	if update.ID != item.ID || update.Password != "secret" || update.AuthType != "password" {
 		t.Fatalf("updated item lost secrets: %+v", update)
 	}
-	if err := store.update("missing", update); err == nil || !strings.Contains(err.Error(), "不存在") {
+	if err := store.update(context.Background(), "missing", update); err == nil || !strings.Contains(err.Error(), "不存在") {
 		t.Fatalf("unknown update = %v", err)
 	}
-	if err := store.delete("missing"); err == nil || !strings.Contains(err.Error(), "不存在") {
+	if err := store.delete(context.Background(), "missing"); err == nil || !strings.Contains(err.Error(), "不存在") {
 		t.Fatalf("unknown delete = %v", err)
 	}
-	if err := store.delete(item.ID); err != nil || len(store.list()) != 0 {
+	if err := store.delete(context.Background(), item.ID); err != nil || len(store.list()) != 0 {
 		t.Fatalf("delete = %v, list = %v", err, store.list())
 	}
 }
@@ -183,32 +184,32 @@ func TestWebSSHServiceCRUD(t *testing.T) {
 	credentials := newTestStore[Credential, *Credential](t, "creds.yml", "material", credentialPrepare)
 	s := &Service{hostStore: hosts, credentialStore: credentials}
 
-	cred, err := s.CredentialCreate(&CredentialUpsertRequest{Name: "shared", User: "bob", Password: "cred-secret"})
+	cred, err := s.CredentialCreate(context.Background(), &CredentialUpsertRequest{Name: "shared", User: "bob", Password: "cred-secret"})
 	if err != nil || cred.ID == "" || cred.AuthType != "password" {
 		t.Fatalf("credential = %+v (%v)", cred, err)
 	}
 	if len(s.CredentialList()) != 1 || s.CredentialInspect(cred.ID).Password != "cred-secret" {
 		t.Fatal("credential list/inspect mismatch")
 	}
-	updated, err := s.CredentialUpdate(cred.ID, &CredentialUpsertRequest{Name: "shared-2", User: "bob"})
+	updated, err := s.CredentialUpdate(context.Background(), cred.ID, &CredentialUpsertRequest{Name: "shared-2", User: "bob"})
 	if err != nil || updated.Name != "shared-2" || updated.Password != "cred-secret" {
 		t.Fatalf("credential update = %+v (%v)", updated, err)
 	}
-	if _, err := s.CredentialUpdate("missing", &CredentialUpsertRequest{}); err == nil {
+	if _, err := s.CredentialUpdate(context.Background(), "missing", &CredentialUpsertRequest{}); err == nil {
 		t.Fatal("unknown credential update accepted")
 	}
 
-	host, err := s.HostCreate(&HostUpsertRequest{Name: "node", Addr: "example.invalid:22", CredentialID: cred.ID})
+	host, err := s.HostCreate(context.Background(), &HostUpsertRequest{Name: "node", Addr: "example.invalid:22", CredentialID: cred.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if host.ID == "" || host.User != "bob" || host.Password != "" || host.CredentialName != "shared-2" {
 		t.Fatalf("bound host = %+v", host)
 	}
-	if _, err := s.HostCreate(&HostUpsertRequest{Name: "bad", Addr: "x", CredentialID: "missing"}); err == nil || !strings.Contains(err.Error(), "凭据 missing 不存在") {
+	if _, err := s.HostCreate(context.Background(), &HostUpsertRequest{Name: "bad", Addr: "x", CredentialID: "missing"}); err == nil || !strings.Contains(err.Error(), "凭据 missing 不存在") {
 		t.Fatalf("unknown credential host = %v", err)
 	}
-	if err := s.CredentialDelete(cred.ID); !errors.Is(err, ErrCredentialInUse) {
+	if err := s.CredentialDelete(context.Background(), cred.ID); !errors.Is(err, ErrCredentialInUse) {
 		t.Fatalf("credential in use = %v", err)
 	}
 	option, err := s.hostOption(host.ID)
@@ -226,30 +227,30 @@ func TestWebSSHServiceCRUD(t *testing.T) {
 		t.Fatalf("host inspect = %+v", inspected)
 	}
 
-	standalone, err := s.HostCreate(&HostUpsertRequest{Name: "local", Addr: "127.0.0.1:22", User: "root", Password: "pw"})
+	standalone, err := s.HostCreate(context.Background(), &HostUpsertRequest{Name: "local", Addr: "127.0.0.1:22", User: "root", Password: "pw"})
 	if err != nil || standalone.Password != "pw" || standalone.CredentialName != "" {
 		t.Fatalf("standalone host = %+v (%v)", standalone, err)
 	}
 	if option, err := s.hostOption(standalone.ID); err != nil || option.Password != "pw" || option.User != "root" {
 		t.Fatalf("standalone option = %+v (%v)", option, err)
 	}
-	changed, err := s.HostUpdate(standalone.ID, &HostUpsertRequest{Name: "local-2", Addr: "127.0.0.1:2222", User: "root"})
+	changed, err := s.HostUpdate(context.Background(), standalone.ID, &HostUpsertRequest{Name: "local-2", Addr: "127.0.0.1:2222", User: "root"})
 	if err != nil || changed.Name != "local-2" {
 		t.Fatalf("host update = %+v (%v)", changed, err)
 	}
 	if option, err := s.hostOption(standalone.ID); err != nil || option.Password != "pw" {
 		t.Fatalf("host update lost password: %+v (%v)", option, err)
 	}
-	if _, err := s.HostUpdate("missing", &HostUpsertRequest{}); err == nil {
+	if _, err := s.HostUpdate(context.Background(), "missing", &HostUpsertRequest{}); err == nil {
 		t.Fatal("unknown host update accepted")
 	}
-	if err := s.HostDelete("missing"); err == nil {
+	if err := s.HostDelete(context.Background(), "missing"); err == nil {
 		t.Fatal("unknown host delete accepted")
 	}
-	if err := s.HostDelete(host.ID); err != nil {
+	if err := s.HostDelete(context.Background(), host.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CredentialDelete(cred.ID); err != nil {
+	if err := s.CredentialDelete(context.Background(), cred.ID); err != nil {
 		t.Fatalf("credential delete after unbind = %v", err)
 	}
 	if len(s.CredentialList()) != 0 {

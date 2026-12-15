@@ -19,9 +19,9 @@ func NewTypedWith[T any](s Store, key string) *TypedStore[T] {
 	return &TypedStore[T]{document: NewDocument(s, key)}
 }
 
-// Get 读取并反序列化值。key 不存在时返回零值和 nil error。
-func (t *TypedStore[T]) Get() (val T, err error) {
-	_, err = t.document.Read(context.Background(), func(data []byte) error {
+// Get 读取并反序列化值。key 不存在时返回零值和 nil error；ctx 约束锁等待与底层存储访问。
+func (t *TypedStore[T]) Get(ctx context.Context) (val T, err error) {
+	_, err = t.document.Read(ctx, func(data []byte) error {
 		val, err = decodeVal[T](data)
 		return err
 	})
@@ -32,12 +32,12 @@ func (t *TypedStore[T]) Get() (val T, err error) {
 }
 
 // Set 序列化并按最近一次成功加载/提交的基线写入，未加载或冲突时拒绝保存。
-func (t *TypedStore[T]) Set(val T) error {
+func (t *TypedStore[T]) Set(ctx context.Context, val T) error {
 	data, err := yaml.Marshal(val)
 	if err != nil {
 		return fmt.Errorf("cstore: 序列化 %s 失败: %w", t.document.key, err)
 	}
-	return t.document.Set(context.Background(), data)
+	return t.document.Set(ctx, data)
 }
 
 // ─── 辅助函数 ───

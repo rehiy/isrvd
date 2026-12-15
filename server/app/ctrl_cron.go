@@ -42,7 +42,7 @@ func (app *App) cronJobCreate(c *gin.Context) {
 		return
 	}
 
-	job, err := app.cronSvc.JobCreateFromRequest(req)
+	job, err := app.cronSvc.JobCreateFromRequest(c.Request.Context(), req)
 	if err != nil {
 		logman.Error("Create cron job failed", "name", req.Name, "error", err)
 		respondError(c, http.StatusBadRequest, err.Error())
@@ -60,7 +60,7 @@ func (app *App) cronJobUpdate(c *gin.Context) {
 		return
 	}
 
-	job, err := app.cronSvc.JobUpdateFromRequest(id, req)
+	job, err := app.cronSvc.JobUpdateFromRequest(c.Request.Context(), id, req)
 	if err != nil {
 		logman.Error("Update cron job failed", "id", id, "error", err)
 		respondError(c, http.StatusBadRequest, err.Error())
@@ -71,7 +71,7 @@ func (app *App) cronJobUpdate(c *gin.Context) {
 
 func (app *App) cronJobDelete(c *gin.Context) {
 	id := c.Param("id")
-	if err := app.cronSvc.JobDelete(id); err != nil {
+	if err := app.cronSvc.JobDelete(c.Request.Context(), id); err != nil {
 		respondError(c, http.StatusNotFound, err.Error())
 		return
 	}
@@ -105,7 +105,7 @@ func (app *App) cronJobStatusPatch(c *gin.Context) {
 		return
 	}
 
-	if err := app.cronSvc.JobStatusPatch(id, req.Enabled); err != nil {
+	if err := app.cronSvc.JobStatusPatch(c.Request.Context(), id, req.Enabled); err != nil {
 		logman.Error("Patch cron job failed", "id", id, "enabled", req.Enabled, "error", err)
 		respondError(c, http.StatusBadRequest, err.Error())
 		return

@@ -1,6 +1,7 @@
 package node
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"sync"
@@ -26,7 +27,8 @@ func newNodeStore(root string) (*nodeStore, error) {
 	if err != nil {
 		return nil, err
 	}
-	items, err := ts.Get()
+	// 启动加载没有请求上下文，仅在此生命周期根使用 Background。
+	items, err := ts.Get(context.Background())
 	if err != nil {
 		return nil, err
 	}
@@ -65,9 +67,9 @@ func (s *nodeStore) find(match func(*Node) bool) *Node {
 }
 
 // insert 为 item 生成唯一的节点 ID 并写入存储，成功后回填 item.ID。
-func (s *nodeStore) insert(item *Node) error {
+func (s *nodeStore) insert(ctx context.Context, item *Node) error {
 	var id string
-	err := s.mutate(func(items []*Node) ([]*Node, error) {
+	err := s.mutate(ctx, func(items []*Node) ([]*Node, error) {
 		for range 16 {
 			id = strutil.Rand(10)
 			if slices.ContainsFunc(items, func(n *Node) bool { return n.ID == id }) {
@@ -87,9 +89,9 @@ func (s *nodeStore) insert(item *Node) error {
 }
 
 // update 在锁内读取-修改-写入；fn 返回错误则放弃修改
-func (s *nodeStore) update(id string, fn func(*Node) error) (*Node, error) {
+func (s *nodeStore) update(ctx context.Context, id string, fn func(*Node) error) (*Node, error) {
 	var updated *Node
-	err := s.mutate(func(items []*Node) ([]*Node, error) {
+	err := s.mutate(ctx, func(items []*Node) ([]*Node, error) {
 		i := slices.IndexFunc(items, func(item *Node) bool {
 			return item.ID == id
 		})
@@ -109,8 +111,8 @@ func (s *nodeStore) update(id string, fn func(*Node) error) (*Node, error) {
 	return updated, nil
 }
 
-func (s *nodeStore) remove(id string) error {
-	return s.mutate(func(items []*Node) ([]*Node, error) {
+func (s *nodeStore) remove(ctx context.Context, id string) error {
+	return s.mutate(ctx, func(items []*Node) ([]*Node, error) {
 		i := slices.IndexFunc(items, func(item *Node) bool {
 			return item.ID == id
 		})
@@ -122,14 +124,14 @@ func (s *nodeStore) remove(id string) error {
 }
 
 // mutate 在锁内基于当前列表的副本生成新列表并持久化；fn 返回错误则放弃修改
-func (s *nodeStore) mutate(fn func(items []*Node) ([]*Node, error)) error {
+func (s *nodeStore) mutate(ctx context.Context, fn func(items []*Node) ([]*Node, error)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	items, err := fn(slices.Clone(s.items))
 	if err != nil {
 		return err
 	}
-	if err := s.ts.Set(items); err != nil {
+	if err := s.ts.Set(ctx, items); err != nil {
 		return err
 	}
 	s.items = items

@@ -27,7 +27,7 @@ func TestRunJobSchedulingBranches(t *testing.T) {
 	t.Cleanup(func() { awaitClose(t, s.Close()) })
 
 	job := &Job{ID: "scheduled", Name: "scheduled", Schedule: "0 0 * * *", Type: "SHELL", Content: "echo scheduled-ok"}
-	if err := s.JobCreate(job); err != nil {
+	if err := s.JobCreate(context.Background(), job); err != nil {
 		t.Fatal(err)
 	}
 	// A missing job is silently ignored by the scheduler entry point.
@@ -64,7 +64,7 @@ func TestRunJobSchedulingBranches(t *testing.T) {
 
 	// A failing script still writes a failure log.
 	failing := &Job{ID: "failing", Name: "failing", Schedule: "0 0 * * *", Type: "SHELL", Content: "exit 3"}
-	if err := s.JobCreate(failing); err != nil {
+	if err := s.JobCreate(context.Background(), failing); err != nil {
 		t.Fatal(err)
 	}
 	s.runJob(failing.ID, nil)

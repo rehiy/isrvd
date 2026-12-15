@@ -1,6 +1,7 @@
 package webssh
 
 import (
+	"context"
 	"crypto/cipher"
 	"fmt"
 	"slices"
@@ -29,12 +30,12 @@ type itemStore[T any, P storeItem[T]] struct {
 }
 
 // newItemStore 从业务数据存储加载条目并解密密码/私钥
-func newItemStore[T any, P storeItem[T]](file, label string, aead cipher.AEAD, prepare func(item, old P)) (*itemStore[T, P], error) {
+func newItemStore[T any, P storeItem[T]](ctx context.Context, file, label string, aead cipher.AEAD, prepare func(item, old P)) (*itemStore[T, P], error) {
 	ts, err := config.OpenData[[]P](file)
 	if err != nil {
 		return nil, err
 	}
-	items, err := ts.Get()
+	items, err := ts.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +73,7 @@ func (s *itemStore[T, P]) get(id string) P {
 }
 
 // create 新建条目，保存后的结果回写到 item
-func (s *itemStore[T, P]) create(item P) error {
+func (s *itemStore[T, P]) create(ctx context.Context, item P) error {
 	next := clone[T](item)
 	id, _, _ := next.fields()
 	*id = strutil.NewString()
@@ -80,7 +81,7 @@ func (s *itemStore[T, P]) create(item P) error {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.commit(append(slices.Clone(s.items), next)); err != nil {
+	if err := s.commit(ctx, append(slices.Clone(s.items), next)); err != nil {
 		return err
 	}
 	*item = *next
@@ -88,7 +89,7 @@ func (s *itemStore[T, P]) create(item P) error {
 }
 
 // update 更新条目，保存后的结果回写到 item
-func (s *itemStore[T, P]) update(id string, item P) error {
+func (s *itemStore[T, P]) update(ctx context.Context, id string, item P) error {
 	next := clone[T](item)
 	nextID, _, _ := next.fields()
 	*nextID = id
@@ -102,25 +103,25 @@ func (s *itemStore[T, P]) update(id string, item P) error {
 	s.prepare(next, s.items[i])
 	items := slices.Clone(s.items)
 	items[i] = next
-	if err := s.commit(items); err != nil {
+	if err := s.commit(ctx, items); err != nil {
 		return err
 	}
 	*item = *next
 	return nil
 }
 
-func (s *itemStore[T, P]) delete(id string) error {
+func (s *itemStore[T, P]) delete(ctx context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := s.indexOf(id)
 	if i < 0 {
 		return fmt.Errorf("%s %s 不存在", s.label, id)
 	}
-	return s.commit(slices.Delete(slices.Clone(s.items), i, i+1))
+	return s.commit(ctx, slices.Delete(slices.Clone(s.items), i, i+1))
 }
 
 // commit 加密密码/私钥后持久化，成功后替换内存数据（调用方须持锁）
-func (s *itemStore[T, P]) commit(items []P) error {
+func (s *itemStore[T, P]) commit(ctx context.Context, items []P) error {
 	sealed := make([]P, len(items))
 	for i, item := range items {
 		sealed[i] = clone[T](item)
@@ -133,7 +134,7 @@ func (s *itemStore[T, P]) commit(items []P) error {
 			return err
 		}
 	}
-	if err := s.ts.Set(sealed); err != nil {
+	if err := s.ts.Set(ctx, sealed); err != nil {
 		return err
 	}
 	s.items = items
