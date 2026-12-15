@@ -25,6 +25,7 @@ import {
     normalizeUpstreamScheme,
     preserveRouteUpstream,
     routeUpstreamSignature,
+    hasUpstreamTimeout,
     upstreamAdvancedSummary,
     upstreamHostError
 } from '@/helper/apisix'
@@ -35,6 +36,7 @@ import BaseModal from '@/component/modal.vue'
 import ToggleCard from '@/component/toggle-card.vue'
 
 import PluginConfigPanel from './plugin-config-panel.vue'
+import TimeoutFields from './timeout-fields.vue'
 import UpstreamHostFields from './upstream-host-fields.vue'
 
 interface ApisixRouteUpstreamModeCard {
@@ -83,7 +85,7 @@ const defaultFormData = () => ({
 
 @Component({
     expose: ['show'],
-    components: { BaseModal, ContainerPortSelect, ContainerSelect, PluginConfigPanel, ToggleCard, UpstreamHostFields },
+    components: { BaseModal, ContainerPortSelect, ContainerSelect, PluginConfigPanel, TimeoutFields, ToggleCard, UpstreamHostFields },
     emits: ['success']
 })
 class RouteEditModal extends Vue {
@@ -156,7 +158,7 @@ class RouteEditModal extends Vue {
     get advancedSummary() {
         const f = this.formData
         const items = f.upstream_mode === 'nodes' && !this.inlineUpstreamReadOnly
-            ? upstreamAdvancedSummary(f.upstream_scheme, f.upstream_pass_host, f.upstream_host, [f.timeout_connect, f.timeout_send, f.timeout_read].some(v => Number(v) > 0))
+            ? upstreamAdvancedSummary(f.upstream_scheme, f.upstream_pass_host, f.upstream_host, hasUpstreamTimeout(f))
             : []
         if (f.enable_websocket) {
             items.unshift(this.$t('WebSocket 代理'))
@@ -460,24 +462,11 @@ export default toNative(RouteEditModal)
 
             <UpstreamHostFields ref="upstreamHost" v-model:pass-host="formData.upstream_pass_host" v-model:upstream-host="formData.upstream_host" />
 
-            <fieldset class="min-w-0">
-              <legend class="form-label">{{ $t('超时时间（秒）') }}</legend>
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
-                <label class="block">
-                  <span class="form-label">{{ $t('连接超时') }}</span>
-                  <input v-model.number="formData.timeout_connect" type="number" min="0" class="input" />
-                </label>
-                <label class="block">
-                  <span class="form-label">{{ $t('写入超时') }}</span>
-                  <input v-model.number="formData.timeout_send" type="number" min="0" class="input" />
-                </label>
-                <label class="block">
-                  <span class="form-label">{{ $t('读取超时') }}</span>
-                  <input v-model.number="formData.timeout_read" type="number" min="0" class="input" />
-                </label>
-              </div>
-              <p class="form-help">{{ $t('留空或 0 表示使用 APISIX 默认超时（单位：秒）。') }}</p>
-            </fieldset>
+            <TimeoutFields
+              v-model:connect="formData.timeout_connect"
+              v-model:send="formData.timeout_send"
+              v-model:read="formData.timeout_read"
+            />
           </template>
         </div>
       </div>

@@ -16,12 +16,13 @@ import type {
     DockerContainerInfo
 } from '@/service/types'
 
-import { normalizeUpstreamFormNodes, normalizeUpstreamScheme, normalizeUpstreamType, UPSTREAM_SCHEME_OPTIONS, upstreamAdvancedSummary, upstreamHostError } from '@/helper/apisix'
+import { hasUpstreamTimeout, normalizeUpstreamFormNodes, normalizeUpstreamScheme, normalizeUpstreamType, UPSTREAM_SCHEME_OPTIONS, upstreamAdvancedSummary, upstreamHostError } from '@/helper/apisix'
 
 import ContainerPortSelect from '@/component/docker/container-port-select.vue'
 import ContainerSelect from '@/component/docker/container-select.vue'
 import BaseModal from '@/component/modal.vue'
 
+import TimeoutFields from './timeout-fields.vue'
 import UpstreamHostFields from './upstream-host-fields.vue'
 
 const UPSTREAM_TYPE_OPTIONS: Array<{ value: ApisixUpstreamType; label: string; desc: string }> = [
@@ -59,7 +60,7 @@ const defaultFormData = () => ({
 
 @Component({
     expose: ['show'],
-    components: { BaseModal, ContainerPortSelect, ContainerSelect, UpstreamHostFields },
+    components: { BaseModal, ContainerPortSelect, ContainerSelect, TimeoutFields, UpstreamHostFields },
     emits: ['success']
 })
 class UpstreamEditModal extends Vue {
@@ -86,7 +87,7 @@ class UpstreamEditModal extends Vue {
 
     get advancedSummary() {
         const f = this.formData
-        return upstreamAdvancedSummary(f.scheme, f.pass_host, f.upstream_host, [f.timeout_connect, f.timeout_send, f.timeout_read].some(v => Number(v) > 0)).join(' · ')
+        return upstreamAdvancedSummary(f.scheme, f.pass_host, f.upstream_host, hasUpstreamTimeout(f)).join(' · ')
     }
 
     resetForm() {
@@ -352,24 +353,11 @@ export default toNative(UpstreamEditModal)
             </label>
           </div>
           <UpstreamHostFields ref="upstreamHostRef" v-model:pass-host="formData.pass_host" v-model:upstream-host="formData.upstream_host" />
-          <fieldset class="min-w-0">
-            <legend class="form-label">{{ $t('超时时间（秒）') }}</legend>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
-              <label class="block">
-                <span class="form-label">{{ $t('连接超时') }}</span>
-                <input v-model.number="formData.timeout_connect" type="number" min="0" class="input" />
-              </label>
-              <label class="block">
-                <span class="form-label">{{ $t('写入超时') }}</span>
-                <input v-model.number="formData.timeout_send" type="number" min="0" class="input" />
-              </label>
-              <label class="block">
-                <span class="form-label">{{ $t('读取超时') }}</span>
-                <input v-model.number="formData.timeout_read" type="number" min="0" class="input" />
-              </label>
-            </div>
-            <p class="form-help">{{ $t('留空或 0 表示使用 APISIX 默认超时（单位：秒）。') }}</p>
-          </fieldset>
+          <TimeoutFields
+            v-model:connect="formData.timeout_connect"
+            v-model:send="formData.timeout_send"
+            v-model:read="formData.timeout_read"
+          />
         </div>
       </div>
     </div>

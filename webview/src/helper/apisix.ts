@@ -51,6 +51,16 @@ export const UPSTREAM_SCHEME_OPTIONS: Array<{ value: ApisixUpstreamScheme; label
 export const upstreamHostError = (passHost: ApisixUpstreamPassHost, host: string): string =>
     passHost === 'rewrite' && !host.trim() ? useLocaleStore().t('请填写指定的上游 Host') : ''
 
+export type UpstreamTimeoutForm = {
+    timeout_connect: string | number
+    timeout_send: string | number
+    timeout_read: string | number
+}
+
+/** 留空或 0 视为未声明自定义超时。 */
+export const hasUpstreamTimeout = (form: UpstreamTimeoutForm): boolean =>
+    [form.timeout_connect, form.timeout_send, form.timeout_read].some(value => Number(value) > 0)
+
 export const upstreamAdvancedSummary = (scheme: string, passHost: ApisixUpstreamPassHost, host: string, hasTimeout: boolean): string[] => {
     const t = useLocaleStore().t
     const items: string[] = []

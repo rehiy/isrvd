@@ -341,7 +341,6 @@
   }
 
   /* 图标按钮语义颜色变体（用于表格/卡片行级操作） */
-  .btn-icon-primary { @apply text-primary-500 not-disabled:hover:bg-primary-50; }
   .btn-icon-slate   { @apply text-slate-600 not-disabled:hover:bg-slate-50; }
   .btn-icon-blue    { @apply text-blue-600 not-disabled:hover:bg-blue-50; }
   .btn-icon-indigo  { @apply text-indigo-600 not-disabled:hover:bg-indigo-50; }
