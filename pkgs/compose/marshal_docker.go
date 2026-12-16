@@ -59,6 +59,45 @@ func DockerImageConfigMapFromInspects(ctx context.Context, infos []container.Ins
 	return configs
 }
 
+// DockerOverlayAddressesFilter 仅用于反推 Compose，原地处理本次读取的容器端点。
+// 普通容器接入 Swarm Overlay 时，Docker 也会把分配结果填入 IPAMConfig，
+// 但 inspect 不返回内部的 IPAMOperational 标记。只省略与当前地址一致的值，
+// 保留容器停止后仍存在的配置，以及无法确认网络类型的地址。
+func DockerOverlayAddressesFilter(ctx context.Context, inspect func(context.Context, string) (network.Inspect, error), infos ...container.InspectResponse) {
+	overlays := make(map[string]bool)
+	isSwarmOverlay := func(id string) bool {
+		if overlay, ok := overlays[id]; ok {
+			return overlay
+		}
+		n, err := inspect(ctx, id)
+		overlays[id] = err == nil && n.Scope == "swarm" && n.Driver == "overlay"
+		return overlays[id]
+	}
+	for _, info := range infos {
+		if info.NetworkSettings == nil || dockerSwarmManaged(info) {
+			continue
+		}
+		for _, ep := range info.NetworkSettings.Networks {
+			if ep == nil || ep.IPAMConfig == nil || ep.NetworkID == "" {
+				continue
+			}
+			ipam := *ep.IPAMConfig
+			v4 := ep.IPAddress != "" && ep.IPAddress == ipam.IPv4Address
+			v6 := ep.GlobalIPv6Address != "" && ep.GlobalIPv6Address == ipam.IPv6Address
+			if (!v4 && !v6) || !isSwarmOverlay(ep.NetworkID) {
+				continue
+			}
+			if v4 {
+				ipam.IPv4Address = ""
+			}
+			if v6 {
+				ipam.IPv6Address = ""
+			}
+			ep.IPAMConfig = &ipam
+		}
+	}
+}
+
 // DockerProjectYAMLFromInspect 将单个 Docker 容器 inspect 结果反推为 compose YAML。
 func DockerProjectYAMLFromInspect(ctx context.Context, info container.InspectResponse, resolve DockerImageConfigResolver, containerDir string) (string, error) {
 	imageConfig := DockerImageConfigFromInspect(ctx, info, resolve)
@@ -289,7 +328,7 @@ func applyInspectNetworks(svc *types.ServiceConfig, info container.InspectRespon
 		return nil
 	}
 
-	// 只写用户声明的网络参数：地址仅在非 Swarm 托管时取自 IPAMConfig；
+	// 普通容器保留过滤运行态地址后的 IPAM 配置，Swarm 任务的地址均由调度器分配。
 	// 别名里容器名、Docker 生成的 ID 和 Swarm 任务 ID 都来自运行时。
 	swarmManaged := dockerSwarmManaged(info)
 	taskID := dockerLabel(info, swarmTaskLabel)

@@ -70,6 +70,7 @@ func (s *Service) DockerInspect(ctx context.Context, name string, forceRuntime b
 		if err != nil {
 			return "", fmt.Errorf("compose 文件不存在且读取运行态失败: %w", err)
 		}
+		compose.DockerOverlayAddressesFilter(ctx, s.docker.NetworkInspect, info)
 		content, err := compose.DockerProjectYAMLFromInspect(ctx, info, s.docker.ImageConfig, filepath.Join(root, name))
 		if err != nil {
 			return "", err
@@ -269,6 +270,7 @@ func (s *Service) dockerProjectContentFromContainers(ctx context.Context, projec
 		return "", false, nil
 	}
 
+	compose.DockerOverlayAddressesFilter(ctx, s.docker.NetworkInspect, infos...)
 	content, err := compose.DockerProjectYAMLFromInspects(ctx, infos, s.docker.ImageConfig, projectName, filepath.Join(root, projectName))
 	if err != nil {
 		return "", true, err
