@@ -255,6 +255,90 @@ func TestDockerInspectSources(t *testing.T) {
 	}
 }
 
+func TestDockerInspectOverlayAddresses(t *testing.T) {
+	svc, root, fake := newComposeEngineService(t)
+	ctx := t.Context()
+	fake.set(http.MethodGet, "/networks/overlay-id", `{"Id":"overlay-id","Name":"ovnet","Driver":"overlay","Scope":"swarm","Attachable":true}`, 0)
+	fake.set(http.MethodGet, "/containers/json", `[{"Id":"c1"},{"Id":"c2"}]`, 0)
+	for id, suffix := range map[string]string{"c1": "2", "c2": "3"} {
+		info := sampleInspect(id, "demo-"+id, "demo")
+		info.Config.Labels[compose.ComposeServiceLabel] = id
+		info.HostConfig.NetworkMode = "ovnet"
+		ipv4, ipv6 := "192.0.2."+suffix, "2001:db8::"+suffix
+		info.NetworkSettings = &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
+			"ovnet": {
+				NetworkID: "overlay-id", Aliases: []string{"demo-" + id, "alias-" + id},
+				IPAMConfig: &network.EndpointIPAMConfig{IPv4Address: ipv4, IPv6Address: ipv6},
+				IPAddress:  ipv4, GlobalIPv6Address: ipv6,
+			},
+		}}
+		fake.set(http.MethodGet, "/containers/"+id+"/json", inspectJSON(t, info), 0)
+	}
+	path := prepareDockerProject(t, root, dockerRedeployContent)
+	detail, err := svc.DockerInspect(ctx, "demo", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(detail.Content, "ipv4_address") || strings.Contains(detail.Content, "ipv6_address") ||
+		!strings.Contains(detail.Content, "alias-c1") || !strings.Contains(detail.Content, "alias-c2") {
+		t.Fatalf("unexpected overlay config:\n%s", detail.Content)
+	}
+	if calls := strings.Join(fake.calls(), ","); strings.Count(calls, "GET /networks/overlay-id") != 1 {
+		t.Fatalf("expected one lookup for the shared network: %s", calls)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != dockerRedeployContent {
+		t.Fatalf("runtime inspection changed compose.yml: %q, %v", data, err)
+	}
+	project, err := compose.ProjectLoadContent(ctx, detail.Content, root, "demo", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dockerCreateSpecs(project); err != nil {
+		t.Fatalf("overlay runtime config failed preflight: %v", err)
+	}
+}
+
+func TestDockerInspectStandaloneMixedNetworks(t *testing.T) {
+	svc, _, fake := newComposeEngineService(t)
+	ctx := t.Context()
+	fake.set(http.MethodGet, "/networks/overlay-id", `{"Id":"overlay-id","Name":"ovnet","Driver":"overlay","Scope":"swarm","Attachable":true}`, 0)
+	fake.set(http.MethodGet, "/networks/bridge-id", `{"Id":"bridge-id","Name":"lan","Driver":"bridge","Scope":"local"}`, 0)
+	single := sampleInspect("c3", "solo", "")
+	single.HostConfig.NetworkMode = "ovnet"
+	ep := &network.EndpointSettings{NetworkID: "overlay-id", IPAddress: "192.0.2.3", IPAMConfig: &network.EndpointIPAMConfig{IPv4Address: "192.0.2.3"}}
+	single.NetworkSettings = &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
+		"ovnet": ep,
+		"lan":   {NetworkID: "bridge-id", IPAddress: "198.51.100.3", IPAMConfig: &network.EndpointIPAMConfig{IPv4Address: "198.51.100.3"}},
+	}}
+	inspect := func() string {
+		t.Helper()
+		fake.set(http.MethodGet, "/containers/solo/json", inspectJSON(t, single), 0)
+		result, err := svc.DockerInspect(ctx, "solo", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.Content
+	}
+	if content := inspect(); strings.Contains(content, "192.0.2.3") || !strings.Contains(content, "ovnet:") || !strings.Contains(content, "ipv4_address: 198.51.100.3") {
+		t.Fatalf("unexpected mixed network config:\n%s", content)
+	}
+	ep.IPAddress = "192.0.2.4"
+	if content := inspect(); !strings.Contains(content, "ipv4_address: 192.0.2.3") {
+		t.Fatalf("address differing from runtime was dropped:\n%s", content)
+	}
+	single.State.Running = false
+	ep.IPAddress = ""
+	if content := inspect(); !strings.Contains(content, "ipv4_address: 192.0.2.3") {
+		t.Fatalf("stopped container lost configured address:\n%s", content)
+	}
+	single.State.Running = true
+	ep.IPAddress = "192.0.2.3"
+	fake.failWith(http.MethodGet, "/networks/overlay-id", "network unavailable")
+	if content := inspect(); !strings.Contains(content, "ipv4_address: 192.0.2.3") {
+		t.Fatalf("unresolved network lost configured address:\n%s", content)
+	}
+}
+
 func TestDockerRollbackPreservesOriginalEndpoint(t *testing.T) {
 	svc, _, fake := newComposeEngineService(t)
 	old := sampleInspect("old-id", "web", "demo")
