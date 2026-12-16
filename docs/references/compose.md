@@ -204,7 +204,13 @@ services:
               capabilities: [gpu]
 ```
 
-从运行态反推 `compose.yml` 时，只写用户声明的参数，运行态注入的默认值一律丢弃。bind mount 的 `source` 尽量输出为相对路径；具名卷输出卷名并在顶层 `volumes` 中声明为 `external: true`，匿名卷只保留挂载点（Docker 生成的随机卷名不写入，重建时复用原卷）。反推结果与镜像默认配置做差分，避免重复写入 `CMD`、`ENTRYPOINT`、`ENV`、`LABEL` 等字段；Docker 默认重启策略（`no`）、端口默认的 `protocol: tcp` 与 Swarm 专有的 `mode: ingress`、容器 ID 与服务名之外的注入别名同样不写入。网络部分保留连接、别名和容器声明的固定地址；Swarm 托管的容器（按 `com.docker.swarm.*` 标签识别）其地址与任务 ID 别名由调度器生成，不会写成 `ipv4_address`、`ipv6_address` 或 `link_local_ips`。读取已有的 `compose.yml` 时，文件内容不会被修改。
+从运行态反推 `compose.yml` 时，iSrvd 会过滤运行态注入的默认值。bind mount 的 `source` 尽量输出为相对路径；具名卷输出卷名并在顶层 `volumes` 中声明为 `external: true`，匿名卷只保留挂载点（Docker 生成的随机卷名不写入，重建时复用原卷）。反推结果与镜像默认配置做差分，避免重复写入 `CMD`、`ENTRYPOINT`、`ENV`、`LABEL` 等字段；Docker 默认重启策略（`no`）、端口默认的 `protocol: tcp` 与 Swarm 专有的 `mode: ingress`、容器 ID 与服务名之外的注入别名同样不写入。
+
+反推时保留网络连接和服务别名，按每个网络分别处理地址。
+
+- 普通容器接入 Swarm Overlay 网络（`Scope=swarm` 且 `Driver=overlay`）时，Docker 会将分配的地址填入 `IPAMConfig`。反推会省略与当前地址相同的 `ipv4_address` 和 `ipv6_address`。运行中手动指定的同值地址也无法区分，使用反推结果重建时 IP 可能改变。需要固定 IP 的项目请使用原始配置和 Docker Compose CLI。
+- 本地 bridge 网络、无法确认类型的网络及容器停止后仍保留在 `IPAMConfig` 中的地址，沿用原有配置。读取配置或强制反推都不会改写已有的 `compose.yml`。
+- Swarm 任务容器按 `com.docker.swarm.*` 标签识别，过滤调度器生成的任务 ID 别名、`ipv4_address`、`ipv6_address` 和 `link_local_ips`。
 
 外部 Compose 项目接管说明：
 
