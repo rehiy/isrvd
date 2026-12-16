@@ -177,10 +177,11 @@ export default toNative(NodeResources)
             <a
               v-if="index !== 0 && node.online"
               :href="nodeOverviewPath(node.id)" :title="node.name"
-              class="item-title-sm hover:text-primary-600 after:absolute after:inset-0"
+              class="item-title-sm font-semibold hover:text-primary-600 after:absolute after:inset-0"
             >
+              {{ node.name }}
             </a>
-            <span v-else class="item-title-sm" :title="node.name">{{ node.name }}</span>
+            <span v-else class="item-title-sm font-semibold" :title="node.name">{{ node.name }}</span>
             <p v-if="node.hostname || node.os || node.arch" class="truncate text-xs text-slate-500">{{ [node.hostname, node.os, node.arch].filter(Boolean).join(' · ') }}</p>
           </div>
           <span v-if="index === 0" class="badge-sm badge-primary shrink-0">{{ $t('当前节点') }}</span>
