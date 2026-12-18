@@ -6,7 +6,7 @@ FROM alpine:3 AS builder
 ARG TARGETARCH
 ARG ISRVD_VERSION
 ARG ISRVD_DOWNLOAD_BASE=https://github.com/rehiy/isrvd/releases/download
-ARG ETCD_VERSION=v3.5.29
+ARG ETCD_VERSION=v3.5.37
 ARG LUA_RESTY_OPENSSL_VERSION=master
 
 RUN apk add --no-cache curl tar \

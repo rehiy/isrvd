@@ -41,7 +41,7 @@ INSTALLER_LABEL="io.isrvd.installer"
 CADDY_IMAGE="caddy:2.8.4"
 # 与 build/docker-apisix/Dockerfile 同步，包含 NGINX 2026-11-18 安全修复。
 APISIX_IMAGE="apache/apisix:3.21.0-debian"
-ETCD_IMAGE="quay.io/coreos/etcd:v3.5.29"
+ETCD_IMAGE="quay.io/coreos/etcd:v3.5.37"
 DEPLOYMENT_ENV=()
 DEPLOYMENT_MODE=""
 DOWNLOAD_TMP_FILE=""
