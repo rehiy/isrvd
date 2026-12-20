@@ -9,6 +9,7 @@ import { canAccessRoute } from '@/router'
 import api from '@/service/api'
 
 import { NODE_LIST_PERM } from '@/helper/node'
+import { consumeOIDCReturnTarget, isCrossPathReturn } from '@/helper/oidc'
 
 import ConfirmModal from '@/component/confirm.vue'
 import LocaleSwitch from '@/component/locale-switch.vue'
@@ -113,7 +114,7 @@ class App extends Vue {
 
     // 处理 OIDC 回调（query 参数中的 oidc_code / oidc_error）
     // 放在 App 入口而非 Login 组件，确保已登录状态下也能处理。
-    // 返回 true 表示已处理回调（refresh 已完成），调用方无需再 initialize。
+    // 返回 true 表示已处理回调（refresh 已完成或已触发回跳），调用方无需再 initialize。
     async handleOIDCCallback(): Promise<boolean> {
         const params = new URLSearchParams(window.location.search)
         const error = params.get('oidc_error')
@@ -124,6 +125,7 @@ class App extends Vue {
 
         // 立即清除 query，避免刷新时重复处理
         window.history.replaceState({}, document.title, window.location.pathname + window.location.hash)
+        const returnTarget = consumeOIDCReturnTarget()
 
         if (error) {
             this.portal.showNotification('error', this.$t('登录失败'))
@@ -136,6 +138,16 @@ class App extends Vue {
                 return false
             }
             this.portal.setAuth({ authMode: 'jwt', token: payload.token, username: payload.username })
+            if (returnTarget && isCrossPathReturn(returnTarget)) {
+                window.location.replace(returnTarget.pathname + returnTarget.hash)
+                return true
+            }
+            if (returnTarget && returnTarget.hash.startsWith('#/') && returnTarget.hash !== '#/') {
+                const routePath = returnTarget.hash.slice(1)
+                if (this.$route.fullPath !== routePath) {
+                    await this.$router.replace(routePath)
+                }
+            }
             await this.portal.refresh()
             return true
         } catch {

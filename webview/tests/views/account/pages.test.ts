@@ -67,7 +67,13 @@ describe('views/account', () => {
         portal.oidcLoginLabel = 'Single sign-on'
         portal.setLocale('ja')
         const assign = vi.fn()
-        vi.stubGlobal('location', { href: 'https://app.example.test/panel/', assign })
+        window.sessionStorage.clear()
+        vi.stubGlobal('location', {
+            href: 'https://app.example.test/panel/n/node-demo-01/#/local/monitor',
+            pathname: '/panel/n/node-demo-01/',
+            hash: '#/local/monitor',
+            assign
+        })
         const wrapper = mount(Login, {
             global: { plugins: [pinia], mocks: { $t: (key: string) => key } }
         })
@@ -76,7 +82,11 @@ describe('views/account', () => {
             expect(oidc.text()).toBe('Single sign-on')
             await oidc.trigger('click')
             await oidc.trigger('click')
-            expect(assign).toHaveBeenCalledExactlyOnceWith('https://app.example.test/panel/api/account/oidc/login?lang=ja')
+            expect(assign).toHaveBeenCalledExactlyOnceWith('https://app.example.test/panel/n/node-demo-01/api/account/oidc/login?lang=ja')
+            expect(JSON.parse(window.sessionStorage.getItem('isrvd-oidc-return') || '{}')).toMatchObject({
+                pathname: '/panel/n/node-demo-01/',
+                hash: '#/local/monitor'
+            })
             expect(oidc.text()).toBe('Single sign-on')
             expect(oidc.attributes('disabled')).toBeDefined()
             expect(oidc.attributes('aria-busy')).toBe('true')
@@ -87,6 +97,7 @@ describe('views/account', () => {
             expect(oidc.attributes('aria-busy')).toBe('false')
         } finally {
             wrapper.unmount()
+            window.sessionStorage.clear()
         }
     })
     it('shows the check after the selected language label', async () => {
