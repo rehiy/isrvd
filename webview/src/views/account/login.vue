@@ -6,6 +6,7 @@ import { usePortal } from '@/stores'
 import api from '@/service/api'
 import { absUrl } from '@/service/client'
 
+import { saveOIDCReturnTarget } from '@/helper/oidc'
 import { loginWithPasskey, PasskeyLocalError } from '@/helper/webauthn'
 
 import LocaleSwitch from '@/component/locale-switch.vue'
@@ -116,6 +117,7 @@ class Login extends Vue {
         }
         this.oidcLoading = true
         try {
+            saveOIDCReturnTarget()
             const url = new URL(absUrl('account/oidc/login'))
             url.searchParams.set('lang', this.portal.locale)
             window.location.assign(url.toString())

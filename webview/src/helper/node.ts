@@ -11,12 +11,12 @@ const NODE_PATH = /^(.*\/)n\/([0-9A-Za-z-]{10,})\/(?:index\.html)?$/
 export const NODE_LIST_PERM = 'GET /api/node/nodes'
 
 /** 当前页面所在的中控根路径（以 / 结尾）与所选节点 ID（本机为空字符串） */
-export const nodeLocation = (): { root: string; id: string } => {
-    const match = window.location.pathname.match(NODE_PATH)
+export const nodeLocation = (pathname = window.location.pathname): { root: string; id: string } => {
+    const match = pathname.match(NODE_PATH)
     if (match) {
         return { root: match[1], id: match[2] }
     }
-    return { root: window.location.pathname.replace(/index\.html$/, ''), id: '' }
+    return { root: pathname.replace(/index\.html$/, ''), id: '' }
 }
 
 /** 中控对外地址（不含节点前缀与末尾斜杠），受管机用它接入 */
@@ -47,8 +47,8 @@ export const nodeMissingFeatures = (node: { negotiated: boolean; features?: stri
     node.negotiated ? Object.keys(NODE_FEATURES).filter(key => !node.features?.includes(key)).map(key => NODE_FEATURES[key]) : []
 
 /** 指定节点的同源页面路径，包含部署根目录与末尾斜杠。 */
-export const nodePath = (id: string): string =>
-    nodeLocation().root + (id ? `n/${encodeURIComponent(id)}/` : '')
+export const nodePath = (id: string, root = nodeLocation().root): string =>
+    root + (id ? `n/${encodeURIComponent(id)}/` : '')
 
 /** 切换到指定节点（空字符串为本机）。整页刷新，使登录态之外的页面状态按新节点重新初始化 */
 export const switchNode = (id: string, hash = '') => {
