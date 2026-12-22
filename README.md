@@ -344,7 +344,7 @@ The Windows script starts the backend in standalone mode using the root `config.
 
 ### Build and Checks
 
-`build.sh` embeds the nearest reachable Git tag in the binaries at link time. It uses `v0.0.0` when no tag is reachable and generates release notes from the available history in that case.
+`build.sh` embeds the release tag in the binaries at link time. In CI it takes the tag name from the build event (`CNB_BRANCH` / `GITHUB_REF_NAME`); locally it falls back to the nearest reachable Git tag, normalized to a short tag name. It uses `v0.0.0` when no tag is reachable and generates release notes from the available history in that case.
 
 GitHub Actions reads the Go version from `go.mod`; CNB builds images with `golang:1.27-bookworm`. If `GOTOOLCHAIN=local` is set, the locally installed Go must satisfy the minimum version in `go.mod`.
 
