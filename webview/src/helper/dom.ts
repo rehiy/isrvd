@@ -1,6 +1,6 @@
-const withStorage = <T>(getter: () => Storage, access: (storage: Storage) => T): T | undefined => {
+const withStorage = <T>(key: 'localStorage' | 'sessionStorage', access: (storage: Storage) => T): T | undefined => {
     try {
-        return access(getter())
+        return access(window[key])
     } catch (error) {
         if (!(error instanceof DOMException) || !['SecurityError', 'QuotaExceededError'].includes(error.name)) {
             throw error
@@ -10,10 +10,10 @@ const withStorage = <T>(getter: () => Storage, access: (storage: Storage) => T):
 }
 
 export const withLocalStorage = <T>(access: (storage: Storage) => T): T | undefined =>
-    withStorage(() => window.localStorage, access)
+    withStorage('localStorage', access)
 
 export const withSessionStorage = <T>(access: (storage: Storage) => T): T | undefined =>
-    withStorage(() => window.sessionStorage, access)
+    withStorage('sessionStorage', access)
 
 type SearchInputRef = HTMLInputElement | HTMLInputElement[] | null | undefined
 

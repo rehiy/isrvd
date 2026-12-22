@@ -1,60 +1,37 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { consumeOIDCReturnTarget, isCrossPathReturn, saveOIDCReturnTarget } from '@/helper/oidc'
+import { consumeOIDCReturnTarget, saveOIDCReturnTarget } from '@/helper/oidc'
 
-beforeEach(() => {
-    window.sessionStorage.clear()
-})
+const now = 1_700_000_000_000
 
-afterEach(() => {
-    window.sessionStorage.clear()
-    vi.restoreAllMocks()
-})
+afterEach(() => window.sessionStorage.clear())
 
 describe('helper/oidc', () => {
     it('saves and consumes a node-view return target once', () => {
-        const now = 1_700_000_000_000
         saveOIDCReturnTarget('/n/abcdefghij/', '#/local/monitor', now)
 
-        const target = consumeOIDCReturnTarget('/', now + 1000)
-        expect(target).toEqual({ pathname: '/n/abcdefghij/', hash: '#/local/monitor' })
-        if (!target) {
-            throw new Error('expected return target')
-        }
-        expect(isCrossPathReturn(target, '/')).toBe(true)
-        expect(isCrossPathReturn(target, '/n/abcdefghij/')).toBe(false)
+        expect(consumeOIDCReturnTarget('/', now + 1000)).toEqual({ href: '/n/abcdefghij/#/local/monitor' })
         expect(consumeOIDCReturnTarget('/', now + 1000)).toBeNull()
     })
 
-    it('supports subpath deployments and index.html normalization', () => {
-        const now = 1_700_000_000_000
-        saveOIDCReturnTarget('/panel/n/abcdefghij/index.html', '#/docker/containers?tab=running', now)
+    it.each(['abcdefghij', '%61bcdefghij'])('normalizes node ID %s and index.html under a deployment prefix', id => {
+        saveOIDCReturnTarget(`/panel/n/${id}/index.html`, '#/docker/containers?tab=running', now)
 
-        const target = consumeOIDCReturnTarget('/panel/', now + 1000)
-        expect(target).toEqual({
-            pathname: '/panel/n/abcdefghij/',
-            hash: '#/docker/containers?tab=running'
+        expect(consumeOIDCReturnTarget('/panel/', now + 1000)).toEqual({
+            href: '/panel/n/abcdefghij/#/docker/containers?tab=running'
         })
-        if (!target) {
-            throw new Error('expected return target')
-        }
-        expect(isCrossPathReturn(target, '/panel/')).toBe(true)
     })
 
-    it('restores same-path center routes without cross-path navigation', () => {
-        const now = 1_700_000_000_000
-        saveOIDCReturnTarget('/panel/index.html', '#/system/audit/logs', now)
+    it.each([
+        ['/panel/index.html', '/panel/'],
+        ['/panel/n/%61bcdefghij/', '/panel/n/abcdefghij/']
+    ])('restores the hash route from %s in place at %s', (storedPath, callbackPath) => {
+        saveOIDCReturnTarget(storedPath, '#/system/audit/logs', now)
 
-        const target = consumeOIDCReturnTarget('/panel/', now + 1000)
-        expect(target).toEqual({ pathname: '/panel/', hash: '#/system/audit/logs' })
-        if (!target) {
-            throw new Error('expected return target')
-        }
-        expect(isCrossPathReturn(target, '/panel/')).toBe(false)
+        expect(consumeOIDCReturnTarget(callbackPath, now + 1000)).toEqual({ route: '/system/audit/logs' })
     })
 
     it('drops expired targets and malformed payloads', () => {
-        const now = 1_700_000_000_000
         saveOIDCReturnTarget('/n/abcdefghij/', '#/local/monitor', now)
         expect(consumeOIDCReturnTarget('/', now + 15 * 60 * 1000)).toBeNull()
 
@@ -68,21 +45,18 @@ describe('helper/oidc', () => {
         ['//evil.example/n/abcdefghij/', '/'],
         ['https://evil.example/n/abcdefghij/', '/'],
         ['/n/short/', '/'],
+        ['/n/abcdefghij%/', '/'],
+        ['/n/abcdefghij%2F/', '/'],
         ['/n/abcdefghij/../../etc', '/'],
         ['/n/abcdefghij/', '/panel/']
     ])('rejects untrusted target path %s from callback path %s', (targetPath, callbackPath) => {
-        const now = 1_700_000_000_000
         saveOIDCReturnTarget(targetPath, '#/local/monitor', now)
         expect(consumeOIDCReturnTarget(callbackPath, now + 1000)).toBeNull()
     })
 
     it('drops non-hash fragments', () => {
-        const now = 1_700_000_000_000
         saveOIDCReturnTarget('/n/abcdefghij/', '/local/monitor', now)
-        expect(consumeOIDCReturnTarget('/', now + 1000)).toEqual({
-            pathname: '/n/abcdefghij/',
-            hash: ''
-        })
+        expect(consumeOIDCReturnTarget('/', now + 1000)).toEqual({ href: '/n/abcdefghij/' })
     })
 
     it('degrades gracefully when sessionStorage is blocked', () => {

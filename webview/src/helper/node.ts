@@ -5,7 +5,7 @@
  * 前端使用相对路径（baseURL 为 api/、hash 路由），因此切换节点只需要换页面所在的路径前缀。
  */
 
-const NODE_PATH = /^(.*\/)n\/([0-9A-Za-z-]{10,})\/(?:index\.html)?$/
+const NODE_PATH = /^(.*\/)n\/([^/]+)\/(?:index\.html)?$/
 
 /** 节点列表的查看权限：仅中控模式启用且当前成员可管理节点时才有，用于判断集中管控入口与页面是否可用 */
 export const NODE_LIST_PERM = 'GET /api/node/nodes'
@@ -14,9 +14,16 @@ export const NODE_LIST_PERM = 'GET /api/node/nodes'
 export const nodeLocation = (pathname = window.location.pathname): { root: string; id: string } => {
     const match = pathname.match(NODE_PATH)
     if (match) {
-        return { root: match[1], id: match[2] }
+        try {
+            const id = decodeURIComponent(match[2])
+            if (id.length >= 10 && !/[^0-9A-Za-z-]/.test(id)) {
+                return { root: match[1], id }
+            }
+        } catch {
+            // 非法百分号编码不是节点 ID。
+        }
     }
-    return { root: pathname.replace(/index\.html$/, ''), id: '' }
+    return { root: pathname.replace(/\/index\.html$/, '/'), id: '' }
 }
 
 /** 中控对外地址（不含节点前缀与末尾斜杠），受管机用它接入 */

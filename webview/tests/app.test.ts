@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { usePortal } from '@/stores'
 
@@ -16,19 +16,25 @@ vi.mock('@/service/api', () => ({
     }
 }))
 
-beforeEach(() => {
-    window.sessionStorage.clear()
-    window.localStorage.clear()
-})
+const nodePath = '/n/node-demo-01/'
+const nodeHash = '#/local/monitor'
+const session = { username: 'alice', token: 'jwt-token' }
 
 afterEach(() => {
     window.sessionStorage.clear()
     window.localStorage.clear()
-    vi.unstubAllGlobals()
-    vi.restoreAllMocks()
 })
 
-const mountApp = (routePath = '/overview') => {
+const mockCallback = (search = '?oidc_code=one-time-code') => {
+    const replace = vi.fn()
+    vi.stubGlobal('location', { pathname: '/', search, hash: '', replace })
+    vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
+    return replace
+}
+
+const mockExchange = () => vi.mocked(api.accountOIDCExchange).mockResolvedValueOnce({ success: true, payload: session })
+
+const mountApp = () => {
     const pinia = createPinia()
     const portal = usePortal(pinia)
     const initialize = vi.spyOn(portal, 'initialize').mockResolvedValue()
@@ -40,7 +46,7 @@ const mountApp = (routePath = '/overview') => {
             plugins: [pinia],
             mocks: {
                 $t: (key: string) => key,
-                $route: { path: routePath, fullPath: routePath, meta: {} },
+                $route: { path: '/overview', fullPath: '/overview', meta: {} },
                 $router: { replace: routerReplace }
             },
             stubs: {
@@ -57,89 +63,74 @@ const mountApp = (routePath = '/overview') => {
             }
         }
     })
-    return { wrapper, portal, initialize, refresh, showNotification, routerReplace }
+    onTestFinished(() => wrapper.unmount())
+    return { portal, initialize, refresh, showNotification, routerReplace }
 }
 
 describe('App OIDC callback return target', () => {
     it('redirects back to the original node view and hash after OIDC exchange', async () => {
-        saveOIDCReturnTarget('/n/node-demo-01/', '#/local/monitor')
-        const replace = vi.fn()
-        vi.stubGlobal('location', {
-            pathname: '/',
-            search: '?oidc_code=one-time-code',
-            hash: '',
-            replace
-        })
-        vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
-        vi.mocked(api.accountOIDCExchange).mockResolvedValueOnce({
-            success: true,
-            payload: { username: 'alice', token: 'jwt-token' }
-        })
+        saveOIDCReturnTarget(nodePath, nodeHash)
+        const replace = mockCallback()
+        mockExchange()
 
-        const { wrapper, initialize, refresh, routerReplace } = mountApp()
-        try {
-            await flushPromises()
-            expect(api.accountOIDCExchange).toHaveBeenCalledExactlyOnceWith({ code: 'one-time-code' })
-            expect(window.localStorage.getItem('app-token')).toBe('jwt-token')
-            expect(window.localStorage.getItem('app-username')).toBe('alice')
-            expect(replace).toHaveBeenCalledExactlyOnceWith('/n/node-demo-01/#/local/monitor')
-            expect(refresh).not.toHaveBeenCalled()
-            expect(initialize).not.toHaveBeenCalled()
-            expect(routerReplace).not.toHaveBeenCalled()
-            expect(window.sessionStorage.getItem('isrvd-oidc-return')).toBeNull()
-        } finally {
-            wrapper.unmount()
-        }
+        const { initialize, refresh, routerReplace } = mountApp()
+        await flushPromises()
+        expect(api.accountOIDCExchange).toHaveBeenCalledExactlyOnceWith({ code: 'one-time-code' })
+        expect(window.localStorage.getItem('app-token')).toBe(session.token)
+        expect(window.localStorage.getItem('app-username')).toBe(session.username)
+        expect(replace).toHaveBeenCalledExactlyOnceWith(nodePath + nodeHash)
+        expect(refresh).not.toHaveBeenCalled()
+        expect(initialize).not.toHaveBeenCalled()
+        expect(routerReplace).not.toHaveBeenCalled()
+        expect(window.sessionStorage.getItem('isrvd-oidc-return')).toBeNull()
+    })
+
+    it.each(['app-token', 'app-username'])('keeps the new session on the center when %s cannot be saved', async key => {
+        saveOIDCReturnTarget(nodePath, nodeHash)
+        const replace = mockCallback()
+        const setItem = Storage.prototype.setItem
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, value) {
+            if (this === window.localStorage && name === key) {
+                throw new DOMException('Storage is full', 'QuotaExceededError')
+            }
+            setItem.call(this, name, value)
+        })
+        mockExchange()
+
+        const { portal, initialize, refresh, routerReplace } = mountApp()
+        await flushPromises()
+        expect(portal.username).toBe(session.username)
+        expect(portal.token).toBe(session.token)
+        expect(window.localStorage.getItem(key)).toBeNull()
+        expect(replace).not.toHaveBeenCalled()
+        expect(routerReplace).not.toHaveBeenCalled()
+        expect(refresh).toHaveBeenCalledOnce()
+        expect(initialize).not.toHaveBeenCalled()
     })
 
     it('restores the center hash route in place when returning to the same path', async () => {
         saveOIDCReturnTarget('/', '#/docker/containers?tab=running')
-        const replace = vi.fn()
-        vi.stubGlobal('location', {
-            pathname: '/',
-            search: '?oidc_code=center-code',
-            hash: '',
-            replace
-        })
-        vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
-        vi.mocked(api.accountOIDCExchange).mockResolvedValueOnce({
-            success: true,
-            payload: { username: 'alice', token: 'jwt-token' }
-        })
+        const replace = mockCallback()
+        mockExchange()
 
-        const { wrapper, initialize, refresh, routerReplace } = mountApp('/overview')
-        try {
-            await flushPromises()
-            expect(replace).not.toHaveBeenCalled()
-            expect(routerReplace).toHaveBeenCalledExactlyOnceWith('/docker/containers?tab=running')
-            expect(refresh).toHaveBeenCalledOnce()
-            expect(initialize).not.toHaveBeenCalled()
-        } finally {
-            wrapper.unmount()
-        }
+        const { initialize, refresh, routerReplace } = mountApp()
+        await flushPromises()
+        expect(replace).not.toHaveBeenCalled()
+        expect(routerReplace).toHaveBeenCalledExactlyOnceWith('/docker/containers?tab=running')
+        expect(refresh).toHaveBeenCalledOnce()
+        expect(initialize).not.toHaveBeenCalled()
     })
 
     it('clears the stored return target when OIDC callback reports an error', async () => {
-        saveOIDCReturnTarget('/n/node-demo-01/', '#/local/monitor')
-        const replace = vi.fn()
-        vi.stubGlobal('location', {
-            pathname: '/',
-            search: '?oidc_error=login_failed',
-            hash: '',
-            replace
-        })
-        vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
+        saveOIDCReturnTarget(nodePath, nodeHash)
+        const replace = mockCallback('?oidc_error=login_failed')
 
-        const { wrapper, initialize, refresh, showNotification } = mountApp()
-        try {
-            await flushPromises()
-            expect(showNotification).toHaveBeenCalledExactlyOnceWith('error', '登录失败')
-            expect(replace).not.toHaveBeenCalled()
-            expect(refresh).not.toHaveBeenCalled()
-            expect(initialize).toHaveBeenCalledOnce()
-            expect(window.sessionStorage.getItem('isrvd-oidc-return')).toBeNull()
-        } finally {
-            wrapper.unmount()
-        }
+        const { initialize, refresh, showNotification } = mountApp()
+        await flushPromises()
+        expect(showNotification).toHaveBeenCalledExactlyOnceWith('error', '登录失败')
+        expect(replace).not.toHaveBeenCalled()
+        expect(refresh).not.toHaveBeenCalled()
+        expect(initialize).toHaveBeenCalledOnce()
+        expect(window.sessionStorage.getItem('isrvd-oidc-return')).toBeNull()
     })
 })

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { usePortal } from '@/stores'
 
 import api from '@/service/api'
+import { consumeOIDCReturnTarget } from '@/helper/oidc'
 import { loginWithPasskey, PasskeyLocalError } from '@/helper/webauthn'
 
 import LocaleSwitch from '@/component/locale-switch.vue'
@@ -67,13 +68,8 @@ describe('views/account', () => {
         portal.oidcLoginLabel = 'Single sign-on'
         portal.setLocale('ja')
         const assign = vi.fn()
-        window.sessionStorage.clear()
-        vi.stubGlobal('location', {
-            href: 'https://app.example.test/panel/n/node-demo-01/#/local/monitor',
-            pathname: '/panel/n/node-demo-01/',
-            hash: '#/local/monitor',
-            assign
-        })
+        const location = new URL('https://app.example.test/panel/n/node-demo-01/#/local/monitor')
+        vi.stubGlobal('location', Object.assign(location, { assign }))
         const wrapper = mount(Login, {
             global: { plugins: [pinia], mocks: { $t: (key: string) => key } }
         })
@@ -83,10 +79,7 @@ describe('views/account', () => {
             await oidc.trigger('click')
             await oidc.trigger('click')
             expect(assign).toHaveBeenCalledExactlyOnceWith('https://app.example.test/panel/n/node-demo-01/api/account/oidc/login?lang=ja')
-            expect(JSON.parse(window.sessionStorage.getItem('isrvd-oidc-return') || '{}')).toMatchObject({
-                pathname: '/panel/n/node-demo-01/',
-                hash: '#/local/monitor'
-            })
+            expect(consumeOIDCReturnTarget('/panel/')).toEqual({ href: location.pathname + location.hash })
             expect(oidc.text()).toBe('Single sign-on')
             expect(oidc.attributes('disabled')).toBeDefined()
             expect(oidc.attributes('aria-busy')).toBe('true')

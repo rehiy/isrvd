@@ -9,7 +9,7 @@ import { canAccessRoute } from '@/router'
 import api from '@/service/api'
 
 import { NODE_LIST_PERM } from '@/helper/node'
-import { consumeOIDCReturnTarget, isCrossPathReturn } from '@/helper/oidc'
+import { consumeOIDCReturnTarget } from '@/helper/oidc'
 
 import ConfirmModal from '@/component/confirm.vue'
 import LocaleSwitch from '@/component/locale-switch.vue'
@@ -137,16 +137,13 @@ class App extends Vue {
             if (!payload?.token) {
                 return false
             }
-            this.portal.setAuth({ authMode: 'jwt', token: payload.token, username: payload.username })
-            if (returnTarget && isCrossPathReturn(returnTarget)) {
-                window.location.replace(returnTarget.pathname + returnTarget.hash)
+            const persisted = this.portal.setAuth({ authMode: 'jwt', token: payload.token, username: payload.username })
+            if (returnTarget && 'href' in returnTarget && persisted) {
+                window.location.replace(returnTarget.href)
                 return true
             }
-            if (returnTarget && returnTarget.hash.startsWith('#/') && returnTarget.hash !== '#/') {
-                const routePath = returnTarget.hash.slice(1)
-                if (this.$route.fullPath !== routePath) {
-                    await this.$router.replace(routePath)
-                }
+            if (returnTarget && 'route' in returnTarget && this.$route.fullPath !== returnTarget.route) {
+                await this.$router.replace(returnTarget.route)
             }
             await this.portal.refresh()
             return true

@@ -32,12 +32,14 @@ export const useAuthStore = defineStore('auth', () => {
         if (changed) {
             resetSession()
         }
-        if (data.authMode === 'jwt') {
-            withLocalStorage(storage => {
-                storage.setItem('app-token', data.token)
-                storage.setItem('app-username', data.username)
-            })
+        if (data.authMode !== 'jwt') {
+            return false
         }
+        return withLocalStorage(storage => {
+            storage.setItem('app-token', data.token)
+            storage.setItem('app-username', data.username)
+            return true
+        }) ?? false
     }
 
     function clearAuth() {

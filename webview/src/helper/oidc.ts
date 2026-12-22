@@ -4,10 +4,7 @@ import { nodeLocation, nodePath } from '@/helper/node'
 const OIDC_RETURN_KEY = 'isrvd-oidc-return'
 const OIDC_RETURN_TTL = 15 * 60 * 1000
 
-export interface OIDCReturnTarget {
-    pathname: string
-    hash: string
-}
+type OIDCReturnTarget = { href: string } | { route: string }
 
 interface StoredOIDCReturn {
     pathname: string
@@ -15,18 +12,13 @@ interface StoredOIDCReturn {
     expiresAt: number
 }
 
-const normalizePathname = (pathname: string): string => {
-    const { root, id } = nodeLocation(pathname)
-    return nodePath(id, root)
-}
-
 /**
  * 发起 OIDC 登录前保存当前页面路径与 hash 路由（仅当前标签页有效），
  * 以便回调落回中控根路径后恢复原节点视角与原页面。
  */
 export const saveOIDCReturnTarget = (
-    pathname = window.location.pathname || '',
-    hash = window.location.hash || '',
+    pathname = window.location.pathname,
+    hash = window.location.hash,
     now = Date.now()
 ): void => {
     if (!pathname) {
@@ -82,25 +74,13 @@ export const consumeOIDCReturnTarget = (
 
     const current = nodeLocation(currentPathname)
     const target = nodeLocation(pathname)
-    if (target.root !== current.root) {
+    const root = current.root
+    if (target.root !== root || !root.startsWith('/') || root.startsWith('//') || root.includes('\\')) {
         return null
     }
 
-    const expectedPath = nodePath(target.id, current.root)
-    if (pathname.replace(/index\.html$/, '') !== expectedPath) {
-        return null
+    if (target.id !== current.id) {
+        return { href: nodePath(target.id, root) + (hash.startsWith('#') ? hash : '') }
     }
-
-    return {
-        pathname: expectedPath,
-        hash: hash.startsWith('#') ? hash : ''
-    }
+    return hash.startsWith('#/') && hash !== '#/' ? { route: hash.slice(1) } : null
 }
-
-/**
- * 判断回跳目标是否需要跨路径整页跳转（例如从中控根路径回到 /n/<id>/）。
- */
-export const isCrossPathReturn = (
-    target: OIDCReturnTarget,
-    currentPathname = window.location.pathname
-): boolean => target.pathname !== normalizePathname(currentPathname)
