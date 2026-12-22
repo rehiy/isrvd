@@ -11,11 +11,19 @@ rm -rf public/index.html
 # 尝试获取版本号
 ###########################################
 
-last_tag=$(git describe --tags --abbrev=0 2>/dev/null || true)
+# 附注标签对象的 tag 名若写成完整 ref，git describe 会输出 refs/tags/xxx-N-gsha
+normalize_tag() {
+    printf '%s' "$1" | sed -e 's#^refs/tags/##' -e 's/-[0-9][0-9]*-g[0-9a-f][0-9a-f]*$//'
+}
+
+# 发布流水线直接用事件标签名，本地回退到 git describe
+last_tag=${CNB_BRANCH:-${GITHUB_REF_NAME:-}}
+printf '%s' "$last_tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || last_tag=
+[ -n "$last_tag" ] || last_tag=$(normalize_tag "$(git describe --tags --abbrev=0 2>/dev/null || true)")
 build_version=${last_tag:-v0.0.0}
 release_range=${last_tag:-HEAD}
 if [ -n "$last_tag" ]; then
-    prev_tag=$(git describe --tags --abbrev=0 "${last_tag}^" 2>/dev/null || true)
+    prev_tag=$(normalize_tag "$(git describe --tags --abbrev=0 "${last_tag}^" 2>/dev/null || true)")
     if [ -n "$prev_tag" ]; then
         release_range="$prev_tag..$last_tag"
     fi
