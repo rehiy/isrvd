@@ -27,9 +27,9 @@ A lightweight operations panel built with Go + Vue 3. It integrates file managem
 | System Overview | CPU, memory, disk, network, Go runtime and GPU monitoring, with history collection, service availability probing and online upgrade |
 | File Management | Browse, upload, download, edit, create/delete directories, rename, change permissions, compress/extract |
 | Web Terminal | Shell terminal based on xterm.js, with container terminal access |
-| Local Processes | View the host process list (CPU, memory, command line) and kill a process (audited, forced) |
+| Local Processes | View the host process list (CPU, memory, command line) and kill a process (graceful by default, optional force, audited) |
 | SSH Remote Management | Manage hosts and reusable credentials, with password/private key auth, browser terminal and SFTP file management |
-| Centralized Management | The same binary runs as standalone, center or managed node via `ISRVD_MODE`; one console manages many servers with node switching and port forwarding, see [Centralized Management](#centralized-management) |
+| Centralized Management | The same binary runs as standalone, center or managed node via `ISRVD_MODE`; one console manages many servers with node enrollment, node switching and port forwarding, see [Centralized Management](#centralized-management) |
 | AI Assistant | Built-in Copilot based on CopilotKit + AG-UI, calling backend APIs through the built-in OpenAPI catalog, with page context, tool cards and write-operation approval; works with any OpenAI-compatible LLM |
 | Scheduled Tasks | Cron scheduling; Shell or BAT/PowerShell scripts and executables depending on the platform, plus ephemeral or existing container execution when Docker is available |
 | APISIX | Routes, consumers, upstreams, SSL certificates, plugin configs (PluginConfig), plugin list, access authorization |
@@ -74,7 +74,7 @@ The default administrator account is `admin` / `admin`. Signing in with the defa
 
 Two standalone scripts are provided; neither downloads or loads the other. Both accept `--auto` (default), `--cn`, or `--global` to select the source:
 
-- **System service + component containers (`isrvd-system.sh`)**: isrvd runs as a systemd service. No gateway is selected by default; run `install` without `--components` to install only isrvd. Optionally select `--components caddy|apisix`: `caddy` installs a separate Caddy container without etcd, and `apisix` automatically installs separate APISIX and etcd containers. The homepage lets you deselect a gateway by clicking it again. `--components none` remains accepted for compatibility with existing commands. Standalone etcd and comma-separated component combinations are not supported for new installations; existing owned components remain supported for updates and uninstall. Components use host networking, with admin APIs and etcd bound to `127.0.0.1`, and persist data in `/srv/isrvd` by default. Set `--data PATH` during installation to select the root of all installer-managed persistent files, including the main configuration, business data, file logs and component storage. It sets isrvd's `server.rootDirectory` and service working directory. Docker is not required when no gateway is selected; the same data layout applies.
+- **System service + component containers (`isrvd-system.sh`)**: isrvd runs as a systemd service. No gateway is selected by default; run `install` without `--components` to install only isrvd. Optionally select `--components caddy|apisix`: `caddy` installs a separate Caddy container without etcd, and `apisix` automatically installs separate APISIX and etcd containers. The homepage lets you deselect a gateway by clicking it again. `--components none` remains accepted for compatibility with existing commands. Standalone etcd and comma-separated component combinations are not supported for new installations; existing owned components remain supported for updates and uninstall. Components use host networking, with admin APIs and etcd bound to `127.0.0.1`, and persist data in `/srv/isrvd` by default. `--data PATH` changes that data root and sets `server.rootDirectory` plus the service working directory; see below for the layout. Docker is not required when no gateway is selected.
 - **Fully containerized (`isrvd-docker.sh`)**: prepares Docker, a single-node Swarm and the attachable overlay network `sdnet`, then starts the selected all-in-one `isrvd:tag` image. The default tag is `slim`. Built-in `caddy` and `apisix` tags select their port layouts automatically; use `--variant slim|caddy|apisix` for a custom tag. `install --data PATH` selects the persistent host directory mounted at `/data` for every image layout; the homepage exposes the data root for both script methods, including slim.
 
 ```bash
@@ -85,7 +85,7 @@ bash <(curl -fsSL https://isrvd.rehiy.com/install/) install
 bash <(curl -fsSL https://isrvd.rehiy.com/install/) install --components caddy --data /mnt/isrvd-data
 bash <(curl -fsSL https://isrvd.rehiy.com/install/) install --components apisix
 
-# Fully containerized: select slim / caddy / apisix; --data works with every layout
+# Fully containerized: select slim / caddy / apisix
 bash <(curl -fsSL 'https://isrvd.rehiy.com/install/?script=docker') install --tag slim --data /mnt/isrvd-data
 bash <(curl -fsSL 'https://isrvd.rehiy.com/install/?script=docker') install --tag caddy
 bash <(curl -fsSL 'https://isrvd.rehiy.com/install/?script=docker') install --tag apisix
@@ -94,11 +94,11 @@ bash <(curl -fsSL 'https://isrvd.rehiy.com/install/?script=docker') install --ta
 bash <(curl -fsSL 'https://isrvd.rehiy.com/install/?script=docker') install --tag YOUR_PUBLISHED_TAG --variant apisix
 ```
 
-`isrvd-system.sh install --caddy` / `--apisix` now select separate components. For all-in-one containers, use `isrvd-docker.sh install --caddy` / `--apisix`. The `--systemd` and `--docker` flags are optional in their respective scripts. The main container is named `isrvd`; separate components are named `isrvd-caddy`, `isrvd-apisix` and `isrvd-etcd`.
+`--caddy` / `--apisix` select separate components in `isrvd-system.sh` and all-in-one images in `isrvd-docker.sh`. The `--systemd` and `--docker` flags are optional in their respective scripts. The main container is named `isrvd`; separate components are named `isrvd-caddy`, `isrvd-apisix` and `isrvd-etcd`.
 
 The data directory must be an absolute non-root path, without `.` or `..` segments, colons, backslashes or control characters, and must not overlap `/usr/local/isrvd`. Both scripts resolve paths using `realpath`; managed configuration and component subpaths must not redirect through symbolic links. New installations store the main configuration in `DATA/isrvd.yml` (0600). The installers migrate managed `DATA/conf/isrvd.yml` files to `DATA/isrvd.yml` when starting a compatible deployment. They check for conflicting files before stopping the service and archive the old file as `conf/isrvd.yml.migrated.*` once the new service starts. Explicit external configuration sources are preserved. Older Docker images and manual container replacements retain support for the old path. New system installations retain `/usr/local/isrvd/config.yml` only as a compatibility symlink; binaries stay in `/usr/local/isrvd`. Business data, audit/monitor/cron file logs, default uploads and Compose projects/history use the selected root. Each component keeps its configuration and data in its own directory, identically for separate components and all-in-one images: `caddy/{caddy.json,config}` (plus certificates/storage), `etcd/`, and `apisix/{apisix.yaml,conf,cert,logs}`. `update` migrates the legacy layout (`conf/components`, `caddy-config`, `conf/caddy.json`, `conf/apisix.yaml`) and removes the old files once the new container is running; all-in-one images also copy them on start. Docker image defaults use `/data` as their working/data directory and relative member home directories. `--data` applies only to new installations and does not migrate existing data. Explicit external absolute paths, Docker daemon storage/named volumes, system journal and etcd key namespaces remain independent; the option never rewrites unrelated services or external mounts.
 
-Use the matching script for updates and uninstall; deployment methods are no longer detected automatically. `isrvd-system.sh update` updates the binary and owned components, restoring the component data directory from their actual bind mounts; inconsistent mounts abort before components are stopped. `isrvd-docker.sh update` rebuilds the main container. Existing configuration and role are preserved. Docker updates preserve the image tag; use `isrvd-docker.sh update --tag YOUR_PUBLISHED_TAG --variant apisix` to change it. Before replacing an APISIX container, the scripts copy its configuration, certificates and file logs into the selected data root; all-in-one updates preserve existing persistent files and retain a migration snapshot on copy failure. Failed migrations or container replacements restore the previous container. System-service components, including etcd, retain their existing image tags on update. To pick up the new etcd default, install a fresh system-service deployment with APISIX or update an all-in-one APISIX deployment to an image that bundles the new version. Both update scripts restore the actual installed data directory, including Docker's `/data` bind mount and system configuration links; updates never reset it to `/srv/isrvd`. `isrvd-system.sh uninstall` removes the system service and owned components while preserving main configuration and data; legacy local configuration is first copied to `DATA/isrvd.yml` without overwriting an existing file. `isrvd-docker.sh uninstall` removes only the main container and preserves its actual mounted configuration and data directory. Keep independent backups before destructive management operations.
+Use the matching script for updates and uninstall; deployment methods are no longer detected automatically. `isrvd-system.sh update` updates the binary and owned components, restoring the component data directory from their actual bind mounts; inconsistent mounts abort before components are stopped. `isrvd-docker.sh update` rebuilds the main container. Existing configuration is preserved. Docker updates preserve the image tag; use `isrvd-docker.sh update --tag YOUR_PUBLISHED_TAG --variant apisix` to change it. Before replacing an APISIX container, the scripts copy its configuration, certificates and file logs into the selected data root; all-in-one updates preserve existing persistent files and retain a migration snapshot on copy failure. Failed migrations or container replacements restore the previous container. System-service components, including etcd, retain their existing image tags on update. To pick up the new etcd default, install a fresh system-service deployment with APISIX or update an all-in-one APISIX deployment to an image that bundles the new version. Both update scripts restore the actual installed data directory, including Docker's `/data` bind mount and system configuration links; updates never reset it to `/srv/isrvd`. `isrvd-system.sh uninstall` removes the system service and owned components while preserving main configuration and data; legacy local configuration is first copied to `DATA/isrvd.yml` without overwriting an existing file. `isrvd-docker.sh uninstall` removes only the main container and preserves its actual mounted configuration and data directory. Keep independent backups before destructive management operations.
 
 For this APISIX security update, all-in-one deployments must pull an isrvd image rebuilt and published with the new base, then recreate the container with `isrvd-docker.sh update`. Existing system-service deployments must explicitly replace the separate APISIX component with `apache/apisix:3.21.0-debian`, preserving its mounts, environment, network and installer label; `isrvd-system.sh update` alone keeps the old version. Back up APISIX configuration and etcd before upgrading. Every `deployment.admin.admin_key` entry must have an explicit `admin` or `viewer` role and a string key; the supplied templates already comply. If plugin field encryption is enabled, avoid Admin API writes during a rolling upgrade. After 3.21.0 writes values with the new `$ENC$v1$` marker, rolling back to an older version requires restoring the pre-upgrade etcd snapshot; restoring the previous container alone does not restore data. After replacement, verify APISIX startup, authenticated Admin API access and HTTP/HTTPS proxy traffic.
 
@@ -108,7 +108,7 @@ For systemd + APISIX, optionally provide `ISRVD_APISIX_ADMIN_KEY` through the en
 
 System-service installation validates credentials, component images and the archive before extraction. Later failures or catchable interruptions roll back newly created binaries, links, service files and owned containers while preserving component data, allowing a retry. If a forced termination leaves `isrvd-COMPONENT-update-backup`, subsequent updates stop before stopping the service; verify ownership and restore the backup manually, or use `isrvd-system.sh uninstall` to remove owned normal and backup containers before reinstalling. Built-in `slim` / `latest` / `caddy` / `apisix` tags must match their port layouts: both installation and updates reject a conflicting `--variant`. Custom tags may specify their layout explicitly.
 
-The script reads `ISRVD_MODE` (`server` by default, `center`, or `agent`) from the installer environment. Export it before running `install`; managed nodes also require exported `ISRVD_CENTER_URL` and `ISRVD_NODE_TOKEN`. Installation saves these values in a root-only systemd drop-in (`installer.conf`) or passes them to Docker. A center can create forwarding rules for any available port. Each rule defaults to the controller’s loopback address, `127.0.0.1`. To reach a containerized center from the host, set the rule’s listen IP to `0.0.0.0` and publish the required Docker ports with `install --publish` or `update --publish`. Updates preserve extra port mappings by default. Use `update --clear-publish` to remove them while keeping the built-in Web and gateway ports. Docker agent installations do not publish port 8080. Updates preserve the installed role. To change roles later, recreate the Docker container or edit the systemd environment and restart.
+The script reads `ISRVD_MODE` (`server` by default, `center`, or `agent`) from the installer environment. Export it before running `install`; managed nodes also require exported `ISRVD_CENTER_URL` and `ISRVD_NODE_TOKEN`. `ISRVD_CENTER_URL` must be an absolute HTTP(S) URL without path, query string or fragment. `ISRVD_NODE_TOKEN` must be 64–96 characters with no whitespace; tokens created in the center are 86 alphanumeric characters. Installation saves these values in a root-only systemd drop-in (`installer.conf`) or passes them to Docker. A center can create forwarding rules for any available port. Each rule defaults to the controller’s loopback address, `127.0.0.1`. To reach a containerized center from the host, set the rule’s listen IP to `0.0.0.0` and publish the required Docker ports with `install --publish` or `update --publish`; these two flags are accepted only in `center` mode. Updates preserve extra port mappings by default. Use `update --clear-publish` (also center-only) to remove them while keeping the built-in Web and gateway ports. Docker agent installations do not publish port 8080. Updates preserve the installed role. To change roles later, recreate the Docker container or edit the systemd environment and restart.
 
 ### Prepare the Network
 
@@ -247,8 +247,8 @@ Browser ──> center ──┬── pages, accounts, permissions, audit ─�
 ```
 
 - **No inbound port needed**: a managed node only needs to reach the center, so it can sit behind NAT or a firewall; after a disconnect it reconnects with exponential backoff
-- **Switching node switches the view**: once an authorized member picks a node in the page header, Docker, Swarm, Compose, files, local processes, terminal, scheduled tasks, APISIX, Caddy and the system overview all act on that node, including live logs, terminal and large file upload/download
-- **Accounts and config stay on the center**: members, permissions, system config, the AI assistant and SSH remote management are always handled by the center; operations on a node use the center's login session
+- **Switching node switches the view**: once an authorized member picks a node in the page header, Docker, Swarm, Compose, files, local processes, terminal, scheduled tasks, APISIX, Caddy, SSH/SFTP, system config, audit, metrics and the system overview all act on that node, including live logs, terminal and large file upload/download
+- **Center-only modules**: members, permissions, node management and Copilot stay on the center; node operations use the center's login session
 - **Shown only when relevant**: the node switcher and the sidebar "集中管控" entry appear in `center` mode for members with `GET /api/node/nodes` permission
 
 ### Enrolling a Node
@@ -257,7 +257,7 @@ Browser ──> center ──┬── pages, accounts, permissions, audit ─�
 2. In the center's node management page, click "Add node", enter a name and save the token (shown only once). Copy the installation command from the dialog; the node starts as pending.
 3. On the managed host, run that command, or set `ISRVD_MODE=agent`, `ISRVD_CENTER_URL` and `ISRVD_NODE_TOKEN` in the process environment and restart. The first authenticated connection activates the node.
 
-Deployment settings come only from the process environment; YAML, etcd and the config API hold application settings. Protect token environment files with `0600` permissions. Managed hosts cannot enable `tha`, and need at least one founder member, otherwise forwarded requests return 401.
+Deployment settings come only from the process environment; YAML, etcd and the config API hold application settings. Protect token environment files with `0600` permissions. Managed hosts cannot enable `tha`. A center without a founder member cannot sign node tokens: the node can still come online, but forwarded requests return `502`.
 
 Permissions, audit, token rules, Docker / systemd deployment, port forwarding and the gateway API are documented in [docs/multi-node.md](docs/multi-node.md); API fields are in [受管节点](docs/references/node/nodes.md).
 
@@ -267,7 +267,7 @@ Permissions, audit, token rules, Docker / systemd deployment, port forwarding an
 
 Environment variables read by the configuration loader have leading and trailing whitespace removed; blank values use their defaults.
 
-The config location is set by `ISRVD_CONFIG`, supporting local YAML and etcd (the value remains the same YAML as `config.yml`):
+The config location is set by `ISRVD_CONFIG` (blank falls back to the legacy `CONFIG_PATH`, then `./config.yml`), supporting local YAML and etcd (the value remains the same YAML as `config.yml`):
 
 ```bash
 # reads ./config.yml by default
@@ -287,7 +287,7 @@ ISRVD_CONFIG="etcd://127.0.0.1:2379/isrvd/config?fallback=/data/isrvd.yml" ./isr
 # etcd://user:pass@host1:2379,host2:2379/key?scheme=http&timeout=5s&fallback=/path/config.yml
 ```
 
-**etcd** credentials are optional and can also be supplied or overridden with `ETCD_USERNAME` / `ETCD_PASSWORD`. When the etcd key receives a PUT, isrvd reloads the config, registry and business services. Business data such as scheduled tasks and SSH hosts/credentials is also stored in etcd (keys like `<config key>/cron.yml`); when a business-data key is absent, isrvd imports the file of the same name under `rootDirectory`. Subsequent reads and writes use etcd; local source files remain as import copies. Audit and monitoring logs are written to local disk. Saving the local YAML through the system config API also triggers a reload immediately; editing the YAML on disk directly requires `SIGHUP` or a process restart. The system config API exposes `server.rootDirectory` as read-only. Change it in YAML or etcd and restart isrvd to apply it.
+**etcd** credentials are optional and can also be supplied or overridden with `ETCD_USERNAME` / `ETCD_PASSWORD`. A PUT on the config key makes isrvd reload the config, registry and business services; a DELETE is only logged and does not reload. Business data such as scheduled tasks, SSH hosts/credentials and the node list is also stored in etcd (keys such as `<config key>/cron.yml`, `webssh-host.yml`, `webssh-cred.yml` and `node-list.yml`); when a business-data key is absent, isrvd imports the file of the same name under `rootDirectory`. Subsequent reads and writes use etcd; local source files remain as import copies. Audit and monitoring logs are written to local disk. Saving the local YAML through the system config API also triggers a reload immediately; editing the YAML on disk directly requires `SIGHUP` or a process restart. The system config API exposes `server.rootDirectory` as read-only, and a hot reload that changes it is rejected to keep the running runtime consistent. Change it in YAML or etcd and restart isrvd to apply it.
 
 ### Config Items
 
@@ -295,15 +295,15 @@ See [配置段说明](docs/references/system/config.md#配置段说明) for the 
 
 ## Permissions
 
-Permissions are controlled per route at a fine granularity. The default `AccessPerm` routes require the member to hold the matching full route permission; the Founder is exempt. `AccessAuth` routes only require a login, and `AccessAnon` routes allow anonymous access.
+Permissions are controlled per route at a fine granularity. The default `AccessPerm` routes require the member to hold the matching full route permission; the Founder is exempt. Some routes additionally require another permission (`ExtraPerm`) or a separate checkbox in the member editor (`ExplicitGrant`). `AccessAuth` routes only require a login, and `AccessAnon` routes allow anonymous access with optional authentication.
 
 **Permission format**: `<METHOD> /api/<module>/<route>` (e.g. `GET /api/docker/containers`, `POST /api/compose/docker`)
 
 **Frontend checks**: use `portal.hasPerm('<METHOD> /api/<route>')` to control the visibility of buttons and actions
 
-> Empty = no `AccessPerm` route permission; the available routes can be listed after login via `GET /api/account/routes`.
+> Empty = no `AccessPerm` route permission. `GET /api/account/routes` lists all registered route metadata (plus node-management routes in center mode); a member's granted permissions come from `GET /api/overview/bootstrap`.
 >
-> Centralized-management node APIs are served by the center gateway. In center mode, `/api/node/...` permissions are listed by `/account/routes` and can be granted to members. Requests forwarded through `/n/<nodeID>/api/...` require the corresponding business route permission; grants apply to all nodes.
+> Centralized-management node APIs are served by the center gateway. In center mode, `/api/node/...` permissions are listed by `/account/routes` and can be granted to members. Requests forwarded through `/n/<nodeID>/api/...` require the corresponding business route permission; grants apply to all nodes. The gateway strips the caller's credentials and identity headers before tunneling, and the agent re-signs each request with its own founder JWT. WebSocket forwarding checks `Origin` against same-origin and `allowedOrigins`.
 
 The full permission list is in [docs/permissions.md](docs/permissions.md).
 
@@ -385,13 +385,13 @@ Layering boundaries, package-level dependency direction and design principles ar
 
 ## Security Features
 
-- JWT authentication; sensitive fields (secrets, passwords) are never returned to the frontend; SSH passwords/private keys are encrypted at rest
+- JWT authentication; config secrets are redacted from API responses and SSH passwords/private keys are encrypted at rest. The APISIX consumer key endpoint is the deliberate exception: it returns the full key only to explicitly granted members, with forced audit and `no-store` caching
 - File path validation to prevent directory traversal
 - Archive extraction path validation to prevent Zip Slip attacks
-- WebSocket connections go through the authentication middleware
+- WebSocket connections go through the authentication middleware, accept `?token=` JWT, and check `Origin` against same-origin and `allowedOrigins`
 - Fine-grained route-based permissions; route access levels support `0` permission required, `1` login required, `-1` anonymous
 - Operation audit log; route audit levels support `0` by method, `-1` ignore, `1` always record; non-GET requests and WebSocket connections are recorded by default
-- Trusted header authentication with an optional source CIDR allowlist (`tha.headerName`); `tha.trustedCIDRs` defaults to the loopback address
+- Trusted header authentication replaces JWT when enabled (`tha.headerName`), trusts only the connection peer IP (never `X-Forwarded-For`) and is forbidden on agents; `tha.trustedCIDRs` defaults to `127.0.0.1/32` and `::1/128`
 
 ## License
 
