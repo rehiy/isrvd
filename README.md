@@ -98,7 +98,7 @@ bash <(curl -fsSL 'https://isrvd.rehiy.com/install/?script=docker') install --ta
 
 The data directory must be an absolute non-root path, without `.` or `..` segments, colons, backslashes or control characters, and must not overlap `/usr/local/isrvd`. Both scripts resolve paths using `realpath`; managed configuration and component subpaths must not redirect through symbolic links. New installations store the main configuration in `DATA/isrvd.yml` (0600). The installers migrate managed `DATA/conf/isrvd.yml` files to `DATA/isrvd.yml` when starting a compatible deployment. They check for conflicting files before stopping the service and archive the old file as `conf/isrvd.yml.migrated.*` once the new service starts. Explicit external configuration sources are preserved. Older Docker images and manual container replacements retain support for the old path. New system installations retain `/usr/local/isrvd/config.yml` only as a compatibility symlink; binaries stay in `/usr/local/isrvd`. Business data, audit/monitor/cron file logs, default uploads and Compose projects/history use the selected root. Each component keeps its configuration and data in its own directory, identically for separate components and all-in-one images: `caddy/{caddy.json,config}` (plus certificates/storage), `etcd/`, and `apisix/{apisix.yaml,conf,cert,logs}`. `update` migrates the legacy layout (`conf/components`, `caddy-config`, `conf/caddy.json`, `conf/apisix.yaml`) and removes the old files once the new container is running; all-in-one images also copy them on start. Docker image defaults use `/data` as their working/data directory and relative member home directories. `--data` applies only to new installations and does not migrate existing data. Explicit external absolute paths, Docker daemon storage/named volumes, system journal and etcd key namespaces remain independent; the option never rewrites unrelated services or external mounts.
 
-Use the matching script for updates and uninstall; deployment methods are no longer detected automatically. `isrvd-system.sh update` updates the binary and owned components, restoring the component data directory from their actual bind mounts; inconsistent mounts abort before components are stopped. `isrvd-docker.sh update` rebuilds the main container. Existing configuration and role are preserved. Docker updates preserve the image tag; use `isrvd-docker.sh update --tag YOUR_PUBLISHED_TAG --variant apisix` to change it. Before replacing an APISIX container, the scripts copy its configuration, certificates and file logs into the selected data root; all-in-one updates preserve existing persistent files and retain a migration snapshot on copy failure. Failed migrations or container replacements restore the previous container. Components retain their pinned image versions rather than automatically upgrading across versions. Both update scripts restore the actual installed data directory, including Docker's `/data` bind mount and system configuration links; updates never reset it to `/srv/isrvd`. `isrvd-system.sh uninstall` removes the system service and owned components while preserving main configuration and data; legacy local configuration is first copied to `DATA/isrvd.yml` without overwriting an existing file. `isrvd-docker.sh uninstall` removes only the main container and preserves its actual mounted configuration and data directory. Keep independent backups before destructive management operations.
+Use the matching script for updates and uninstall; deployment methods are no longer detected automatically. `isrvd-system.sh update` updates the binary and owned components, restoring the component data directory from their actual bind mounts; inconsistent mounts abort before components are stopped. `isrvd-docker.sh update` rebuilds the main container. Existing configuration and role are preserved. Docker updates preserve the image tag; use `isrvd-docker.sh update --tag YOUR_PUBLISHED_TAG --variant apisix` to change it. Before replacing an APISIX container, the scripts copy its configuration, certificates and file logs into the selected data root; all-in-one updates preserve existing persistent files and retain a migration snapshot on copy failure. Failed migrations or container replacements restore the previous container. System-service components, including etcd, retain their existing image tags on update. To pick up the new etcd default, install a fresh system-service deployment with APISIX or update an all-in-one APISIX deployment to an image that bundles the new version. Both update scripts restore the actual installed data directory, including Docker's `/data` bind mount and system configuration links; updates never reset it to `/srv/isrvd`. `isrvd-system.sh uninstall` removes the system service and owned components while preserving main configuration and data; legacy local configuration is first copied to `DATA/isrvd.yml` without overwriting an existing file. `isrvd-docker.sh uninstall` removes only the main container and preserves its actual mounted configuration and data directory. Keep independent backups before destructive management operations.
 
 For this APISIX security update, all-in-one deployments must pull an isrvd image rebuilt and published with the new base, then recreate the container with `isrvd-docker.sh update`. Existing system-service deployments must explicitly replace the separate APISIX component with `apache/apisix:3.21.0-debian`, preserving its mounts, environment, network and installer label; `isrvd-system.sh update` alone keeps the old version. Back up APISIX configuration and etcd before upgrading. Every `deployment.admin.admin_key` entry must have an explicit `admin` or `viewer` role and a string key; the supplied templates already comply. If plugin field encryption is enabled, avoid Admin API writes during a rolling upgrade. After 3.21.0 writes values with the new `$ENC$v1$` marker, rolling back to an older version requires restoring the pre-upgrade etcd snapshot; restoring the previous container alone does not restore data. After replacement, verify APISIX startup, authenticated Admin API access and HTTP/HTTPS proxy traffic.
 
@@ -206,16 +206,24 @@ networks:
 - Directory: `/usr/local/isrvd/`, containing the binary and the config file
 - Limitation: cannot reach other containers through the container network
 
-```bash
-# one-line install (picks the CNB or GitHub source by IP; use --cn / --global to force)
-bash <(curl -sL https://isrvd.rehiy.com/install/) install
-bash <(curl -sL https://isrvd.rehiy.com/install/) install --cn
+See [Script Install](#script-install-recommended) for the default installation. The installer picks CNB or GitHub by IP; use `--cn` or `--global` to override it.
 
-# update / uninstall / download only
-bash <(curl -sL https://isrvd.rehiy.com/install/) update
-bash <(curl -sL https://isrvd.rehiy.com/install/) update --global
-bash <(curl -sL https://isrvd.rehiy.com/install/) uninstall
-bash <(curl -sL https://isrvd.rehiy.com/install/) download
+Run the helper definition, then choose one command below. The installer runs only after a successful download.
+
+```bash
+run_isrvd_installer() (
+    installer=$(mktemp) || exit 1
+    trap 'rm -f -- "$installer"' EXIT
+    curl -fsSL https://isrvd.rehiy.com/install/ -o "$installer" && bash "$installer" "$@"
+)
+```
+
+```bash
+run_isrvd_installer install --cn
+run_isrvd_installer update
+run_isrvd_installer update --global
+run_isrvd_installer uninstall
+run_isrvd_installer download
 ```
 
 Binary updates unpack and validate the release before stopping the service. The installer keeps the previous executable and configuration until systemd reports a stable process, and restores them if the replacement fails. Docker updates keep the previous container until the replacement stays running through the initial startup check; on failure, the previous container is restored. If an interrupted update leaves `isrvd-update-backup`, resolve that container before retrying. Use `bash isrvd-system.sh --help` for available commands and options.

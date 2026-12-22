@@ -98,7 +98,7 @@ bash <(curl -fsSL 'https://isrvd.rehiy.com/install/?script=docker') install --ta
 
 数据目录须为非根绝对路径，不能包含 `.`、`..` 路径段、冒号、反斜杠或控制字符，也不能与 `/usr/local/isrvd` 安装目录重叠；脚本用 `realpath` 解析路径，选择网关时，组件子目录及配置文件不能通过符号链接重定向。各组件的配置与数据集中在自己的目录（独立组件与全容器镜像一致）：`caddy/{caddy.json,config}`（含证书等存储）、`etcd/`、`apisix/{apisix.yaml,conf,cert,logs}`。`update` 会迁移旧布局（`conf/components`、`caddy-config`、`conf/caddy.json`、`conf/apisix.yaml`），新容器运行后清理旧文件；全容器镜像启动时也会复制。新安装的 isrvd 主配置位于 `DATA/isrvd.yml`（0600），系统服务保留 `/usr/local/isrvd/config.yml` 兼容链接。安装脚本在启动兼容的部署时，将受管的 `DATA/conf/isrvd.yml` 迁到 `DATA/isrvd.yml`。新旧文件内容冲突时在停服前中止。启动验证后，旧文件归档为 `conf/isrvd.yml.migrated.*`。显式指定的外部配置地址保持有效。旧版 Docker 镜像和手动替换容器仍支持旧路径。`--data` 仅用于新安装，不会迁移已有数据。
 
-更新和卸载必须使用对应脚本，不再自动切换部署方式：`isrvd-system.sh update` 更新二进制及所属组件，从所属容器的实际 bind 挂载恢复组件数据目录，挂载不一致时在停服前中止；`isrvd-docker.sh update` 重建主容器。保留已有配置和角色；Docker 更新保留镜像 tag，也可用 `isrvd-docker.sh update --tag YOUR_PUBLISHED_TAG --variant apisix` 更换标签；容器替换失败时恢复旧容器。组件沿用安装时固定的镜像版本，不自动跨版本升级。`isrvd-system.sh uninstall` 删除系统服务及所属组件，保留主配置和实际数据目录。若主配置仍位于旧版安装目录，先复制到 `DATA/isrvd.yml`。`isrvd-docker.sh uninstall` 只删除主容器，保留实际挂载的数据目录。
+更新和卸载必须使用对应脚本，不再自动切换部署方式：`isrvd-system.sh update` 更新二进制及所属组件，从所属容器的实际 bind 挂载恢复组件数据目录，挂载不一致时在停服前中止；`isrvd-docker.sh update` 重建主容器。保留已有配置和角色；Docker 更新保留镜像 tag，也可用 `isrvd-docker.sh update --tag YOUR_PUBLISHED_TAG --variant apisix` 更换标签；容器替换失败时恢复旧容器。系统服务更新时，etcd 等独立组件沿用现有镜像标签，不会自动跨版本升级。新装带 APISIX 的系统服务，或将一体化部署更新到内置新版 etcd 的 APISIX 镜像，才会使用新版 etcd。`isrvd-system.sh uninstall` 删除系统服务及所属组件，保留主配置和实际数据目录。若主配置仍位于旧版安装目录，先复制到 `DATA/isrvd.yml`。`isrvd-docker.sh uninstall` 只删除主容器，保留实际挂载的数据目录。
 
 应用此次 APISIX 安全更新时，一体化部署须拉取已用新基础镜像重新构建并发布的 isrvd 镜像，再执行 `isrvd-docker.sh update` 重建容器；已有系统服务部署须显式将独立 APISIX 组件替换为 `apache/apisix:3.21.0-debian`，保留原有挂载、环境变量、网络和安装器标签，仅执行 `isrvd-system.sh update` 会沿用旧版本。升级前备份 APISIX 配置和 etcd；`deployment.admin.admin_key` 中每个条目须显式设置 `admin` 或 `viewer` 角色，密钥须为字符串，内置模板已符合要求。启用插件字段加密时，滚动升级期间避免 Admin API 写入；3.21.0 写入带新 `$ENC$v1$` 标记的数据后，回退旧版本须恢复升级前的 etcd 快照，仅恢复旧容器不会恢复数据。替换后检查 APISIX 启动、带密钥的 Admin API 和 HTTP/HTTPS 代理访问。
 
@@ -206,16 +206,24 @@ networks:
 - 目录：`/usr/local/isrvd/`，包含二进制和配置文件
 - 限制：无法通过容器内网访问其它容器
 
-```bash
-# 一键安装（默认自动按 IP 选择 CNB/GitHub 源，可用 --cn / --global 手动指定）
-bash <(curl -sL https://isrvd.rehiy.com/install/) install
-bash <(curl -sL https://isrvd.rehiy.com/install/) install --cn
+默认安装命令见[脚本安装](#脚本安装推荐)。安装器默认按 IP 选择 CNB 或 GitHub 源，也可用 `--cn` 或 `--global` 手动指定。
 
-# 更新/卸载/仅下载
-bash <(curl -sL https://isrvd.rehiy.com/install/) update
-bash <(curl -sL https://isrvd.rehiy.com/install/) update --global
-bash <(curl -sL https://isrvd.rehiy.com/install/) uninstall
-bash <(curl -sL https://isrvd.rehiy.com/install/) download
+先运行下面的函数定义，再按需选择一条命令。只有下载成功才会执行安装脚本。
+
+```bash
+run_isrvd_installer() (
+    installer=$(mktemp) || exit 1
+    trap 'rm -f -- "$installer"' EXIT
+    curl -fsSL https://isrvd.rehiy.com/install/ -o "$installer" && bash "$installer" "$@"
+)
+```
+
+```bash
+run_isrvd_installer install --cn
+run_isrvd_installer update
+run_isrvd_installer update --global
+run_isrvd_installer uninstall
+run_isrvd_installer download
 ```
 
 二进制更新先暂存并校验安装包，再停止服务。安装器保留上一版二进制与配置，直到 systemd 确认新进程持续运行。启动失败时恢复原版本。Docker 更新会保留旧容器，直到新容器通过启动检查；失败时恢复旧容器。若更新中断后遗留 `isrvd-update-backup` 容器，需先处理该容器再重试。执行 `bash isrvd-system.sh --help` 查看可用命令与选项。
