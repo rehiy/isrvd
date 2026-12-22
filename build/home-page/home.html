@@ -805,22 +805,19 @@
         }
 
         function installerRun(args, url) {
-            return 'bash <(curl -fsSL ' + shq(url || SCRIPT_URL) + ')' + (args ? ' ' + args : '');
+            return 'bash <(curl -fsSL ' + shq(url) + ')' + (args ? ' ' + args : '');
         }
 
         function sourceFlag(s) {
             return s.source === 'auto' ? '' : ' --' + s.source;
         }
 
-        function buildBinary(s, v) {
-            var componentFlag = v.variant === 'slim' ? '' : ' --components ' + v.variant;
+        function buildScriptInstall(s, v, isSystem) {
+            var flags = isSystem
+                ? (v.variant === 'slim' ? '' : ' --components ' + v.variant)
+                : ' --variant ' + v.variant + ' --tag ' + shq(v.tag);
             var dataFlag = v.componentDataFlag ? ' --data ' + shq(v.componentDataFlag) : '';
-            return [envPrefix(s, v) + installerRun('install' + componentFlag + dataFlag + sourceFlag(s))];
-        }
-
-        function buildScriptDocker(s, v) {
-            var dataFlag = v.componentDataFlag ? ' --data ' + shq(v.componentDataFlag) : '';
-            return [envPrefix(s, v) + installerRun('install --variant ' + v.variant + ' --tag ' + shq(v.tag) + dataFlag + sourceFlag(s), DOCKER_SCRIPT_URL)];
+            return [envPrefix(s, v) + installerRun('install' + flags + dataFlag + sourceFlag(s), isSystem ? SCRIPT_URL : DOCKER_SCRIPT_URL)];
         }
 
         function dockerImage(s, v) {
@@ -1070,7 +1067,7 @@
                 return;
             }
 
-            var commands = isDocker ? buildDockerRun(s, v) : (isSystem ? buildBinary(s, v) : buildScriptDocker(s, v));
+            var commands = isDocker ? buildDockerRun(s, v) : buildScriptInstall(s, v, isSystem);
 
             setHint('build-label', isDocker ? 'bash — docker run' : 'bash — ' + (isSystem ? 'isrvd-system.sh' : 'isrvd-docker.sh'));
             setHtml('build-cmd', highlight(joinCommands(commands)));
