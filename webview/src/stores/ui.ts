@@ -3,10 +3,14 @@ import { ref, reactive } from 'vue'
 
 // ─── 类型定义 ───
 
+const NOTIFICATION_CLOSE_DELAY = 5000
+const NOTIFICATION_REPEAT_CLOSE_DELAY = 10000
+
 interface Notification {
     id: number
     type: string
     message: string
+    count: number
     timer: ReturnType<typeof setTimeout>
 }
 
@@ -43,9 +47,16 @@ export const useUIStore = defineStore('ui', () => {
         if (!message) {
             return
         }
+        const existing = notifications.value.find(n => n.type === type && n.message === message)
+        if (existing) {
+            clearTimeout(existing.timer)
+            existing.count++
+            existing.timer = setTimeout(() => clearNotification(existing.id), NOTIFICATION_REPEAT_CLOSE_DELAY)
+            return
+        }
         const id = Date.now() + Math.random()
-        const timer = setTimeout(() => clearNotification(id), 5000)
-        notifications.value.push({ id, type, message, timer })
+        const timer = setTimeout(() => clearNotification(id), NOTIFICATION_CLOSE_DELAY)
+        notifications.value.push({ id, type, message, count: 1, timer })
     }
 
     function clearNotification(id: number) {

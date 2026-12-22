@@ -37,7 +37,7 @@ export default toNative(NotificationManager)
           <div class="row-icon bg-white/20 mr-3">
             <i :class="['fas', notificationIcon(item.type)]"></i>
           </div>
-          <span class="flex-1 min-w-0 break-words font-medium">{{ item.message }}</span>
+          <span class="flex-1 min-w-0 break-words font-medium">{{ item.message }}<span v-if="item.count > 1" class="ml-1.5 inline-block rounded-full bg-white/25 px-2 text-xs font-semibold tabular-nums">×{{ item.count }}</span></span>
           <button type="button" :aria-label="$t('关闭')" class="btn-icon-sm text-white! hover:text-white! hover:bg-white/20!" @click="portal.clearNotification(item.id)">
             <i class="fas fa-times"></i>
           </button>
