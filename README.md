@@ -317,7 +317,7 @@ Detection methods, collected metrics and container deployment notes are in [docs
 
 ### Requirements
 
-- **Go**: 1.26.0 or newer; the minimum version follows `go.mod`. Used for backend services and the CLI build
+- **Go**: 1.27.0 or newer; the minimum version follows `go.mod`. Used for backend services and the CLI build
 - **Node.js / npm**: for `webview` frontend development and build (CI uses Node.js 24)
 - **Docker**: optional, for debugging Docker, Swarm and Compose features
 

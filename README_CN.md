@@ -317,7 +317,7 @@ ISRVD_CONFIG="etcd://127.0.0.1:2379/isrvd/config?fallback=/data/isrvd.yml" ./isr
 
 ### 环境要求
 
-- **Go**：1.26.0 或更高版本，最低版本以 `go.mod` 为准，用于后端服务与命令行构建
+- **Go**：1.27.0 或更高版本，最低版本以 `go.mod` 为准，用于后端服务与命令行构建
 - **Node.js / npm**：用于 `webview` 前端开发与构建（持续集成环境使用 Node.js 24）
 - **Docker**：可选，用于 Docker、Swarm、Compose 相关功能调试
 
