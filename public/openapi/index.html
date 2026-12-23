@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>iSrvd API 文档</title>
     <style>
+      :root { color-scheme: light dark; }
       body {
         margin: 0;
         padding: 0;
@@ -16,9 +17,20 @@
     <script id="api-reference"></script>
     
     <script>
-      var configuration = {
+      let themeMode
+      try {
+        const saved = localStorage.getItem('app-theme')
+        if (saved === 'light' || saved === 'dark') {
+          themeMode = saved
+        }
+      } catch {}
+      const configuration = {
         url: './data.json',
-        'theme': 'purple',
+        'theme': 'default',
+        'darkMode': themeMode === undefined ? undefined : themeMode === 'dark',
+        'forceDarkModeState': themeMode,
+        'hideDarkModeToggle': Boolean(themeMode),
+        'customCss': '.light-mode { --scalar-color-accent: #0369a1; } .dark-mode { --scalar-color-accent: #7dd3fc; }',
         'layout': 'modern',
         'defaultHttpClient': {
           targetKey: 'shell',
