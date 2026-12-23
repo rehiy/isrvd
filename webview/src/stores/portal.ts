@@ -88,6 +88,12 @@ export const usePortalStore = defineStore('portal', () => {
         systemStore.title = ''
     }
 
+    function logout() {
+        clearAuth()
+        authStore.passwordDisabled = null
+        return loadBootstrap()
+    }
+
     // ─── 权限检查（组合 auth 和 system）───
 
     function hasPerm(module: string): boolean {
@@ -132,6 +138,7 @@ export const usePortalStore = defineStore('portal', () => {
         // Auth Store 方法
         setAuth: authStore.setAuth,
         clearAuth,
+        logout,
 
         // System Store 状态（响应式）
         initialized: systemRefs.initialized,

@@ -36,7 +36,7 @@ class Login extends Vue {
     }
 
     get passwordLogin() {
-        return !this.portal.passwordDisabled && !this.portal.headerMode
+        return this.portal.passwordDisabled === false && !this.portal.headerMode
     }
 
     get thirdPartyLogin() {
@@ -49,7 +49,9 @@ class Login extends Vue {
             return '当前使用 Header 认证，请通过上游认证网关访问'
         }
         if (!this.passwordLogin && !this.thirdPartyLogin) {
-            return '密码登录已禁用，请联系管理员配置其他登录方式'
+            return this.portal.passwordDisabled === null
+                ? '加载失败，请刷新重试'
+                : '密码登录已禁用，请联系管理员配置其他登录方式'
         }
         return ''
     }
@@ -169,9 +171,8 @@ export default toNative(Login)
           <p class="text-slate-500">{{ $t('登录到 iSrvd 管理面板') }}</p>
         </div>
 
-        <!-- Form -->
-        <form class="grid gap-5" @submit.prevent="handleLogin">
-          <template v-if="passwordLogin">
+        <div class="grid gap-5">
+          <form v-if="passwordLogin" class="grid gap-5" @submit.prevent="handleLogin">
             <div>
               <label for="username" class="form-label">
                 {{ $t('用户名') }}
@@ -214,7 +215,7 @@ export default toNative(Login)
               <i v-else class="fas fa-sign-in-alt mr-2"></i>
               {{ twoFactorRequired ? $t('验证并登录') : $t('登录') }}
             </button>
-          </template>
+          </form>
 
           <template v-if="thirdPartyLogin">
             <hr v-if="passwordLogin" class="form-divider" />
@@ -241,7 +242,7 @@ export default toNative(Login)
           <div v-if="loginNotice" class="text-center text-slate-400 text-sm py-4">
             <i class="fas fa-lock mr-2"></i>{{ $t(loginNotice) }}
           </div>
-        </form>
+        </div>
       </div>
 
       <!-- Footer -->

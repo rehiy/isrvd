@@ -18,7 +18,7 @@ export const useAuthStore = defineStore('auth', () => {
     const oidcEnabled = ref(false)
     const oidcLoginLabel = ref('')
     const passkeyEnabled = ref(false)
-    const passwordDisabled = ref(false)
+    const passwordDisabled = ref<boolean | null>(null)
     const headerMode = ref(false)
     const passwordMinLength = ref(6)
 
@@ -79,7 +79,7 @@ export const useAuthStore = defineStore('auth', () => {
         oidcEnabled.value = auth?.oidcEnabled || false
         oidcLoginLabel.value = auth?.oidcBtnLabel || ''
         passkeyEnabled.value = auth?.passkeyEnabled || false
-        passwordDisabled.value = auth?.passwordDisabled || false
+        passwordDisabled.value = auth?.passwordDisabled ?? null
         headerMode.value = auth?.mode === 'header'
         passwordMinLength.value = auth?.passwordMinLength || 6
     }

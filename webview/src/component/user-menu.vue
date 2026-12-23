@@ -32,7 +32,7 @@ class UserMenu extends Vue {
   }
 
   handleLogout() {
-    this.portal.clearAuth()
+    void this.portal.logout()
   }
 }
 

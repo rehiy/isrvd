@@ -22,6 +22,29 @@ describe('stores', () => {
         expect(usePortal()).toBe(usePortal())
     })
 
+    it('discards stale password login settings while refreshing after logout', async () => {
+        const bootstrap = vi.mocked(api.overviewBootstrap).mockResolvedValueOnce({
+            success: true,
+            payload: {
+                auth: { mode: 'jwt', passwordDisabled: true, oidcEnabled: true, passkeyEnabled: false, passwordMinLength: 6 }
+            }
+        })
+        const portal = usePortal()
+        portal.setAuth({ authMode: 'jwt', token: 'fixture', username: 'alice' })
+        portal.passwordDisabled = false
+
+        const logout = portal.logout()
+        expect(portal.token).toBeNull()
+        expect(portal.passwordDisabled).toBeNull()
+        expect(portal.initialized).toBe(false)
+        await logout
+
+        expect(bootstrap).toHaveBeenCalledOnce()
+        expect(portal.initialized).toBe(true)
+        expect(portal.passwordDisabled).toBe(true)
+        expect(portal.oidcEnabled).toBe(true)
+    })
+
     it('uses a fresh node snapshot after a write and disregards older reads', async () => {
         type Result = Awaited<ReturnType<typeof api.nodeList>>
         let completeOld!: (response: Result) => void

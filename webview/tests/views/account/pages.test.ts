@@ -40,6 +40,7 @@ describe('views/account', () => {
     it.each([['admin', true], ['custom-password', false]])('redirects to change password only after signing in with the default password (%s)', async (password, shouldRedirect) => {
         const pinia = createPinia()
         const portal = usePortal(pinia)
+        portal.passwordDisabled = false
         const refresh = vi.spyOn(portal, 'refresh').mockResolvedValue(true)
         const push = vi.fn()
         vi.mocked(api.accountLogin).mockResolvedValueOnce({ success: true, payload: { username: 'admin', token: 'fixture' } })
@@ -59,6 +60,27 @@ describe('views/account', () => {
         } finally {
             wrapper.unmount()
             portal.clearAuth()
+        }
+    })
+    it('keeps the password form hidden until the server enables it', async () => {
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        const wrapper = mount(Login, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key } }
+        })
+        try {
+            expect(wrapper.find('form').exists()).toBe(false)
+            expect(wrapper.text()).toContain('加载失败，请刷新重试')
+
+            portal.passwordDisabled = true
+            portal.passkeyEnabled = true
+            portal.oidcEnabled = true
+            await wrapper.vm.$nextTick()
+            expect(wrapper.find('form, .form-divider').exists()).toBe(false)
+            expect(wrapper.get('button.btn-emerald').text()).toBe('使用 Passkey 登录')
+            expect(wrapper.get('button.btn-indigo').text()).toBe('使用 OIDC 登录')
+        } finally {
+            wrapper.unmount()
         }
     })
     it('keeps the OIDC button label while submitting and resets it on page restore', async () => {

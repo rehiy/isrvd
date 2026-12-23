@@ -169,7 +169,7 @@ isrvd_put "/system/config" '<CURRENT_CONFIG_WITH_CHANGES>'
   - 「自身容器」只按 isrvd 所在容器的 overlay 存储路径（`upperdir`/`workdir`）识别；存储驱动不是 overlay 时自身保护不生效。
   - bind 挂载源与 `containerRoot` 是远程主机上的路径，isrvd 不检查其是否存在；通过界面创建容器时，相对路径会按 `containerRoot/<容器名>/` 展开并在远程主机上创建。
   - Compose（Docker 模式）的项目文件、`.env` 与部署历史保存在 isrvd 所在主机；相对 bind 路径会展开为 isrvd 本机的绝对路径后原样交给远程 daemon，该路径在远程主机上不存在时容器启动会失败（`bind source path does not exist`），请改用远程主机上真实存在的绝对路径或命名卷。
-- `password.disabled` 设为 `true` 后，`POST /api/account/login` 直接拒绝请求，仅保留 Passkey、OIDC 或代理 Header（THA）登录；后端拒绝关闭全部登录方式的配置。
+- `password.disabled` 设为 `true` 后，控制台登录页隐藏账号密码表单，`POST /api/account/login` 直接拒绝请求；已配置的 Passkey、OIDC 或代理 Header（THA）登录不受影响。后端拒绝关闭全部登录方式的配置。
 - `password.minLength` 密码最小长度，默认 6；创建成员和修改密码时后端同步校验。
 - 启用 OIDC 时，`oidc.issuerUrl` 和 `oidc.redirectUrl` 必须为合法的 HTTP(S) 绝对地址且不含用户信息，`oidc.clientId` 不能为空。启用 Passkey 时，`rpName` 非空，`rpId` 不含 `://`、`/`、`?`、`#`，`rpOrigins` 非空且每项为 HTTP(S) 绝对地址。
 - `oidc.usernameClaim` 默认 `sub`；如改用 `email`，需确保 IdP 已验证邮箱且本地 `members.username` 与邮箱完全一致。`oidc.loginLabel` 为登录按钮名称，留空使用默认文案。
