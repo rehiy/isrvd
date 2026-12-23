@@ -112,6 +112,8 @@ isrvd_get "/swarm/token"
 
 返回：`{"worker":"SWMTKN-...","manager":"SWMTKN-..."}`
 
+在 Web 界面进入「Swarm → 节点 → 加入集群」，可以同时预览 Worker 和 Manager 的加入命令。两条命令共用一个必填的 Manager 地址：未填写时高亮显示占位符 `<manager-addr>:2377`，填写现有 Manager 的地址（如 `192.0.2.10:2377`）后，即可复制所需角色的命令。
+
 ## 节点操作
 
 ```bash

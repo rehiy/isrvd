@@ -128,7 +128,7 @@ export default toNative(Tasks)
           </div>
           <div>
             <h1 class="title-text">{{ $t('任务') }}</h1>
-            <p class="text-xs text-slate-500">{{ $t('查看 Swarm 集群任务状态') }}</p>
+            <p class="title-subtitle">{{ $t('查看 Swarm 集群任务状态') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -150,7 +150,7 @@ export default toNative(Tasks)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('任务') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('查看 Swarm 集群任务状态') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('查看 Swarm 集群任务状态') }}</p>
           </div>
         </div>
         <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadTasks()">
@@ -158,7 +158,7 @@ export default toNative(Tasks)
         </button>
       </div>
       <div class="mobile-search inline-info -mx-4 -mb-3 border-b-0">
-        <PageSearch v-model="searchText" class="min-w-0 flex-1" search-key="swarm-tasks" :placeholder="$t('请输入搜索关键词...')" width-class="w-full" focus-color="emerald" />
+        <PageSearch v-model="searchText" class="min-w-0 flex-1" search-key="swarm-tasks" :placeholder="$t('请输入搜索关键词...')" width-class="w-full" focus-color="cyan" />
         <select v-model="selectedServiceId" :aria-label="$t('服务')" class="w-28 select-sm">
           <option value="">{{ $t('全部服务') }}</option>
           <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }}</option>
@@ -178,17 +178,17 @@ export default toNative(Tasks)
         <div class="empty-state-icon">
           <i class="fas fa-list-check text-4xl text-slate-300"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ tasks.length === 0 ? $t('暂无任务') : $t('未找到匹配任务') }}</p>
-        <p class="text-sm text-slate-400">{{ tasks.length === 0 ? $t('当前没有运行中的任务') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ tasks.length === 0 ? $t('暂无任务') : $t('未找到匹配任务') }}</p>
+        <p class="empty-state-description">{{ tasks.length === 0 ? $t('当前没有运行中的任务') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
 
     <template v-else>
       <!-- 桌面端表格视图 -->
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('任务 ID') }}</th>
               <th class="th">{{ $t('服务') }}</th>
               <th class="w-16 th">Slot</th>
@@ -198,8 +198,8 @@ export default toNative(Tasks)
               <th class="w-52 th">{{ $t('更新时间') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="t in filteredTasks" :key="t.id" class="hover:bg-slate-50 transition-colors">
+          <tbody class="data-table-body">
+            <tr v-for="t in filteredTasks" :key="t.id" class="data-table-row">
               <td class="px-4 py-3"><code class="text-xs text-slate-600 font-mono">{{ t.id.slice(0, 12) }}</code></td>
               <td class="px-4 py-3">
                 <button class="text-xs text-emerald-600 hover:text-emerald-700 hover:underline" @click="goServiceDetail(t.serviceID)">
@@ -227,7 +227,7 @@ export default toNative(Tasks)
       </div>
 
       <!-- 移动端卡片视图 -->
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <div v-for="t in filteredTasks" :key="t.id" class="card-interactive">
           <!-- 顶部：图标 + ID -->
           <div class="card-info-row">
@@ -241,17 +241,17 @@ export default toNative(Tasks)
           </div>
           <!-- 服务 + Slot（关联：Slot 是服务副本编号） -->
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('服务') }}</span>
+            <span class="prop-label">{{ $t('服务') }}</span>
             <button class="text-xs text-emerald-600 hover:text-emerald-700 hover:underline truncate" @click="goServiceDetail(t.serviceID)">
               {{ t.serviceName || t.serviceID?.slice(0, 12) }}
             </button>
             <span class="text-xs text-slate-300">|</span>
-            <span class="text-xs text-slate-400 flex-shrink-0">Slot</span>
+            <span class="prop-label">Slot</span>
             <span class="text-xs text-slate-500">{{ t.slot || '-' }}</span>
           </div>
           <!-- 节点（独立） -->
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('节点') }}</span>
+            <span class="prop-label">{{ $t('节点') }}</span>
             <button v-if="t.nodeID" class="text-xs text-blue-600 hover:text-blue-700 hover:underline" @click="goNodeDetail(t.nodeID)">
               {{ t.nodeName || t.nodeID.slice(0, 12) }}
             </button>
@@ -264,7 +264,7 @@ export default toNative(Tasks)
           </div>
           <!-- 更新时间（最后） -->
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('更新') }}</span>
+            <span class="prop-label">{{ $t('更新') }}</span>
             <span class="text-xs text-slate-500">{{ formatTime(t.updatedAt) }}</span>
           </div>
         </div>

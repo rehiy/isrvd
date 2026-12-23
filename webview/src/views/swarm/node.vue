@@ -163,13 +163,13 @@ export default toNative(NodeDetail)
         <div v-else class="panel-frame border-t-0 rounded-t-none">
           <table class="w-full table-fixed">
             <thead>
-              <tr class="bg-slate-100 border-b border-slate-200">
+              <tr class="data-table-heading">
                 <th class="th-sm">{{ $t('标签键') }}</th>
                 <th class="th-sm">{{ $t('标签值') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="([key, value]) in labelRows" :key="key" class="hover:bg-slate-50 transition-colors">
+            <tbody class="data-table-body">
+              <tr v-for="([key, value]) in labelRows" :key="key" class="data-table-row">
                 <td class="px-3 py-2 font-mono text-xs text-blue-600 break-all">{{ key }}</td>
                 <td class="px-3 py-2 font-mono text-xs text-slate-600 break-all" :class="{ 'text-slate-400': !value }">{{ value || '—' }}</td>
               </tr>
@@ -207,18 +207,18 @@ export default toNative(NodeDetail)
         <p v-if="servicesError" class="empty-note">{{ $t('加载失败，请刷新重试') }}</p>
         <p v-else-if="services.length === 0" class="empty-note">{{ $t('当前节点暂无运行中的服务') }}</p>
         <template v-else>
-          <div class="card-table hidden md:block">
+          <div class="card-table card-table-desktop">
             <table class="w-full">
               <thead>
-                <tr class="bg-slate-100 border-b border-slate-200">
+                <tr class="data-table-heading">
                   <th class="th">{{ $t('服务') }}</th>
                   <th class="th">{{ $t('模式') }}</th>
                   <th class="th">{{ $t('本节点运行副本') }}</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
-                <tr v-for="svc in services" :key="svc.id" class="hover:bg-slate-50 transition-colors">
-                  <td class="px-4 py-3 max-w-[280px]">
+              <tbody class="data-table-body">
+                <tr v-for="svc in services" :key="svc.id" class="data-table-row">
+                  <td class="td-resource">
                     <router-link v-if="portal.hasPerm('GET /api/swarm/service/:id')" :to="{ name: 'swarm-service', params: { id: svc.id } }" class="item-title hover:text-emerald-600">{{ svc.name }}</router-link>
                     <span v-else class="item-title">{{ svc.name }}</span>
                     <code class="item-subtitle-mono">{{ svc.image }}</code>
@@ -229,7 +229,7 @@ export default toNative(NodeDetail)
               </tbody>
             </table>
           </div>
-          <div class="card-body md:hidden space-y-3">
+          <div class="card-list-mobile">
             <div v-for="svc in services" :key="svc.id" class="card-interactive">
               <div class="card-info-row">
                 <div class="list-icon bg-emerald-400"><i class="fas fa-cubes text-white text-base"></i></div>

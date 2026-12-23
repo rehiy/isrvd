@@ -103,7 +103,7 @@ export default toNative(ServiceCreateModal)
   <BaseModal v-model="isOpen" :title="$t('新建服务')" :loading="modalLoading" :confirm-disabled="!form.name.trim()" :confirm-form="formId" confirm-class="btn-emerald">
     <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <!-- 基础设置 -->
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div class="form-grid form-grid-sm gap-3">
         <div class="sm:col-span-2">
           <label class="form-label">{{ $t('镜像') }} <span class="text-red-500">*</span></label>
           <ImageSelect v-model="form.image" :images="images" :placeholder="$t('请输入或选择镜像名')" />
@@ -166,13 +166,14 @@ export default toNative(ServiceCreateModal)
       </div>
 
       <!-- 高级选项 -->
-      <div class="border-t border-slate-200 pt-6">
-        <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
-          <i :class="['fas fa-chevron-down text-xs transition-transform', showAdvanced ? 'rotate-180' : '']" aria-hidden="true"></i>
-          {{ $t('高级选项') }}
+      <div>
+        <button type="button" class="form-disclosure" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
+          <i class="fas fa-sliders w-4 shrink-0 text-center" aria-hidden="true"></i>
+          <span>{{ $t('高级选项') }}</span>
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
         </button>
-        <div v-if="showAdvanced" class="mt-4 space-y-4">
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div v-if="showAdvanced" class="mt-3 space-y-4">
+          <div class="form-grid form-grid-sm gap-3">
             <div>
               <label class="block">
                 <span class="form-label">{{ $t('模式') }}</span>

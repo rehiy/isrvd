@@ -157,34 +157,34 @@ export default toNative(NodeLabelModal)
       <p class="text-slate-500">{{ $t('加载中...') }}</p>
     </div>
     <form v-else :id="formId" ref="formRef" class="space-y-4" @submit.prevent="handleConfirm">
-      <div class="space-y-4">
-        <p v-if="rows.length === 0" class="empty-note">{{ hasChanges ? $t('保存后将清空节点标签。') : $t('暂无节点标签') }}</p>
-        <div v-for="(row, index) in rows" :key="row.id" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div class="min-w-0">
-            <label class="block">
-              <span class="form-label">{{ $t('标签键') }} <span class="text-red-500">*</span></span>
-              <input v-model="row.key" type="text" class="input font-mono" autocomplete="off" :spellcheck="false" required data-label-key :aria-invalid="!!rowErrors[index]" :aria-describedby="rowErrors[index] ? `node-label-error-${row.id}` : undefined" />
-            </label>
-            <p v-if="rowErrors[index]" :id="`node-label-error-${row.id}`" class="text-xs text-red-500 mt-1">{{ rowErrors[index] }}</p>
-          </div>
-          <div class="min-w-0">
-            <label :for="`node-label-value-${row.id}`" class="form-label">{{ $t('标签值') }}</label>
-            <div class="flex items-center gap-2">
-              <input :id="`node-label-value-${row.id}`" v-model="row.value" type="text" class="input min-w-0 font-mono" autocomplete="off" :spellcheck="false" />
-              <button type="button" class="btn-icon btn-icon-red shrink-0" :title="$t('删除标签')" :aria-label="$t('删除标签')" @click="removeLabel(row.id)"><i class="fas fa-trash"></i></button>
-            </div>
+      <p v-if="rows.length === 0 && !hasChanges" class="empty-note">{{ $t('暂无节点标签') }}</p>
+      <div v-for="(row, index) in rows" :key="row.id" class="form-grid form-grid-sm gap-3">
+        <div class="min-w-0">
+          <label class="block">
+            <span class="form-label">{{ $t('标签键') }} <span class="text-red-500">*</span></span>
+            <input v-model="row.key" type="text" class="input font-mono" autocomplete="off" :spellcheck="false" required data-label-key :aria-invalid="!!rowErrors[index]" :aria-describedby="rowErrors[index] ? `node-label-error-${row.id}` : undefined" />
+          </label>
+          <p v-if="rowErrors[index]" :id="`node-label-error-${row.id}`" class="text-xs text-red-500 mt-1">{{ rowErrors[index] }}</p>
+        </div>
+        <div class="min-w-0">
+          <label :for="`node-label-value-${row.id}`" class="form-label">{{ $t('标签值') }}</label>
+          <div class="flex items-center gap-2">
+            <input :id="`node-label-value-${row.id}`" v-model="row.value" type="text" class="input min-w-0 font-mono" autocomplete="off" :spellcheck="false" />
+            <button type="button" class="btn-icon btn-icon-red shrink-0" :title="$t('删除标签')" :aria-label="$t('删除标签')" @click="removeLabel(row.id)"><i class="fas fa-trash"></i></button>
           </div>
         </div>
-        <p v-if="rows.length > 0" class="form-help">{{ $t('标签值可留空。') }} {{ $t('例如：') }}<code>region=guangzhou</code></p>
-        <button type="button" class="btn-add-row" @click="addLabel"><i class="fas fa-plus"></i>{{ $t('添加标签') }}</button>
       </div>
-      <div class="modal-warning">
-        <div class="flex items-start gap-2">
-          <i class="fas fa-triangle-exclamation mt-0.5" aria-hidden="true"></i>
-          <p aria-live="polite">{{ conflicted ? $t('节点已更新，当前修改尚未保存。重新加载将丢弃这些修改。') : $t('修改或删除标签可能触发服务重新调度，请确认服务的调度约束。') }}</p>
-        </div>
-        <button v-if="conflicted" type="button" class="btn btn-secondary mt-2" @click="loadLabels">{{ $t('放弃修改并重新加载') }}</button>
-      </div>
+      <p v-if="rows.length > 0" class="form-help">{{ $t('标签值可留空。') }} {{ $t('例如：') }}<code>region=guangzhou</code></p>
+      <button type="button" class="btn-add-row" @click="addLabel"><i class="fas fa-plus"></i>{{ $t('添加标签') }}</button>
     </form>
+    <template v-if="loaded" #footer-note>
+      <p class="text-amber-700" aria-live="polite">
+        <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>{{ conflicted ? $t('节点已更新，当前修改尚未保存。重新加载将丢弃这些修改。') : $t('修改或删除标签可能触发服务重新调度，请确认服务的调度约束。') }}
+      </p>
+      <p v-if="!conflicted && rows.length === 0 && hasChanges">{{ $t('保存后将清空节点标签。') }}</p>
+    </template>
+    <template v-if="loaded && conflicted" #footer-note-action>
+      <button type="button" class="btn btn-secondary max-w-full h-auto min-h-9 whitespace-normal wrap-anywhere" :disabled="modalLoading" @click="loadLabels">{{ $t('放弃修改并重新加载') }}</button>
+    </template>
   </BaseModal>
 </template>
