@@ -29,7 +29,10 @@ func HostStatsRead(ctx context.Context) (*HostStats, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	detail := psutil.Detail(false)
+	detail, err := psutil.DetailContext(ctx, false, 0)
+	if err != nil {
+		return nil, err
+	}
 	mounts := make(map[string]bool, len(detail.DiskPartition))
 	for _, partition := range detail.DiskPartition {
 		if _, ok := mounts[partition.Mountpoint]; ok {
