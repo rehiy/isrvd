@@ -17,7 +17,8 @@
 
   /* white → 卡片色（比 slate-100 稍暗，与页面底色拉开层次）*/
   --color-white: oklch(16% 0.025 264);
-  --solid-button-hover-color: #000;
+  --solid-button-text: #0f172a;
+  --solid-button-hover-tint: #fff;
 
   /* 半透明面板与遮罩 */
   --translucent-surface-background: rgb(16 23 42 / 82%);
@@ -102,7 +103,6 @@
   --color-teal-200: rgba(45, 212, 191, 0.30);
   --color-teal-600: #5eead4;
   --color-teal-700: #99f6e4;
-  --color-teal-800: var(--color-teal-600);
 
   --color-violet-50:  rgba(124, 58, 237, 0.12);
   --color-violet-100: rgba(124, 58, 237, 0.18);
@@ -118,7 +118,17 @@
 }
 
 /* CodeMirror 编辑器 */
-.dark .cm-editor                         { background-color: oklch(18% 0.025 264) !important; }
+.dark .cm-editor {
+  --syntax-muted: #94a3b8;
+  --syntax-keyword: #d8b4fe;
+  --syntax-constant: #fdba74;
+  --syntax-string: #86efac;
+  --syntax-escape: #fcd34d;
+  --syntax-name: #93c5fd;
+  --syntax-type: #5eead4;
+  --syntax-invalid: #fca5a5;
+  background-color: oklch(18% 0.025 264) !important;
+}
 .dark .cm-editor .cm-gutters             { background-color: oklch(13% 0.02 264) !important; border-color: oklch(27% 0.04 264) !important; }
 .dark .cm-editor .cm-gutterElement       { color: oklch(60% 0.04 264) !important; }
 .dark .cm-editor .cm-content             { color: oklch(90% 0.01 264) !important; }

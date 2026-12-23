@@ -9,6 +9,8 @@ import { python } from '@codemirror/lang-python'
 import { sql } from '@codemirror/lang-sql'
 import { xml } from '@codemirror/lang-xml'
 import { yaml } from '@codemirror/lang-yaml'
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { tags } from '@lezer/highlight'
 import { EditorView } from 'codemirror'
 import { Codemirror } from 'vue-codemirror'
 import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
@@ -54,6 +56,22 @@ const FILE_LANGUAGES: Record<string, keyof typeof LANGUAGE_EXTENSIONS> = {
     yml: 'yaml',
 }
 
+const SYNTAX_HIGHLIGHTING = syntaxHighlighting(HighlightStyle.define([
+    { tag: [tags.meta, tags.comment], color: 'var(--syntax-muted, #64748b)' },
+    { tag: tags.keyword, color: 'var(--syntax-keyword, #7e22ce)' },
+    { tag: [tags.atom, tags.literal, tags.bool, tags.url, tags.contentSeparator, tags.labelName], color: 'var(--syntax-constant, #9a3412)' },
+    { tag: [tags.string, tags.inserted], color: 'var(--syntax-string, #166534)' },
+    { tag: [tags.regexp, tags.escape, tags.special(tags.string)], color: 'var(--syntax-escape, #854d0e)' },
+    { tag: [tags.definition(tags.variableName), tags.local(tags.variableName), tags.definition(tags.propertyName)], color: 'var(--syntax-name, #1d4ed8)' },
+    { tag: [tags.typeName, tags.namespace, tags.className, tags.macroName], color: 'var(--syntax-type, #0f766e)' },
+    { tag: [tags.invalid, tags.deleted], color: 'var(--syntax-invalid, #b91c1c)' },
+    { tag: tags.link, textDecoration: 'underline' },
+    { tag: tags.heading, fontWeight: 'bold', textDecoration: 'underline' },
+    { tag: tags.emphasis, fontStyle: 'italic' },
+    { tag: tags.strong, fontWeight: 'bold' },
+    { tag: tags.strikethrough, textDecoration: 'line-through' },
+]))
+
 @Component({
     components: { Codemirror },
     emits: ['update:modelValue', 'focus', 'blur']
@@ -84,6 +102,7 @@ class CodeEditor extends Vue {
             : []
         return [
             syntax,
+            SYNTAX_HIGHLIGHTING,
             this.lineWrapping ? EditorView.lineWrapping : [],
             EditorView.contentAttributes.of({
                 'aria-label': this.label || this.filename || this.$t('文件内容'),
