@@ -44,7 +44,7 @@ var (
 	versionCacheMu sync.Mutex
 	cachedVersion  VersionInfo
 	cacheTime      time.Time
-	cacheDuration  = 1 * time.Hour
+	cacheDuration  = 5 * time.Minute
 )
 
 var (

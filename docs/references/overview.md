@@ -33,7 +33,7 @@ isrvd_get "/overview/version"
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | `current` | string | 当前运行版本 |
-| `latest` | string | 远端最新版本（1 小时缓存） |
+| `latest` | string | 远端最新版本（5 分钟缓存） |
 | `release` | string | 最新版 Release URL |
 | `hasUpdate` | boolean | 是否有可用更新 |
 | `updaterImage` | string | 推荐的 docker-updater 镜像，按国家代码自动选择（6 小时缓存）：探测到 `country_code=CN` 时返回 `docker.cnb.cool/rehiy/docker-updater:latest`，否则返回 `rehiy/docker-updater:latest`。探测失败时回退为默认镜像 |
