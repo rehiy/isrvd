@@ -59,6 +59,12 @@ describe('service', () => {
 
             await expect(api.monitorContainerSample('id', AbortSignal.abort())).rejects.toMatchObject({ code: 'ERR_CANCELED' })
             expect(adapter).toHaveBeenCalledTimes(8)
+
+            window.history.replaceState(null, '', '/n#/overview')
+            await api.nodeHostInspect('target-node', signal)
+            expect(adapter.mock.lastCall?.[0]).toMatchObject({ baseURL: '/n/target-node/api/', url: 'monitor/host' })
+            await api.monitorSwarmInspect(300, '', signal)
+            expect(adapter.mock.lastCall?.[0]).toMatchObject({ baseURL: '/api/', url: 'monitor/swarm' })
         } finally {
             defaults.adapter = original
             window.history.replaceState(null, '', originalUrl)
