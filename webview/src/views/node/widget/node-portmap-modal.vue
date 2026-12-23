@@ -156,7 +156,7 @@ export default toNative(NodePortMapModal)
 
     <template #footer-note>
       <p class="text-amber-700">
-        <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>{{ $t('转发的连接不经过 isrvd 认证，鉴权由目标应用负责；请勿转发无认证的服务。') }}
+        <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>{{ $t('转发的连接不经过 isrvd 认证，鉴权由目标应用负责；请勿转发无认证的服务') }}
       </p>
     </template>
     <template #confirm-text>{{ editing ? $t('保存') : $t('添加') }}</template>

@@ -43,6 +43,6 @@ export default toNative(TimeoutFields)
         <input v-model.number="readValue" type="number" min="0" class="input" />
       </label>
     </div>
-    <p class="form-help">{{ routeOverride ? $t('路由级超时优先于上游超时；全部留空则取消覆盖。') : $t('留空或 0 表示使用 APISIX 默认超时（单位：秒）') }}</p>
+    <p class="form-help">{{ routeOverride ? $t('路由级超时优先于上游超时；全部留空则取消覆盖') : $t('留空或 0 表示使用 APISIX 默认超时（单位：秒）') }}</p>
   </fieldset>
 </template>

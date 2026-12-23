@@ -125,8 +125,8 @@ class RedeployModal extends Vue {
 
     get configWarning() {
         return this.loadedRevision
-            ? this.$t('历史配置将替换当前配置并重建实例；数据卷与数据库内容不会恢复。')
-            : this.$t(this.target === 'docker' ? '重建将停止并替换关联容器。' : '更新将替换运行中的服务实例。')
+            ? this.$t('历史配置将替换当前配置并重建实例；数据卷与数据库内容不会恢复')
+            : this.$t(this.target === 'docker' ? '重建将停止并替换关联容器' : '更新将替换运行中的服务实例')
     }
 
     async show() {

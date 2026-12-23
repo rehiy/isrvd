@@ -150,7 +150,7 @@ export default toNative(CaddyRaw)
       </div>
       <p class="text-xs text-slate-400 flex items-start gap-1 flex-shrink-0">
         <i class="fas fa-circle-info mt-0.5 flex-shrink-0"></i>
-        <span>{{ $t('提交将通过') }} <code class="px-1 bg-slate-100 rounded">POST /load</code> {{ $t('整体替换 Caddy 运行配置，操作前请确保已备份。') }}</span>
+        <span>{{ $t('提交将通过') }} <code class="px-1 bg-slate-100 rounded">POST /load</code> {{ $t('整体替换 Caddy 运行配置，操作前请确保已备份') }}</span>
       </p>
     </div>
   </div>

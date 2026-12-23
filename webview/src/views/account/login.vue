@@ -46,10 +46,10 @@ class Login extends Vue {
     // 没有任何可交互登录方式时的说明（模板中再翻译）
     get loginNotice() {
         if (this.portal.headerMode) {
-            return '当前使用 Header 认证，请通过上游认证网关访问。'
+            return '当前使用 Header 认证，请通过上游认证网关访问'
         }
         if (!this.passwordLogin && !this.thirdPartyLogin) {
-            return '密码登录已禁用，请联系管理员配置其他登录方式。'
+            return '密码登录已禁用，请联系管理员配置其他登录方式'
         }
         return ''
     }

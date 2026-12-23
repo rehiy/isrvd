@@ -111,13 +111,13 @@ const messages: Record<string, string> = {
     '标签键': 'ラベルのキー',
     '标签值': 'ラベルの値',
     '节点标签已更新': 'ノードのラベルを更新しました',
-    '节点已更新，当前修改尚未保存。重新加载将丢弃这些修改。': 'ノードが更新されました。現在の変更は保存されていません。再読み込みすると変更は破棄されます。',
+    '节点已更新，当前修改尚未保存。重新加载将丢弃这些修改': 'ノードが更新されました。現在の変更は保存されていません。再読み込みすると変更は破棄されます',
     '标签键不能为空或包含首尾空白': 'ラベルのキーは空にできず、先頭や末尾に空白を含めることもできません',
     '标签键重复，请使用不同的键': 'ラベルのキーが重複しています。別のキーを使用してください',
-    '修改或删除标签可能触发服务重新调度，请确认服务的调度约束。': 'ラベルの変更や削除により、サービスが再スケジュールされる可能性があります。サービスの配置制約を確認してください。',
+    '修改或删除标签可能触发服务重新调度，请确认服务的调度约束': 'ラベルの変更や削除により、サービスが再スケジュールされる可能性があります。サービスの配置制約を確認してください',
     '暂无节点标签，添加地域或存储标签供多个服务共用。': 'ノードのラベルがありません。複数のサービスで共有できる地域やストレージのラベルを追加してください。',
     '标签值可留空。': 'ラベルの値は空欄のままにできます。',
-    '保存后将清空节点标签。': '保存すると、ノードのラベルがすべて削除されます。',
+    '保存后将清空节点标签': '保存すると、ノードのラベルがすべて削除されます',
     '多个服务可以共用节点标签，例如 region=guangzhou。': '複数のサービスでノードのラベルを共有できます。例：region=guangzhou。',
     '暂无节点标签': 'ノードのラベルがありません',
     '使用此配置更新': 'この設定で更新',
@@ -131,7 +131,7 @@ const messages: Record<string, string> = {
     '仅填写实际反向代理的 IP 或网段，每行一个；留空表示不信任代理转发的客户端 IP。': '実際に利用するリバースプロキシの IP アドレスまたは CIDR を1行に1つ入力してください。空欄の場合、プロキシが転送したクライアント IP アドレスを信頼しません。',
     '严格解析代理请求头': 'プロキシリクエストヘッダーを厳密に解析',
     '从右向左解析 X-Forwarded-For，推荐与可信代理列表一起启用，防止伪造客户端 IP': 'X-Forwarded-For を右から左へ解析します。クライアント IP の偽装を防ぐため、信頼済みプロキシ一覧と併用してください',
-    '此服务使用自定义可信代理来源，请在原始配置中维护；保存其他选项不会覆盖它。': 'このサービスではカスタムの信頼済みプロキシソースを使用しています。生の設定で管理してください。他のオプションを保存しても、この設定は上書きされません。',
+    '此服务使用自定义可信代理来源，请在原始配置中维护；保存其他选项不会覆盖它': 'このサービスではカスタムの信頼済みプロキシソースを使用しています。生の設定で管理してください。他のオプションを保存しても、この設定は上書きされません',
     '例如 srv0；名称创建后不可修改，并会原样保留': '例：srv0。作成後は名前を変更できず、入力した名前がそのまま保持されます',
     '时间格式，例如 {0}；留空使用 Caddy 默认值': '時間の形式（例：{0}）。空欄の場合は Caddy の既定値を使用します',
     '当前修改尚未保存，重新加载将丢弃这些修改。': '変更が保存されていません。再読み込みすると変更は破棄されます。',
@@ -412,10 +412,10 @@ const messages: Record<string, string> = {
     '使用 Passkey 登录': 'Passkey でサインイン',
     // Sign in with OIDC
     '使用 OIDC 登录': 'OIDC でサインイン',
-    // Password login is disabled, contact the administrator to configure another method.
-    '密码登录已禁用，请联系管理员配置其他登录方式。': 'パスワードログインは無効です。他のログイン方法を設定するよう管理者にお問い合わせください。',
-    // Header authentication is enabled, please access through the upstream authentication gateway.
-    '当前使用 Header 认证，请通过上游认证网关访问。': 'Header 認証が有効です。上流の認証ゲートウェイ経由でアクセスしてください。',
+    // Password login is disabled, contact the administrator to configure another method
+    '密码登录已禁用，请联系管理员配置其他登录方式': 'パスワードログインは無効です。他のログイン方法を設定するよう管理者にお問い合わせください',
+    // Header authentication is enabled, please access through the upstream authentication gateway
+    '当前使用 Header 认证，请通过上游认证网关访问': 'Header 認証が有効です。上流の認証ゲートウェイ経由でアクセスしてください',
     // Language
     '语言': '言語',
     // Switch language
@@ -426,8 +426,8 @@ const messages: Record<string, string> = {
     '确认': '確認',
     // Cancel
     '取消': 'キャンセル',
-    // This action cannot be undone!
-    '此操作不可恢复！': 'この操作は取り消せません！',
+    // This action cannot be undone
+    '此操作不可恢复': 'この操作は取り消せません',
     // Search...
     '搜索用户、URI 或 IP...': 'ユーザー・IP で検索...',
     '搜索主机、地址或用户名...': 'ホスト・アドレスで検索...',
@@ -1096,8 +1096,8 @@ const messages: Record<string, string> = {
     '留空或 0 表示使用 APISIX 默认超时（单位：秒）': '空欄または 0 の場合は APISIX の既定タイムアウト（秒）を使用します',
     // Route timeout override (seconds)
     '路由级超时（秒）': 'ルートのタイムアウト上書き（秒）',
-    // Route timeouts override upstream timeouts. Clear all three fields to remove the override.
-    '路由级超时优先于上游超时；全部留空则取消覆盖。': 'ルートのタイムアウトはアップストリームより優先されます。3 項目すべてを空欄にすると上書きを解除できます。',
+    // Route timeouts override upstream timeouts. Clear all three fields to remove the override
+    '路由级超时优先于上游超时；全部留空则取消覆盖': 'ルートのタイムアウトはアップストリームより優先されます。3 項目すべてを空欄にすると上書きを解除できます',
     // Enter a positive whole number for each route timeout, or leave all three blank.
     '请将三个路由级超时都填为正整数，或全部留空。': 'ルートのタイムアウト 3 項目すべてに正の整数を入力するか、すべて空欄にしてください。',
     // The referenced upstream controls the upstream protocol and Host handling
@@ -1651,12 +1651,12 @@ const messages: Record<string, string> = {
     '调用方式': '呼び出し方法',
     // Security Policy
     '安全策略': 'セキュリティポリシー',
-    // Shown only once after creation, copy and save it now.
-    '创建后仅显示一次，请立即复制保存。': '作成後に 1 回だけ表示されます。すぐにコピーして保存してください。',
-    // After changing the password, issued API Keys become invalid.
-    '修改密码后，已签发的 API Key 自动失效。': 'パスワードを変更すると、発行済みの API Key は自動的に無効になります。',
-    // Pick the shortest validity that fits the task.
-    '按任务选择最短可用有效期。': '用途に応じて最短の有効期限を選んでください。',
+    // Shown only once after creation, copy and save it now
+    '创建后仅显示一次，请立即复制保存': '作成後に 1 回だけ表示されます。すぐにコピーして保存してください',
+    // After changing the password, issued API Keys become invalid
+    '修改密码后，已签发的 API Key 自动失效': 'パスワードを変更すると、発行済みの API Key は自動的に無効になります',
+    // Pick the shortest validity that fits the task
+    '按任务选择最短可用有效期': '用途に応じて最短の有効期限を選んでください',
     // No permission to create API Keys
     '无权限创建 API Key': 'API Key を作成する権限がありません',
     // Edit Member
@@ -2030,7 +2030,7 @@ const messages: Record<string, string> = {
     // e.g. token (optional)
     '例如：token（可选）': '例: トークン (オプション)',
     // Leave empty to disable reading the key from query parameters
-    '留空表示不启用 Query 参数取 key': 'クエリパラメータキーを無効にするには、空白のままにします。',
+    '留空表示不启用 Query 参数取 key': 'クエリパラメータキーを無効にするには、空白のままにします',
     // Hide Credentials
     '隐藏认证凭据': '認証資格情報を非表示にする',
     // When enabled, credentials are removed from the request before forwarding upstream
@@ -2061,8 +2061,8 @@ const messages: Record<string, string> = {
     '查看和编辑 JSON 配置': 'JSON 構成の表示と編集',
     // The submission goes through
     '提交将通过': '送信時に',
-    // This replaces the whole running Caddy config, make sure you have a backup.
-    '整体替换 Caddy 运行配置，操作前请确保已备份。': 'Caddy の実行構成を全体的に置き換えます。操作前に必ずバックアップを行ってください。',
+    // This replaces the whole running Caddy config, make sure you have a backup
+    '整体替换 Caddy 运行配置，操作前请确保已备份': 'Caddy の実行構成を全体的に置き換えます。操作前に必ずバックアップを行ってください',
     // (custom)
     '(自定义)': '（カスタム）',
     // Delete route <strong class="text-slate-900">#{1}</strong> of service <strong class="text-slate-900">{0}</strong>? This action cannot be undone.
@@ -2566,8 +2566,8 @@ const messages: Record<string, string> = {
     '已从运行态重新反推 Compose 配置': 'Compose 構成が実行状態からプッシュバックされました',
     // Config Version
     '配置版本': '構成バージョン',
-    '重建将停止并替换关联容器。': '再構築すると関連コンテナが停止され、置き換えられます。',
-    '更新将替换运行中的服务实例。': '更新すると実行中のサービスインスタンスが置き換えられます。',
+    '重建将停止并替换关联容器': '再構築すると関連コンテナが停止され、置き換えられます',
+    '更新将替换运行中的服务实例': '更新すると実行中のサービスインスタンスが置き換えられます',
     '配置文件': '設定ファイル',
     '从运行态读取': '実行状態から読み込む',
     // Uncommitted changes
@@ -2606,10 +2606,10 @@ const messages: Record<string, string> = {
     '新行号': '変更後の行番号',
     // No newline at end of file
     '文件末尾无换行': 'ファイル末尾に改行がありません',
-    // Too many changes to show here. You can still edit or submit.
-    '改动过多，无法在此显示差异。仍可继续编辑或提交。': '変更が多いため差分を表示できません。編集や送信は引き続き可能です。',
-    // The historical config replaces the current one and rebuilds the instance; volumes and database contents are not restored.
-    '历史配置将替换当前配置并重建实例；数据卷与数据库内容不会恢复。': '現在の構成が履歴構成に置き換えられ、インスタンスが再構築されます。データ ボリュームとデータベースの内容は復元されません。',
+    // Too many changes to show here. You can still edit or submit
+    '改动过多，无法在此显示差异。仍可继续编辑或提交': '変更が多いため差分を表示できません。編集や送信は引き続き可能です',
+    // The historical config replaces the current one and rebuilds the instance; volumes and database contents are not restored
+    '历史配置将替换当前配置并重建实例；数据卷与数据库内容不会恢复': '現在の構成が履歴構成に置き換えられ、インスタンスが再構築されます。データ ボリュームとデータベースの内容は復元されません',
     // Current changes are not committed, switching config discards them.
     '当前修改尚未提交，切换配置将丢弃这些修改。': '現在の変更はコミットされていないため、構成を切り替えるとこれらの変更は破棄されます。',
     // Keep Editing
@@ -2863,8 +2863,8 @@ const messages: Record<string, string> = {
     '点击「拉取」从 Registry 获取': '「プル」をクリックしてレジストリから取得します。',
     // Confirm Prune
     '确认清理': 'クリーンアップの確認',
-    // Dangling image layers unused by any container are pruned, images in use are kept.
-    '将清理未被任何容器使用的悬空镜像层，不会删除正在被容器使用的镜像。': 'どのコンテナーでも使用されていない未解決のイメージ レイヤーはクリーンアップされ、コンテナーで使用されているイメージは削除されません。',
+    // Dangling image layers unused by any container are pruned, images in use are kept
+    '将清理未被任何容器使用的悬空镜像层，不会删除正在被容器使用的镜像': 'どのコンテナーでも使用されていない未解決のイメージ レイヤーはクリーンアップされ、コンテナーで使用されているイメージは削除されません',
     // Also prune tagged but unused images
     '同时清理有标签但未被使用的镜像': 'タグ付けされた未使用のイメージもクリーンアップします',
     // Equivalent to
@@ -3401,8 +3401,8 @@ const messages: Record<string, string> = {
     '关闭后可通过容器日志查看升级过程': '閉じた後、コンテナー ログを通じてアップグレード プロセスを確認できます',
     // Goes through
     '将通过': '通ります',
-    // A temporary container pulls the latest image and restarts, the service is briefly interrupted.
-    '临时容器拉取最新镜像并重启，升级期间服务会短暂中断。': '一時コンテナは最新のイメージを取得して再起動し、アップグレード中にサービスは一時的に中断されます。',
+    // A temporary container pulls the latest image and restarts, the service is briefly interrupted
+    '临时容器拉取最新镜像并重启，升级期间服务会短暂中断': '一時コンテナは最新のイメージを取得して再起動し、アップグレード中にサービスは一時的に中断されます',
     // Deploy and Upgrade
     '部署并升级': '導入とアップグレード',
     // Running Containers
@@ -4052,8 +4052,8 @@ const messages: Record<string, string> = {
     '转发规则已删除': '転送ルールを削除しました',
     // Delete the forwarding rule for listen address <strong class="text-slate-900">{1}/{2}</strong> on node <strong class="text-slate-900">{0}</strong>? Established connections will be closed immediately.
     '确定要删除节点 <strong class="text-slate-900">{0}</strong> 上监听地址 <strong class="text-slate-900">{1}/{2}</strong> 的转发规则吗？已建立的连接会被立即断开。': 'ノード <strong class="text-slate-900">{0}</strong> のリッスンアドレス <strong class="text-slate-900">{1}/{2}</strong> の転送ルールを削除しますか？確立済みの接続は直ちに切断されます。',
-    // Forwarded connections bypass isrvd authentication; the target application is responsible for it. Do not forward services without authentication.
-    '转发的连接不经过 isrvd 认证，鉴权由目标应用负责；请勿转发无认证的服务。': '転送される接続は isrvd の認証を通りません。認証は転送先アプリケーションの責任です。認証のないサービスは転送しないでください。',
+    // Forwarded connections bypass isrvd authentication; the target application is responsible for it. Do not forward services without authentication
+    '转发的连接不经过 isrvd 认证，鉴权由目标应用负责；请勿转发无认证的服务': '転送される接続は isrvd の認証を通りません。認証は転送先アプリケーションの責任です。認証のないサービスは転送しないでください',
     // Node
     '所属节点': '対象ノード',
     // Center Listen Port

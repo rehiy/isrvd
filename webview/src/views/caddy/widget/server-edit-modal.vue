@@ -220,7 +220,7 @@ export default toNative(ServerEditModal)
           :label="$t('严格解析代理请求头')"
           :desc="$t('从右向左解析 X-Forwarded-For，推荐与可信代理列表一起启用，防止伪造客户端 IP')"
         />
-        <p v-if="formData.trustedProxiesCustom" class="modal-warning">{{ $t('此服务使用自定义可信代理来源，请在原始配置中维护；保存其他选项不会覆盖它。') }}</p>
+        <p v-if="formData.trustedProxiesCustom" class="modal-warning">{{ $t('此服务使用自定义可信代理来源，请在原始配置中维护；保存其他选项不会覆盖它') }}</p>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">

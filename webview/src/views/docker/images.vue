@@ -464,7 +464,7 @@ export default toNative(Images)
   >
     <template #confirm-text>{{ $t('确认清理') }}</template>
     <div class="space-y-4">
-      <p class="text-sm text-slate-600">{{ $t('将清理未被任何容器使用的悬空镜像层，不会删除正在被容器使用的镜像。') }}</p>
+      <p class="text-sm text-slate-600">{{ $t('将清理未被任何容器使用的悬空镜像层，不会删除正在被容器使用的镜像') }}</p>
       <ToggleCard v-model="pruneAll" :label="$t('同时清理有标签但未被使用的镜像')">
         <template #desc>{{ $t('等同于') }} <code class="font-mono bg-slate-100 px-1 rounded">docker image prune -a</code>{{ $t('，会删除更多空间') }}</template>
       </ToggleCard>

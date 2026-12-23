@@ -205,15 +205,15 @@ export default toNative(AccountTokens)
             <div class="space-y-3 text-xs text-slate-500">
               <div class="flex items-start gap-2">
                 <i class="fas fa-eye-slash text-slate-400 mt-0.5"></i>
-                <span>{{ $t('创建后仅显示一次，请立即复制保存。') }}</span>
+                <span>{{ $t('创建后仅显示一次，请立即复制保存') }}</span>
               </div>
               <div class="flex items-start gap-2">
                 <i class="fas fa-rotate text-slate-400 mt-0.5"></i>
-                <span>{{ $t('修改密码后，已签发的 API Key 自动失效。') }}</span>
+                <span>{{ $t('修改密码后，已签发的 API Key 自动失效') }}</span>
               </div>
               <div class="flex items-start gap-2">
                 <i class="fas fa-clock text-slate-400 mt-0.5"></i>
-                <span>{{ $t('按任务选择最短可用有效期。') }}</span>
+                <span>{{ $t('按任务选择最短可用有效期') }}</span>
               </div>
             </div>
           </section>

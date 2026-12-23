@@ -270,7 +270,7 @@ export default toNative(SystemUpdater)
       <template #footer-note>
         <p class="text-amber-700">
           {{ $t('将通过') }} <code class="font-mono text-xs">{{ version?.updaterImage || 'rehiy/docker-updater:latest' }}</code>
-          {{ $t('临时容器拉取最新镜像并重启，升级期间服务会短暂中断。') }}
+          {{ $t('临时容器拉取最新镜像并重启，升级期间服务会短暂中断') }}
         </p>
       </template>
 

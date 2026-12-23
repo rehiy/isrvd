@@ -74,7 +74,7 @@ export default toNative(DeleteModal)
       <p class="text-red-600">
         <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>
         <span v-if="hasDir">{{ $t('包含目录，目录及其内容将被删除；') }}</span>
-        {{ $t('此操作不可恢复！') }}
+        {{ $t('此操作不可恢复') }}
       </p>
     </template>
     <template #confirm-text>{{ $t('确认删除') }}</template>

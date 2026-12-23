@@ -1,5 +1,10 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 
+import { translate } from '@/locales'
+import api from '@/service/api'
+import { usePortal } from '@/stores'
 import Docker from '@/views/overview/widget/docker.vue'
 import ResourceTrendCard from '@/views/overview/widget/resource-trend-card.vue'
 import System from '@/views/overview/widget/system.vue'
@@ -7,6 +12,8 @@ import Updater from '@/views/overview/widget/updater.vue'
 import * as swarmHistory from '@/views/overview/widget/swarm-history'
 import { expectVueComponents } from '../../../support/component'
 import { trendCardProps } from '../../../support/fixtures'
+
+vi.mock('@/service/api', () => ({ default: { overviewVersion: vi.fn() } }))
 
 vi.mock('@/helper/chart', async importOriginal => ({
     ...await importOriginal<typeof import('@/helper/chart')>(),
@@ -26,6 +33,37 @@ vi.mock('@/helper/chart', async importOriginal => ({
 describe('views/overview/widget', () => {
     it('mounts overview blocks without requiring a canvas renderer', () => {
         expectVueComponents([Docker, [ResourceTrendCard, trendCardProps], System, Updater])
+    })
+
+    it.each([
+        ['zh-Hans', '临时容器拉取最新镜像并重启，升级期间服务会短暂中断'],
+        ['zh-Hant', '臨時容器拉取最新鏡像並重啟，升級期間服務會短暫中斷'],
+        ['en', 'A temporary container pulls the latest image and restarts, the service is briefly interrupted'],
+        ['ja', '一時コンテナは最新のイメージを取得して再起動し、アップグレード中にサービスは一時的に中断されます'],
+    ])('renders the Docker upgrade footer without trailing punctuation in %s', async (locale, note) => {
+        const pinia = createPinia()
+        const permissions = vi.spyOn(usePortal(pinia), 'hasPerm').mockImplementation(route =>
+            route === 'GET /api/overview/version' || route === 'POST /api/docker/container'
+        )
+        const updaterImage = 'rehiy/docker-updater:latest'
+        vi.mocked(api.overviewVersion).mockResolvedValueOnce({
+            success: true,
+            payload: { current: '1.0.0', latest: '2.0.0', hasUpdate: true, release: '', updaterImage },
+        })
+        const wrapper = mount(Updater, {
+            props: { selfContainer: { id: 'test-id', name: 'isrvd', image: 'isrvd', state: 'running', status: '', ports: [], created: 0 } },
+            global: { plugins: [pinia], mocks: { $t: (key: string) => translate(key, locale) }, stubs: { Teleport: true } },
+        })
+        try {
+            await flushPromises()
+            await wrapper.get('.btn-emerald').trigger('click')
+            const footer = wrapper.get('.modal-footer-note-text')
+            expect(footer.get('code').text()).toBe(updaterImage)
+            expect(footer.text()).toBe(`${translate('将通过', locale)} ${updaterImage} ${note}`)
+        } finally {
+            wrapper.unmount()
+            permissions.mockRestore()
+        }
     })
 
     it('exposes swarm history helpers', () => {

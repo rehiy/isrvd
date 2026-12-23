@@ -56,7 +56,7 @@ export default toNative(ConfirmModal)
     <template v-if="portal.confirm.danger" #footer-note>
       <p class="text-red-600">
         <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>
-        {{ $t('此操作不可恢复！') }}
+        {{ $t('此操作不可恢复') }}
       </p>
     </template>
     <template #confirm-text>

@@ -179,9 +179,9 @@ export default toNative(NodeLabelModal)
     </form>
     <template v-if="loaded" #footer-note>
       <p class="text-amber-700" aria-live="polite">
-        <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>{{ conflicted ? $t('节点已更新，当前修改尚未保存。重新加载将丢弃这些修改。') : $t('修改或删除标签可能触发服务重新调度，请确认服务的调度约束。') }}
+        <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>{{ conflicted ? $t('节点已更新，当前修改尚未保存。重新加载将丢弃这些修改') : $t('修改或删除标签可能触发服务重新调度，请确认服务的调度约束') }}
       </p>
-      <p v-if="!conflicted && rows.length === 0 && hasChanges">{{ $t('保存后将清空节点标签。') }}</p>
+      <p v-if="!conflicted && rows.length === 0 && hasChanges">{{ $t('保存后将清空节点标签') }}</p>
     </template>
     <template v-if="loaded && conflicted" #footer-note-action>
       <button type="button" class="btn btn-secondary max-w-full h-auto min-h-9 whitespace-normal wrap-anywhere" :disabled="modalLoading" @click="loadLabels">{{ $t('放弃修改并重新加载') }}</button>

@@ -78,7 +78,7 @@ describe('component/compose', () => {
             await wrapper.vm.show()
             const unchanged = wrapper.get<HTMLButtonElement>('button.btn-emerald')
             const footer = wrapper.get('.modal-footer')
-            const warning = target === 'docker' ? '重建将停止并替换关联容器。' : '更新将替换运行中的服务实例。'
+            const warning = target === 'docker' ? '重建将停止并替换关联容器' : '更新将替换运行中的服务实例'
             expect(footer.text()).not.toContain('项目：actual-project')
             expect(footer.get('.modal-footer-note').text()).toBe(warning)
             expect(wrapper.get('section[aria-label="配置文件"]').text()).not.toContain(warning)
