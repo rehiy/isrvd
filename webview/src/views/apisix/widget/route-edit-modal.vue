@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -39,28 +40,13 @@ import PluginConfigPanel from './plugin-config-panel.vue'
 import TimeoutFields from './timeout-fields.vue'
 import UpstreamHostFields from './upstream-host-fields.vue'
 
-interface ApisixRouteUpstreamModeCard {
-    value: ApisixRouteUpstreamMode
-    title: string
-    desc: string
-    icon: string
-    tone: 'indigo' | 'emerald' | 'slate'
-}
-
 // ─── 模块级静态常量 ───
 
-const UPSTREAM_MODE_CARDS: ApisixRouteUpstreamModeCard[] = [
-    { value: 'nodes', title: '内联上游节点', desc: '为当前路由直接配置后端服务地址列表', icon: 'fa-server', tone: 'indigo' },
-    { value: 'upstream_id', title: '引用已有上游', desc: '复用已创建的上游对象，便于统一管理', icon: 'fa-diagram-project', tone: 'emerald' },
-    { value: 'none', title: '空上游', desc: '不配置后端转发，仅使用路由的匹配和插件', icon: 'fa-ban', tone: 'slate' }
+const UPSTREAM_MODES: { value: ApisixRouteUpstreamMode; title: string; desc: string; icon: string; activeClass: string; activeIconClass: string }[] = [
+    { value: 'nodes', title: '内联上游节点', desc: '请填写上游主机和端口', icon: 'fa-server', activeClass: 'border-indigo-300 bg-indigo-50 text-indigo-700', activeIconClass: 'bg-indigo-100' },
+    { value: 'upstream_id', title: '引用已有上游', desc: '复用已创建的上游对象，便于统一管理', icon: 'fa-diagram-project', activeClass: 'border-emerald-300 bg-emerald-50 text-emerald-700', activeIconClass: 'bg-emerald-100' },
+    { value: 'none', title: '空上游', desc: '不转发到后端', icon: 'fa-ban', activeClass: 'border-slate-300 bg-slate-50 text-slate-700', activeIconClass: 'bg-slate-200' }
 ]
-
-const TONE_CARD_ACTIVE: Record<string, string> = {
-    indigo: 'border-indigo-300 bg-indigo-50 text-indigo-700',
-    emerald: 'border-emerald-300 bg-emerald-50 text-emerald-700',
-    slate: 'border-slate-300 bg-slate-100 text-slate-700'
-}
-const TONE_ICON_ACTIVE: Record<string, string> = { indigo: 'bg-indigo-100', emerald: 'bg-emerald-100', slate: 'bg-slate-200' }
 
 const defaultFormData = () => ({
     name: '',
@@ -94,9 +80,12 @@ class RouteEditModal extends Vue {
     // ─── 数据属性 ───
     isOpen = false
     modalLoading = false
-    isEditMode = false
     showAdvanced = false
+    showPlugins = false
+    @Setup(useId) readonly sectionId!: string
     editingRouteId = ''
+    originalRouteTimeout: ApisixRoute['timeout'] = undefined
+    routeTimeoutDraft = { connect: '' as string | number, send: '' as string | number, read: '' as string | number }
     originalUpstream: ApisixUpstreamConfig | null = null
     initialUpstream: string | undefined = undefined
     declare $refs: { pluginPanel: InstanceType<typeof PluginConfigPanel>; upstreamHost: InstanceType<typeof UpstreamHostFields> }
@@ -110,15 +99,23 @@ class RouteEditModal extends Vue {
     formData = defaultFormData()
 
     // 暴露常量给模板
-    readonly upstreamModeCards = UPSTREAM_MODE_CARDS
+    readonly upstreamModes = UPSTREAM_MODES
 
     // ─── 计算属性 ───
+    get isEditMode() {
+        return !!this.editingRouteId
+    }
+
     get canLoadDockerContainers() {
         return this.portal.hasPerm('GET /api/docker/containers')
     }
 
     get inlineUpstreamReadOnly() {
         return !!this.originalUpstream && isComplexInlineUpstream(this.originalUpstream)
+    }
+
+    get canEditInlineUpstream() {
+        return this.formData.upstream_mode === 'nodes' && !this.inlineUpstreamReadOnly
     }
 
     get checkInlineUpstream() {
@@ -157,24 +154,25 @@ class RouteEditModal extends Vue {
 
     get advancedSummary() {
         const f = this.formData
-        const items = f.upstream_mode === 'nodes' && !this.inlineUpstreamReadOnly
-            ? upstreamAdvancedSummary(f.upstream_scheme, f.upstream_pass_host, f.upstream_host, hasUpstreamTimeout(f))
+        const items = this.canEditInlineUpstream
+            ? upstreamAdvancedSummary(f.upstream_scheme, f.upstream_pass_host, f.upstream_host, !this.originalRouteTimeout && hasUpstreamTimeout(f))
             : []
+        if (this.originalRouteTimeout) {
+            items.push(this.$t('路由级超时（秒）'))
+        }
         if (f.enable_websocket) {
             items.unshift(this.$t('WebSocket 代理'))
+        }
+        if (f.priority) {
+            items.unshift(`${this.$t('优先级')}: ${f.priority}`)
         }
         return items.join(' · ')
     }
 
-    // ─── 模式卡片样式 ───
-    modeCardClass(item: ApisixRouteUpstreamModeCard) {
-        const active = this.formData.upstream_mode === item.value
-        return `option-card ${active ? TONE_CARD_ACTIVE[item.tone] : 'option-card-inactive'}`
-    }
-
-    modeCardIconClass(item: ApisixRouteUpstreamModeCard) {
-        const active = this.formData.upstream_mode === item.value
-        return `option-card-icon ${active ? TONE_ICON_ACTIVE[item.tone] : 'bg-slate-100'}`
+    get pluginSummary() {
+        const { plugin_config_id: id, plugins } = this.formData
+        const reference = this.pluginConfigs.find(config => config.id === id)
+        return [id && (reference?.desc || id), ...Object.keys(plugins)].filter(Boolean).join(' · ') || this.$t('未配置')
     }
 
     upstreamNodeSummary(upstream: ApisixUpstream) {
@@ -198,12 +196,14 @@ class RouteEditModal extends Vue {
     }
 
     // ─── 方法 ───
-    resetForm() {
+    resetForm(routeId: string) {
         Object.assign(this.formData, defaultFormData())
-        this.editingRouteId = ''
+        this.editingRouteId = routeId
+        this.originalRouteTimeout = undefined
         this.originalUpstream = null
         this.initialUpstream = undefined
         this.showAdvanced = false
+        this.showPlugins = false
     }
 
     createUpstreamNode(): ApisixRouteUpstreamFormNode {
@@ -268,15 +268,13 @@ class RouteEditModal extends Vue {
         if (this.modalLoading || this.isOpen || (route && (!route.id || !this.portal.hasPerm('GET /api/apisix/route/:id')))) {
             return
         }
-        this.resetForm()
-        this.isEditMode = !!route
+        this.resetForm(route?.id ?? '')
         this.modalLoading = true
         this.isOpen = true
         try {
             this.loadResources(allRoutes)
-            if (route?.id) {
-                this.editingRouteId = route.id
-                const detail = await api.apisixRouteInspect(route.id).catch(() => null)
+            if (this.editingRouteId) {
+                const detail = await api.apisixRouteInspect(this.editingRouteId).catch(() => null)
                 if (!detail) {
                     this.isOpen = false
                     return
@@ -290,6 +288,12 @@ class RouteEditModal extends Vue {
                 const plugins = r.plugins || {}
                 const upstreamMode = detectRouteUpstreamMode(r)
                 const upstream = upstreamMode === 'nodes' ? r.upstream : undefined
+                this.originalRouteTimeout = r.timeout
+                this.routeTimeoutDraft = {
+                    connect: r.timeout?.connect ?? '',
+                    send: r.timeout?.send ?? '',
+                    read: r.timeout?.read ?? '',
+                }
                 this.originalUpstream = upstream ?? null
                 Object.assign(this.formData, {
                     name: r.name || '',
@@ -333,6 +337,7 @@ class RouteEditModal extends Vue {
             return this.portal.showNotification('error', this.$t('URI 不能为空'))
         }
         if (this.$refs.pluginPanel?.pluginsJsonError) {
+            this.showPlugins = true
             return this.portal.showNotification('error', this.$t('请修正 Plugin JSON 格式错误'))
         }
         if (this.routeValidationMessage) {
@@ -348,10 +353,30 @@ class RouteEditModal extends Vue {
             }
         }
 
+        let routeTimeout = this.originalRouteTimeout
+        if (routeTimeout) {
+            const { connect, send, read } = this.routeTimeoutDraft
+            const changed = connect !== (routeTimeout.connect ?? '') || send !== (routeTimeout.send ?? '') || read !== (routeTimeout.read ?? '')
+            if (changed) {
+                const values = { connect: Number(connect), send: Number(send), read: Number(read) }
+                if (connect === '' && send === '' && read === '') {
+                    routeTimeout = undefined
+                } else if (Object.values(values).every(value => Number.isSafeInteger(value) && value > 0)) {
+                    routeTimeout = values
+                } else {
+                    this.showAdvanced = true
+                    return this.portal.showNotification('error', this.$t('请将三个路由级超时都填为正整数，或全部留空。'))
+                }
+            }
+        }
+
         this.modalLoading = true
         try {
             const payload = buildRoutePayload(this.formData, this.originalUpstream, this.initialUpstream)
             if (this.isEditMode) {
+                if (routeTimeout) {
+                    payload.timeout = routeTimeout
+                }
                 await api.apisixRouteUpdate(this.editingRouteId, payload)
                 this.portal.showNotification('success', this.$t('路由更新成功'))
             } else {
@@ -371,124 +396,139 @@ export default toNative(RouteEditModal)
 
 <template>
   <BaseModal v-model="isOpen" :title="isEditMode ? $t('编辑路由') : $t('新建路由')" :loading="modalLoading" confirm-class="btn-indigo" @confirm="handleConfirm">
-    <div class="space-y-4">
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div>
-          <label class="block">
-            <span class="form-label">{{ $t('名称') }} <span class="text-red-500">*</span></span>
-            <input v-model="formData.name" type="text" class="input" :placeholder="$t('请输入路由名称')" />
-          </label>
-        </div>
-        <div>
-          <label class="block">
-            <span class="form-label">{{ $t('优先级') }}</span>
-            <input v-model.number="formData.priority" type="number" class="input" min="0" />
-          </label>
-          <p class="form-help">{{ $t('可选') }}</p>
-        </div>
-      </div>
-      <div>
+    <div class="space-y-6">
+      <div class="space-y-4">
+        <label class="block">
+          <span class="form-label">{{ $t('名称') }} <span class="text-red-500" aria-hidden="true">*</span></span>
+          <input v-model="formData.name" type="text" class="input" aria-required="true" :placeholder="$t('请输入路由名称')" />
+        </label>
         <label class="block">
           <span class="form-label">{{ $t('描述') }}</span>
-          <textarea v-model="formData.desc" rows="2" class="input"></textarea>
+          <textarea v-model="formData.desc" rows="2" class="input block"></textarea>
         </label>
-        <p class="form-help">{{ $t('可选') }}</p>
-      </div>
-      <div>
-        <label class="block">
-          <span class="form-label">{{ $t('URI') }}<span class="text-red-500">*</span></span>
-          <textarea v-model="formData.uris" rows="3" class="input font-mono text-sm" :placeholder="$t('请输入 URI（支持通配符）')"></textarea>
-        </label>
-        <p class="form-help">{{ $t('每行一个，例如：/api/v1/* 或 /api/v2/*') }}</p>
-      </div>
-      <div>
-        <label class="block">
-          <span class="form-label">{{ $t('Host') }}</span>
-          <textarea v-model="formData.hosts" rows="2" class="input font-mono text-sm"></textarea>
-        </label>
-        <p class="form-help">{{ $t('每行一个，留空匹配所有，例如：example.com 或 *.example.com') }}</p>
       </div>
 
-      <div class="border border-slate-200 rounded-xl p-4">
-        <div class="flex items-center justify-between mb-3">
-          <div>
-            <label class="form-label">{{ $t('上游配置') }}</label>
+      <section :aria-labelledby="`${sectionId}-match`">
+        <h2 :id="`${sectionId}-match`" class="section-title">{{ $t('匹配条件') }}</h2>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="min-w-0">
+            <label class="block">
+              <span class="form-label">{{ $t('URI') }} <span class="text-red-500" aria-hidden="true">*</span></span>
+              <textarea v-model="formData.uris" rows="2" class="input block font-mono text-sm" aria-required="true" :placeholder="$t('请输入 URI（支持通配符）')"></textarea>
+            </label>
+            <p class="form-help">{{ $t('每行一个，例如：/api/v1/* 或 /api/v2/*') }}</p>
+          </div>
+          <div class="min-w-0">
+            <label class="block">
+              <span class="form-label">{{ $t('Host') }}</span>
+              <textarea v-model="formData.hosts" rows="2" class="input block font-mono text-sm"></textarea>
+            </label>
+            <p class="form-help">{{ $t('每行一个，留空匹配所有，例如：example.com 或 *.example.com') }}</p>
           </div>
         </div>
+      </section>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
-          <button v-for="item in upstreamModeCards" :key="item.value" type="button" :class="modeCardClass(item)" @click="setUpstreamMode(item.value)">
-            <div class="flex items-center gap-2 mb-1">
-              <div :class="modeCardIconClass(item)"><i class="fas text-sm" :class="item.icon"></i></div>
-              <span class="text-sm font-semibold">{{ $t(item.title) }}</span>
+      <section :aria-labelledby="`${sectionId}-upstream`">
+        <h2 :id="`${sectionId}-upstream`" class="section-title">{{ $t('上游配置') }}</h2>
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 md:grid-cols-3 gap-3" role="group" :aria-labelledby="`${sectionId}-upstream`">
+            <button
+              v-for="item in upstreamModes" :key="item.value" type="button"
+              class="option-card flex min-w-0 flex-col"
+              :class="formData.upstream_mode === item.value ? item.activeClass : 'option-card-inactive'"
+              :aria-label="$t(item.title)" :aria-describedby="`${sectionId}-upstream-${item.value}`"
+              :aria-pressed="formData.upstream_mode === item.value" @click="setUpstreamMode(item.value)"
+            >
+              <div class="flex items-center gap-2 mb-1.5">
+                <span class="option-card-icon shrink-0" :class="formData.upstream_mode === item.value ? item.activeIconClass : 'bg-slate-100'" aria-hidden="true"><i class="fas text-sm" :class="item.icon"></i></span>
+                <span class="min-w-0 wrap-anywhere text-sm font-semibold leading-tight">{{ $t(item.title) }}</span>
+              </div>
+              <span :id="`${sectionId}-upstream-${item.value}`" class="wrap-anywhere text-xs opacity-75 leading-4">{{ $t(item.desc) }}</span>
+            </button>
+          </div>
+
+          <p v-if="formData.upstream_mode === 'nodes' && inlineUpstreamReadOnly" class="detail-value-mono">{{ $t('只读') }} · {{ upstreamSummary }}</p>
+          <div v-else-if="formData.upstream_mode === 'nodes'">
+            <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
+              <div class="min-w-0">
+                <label :for="canLoadDockerContainers ? undefined : `${sectionId}-host`" class="form-label">{{ $t('主机') }}</label>
+                <ContainerSelect v-if="canLoadDockerContainers" :model-value="formData.upstream_nodes[0]?.host || ''" :containers="containers" :aria-label="$t('主机')" :placeholder="$t('请输入 Host（IP 或容器名）')" @update:model-value="updateUpstreamNode(0, 'host', $event)" />
+                <input v-else :id="`${sectionId}-host`" :value="formData.upstream_nodes[0]?.host || ''" type="text" class="input" :placeholder="$t('请输入 Host（IP 或域名）')" @input="updateUpstreamNode(0, 'host', ($event.target as HTMLInputElement).value)" />
+              </div>
+              <label class="block min-w-0">
+                <span class="form-label">{{ $t('端口') }}</span>
+                <ContainerPortSelect v-if="canLoadDockerContainers" :model-value="formData.upstream_nodes[0]?.port || ''" :ports="getPortsByHost(formData.upstream_nodes[0]?.host || '')" :placeholder="$t('请输入端口')" @update:model-value="updateUpstreamNode(0, 'port', $event)" />
+                <input v-else :value="formData.upstream_nodes[0]?.port || ''" type="text" class="input" :placeholder="$t('请输入端口')" @input="updateUpstreamNode(0, 'port', ($event.target as HTMLInputElement).value)" />
+              </label>
             </div>
-            <div class="text-xs opacity-80 leading-5">{{ $t(item.desc) }}</div>
-          </button>
-        </div>
-        <p v-if="!inlineUpstreamReadOnly" class="form-help mb-4">{{ $t('支持直接输入单个上游、引用已有上游或暂不配置上游') }}</p>
-
-        <p v-if="formData.upstream_mode === 'nodes' && inlineUpstreamReadOnly" class="form-help">{{ $t('只读') }} · {{ upstreamSummary }}</p>
-        <template v-else-if="formData.upstream_mode === 'nodes'">
-          <div class="grid grid-cols-[2fr_1fr] gap-2 items-center">
-            <ContainerSelect v-if="canLoadDockerContainers" :model-value="formData.upstream_nodes[0]?.host || ''" :containers="containers" :placeholder="$t('请输入 Host（IP 或容器名）')" @update:model-value="updateUpstreamNode(0, 'host', $event)" />
-            <input v-else :value="formData.upstream_nodes[0]?.host || ''" type="text" class="input" :placeholder="$t('请输入 Host（IP 或域名）')" @input="updateUpstreamNode(0, 'host', ($event.target as HTMLInputElement).value)" />
-            <ContainerPortSelect v-if="canLoadDockerContainers" :model-value="formData.upstream_nodes[0]?.port || ''" :ports="getPortsByHost(formData.upstream_nodes[0]?.host || '')" :placeholder="$t('请输入端口')" @update:model-value="updateUpstreamNode(0, 'port', $event)" />
-            <input v-else :value="formData.upstream_nodes[0]?.port || ''" type="text" class="input" :placeholder="$t('请输入端口')" @input="updateUpstreamNode(0, 'port', ($event.target as HTMLInputElement).value)" />
+            <p class="form-help">{{ $t('例如：Host 填写 127.0.0.1 或 nginx，Port 填写 8080') }}；{{ $t('直接输入模式仅提交一个上游节点；如需多节点负载均衡，请先在「上游管理」中创建后再引用') }}</p>
           </div>
-          <p class="form-help">{{ $t('例如：Host 填写 127.0.0.1 或 nginx，Port 填写 8080') }}；{{ $t('直接输入模式仅提交一个上游节点；如需多节点负载均衡，请先在「上游管理」中创建后再引用。') }}</p>
-        </template>
-
-        <template v-else-if="formData.upstream_mode === 'upstream_id'">
-          <select v-model="formData.upstream_id" class="input">
-            <option value="">{{ $t('请选择已有上游') }}</option>
-            <option v-if="formData.upstream_id && !upstreams.some(upstream => upstream.id === formData.upstream_id)" :value="formData.upstream_id">{{ formData.upstream_id }}</option>
-            <option v-for="upstream in upstreams" :key="upstream.id" :value="upstream.id">{{ upstreamOptionLabel(upstream) }}</option>
-          </select>
-          <p class="form-help">{{ $t('回源协议、Host 传递和超时由引用的上游对象管理。') }}</p>
-        </template>
-        <div v-else class="text-sm text-slate-500 leading-6">{{ $t('当前保存只会提交路由匹配规则、状态和插件配置，不会附带内联节点，也不会引用已有上游。') }}</div>
-        <p v-if="routeValidationMessage" class="modal-warning mt-3">{{ routeValidationMessage }}</p>
-      </div>
-      <div class="border-t border-slate-200 pt-6">
-        <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
-          <i :class="['fas fa-chevron-down text-xs transition-transform', showAdvanced ? 'rotate-180' : '']" aria-hidden="true"></i>
-          {{ $t('高级选项') }}
-        </button>
-        <p v-if="!showAdvanced && advancedSummary" class="form-help break-all">{{ advancedSummary }}</p>
-        <div v-if="showAdvanced" class="mt-4 space-y-4">
-          <ToggleCard v-model="formData.enable_websocket" :label="$t('WebSocket 代理')" :desc="$t('启用后支持 WebSocket 协议升级（ws:// / wss://）')" />
-          <template v-if="!inlineUpstreamReadOnly && formData.upstream_mode === 'nodes'">
-            <ToggleCard :model-value="formData.upstream_scheme === 'https'" :label="$t('HTTPS 回源')" :desc="$t('启用后以 HTTPS 协议转发到该上游节点（默认 HTTP）')" @update:model-value="formData.upstream_scheme = $event ? 'https' : 'http'" />
-
-            <UpstreamHostFields ref="upstreamHost" v-model:pass-host="formData.upstream_pass_host" v-model:upstream-host="formData.upstream_host" />
-
-            <TimeoutFields
-              v-model:connect="formData.timeout_connect"
-              v-model:send="formData.timeout_send"
-              v-model:read="formData.timeout_read"
-            />
-          </template>
-        </div>
-      </div>
-      <div class="border border-slate-200 rounded-xl p-4">
-        <div class="mb-3">
-          <label class="block">
-            <span class="form-label">{{ $t('引用插件配置') }}</span>
-            <select v-model="formData.plugin_config_id" class="input">
-              <option value="">{{ $t('不使用') }}</option>
-              <option v-if="formData.plugin_config_id && !pluginConfigs.some(config => config.id === formData.plugin_config_id)" :value="formData.plugin_config_id">{{ formData.plugin_config_id }}</option>
-              <option v-for="pc in pluginConfigs" :key="pc.id" :value="pc.id">{{ pc.desc || pc.id }}</option>
+          <div v-else-if="formData.upstream_mode === 'upstream_id'">
+            <select v-model="formData.upstream_id" class="input" :aria-label="$t('引用已有上游')">
+              <option value="">{{ $t('请选择已有上游') }}</option>
+              <option v-if="formData.upstream_id && !upstreams.some(upstream => upstream.id === formData.upstream_id)" :value="formData.upstream_id">{{ formData.upstream_id }}</option>
+              <option v-for="upstream in upstreams" :key="upstream.id" :value="upstream.id">{{ upstreamOptionLabel(upstream) }}</option>
             </select>
-          </label>
-          <p class="form-help">{{ $t('选择已有的插件配置对象，与独立插件配置合并生效') }}</p>
+            <p class="form-help">{{ originalRouteTimeout ? $t('回源协议和 Host 传递由引用的上游对象管理') : $t('回源协议、Host 传递和超时由引用的上游对象管理') }}</p>
+          </div>
+        </div>
+      </section>
+      <div class="space-y-3">
+        <div>
+          <h2>
+            <button type="button" class="form-disclosure" :aria-controls="`${sectionId}-plugins`" :aria-expanded="showPlugins" @click="showPlugins = !showPlugins">
+              <i class="fas fa-puzzle-piece w-4 shrink-0 text-center" aria-hidden="true"></i>
+              <span class="min-w-0 shrink-0">{{ $t('插件配置') }}</span>
+              <span v-if="!showPlugins" class="min-w-0 flex-1 truncate text-right text-xs font-normal text-slate-500" :title="pluginSummary">{{ pluginSummary }}</span>
+              <i class="fas fa-chevron-down shrink-0" aria-hidden="true"></i>
+            </button>
+          </h2>
+          <div v-show="showPlugins" :id="`${sectionId}-plugins`" class="mt-4 space-y-4">
+            <div>
+              <label class="block">
+                <span class="form-label">{{ $t('引用插件配置') }}</span>
+                <select v-model="formData.plugin_config_id" class="input">
+                  <option value="">{{ $t('不使用') }}</option>
+                  <option v-if="formData.plugin_config_id && !pluginConfigs.some(config => config.id === formData.plugin_config_id)" :value="formData.plugin_config_id">{{ formData.plugin_config_id }}</option>
+                  <option v-for="pc in pluginConfigs" :key="pc.id" :value="pc.id">{{ pc.desc || pc.id }}</option>
+                </select>
+              </label>
+              <p class="form-help">{{ $t('选择已有的插件配置对象，与独立插件配置合并生效') }}</p>
+            </div>
+            <PluginConfigPanel ref="pluginPanel" :plugins="formData.plugins" :available-plugins="availablePlugins" :show-import="true" :routes="routes" @update:plugins="onPluginsUpdate" />
+          </div>
         </div>
 
-        <div class="border-t border-slate-200 pt-6">
-          <PluginConfigPanel ref="pluginPanel" :plugins="formData.plugins" :available-plugins="availablePlugins" :show-import="true" :routes="routes" @update:plugins="onPluginsUpdate" />
+        <div>
+          <h2>
+            <button type="button" class="form-disclosure" :aria-controls="`${sectionId}-advanced`" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
+              <i class="fas fa-sliders w-4 shrink-0 text-center" aria-hidden="true"></i>
+              <span class="min-w-0 shrink-0">{{ $t('高级选项') }}</span>
+              <span v-if="!showAdvanced && advancedSummary" class="min-w-0 flex-1 truncate text-right text-xs font-normal text-slate-500" :title="advancedSummary">{{ advancedSummary }}</span>
+              <i class="fas fa-chevron-down shrink-0" aria-hidden="true"></i>
+            </button>
+          </h2>
+          <div v-show="showAdvanced" :id="`${sectionId}-advanced`" class="mt-4 space-y-4">
+            <div>
+              <label class="block">
+                <span class="form-label">{{ $t('优先级') }}</span>
+                <input v-model.number="formData.priority" type="number" class="input" min="0" :aria-describedby="`${sectionId}-priority-help`" />
+              </label>
+              <p :id="`${sectionId}-priority-help`" class="form-help">{{ $t('多个路由同时匹配时，数值越大越优先，默认为 0') }}</p>
+            </div>
+            <UpstreamHostFields v-if="canEditInlineUpstream" ref="upstreamHost" v-model:pass-host="formData.upstream_pass_host" v-model:upstream-host="formData.upstream_host" split-on-rewrite />
+            <TimeoutFields v-if="originalRouteTimeout" v-model:connect="routeTimeoutDraft.connect" v-model:send="routeTimeoutDraft.send" v-model:read="routeTimeoutDraft.read" route-override />
+            <TimeoutFields v-else-if="canEditInlineUpstream" v-model:connect="formData.timeout_connect" v-model:send="formData.timeout_send" v-model:read="formData.timeout_read" hide-legend />
+            <ToggleCard v-model="formData.enable_websocket" :label="$t('WebSocket 代理')" :desc="$t('启用后支持 WebSocket 协议升级（ws:// / wss://）')" />
+            <ToggleCard v-if="canEditInlineUpstream" :model-value="formData.upstream_scheme === 'https'" :label="$t('HTTPS 回源')" :desc="$t('启用后以 HTTPS 协议转发到该上游节点（默认 HTTP）')" @update:model-value="formData.upstream_scheme = $event ? 'https' : 'http'" />
+          </div>
         </div>
       </div>
     </div>
 
+    <template v-if="routeValidationMessage" #footer-note>
+      <p class="text-amber-700">{{ routeValidationMessage }}</p>
+    </template>
     <template #confirm-text>
       {{ isEditMode ? $t('保存') : $t('新建') }}
     </template>

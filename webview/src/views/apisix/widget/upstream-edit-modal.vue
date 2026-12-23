@@ -252,7 +252,7 @@ export default toNative(UpstreamEditModal)
 <template>
   <BaseModal v-model="isOpen" :title="isEditMode ? $t('编辑上游') : $t('创建上游')" :loading="modalLoading" confirm-class="btn-emerald" @confirm="handleConfirm">
     <div class="space-y-4">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="form-grid form-grid-md">
         <div>
           <label class="block">
             <span class="form-label">{{ $t('名称') }} <span class="text-red-500">*</span></span>
@@ -278,7 +278,7 @@ export default toNative(UpstreamEditModal)
       </div>
 
 
-      <div v-if="formData.type === 'chash'" class="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4">
+      <div v-if="formData.type === 'chash'" class="form-grid form-grid-md rounded-xl border border-emerald-100 bg-emerald-50/40 p-4">
         <div>
           <label class="block">
             <span class="form-label">Hash On</span>
@@ -327,7 +327,7 @@ export default toNative(UpstreamEditModal)
             </div>
             <div class="col-span-2 md:col-span-1">
               <label class="form-label invisible" aria-hidden="true">·</label>
-              <div class="flex h-[46px] items-center justify-end">
+              <div class="form-control flex items-center justify-end">
                 <button type="button" :disabled="formData.nodes.length <= 1" class="btn-icon btn-icon-red" :title="$t('删除节点')" @click="removeNode(index)">
                   <i class="fas fa-trash text-xs"></i>
                 </button>
@@ -337,13 +337,14 @@ export default toNative(UpstreamEditModal)
         </div>
         <p class="form-help px-3 pb-3">{{ $t('填写后端服务地址和权重') }}</p>
       </div>
-      <div class="border-t border-slate-200 pt-6">
-        <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
-          <i :class="['fas fa-chevron-down text-xs transition-transform', showAdvanced ? 'rotate-180' : '']" aria-hidden="true"></i>
-          {{ $t('高级选项') }}
+      <div>
+        <button type="button" class="form-disclosure" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
+          <i class="fas fa-sliders w-4 shrink-0 text-center" aria-hidden="true"></i>
+          <span>{{ $t('高级选项') }}</span>
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
         </button>
-        <p v-if="!showAdvanced && advancedSummary" class="form-help break-all">{{ advancedSummary }}</p>
-        <div v-if="showAdvanced" class="mt-4 space-y-4">
+        <p v-if="!showAdvanced && advancedSummary" class="form-help break-all px-3">{{ advancedSummary }}</p>
+        <div v-if="showAdvanced" class="mt-3 space-y-4">
           <div>
             <label class="block">
               <span class="form-label">{{ $t('回源协议') }}</span>
@@ -357,6 +358,7 @@ export default toNative(UpstreamEditModal)
             v-model:connect="formData.timeout_connect"
             v-model:send="formData.timeout_send"
             v-model:read="formData.timeout_read"
+            hide-legend
           />
         </div>
       </div>

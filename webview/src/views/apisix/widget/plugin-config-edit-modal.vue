@@ -128,7 +128,7 @@ export default toNative(PluginConfigEditModal)
           <span class="form-label">{{ $t('配置 ID') }}</span>
           <input v-model="formData.id" type="text" class="input" disabled />
         </label>
-        <p class="form-help">{{ $t('ID 由创建接口自动生成，编辑时不能修改。') }}</p>
+        <p class="form-help">{{ $t('ID 由创建接口自动生成，编辑时不能修改') }}</p>
       </div>
       <div>
         <label class="block">

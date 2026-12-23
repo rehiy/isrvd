@@ -130,7 +130,7 @@ export default toNative(Upstreams)
           </div>
           <div>
             <h1 class="title-text">{{ $t('上游') }}</h1>
-            <p class="text-xs text-slate-500">{{ $t('管理可复用的后端上游对象与负载均衡策略') }}</p>
+            <p class="title-subtitle">{{ $t('管理可复用的后端上游对象与负载均衡策略') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -151,7 +151,7 @@ export default toNative(Upstreams)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('上游') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('管理可复用上游对象') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('管理可复用上游对象') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -181,16 +181,16 @@ export default toNative(Upstreams)
         <div class="empty-state-icon">
           <i class="fas fa-diagram-project text-4xl text-slate-300"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ upstreams.length === 0 ? $t('暂无上游') : $t('未找到匹配上游') }}</p>
-        <p class="text-sm text-slate-400">{{ upstreams.length === 0 ? $t('点击「新建上游」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ upstreams.length === 0 ? $t('暂无上游') : $t('未找到匹配上游') }}</p>
+        <p class="empty-state-description">{{ upstreams.length === 0 ? $t('点击「新建上游」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
 
     <template v-else>
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('名称') }}</th>
               <th class="th">{{ $t('策略') }}</th>
               <th class="th">{{ $t('节点') }}</th>
@@ -198,9 +198,9 @@ export default toNative(Upstreams)
               <th class="w-32 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="upstream in filteredUpstreams" :key="upstream.id" class="hover:bg-slate-50 transition-colors">
-              <td class="px-4 py-3 max-w-[280px]">
+          <tbody class="data-table-body">
+            <tr v-for="upstream in filteredUpstreams" :key="upstream.id" class="data-table-row">
+              <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-emerald-400">
                     <i class="fas fa-diagram-project text-white text-sm"></i>
@@ -232,7 +232,7 @@ export default toNative(Upstreams)
         </table>
       </div>
 
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <div v-for="upstream in filteredUpstreams" :key="upstream.id" class="card-interactive">
           <div class="flex items-center justify-between mb-3">
             <div class="title-group flex-1">
@@ -247,19 +247,19 @@ export default toNative(Upstreams)
           </div>
 
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('策略') }}</span>
+            <span class="prop-label">{{ $t('策略') }}</span>
             <span class="text-xs text-slate-600">{{ upstream.type || '-' }}</span>
           </div>
           <div v-if="upstream.type === 'chash' && upstream.key" class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('哈希') }}</span>
+            <span class="prop-label">{{ $t('哈希') }}</span>
             <span class="text-xs text-slate-500 break-all">{{ upstream.hash_on }}: {{ upstream.key }}</span>
           </div>
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('节点') }}</span>
+            <span class="prop-label">{{ $t('节点') }}</span>
             <span class="text-xs text-slate-600 break-all">{{ getUpstreamNodes(upstream) }}</span>
           </div>
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('创建') }}</span>
+            <span class="prop-label">{{ $t('创建') }}</span>
             <span class="text-xs text-slate-500">{{ formatTs(upstream.create_time) }}</span>
           </div>
 

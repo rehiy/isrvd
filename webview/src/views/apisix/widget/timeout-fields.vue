@@ -10,6 +10,8 @@ class TimeoutFields extends Vue {
     @Prop({ required: true }) connect!: TimeoutValue
     @Prop({ required: true }) send!: TimeoutValue
     @Prop({ required: true }) read!: TimeoutValue
+    @Prop({ type: Boolean, default: false }) hideLegend!: boolean
+    @Prop({ type: Boolean, default: false }) routeOverride!: boolean
 
     get connectValue() { return this.connect }
     set connectValue(value: TimeoutValue) { this.$emit('update:connect', value) }
@@ -26,7 +28,7 @@ export default toNative(TimeoutFields)
 
 <template>
   <fieldset class="min-w-0">
-    <legend class="form-label">{{ $t('超时时间（秒）') }}</legend>
+    <legend :class="hideLegend ? 'sr-only' : 'form-label'">{{ routeOverride ? $t('路由级超时（秒）') : $t('超时时间（秒）') }}</legend>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
       <label class="block">
         <span class="form-label">{{ $t('连接超时') }}</span>
@@ -41,6 +43,6 @@ export default toNative(TimeoutFields)
         <input v-model.number="readValue" type="number" min="0" class="input" />
       </label>
     </div>
-    <p class="form-help">{{ $t('留空或 0 表示使用 APISIX 默认超时（单位：秒）。') }}</p>
+    <p class="form-help">{{ routeOverride ? $t('路由级超时优先于上游超时；全部留空则取消覆盖。') : $t('留空或 0 表示使用 APISIX 默认超时（单位：秒）') }}</p>
   </fieldset>
 </template>

@@ -134,7 +134,7 @@ export default toNative(SSLEditModal)
           <span class="form-label">{{ $t('证书内容') }} <span v-if="!isEditMode" class="text-red-500">*</span></span>
           <textarea v-model="formData.cert" rows="8" class="input font-mono text-xs" autocomplete="new-password"></textarea>
         </label>
-        <p class="form-help">{{ $t('PEM 格式证书，以 -----BEGIN CERTIFICATE----- 开头。编辑时留空表示不修改当前证书。') }}</p>
+        <p class="form-help">{{ $t('PEM 格式证书，以 -----BEGIN CERTIFICATE----- 开头。编辑时留空表示不修改当前证书') }}</p>
       </div>
 
       <div>
@@ -145,7 +145,7 @@ export default toNative(SSLEditModal)
           </button>
         </div>
         <textarea v-model="formData.key" rows="8" class="input font-mono text-xs" :class="{ 'secret-masked': !keyVisible }" :placeholder="isEditMode ? $t('留空则保持不变') : undefined" autocomplete="new-password" autocapitalize="off" :spellcheck="false" :aria-label="$t('私钥内容')"></textarea>
-        <p class="form-help">{{ $t('PEM 格式私钥，以 -----BEGIN PRIVATE KEY----- 开头。编辑时留空表示不修改当前私钥。') }}</p>
+        <p class="form-help">{{ $t('PEM 格式私钥，以 -----BEGIN PRIVATE KEY----- 开头。编辑时留空表示不修改当前私钥') }}</p>
       </div>
 
       <ToggleCard :model-value="formData.status === 1" :label="$t('状态')" :desc="$t('启用后证书生效')" @update:model-value="(v: boolean) => formData.status = v ? 1 : 0" />

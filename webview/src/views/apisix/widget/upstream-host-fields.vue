@@ -10,6 +10,7 @@ import type { ApisixUpstreamPassHost } from '@/service/types'
 class UpstreamHostFields extends Vue {
     @Prop({ required: true }) passHost!: ApisixUpstreamPassHost
     @Prop({ required: true }) upstreamHost!: string
+    @Prop({ type: Boolean, default: false }) splitOnRewrite!: boolean
     @Ref readonly hostRef!: HTMLInputElement
 
     get mode() { return this.passHost }
@@ -27,7 +28,7 @@ export default toNative(UpstreamHostFields)
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div :class="splitOnRewrite && mode === 'rewrite' ? 'form-grid form-grid-sm' : 'space-y-4'">
     <div>
       <label class="block">
         <span class="form-label">{{ $t('Host 传递方式') }}</span>
@@ -37,7 +38,7 @@ export default toNative(UpstreamHostFields)
           <option value="rewrite">{{ $t('指定上游 Host') }}</option>
         </select>
       </label>
-      <p class="form-help">{{ $t('控制转发到后端的 Host 请求头，与路由的 Host 匹配条件无关。') }}</p>
+      <p class="form-help">{{ $t('控制转发到后端的 Host 请求头，与路由的 Host 匹配条件无关') }}</p>
     </div>
     <div v-if="mode === 'rewrite'">
       <label class="block">

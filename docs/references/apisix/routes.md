@@ -23,7 +23,7 @@ isrvd_get "/apisix/routes"
 | upstream | object | 内联上游 |
 | plugins | object | 插件配置 |
 | consumers | string[] | 授权消费者（只读）；仅 `GET /apisix/whitelist` 响应会填充，路由列表/详情通常不返回 |
-| timeout | object | `{connect, send, read}`（秒） |
+| timeout | object | 路由级覆盖，优先于上游超时；设置时 `connect`、`send`、`read` 均须为正整数（秒） |
 | create_time | number | 创建时间（只读，Unix 秒） |
 | update_time | number | 更新时间（只读，Unix 秒） |
 

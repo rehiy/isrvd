@@ -149,7 +149,7 @@ export default toNative(Whitelist)
           </div>
           <div>
             <h1 class="title-text">{{ $t('访问授权') }}</h1>
-            <p class="text-xs text-slate-500">{{ $t('配置路由级别的 Consumer 访问授权') }}</p>
+            <p class="title-subtitle">{{ $t('配置路由级别的 Consumer 访问授权') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -170,7 +170,7 @@ export default toNative(Whitelist)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('访问授权') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('路由级 Consumer 访问授权') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('路由级 Consumer 访问授权') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -203,18 +203,18 @@ export default toNative(Whitelist)
         <div class="empty-state-icon">
           <i class="fas fa-shield-halved text-4xl text-slate-300"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ whitelist.length === 0 ? $t('暂无访问授权数据') : $t('未找到匹配的访问授权') }}</p>
-        <p class="text-sm text-slate-400">{{ whitelist.length === 0 ? $t('配置路由的 Consumer 访问授权后将在此显示') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ whitelist.length === 0 ? $t('暂无访问授权数据') : $t('未找到匹配的访问授权') }}</p>
+        <p class="empty-state-description">{{ whitelist.length === 0 ? $t('配置路由的 Consumer 访问授权后将在此显示') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
 
     <!-- 列表 -->
     <template v-else>
       <!-- 桌面端表格 -->
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('路由') }}</th>
               <th class="th">{{ $t('描述') }}</th>
               <th class="th">{{ $t('授权用户') }}</th>
@@ -222,9 +222,9 @@ export default toNative(Whitelist)
               <th class="w-24 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="route in filteredWhitelist" :key="route.id" class="hover:bg-slate-50 transition-colors">
-              <td class="px-4 py-3 max-w-[280px]">
+          <tbody class="data-table-body">
+            <tr v-for="route in filteredWhitelist" :key="route.id" class="data-table-row">
+              <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-amber-400">
                     <i class="fas fa-shield-halved text-white text-sm"></i>
@@ -271,7 +271,7 @@ export default toNative(Whitelist)
       </div>
 
       <!-- 移动端卡片 -->
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <div v-for="route in filteredWhitelist" :key="route.id" class="card-interactive">
           <div class="card-info-row">
             <div class="list-icon bg-amber-400">
@@ -284,7 +284,7 @@ export default toNative(Whitelist)
           </div>
 
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('描述') }}</span>
+            <span class="prop-label">{{ $t('描述') }}</span>
             <span class="text-xs text-slate-500">{{ route.name || route.id }}</span>
           </div>
 
@@ -320,7 +320,6 @@ export default toNative(Whitelist)
         <div class="detail-value text-sm text-slate-700">
           {{ addUser.route.name || addUser.route.id }} - {{ getRouteUri(addUser.route) }}
         </div>
-        <p class="form-help">{{ $t('新建 Consumer 并加入当前路由访问授权') }}</p>
       </div>
 
       <div class="space-y-3">
@@ -335,11 +334,13 @@ export default toNative(Whitelist)
             <span class="form-label">key-auth key <span class="text-red-500">*</span></span>
             <input v-model="addUser.newKey" type="text" class="input" :placeholder="$t('请输入 API Key')" />
           </label>
-          <p class="form-help">{{ $t('提交后会先创建 Consumer 并配置 key-auth，再加入路由访问授权') }}</p>
         </div>
       </div>
     </div>
 
+    <template #footer-note>
+      <p>{{ $t('提交后会先创建 Consumer 并配置 key-auth，再加入路由访问授权') }}</p>
+    </template>
     <template #confirm-text>
       {{ $t('创建并加入') }}
     </template>

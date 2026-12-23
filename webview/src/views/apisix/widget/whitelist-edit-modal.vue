@@ -184,7 +184,6 @@ export default toNative(WhitelistEditModal)
         <div class="detail-value text-sm text-slate-700">
           {{ editingRoute ? getRouteLabel(editingRoute) : '' }}
         </div>
-        <p class="form-help">{{ $t('编辑当前路由的 key-auth 和 consumer-restriction.whitelist 配置') }}</p>
       </div>
       <div v-else>
         <label class="block">
@@ -196,15 +195,12 @@ export default toNative(WhitelistEditModal)
             </option>
           </select>
         </label>
-        <p v-if="selectedRoute" class="form-help">
-          {{ $t('保存后会为所选路由配置 key-auth 和 consumer-restriction.whitelist 插件') }}
-        </p>
-        <p v-else class="form-help">{{ $t('仅展示尚未配置访问授权的路由') }}</p>
+        <p v-if="!selectedRoute" class="form-help">{{ $t('仅展示尚未配置访问授权的路由') }}</p>
       </div>
 
       <div class="space-y-4">
         <h2 class="section-title">{{ $t('key-auth 插件配置') }}</h2>
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div class="form-grid form-grid-md gap-3">
           <div>
             <label class="block">
               <span class="form-label">{{ $t('请求头名称') }} <span class="text-red-500">*</span></span>

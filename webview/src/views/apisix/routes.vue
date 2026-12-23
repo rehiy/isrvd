@@ -230,7 +230,7 @@ export default toNative(Routes)
       <div class="toolbar-desktop">
         <div class="flex items-center gap-3">
           <div class="page-icon bg-indigo-500"><i class="fas fa-route text-white"></i></div>
-          <div><h1 class="title-text">{{ $t('路由') }}</h1><p class="text-xs text-slate-500">{{ $t('管理 APISIX 路由，配置匹配规则、上游转发与插件') }}</p></div>
+          <div><h1 class="title-text">{{ $t('路由') }}</h1><p class="title-subtitle">{{ $t('管理 APISIX 路由，配置匹配规则、上游转发与插件') }}</p></div>
         </div>
         <div class="action-group">
           <PageSearch v-model="searchText" search-key="apisix-routes" :placeholder="$t('搜索路由、URI、上游...')" focus-color="indigo" type-to-search />
@@ -244,7 +244,7 @@ export default toNative(Routes)
           <div class="page-icon bg-indigo-500"><i class="fas fa-route text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('路由') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('配置匹配规则、上游与插件') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('配置匹配规则、上游与插件') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -267,17 +267,17 @@ export default toNative(Routes)
     <div v-else-if="filteredRoutes.length === 0" class="card-body">
       <div class="empty-state">
         <div class="empty-state-icon"><i class="fas fa-route text-4xl text-slate-300"></i></div>
-        <p class="text-slate-600 font-medium mb-1">{{ routes.length === 0 ? $t('暂无路由') : $t('未找到匹配路由') }}</p>
-        <p class="text-sm text-slate-400">{{ routes.length === 0 ? $t('点击「新建路由」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ routes.length === 0 ? $t('暂无路由') : $t('未找到匹配路由') }}</p>
+        <p class="empty-state-description">{{ routes.length === 0 ? $t('点击「新建路由」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
 
     <template v-else>
       <!-- 桌面端表格视图 -->
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('名称') }}</th>
               <th class="th">Host</th>
               <th class="th">URI</th>
@@ -285,7 +285,7 @@ export default toNative(Routes)
               <th class="w-40 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="data-table-body">
             <template v-for="row in routeListRows" :key="row.key">
               <tr v-if="row.type === 'host'" class="bg-slate-50">
                 <td colspan="5" class="px-4 py-2">
@@ -302,8 +302,8 @@ export default toNative(Routes)
                   </button>
                 </td>
               </tr>
-              <tr v-else v-show="!groupByHost || !collapsedHosts.includes(row.host)" class="hover:bg-slate-50 transition-colors">
-                <td class="px-4 py-3 max-w-[280px]">
+              <tr v-else v-show="!groupByHost || !collapsedHosts.includes(row.host)" class="data-table-row">
+                <td class="td-resource">
                   <div class="inline-info">
                     <div class="row-icon bg-indigo-400">
                       <i class="fas fa-route text-white text-sm"></i>
@@ -333,7 +333,7 @@ export default toNative(Routes)
       </div>
 
       <!-- 移动端卡片视图 -->
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <template v-for="row in routeListRows" :key="row.key">
           <button v-if="row.type === 'host'" type="button" class="flex w-full items-center gap-2 border-y border-slate-100 bg-slate-50 px-3 py-2 text-left" :aria-expanded="!collapsedHosts.includes(row.host)" @click="toggleHost(row.host)">
             <i class="fas fa-chevron-right text-slate-400 text-xs transition-transform" :class="{ 'rotate-90': !collapsedHosts.includes(row.host) }"></i>
@@ -367,7 +367,7 @@ export default toNative(Routes)
             </div>
 
             <div class="card-prop-row">
-              <span class="text-xs text-slate-400 flex-shrink-0">Host</span>
+              <span class="prop-label">Host</span>
               <span :class="getRouteHost(row.route) === '*' ? 'text-slate-400' : 'text-teal-600 font-medium'" class="text-xs break-all">{{ getRouteHost(row.route) }}</span>
             </div>
 

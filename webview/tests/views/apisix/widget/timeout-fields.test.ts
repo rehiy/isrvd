@@ -13,6 +13,7 @@ const mountFields = (props: Record<string, unknown> = {}) =>
 describe('TimeoutFields', () => {
     it('渲染三个数值输入并回显传入值', () => {
         const wrapper = mountFields({ connect: 1, send: 2, read: 3 })
+        expect(wrapper.get('legend').classes()).toContain('form-label')
         const inputs = wrapper.findAll('input')
         expect(inputs).toHaveLength(3)
         expect(inputs.every(input => input.attributes('type') === 'number')).toBe(true)
