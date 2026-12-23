@@ -105,7 +105,7 @@ export default toNative(Networks)
           </div>
           <div>
             <h1 class="title-text">{{ $t('网络') }}</h1>
-            <p class="text-xs text-slate-500">{{ $t('管理 Docker 网络，配置容器间通信') }}</p>
+            <p class="title-subtitle">{{ $t('管理 Docker 网络，配置容器间通信') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -126,7 +126,7 @@ export default toNative(Networks)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('网络') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('管理容器网络') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('管理容器网络') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -157,18 +157,18 @@ export default toNative(Networks)
         <div class="empty-state-icon">
           <i class="fas fa-network-wired text-4xl text-slate-300"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ networks.length === 0 ? $t('暂无自定义网络') : $t('未找到匹配网络') }}</p>
-        <p class="text-sm text-slate-400">{{ networks.length === 0 ? $t('点击「新建网络」添加自定义网络') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ networks.length === 0 ? $t('暂无自定义网络') : $t('未找到匹配网络') }}</p>
+        <p class="empty-state-description">{{ networks.length === 0 ? $t('点击「新建网络」添加自定义网络') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
 
     <!-- Network List -->
     <template v-else>
       <!-- 桌面端表格视图 -->
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('名称') }}</th>
               <th class="w-24 th">{{ $t('驱动') }}</th>
               <th class="th">{{ $t('子网') }}</th>
@@ -176,9 +176,9 @@ export default toNative(Networks)
               <th class="w-32 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="net in filteredNetworks" :key="net.id" class="hover:bg-slate-50 transition-colors">
-              <td class="px-4 py-3 max-w-[280px]">
+          <tbody class="data-table-body">
+            <tr v-for="net in filteredNetworks" :key="net.id" class="data-table-row">
+              <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-purple-400">
                     <i class="fas fa-network-wired text-white text-sm"></i>
@@ -212,7 +212,7 @@ export default toNative(Networks)
       </div>
 
       <!-- 移动端卡片视图 -->
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <div v-for="net in filteredNetworks" :key="net.id" class="card-interactive">
           <!-- 顶部：网络信息和图标 -->
           <div class="card-info-row">
@@ -232,7 +232,7 @@ export default toNative(Networks)
             <span class="badge-sm bg-purple-50 text-purple-700">{{ net.driver }}</span>
           </div>
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('范围') }}</span>
+            <span class="prop-label">{{ $t('范围') }}</span>
             <span class="text-xs text-slate-500">{{ net.scope }}</span>
           </div>
 

@@ -305,7 +305,7 @@ export default toNative(CaddyRoutes)
       <div class="toolbar-desktop flex-wrap gap-3">
         <div class="title-group">
           <div class="page-icon bg-indigo-500"><i class="fas fa-route text-white"></i></div>
-          <div class="min-w-0"><h1 class="title-text">{{ $t('路由') }}</h1><p class="text-xs text-slate-500 truncate">{{ $t('配置请求匹配规则与处理器，支持多种转发方式') }}</p></div>
+          <div class="min-w-0"><h1 class="title-text">{{ $t('路由') }}</h1><p class="title-subtitle-truncate">{{ $t('配置请求匹配规则与处理器，支持多种转发方式') }}</p></div>
         </div>
         <div class="action-group">
           <PageSearch v-model="searchText" search-key="caddy-routes" :placeholder="$t('请输入搜索关键词...')" focus-color="indigo" type-to-search />
@@ -323,7 +323,7 @@ export default toNative(CaddyRoutes)
           <div class="page-icon bg-indigo-500"><i class="fas fa-route text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('路由') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('配置匹配规则与处理器') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('配置匹配规则与处理器') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -350,16 +350,16 @@ export default toNative(CaddyRoutes)
     <div v-else-if="filteredRoutes.length === 0" class="card-body">
       <div class="empty-state">
         <div class="empty-state-icon"><i class="fas fa-route text-4xl text-slate-300"></i></div>
-        <p class="text-slate-600 font-medium mb-1">{{ routes.length === 0 ? $t('暂无路由') : $t('未找到匹配路由') }}</p>
-        <p class="text-sm text-slate-400">{{ routes.length === 0 ? $t('点击「新建路由」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ routes.length === 0 ? $t('暂无路由') : $t('未找到匹配路由') }}</p>
+        <p class="empty-state-description">{{ routes.length === 0 ? $t('点击「新建路由」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
     <template v-else>
       <!-- 桌面端表格 -->
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">Host</th>
               <th class="th">{{ $t('执行顺序') }}</th>
               <th class="th">{{ $t('服务') }}</th>
@@ -370,7 +370,7 @@ export default toNative(CaddyRoutes)
               <th class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="data-table-body">
             <template v-for="row in routeListRows" :key="row.key">
               <tr v-if="row.type === 'host'" class="bg-slate-50">
                 <td colspan="8" class="px-4 py-2">
@@ -383,8 +383,8 @@ export default toNative(CaddyRoutes)
                   </button>
                 </td>
               </tr>
-              <tr v-else v-show="!row.grouped || !collapsedHosts.includes(row.host)" class="hover:bg-slate-50 transition-colors">
-                <td class="px-4 py-3 max-w-[280px]">
+              <tr v-else v-show="!row.grouped || !collapsedHosts.includes(row.host)" class="data-table-row">
+                <td class="td-resource">
                   <div class="inline-info">
                     <div class="row-icon bg-indigo-400 flex-shrink-0">
                       <i class="fas fa-route text-white text-sm"></i>
@@ -415,7 +415,7 @@ export default toNative(CaddyRoutes)
       </div>
 
       <!-- 移动端卡片 -->
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <template v-for="row in routeListRows" :key="row.key">
           <button v-if="row.type === 'host'" type="button" class="flex w-full items-center gap-2 border-y border-slate-100 bg-slate-50 px-3 py-2 text-left" :aria-expanded="!collapsedHosts.includes(row.host)" @click="toggleHost(row.host)">
             <i class="fas fa-chevron-right text-slate-400 text-xs transition-transform" :class="{ 'rotate-90': !collapsedHosts.includes(row.host) }"></i>
@@ -440,7 +440,7 @@ export default toNative(CaddyRoutes)
               <code class="text-xs font-mono text-slate-700 break-all">{{ row.route.serverName }}</code>
             </div>
             <div class="card-prop-row">
-              <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('执行顺序') }}</span>
+              <span class="prop-label">{{ $t('执行顺序') }}</span>
               <span class="text-xs text-slate-500">{{ row.route.index + 1 }}</span>
             </div>
             <div class="card-prop-row-start">
@@ -448,7 +448,7 @@ export default toNative(CaddyRoutes)
               <code class="text-xs font-mono text-slate-700 break-all">{{ getRoutePaths(row.route) }}</code>
             </div>
             <div class="card-prop-row">
-              <span class="text-xs text-slate-400 flex-shrink-0">Method</span>
+              <span class="prop-label">Method</span>
               <span class="text-xs text-slate-500">{{ getRouteMethods(row.route) }}</span>
             </div>
             <div class="card-prop-row-start">

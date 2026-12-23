@@ -21,7 +21,7 @@ class ConfigAlert extends Vue {
     selectedWebhookTemplates = new WeakMap<WebhookConfig, string>()
 
     // Go text/template 变量说明；定义为变量后插值输出，避免与 Vue 的 {{ }} 语法冲突
-    templateHint = 'JSON 格式，支持 Go 模板变量；在 JSON 字段中使用 {{.Title | json}} 可安全处理引号和换行。'
+    templateHint = 'JSON 格式，支持 Go 模板变量；在 JSON 字段中使用 {{.Title | json}} 可安全处理引号和换行'
     get standardWebhookPreview() {
         return JSON.stringify(
             {
@@ -181,12 +181,12 @@ export default toNative(ConfigAlert)
                   <option v-for="preset in webhookTemplates" :key="preset.value" :value="preset.value">{{ $t(preset.label) }}</option>
                 </select>
               </label>
-              <p class="form-help">{{ $t('选择后会覆盖下方请求体；带占位符的模板需按提示补充对应参数。') }}</p>
+              <p class="form-help">{{ $t('选择后会覆盖下方请求体；带占位符的模板需按提示补充对应参数') }}</p>
             </div>
             <div v-if="webhookTemplateValue(hook) === 'generic'">
               <label class="form-label">{{ $t('标准请求体结构预览') }}</label>
               <CodeEditor :model-value="standardWebhookPreview" language="json" :label="$t('标准请求体结构预览')" disabled />
-              <p class="form-help">{{ $t('发送时由后端根据实际告警自动生成，配置中无需保存模板内容。') }}</p>
+              <p class="form-help">{{ $t('发送时由后端根据实际告警自动生成，配置中无需保存模板内容') }}</p>
             </div>
             <div v-else>
               <label class="form-label">{{ $t('请求体模板') }}</label>
@@ -210,7 +210,7 @@ export default toNative(ConfigAlert)
         </div>
       </div>
       <ToggleCard v-model="config.draft.notify.events.containerEnabled" :label="$t('容器故障')" :desc="$t('异常退出、内存不足、健康检查失败、持续重启及频繁重启；恢复后通知')">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="form-grid form-grid-sm">
           <div>
             <label class="block">
               <span class="form-label">{{ $t('频繁重启次数') }}</span>
@@ -224,7 +224,7 @@ export default toNative(ConfigAlert)
             </label>
           </div>
         </div>
-        <p class="mt-3 text-xs text-slate-400">{{ $t('每 30 秒检测一次，同一故障不重复发送；正常退出及常见停止信号不告警。为容器添加 isrvd.notify.ignore=true 标签可排除检测。') }}</p>
+        <p class="mt-3 text-xs text-slate-400">{{ $t('每 30 秒检测一次，同一故障不重复发送；正常退出及常见停止信号不告警。为容器添加 isrvd.notify.ignore=true 标签可排除检测') }}</p>
       </ToggleCard>
       <ToggleCard
         v-if="portal.serviceAvailability.node && !portal.currentNodeId"
@@ -240,7 +240,7 @@ export default toNative(ConfigAlert)
             <input v-model.number="config.draft.notify.events.certificateDays" type="number" min="1" max="3650" required class="input" />
           </label>
         </div>
-        <p class="mt-3 text-xs text-slate-400">{{ $t('每小时检查一次，同一证书每天最多提醒一次；检测到过期时升级告警级别。Caddy 文件与缓存证书需要面板进程能够读取。') }}</p>
+        <p class="mt-3 text-xs text-slate-400">{{ $t('每小时检查一次，同一证书每天最多提醒一次；检测到过期时升级告警级别。Caddy 文件与缓存证书需要面板进程能够读取') }}</p>
       </ToggleCard>
     </section>
 
@@ -292,7 +292,7 @@ export default toNative(ConfigAlert)
       <button type="button" class="btn-add-row" @click="addRule">
         <i class="fas fa-plus text-xs"></i>{{ $t('添加规则') }}
       </button>
-      <p class="text-xs text-slate-400">{{ $t('持续次数指连续多少个采集周期超阈值才告警，用于抑制瞬时抖动。') }}</p>
+      <p class="text-xs text-slate-400">{{ $t('持续次数指连续多少个采集周期超阈值才告警，用于抑制瞬时抖动') }}</p>
     </section>
   </div>
 </template>

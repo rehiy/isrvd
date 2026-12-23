@@ -290,15 +290,15 @@ export default toNative(ImageDetail)
         <div v-if="layerDetails.length" class="border-x border-b border-slate-200 rounded-b-xl overflow-hidden">
           <table class="w-full">
             <thead>
-              <tr class="bg-slate-100 border-b border-slate-200">
+              <tr class="data-table-heading">
                 <th class="th-sm w-10">#</th>
                 <th class="th-sm w-28">{{ $t('大小') }}</th>
                 <th class="th-sm">{{ $t('命令') }}</th>
                 <th class="th-sm w-36">Digest</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="(layer, idx) in layerDetails" :key="idx" class="hover:bg-slate-50 transition-colors" :class="layer.empty ? 'opacity-50' : ''">
+            <tbody class="data-table-body">
+              <tr v-for="(layer, idx) in layerDetails" :key="idx" class="data-table-row" :class="layer.empty ? 'opacity-50' : ''">
                 <td class="px-3 py-2 text-center">
                   <span class="text-xs font-bold" :class="layer.empty ? 'text-slate-400' : 'text-slate-600'">{{ layerDetails.length - idx }}</span>
                 </td>

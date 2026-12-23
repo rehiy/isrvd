@@ -150,7 +150,7 @@ export default toNative(AccountPassword)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('账号安全') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('更新登录密码，并管理密码登录的二次验证') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('更新登录密码，并管理密码登录的二次验证') }}</p>
           </div>
         </div>
         <button
@@ -173,7 +173,7 @@ export default toNative(AccountPassword)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('账号安全') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('密码与二次验证') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('密码与二次验证') }}</p>
           </div>
         </div>
         <button
@@ -211,17 +211,19 @@ export default toNative(AccountPassword)
             <input v-model="passwordForm.confirmPassword" type="password" class="input" :placeholder="$t('请再次输入新密码')" autocomplete="new-password" />
           </label>
         </div>
-        <p class="text-xs text-slate-400">{{ $t('修改密码后，已签发的 API Key 将自动失效，请按需重新创建。') }}</p>
+        <p class="text-xs text-slate-400">{{ $t('修改密码后，已签发的 API Key 将自动失效，请按需重新创建') }}</p>
       </section>
 
+      <hr v-if="canViewTOTP" class="form-divider max-w-4xl" />
+
       <!-- 二次验证 -->
-      <section v-if="canViewTOTP" class="max-w-4xl space-y-4 border-t border-slate-200 pt-4">
+      <section v-if="canViewTOTP" class="max-w-4xl space-y-4">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <span class="card-icon bg-indigo-100 text-indigo-600"><i class="fas fa-shield-halved"></i></span>
             <div>
               <h2 class="config-section-title">{{ $t('二次验证（TOTP）') }}</h2>
-              <p class="text-xs text-slate-400 mt-0.5">{{ $t('仅账号密码登录触发，不影响 Passkey、OIDC 和 API Token。') }}</p>
+              <p class="text-xs text-slate-400 mt-0.5">{{ $t('仅账号密码登录触发，不影响 Passkey、OIDC 和 API Token') }}</p>
             </div>
           </div>
           <span class="badge flex-shrink-0" :class="twoFactorEnabled ? 'badge-success' : 'badge-muted'">

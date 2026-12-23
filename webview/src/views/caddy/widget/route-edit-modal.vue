@@ -363,8 +363,8 @@ export default toNative(RouteEditModal)
           </div>
           <p v-if="positionsLoading" class="form-help">{{ $t('加载中...') }}</p>
           <p v-else-if="!routeSnapshot" class="text-xs text-amber-600 mt-1">{{ $t('请刷新路由位置后重试') }}</p>
-          <p v-else-if="recommendedPosition !== undefined" class="text-xs mt-1" :class="selectedPosition > recommendedPosition ? 'text-amber-600' : 'text-slate-500'">{{ $t('第 {0} 条路由包含覆盖此域名的通配符或兜底规则，建议插入到它之前。', recommendedPosition + 1) }}</p>
-          <p v-else class="form-help">{{ $t('路由按顺序执行；涉及鉴权、重写或复杂匹配时，请手动选择合适的位置。') }}</p>
+          <p v-else-if="recommendedPosition !== undefined" class="text-xs mt-1" :class="selectedPosition > recommendedPosition ? 'text-amber-600' : 'text-slate-500'">{{ $t('第 {0} 条路由包含覆盖此域名的通配符或兜底规则，建议插入到它之前', recommendedPosition + 1) }}</p>
+          <p v-else class="form-help">{{ $t('路由按顺序执行；涉及鉴权、重写或复杂匹配时，请手动选择合适的位置') }}</p>
         </div>
       </div>
 
@@ -372,7 +372,7 @@ export default toNative(RouteEditModal)
       <div v-if="formData.kind !== 'raw'" class="space-y-4">
         <p class="section-title">{{ $t('匹配条件') }}</p>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="form-grid form-grid-sm">
           <div>
             <label class="block">
               <span class="form-label">Host</span>
@@ -389,7 +389,7 @@ export default toNative(RouteEditModal)
           </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="form-grid form-grid-sm">
           <div>
             <label class="block">
               <span class="form-label">Method</span>
@@ -435,7 +435,7 @@ export default toNative(RouteEditModal)
       </div>
 
       <!-- ── 处理器 ── -->
-      <div class="border-t border-slate-200 pt-6 space-y-4">
+      <div class="space-y-4">
         <p class="section-title">{{ $t('处理器') }}</p>
 
         <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -593,7 +593,7 @@ export default toNative(RouteEditModal)
             </label>
             <p class="form-help">{{ $t('完整替换请求 URI，支持 Caddy 占位符，例如：/new-path/{http.request.uri.path.1}') }}</p>
           </div>
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="form-grid form-grid-sm gap-3">
             <div>
               <label class="block">
                 <span class="form-label">{{ $t('去掉路径前缀') }}</span>
@@ -609,7 +609,7 @@ export default toNative(RouteEditModal)
               <p class="form-help">{{ $t('从路径末尾去掉指定后缀，例如：.php') }}</p>
             </div>
           </div>
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="form-grid form-grid-sm gap-3">
             <div>
               <label class="block">
                 <span class="form-label">{{ $t('子串查找') }}</span>
@@ -632,7 +632,7 @@ export default toNative(RouteEditModal)
           <label class="form-label">{{ $t('路由 JSON') }} <span class="text-red-500">*</span></label>
           <CodeEditor v-model="rawJson" language="json" :label="$t('路由 JSON')" :disabled="modalLoading" placeholder='{ "match": [...], "handle": [...] }' @update:model-value="rawDirty = true" />
           <p class="form-help">{{ $t('直接编辑完整的 Caddy 路由 JSON，match 和 handle 字段可选') }}</p>
-          <p v-if="rawDirty" class="form-help">{{ $t('为避免丢失配置，已加载或修改的 JSON 仅支持在此模式编辑。') }}</p>
+          <p v-if="rawDirty" class="form-help">{{ $t('为避免丢失配置，已加载或修改的 JSON 仅支持在此模式编辑') }}</p>
         </div>
       </div>
 

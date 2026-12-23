@@ -170,7 +170,7 @@ export default toNative(Login)
         </div>
 
         <!-- Form -->
-        <form class="space-y-5" @submit.prevent="handleLogin">
+        <form class="grid gap-5" @submit.prevent="handleLogin">
           <template v-if="passwordLogin">
             <div>
               <label for="username" class="form-label">
@@ -206,7 +206,7 @@ export default toNative(Login)
                 </div>
                 <input id="totp-code" v-model="totpForm.code" type="text" inputmode="numeric" autocomplete="one-time-code" required class="input pl-11" :placeholder="$t('请输入 6 位验证码')">
               </div>
-              <p class="form-help">{{ $t('该账户已启用 TOTP 二次验证，请输入认证器 App 中的动态验证码。') }}</p>
+              <p class="form-help">{{ $t('该账户已启用 TOTP 二次验证，请输入认证器 App 中的动态验证码') }}</p>
             </div>
 
             <button type="submit" :disabled="loginBusy || (twoFactorRequired && !totpForm.code)" :aria-busy="loading" class="btn btn-primary w-full mt-6">
@@ -217,7 +217,8 @@ export default toNative(Login)
           </template>
 
           <template v-if="thirdPartyLogin">
-            <div :class="passwordLogin ? 'border-t border-slate-200 pt-4 space-y-3' : 'space-y-3'">
+            <hr v-if="passwordLogin" class="form-divider" />
+            <div class="space-y-3">
               <button
                 v-if="portal.passkeyEnabled"
                 type="button"

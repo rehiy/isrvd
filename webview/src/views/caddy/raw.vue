@@ -111,7 +111,7 @@ export default toNative(CaddyRaw)
       <div class="toolbar-desktop">
         <div class="title-group">
           <div class="page-icon bg-slate-500"><i class="fas fa-code text-white"></i></div>
-          <div class="min-w-0"><h1 class="title-text">{{ $t('原始配置') }}</h1><p class="text-xs text-slate-500 truncate">{{ $t('直接查看和编辑 Caddy 的 JSON 运行配置') }}</p></div>
+          <div class="min-w-0"><h1 class="title-text">{{ $t('原始配置') }}</h1><p class="title-subtitle-truncate">{{ $t('直接查看和编辑 Caddy 的 JSON 运行配置') }}</p></div>
         </div>
         <div class="action-group">
           <button class="btn btn-secondary" :disabled="loading || saving || !portal.hasPerm('GET /api/caddy/config')" @click="load()"><i class="fas fa-rotate"></i>{{ $t('刷新') }}</button>
@@ -128,7 +128,7 @@ export default toNative(CaddyRaw)
           <div class="page-icon bg-slate-500"><i class="fas fa-code text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('原始配置') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('查看和编辑 JSON 配置') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('查看和编辑 JSON 配置') }}</p>
           </div>
         </div>
         <div class="action-group-sm">

@@ -42,8 +42,11 @@ describe('views/docker', () => {
             await flushPromises()
             wrapper.vm.containers = [compose, standalone]
             await wrapper.vm.$nextTick()
-            const rows = wrapper.findAll('.card-table tbody tr')
-            const cards = wrapper.findAll('.card-interactive')
+            const table = wrapper.get('.card-table-desktop > .data-table')
+            expect(table.find('thead > .data-table-heading').exists()).toBe(true)
+            const rows = table.findAll('.data-table-body > .data-table-row')
+            expect(rows[0].find('td.td-resource').exists()).toBe(true)
+            const cards = wrapper.findAll('.card-list-mobile > .card-interactive')
             expect(rows).toHaveLength(2)
             expect(cards).toHaveLength(2)
             for (const item of [rows[0], cards[0]]) {

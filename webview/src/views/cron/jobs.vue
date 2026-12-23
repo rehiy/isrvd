@@ -180,7 +180,7 @@ export default toNative(CronJobs)
           </div>
           <div>
             <h1 class="title-text">{{ $t('计划任务') }}</h1>
-            <p class="text-xs text-slate-500">{{ $t('按设定时间或周期自动执行脚本命令') }}</p>
+            <p class="title-subtitle">{{ $t('按设定时间或周期自动执行脚本命令') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -202,7 +202,7 @@ export default toNative(CronJobs)
             </div>
             <div class="min-w-0">
               <h1 class="title-text">{{ $t('计划任务') }}</h1>
-              <p class="text-xs text-slate-500 truncate">{{ $t('定时自动执行脚本') }}</p>
+              <p class="title-subtitle-truncate">{{ $t('定时自动执行脚本') }}</p>
             </div>
           </div>
           <div class="action-group-sm">
@@ -232,16 +232,16 @@ export default toNative(CronJobs)
         <div class="empty-state-icon">
           <i class="fas fa-clock text-4xl text-slate-300"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ jobs.length === 0 ? $t('暂无计划任务') : $t('未找到匹配任务') }}</p>
-        <p class="text-sm text-slate-400">{{ jobs.length === 0 ? $t('点击「新建任务」创建第一个定时任务') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ jobs.length === 0 ? $t('暂无计划任务') : $t('未找到匹配任务') }}</p>
+        <p class="empty-state-description">{{ jobs.length === 0 ? $t('点击「新建任务」创建第一个定时任务') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
 
     <template v-else>
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('任务名称') }}</th>
               <th class="w-36 th">{{ $t('执行计划') }}</th>
               <th class="w-20 th">{{ $t('类型') }}</th>
@@ -251,9 +251,9 @@ export default toNative(CronJobs)
               <th class="w-36 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="job in filteredJobs" :key="job.id" class="hover:bg-slate-50 transition-colors">
-              <td class="px-4 py-3 max-w-[280px]">
+          <tbody class="data-table-body">
+            <tr v-for="job in filteredJobs" :key="job.id" class="data-table-row">
+              <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-violet-400">
                     <i class="fas fa-clock text-white text-sm"></i>
@@ -300,7 +300,7 @@ export default toNative(CronJobs)
         </table>
       </div>
       <!-- 移动端卡片列表 -->
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <div v-for="job in filteredJobs" :key="job.id" class="card-interactive">
           <div class="flex items-start justify-between gap-3 mb-3">
             <div class="inline-info flex-1">

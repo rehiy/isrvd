@@ -149,7 +149,7 @@ export default toNative(AuditLogs)
           </div>
           <div>
             <h1 class="title-text">{{ $t('操作审计') }}</h1>
-            <p class="text-xs text-slate-500">{{ $t('查看和检索所有用户的操作记录') }}</p>
+            <p class="title-subtitle">{{ $t('查看和检索所有用户的操作记录') }}</p>
           </div>
         </div>
         <div class="action-group max-w-full flex-wrap">
@@ -174,7 +174,7 @@ export default toNative(AuditLogs)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('操作审计') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('查看用户操作记录') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('查看用户操作记录') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -209,18 +209,18 @@ export default toNative(AuditLogs)
         <div class="empty-state-icon">
           <i class="fas fa-clipboard-list text-4xl text-slate-300"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ logs.length === 0 ? $t('暂无审计日志') : $t('未找到匹配日志') }}</p>
-        <p class="text-sm text-slate-400">{{ logs.length === 0 ? $t('用户操作记录将在此展示') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ logs.length === 0 ? $t('暂无审计日志') : $t('未找到匹配日志') }}</p>
+        <p class="empty-state-description">{{ logs.length === 0 ? $t('用户操作记录将在此展示') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
 
     <!-- 日志列表 -->
     <template v-else>
       <!-- 桌面表格 -->
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('用户') }}</th>
               <th class="w-20 th">{{ $t('方法') }}</th>
               <th class="th">URI</th>
@@ -230,10 +230,10 @@ export default toNative(AuditLogs)
               <th class="w-36 th">{{ $t('时间') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="(log, idx) in filteredLogs" :key="idx" class="hover:bg-slate-50 transition-colors">
+          <tbody class="data-table-body">
+            <tr v-for="(log, idx) in filteredLogs" :key="idx" class="data-table-row">
               <!-- 用户 -->
-              <td class="px-4 py-3 max-w-[280px]">
+              <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-rose-400">
                     <i class="fas fa-user text-white text-sm"></i>
@@ -278,7 +278,7 @@ export default toNative(AuditLogs)
       </div>
 
       <!-- 移动卡片列表 -->
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <div v-for="(log, idx) in filteredLogs" :key="idx" class="card-interactive">
           <!-- 顶部：用户 + 时间 -->
           <div class="flex items-center justify-between mb-3">
@@ -302,7 +302,7 @@ export default toNative(AuditLogs)
 
           <!-- Body -->
           <div v-if="log.body" class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">Body</span>
+            <span class="prop-label">Body</span>
             <button class="flex items-center gap-1 min-w-0" @click="showDetail(log)">
               <code class="text-xs text-slate-600 font-mono truncate">{{ formatBody(log.body) }}</code>
               <i class="fas fa-arrow-up-right-from-square text-xs text-primary-500 flex-shrink-0"></i>

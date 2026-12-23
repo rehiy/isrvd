@@ -146,7 +146,7 @@ export default toNative(CaddyServers)
           <div class="page-icon bg-rose-500"><i class="fas fa-server text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('服务') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('管理 srv0 等命名服务、监听地址和协议') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('管理 srv0 等命名服务、监听地址和协议') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -161,7 +161,7 @@ export default toNative(CaddyServers)
           <div class="page-icon bg-rose-500"><i class="fas fa-server text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('服务') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('管理监听地址和协议') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('管理监听地址和协议') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -185,16 +185,16 @@ export default toNative(CaddyServers)
     <div v-else-if="filteredServers.length === 0" class="card-body">
       <div class="empty-state">
         <div class="empty-state-icon"><i class="fas fa-server text-4xl text-slate-300"></i></div>
-        <p class="text-slate-600 font-medium mb-1">{{ servers.length === 0 ? $t('暂无服务') : $t('未找到匹配服务') }}</p>
-        <p class="text-sm text-slate-400">{{ servers.length === 0 ? $t('点击「新建服务」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ servers.length === 0 ? $t('暂无服务') : $t('未找到匹配服务') }}</p>
+        <p class="empty-state-description">{{ servers.length === 0 ? $t('点击「新建服务」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
 
     <template v-else>
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('服务') }}</th>
               <th class="th">{{ $t('协议') }}</th>
               <th class="w-28 th">{{ $t('自动 HTTPS') }}</th>
@@ -202,9 +202,9 @@ export default toNative(CaddyServers)
               <th class="w-32 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="server in filteredServers" :key="serverID(server)" class="hover:bg-slate-50 transition-colors">
-              <td class="px-4 py-3 max-w-[280px]">
+          <tbody class="data-table-body">
+            <tr v-for="server in filteredServers" :key="serverID(server)" class="data-table-row">
+              <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-rose-400">
                     <i class="fas fa-server text-white text-sm"></i>
@@ -250,7 +250,7 @@ export default toNative(CaddyServers)
         </table>
       </div>
 
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <div v-for="server in filteredServers" :key="serverID(server)" class="card-interactive">
           <div class="card-info-row">
             <div class="list-icon bg-rose-400">
@@ -270,11 +270,11 @@ export default toNative(CaddyServers)
             <span v-else class="text-xs text-slate-400">{{ $t('默认') }}</span>
           </div>
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('自动 HTTPS') }}</span>
+            <span class="prop-label">{{ $t('自动 HTTPS') }}</span>
             <span :class="autoHTTPSClass(server)" class="text-xs">{{ autoHTTPSLabel(server) }}</span>
           </div>
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('路由') }}</span>
+            <span class="prop-label">{{ $t('路由') }}</span>
             <span class="text-emerald-600 text-xs font-medium">{{ server.routeCount }}</span>
           </div>
 

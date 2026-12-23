@@ -105,7 +105,7 @@ export default toNative(NodePortMaps)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('端口转发') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('中控监听端口，经隧道转发到节点（TCP / UDP）') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('中控监听端口，经隧道转发到节点（TCP / UDP）') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -126,7 +126,7 @@ export default toNative(NodePortMaps)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('端口转发') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('节点端口转发') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('节点端口转发') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -158,8 +158,8 @@ export default toNative(NodePortMaps)
         <div class="empty-state-icon">
           <i class="fas fa-triangle-exclamation text-4xl text-amber-500"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ $t('加载失败') }}</p>
-        <p class="text-sm text-slate-400">{{ $t('请检查网络或权限后刷新重试') }}</p>
+        <p class="empty-state-title">{{ $t('加载失败') }}</p>
+        <p class="empty-state-description">{{ $t('请检查网络或权限后刷新重试') }}</p>
       </div>
     </div>
 
@@ -168,17 +168,17 @@ export default toNative(NodePortMaps)
         <div class="empty-state-icon">
           <i class="fas fa-right-left text-4xl text-slate-300"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ items.length === 0 ? $t('暂无转发规则') : $t('未找到匹配规则') }}</p>
-        <p class="text-sm text-slate-400">{{ items.length === 0 ? $t('点击右上角「添加转发」，把节点端口转发到中控') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ items.length === 0 ? $t('暂无转发规则') : $t('未找到匹配规则') }}</p>
+        <p class="empty-state-description">{{ items.length === 0 ? $t('点击右上角「添加转发」，把节点端口转发到中控') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
 
     <template v-else>
       <!-- 桌面端表格 -->
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('监听地址') }}</th>
               <th class="w-24 th">{{ $t('协议') }}</th>
               <th class="th">{{ $t('节点') }}</th>
@@ -186,9 +186,9 @@ export default toNative(NodePortMaps)
               <th class="w-32 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="item in filteredItems" :key="itemKey(item)" class="hover:bg-slate-50 transition-colors">
-              <td class="px-4 py-3 max-w-[280px]">
+          <tbody class="data-table-body">
+            <tr v-for="item in filteredItems" :key="itemKey(item)" class="data-table-row">
+              <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-orange-400">
                     <i class="fas fa-right-left text-white text-sm"></i>
@@ -216,7 +216,7 @@ export default toNative(NodePortMaps)
       </div>
 
       <!-- 移动端卡片 -->
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <div v-for="item in filteredItems" :key="itemKey(item)" class="card-interactive">
           <div class="card-info-row">
             <div class="list-icon bg-orange-400">
@@ -233,7 +233,7 @@ export default toNative(NodePortMaps)
             <span class="badge-sm bg-orange-50 text-orange-700">{{ item.proto.toUpperCase() }}</span>
           </div>
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('节点') }}</span>
+            <span class="prop-label">{{ $t('节点') }}</span>
             <span class="text-xs text-slate-500 min-w-0 flex-1 truncate" :title="item.node.name">{{ item.node.name }}</span>
             <span class="text-xs flex-shrink-0" :class="nodeStatusClass(item)">{{ nodeStatusText(item) }}</span>
           </div>

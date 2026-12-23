@@ -149,7 +149,7 @@ export default toNative(Containers)
             </div>
             <div>
               <h1 class="title-text">{{ $t('容器') }}</h1>
-              <p class="text-xs text-slate-500">{{ $t('管理 Docker 容器的生命周期与运行状态') }}</p>
+              <p class="title-subtitle">{{ $t('管理 Docker 容器的生命周期与运行状态') }}</p>
             </div>
           </div>
           <div class="action-group max-w-full flex-wrap">
@@ -179,7 +179,7 @@ export default toNative(Containers)
               </div>
               <div class="min-w-0">
                 <h1 class="title-text">{{ $t('容器') }}</h1>
-                <p class="text-xs text-slate-500 truncate">{{ $t('管理容器生命周期') }}</p>
+                <p class="title-subtitle-truncate">{{ $t('管理容器生命周期') }}</p>
               </div>
             </div>
             <div class="action-group-sm">
@@ -217,18 +217,18 @@ export default toNative(Containers)
           <div class="empty-state-icon">
             <i class="fab fa-docker text-4xl text-slate-300"></i>
           </div>
-          <p class="text-slate-600 font-medium mb-1">{{ containers.length === 0 ? $t('暂无容器') : $t('未找到匹配容器') }}</p>
-          <p class="text-sm text-slate-400">{{ containers.length === 0 ? $t('点击「新建容器」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
+          <p class="empty-state-title">{{ containers.length === 0 ? $t('暂无容器') : $t('未找到匹配容器') }}</p>
+          <p class="empty-state-description">{{ containers.length === 0 ? $t('点击「新建容器」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
         </div>
       </div>
 
       <!-- Container List -->
       <template v-else>
         <!-- 桌面端表格视图 -->
-        <div class="card-table hidden md:block">
-          <table class="w-full border-collapse">
+        <div class="card-table card-table-desktop">
+          <table class="data-table">
             <thead>
-              <tr class="bg-slate-100 border-b border-slate-200">
+              <tr class="data-table-heading">
                 <th class="th">{{ $t('名称') }}</th>
                 <th class="w-40 th">{{ $t('状态') }}</th>
                 <th class="w-48 th">{{ $t('端口') }}</th>
@@ -236,9 +236,9 @@ export default toNative(Containers)
                 <th class="w-48 th-right">{{ $t('操作') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="ct in filteredContainers" :key="ct.id" class="hover:bg-slate-50 transition-colors">
-                <td class="px-4 py-3 max-w-[280px]">
+            <tbody class="data-table-body">
+              <tr v-for="ct in filteredContainers" :key="ct.id" class="data-table-row">
+                <td class="td-resource">
                   <div class="inline-info">
                     <div :class="['row-icon', ct.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
                       <i class="fas fa-cube text-white text-sm"></i>
@@ -300,7 +300,7 @@ export default toNative(Containers)
         </div>
 
         <!-- 移动端卡片视图 -->
-        <div class="card-body md:hidden space-y-3">
+        <div class="card-list-mobile">
           <div v-for="ct in filteredContainers" :key="ct.id" class="card-interactive">
             <!-- 顶部：名称和状态 -->
             <div class="card-info-row">
@@ -323,7 +323,7 @@ export default toNative(Containers)
             </div>
             <!-- 创建时间 -->
             <div class="card-prop-row">
-              <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('创建时间') }}</span>
+              <span class="prop-label">{{ $t('创建时间') }}</span>
               <span class="text-xs text-slate-500">{{ formatTime(new Date(ct.created * 1000).toISOString()) }}</span>
             </div>
 

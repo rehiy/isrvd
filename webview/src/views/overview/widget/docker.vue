@@ -86,7 +86,7 @@ export default toNative(DockerOverview)
     </dl>
 
     <!-- Stats Grid -->
-    <div v-else-if="info" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+    <div v-else-if="info" class="overview-stat-grid">
       <div v-for="card in visibleStatCards" :key="card.key" class="stat-card min-w-0">
         <div class="page-icon resource-service-icon">
           <i :class="['fas', card.icon]"></i>

@@ -161,7 +161,7 @@ export default toNative(CapSelect)
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <template #default="{ query, select, selected, isSelected, optionAttrs }">
-      <div v-for="cat in filteredCategories(query)" :key="cat.name" class="border-b border-slate-100 last:border-0">
+      <div v-for="cat in filteredCategories(query)" :key="cat.name" class="select-group">
         <div class="select-search-header">
           <i :class="['fas text-xs', cat.icon, iconColor(cat.tone)]"></i>
           <span class="text-xs font-semibold text-slate-600">{{ $t(cat.name) }}</span>
@@ -173,12 +173,8 @@ export default toNative(CapSelect)
             v-bind="optionAttrs(cap.name)"
             :key="cap.name"
             type="button"
-            :class="[
-              'w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-all duration-150 group',
-              isSelected(cap.name)
-                ? toneFor(cap.name).item
-                : 'hover:bg-slate-50 border border-transparent'
-            ]"
+            class="select-item group"
+            :class="isSelected(cap.name) ? toneFor(cap.name).item : undefined"
             @click="select(cap.name)"
           >
             <span
@@ -201,9 +197,9 @@ export default toNative(CapSelect)
     </template>
 
     <template #empty="{ query }">
-      <div v-if="filteredCategories(query.toLowerCase()).length === 0" class="py-8 text-center">
-        <i class="fas fa-search text-slate-300 text-2xl mb-2"></i>
-        <p class="text-sm text-slate-400">{{ $t('未找到匹配的权限') }}</p>
+      <div v-if="filteredCategories(query.toLowerCase()).length === 0" class="select-empty">
+        <i class="fas fa-search select-empty-icon"></i>
+        <p class="empty-state-description">{{ $t('未找到匹配的权限') }}</p>
         <p class="form-help">{{ $t('按 Enter 可添加自定义权限') }}</p>
       </div>
     </template>

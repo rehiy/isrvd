@@ -101,7 +101,7 @@ export default toNative(Members)
           </div>
           <div>
             <h1 class="title-text">{{ $t('用户管理') }}</h1>
-            <p class="text-xs text-slate-500">{{ $t('管理可登录系统的成员与权限') }}</p>
+            <p class="title-subtitle">{{ $t('管理可登录系统的成员与权限') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -122,7 +122,7 @@ export default toNative(Members)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('用户管理') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('管理可登录系统的成员与权限') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('管理可登录系统的成员与权限') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -151,7 +151,7 @@ export default toNative(Members)
     <div v-else-if="loadFailed && members.length === 0" class="card-body">
       <div class="empty-state" role="status">
         <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
-        <p class="text-slate-600 font-medium mb-2">{{ $t('加载失败') }}</p>
+        <p class="empty-state-title mb-2">{{ $t('加载失败') }}</p>
         <button type="button" class="btn btn-secondary" @click="loadMembers">{{ $t('重试') }}</button>
       </div>
     </div>
@@ -161,27 +161,27 @@ export default toNative(Members)
         <div class="empty-state-icon">
           <i class="fas fa-users text-4xl text-slate-300"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ members.length === 0 ? $t('暂无成员') : $t('未找到匹配成员') }}</p>
-        <p class="text-sm text-slate-400">{{ members.length === 0 ? $t('点击「新建用户」创建成员') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ members.length === 0 ? $t('暂无成员') : $t('未找到匹配成员') }}</p>
+        <p class="empty-state-description">{{ members.length === 0 ? $t('点击「新建用户」创建成员') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
 
     <!-- Table -->
     <template v-else>
       <!-- 桌面端表格 -->
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('用户名') }}</th>
               <th class="th">{{ $t('家目录') }}</th>
               <th class="th">{{ $t('权限') }}</th>
               <th class="w-28 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="m in filteredMembers" :key="m.username" class="hover:bg-slate-50 transition-colors">
-              <td class="px-4 py-3 max-w-[280px]">
+          <tbody class="data-table-body">
+            <tr v-for="m in filteredMembers" :key="m.username" class="data-table-row">
+              <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-blue-500">
                     <i class="fas fa-user text-white text-sm"></i>
@@ -216,7 +216,7 @@ export default toNative(Members)
       </div>
 
       <!-- 移动端卡片 -->
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <div v-for="m in filteredMembers" :key="m.username" class="card-interactive">
           <!-- 顶部：用户信息 -->
           <div class="flex items-center justify-between mb-3">
@@ -232,7 +232,7 @@ export default toNative(Members)
           </div>
           <!-- 创始人标识 -->
           <div v-if="m.founder" class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('身份') }}</span>
+            <span class="prop-label">{{ $t('身份') }}</span>
             <span class="text-xs text-slate-500"><i class="fas fa-crown text-violet-400 mr-1"></i>{{ $t('创始人') }}</span>
           </div>
           <!-- 家目录 -->
@@ -242,7 +242,7 @@ export default toNative(Members)
           </div>
           <!-- 路由权限 -->
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('权限') }}</span>
+            <span class="prop-label">{{ $t('权限') }}</span>
             <span v-if="m.permissions && m.permissions.length > 0" class="text-xs text-slate-500"><i class="fas fa-key text-amber-400 mr-1"></i>{{ m.permissions.length }} {{ $t('条') }}</span>
             <span v-else class="text-xs text-slate-400">-</span>
           </div>

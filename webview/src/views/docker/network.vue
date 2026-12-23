@@ -134,14 +134,14 @@ export default toNative(NetworkDetail)
         <div v-if="detailData.containers && detailData.containers.length > 0" class="border-x border-b border-slate-200 rounded-b-xl overflow-hidden">
           <table class="w-full">
             <thead>
-              <tr class="bg-slate-100 border-b border-slate-200">
+              <tr class="data-table-heading">
                 <th class="th-sm">{{ $t('名称') }}</th>
                 <th class="th-sm">IPv4</th>
                 <th class="th-sm">{{ $t('MAC 地址') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="ct in detailData.containers" :key="ct.id" class="hover:bg-slate-50 transition-colors">
+            <tbody class="data-table-body">
+              <tr v-for="ct in detailData.containers" :key="ct.id" class="data-table-row">
                 <td class="px-3 py-2">
                   <div class="flex items-center gap-1.5">
                     <div class="w-6 h-6 rounded bg-purple-100 flex items-center justify-center">

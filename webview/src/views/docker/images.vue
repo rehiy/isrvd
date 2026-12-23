@@ -237,7 +237,7 @@ export default toNative(Images)
           </div>
           <div>
             <h1 class="title-text">{{ $t('镜像') }}</h1>
-            <p class="text-xs text-slate-500">{{ $t('拉取、导入、导出和删除 Docker 镜像') }}</p>
+            <p class="title-subtitle">{{ $t('拉取、导入、导出和删除 Docker 镜像') }}</p>
           </div>
         </div>
         <div class="action-group max-w-full flex-wrap">
@@ -273,7 +273,7 @@ export default toNative(Images)
             </div>
             <div class="min-w-0">
               <h1 class="title-text">{{ $t('镜像') }}</h1>
-              <p class="text-xs text-slate-500 truncate">{{ $t('拉取与管理镜像') }}</p>
+              <p class="title-subtitle-truncate">{{ $t('拉取与管理镜像') }}</p>
             </div>
           </div>
           <div class="action-group-sm">
@@ -317,7 +317,7 @@ export default toNative(Images)
     <div v-else-if="loadFailed && images.length === 0" class="card-body">
       <div class="empty-state" role="status">
         <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
-        <p class="text-slate-600 font-medium mb-2">{{ $t('加载失败') }}</p>
+        <p class="empty-state-title mb-2">{{ $t('加载失败') }}</p>
         <button type="button" class="btn btn-secondary" @click="loadImages">{{ $t('重试') }}</button>
       </div>
     </div>
@@ -327,18 +327,18 @@ export default toNative(Images)
         <div class="empty-state-icon">
           <i class="fas fa-compact-disc text-4xl text-slate-300"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ images.length === 0 ? $t('暂无镜像') : $t('未找到匹配镜像') }}</p>
-        <p class="text-sm text-slate-400">{{ images.length === 0 ? $t('点击「拉取」从 Registry 获取') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ images.length === 0 ? $t('暂无镜像') : $t('未找到匹配镜像') }}</p>
+        <p class="empty-state-description">{{ images.length === 0 ? $t('点击「拉取」从 Registry 获取') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
 
     <!-- Image List -->
     <template v-else>
       <!-- 桌面端表格视图 -->
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('镜像') }}</th>
               <th class="th">{{ $t('标签') }}</th>
               <th class="w-32 th">{{ $t('大小') }}</th>
@@ -346,9 +346,9 @@ export default toNative(Images)
               <th class="w-40 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="img in filteredImages" :key="img.id" class="hover:bg-slate-50 transition-colors">
-              <td class="px-4 py-3 max-w-[280px]">
+          <tbody class="data-table-body">
+            <tr v-for="img in filteredImages" :key="img.id" class="data-table-row">
+              <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-blue-400">
                     <i class="fas fa-layer-group text-white text-sm"></i>
@@ -393,7 +393,7 @@ export default toNative(Images)
       </div>
 
       <!-- 移动端卡片视图 -->
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <div v-for="img in filteredImages" :key="img.id" class="card-interactive">
           <!-- 顶部：镜像信息和图标 -->
           <div class="card-info-row">
@@ -417,12 +417,12 @@ export default toNative(Images)
 
           <!-- 创建时间 -->
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('创建时间') }}</span>
+            <span class="prop-label">{{ $t('创建时间') }}</span>
             <span class="text-xs text-slate-500">{{ formatTime(new Date(img.created * 1000).toISOString()) }}</span>
           </div>
           <!-- 大小 -->
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('大小') }}</span>
+            <span class="prop-label">{{ $t('大小') }}</span>
             <span class="text-xs text-slate-500">{{ formatFileSize(img.size) }}</span>
           </div>
         

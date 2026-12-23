@@ -27,7 +27,7 @@ export default toNative(ConfigService)
         <span class="form-label">{{ $t('浏览器标签页标题') }}</span>
         <input v-model="config.draft.server.title" type="text" :placeholder="$t('例如：内网机器、外部机器')" class="input" />
       </label>
-      <p class="form-help">{{ $t('仅登录后显示，并自动追加当前页面名称；留空使用 iSrvd。') }}</p>
+      <p class="form-help">{{ $t('仅登录后显示，并自动追加当前页面名称；留空使用 iSrvd') }}</p>
     </div>
     <div>
       <label class="block">
@@ -42,7 +42,7 @@ export default toNative(ConfigService)
         <span class="form-label">{{ $t('基础目录') }}</span>
         <input :value="config.draft.server.rootDirectory" type="text" class="input" readonly />
       </label>
-      <p class="form-help">{{ $t('基础目录由部署配置指定，修改后需重启服务。') }}</p>
+      <p class="form-help">{{ $t('基础目录由部署配置指定，修改后需重启服务') }}</p>
     </div>
 
     <div>

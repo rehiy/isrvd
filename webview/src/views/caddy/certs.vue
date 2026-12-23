@@ -133,7 +133,7 @@ export default toNative(CaddyCerts)
       <div class="toolbar-desktop">
         <div class="title-group">
           <div class="page-icon bg-cyan-500"><i class="fas fa-certificate text-white"></i></div>
-          <div class="min-w-0"><h1 class="title-text">{{ $t('SSL 证书') }}</h1><p class="text-xs text-slate-500 truncate">{{ $t('管理 Caddy 证书来源：文件、PEM、自动签发；已签发证书只读') }}</p></div>
+          <div class="min-w-0"><h1 class="title-text">{{ $t('SSL 证书') }}</h1><p class="title-subtitle-truncate">{{ $t('管理 Caddy 证书来源：文件、PEM、自动签发；已签发证书只读') }}</p></div>
         </div>
         <div class="action-group">
           <PageSearch v-model="searchText" search-key="caddy-certs" :placeholder="$t('请输入搜索关键词...')" focus-color="cyan" type-to-search />
@@ -147,7 +147,7 @@ export default toNative(CaddyCerts)
           <div class="page-icon bg-cyan-500"><i class="fas fa-certificate text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('SSL 证书') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('管理证书来源') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('管理证书来源') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -170,16 +170,16 @@ export default toNative(CaddyCerts)
     <div v-else-if="filteredCerts.length === 0" class="card-body">
       <div class="empty-state">
         <div class="empty-state-icon"><i class="fas fa-certificate text-4xl text-slate-300"></i></div>
-        <p class="text-slate-600 font-medium mb-1">{{ certs.length === 0 ? $t('暂无证书') : $t('未找到匹配证书') }}</p>
-        <p class="text-sm text-slate-400">{{ certs.length === 0 ? $t('点击「新建证书」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ certs.length === 0 ? $t('暂无证书') : $t('未找到匹配证书') }}</p>
+        <p class="empty-state-description">{{ certs.length === 0 ? $t('点击「新建证书」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
     <template v-else>
       <!-- 桌面端表格 -->
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('主体') }}</th>
               <th class="th">{{ $t('来源') }}</th>
               <th class="th">{{ $t('签发机构') }}</th>
@@ -188,9 +188,9 @@ export default toNative(CaddyCerts)
               <th class="w-32 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="cert in filteredCerts" :key="cert.key || cert.subject" class="hover:bg-slate-50 transition-colors">
-              <td class="px-4 py-3 max-w-[280px]">
+          <tbody class="data-table-body">
+            <tr v-for="cert in filteredCerts" :key="cert.key || cert.subject" class="data-table-row">
+              <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-cyan-400">
                     <i class="fas fa-certificate text-white text-sm"></i>
@@ -222,7 +222,7 @@ export default toNative(CaddyCerts)
       </div>
 
       <!-- 移动端卡片 -->
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <div v-for="cert in filteredCerts" :key="cert.key || cert.subject" class="card-interactive">
           <div class="card-info-row">
             <div class="list-icon bg-cyan-400">
@@ -235,11 +235,11 @@ export default toNative(CaddyCerts)
           </div>
 
           <div v-if="cert.issuer" class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('签发机构') }}</span>
+            <span class="prop-label">{{ $t('签发机构') }}</span>
             <span class="text-xs text-slate-500">{{ cert.issuer }}</span>
           </div>
           <div v-if="cert.notAfter" class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('有效期') }}</span>
+            <span class="prop-label">{{ $t('有效期') }}</span>
             <span :class="certExpireClass(cert.notAfter)" class="text-xs">{{ certExpireLabel(cert.notAfter, $t) }}</span>
           </div>
           <div v-if="cert.tags && cert.tags.length" class="card-prop-row-start">

@@ -598,12 +598,12 @@ export default toNative(ContainerStats)
               <div class="monitor-metrics-row">
                 <span>{{ $t('线程（含主线程）') }} <span class="tabular-nums text-slate-600">{{ statsData.pids }}</span></span>
                 <span v-if="statsData.pidsLimit > 0">{{ $t('限制') }} <span class="tabular-nums text-slate-600">{{ statsData.pidsLimit }}</span></span>
-                <div v-if="statsData.pidsLimit > 0" class="w-20 h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                  <div
-                    class="h-full rounded-full transition-all duration-500"
+                <div v-if="statsData.pidsLimit > 0" class="resource-meter h-1.5 w-20">
+                  <span
+                    class="duration-500"
                     :class="statsData.pids / statsData.pidsLimit > 0.9 ? 'bg-red-500' : statsData.pids / statsData.pidsLimit > 0.7 ? 'bg-amber-500' : 'bg-emerald-500'"
-                    :style="{ width: Math.min(statsData.pids / statsData.pidsLimit * 100, 100) + '%' }"
-                  ></div>
+                    :style="{ '--meter-width': Math.min(statsData.pids / statsData.pidsLimit * 100, 100) + '%' }"
+                  ></span>
                 </div>
               </div>
             </div>
@@ -617,7 +617,7 @@ export default toNative(ContainerStats)
                   </th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
+              <tbody class="data-table-body">
                 <tr v-for="(proc, idx) in statsData.processList.processes" :key="idx" class="hover:bg-slate-50">
                   <td v-for="(val, vi) in proc" :key="vi" class="px-3 py-1.5 whitespace-nowrap font-mono text-slate-600">{{ val }}</td>
                 </tr>

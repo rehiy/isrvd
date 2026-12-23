@@ -208,7 +208,7 @@ export default toNative(MonitorPage)
           </div>
           <div>
             <h1 class="title-text">{{ $t('系统监控') }}</h1>
-            <p class="text-xs text-slate-500">{{ $t('实时系统资源监控') }}</p>
+            <p class="title-subtitle">{{ $t('实时系统资源监控') }}</p>
           </div>
         </div>
         <div class="flex items-center gap-3">
@@ -218,6 +218,7 @@ export default toNative(MonitorPage)
               :key="range.value"
               type="button"
               :class="['tab-btn', selectedRange === range.value ? 'tab-btn-active text-blue-600' : 'tab-btn-inactive']"
+              :aria-pressed="selectedRange === range.value"
               @click="switchTimeRange(range.value)"
             >
               {{ $t(range.label) }}
@@ -233,7 +234,7 @@ export default toNative(MonitorPage)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('系统监控') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('实时系统资源监控') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('实时系统资源监控') }}</p>
           </div>
         </div>
       </div>
@@ -244,6 +245,7 @@ export default toNative(MonitorPage)
           :key="range.value"
           type="button"
           :class="['tab-btn flex-1 whitespace-nowrap', selectedRange === range.value ? 'tab-btn-active text-blue-600' : 'tab-btn-inactive']"
+          :aria-pressed="selectedRange === range.value"
           @click="switchTimeRange(range.value)"
         >
           {{ $t(range.label) }}
@@ -263,8 +265,8 @@ export default toNative(MonitorPage)
         <div class="empty-state-icon">
           <i class="fas fa-triangle-exclamation text-3xl text-slate-300"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ $t('获取系统信息失败') }}</p>
-        <p class="text-sm text-slate-400">{{ $t('请检查服务状态后刷新重试') }}</p>
+        <p class="empty-state-title">{{ $t('获取系统信息失败') }}</p>
+        <p class="empty-state-description">{{ $t('请检查服务状态后刷新重试') }}</p>
       </div>
     </div>
 

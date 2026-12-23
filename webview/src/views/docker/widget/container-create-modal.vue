@@ -197,7 +197,7 @@ export default toNative(ContainerCreateModal)
   <BaseModal ref="modalRef" v-model="isOpen" :title="$t('新建容器')" :loading="modalLoading" confirm-class="btn-emerald" :confirm-form="formId">
     <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <!-- 基础设置 -->
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div class="form-grid form-grid-sm gap-3">
         <div class="sm:col-span-2">
           <label class="form-label">{{ $t('镜像') }} <span class="text-red-500">*</span></label>
           <ImageSelect v-model="formData.image" :images="images" :placeholder="$t('请输入或选择镜像名')" />
@@ -246,19 +246,20 @@ export default toNative(ContainerCreateModal)
       </div>
 
       <!-- 高级选项 -->
-      <div class="border-t border-slate-200 pt-6">
-        <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
-          <i :class="['fas fa-chevron-down text-xs transition-transform', showAdvanced ? 'rotate-180' : '']" aria-hidden="true"></i>
-          {{ $t('高级选项') }}
+      <div>
+        <button type="button" class="form-disclosure" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
+          <i class="fas fa-sliders w-4 shrink-0 text-center" aria-hidden="true"></i>
+          <span>{{ $t('高级选项') }}</span>
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
         </button>
-        <div v-if="showAdvanced" class="mt-4 space-y-4">
+        <div v-if="showAdvanced" class="mt-3 space-y-4">
           <div>
             <label class="block">
               <span class="form-label">{{ $t('启动命令') }}</span>
               <input v-model="formData.cmd" type="text" :placeholder="$t('请输入启动命令')" class="input font-mono text-sm" />
             </label>
           </div>
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="form-grid form-grid-sm gap-3">
             <div>
               <label class="block">
                 <span class="form-label">{{ $t('重启策略') }}</span>
@@ -274,7 +275,7 @@ export default toNative(ContainerCreateModal)
               </label>
             </div>
           </div>
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="form-grid form-grid-sm gap-3">
             <div>
               <label class="block">
                 <span class="form-label">{{ $t('内存限制 (MB)') }}</span>
@@ -288,7 +289,7 @@ export default toNative(ContainerCreateModal)
               </label>
             </div>
           </div>
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="form-grid form-grid-sm gap-3">
             <div>
               <label class="block">
                 <span class="form-label">{{ $t('工作目录') }}</span>
@@ -306,15 +307,16 @@ export default toNative(ContainerCreateModal)
       </div>
 
       <!-- 安全配置 -->
-      <div class="border-t border-slate-200 pt-6">
-        <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="showSecurity" @click="showSecurity = !showSecurity">
-          <i :class="['fas fa-chevron-down text-xs transition-transform', showSecurity ? 'rotate-180' : '']" aria-hidden="true"></i>
-          {{ $t('安全配置') }}
+      <div>
+        <button type="button" class="form-disclosure" :aria-expanded="showSecurity" @click="showSecurity = !showSecurity">
+          <i class="fas fa-shield-halved w-4 shrink-0 text-center" aria-hidden="true"></i>
+          <span>{{ $t('安全配置') }}</span>
           <span v-if="formData.privileged || formData.capAdd?.length || formData.capDrop?.length" class="badge-xs bg-amber-100 text-amber-700">
             {{ [formData.privileged ? $t('特权') : '', formData.capAdd?.length ? `+${formData.capAdd.length}` : '', formData.capDrop?.length ? `-${formData.capDrop.length}` : ''].filter(Boolean).join(' ') }}
           </span>
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
         </button>
-        <div v-if="showSecurity" class="mt-4 space-y-4">
+        <div v-if="showSecurity" class="mt-3 space-y-4">
           <ToggleCard v-model="formData.privileged" :label="$t('特权模式')" :desc="$t('⚠️ 赋予容器所有主机权限，谨慎使用')" />
           <div>
             <label class="form-label">{{ $t('添加权限 (CapAdd)') }}</label>

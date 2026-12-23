@@ -184,13 +184,13 @@ export default toNative(ContainerDetail)
         <div v-if="portEntries.length" class="border-x border-b border-slate-200 rounded-b-xl overflow-hidden">
           <table class="w-full">
             <thead>
-              <tr class="bg-slate-100 border-b border-slate-200">
+              <tr class="data-table-heading">
                 <th class="th-sm">{{ $t('主机端口') }}</th>
                 <th class="th-sm">{{ $t('容器端口') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="[host, target] in portEntries" :key="host" class="hover:bg-slate-50 transition-colors">
+            <tbody class="data-table-body">
+              <tr v-for="[host, target] in portEntries" :key="host" class="data-table-row">
                 <td class="px-3 py-2 font-mono text-xs text-slate-700">{{ host }}</td>
                 <td class="px-3 py-2 font-mono text-xs text-slate-700">{{ target }}</td>
               </tr>
@@ -233,13 +233,13 @@ export default toNative(ContainerDetail)
         <div v-if="labelEntries.length" class="border-x border-b border-slate-200 rounded-b-xl overflow-hidden">
           <table class="w-full">
             <thead>
-              <tr class="bg-slate-100 border-b border-slate-200">
+              <tr class="data-table-heading">
                 <th class="th-sm">Key</th>
                 <th class="th-sm">Value</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="[key, value] in labelEntries" :key="key" class="hover:bg-slate-50 transition-colors">
+            <tbody class="data-table-body">
+              <tr v-for="[key, value] in labelEntries" :key="key" class="data-table-row">
                 <td class="px-3 py-2 font-mono text-xs text-slate-500">{{ key }}</td>
                 <td class="px-3 py-2 font-mono text-xs text-slate-700">{{ value }}</td>
               </tr>

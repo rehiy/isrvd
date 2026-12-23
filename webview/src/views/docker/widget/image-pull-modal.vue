@@ -187,7 +187,7 @@ export default toNative(ImagePullModal)
               <input v-model="formData.image" type="text" :placeholder="$t('请输入镜像引用')" required class="input font-mono" />
             </label>
             <p class="form-help">
-              {{ $t('未指定 tag 时默认拉取 latest；选择私有仓库时不需要重复填写仓库地址。') }}
+              {{ $t('未指定 tag 时默认拉取 latest；选择私有仓库时不需要重复填写仓库地址') }}
             </p>
           </div>
 

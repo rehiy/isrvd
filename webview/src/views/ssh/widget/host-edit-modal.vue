@@ -145,8 +145,10 @@ export default toNative(HostEditModal)
         <p class="form-help">{{ $t('可选') }}</p>
       </div>
 
+      <hr class="form-divider" />
+
       <!-- 认证信息 -->
-      <div class="border-t border-slate-200 pt-6 space-y-4">
+      <div class="space-y-4">
         <div>
           <label class="block">
             <span class="form-label">{{ $t('选择凭据') }}</span>

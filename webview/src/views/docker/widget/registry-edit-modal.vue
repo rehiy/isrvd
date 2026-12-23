@@ -99,7 +99,7 @@ export default toNative(RegistryEditModal)
         </label>
         <p class="form-help">{{ $t('可选') }}</p>
       </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div class="form-grid form-grid-md gap-3">
         <div>
           <label class="block">
             <span class="form-label">{{ $t('用户名') }}</span>

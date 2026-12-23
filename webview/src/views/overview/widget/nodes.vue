@@ -164,7 +164,7 @@ export default toNative(NodeResources)
     </div>
     <p v-if="portal.nodesLoadFailed" class="mt-3 text-sm text-amber-700">{{ $t('加载失败，请刷新重试') }}</p>
     <p v-else-if="portal.nodesLoading" class="mt-3 text-sm text-slate-500">{{ $t('加载中...') }}</p>
-    <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+    <div class="mt-3 overview-stat-grid">
       <article
         v-for="(node, index) in nodes" :key="node.id"
         class="resource-node"
@@ -208,7 +208,7 @@ export default toNative(NodeResources)
               :class="['resource-meter mt-1.5', 'resource-metric-' + metric.level, { 'resource-meter-split': metric.receivedShare != null }]"
               :title="metric.receivedShare != null ? $t('深色为下行占比，浅色为上行占比') : undefined" aria-hidden="true"
             >
-              <span :style="{ width: resourceMeterWidth(metric.receivedShare ?? metric.percent) }"></span>
+              <span :style="{ '--meter-width': resourceMeterWidth(metric.receivedShare ?? metric.percent) }"></span>
             </div>
           </div>
         </dl>

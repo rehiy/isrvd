@@ -180,7 +180,7 @@ export default toNative(AccountPasskeys)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">Passkey</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('绑定或移除用于免密登录的 Passkey') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('绑定或移除用于免密登录的 Passkey') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -197,7 +197,7 @@ export default toNative(AccountPasskeys)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">Passkey</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('绑定或移除用于免密登录的 Passkey') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('绑定或移除用于免密登录的 Passkey') }}</p>
           </div>
         </div>
         <button v-if="canRegister" type="button" class="btn btn-purple btn-square shrink-0" :title="$t('绑定新 Passkey')" :aria-label="$t('绑定新 Passkey')" :disabled="passkeyLoading" @click="openRegisterDialog">
@@ -220,7 +220,7 @@ export default toNative(AccountPasskeys)
       <div v-else-if="loadFailed && passkeyCredentials.length === 0" class="card-body">
         <div class="empty-state" role="status">
           <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
-          <p class="text-slate-600 font-medium mb-2">{{ $t('加载失败') }}</p>
+          <p class="empty-state-title mb-2">{{ $t('加载失败') }}</p>
           <button type="button" class="btn btn-secondary" @click="loadPasskeyCredentials">{{ $t('重试') }}</button>
         </div>
       </div>
@@ -229,24 +229,24 @@ export default toNative(AccountPasskeys)
           <div class="empty-state-icon">
             <i class="fas fa-fingerprint text-4xl text-slate-300"></i>
           </div>
-          <p class="text-slate-600 font-medium mb-1">{{ passkeyCredentials.length ? $t('未找到匹配凭据') : $t('暂无 Passkey') }}</p>
-          <p v-if="passkeyCredentials.length" class="text-sm text-slate-400">{{ $t('尝试更换关键词或清空搜索条件') }}</p>
-          <p v-else-if="canRegister" class="text-sm text-slate-400">{{ $t('点击上方「绑定新 Passkey」开始设置') }}</p>
+          <p class="empty-state-title">{{ passkeyCredentials.length ? $t('未找到匹配凭据') : $t('暂无 Passkey') }}</p>
+          <p v-if="passkeyCredentials.length" class="empty-state-description">{{ $t('尝试更换关键词或清空搜索条件') }}</p>
+          <p v-else-if="canRegister" class="empty-state-description">{{ $t('点击上方「绑定新 Passkey」开始设置') }}</p>
         </div>
       </div>
       <template v-else>
-        <div class="card-table hidden md:block">
-          <table class="w-full border-collapse">
+        <div class="card-table card-table-desktop">
+          <table class="data-table">
             <thead>
-              <tr class="bg-slate-100 border-b border-slate-200">
+              <tr class="data-table-heading">
                 <th class="th">{{ $t('凭证名称') }}</th>
                 <th class="th">{{ $t('创建时间') }}</th>
                 <th v-if="canRename || canDelete" class="w-28 th-right">{{ $t('操作') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="cred in filteredCredentials" :key="cred.idBase64" class="hover:bg-slate-50 transition-colors">
-                <td class="px-4 py-3 max-w-[280px]">
+            <tbody class="data-table-body">
+              <tr v-for="cred in filteredCredentials" :key="cred.idBase64" class="data-table-row">
+                <td class="td-resource">
                   <div class="inline-info">
                     <div class="row-icon bg-purple-400">
                       <i class="fas fa-fingerprint text-white text-sm"></i>
@@ -269,7 +269,7 @@ export default toNative(AccountPasskeys)
             </tbody>
           </table>
         </div>
-        <div class="card-body md:hidden space-y-3">
+        <div class="card-list-mobile">
           <div v-for="cred in filteredCredentials" :key="cred.idBase64" class="card-interactive">
             <div class="card-info-row">
               <div class="list-icon bg-purple-400">
@@ -333,10 +333,10 @@ export default toNative(AccountPasskeys)
           </label>
           <p class="form-help">{{ $t('可选') }} · {{ $t('如：MacBook Touch ID') }}</p>
         </div>
-        <p class="text-sm text-slate-500">
-          {{ $t('请确保您的设备支持 Passkey（如 Touch ID、Face ID 或安全密钥）。') }}
-        </p>
       </div>
+      <template #footer-note>
+        <p>{{ $t('请确保您的设备支持 Passkey（如 Touch ID、Face ID 或安全密钥）') }}</p>
+      </template>
       <template #confirm-text>
         {{ $t('绑定') }}
       </template>

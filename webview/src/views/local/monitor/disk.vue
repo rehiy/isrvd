@@ -269,7 +269,7 @@ export default toNative(SystemDisk)
         </div>
         <div v-if="diskIOByDevice(dp.device)" class="monitor-card-legend">
           <span class="monitor-series">
-            <span class="monitor-series-dot" :style="{ backgroundColor: usageLineColor(currentUsagePct(dp)) }"></span>{{ $t('使用率') }} <span class="tabular-nums text-slate-600">{{ currentUsagePct(dp) }}%</span>
+            <span class="monitor-series-dot" :style="{ '--series-color': usageLineColor(currentUsagePct(dp)) }"></span>{{ $t('使用率') }} <span class="tabular-nums text-slate-600">{{ currentUsagePct(dp) }}%</span>
           </span>
           <span class="monitor-series">
             <span class="monitor-series-dot bg-amber-500"></span>{{ $t('读取') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(currentDiskRate(diskIOHistoryKey(dp), 'read'), true) }}</span>

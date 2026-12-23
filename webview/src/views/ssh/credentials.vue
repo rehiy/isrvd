@@ -99,7 +99,7 @@ export default toNative(SSHCredentials)
           </div>
           <div>
             <h1 class="title-text">{{ $t('认证凭据') }}</h1>
-            <p class="text-xs text-slate-500">{{ $t('管理 SSH 认证凭据，可被多台主机复用') }}</p>
+            <p class="title-subtitle">{{ $t('管理 SSH 认证凭据，可被多台主机复用') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -120,7 +120,7 @@ export default toNative(SSHCredentials)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('认证凭据') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('可被多台主机复用') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('可被多台主机复用') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -150,7 +150,7 @@ export default toNative(SSHCredentials)
     <div v-else-if="loadFailed && credentials.length === 0" class="card-body">
       <div class="empty-state" role="status">
         <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
-        <p class="text-slate-600 font-medium mb-2">{{ $t('加载失败') }}</p>
+        <p class="empty-state-title mb-2">{{ $t('加载失败') }}</p>
         <button type="button" class="btn btn-secondary" @click="loadCredentials">{{ $t('重试') }}</button>
       </div>
     </div>
@@ -160,26 +160,26 @@ export default toNative(SSHCredentials)
         <div class="empty-state-icon">
           <i class="fas fa-id-card text-4xl text-slate-300"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ credentials.length === 0 ? $t('暂无认证凭据') : $t('未找到匹配凭据') }}</p>
-        <p class="text-sm text-slate-400">{{ credentials.length === 0 ? $t('点击右上角「添加凭据」创建可复用的认证凭据') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ credentials.length === 0 ? $t('暂无认证凭据') : $t('未找到匹配凭据') }}</p>
+        <p class="empty-state-description">{{ credentials.length === 0 ? $t('点击右上角「添加凭据」创建可复用的认证凭据') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
 
     <template v-else>
       <!-- 桌面端表格 -->
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('凭据名称') }}</th>
               <th class="w-36 th">{{ $t('用户名') }}</th>
               <th class="th">{{ $t('认证方式') }}</th>
               <th class="w-32 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="cred in filteredCredentials" :key="cred.id" class="hover:bg-slate-50 transition-colors">
-              <td class="px-4 py-3 max-w-[280px]">
+          <tbody class="data-table-body">
+            <tr v-for="cred in filteredCredentials" :key="cred.id" class="data-table-row">
+              <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-purple-400">
                     <i class="fas fa-id-card text-white text-sm"></i>
@@ -216,7 +216,7 @@ export default toNative(SSHCredentials)
       </div>
 
       <!-- 移动端卡片 -->
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <div v-for="cred in filteredCredentials" :key="cred.id" class="card-interactive">
           <div class="card-info-row">
             <div class="list-icon bg-purple-400 flex-shrink-0">
@@ -233,7 +233,7 @@ export default toNative(SSHCredentials)
             <code class="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-lg break-all">{{ cred.user }}</code>
           </div>
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('认证') }}</span>
+            <span class="prop-label">{{ $t('认证') }}</span>
             <span class="text-xs text-slate-500">
               <span v-if="cred.authType === 'privateKey'"><i class="fas fa-key text-amber-400 mr-1"></i>{{ $t('私钥') }}</span>
               <span v-else-if="cred.authType === 'password'"><i class="fas fa-lock text-slate-400 mr-1"></i>{{ $t('密码') }}</span>

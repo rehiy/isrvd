@@ -194,7 +194,7 @@ export default toNative(HttpMonitor)
 
 <template>
   <div class="space-y-4" :aria-busy="loading">
-    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+    <div class="overview-stat-grid">
       <div v-for="card in cards" :key="card.label" class="stat-card min-w-0">
         <div class="page-icon resource-service-icon"><i :class="['fas', card.icon]" aria-hidden="true"></i></div>
         <div class="min-w-0 flex-1">
@@ -214,7 +214,7 @@ export default toNative(HttpMonitor)
         </div>
         <MonitorLineChart ref="requestChartRef" :chart-key="chartPrefix + '-requests'" />
         <div class="monitor-card-legend">
-          <span class="monitor-series"><i class="monitor-series-dot" :style="{ backgroundColor: color }"></i>{{ $t(metric === 'latency' ? '平均请求耗时' : '请求速率') }}</span>
+          <span class="monitor-series"><i class="monitor-series-dot" :style="{ '--series-color': color }"></i>{{ $t(metric === 'latency' ? '平均请求耗时' : '请求速率') }}</span>
           <span v-if="metric === 'latency'" class="monitor-series"><i class="monitor-series-dot bg-amber-500"></i>{{ $t('P95 请求耗时') }}</span>
         </div>
       </section>
@@ -226,7 +226,7 @@ export default toNative(HttpMonitor)
         <MonitorLineChart ref="trafficChartRef" :chart-key="chartPrefix + '-traffic'" />
         <div class="monitor-card-legend">
           <span class="monitor-series"><i class="monitor-series-dot bg-emerald-500"></i>{{ $t('请求流量') }}</span>
-          <span class="monitor-series"><i class="monitor-series-dot" :style="{ backgroundColor: color }"></i>{{ $t('响应流量') }}</span>
+          <span class="monitor-series"><i class="monitor-series-dot" :style="{ '--series-color': color }"></i>{{ $t('响应流量') }}</span>
         </div>
       </section>
     </div>

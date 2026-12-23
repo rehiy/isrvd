@@ -109,7 +109,7 @@ export default toNative(Overview)
           </div>
           <div>
             <h1 class="title-text">{{ $t('资源概览') }}</h1>
-            <p class="text-xs text-slate-500">{{ $t('主机指标与容器运行状态') }}</p>
+            <p class="title-subtitle">{{ $t('主机指标与容器运行状态') }}</p>
           </div>
         </div>
         <button class="btn btn-secondary" :disabled="refreshing" :aria-busy="refreshing" @click="refreshAll">
@@ -124,7 +124,7 @@ export default toNative(Overview)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('资源概览') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('主机指标与容器运行状态') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('主机指标与容器运行状态') }}</p>
           </div>
         </div>
         <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="refreshing" :aria-busy="refreshing" @click="refreshAll">

@@ -122,7 +122,7 @@ export default toNative(ConfigLayout)
           </div>
           <div>
             <h1 class="title-text">{{ $t(pageTitle) }}</h1>
-            <p class="text-xs text-slate-500">{{ $t(pageDescription || '按分组管理服务器、认证、网关与容器参数') }}</p>
+            <p class="title-subtitle">{{ $t(pageDescription || '按分组管理服务器、认证、网关与容器参数') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -144,7 +144,7 @@ export default toNative(ConfigLayout)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t(pageTitle) }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t(pageDescription || '服务器、认证、网关与容器参数') }}</p>
+            <p class="title-subtitle-truncate">{{ $t(pageDescription || '服务器、认证、网关与容器参数') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -169,8 +169,8 @@ export default toNative(ConfigLayout)
           <div class="empty-state-icon">
             <i class="fas fa-lock text-4xl text-slate-300"></i>
           </div>
-          <p class="text-slate-600 font-medium mb-1">{{ $t('无权限查看系统配置') }}</p>
-          <p class="text-sm text-slate-400">{{ $t('请联系管理员调整账号权限') }}</p>
+          <p class="empty-state-title">{{ $t('无权限查看系统配置') }}</p>
+          <p class="empty-state-description">{{ $t('请联系管理员调整账号权限') }}</p>
         </div>
       </div>
 
@@ -186,7 +186,7 @@ export default toNative(ConfigLayout)
           <div class="empty-state-icon">
             <i class="fas fa-triangle-exclamation text-4xl text-red-400"></i>
           </div>
-          <p class="text-slate-600 font-medium mb-1">{{ $t('加载系统配置失败') }}</p>
+          <p class="empty-state-title">{{ $t('加载系统配置失败') }}</p>
           <p class="text-sm text-slate-400 mb-4">{{ $t('请检查网络或权限后重试') }}</p>
           <button type="button" class="btn btn-secondary" @click="config.load()">
             <i class="fas fa-rotate"></i>{{ $t('重新加载') }}

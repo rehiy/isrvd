@@ -108,8 +108,6 @@ export default toNative(NodePortMapModal)
 <template>
   <BaseModal v-model="isOpen" :title="editing ? $t('编辑转发') : $t('添加转发')" :loading="modalLoading" :confirm-disabled="invalid" :confirm-form="formId" confirm-class="btn-orange">
     <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
-      <p class="text-sm text-slate-600">{{ $t('中控监听指定端口，经隧道连接到节点上的目标地址，支持 TCP 与 UDP。') }}</p>
-
       <div>
         <label class="block">
           <span class="form-label">{{ $t('所属节点') }} <span class="text-red-500">*</span></span>
@@ -127,7 +125,7 @@ export default toNative(NodePortMapModal)
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="form-grid form-grid-sm">
         <div class="min-w-0">
           <label for="portmap-bind" class="form-label">{{ $t('监听地址') }}</label>
           <input id="portmap-bind" v-model="bind" type="text" placeholder="127.0.0.1" class="input font-mono" />
@@ -154,11 +152,13 @@ export default toNative(NodePortMapModal)
         </label>
         <p class="form-help">{{ $t('如：SSH') }}</p>
       </div>
-      <p class="modal-warning">
-        <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>{{ $t('转发的连接不经过 isrvd 认证，鉴权由目标应用负责；请勿转发无认证的服务。') }}
-      </p>
     </form>
 
+    <template #footer-note>
+      <p class="text-amber-700">
+        <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>{{ $t('转发的连接不经过 isrvd 认证，鉴权由目标应用负责；请勿转发无认证的服务。') }}
+      </p>
+    </template>
     <template #confirm-text>{{ editing ? $t('保存') : $t('添加') }}</template>
   </BaseModal>
 </template>

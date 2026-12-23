@@ -177,7 +177,7 @@ export default toNative(ComposeDeploy)
             </div>
             <div>
               <h1 class="title-text">{{ deployTitle }}</h1>
-              <p class="text-xs text-slate-500">{{ $t('直接粘贴 compose.yml，或从左侧应用市场选择模板后回填') }}</p>
+              <p class="title-subtitle">{{ $t('直接粘贴 compose.yml，或从左侧应用市场选择模板后回填') }}</p>
             </div>
           </div>
           <div class="action-group">
@@ -198,7 +198,7 @@ export default toNative(ComposeDeploy)
             </div>
             <div class="min-w-0 flex-1">
               <h1 class="title-text">{{ deployTitle }}</h1>
-              <p class="text-xs text-slate-500 truncate">{{ $t('粘贴 compose.yml，或从应用市场回填') }}</p>
+              <p class="title-subtitle-truncate">{{ $t('粘贴 compose.yml，或从应用市场回填') }}</p>
             </div>
           </div>
           <div class="action-group-sm">
@@ -247,7 +247,7 @@ export default toNative(ComposeDeploy)
             <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('或') }}</span>
             <!-- 隐藏真实 input，用自定义按钮触发 -->
             <label
-              :class="['inline-flex min-w-0 max-w-1/2 items-center gap-1.5 h-[46px] px-4 rounded-xl border text-sm font-medium cursor-pointer transition-colors select-none',
+              :class="['inline-flex min-w-0 max-w-1/2 items-center gap-1.5 form-control px-4 rounded-xl border text-sm font-medium cursor-pointer transition-colors select-none',
                        loading ? 'opacity-50 cursor-not-allowed' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50',
                        initFile ? 'border-blue-300 bg-blue-50 text-blue-600' : '']"
             >

@@ -154,7 +154,7 @@ export default toNative(ComposeMarketplace)
           <div class="page-icon bg-amber-500"><i class="fas fa-store text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('应用市场') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('选择应用后将自动跳转到部署页并回填模板') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('选择应用后将自动跳转到部署页并回填模板') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -169,7 +169,7 @@ export default toNative(ComposeMarketplace)
           <div class="page-icon bg-amber-500"><i class="fas fa-store text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('应用市场') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('选择后跳转部署页回填') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('选择后跳转部署页回填') }}</p>
           </div>
         </div>
         <div class="action-group-sm">

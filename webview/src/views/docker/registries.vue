@@ -123,7 +123,7 @@ export default toNative(Registries)
             </div>
             <div>
               <h1 class="title-text">{{ $t('镜像仓库') }}</h1>
-              <p class="text-xs text-slate-500">{{ $t('管理私有镜像仓库认证信息与镜像加速器') }}</p>
+              <p class="title-subtitle">{{ $t('管理私有镜像仓库认证信息与镜像加速器') }}</p>
             </div>
           </div>
           <div class="action-group">
@@ -144,7 +144,7 @@ export default toNative(Registries)
             </div>
             <div class="min-w-0">
               <h1 class="title-text">{{ $t('镜像仓库') }}</h1>
-              <p class="text-xs text-slate-500 truncate">{{ $t('管理仓库账号与加速器') }}</p>
+              <p class="title-subtitle-truncate">{{ $t('管理仓库账号与加速器') }}</p>
             </div>
           </div>
           <div class="action-group-sm">
@@ -173,7 +173,7 @@ export default toNative(Registries)
       <div v-else-if="loadFailed && registries.length === 0" class="card-body">
         <div class="empty-state" role="status">
           <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
-          <p class="text-slate-600 font-medium mb-2">{{ $t('加载失败') }}</p>
+          <p class="empty-state-title mb-2">{{ $t('加载失败') }}</p>
           <button type="button" class="btn btn-secondary" @click="loadRegistries">{{ $t('重试') }}</button>
         </div>
       </div>
@@ -181,28 +181,28 @@ export default toNative(Registries)
       <div v-else-if="!showDockerHub && filteredRegistries.length === 0" class="card-body">
         <div class="empty-state">
           <div class="empty-state-icon"><i class="fas fa-warehouse text-4xl text-slate-300" aria-hidden="true"></i></div>
-          <p class="text-slate-600 font-medium mb-1">{{ registries.length === 0 ? $t('暂无镜像仓库') : $t('未找到匹配仓库') }}</p>
-          <p class="text-sm text-slate-400">{{ registries.length === 0 ? $t('点击「新建仓库」创建私有镜像仓库') : $t('尝试更换关键词或清空搜索条件') }}</p>
+          <p class="empty-state-title">{{ registries.length === 0 ? $t('暂无镜像仓库') : $t('未找到匹配仓库') }}</p>
+          <p class="empty-state-description">{{ registries.length === 0 ? $t('点击「新建仓库」创建私有镜像仓库') : $t('尝试更换关键词或清空搜索条件') }}</p>
         </div>
       </div>
 
       <!-- Registry Table -->
       <template v-else>
         <!-- 桌面端表格视图 -->
-        <div class="card-table hidden md:block">
-          <table class="w-full border-collapse">
+        <div class="card-table card-table-desktop">
+          <table class="data-table">
             <thead>
-              <tr class="bg-slate-100 border-b border-slate-200">
+              <tr class="data-table-heading">
                 <th class="th">{{ $t('名称') }}</th>
                 <th class="th">{{ $t('地址') }}</th>
                 <th class="w-28 th">{{ $t('认证') }}</th>
                 <th class="w-28 th-right">{{ $t('操作') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="data-table-body">
               <!-- Docker Hub 行（始终显示） -->
-              <tr v-if="showDockerHub" class="hover:bg-slate-50 transition-colors">
-                <td class="px-4 py-3 max-w-[280px]">
+              <tr v-if="showDockerHub" class="data-table-row">
+                <td class="td-resource">
                   <div class="inline-info">
                     <div class="row-icon bg-purple-400">
                       <i class="fas fa-warehouse text-white text-sm"></i>
@@ -229,8 +229,8 @@ export default toNative(Registries)
                 <td class="px-4 py-3 text-right text-xs text-slate-400">—</td>
               </tr>
               <!-- 私有仓库行 -->
-              <tr v-for="reg in filteredRegistries" :key="reg.url" class="hover:bg-slate-50 transition-colors">
-                <td class="px-4 py-3 max-w-[280px]">
+              <tr v-for="reg in filteredRegistries" :key="reg.url" class="data-table-row">
+                <td class="td-resource">
                   <div class="inline-info">
                     <div class="row-icon bg-purple-400">
                       <i class="fas fa-warehouse text-white text-sm"></i>
@@ -266,7 +266,7 @@ export default toNative(Registries)
         </div>
 
         <!-- 移动端卡片视图 -->
-        <div class="card-body md:hidden space-y-3">
+        <div class="card-list-mobile">
           <!-- Docker Hub 卡片 -->
           <div v-if="showDockerHub" class="card-interactive">
             <div class="flex items-center justify-between mb-3">
@@ -287,14 +287,14 @@ export default toNative(Registries)
             </div>
             <template v-if="daemonMirrors.length > 0">
               <div v-for="mirror in daemonMirrors" :key="mirror" class="card-prop-row">
-                <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('加速') }}</span>
+                <span class="prop-label">{{ $t('加速') }}</span>
                 <code class="text-xs bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded truncate flex items-center gap-1">
                   <i class="fas fa-bolt text-sky-400 text-xs"></i>{{ mirror }}
                 </code>
               </div>
             </template>
             <div class="card-prop-row">
-              <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('认证') }}</span>
+              <span class="prop-label">{{ $t('认证') }}</span>
               <span class="text-xs text-slate-500"><i class="fas fa-lock-open text-slate-400 mr-1"></i>{{ $t('匿名') }}</span>
             </div>
           </div>
@@ -318,7 +318,7 @@ export default toNative(Registries)
               <code class="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded truncate">{{ reg.url }}</code>
             </div>
             <div class="card-prop-row">
-              <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('认证') }}</span>
+              <span class="prop-label">{{ $t('认证') }}</span>
               <span class="text-xs text-slate-500">
                 <template v-if="reg.username"><i class="fas fa-user text-slate-400 mr-1"></i>{{ reg.username }}</template>
                 <template v-else><i class="fas fa-lock-open text-slate-400 mr-1"></i>{{ $t('匿名') }}</template>

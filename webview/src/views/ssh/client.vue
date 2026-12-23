@@ -56,22 +56,41 @@ export default toNative(SSHClientPage)
     <div class="h-full page flex flex-col overflow-hidden">
       <!-- Toolbar -->
       <div class="page-toolbar page-toolbar-static">
-        <div class="flex items-center justify-between">
-          <div class="title-group">
-            <div class="page-icon bg-teal-500 flex-shrink-0">
+        <div class="toolbar-desktop">
+          <div class="title-group flex-1">
+            <div class="page-icon bg-teal-500">
               <i class="fas fa-terminal text-white text-sm"></i>
             </div>
             <div class="min-w-0">
               <h1 class="title-text">{{ host?.name || $t('SSH 终端') }}</h1>
-              <p class="text-xs text-slate-500 truncate">{{ host ? `${host.user} @ ${host.addr}` : $t('正在加载主机信息...') }}</p>
+              <p class="title-subtitle-truncate">{{ host ? `${host.user} @ ${host.addr}` : $t('正在加载主机信息...') }}</p>
             </div>
           </div>
           <div class="action-group">
-            <button v-if="!connected" class="btn btn-emerald" :aria-label="$t('连接终端')" @click="handleReconnect()">
-              <i class="fas fa-plug" aria-hidden="true"></i><span class="hidden md:inline">{{ $t('连接终端') }}</span>
+            <button v-if="!connected" type="button" class="btn btn-emerald" @click="handleReconnect()">
+              <i class="fas fa-plug" aria-hidden="true"></i>{{ $t('连接终端') }}
             </button>
-            <button v-else class="btn btn-secondary" :aria-label="$t('断开连接')" @click="handleDisconnect()">
-              <i class="fas fa-plug-circle-xmark" aria-hidden="true"></i><span class="hidden md:inline">{{ $t('断开连接') }}</span>
+            <button v-else type="button" class="btn btn-secondary" @click="handleDisconnect()">
+              <i class="fas fa-plug-circle-xmark" aria-hidden="true"></i>{{ $t('断开连接') }}
+            </button>
+          </div>
+        </div>
+        <div class="toolbar-mobile">
+          <div class="title-group flex-1">
+            <div class="page-icon bg-teal-500">
+              <i class="fas fa-terminal text-white text-sm"></i>
+            </div>
+            <div class="min-w-0">
+              <h1 class="title-text">{{ host?.name || $t('SSH 终端') }}</h1>
+              <p class="title-subtitle-truncate">{{ host ? `${host.user} @ ${host.addr}` : $t('正在加载主机信息...') }}</p>
+            </div>
+          </div>
+          <div class="action-group-sm">
+            <button v-if="!connected" type="button" class="btn btn-emerald btn-square" :aria-label="$t('连接终端')" @click="handleReconnect()">
+              <i class="fas fa-plug" aria-hidden="true"></i>
+            </button>
+            <button v-else type="button" class="btn btn-secondary btn-square" :aria-label="$t('断开连接')" @click="handleDisconnect()">
+              <i class="fas fa-plug-circle-xmark" aria-hidden="true"></i>
             </button>
           </div>
         </div>

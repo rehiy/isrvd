@@ -218,7 +218,7 @@ export default toNative(CaddyBasicAuth)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('基础认证') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('基于用户名 + 密码的路由 HTTP Basic 认证') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('基于用户名 + 密码的路由 HTTP Basic 认证') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -242,7 +242,7 @@ export default toNative(CaddyBasicAuth)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('基础认证') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('路由 HTTP Basic 认证') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('路由 HTTP Basic 认证') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -276,10 +276,10 @@ export default toNative(CaddyBasicAuth)
         <div class="empty-state-icon">
           <i class="fas fa-lock text-4xl text-slate-300"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">
+        <p class="empty-state-title">
           {{ routes.length === 0 ? $t('暂无基础认证') : $t('未找到匹配路由') }}
         </p>
-        <p class="text-sm text-slate-400">
+        <p class="empty-state-description">
           {{ routes.length === 0 ? $t('点击「配置认证」为任意路由启用 HTTP Basic 认证') : $t('尝试更换关键词或清空搜索条件') }}
         </p>
       </div>
@@ -288,10 +288,10 @@ export default toNative(CaddyBasicAuth)
     <!-- 列表 -->
     <template v-else>
       <!-- 桌面端表格 -->
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('路由') }}</th>
               <th class="th">{{ $t('转发头') }}</th>
               <th class="th">{{ $t('账号') }}</th>
@@ -299,9 +299,9 @@ export default toNative(CaddyBasicAuth)
               <th class="w-24 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="route in filteredRoutes" :key="route.index" class="hover:bg-slate-50 transition-colors">
-              <td class="px-4 py-3 max-w-[280px]">
+          <tbody class="data-table-body">
+            <tr v-for="route in filteredRoutes" :key="route.index" class="data-table-row">
+              <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-cyan-400">
                     <i class="fas fa-lock text-white text-sm"></i>
@@ -366,7 +366,7 @@ export default toNative(CaddyBasicAuth)
       </div>
 
       <!-- 移动端卡片 -->
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <div v-for="route in filteredRoutes" :key="route.index" class="card-interactive">
           <div class="card-info-row">
             <div class="list-icon bg-cyan-400">

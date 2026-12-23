@@ -77,7 +77,6 @@ export default toNative(NodeCreateModal)
   <BaseModal v-model="isOpen" :title="$t('接入节点')" :loading="modalLoading" :show-confirm="!token" :confirm-disabled="!name.trim()" :confirm-form="formId" confirm-class="btn-orange">
     <!-- 接入命令：仅在创建成功后展示 -->
     <div v-if="token" class="space-y-4">
-      <p class="text-sm text-slate-600">{{ $t('token 仅在创建时显示，请妥善保存；长期有效，仅允许一个客户端在线。') }}</p>
       <div>
         <div class="flex items-center justify-between mb-2">
           <span class="text-sm font-medium text-slate-700">{{ $t('裸机安装') }}</span>
@@ -109,6 +108,9 @@ export default toNative(NodeCreateModal)
       </div>
     </form>
 
+    <template v-if="token" #footer-note>
+      <p>{{ $t('token 仅在创建时显示，请妥善保存；长期有效，仅允许一个客户端在线') }}</p>
+    </template>
     <template #confirm-text>{{ $t('生成令牌') }}</template>
   </BaseModal>
 </template>

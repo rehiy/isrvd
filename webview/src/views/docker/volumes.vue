@@ -92,7 +92,7 @@ export default toNative(Volumes)
           </div>
           <div>
             <h1 class="title-text">{{ $t('数据卷') }}</h1>
-            <p class="text-xs text-slate-500">{{ $t('管理 Docker 数据卷，持久化容器数据') }}</p>
+            <p class="title-subtitle">{{ $t('管理 Docker 数据卷，持久化容器数据') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -113,7 +113,7 @@ export default toNative(Volumes)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('数据卷') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('管理容器数据卷') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('管理容器数据卷') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -144,27 +144,27 @@ export default toNative(Volumes)
         <div class="empty-state-icon">
           <i class="fas fa-database text-4xl text-slate-300"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ volumes.length === 0 ? $t('暂无数据卷') : $t('未找到匹配数据卷') }}</p>
-        <p class="text-sm text-slate-400">{{ volumes.length === 0 ? $t('点击「新建卷」创建数据卷') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ volumes.length === 0 ? $t('暂无数据卷') : $t('未找到匹配数据卷') }}</p>
+        <p class="empty-state-description">{{ volumes.length === 0 ? $t('点击「新建卷」创建数据卷') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
 
     <!-- Volume List -->
     <template v-else>
       <!-- 桌面端表格视图 -->
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('名称') }}</th>
               <th class="th">{{ $t('挂载点') }}</th>
               <th class="w-36 th">{{ $t('创建时间') }}</th>
               <th class="w-32 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="vol in filteredVolumes" :key="vol.name" class="hover:bg-slate-50 transition-colors">
-              <td class="px-4 py-3 max-w-[280px]">
+          <tbody class="data-table-body">
+            <tr v-for="vol in filteredVolumes" :key="vol.name" class="data-table-row">
+              <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-amber-400">
                     <i class="fas fa-database text-white text-sm"></i>
@@ -194,7 +194,7 @@ export default toNative(Volumes)
       </div>
 
       <!-- 移动端卡片视图 -->
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <div v-for="vol in filteredVolumes" :key="vol.name" class="card-interactive">
           <!-- 顶部：卷信息和图标 -->
           <div class="card-info-row">
@@ -216,7 +216,7 @@ export default toNative(Volumes)
 
           <!-- 创建时间 -->
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('创建时间') }}</span>
+            <span class="prop-label">{{ $t('创建时间') }}</span>
             <span class="text-xs text-slate-500">{{ formatTime(vol.createdAt) }}</span>
           </div>
           

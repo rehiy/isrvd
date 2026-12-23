@@ -73,7 +73,7 @@ export default toNative(AccountTokens)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">API Key</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('创建用于自动化调用的账号令牌') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('创建用于自动化调用的账号令牌') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -108,7 +108,7 @@ export default toNative(AccountTokens)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">API Key</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('自动化调用令牌') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('自动化调用令牌') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -160,7 +160,9 @@ export default toNative(AccountTokens)
             </form>
           </section>
 
-          <section class="max-w-4xl space-y-4 border-t border-slate-200 pt-5">
+          <hr class="form-divider max-w-4xl" />
+
+          <section class="max-w-4xl space-y-4">
             <div class="flex items-center justify-between gap-3">
               <div class="inline-info">
                 <span class="card-icon" :class="newToken ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400'">
@@ -168,7 +170,7 @@ export default toNative(AccountTokens)
                 </span>
                 <div class="min-w-0">
                   <h2 class="text-sm font-semibold text-slate-700 truncate">{{ $t('生成结果') }}</h2>
-                  <p class="text-xs text-slate-400 mt-0.5 truncate">{{ $t('令牌只在创建后显示一次。') }}</p>
+                  <p class="text-xs text-slate-400 mt-0.5 truncate">{{ $t('令牌只在创建后显示一次') }}</p>
                 </div>
               </div>
               <button v-if="newToken" class="btn-icon btn-icon-slate flex-shrink-0" :title="$t('关闭')" @click="dismissNewToken()">
@@ -184,7 +186,7 @@ export default toNative(AccountTokens)
 
             <div v-else class="flex items-center gap-3 rounded-lg border border-dashed border-slate-200 px-4 py-5 text-slate-400">
               <i class="fas fa-arrow-up-right-from-square text-sm"></i>
-              <span class="text-sm">{{ $t('填写名称后点击创建，生成的令牌会显示在这里。') }}</span>
+              <span class="text-sm">{{ $t('填写名称后点击创建，生成的令牌会显示在这里') }}</span>
             </div>
           </section>
         </div>
@@ -198,7 +200,7 @@ export default toNative(AccountTokens)
             </div>
           </section>
 
-          <section class="space-y-3 border-t border-slate-200 pt-5">
+          <section class="space-y-3">
             <h2 class="section-title">{{ $t('安全策略') }}</h2>
             <div class="space-y-3 text-xs text-slate-500">
               <div class="flex items-start gap-2">
@@ -224,8 +226,8 @@ export default toNative(AccountTokens)
         <div class="empty-state-icon">
           <i class="fas fa-lock text-4xl text-slate-300"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ $t('无权限创建 API Key') }}</p>
-        <p class="text-sm text-slate-400">{{ $t('请联系管理员调整账号权限') }}</p>
+        <p class="empty-state-title">{{ $t('无权限创建 API Key') }}</p>
+        <p class="empty-state-description">{{ $t('请联系管理员调整账号权限') }}</p>
       </div>
     </div>
   </div>

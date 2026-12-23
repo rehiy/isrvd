@@ -123,7 +123,7 @@ export default toNative(CaddyGlobalConfig)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('全局选项') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('配置 TLS 自动化、日志级别与服务参数') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('配置 TLS 自动化、日志级别与服务参数') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -145,7 +145,7 @@ export default toNative(CaddyGlobalConfig)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('全局选项') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('TLS、日志与服务参数') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('TLS、日志与服务参数') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -172,15 +172,15 @@ export default toNative(CaddyGlobalConfig)
         <p class="text-slate-500">{{ portal.hasPerm('GET /api/caddy/global') ? $t('加载失败，请刷新重试') : $t('没有权限') }}</p>
       </div>
     </div>
-    <fieldset v-else class="card-body max-w-4xl space-y-4" :disabled="saving || !portal.hasPerm('PUT /api/caddy/global')">
-      <div class="divide-y divide-slate-100">
+    <fieldset v-else class="card-body max-w-4xl" :disabled="saving || !portal.hasPerm('PUT /api/caddy/global')">
+      <div class="space-y-6">
         <!-- 证书签发 -->
-        <div class="pb-6">
+        <div>
           <div class="config-section-heading mb-4">
             <h2 class="config-section-title">{{ $t('证书签发') }}</h2>
             <p class="config-section-description">{{ $t('配置 ACME 签发、自签证书与按需 TLS') }}</p>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4" :class="{ 'opacity-50 pointer-events-none': localCerts }">
+          <div class="form-grid form-grid-md mb-4" :class="{ 'opacity-50 pointer-events-none': localCerts }">
             <div>
               <label class="block">
                 <span class="form-label">{{ $t('ACME 邮箱') }}</span>
@@ -212,7 +212,7 @@ export default toNative(CaddyGlobalConfig)
         </div>
 
         <!-- 系统 -->
-        <div class="pt-6">
+        <div>
           <div class="config-section-heading mb-4">
             <h2 class="config-section-title">{{ $t('系统') }}</h2>
             <p class="config-section-description">{{ $t('配置日志级别、输出格式与优雅关闭等待时间') }}</p>

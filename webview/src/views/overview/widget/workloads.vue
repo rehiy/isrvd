@@ -344,7 +344,7 @@ export default toNative(WorkloadsOverview)
       <span class="spinner-md"></span><span class="text-sm text-slate-500">{{ $t('加载中...') }}</span>
     </div>
     <template v-else-if="containers">
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+      <div class="overview-stat-grid">
         <div v-for="card in summaryCards" :key="card.label" class="stat-card min-w-0">
           <div class="page-icon resource-service-icon"><i :class="['fas', card.icon]"></i></div>
           <div class="min-w-0 flex-1">

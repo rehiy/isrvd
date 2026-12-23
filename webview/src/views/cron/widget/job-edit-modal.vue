@@ -158,7 +158,7 @@ export default toNative(JobEditModal)
         <p class="form-help">{{ $t('可选') }}</p>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="form-grid form-grid-md">
         <div>
           <div class="form-label">
             <label for="cron-job-schedule">{{ $t('执行计划') }}</label> <span class="text-red-500">*</span>
@@ -178,7 +178,7 @@ export default toNative(JobEditModal)
       </div>
 
       <!-- 宿主机类型：工作目录 + 超时 -->
-      <div v-if="!isDockerType" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div v-if="!isDockerType" class="form-grid form-grid-md">
         <div>
           <label class="block">
             <span class="form-label">{{ $t('工作目录') }}</span>

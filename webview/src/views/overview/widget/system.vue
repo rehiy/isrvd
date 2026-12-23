@@ -316,7 +316,7 @@ export default toNative(SystemOverview)
         </div>
       </div>
 
-      <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+      <div class="mt-4 overview-stat-grid">
         <div v-for="card in statCards" :key="card.label" :class="['stat-card min-w-0', 'resource-metric-' + card.level]">
           <div class="page-icon resource-metric-icon">
             <i :class="['fas', card.icon]"></i>
@@ -341,7 +341,7 @@ export default toNative(SystemOverview)
               class="resource-meter mt-2.5" :class="{ 'resource-meter-split': card.receivedShare !== null }"
               :title="card.receivedShare !== null ? $t('深色为下行占比，浅色为上行占比') : undefined" aria-hidden="true"
             >
-              <span :style="{ width: resourceMeterWidth(card.receivedShare ?? card.percent) }"></span>
+              <span :style="{ '--meter-width': resourceMeterWidth(card.receivedShare ?? card.percent) }"></span>
             </div>
           </div>
         </div>
@@ -357,8 +357,8 @@ export default toNative(SystemOverview)
           </div>
           <div class="ml-auto flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:w-auto sm:justify-end sm:gap-x-6">
             <div class="flex shrink-0 items-center gap-3 text-xs text-slate-400">
-              <span class="monitor-series"><i class="monitor-series-dot" :style="{ backgroundColor: cpuColor }" aria-hidden="true"></i>CPU</span>
-              <span class="monitor-series"><i class="monitor-series-dot" :style="{ backgroundColor: memoryColor }" aria-hidden="true"></i>{{ $t('内存') }}</span>
+              <span class="monitor-series"><i class="monitor-series-dot" :style="{ '--series-color': cpuColor }" aria-hidden="true"></i>CPU</span>
+              <span class="monitor-series"><i class="monitor-series-dot" :style="{ '--series-color': memoryColor }" aria-hidden="true"></i>{{ $t('内存') }}</span>
             </div>
             <div class="tab-group ml-auto shrink-0">
               <button

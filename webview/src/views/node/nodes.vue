@@ -100,7 +100,7 @@ export default toNative(NodeManage)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('节点管理') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('接入受管机，并切换到节点进行管理') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('接入受管机，并切换到节点进行管理') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -121,7 +121,7 @@ export default toNative(NodeManage)
           </div>
           <div class="min-w-0">
             <h1 class="title-text whitespace-normal">{{ $t('节点管理') }}</h1>
-            <p class="text-xs text-slate-500 truncate">{{ $t('接入并管理受管机') }}</p>
+            <p class="title-subtitle-truncate">{{ $t('接入并管理受管机') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -153,8 +153,8 @@ export default toNative(NodeManage)
         <div class="empty-state-icon">
           <i class="fas fa-triangle-exclamation text-4xl text-amber-500"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ $t('加载失败') }}</p>
-        <p class="text-sm text-slate-400">{{ $t('请检查网络或权限后刷新重试') }}</p>
+        <p class="empty-state-title">{{ $t('加载失败') }}</p>
+        <p class="empty-state-description">{{ $t('请检查网络或权限后刷新重试') }}</p>
       </div>
     </div>
 
@@ -163,17 +163,17 @@ export default toNative(NodeManage)
         <div class="empty-state-icon">
           <i class="fas fa-sitemap text-4xl text-slate-300"></i>
         </div>
-        <p class="text-slate-600 font-medium mb-1">{{ portal.nodes.length === 0 ? $t('暂无受管节点') : $t('未找到匹配节点') }}</p>
-        <p class="text-sm text-slate-400">{{ portal.nodes.length === 0 ? $t('点击右上角「接入节点」生成令牌，并在受管机上以 agent 模式启动') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ portal.nodes.length === 0 ? $t('暂无受管节点') : $t('未找到匹配节点') }}</p>
+        <p class="empty-state-description">{{ portal.nodes.length === 0 ? $t('点击右上角「接入节点」生成令牌，并在受管机上以 agent 模式启动') : $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
 
     <template v-else>
       <!-- 桌面端表格 -->
-      <div class="card-table hidden md:block">
-        <table class="w-full border-collapse">
+      <div class="card-table card-table-desktop">
+        <table class="data-table">
           <thead>
-            <tr class="bg-slate-100 border-b border-slate-200">
+            <tr class="data-table-heading">
               <th class="th">{{ $t('节点') }}</th>
               <th class="w-32 th">{{ $t('状态') }}</th>
               <th class="th">{{ $t('系统') }}</th>
@@ -182,9 +182,9 @@ export default toNative(NodeManage)
               <th class="w-44 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="node in filteredNodes" :key="node.id" class="hover:bg-slate-50 transition-colors">
-              <td class="px-4 py-3 max-w-[280px]">
+          <tbody class="data-table-body">
+            <tr v-for="node in filteredNodes" :key="node.id" class="data-table-row">
+              <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-orange-400">
                     <i class="fas fa-server text-white text-sm"></i>
@@ -211,7 +211,7 @@ export default toNative(NodeManage)
       </div>
 
       <!-- 移动端卡片 -->
-      <div class="card-body md:hidden space-y-3">
+      <div class="card-list-mobile">
         <div v-for="node in filteredNodes" :key="node.id" class="card-interactive">
           <div class="card-info-row">
             <div class="list-icon bg-orange-400">
@@ -224,20 +224,20 @@ export default toNative(NodeManage)
           </div>
 
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('状态') }}</span>
+            <span class="prop-label">{{ $t('状态') }}</span>
             <span class="text-xs" :class="statusClass(node)">{{ statusText(node) }}</span>
             <i v-if="featureHint(node)" class="fas fa-triangle-exclamation text-amber-500 text-xs ml-1.5" :title="featureHint(node)"></i>
           </div>
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('系统') }}</span>
+            <span class="prop-label">{{ $t('系统') }}</span>
             <span class="text-xs text-slate-500">{{ platformText(node) }}</span>
           </div>
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('版本') }}</span>
+            <span class="prop-label">{{ $t('版本') }}</span>
             <span class="text-xs text-slate-500">{{ node.agentVersion || '-' }}</span>
           </div>
           <div class="card-prop-row">
-            <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('延迟') }}</span>
+            <span class="prop-label">{{ $t('延迟') }}</span>
             <span class="text-xs text-slate-500">{{ latencyText(node) }}</span>
           </div>
 
