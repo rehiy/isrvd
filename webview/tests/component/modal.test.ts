@@ -1,11 +1,14 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
+import { h } from 'vue'
 
+import Dropdown from '@/component/dropdown.vue'
 import BaseModal from '@/component/modal.vue'
 
-function mountModal() {
+function mountModal(slots?: { 'footer-note': string }) {
     return mount(BaseModal, {
         props: { modelValue: false, title: '弹窗' },
+        slots,
         global: {
             mocks: { $t: (key: string) => key },
             stubs: { Teleport: true }
@@ -18,14 +21,35 @@ function layerOf(wrapper: ReturnType<typeof mountModal>) {
 }
 
 describe('component/modal', () => {
+    it('renders notes before the actions and labels the sole footer action Cancel', async () => {
+        const modal = mountModal({ 'footer-note': '<p>注意事项</p>' })
+        try {
+            await modal.setProps({ modelValue: true, showConfirm: false })
+            const footer = modal.get('.modal-footer')
+            const note = footer.get('.modal-footer-note')
+            expect(note.text()).toBe('注意事项')
+            expect(note.attributes('tabindex')).toBeUndefined()
+            expect(note.element.nextElementSibling).toBe(footer.get('.modal-footer-actions').element)
+            const actions = footer.findAll('button')
+            expect(actions).toHaveLength(1)
+            expect(actions[0].text()).toBe('取消')
+            expect(modal.get('button[aria-label="取消"]').find('.fa-times').exists()).toBe(true)
+            await actions[0].trigger('click')
+            expect(modal.emitted('cancel')).toEqual([[]])
+            expect(modal.emitted('update:modelValue')).toEqual([[false]])
+        } finally {
+            modal.unmount()
+        }
+    })
+
     it('stacks a nested dialog above the dialog that opened it', async () => {
         const editor = mountModal()
         const confirm = mountModal()
         try {
             await editor.setProps({ modelValue: true })
-            expect(layerOf(editor)).toBe(50)
+            expect(layerOf(editor)).toBe(0)
             await confirm.setProps({ modelValue: true })
-            expect(layerOf(confirm)).toBe(51)
+            expect(layerOf(confirm)).toBe(1)
             expect(layerOf(confirm)).toBeGreaterThan(layerOf(editor))
         } finally {
             confirm.unmount()
@@ -43,18 +67,33 @@ describe('component/modal', () => {
             await firstConfirm.setProps({ modelValue: true })
             await firstConfirm.setProps({ modelValue: false })
             await secondConfirm.setProps({ modelValue: true })
-            expect(layerOf(secondConfirm)).toBe(51)
+            expect(layerOf(secondConfirm)).toBe(1)
             expect(layerOf(secondConfirm)).toBeGreaterThan(layerOf(editor))
 
             await editor.setProps({ modelValue: false })
             await next.setProps({ modelValue: true })
-            expect(layerOf(next)).toBe(51)
-            expect(layerOf(next)).toBe(layerOf(secondConfirm))
+            expect(layerOf(next)).toBeGreaterThan(layerOf(secondConfirm))
         } finally {
             next.unmount()
             secondConfirm.unmount()
             firstConfirm.unmount()
             editor.unmount()
+        }
+    })
+
+    it('places a teleported dropdown above its owning dialog', async () => {
+        const modal = mount(BaseModal, {
+            props: { modelValue: false },
+            slots: { default: () => h(Dropdown, { open: true }, { default: () => '选项' }) },
+            global: { mocks: { $t: (key: string) => key }, stubs: { Teleport: true } }
+        })
+        try {
+            await modal.setProps({ modelValue: true })
+            await flushPromises()
+            const panel = modal.get<HTMLElement>('.dropdown-panel').element
+            expect(panel.style.getPropertyValue('--dropdown-layer')).toBe(`calc(var(--layer-modal) + ${layerOf(modal)} * 2 + 1)`)
+        } finally {
+            modal.unmount()
         }
     })
 
@@ -64,10 +103,10 @@ describe('component/modal', () => {
         try {
             await editor.setProps({ modelValue: true })
             await confirm.setProps({ modelValue: true })
-            expect(layerOf(confirm)).toBe(51)
+            expect(layerOf(confirm)).toBe(1)
             await confirm.setProps({ modelValue: false })
             await confirm.setProps({ modelValue: true })
-            expect(layerOf(confirm)).toBe(51)
+            expect(layerOf(confirm)).toBe(1)
             expect(layerOf(confirm)).toBeGreaterThan(layerOf(editor))
         } finally {
             confirm.unmount()

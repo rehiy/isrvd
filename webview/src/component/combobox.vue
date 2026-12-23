@@ -104,11 +104,11 @@ class Combobox extends Vue {
     }
 
     // ─── 方法 ───
-    isSelected(value: string) {
-        return this.multiple ? this.selected.includes(value) : this.singleValue === value
+    isSelected(value: string | null) {
+        return value !== null && (this.multiple ? this.selected.includes(value) : this.singleValue === value)
     }
 
-    optionAttrs(value: string, key = value) {
+    optionAttrs(value: string | null, key = value ?? '') {
         const id = this.optionsId + '-' + encodeURIComponent(key)
         return {
             id,
@@ -250,10 +250,10 @@ export default toNative(Combobox)
   <Dropdown v-model:open="dropdownOpen" :max-height="maxHeight" :align="align">
     <template #trigger="{ open }">
       <div
-        class="input min-h-[46px] flex items-center gap-2"
+        class="input flex items-center"
         :class="[
           open ? '!border-primary-400' : '',
-          multiple ? 'flex-wrap gap-1.5' : '',
+          multiple ? 'flex-wrap gap-1.5 min-h-(--form-control-height)' : 'form-control gap-2',
           disabled ? 'cursor-not-allowed bg-slate-50 opacity-60' : 'cursor-text'
         ]"
         :aria-disabled="disabled"

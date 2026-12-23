@@ -122,8 +122,9 @@ export default toNative(IconSelect)
 <template>
   <div>
     <!-- 触发按钮 -->
-    <div
-      class="input flex items-center gap-2 cursor-pointer hover:border-primary-400 transition-colors min-w-0 w-full min-h-[46px]"
+    <button
+      type="button"
+      class="input form-control flex items-center gap-2 cursor-pointer hover:border-primary-400 transition-colors min-w-0"
       :title="$t(modelValue || placeholder)"
       @click="openModal"
     >
@@ -131,8 +132,8 @@ export default toNative(IconSelect)
       <span class="truncate text-sm flex-1 text-left" :class="modelValue ? 'text-slate-600' : 'text-slate-400'">
         {{ $t(modelValue || placeholder) }}
       </span>
-      <i class="fas fa-chevron-right text-slate-300 text-xs flex-shrink-0"></i>
-    </div>
+      <i class="fas fa-chevron-right text-slate-300 text-xs flex-shrink-0" aria-hidden="true"></i>
+    </button>
 
     <!-- 图标选择 Modal -->
     <BaseModal v-model="isOpen" :title="$t('选择图标')" :show-confirm="false">

@@ -8,12 +8,6 @@ class NotificationManager extends Vue {
     portal = usePortal()
 
     // ─── 方法 ───
-    notificationStyle(type: string) {
-        return type === 'error'
-            ? 'bg-red-500 text-white shadow-lg shadow-red-500/30'
-            : 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30'
-    }
-
     notificationIcon(type: string) {
         return type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'
     }
@@ -33,13 +27,13 @@ export default toNative(NotificationManager)
         leave-from-class="opacity-100 translate-x-0"
         leave-to-class="opacity-0 translate-x-4"
       >
-        <div v-for="item in portal.notifications" :key="item.id" :role="item.type === 'error' ? 'alert' : 'status'" :class="['flex items-center px-5 py-4 rounded-xl min-w-0 sm:min-w-80 motion-safe:animate-slide-down', notificationStyle(item.type)]">
-          <div class="row-icon bg-white/20 mr-3">
+        <div v-for="item in portal.notifications" :key="item.id" :data-type="item.type" class="notification">
+          <div class="row-icon" aria-hidden="true">
             <i :class="['fas', notificationIcon(item.type)]"></i>
           </div>
-          <span class="flex-1 min-w-0 break-words font-medium">{{ item.message }}<span v-if="item.count > 1" class="ml-1.5 inline-block rounded-full bg-white/25 px-2 text-xs font-semibold tabular-nums">×{{ item.count }}</span></span>
-          <button type="button" :aria-label="$t('关闭')" class="btn-icon-sm text-white! hover:text-white! hover:bg-white/20!" @click="portal.clearNotification(item.id)">
-            <i class="fas fa-times"></i>
+          <span :role="item.type === 'error' ? 'alert' : 'status'" class="min-w-0 flex-1 font-medium wrap-anywhere">{{ item.message }}<span v-if="item.count > 1" class="badge-xs ml-1.5 font-semibold tabular-nums">×{{ item.count }}</span></span>
+          <button type="button" :aria-label="$t('关闭')" class="btn-icon-sm" @click="portal.clearNotification(item.id)">
+            <i class="fas fa-times" aria-hidden="true"></i>
           </button>
         </div>
       </TransitionGroup>

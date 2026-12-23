@@ -98,12 +98,13 @@ class ImageSelect extends Vue {
         return (bytes / (1024 * 1024 * 1024)).toFixed(1) + ' GB'
     }
 
+    matchingImages(query: string) {
+        return query ? this.images.filter(img => img.repoTags?.some(t => t.toLowerCase().includes(query))) : this.images
+    }
+
     groupedBy(query: string): ImageGroup[] {
-        const list = query
-            ? this.images.filter(img => img.repoTags?.some(t => t.toLowerCase().includes(query)))
-            : this.images
         const groups: Record<string, ImageGroup> = Object.create(null)
-        for (const img of list) {
+        for (const img of this.matchingImages(query)) {
             const domain = this.domainOf(img.repoTags?.[0] || '')
             ;(groups[domain] ||= { domain, images: [] }).images.push(img)
         }
@@ -124,15 +125,9 @@ class ImageSelect extends Vue {
         })
     }
 
-    imageSelectable(image: DockerImageInfo) {
-        return !!image.repoTags?.[0] && image.repoTags[0] !== '<none>:<none>'
-    }
-
-    matchCount(query: string) {
-        if (!query) {
-            return this.images.length
-        }
-        return this.images.filter(img => img.repoTags?.some(t => t.toLowerCase().includes(query))).length
+    selectableTag(image: DockerImageInfo) {
+        const tag = image.repoTags?.[0]
+        return tag && tag !== '<none>:<none>' ? tag : null
     }
 }
 
@@ -142,41 +137,41 @@ export default toNative(ImageSelect)
 <template>
   <Combobox :model-value="modelValue" :placeholder="$t(placeholder)" :disabled="disabled" max-height="360px" @update:model-value="$emit('update:modelValue', $event)">
     <template #hint-extra="{ query }">
-      <span class="text-xs text-slate-400">{{ matchCount(query.toLowerCase()) }} {{ $t('个匹配') }}</span>
+      <span class="text-xs text-slate-400">{{ matchingImages(query.toLowerCase()).length }} {{ $t('个匹配') }}</span>
     </template>
 
     <template #default="{ query, select, isSelected, optionAttrs }">
-      <div v-for="group in groupedBy(query)" :key="group.domain" class="border-b border-slate-100 last:border-0">
+      <div v-for="group in groupedBy(query)" :key="group.domain" class="select-group" :style="{ '--select-group-color': domainColor(group.domain) }">
         <div class="select-search-header">
-          <i :class="['text-xs', domainIcon(group.domain)]" :style="{ color: domainColor(group.domain) }"></i>
+          <i class="text-xs select-group-icon" :class="domainIcon(group.domain)"></i>
           <span class="text-xs font-semibold text-slate-600">{{ domainLabel(group.domain) }}</span>
           <span class="text-xs text-slate-400">{{ group.images.length }}</span>
         </div>
         <div class="select-list">
           <button
             v-for="img in group.images" :key="img.id + '-' + (img.repoTags?.[0] ?? '')" type="button"
-            v-bind="optionAttrs(img.repoTags?.[0] || '', group.domain + ':' + img.id + ':' + (img.repoTags?.[0] || ''))"
-            :class="['w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed', isSelected(img.repoTags?.[0]) ? 'bg-primary-50 border border-primary-200' : 'hover:bg-slate-50 border border-transparent']"
-            :disabled="disabled || !imageSelectable(img)" :aria-pressed="isSelected(img.repoTags?.[0])"
-            @click="imageSelectable(img) && select(img.repoTags[0])"
+            v-bind="optionAttrs(selectableTag(img), group.domain + ':' + img.id + ':' + (img.repoTags?.[0] || ''))"
+            class="select-item select-item-primary"
+            :disabled="disabled || !selectableTag(img)"
+            @click="selectableTag(img) && select(img.repoTags[0])"
           >
-            <div class="row-icon" :style="{ background: domainColor(group.domain) + '15' }">
-              <i :class="['text-xs', domainIcon(group.domain)]" :style="{ color: domainColor(group.domain) }"></i>
+            <div class="row-icon select-item-icon">
+              <i class="text-xs" :class="domainIcon(group.domain)"></i>
             </div>
             <div class="flex-1 min-w-0">
               <div class="text-sm font-medium text-slate-700 truncate">{{ img.repoTags?.[0] || img.shortId }}</div>
               <div class="text-xs text-slate-400">{{ img.shortId }} · {{ formatSize(img.size) }}</div>
             </div>
-            <i v-if="isSelected(img.repoTags?.[0])" class="fas fa-check text-primary-500 text-xs"></i>
+            <i v-if="isSelected(selectableTag(img))" class="fas fa-check text-primary-500 text-xs" aria-hidden="true"></i>
           </button>
         </div>
       </div>
     </template>
 
     <template #empty="{ query }">
-      <div v-if="groupedBy(query.toLowerCase()).length === 0" class="py-8 text-center">
-        <i class="fas fa-search text-slate-300 text-2xl mb-2"></i>
-        <p class="text-sm text-slate-400">{{ images.length === 0 ? $t('无可用镜像') : $t('无匹配镜像') }}</p>
+      <div v-if="matchingImages(query.toLowerCase()).length === 0" class="select-empty">
+        <i class="fas fa-search select-empty-icon"></i>
+        <p class="empty-state-description">{{ images.length === 0 ? $t('无可用镜像') : $t('无匹配镜像') }}</p>
       </div>
     </template>
 

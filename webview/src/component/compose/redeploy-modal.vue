@@ -286,7 +286,7 @@ export default toNative(RedeployModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="title" :loading="busy" :confirm-loading="submitting" inline-footer-note :confirm-disabled="!canSubmit" max-width-class="max-w-6xl" body-class="px-4 py-4 sm:px-6 overflow-y-auto space-y-4" confirm-class="btn-emerald" @confirm="handleConfirm">
+  <BaseModal v-model="isOpen" :title="title" :loading="busy" :confirm-loading="submitting" :confirm-disabled="!canSubmit" max-width-class="max-w-6xl" body-class="px-4 py-4 sm:px-6 overflow-y-auto space-y-4" confirm-class="btn-emerald" @confirm="handleConfirm">
     <section class="space-y-2" :aria-label="$t('配置版本')">
       <h2 class="text-sm font-semibold text-slate-700">{{ $t('配置版本') }}</h2>
       <div class="compose-version-toolbar">
@@ -308,10 +308,6 @@ export default toNative(RedeployModal)
       <p v-if="canReadHistory && historyError" class="text-sm text-red-500" role="alert">{{ $t('部署记录加载失败') }}</p>
     </section>
 
-    <div v-if="loadError" class="flex flex-wrap items-center gap-2" role="alert">
-      <span class="text-sm text-red-500">{{ loadedContent ? $t('配置加载失败，已保留原内容') : $t('配置加载失败') }}</span>
-      <button type="button" class="btn-icon-sm" :title="$t('重试加载配置')" @click="requestLoad(lastLoad.force, lastLoad.revision)"><i class="fas fa-rotate"></i></button>
-    </div>
     <section class="space-y-3" :aria-label="$t('配置文件')" :aria-busy="modalLoading">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="inline-info flex-wrap">
@@ -325,7 +321,7 @@ export default toNative(RedeployModal)
       </div>
       <div v-if="showDiff && diffFiles.length" class="space-y-3">
         <ConfigDiff v-for="file in diffFiles" :key="file.filename" v-bind="file" />
-        <p class="form-help">{{ $t('对比已读取的文本，不代表实时配置或部署结果。') }}</p>
+        <p class="form-help">{{ $t('对比已读取的文本，不代表实时配置或部署结果') }}</p>
       </div>
       <div v-show="!showDiff || !diffFiles.length" class="space-y-3">
         <div class="tab-group w-fit lg:hidden" role="group" :aria-label="$t('配置文件')">
@@ -334,25 +330,22 @@ export default toNative(RedeployModal)
         </div>
         <div class="compose-editor-grid grid gap-4 lg:grid-cols-2">
           <div class="min-w-0" :class="activeFile === 'compose.yml' ? '' : 'hidden lg:block'" @focusin="activeFile = 'compose.yml'">
-            <ComposeEditor v-model="composeContent" class="editor-file" :disabled="busy" :line-wrapping="false" height="clamp(220px, calc(100dvh - var(--compose-editor-offset)), 560px)">
-              <template #help>
-                <p class="form-help" :class="loadedRevision ? 'text-amber-700' : 'text-slate-500'" :title="warning">{{ configWarning }}</p>
-              </template>
-            </ComposeEditor>
+            <ComposeEditor v-model="composeContent" class="editor-file" :disabled="busy" :line-wrapping="false" height="clamp(220px, calc(100dvh - var(--compose-editor-offset)), 560px)" />
           </div>
           <div class="min-w-0" :class="activeFile === '.env' ? '' : 'hidden lg:block'" @focusin="activeFile = '.env'">
-            <ComposeEditor v-model="envContent" class="editor-file" filename=".env" :disabled="busy" :line-wrapping="false" height="clamp(220px, calc(100dvh - var(--compose-editor-offset)), 560px)">
-              <template #help>
-                <p class="form-help">{{ $t('每行 KEY=VALUE，用于 Compose 变量插值') }}</p>
-                <p class="form-help lg:hidden" :class="loadedRevision ? 'text-amber-700' : 'text-slate-500'" :title="warning">{{ configWarning }}</p>
-              </template>
-            </ComposeEditor>
+            <ComposeEditor v-model="envContent" class="editor-file" filename=".env" :disabled="busy" :line-wrapping="false" height="clamp(220px, calc(100dvh - var(--compose-editor-offset)), 560px)" />
           </div>
         </div>
       </div>
-      <p v-if="showDiff && diffFiles.length" class="form-help" :class="loadedRevision ? 'text-amber-700' : 'text-slate-500'" :title="warning">{{ configWarning }}</p>
     </section>
 
+    <template #footer-note>
+      <p v-if="loadError" class="text-red-500" role="alert">{{ loadedContent ? $t('配置加载失败，已保留原内容') : $t('配置加载失败') }}</p>
+      <p :class="{ 'text-amber-700': loadedRevision }" :title="warning">{{ configWarning }}</p>
+    </template>
+    <template v-if="loadError" #footer-note-action>
+      <button type="button" class="btn-icon-sm shrink-0" :disabled="busy" :aria-label="$t('重试加载配置')" :title="$t('重试加载配置')" @click="requestLoad(lastLoad.force, lastLoad.revision)"><i class="fas fa-rotate" aria-hidden="true"></i></button>
+    </template>
     <template #confirm-text>{{ confirmText }}</template>
   </BaseModal>
 </template>

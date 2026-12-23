@@ -81,6 +81,13 @@ class App extends Vue {
         }
     }
 
+    openMobileMenu() {
+        if (this.portal.copilot.sidebarOpen) {
+            this.portal.copilot.toggleSidebar()
+        }
+        this.mobileMenuOpen = true
+    }
+
     @Watch('mobileMenuOpen')
     onMobileMenuChange(open: boolean) {
         if (!open) {
@@ -183,7 +190,7 @@ export default toNative(App)
         :class="sidebarCollapsed ? 'lg:left-16' : 'lg:left-64'"
       >
         <!-- 移动端菜单切换按钮 -->
-        <button ref="mobileMenuButton" type="button" class="btn-icon btn-icon-slate lg:hidden" :aria-label="$t('展开菜单')" :aria-expanded="mobileMenuOpen" aria-controls="app-navigation" @click="mobileMenuOpen = true">
+        <button ref="mobileMenuButton" type="button" class="btn-icon btn-icon-slate lg:hidden" :aria-label="$t('展开菜单')" :aria-expanded="mobileMenuOpen" aria-controls="app-navigation" @click="openMobileMenu">
           <i class="fas fa-bars text-slate-600"></i>
         </button>
 

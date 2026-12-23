@@ -77,11 +77,11 @@ describe('component/compose', () => {
         try {
             await wrapper.vm.show()
             const unchanged = wrapper.get<HTMLButtonElement>('button.btn-emerald')
-            const footer = unchanged.element.parentElement
-            expect(footer?.textContent).not.toContain('项目：actual-project')
-            expect(wrapper.get('.editor-file:first-child .form-help').text()).toBe(target === 'docker' ? '重建将停止并替换关联容器。' : '更新将替换运行中的服务实例。')
-            expect(wrapper.find('.modal-footer-note').exists()).toBe(false)
-            expect(wrapper.find('.modal-footer .modal-warning').exists()).toBe(false)
+            const footer = wrapper.get('.modal-footer')
+            const warning = target === 'docker' ? '重建将停止并替换关联容器。' : '更新将替换运行中的服务实例。'
+            expect(footer.text()).not.toContain('项目：actual-project')
+            expect(footer.get('.modal-footer-note').text()).toBe(warning)
+            expect(wrapper.get('section[aria-label="配置文件"]').text()).not.toContain(warning)
             expect(unchanged.element.disabled).toBe(true)
             unchanged.element.click()
             expect(redeploy).not.toHaveBeenCalled()
@@ -120,7 +120,7 @@ describe('component/compose', () => {
             expect(busyConfirm.element.disabled).toBe(true)
             expect(busyConfirm.attributes('aria-busy')).toBe('true')
             expect(busyConfirm.find('.fa-spinner').exists()).toBe(true)
-            expect(wrapper.get<HTMLButtonElement>('button[aria-label="关闭"]').element.disabled).toBe(true)
+            expect(wrapper.get<HTMLButtonElement>('button[aria-label="取消"]').element.disabled).toBe(true)
             finish({ success: true })
             await flushPromises()
             expect(wrapper.emitted('success')).toHaveLength(1)
@@ -144,7 +144,7 @@ describe('component/compose', () => {
             expect(confirm.element.disabled).toBe(true)
             expect(confirm.attributes('aria-busy')).toBe('false')
             expect(confirm.find('.fa-spinner').exists()).toBe(false)
-            expect(wrapper.get('.modal-footer').classes()).toContain('modal-footer-inline')
+            expect(wrapper.get('.modal-footer').text()).not.toContain('正在读取配置...')
             const files = wrapper.get('section[aria-label="配置文件"]')
             expect(files.attributes('aria-busy')).toBe('true')
             expect(files.get('[role="status"][aria-label="正在读取配置..."]').find('.fa-spinner').exists()).toBe(true)
@@ -166,19 +166,29 @@ describe('component/compose', () => {
         }
     })
 
-    it('keeps read failures visible and preserves the original configuration', async () => {
+    it('shows read failures and retry in the footer and preserves the original configuration', async () => {
         vi.mocked(api.composeDockerInspect)
             .mockResolvedValueOnce({ success: true, payload: { content: 'original' } })
             .mockRejectedValueOnce(new Error('read failed'))
+            .mockResolvedValueOnce({ success: true, payload: { content: 'reloaded' } })
         const wrapper = mountEditor('docker')
         try {
             await wrapper.vm.show()
             await wrapper.get('button[title="刷新"]').trigger('click')
             await flushPromises()
-            expect(wrapper.get('[role="alert"]').text()).toContain('配置加载失败，已保留原内容')
+            const note = wrapper.get('.modal-footer-note')
+            const text = note.get('.modal-footer-note-text')
+            expect(text.get('[role="alert"]').text()).toContain('配置加载失败，已保留原内容')
             expect(wrapper.get<HTMLTextAreaElement>('textarea[aria-label="compose"]').element.value).toBe('original')
-            expect(wrapper.find('button[title="重试加载配置"]').exists()).toBe(true)
             expect(wrapper.get('button.btn-emerald').find('.fa-spinner').exists()).toBe(false)
+            const retry = note.get<HTMLButtonElement>('button[aria-label="重试加载配置"]')
+            expect(text.element.contains(retry.element)).toBe(false)
+            expect(retry.element.disabled).toBe(false)
+            await retry.trigger('click')
+            await flushPromises()
+            expect(api.composeDockerInspect).toHaveBeenLastCalledWith('demo', true)
+            expect(wrapper.find('.modal-footer-note [role="alert"]').exists()).toBe(false)
+            expect(wrapper.get<HTMLTextAreaElement>('textarea[aria-label="compose"]').element.value).toBe('reloaded')
         } finally {
             wrapper.unmount()
         }
@@ -272,10 +282,9 @@ describe('component/compose', () => {
             expect(wrapper.get<HTMLTextAreaElement>('textarea[aria-label=".env"]').element.value).toBe('MODE=saved')
             expect(wrapper.get('button.btn-emerald').text()).toBe('使用此配置重建')
             expect(wrapper.get('option[value=""]').text()).toBe(currentLabel)
-            const help = wrapper.get('.editor-file:first-child .form-help')
-            expect(help.text()).toContain('数据卷与数据库内容不会恢复')
-            expect(help.text()).not.toContain('重建将停止并替换关联容器')
-            expect(wrapper.find('.modal-footer-note').exists()).toBe(false)
+            const note = wrapper.get('.modal-footer-note')
+            expect(note.text()).toContain('数据卷与数据库内容不会恢复')
+            expect(note.text()).not.toContain('重建将停止并替换关联容器')
         } finally {
             wrapper.unmount()
         }
@@ -300,8 +309,8 @@ describe('component/compose', () => {
             const confirm = wrapper.get<HTMLButtonElement>('button.btn-emerald')
             expect(confirm.text()).toBe('使用此配置更新')
             expect(confirm.element.disabled).toBe(false)
-            expect(wrapper.get('section[aria-label="配置文件"]').text()).toContain('数据卷与数据库内容不会恢复')
-            expect(confirm.element.parentElement?.textContent).not.toContain('数据卷与数据库内容不会恢复')
+            expect(wrapper.get('.modal-footer-note').text()).toContain('数据卷与数据库内容不会恢复')
+            expect(wrapper.get('section[aria-label="配置文件"]').text()).not.toContain('数据卷与数据库内容不会恢复')
             await confirm.trigger('click')
             expect(redeploy).toHaveBeenCalledExactlyOnceWith('demo', { content: 'saved', envContent: '' })
         } finally {

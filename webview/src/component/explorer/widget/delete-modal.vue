@@ -68,13 +68,15 @@ export default toNative(DeleteModal)
       <p class="text-lg text-slate-700 break-words">
         {{ $t('确定要删除') }} <strong class="text-slate-900">{{ targetText }}</strong> {{ $t('吗？') }}
       </p>
-      <p class="text-sm text-red-600 mt-3">
+    </div>
+    <p v-if="files.length > 1" class="detail-value-mono mt-4">{{ previewText }}</p>
+    <template #footer-note>
+      <p class="text-red-600">
         <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>
         <span v-if="hasDir">{{ $t('包含目录，目录及其内容将被删除；') }}</span>
         {{ $t('此操作不可恢复！') }}
       </p>
-    </div>
-    <p v-if="files.length > 1" class="detail-value-mono mt-4">{{ previewText }}</p>
+    </template>
     <template #confirm-text>{{ $t('确认删除') }}</template>
   </BaseModal>
 </template>

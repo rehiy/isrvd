@@ -75,6 +75,10 @@ class Dropdown extends Vue {
             width: this.align === 'match' || this.align === 'match-right' ? rect.width + 'px' : 'max-content',
             maxWidth: this.maxWidth ? `min(${this.maxWidth}, ${availableWidth}px)` : availableWidth + 'px',
         }
+        const ownerLayer = this.containerRef.closest<HTMLElement>('.modal-backdrop')?.style.getPropertyValue('--modal-layer')
+        if (ownerLayer) {
+            style['--dropdown-layer'] = `calc(var(--layer-modal) + ${ownerLayer} * 2 + 1)`
+        }
 
         if (this.actualPlacement === 'top') {
             style.bottom = (viewportHeight - rect.top + this.offset) + 'px'
@@ -125,6 +129,9 @@ class Dropdown extends Vue {
         document.addEventListener('click', this.handleClickOutside, true)
         window.addEventListener('resize', this.handleScroll)
         document.addEventListener('scroll', this.handleScroll, true)
+        if (this.isOpen) {
+            void this.computePlacement()
+        }
     }
 
     unmounted() {

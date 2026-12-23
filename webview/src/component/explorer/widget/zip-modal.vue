@@ -56,8 +56,10 @@ export default toNative(ZipModal)
       <p class="text-lg text-slate-700 break-words">
         {{ $t('确定要压缩') }} <strong class="text-slate-900">{{ file.name }}</strong> {{ $t('吗？') }}
       </p>
-      <p class="text-sm text-slate-500 mt-3">{{ $t('压缩后的文件将保存在当前目录') }}</p>
     </div>
+    <template v-if="file" #footer-note>
+      <p>{{ $t('压缩后的文件将保存在当前目录') }}</p>
+    </template>
     <template #confirm-text>{{ $t('压缩') }}</template>
   </BaseModal>
 </template>

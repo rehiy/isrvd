@@ -448,8 +448,8 @@ export default toNative(ExplorerPanel)
           <div class="empty-state-icon">
             <i class="fas fa-triangle-exclamation text-4xl text-slate-300"></i>
           </div>
-          <p class="text-slate-600 font-medium mb-1">{{ $t('加载失败') }}</p>
-          <p class="text-sm text-slate-400">{{ $t('请检查网络或权限后刷新重试') }}</p>
+          <p class="empty-state-title">{{ $t('加载失败') }}</p>
+          <p class="empty-state-description">{{ $t('请检查网络或权限后刷新重试') }}</p>
         </div>
       </div>
 
@@ -457,18 +457,18 @@ export default toNative(ExplorerPanel)
       <div v-else-if="filteredFiles.length === 0" class="card-body pointer-events-none">
         <div class="empty-state">
           <div class="empty-state-icon"><i class="fas fa-folder-open text-4xl text-slate-300"></i></div>
-          <p class="text-slate-600 font-medium mb-1">{{ files.length === 0 ? $t('此目录为空') : $t('未找到匹配文件') }}</p>
-          <p class="text-sm text-slate-400">{{ files.length === 0 ? $t('上传文件或创建新目录开始使用') : $t('尝试更换关键词或清空搜索条件') }}</p>
+          <p class="empty-state-title">{{ files.length === 0 ? $t('此目录为空') : $t('未找到匹配文件') }}</p>
+          <p class="empty-state-description">{{ files.length === 0 ? $t('上传文件或创建新目录开始使用') : $t('尝试更换关键词或清空搜索条件') }}</p>
         </div>
       </div>
 
       <!-- ─── 文件列表 ────────────────────────────────────────────────────────── -->
       <template v-else>
         <!-- 桌面端表格 -->
-        <div :class="showMobileView ? 'card-table hidden md:block' : 'card-table'">
-          <table class="w-full border-collapse">
+        <div :class="showMobileView ? 'card-table card-table-desktop' : 'card-table'">
+          <table class="data-table">
             <thead>
-              <tr class="bg-slate-100 border-b border-slate-200">
+              <tr class="data-table-heading">
                 <th v-if="canSelect" class="w-12 th">
                   <label class="check-label" :title="$t('选择全部可见文件')">
                     <input type="checkbox" class="rounded border-slate-300 text-primary-500" :checked="allVisibleSelected" @change="toggleAllVisible()">
@@ -481,14 +481,14 @@ export default toNative(ExplorerPanel)
                 <th class="w-48 th-right">{{ $t('操作') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="file in filteredFiles" :key="file.path" class="hover:bg-slate-50 transition-colors">
+            <tbody class="data-table-body">
+              <tr v-for="file in filteredFiles" :key="file.path" class="data-table-row">
                 <td v-if="canSelect" class="px-4 py-3 w-12">
                   <label class="check-label" :title="$t('选择 {0}', file.name)">
                     <input type="checkbox" class="rounded border-slate-300 text-primary-500" :aria-label="$t('选择 {0}', file.name)" :checked="isSelected(file)" @change="toggleFileSelection(file)">
                   </label>
                 </td>
-                <td class="px-4 py-3 max-w-[280px]">
+                <td class="td-resource">
                   <div class="inline-info">
                     <div :class="['row-icon', file.isDir ? 'bg-amber-400' : 'bg-blue-400']">
                       <i :class="getFileIcon(file)" class="text-white text-sm"></i>
@@ -556,7 +556,7 @@ export default toNative(ExplorerPanel)
         </div>
 
         <!-- 移动端卡片视图 -->
-        <div v-if="showMobileView" class="card-body md:hidden space-y-3">
+        <div v-if="showMobileView" class="card-list-mobile">
           <div v-for="file in filteredFiles" :key="file.path" class="card-interactive">
             <div class="card-info-row">
               <label v-if="canSelect" class="check-label flex-shrink-0">
@@ -573,7 +573,7 @@ export default toNative(ExplorerPanel)
               </div>
             </div>
             <div class="card-prop-row">
-              <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('修改时间') }}</span>
+              <span class="prop-label">{{ $t('修改时间') }}</span>
               <span class="text-xs text-slate-500">{{ formatModTime(file.modTime) }}</span>
             </div>
             <div class="card-prop-row-start">

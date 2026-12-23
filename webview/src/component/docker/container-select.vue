@@ -34,12 +34,13 @@ class ContainerSelect extends Vue {
         return 'text-slate-400'
     }
 
+    matchingContainers(query: string) {
+        return query ? this.containers.filter(c => c.name.toLowerCase().includes(query)) : this.containers
+    }
+
     groupedBy(query: string): HostGroup[] {
-        const list = query
-            ? this.containers.filter(c => c.name.toLowerCase().includes(query))
-            : this.containers
         const groups: Record<string, HostGroup> = Object.create(null)
-        for (const c of list) {
+        for (const c of this.matchingContainers(query)) {
             const nets = c.networks?.length ? c.networks : [this.$t('默认')]
             for (const net of nets) {
                 (groups[net] ||= { network: net, containers: [] }).containers.push(c)
@@ -55,10 +56,6 @@ class ContainerSelect extends Vue {
             return a.network.localeCompare(b.network)
         })
     }
-
-    matchCount(query: string) {
-        return query ? this.containers.filter(c => c.name.toLowerCase().includes(query)).length : this.containers.length
-    }
 }
 
 export default toNative(ContainerSelect)
@@ -67,13 +64,13 @@ export default toNative(ContainerSelect)
 <template>
   <Combobox :model-value="modelValue" :placeholder="$t(placeholder)" :disabled="disabled" @update:model-value="$emit('update:modelValue', $event)">
     <template #hint-extra="{ query }">
-      <span class="text-xs text-slate-400">{{ matchCount(query.toLowerCase()) }} {{ $t('个匹配') }}</span>
+      <span class="text-xs text-slate-400">{{ matchingContainers(query.toLowerCase()).length }} {{ $t('个匹配') }}</span>
     </template>
 
     <template #default="{ query, select, isSelected, optionAttrs }">
-      <div v-for="group in groupedBy(query)" :key="group.network" class="border-b border-slate-100 last:border-0">
+      <div v-for="group in groupedBy(query)" :key="group.network" class="select-group" :style="{ '--select-group-color': networkColor(group.network) }">
         <div class="select-search-header">
-          <i class="fas fa-network-wired text-xs" :style="{ color: networkColor(group.network) }"></i>
+          <i class="fas fa-network-wired text-xs select-group-icon"></i>
           <span class="text-xs font-semibold text-slate-600">{{ group.network }}</span>
           <span class="text-xs text-slate-400">{{ group.containers.length }}</span>
         </div>
@@ -81,11 +78,11 @@ export default toNative(ContainerSelect)
           <button
             v-for="c in group.containers" :key="group.network + '-' + c.id" type="button"
             v-bind="optionAttrs(c.name, group.network + ':' + c.id)"
-            :class="['w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-all duration-150', isSelected(c.name) ? 'bg-primary-50 border border-primary-200' : 'hover:bg-slate-50 border border-transparent']"
-            :disabled="disabled" :aria-pressed="isSelected(c.name)" @click="select(c.name)"
+            class="select-item select-item-primary"
+            :disabled="disabled" @click="select(c.name)"
           >
-            <div class="row-icon" :style="{ background: networkColor(group.network) + '15' }">
-              <i class="fas fa-cube text-xs" :style="{ color: networkColor(group.network) }"></i>
+            <div class="row-icon select-item-icon">
+              <i class="fas fa-cube text-xs"></i>
             </div>
             <div class="flex-1 min-w-0">
               <div class="text-sm font-medium text-slate-700 truncate">{{ c.name }}</div>
@@ -101,9 +98,9 @@ export default toNative(ContainerSelect)
     </template>
 
     <template #empty="{ query }">
-      <div v-if="groupedBy(query.toLowerCase()).length === 0" class="py-8 text-center">
-        <i class="fas fa-search text-slate-300 text-2xl mb-2"></i>
-        <p class="text-sm text-slate-400">{{ containers.length === 0 ? $t('无可用容器') : $t('无匹配容器') }}</p>
+      <div v-if="matchingContainers(query.toLowerCase()).length === 0" class="select-empty">
+        <i class="fas fa-search select-empty-icon"></i>
+        <p class="empty-state-description">{{ containers.length === 0 ? $t('无可用容器') : $t('无匹配容器') }}</p>
       </div>
     </template>
 

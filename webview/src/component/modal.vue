@@ -4,8 +4,7 @@ import { Component, Prop, Ref, Vue, Watch, toNative } from 'vue-facing-decorator
 const openDialogs: HTMLDivElement[] = []
 
 // 弹窗层级栈：后打开的弹窗压在前一个之上，避免嵌套弹窗（如确认框）被遮住
-const MODAL_LAYER_BASE = 50
-const modalLayers: symbol[] = []
+const modalLayers: number[] = []
 
 function topDialog() {
     return openDialogs[openDialogs.length - 1]
@@ -22,7 +21,6 @@ class BaseModal extends Vue {
     @Prop({ type: Boolean, default: false }) readonly loading!: boolean
     @Prop({ type: Boolean, default: undefined }) readonly confirmLoading!: boolean | undefined
     @Prop({ type: String, default: '' }) readonly confirmForm!: string
-    @Prop({ type: Boolean, default: false }) readonly inlineFooterNote!: boolean
     @Prop({ type: Boolean, default: false }) readonly confirmDisabled!: boolean
     @Prop({ type: Boolean, default: false }) readonly allowCloseWhileLoading!: boolean
     @Prop({ type: String, default: 'btn-primary' }) readonly confirmClass!: string
@@ -37,8 +35,8 @@ class BaseModal extends Vue {
     // ─── 数据属性 ───
     isOpen = this.modelValue
     mouseDownTarget: EventTarget | null = null
-    layer = MODAL_LAYER_BASE
-    private layerToken: symbol | null = null
+    layer = 0
+    private layerAcquired = false
     private activeDialog: HTMLDivElement | null = null
     private previousFocus: HTMLElement | null = null
 
@@ -73,23 +71,23 @@ class BaseModal extends Vue {
 
     // ─── 层级 ───
     private acquireLayer() {
-        if (this.layerToken) {
+        if (this.layerAcquired) {
             return
         }
-        this.layerToken = Symbol('modal')
-        modalLayers.push(this.layerToken)
-        this.layer = MODAL_LAYER_BASE + modalLayers.length - 1
+        this.layer = (modalLayers[modalLayers.length - 1] ?? -1) + 1
+        modalLayers.push(this.layer)
+        this.layerAcquired = true
     }
 
     private releaseLayer() {
-        if (!this.layerToken) {
+        if (!this.layerAcquired) {
             return
         }
-        const index = modalLayers.indexOf(this.layerToken)
+        const index = modalLayers.indexOf(this.layer)
         if (index >= 0) {
             modalLayers.splice(index, 1)
         }
-        this.layerToken = null
+        this.layerAcquired = false
     }
 
     handleConfirm() {
@@ -257,7 +255,7 @@ export default toNative(BaseModal)
             </div>
             <div class="action-group">
               <slot name="header-actions"></slot>
-              <button type="button" class="btn-icon-sm" :aria-label="$t('关闭')" :disabled="cancelBlocked" @click="handleCancel">
+              <button type="button" class="btn-icon-sm" :aria-label="$t('取消')" :disabled="cancelBlocked" @click="handleCancel">
                 <i class="fas fa-times" aria-hidden="true"></i>
               </button>
             </div>
@@ -269,17 +267,22 @@ export default toNative(BaseModal)
           </div>
 
           <!-- Footer -->
-          <div class="modal-footer" :class="{ 'modal-footer-inline': inlineFooterNote }">
-            <div v-if="$slots['footer-note']" class="modal-footer-note" :tabindex="inlineFooterNote ? 0 : undefined">
-              <slot name="footer-note"></slot>
+          <div class="modal-footer">
+            <div v-if="$slots['footer-note']" class="modal-footer-note" :inert="loading">
+              <div class="modal-footer-note-text">
+                <slot name="footer-note"></slot>
+              </div>
+              <slot name="footer-note-action"></slot>
             </div>
-            <button type="button" class="btn btn-secondary" :disabled="cancelBlocked" @click="handleCancel">
-              {{ showConfirm ? $t('取消') : $t('关闭') }}
-            </button>
-            <button v-if="showConfirm" :type="confirmForm ? 'submit' : 'button'" :form="confirmForm || undefined" class="btn" :class="confirmClass" :disabled="confirmBlocked" :aria-busy="confirmBusy" @click="handleConfirm">
-              <i v-if="confirmBusy" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
-              <slot name="confirm-text">{{ $t('确认') }}</slot>
-            </button>
+            <div class="modal-footer-actions">
+              <button type="button" class="btn btn-secondary" :disabled="cancelBlocked" @click="handleCancel">
+                {{ $t('取消') }}
+              </button>
+              <button v-if="showConfirm" :type="confirmForm ? 'submit' : 'button'" :form="confirmForm || undefined" class="btn" :class="confirmClass" :disabled="confirmBlocked" :aria-busy="confirmBusy" @click="handleConfirm">
+                <i v-if="confirmBusy" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+                <slot name="confirm-text">{{ $t('确认') }}</slot>
+              </button>
+            </div>
           </div>
         </div>
       </div>

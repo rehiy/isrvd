@@ -64,8 +64,23 @@ const mountApp = () => {
         }
     })
     onTestFinished(() => wrapper.unmount())
-    return { portal, initialize, refresh, showNotification, routerReplace }
+    return { wrapper, portal, initialize, refresh, showNotification, routerReplace }
 }
+
+it('closes the Copilot sidebar before opening mobile navigation', async () => {
+    const { wrapper, portal } = mountApp()
+    portal.setAuth({ authMode: 'jwt', ...session })
+    portal.permissionsLoaded = true
+    vi.spyOn(portal, 'hasPerm').mockReturnValue(true)
+    const toggle = vi.fn(() => portal.copilot.bindSidebar({ isOpen: false, toggle }))
+    portal.copilot.bindSidebar({ isOpen: true, toggle })
+    await wrapper.vm.$nextTick()
+    const button = wrapper.get('button[aria-controls="app-navigation"]')
+    await button.trigger('click')
+    expect(toggle).toHaveBeenCalledOnce()
+    expect(portal.copilot.sidebarOpen).toBe(false)
+    expect(button.attributes('aria-expanded')).toBe('true')
+})
 
 describe('App OIDC callback return target', () => {
     it('redirects back to the original node view and hash after OIDC exchange', async () => {

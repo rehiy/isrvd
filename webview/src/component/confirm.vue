@@ -51,12 +51,14 @@ export default toNative(ConfirmModal)
       <p class="text-lg text-slate-700 break-words">
         <template v-for="(part, index) in messageParts" :key="index"><strong v-if="part.strong" class="text-slate-900">{{ part.text }}</strong><template v-else>{{ part.text }}</template></template>
       </p>
-      <p v-if="portal.confirm.danger" class="text-sm text-red-600 mt-3">
+    </div>
+
+    <template v-if="portal.confirm.danger" #footer-note>
+      <p class="text-red-600">
         <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>
         {{ $t('此操作不可恢复！') }}
       </p>
-    </div>
-
+    </template>
     <template #confirm-text>
       {{ $t(portal.confirm.confirmText) }}
     </template>
