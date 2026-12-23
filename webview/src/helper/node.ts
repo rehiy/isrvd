@@ -5,14 +5,16 @@
  * 前端使用相对路径（baseURL 为 api/、hash 路由），因此切换节点只需要换页面所在的路径前缀。
  */
 
-const NODE_PATH = /^(.*\/)n\/([^/]+)\/(?:index\.html)?$/
+const NODE_PATH = /^(.*\/)n\/([^/]+)\/$/
 
 /** 节点列表的查看权限：仅中控模式启用且当前成员可管理节点时才有，用于判断集中管控入口与页面是否可用 */
 export const NODE_LIST_PERM = 'GET /api/node/nodes'
 
 /** 当前页面所在的中控根路径（以 / 结尾）与所选节点 ID（本机为空字符串） */
 export const nodeLocation = (pathname = window.location.pathname): { root: string; id: string } => {
-    const match = pathname.match(NODE_PATH)
+    // 与相对地址 api/ 一致，先取页面目录：/n 属于 /，/n/<ID>/typo 仍属于该节点。
+    const directory = pathname.slice(0, pathname.lastIndexOf('/') + 1)
+    const match = directory.match(NODE_PATH)
     if (match) {
         try {
             const id = decodeURIComponent(match[2])
@@ -23,7 +25,7 @@ export const nodeLocation = (pathname = window.location.pathname): { root: strin
             // 非法百分号编码不是节点 ID。
         }
     }
-    return { root: pathname.replace(/\/index\.html$/, '/'), id: '' }
+    return { root: directory, id: '' }
 }
 
 /** 节点状态的展示：text 为待翻译的文案，cls 为样式类 */
