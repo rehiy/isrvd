@@ -102,7 +102,7 @@ const messages: Record<string, string> = {
     '以下服务的路由加载失败': '次のサーバーのルートを読み込めませんでした',
     // ─── 节点告警与 Swarm 配置 ───
     '受管节点离线告警': '管理対象ノードのオフラインアラート',
-    '仅中控模式生效；节点持续离线约 90 秒后告警，恢复上线后发送恢复通知': 'コントローラーモードでのみ有効です。ノードが約 90 秒間オフラインのままの場合に通知し、オンラインに復帰した際にも復旧通知を送信します。',
+    '仅中控模式生效；节点持续离线约 90 秒后告警，恢复上线后发送恢复通知': 'コントローラーモードでのみ有効です。ノードが約 90 秒間オフラインのままの場合に通知し、オンラインに復帰した際にも復旧通知を送信します',
     '节点标签': 'ノードのラベル',
     '编辑节点标签': 'ノードのラベルを編集',
     '编辑标签': 'ラベルを編集',
@@ -130,14 +130,14 @@ const messages: Record<string, string> = {
     '可信代理 IP / CIDR': '信頼済みプロキシの IP / CIDR',
     '仅填写实际反向代理的 IP 或网段，每行一个；留空表示不信任代理转发的客户端 IP。': '実際に利用するリバースプロキシの IP アドレスまたは CIDR を1行に1つ入力してください。空欄の場合、プロキシが転送したクライアント IP アドレスを信頼しません。',
     '严格解析代理请求头': 'プロキシリクエストヘッダーを厳密に解析',
-    '从右向左解析 X-Forwarded-For，推荐与可信代理列表一起启用，防止伪造客户端 IP。': 'X-Forwarded-For を右から左へ解析します。クライアント IP の偽装を防ぐため、信頼済みプロキシ一覧と併用してください。',
+    '从右向左解析 X-Forwarded-For，推荐与可信代理列表一起启用，防止伪造客户端 IP': 'X-Forwarded-For を右から左へ解析します。クライアント IP の偽装を防ぐため、信頼済みプロキシ一覧と併用してください',
     '此服务使用自定义可信代理来源，请在原始配置中维护；保存其他选项不会覆盖它。': 'このサービスではカスタムの信頼済みプロキシソースを使用しています。生の設定で管理してください。他のオプションを保存しても、この設定は上書きされません。',
-    '例如 srv0；名称创建后不可修改，并会原样保留。': '例：srv0。作成後は名前を変更できず、入力した名前がそのまま保持されます。',
-    '时间格式，例如 {0}；留空使用 Caddy 默认值。': '時間の形式（例：{0}）。空欄の場合は Caddy の既定値を使用します。',
+    '例如 srv0；名称创建后不可修改，并会原样保留': '例：srv0。作成後は名前を変更できず、入力した名前がそのまま保持されます',
+    '时间格式，例如 {0}；留空使用 Caddy 默认值': '時間の形式（例：{0}）。空欄の場合は Caddy の既定値を使用します',
     '当前修改尚未保存，重新加载将丢弃这些修改。': '変更が保存されていません。再読み込みすると変更は破棄されます。',
     '没有权限': '権限がありません',
     "Let's Encrypt 证书申请邮箱，启用 HTTPS 自动签发时必填，例如：your@email.com": "Let's Encrypt の証明書申請用メールアドレス。HTTPS の自動発行時に必須です。例：your@email.com",
-    "自定义 CA 目录，如 ZeroSSL 或私有 ACME CA，留空则使用 Let's Encrypt": "ZeroSSL やプライベート ACME CA などの CA ディレクトリ。空欄の場合は Let's Encrypt を使用します。",
+    "自定义 CA 目录，如 ZeroSSL 或私有 ACME CA，留空则使用 Let's Encrypt": "ZeroSSL やプライベート ACME CA などの CA ディレクトリ。空欄の場合は Let's Encrypt を使用します",
     '配置 JSON 必须是对象': '設定 JSON はオブジェクトである必要があります',
     '路由列表已变化，请刷新后重试': 'ルート一覧が変更されました。更新して再試行してください。',
     '隐藏私钥': '秘密鍵を隠す',
@@ -172,9 +172,9 @@ const messages: Record<string, string> = {
     '值': '値',
     '请求头值留空表示存在即匹配': 'ヘッダー値が空欄の場合、そのヘッダーが存在すれば一致します',
     '请输入上游地址': 'アップストリームのアドレスを入力してください',
-    '，留空使用默认值': '。空欄の場合は既定値を使用します。',
-    '直接编辑完整的 Caddy 路由 JSON，match 和 handle 字段可选': 'Caddy の完全なルート JSON を編集します。match と handle は任意です。',
-    '为避免丢失配置，已加载或修改的 JSON 仅支持在此模式编辑。': '設定の消失を防ぐため、読み込み済みまたは変更済みの JSON はこのモードでのみ編集できます。',
+    '，留空使用默认值': '。空欄の場合は既定値を使用します',
+    '直接编辑完整的 Caddy 路由 JSON，match 和 handle 字段可选': 'Caddy の完全なルート JSON を編集します。match と handle は任意です',
+    '为避免丢失配置，已加载或修改的 JSON 仅支持在此模式编辑': '設定の消失を防ぐため、読み込み済みまたは変更済みの JSON はこのモードでのみ編集できます',
     '请输入请求头值': 'ヘッダー値を入力してください',
     '路由 JSON 必须是对象': 'ルート JSON はオブジェクトである必要があります',
     'match 字段必须是对象数组': 'match はオブジェクトの配列である必要があります',
@@ -198,8 +198,8 @@ const messages: Record<string, string> = {
     '在第 {0} 条路由前插入：{1}': 'ルート {0} の前に挿入：{1}',
     '刷新路由位置': 'ルートの位置を再読み込み',
     '请刷新路由位置后重试': 'ルートの位置を再読み込みしてから再試行してください',
-    '第 {0} 条路由包含覆盖此域名的通配符或兜底规则，建议插入到它之前。': 'ルート {0} にはこのホストに一致するワイルドカードまたはフォールバックルールがあります。その前への挿入を推奨します。',
-    '路由按顺序执行；涉及鉴权、重写或复杂匹配时，请手动选择合适的位置。': 'ルートは順番に実行されます。認証、書き換え、複雑なマッチ条件がある場合は、適切な位置を手動で選択してください。',
+    '第 {0} 条路由包含覆盖此域名的通配符或兜底规则，建议插入到它之前': 'ルート {0} にはこのホストに一致するワイルドカードまたはフォールバックルールがあります。その前への挿入を推奨します',
+    '路由按顺序执行；涉及鉴权、重写或复杂匹配时，请手动选择合适的位置': 'ルートは順番に実行されます。認証、書き換え、複雑なマッチ条件がある場合は、適切な位置を手動で選択してください',
 
     // Loading...
     '加载中...': '読み込み中...',
@@ -225,8 +225,8 @@ const messages: Record<string, string> = {
     '浏览器标签页标题': 'ブラウザのタブタイトル',
     // Example: Internal server, External server
     '例如：内网机器、外部机器': '例：社内サーバー、外部サーバー',
-    // Shown only after signing in, followed by the current page name. Leave blank to use iSrvd.
-    '仅登录后显示，并自动追加当前页面名称；留空使用 iSrvd。': 'ログイン後のみ表示され、現在のページ名が自動的に追加されます。空欄の場合は iSrvd を使用します。',
+    // Shown only after signing in, followed by the current page name. Leave blank to use iSrvd
+    '仅登录后显示，并自动追加当前页面名称；留空使用 iSrvd': 'ログイン後のみ表示され、現在のページ名が自動的に追加されます。空欄の場合は iSrvd を使用します',
     // SSH Client
     'SSH 客户端': 'SSH クライアント',
     // APISIX Routes
@@ -358,14 +358,14 @@ const messages: Record<string, string> = {
     '透传客户端 Host（默认）': 'クライアントの Host をそのまま転送（デフォルト）',
     // Override upstream Host
     '指定上游 Host': 'アップストリーム Host を指定',
-    // Controls the Host header sent to the backend, independently of route Host matching.
-    '控制转发到后端的 Host 请求头，与路由的 Host 匹配条件无关。': 'バックエンドへ転送する Host ヘッダーを制御します。ルートの Host マッチ条件とは無関係です。',
+    // Controls the Host header sent to the backend, independently of route Host matching
+    '控制转发到后端的 Host 请求头，与路由的 Host 匹配条件无关': 'バックエンドへ転送する Host ヘッダーを制御します。ルートの Host マッチ条件とは無関係です',
     // Upstream Host
     '上游 Host': 'アップストリーム Host',
     // Example: backend.example.com
     '例如：backend.example.com': '例：backend.example.com',
-    // The referenced upstream controls the protocol, Host forwarding, and timeouts.
-    '回源协议、Host 传递和超时由引用的上游对象管理。': 'オリジンへのプロトコル、Host の転送、タイムアウトは参照先のアップストリームで管理されます。',
+    // The referenced upstream controls the protocol, Host forwarding, and timeouts
+    '回源协议、Host 传递和超时由引用的上游对象管理': 'オリジンへのプロトコル、Host の転送、タイムアウトは参照先のアップストリームで管理されます',
     // Services
     '基础服务': 'サービス',
     // Authentication
@@ -402,8 +402,8 @@ const messages: Record<string, string> = {
     '二次验证码': '二段階認証コード',
     // Enter the 6-digit code
     '请输入 6 位验证码': '6 桁の認証コードを入力',
-    // TOTP two-factor auth is enabled for this account, enter the code from your authenticator app.
-    '该账户已启用 TOTP 二次验证，请输入认证器 App 中的动态验证码。': 'このアカウントでは TOTP 二段階認証が有効です。認証アプリのワンタイムコードを入力してください。',
+    // TOTP two-factor auth is enabled for this account, enter the code from your authenticator app
+    '该账户已启用 TOTP 二次验证，请输入认证器 App 中的动态验证码': 'このアカウントでは TOTP 二段階認証が有効です。認証アプリのワンタイムコードを入力してください',
     // Sign in
     '登录': 'ログイン',
     // Verify and sign in
@@ -624,8 +624,8 @@ const messages: Record<string, string> = {
     '使用率:': '使用率:',
     // A recognizable name, e.g. "production key"
     '便于识别的名称，如 "生产环境密钥"': '識別しやすい名前（例: "本番用キー"）',
-    // Disables automatic certificates and HTTPS config for this service.
-    '关闭该服务的自动证书和 HTTPS 配置。': 'このサービスの自動証明書と HTTPS 設定を無効にします。',
+    // Disables automatic certificates and HTTPS config for this service
+    '关闭该服务的自动证书和 HTTPS 配置': 'このサービスの自動証明書と HTTPS 設定を無効にします',
     // Write
     '写': '書き込み',
     // Create Service
@@ -769,8 +769,8 @@ const messages: Record<string, string> = {
     '可选，用于标识成员用途，最长 64 字符': '省略可。メンバーの用途を示します。最大 64 文字',
     // One per line, e.g. /api/v1/* or /api/v2/*
     '每行一个，例如：/api/v1/* 或 /api/v2/*': '1 行に 1 つ。例: /api/v1/* または /api/v2/*',
-    // JSON format with Go template variables; use {{.Title | json}} in JSON fields to safely handle quotes and newlines.
-    'JSON 格式，支持 Go 模板变量；在 JSON 字段中使用 {{.Title | json}} 可安全处理引号和换行。': 'JSON 形式で、Go テンプレート変数を使用できます。JSON フィールドで {{.Title | json}} を使うと、引用符や改行を安全に処理できます。',
+    // JSON format with Go template variables; use {{.Title | json}} in JSON fields to safely handle quotes and newlines
+    'JSON 格式，支持 Go 模板变量；在 JSON 字段中使用 {{.Title | json}} 可安全处理引号和换行': 'JSON 形式で、Go テンプレート変数を使用できます。JSON フィールドで {{.Title | json}} を使うと、引用符や改行を安全に処理できます',
     // One domain per line; commas and wildcards are also supported, e.g. example.com or *.example.com
     '每行一个域名，也支持英文逗号分隔和通配符，例如：example.com 或 *.example.com': '1 行に 1 つのドメイン。半角カンマ区切りとワイルドカードも使用できます。例: example.com または *.example.com',
     // Leave the target directory empty to extract into the current directory; enter only a directory name without path separators such as /
@@ -1092,8 +1092,16 @@ const messages: Record<string, string> = {
     '请输入发送超时（可选）': '送信タイムアウトを入力（省略可）',
     // Enter read timeout (optional)
     '请输入读取超时（可选）': '読み取りタイムアウトを入力（省略可）',
-    // Leave empty or 0 to use the APISIX default timeout (seconds).
-    '留空或 0 表示使用 APISIX 默认超时（单位：秒）。': '空欄または 0 の場合は APISIX の既定タイムアウト（秒）を使用します。',
+    // Leave empty or 0 to use the APISIX default timeout (seconds)
+    '留空或 0 表示使用 APISIX 默认超时（单位：秒）': '空欄または 0 の場合は APISIX の既定タイムアウト（秒）を使用します',
+    // Route timeout override (seconds)
+    '路由级超时（秒）': 'ルートのタイムアウト上書き（秒）',
+    // Route timeouts override upstream timeouts. Clear all three fields to remove the override.
+    '路由级超时优先于上游超时；全部留空则取消覆盖。': 'ルートのタイムアウトはアップストリームより優先されます。3 項目すべてを空欄にすると上書きを解除できます。',
+    // Enter a positive whole number for each route timeout, or leave all three blank.
+    '请将三个路由级超时都填为正整数，或全部留空。': 'ルートのタイムアウト 3 項目すべてに正の整数を入力するか、すべて空欄にしてください。',
+    // The referenced upstream controls the upstream protocol and Host handling
+    '回源协议和 Host 传递由引用的上游对象管理': 'アップストリームのプロトコルと Host の転送は、参照先のアップストリームで管理します',
     // Edit Certificate
     '编辑证书': '証明書を編集',
     // Delete Node
@@ -1545,8 +1553,8 @@ const messages: Record<string, string> = {
     '凭证名称': '認証情報名',
     // e.g. MacBook Touch ID
     '如：MacBook Touch ID': '例: MacBook Touch ID',
-    // Make sure your device supports Passkey (Touch ID, Face ID or a security key).
-    '请确保您的设备支持 Passkey（如 Touch ID、Face ID 或安全密钥）。': 'お使いのデバイスが Passkey に対応していることを確認してください（Touch ID、Face ID、セキュリティキーなど）。',
+    // Make sure your device supports Passkey (Touch ID, Face ID or a security key)
+    '请确保您的设备支持 Passkey（如 Touch ID、Face ID 或安全密钥）': 'お使いのデバイスが Passkey に対応していることを確認してください（Touch ID、Face ID、セキュリティキーなど）',
     // Delete Member
     '删除成员': 'メンバーを削除',
     // Delete member <strong class="text-slate-900">{0}</strong>? This only removes it from the config file, the home directory is kept.
@@ -1595,12 +1603,12 @@ const messages: Record<string, string> = {
     '确认密码': 'パスワード（確認）',
     // Enter the new password again
     '请再次输入新密码': '新しいパスワードを再入力',
-    // After changing the password, issued API Keys become invalid, please recreate them as needed.
-    '修改密码后，已签发的 API Key 将自动失效，请按需重新创建。': 'パスワードを変更すると、発行済みの API Key は無効になります。必要に応じて再作成してください。',
+    // After changing the password, issued API Keys become invalid, please recreate them as needed
+    '修改密码后，已签发的 API Key 将自动失效，请按需重新创建': 'パスワードを変更すると、発行済みの API Key は無効になります。必要に応じて再作成してください',
     // Two-factor auth (TOTP)
     '二次验证（TOTP）': '二段階認証（TOTP）',
-    // Only triggered by password sign-in, Passkey, OIDC and API Token are unaffected.
-    '仅账号密码登录触发，不影响 Passkey、OIDC 和 API Token。': 'パスワードサインイン時のみ動作し、Passkey、OIDC、API Token には影響しません。',
+    // Only triggered by password sign-in, Passkey, OIDC and API Token are unaffected
+    '仅账号密码登录触发，不影响 Passkey、OIDC 和 API Token': 'パスワードサインイン時のみ動作し、Passkey、OIDC、API Token には影響しません',
     // Cannot scan? Enter the secret manually
     '无法扫码？手动输入密钥': 'スキャンできませんか？シークレットを手動で入力',
     // Copy
@@ -1635,10 +1643,10 @@ const messages: Record<string, string> = {
     '令牌名称': 'トークン名',
     // Generated Result
     '生成结果': '生成結果',
-    // The token is shown only once after creation.
-    '令牌只在创建后显示一次。': 'トークンは作成後に 1 回だけ表示されます。',
-    // Enter a name and click create, the generated token appears here.
-    '填写名称后点击创建，生成的令牌会显示在这里。': '名前を入力して作成をクリックすると、生成されたトークンがここに表示されます。',
+    // The token is shown only once after creation
+    '令牌只在创建后显示一次': 'トークンは作成後に 1 回だけ表示されます',
+    // Enter a name and click create, the generated token appears here
+    '填写名称后点击创建，生成的令牌会显示在这里': '名前を入力して作成をクリックすると、生成されたトークンがここに表示されます',
     // How to call
     '调用方式': '呼び出し方法',
     // Security Policy
@@ -1780,7 +1788,7 @@ const messages: Record<string, string> = {
     // Enter the API Key
     '请输入 API Key': 'APIキーを入力してください',
     // On submit a consumer is created with key-auth, then added to the route access control
-    '提交后会先创建 Consumer 并配置 key-auth，再加入路由访问授权': '送信後、コンシューマが作成され、キー認証が設定され、ルーティング アクセス許可が追加されます。',
+    '提交后会先创建 Consumer 并配置 key-auth，再加入路由访问授权': '送信後、コンシューマが作成され、キー認証が設定され、ルーティング アクセス許可が追加されます',
     // Create and add
     '创建并加入': '作成して参加する',
     // The consumer name cannot be empty
@@ -1799,8 +1807,8 @@ const messages: Record<string, string> = {
     '新建插件配置': '新しいプラグイン構成',
     // Config ID
     '配置 ID': '構成ID',
-    // The ID is generated by the create API and cannot be changed when editing.
-    'ID 由创建接口自动生成，编辑时不能修改。': 'ID は作成インターフェイスによって自動的に生成され、編集中に変更することはできません。',
+    // The ID is generated by the create API and cannot be changed when editing
+    'ID 由创建接口自动生成，编辑时不能修改': 'ID は作成インターフェイスによって自動的に生成され、編集中に変更することはできません',
     // Enter a plugin config description (optional)
     '请输入插件配置描述（可选）': 'プラグイン構成の説明を入力してください (オプション)',
     // Plugin {0} already exists
@@ -1841,8 +1849,8 @@ const messages: Record<string, string> = {
     '复用已创建的上游对象，便于统一管理': '既存のアップストリームを再利用して一元管理します',
     // No upstream
     '空上游': 'アップストリームなし',
-    // Match requests and run route plugins without forwarding to a backend
-    '不配置后端转发，仅使用路由的匹配和插件': 'バックエンドには転送せず、ルートのマッチングとプラグインのみを使用します',
+    // No backend forwarding
+    '不转发到后端': 'バックエンドに転送しない',
     // Weighted round robin
     '加权轮询': '重み付きラウンドロビン',
     // Consistent hashing
@@ -1901,6 +1909,8 @@ const messages: Record<string, string> = {
     '请输入路由名称': '路線名を入力してください',
     // Priority
     '优先级': '優先順位',
+    // When multiple routes match, higher values take precedence. The default is 0
+    '多个路由同时匹配时，数值越大越优先，默认为 0': '複数のルートが一致する場合は、値が大きいほど優先されます。既定値は 0 です',
     // Enter the priority (optional)
     '请输入优先级（可选）': '優先順位を入力してください (オプション)',
     // Enter a route description (optional)
@@ -1921,12 +1931,12 @@ const messages: Record<string, string> = {
     '支持直接输入单个上游、引用已有上游或暂不配置上游': '単一のアップストリームを直接入力すること、既存のアップストリームを参照すること、またはアップストリームをまだ構成していないことをサポートします。',
     // e.g. Host 127.0.0.1 or nginx, Port 8080
     '例如：Host 填写 127.0.0.1 或 nginx，Port 填写 8080': '例: ホストに 127.0.0.1 または nginx を入力し、ポートに 8080 を入力します。',
-    // Direct input submits a single upstream node; for load balancing across nodes, create it in "Upstreams" first and reference it.
-    '直接输入模式仅提交一个上游节点；如需多节点负载均衡，请先在「上游管理」中创建后再引用。': '直接入力モードは 1 つのアップストリームノードのみを送信します。マルチノード負荷分散が必要な場合は、まず「アップストリーム管理」で作成してから参照してください。',
+    // Direct input submits a single upstream node; for load balancing across nodes, create it in "Upstreams" first and reference it
+    '直接输入模式仅提交一个上游节点；如需多节点负载均衡，请先在「上游管理」中创建后再引用': '直接入力モードは 1 つのアップストリームノードのみを送信します。マルチノード負荷分散が必要な場合は、まず「アップストリーム管理」で作成してから参照してください',
     // HTTPS Upstream
     'HTTPS 回源': 'HTTPS をオリジンに戻す',
     // Forwards to this upstream node over HTTPS (HTTP by default)
-    '启用后以 HTTPS 协议转发到该上游节点（默认 HTTP）': '有効にすると、HTTPS プロトコル (デフォルト HTTP) を使用してアップストリームノードに転送されます。',
+    '启用后以 HTTPS 协议转发到该上游节点（默认 HTTP）': '有効にすると、HTTPS プロトコル (デフォルト HTTP) を使用してアップストリームノードに転送されます',
     // Select an existing upstream
     '请选择已有上游': '既存のアップストリームを選択してください',
     // Saving only submits matching rules, status and plugin config, without inline nodes or referenced upstreams.
@@ -1934,7 +1944,7 @@ const messages: Record<string, string> = {
     // Reference Plugin Config
     '引用插件配置': 'リファレンスプラグイン設定',
     // Select an existing plugin config object, merged with the standalone plugin config
-    '选择已有的插件配置对象，与独立插件配置合并生效': '既存のプラグイン設定オブジェクトを選択し、それを独立したプラグイン設定とマージして有効にします。',
+    '选择已有的插件配置对象，与独立插件配置合并生效': '既存のプラグイン設定オブジェクトを選択し、それを独立したプラグイン設定とマージして有効にします',
     // None
     '不使用': '未使用',
     // At least one SNI domain is required
@@ -1951,14 +1961,14 @@ const messages: Record<string, string> = {
     '证书内容': '証明書の内容',
     // Enter the certificate content in PEM format
     '请输入 PEM 格式证书内容': 'PEM 形式の証明書の内容を入力してください',
-    // PEM certificate starting with -----BEGIN CERTIFICATE-----. Leave empty when editing to keep the current certificate.
-    'PEM 格式证书，以 -----BEGIN CERTIFICATE----- 开头。编辑时留空表示不修改当前证书。': '-----BEGIN CERTIFICATE----- で始まる PEM 形式の証明書。現在の証明書を変更しないように編集する場合は空白のままにします。',
+    // PEM certificate starting with -----BEGIN CERTIFICATE-----. Leave empty when editing to keep the current certificate
+    'PEM 格式证书，以 -----BEGIN CERTIFICATE----- 开头。编辑时留空表示不修改当前证书': '-----BEGIN CERTIFICATE----- で始まる PEM 形式の証明書。現在の証明書を変更しないように編集する場合は空白のままにします',
     // Private Key Content
     '私钥内容': '秘密鍵の内容',
     // Enter the private key content in PEM format
     '请输入 PEM 格式私钥内容': '秘密キーの内容を PEM 形式で入力してください',
-    // PEM private key starting with -----BEGIN PRIVATE KEY-----. Leave empty when editing to keep the current key.
-    'PEM 格式私钥，以 -----BEGIN PRIVATE KEY----- 开头。编辑时留空表示不修改当前私钥。': '-----BEGIN PRIVATE KEY----- で始まる PEM 形式の秘密キー。現在の秘密キーを変更しないように編集する場合は空白のままにします。',
+    // PEM private key starting with -----BEGIN PRIVATE KEY-----. Leave empty when editing to keep the current key
+    'PEM 格式私钥，以 -----BEGIN PRIVATE KEY----- 开头。编辑时留空表示不修改当前私钥': '-----BEGIN PRIVATE KEY----- で始まる PEM 形式の秘密キー。現在の秘密キーを変更しないように編集する場合は空白のままにします',
     // Enabled, the certificate is in effect
     '启用后证书生效': '証明書は有効にすると有効になります',
     // The upstream name cannot be empty
@@ -2001,12 +2011,8 @@ const messages: Record<string, string> = {
     '访问授权更新成功': 'アクセス許可が正常に更新されました',
     // Access control deleted
     '访问授权删除成功': 'アクセス権限が正常に削除されました',
-    // Edit the key-auth and consumer-restriction.whitelist config of the current route
-    '编辑当前路由的 key-auth 和 consumer-restriction.whitelist 配置': '現在のルートの key-auth および Consumer-restriction.whitelist 構成を編集します',
     // Select a route without access control configured
     '请选择未配置访问授权的路由': 'アクセス許可が設定されていないルートを選択してください',
-    // On save the key-auth and consumer-restriction.whitelist plugins are configured for the selected route
-    '保存后会为所选路由配置 key-auth 和 consumer-restriction.whitelist 插件': '保存後、選択したルートに対して key-auth プラグインと Consumer-restriction.whitelist プラグインが設定されます。',
     // Only routes without access control are shown
     '仅展示尚未配置访问授权的路由': 'アクセス許可が設定されていないルートのみを表示します',
     // No route available for access control
@@ -2028,7 +2034,7 @@ const messages: Record<string, string> = {
     // Hide Credentials
     '隐藏认证凭据': '認証資格情報を非表示にする',
     // When enabled, credentials are removed from the request before forwarding upstream
-    '开启后转发到上游前移除请求中的认证凭据': '有効にした後、アップストリームに転送する前に、リクエストから認証資格情報を削除します。',
+    '开启后转发到上游前移除请求中的认证凭据': '有効にした後、アップストリームに転送する前に、リクエストから認証資格情報を削除します',
     // Search and select consumers, multiple selection allowed
     '搜索并选择 Consumer，可多选': 'Consumer を検索して選択します。複数の選択が可能です',
     // Search consumer
@@ -2123,7 +2129,7 @@ const messages: Record<string, string> = {
     // Use a local self-signed certificate (internal issuer)
     '使用本地自签证书（internal issuer）': 'ローカルの自己署名証明書を使用する (内部発行者)',
     // Skips ACME, Caddy issues a locally trusted certificate; ACME email and directory settings are ignored
-    '不走 ACME，由 Caddy 自动签发本地信任证书；启用后 ACME 邮箱和目录设置将被忽略': 'ACME を使用せず、Caddy がローカルで信頼される証明書を自動発行します。有効にすると ACME のメールアドレスとディレクトリ設定は無視されます。',
+    '不走 ACME，由 Caddy 自动签发本地信任证书；启用后 ACME 邮箱和目录设置将被忽略': 'ACME を使用せず、Caddy がローカルで信頼される証明書を自動発行します。有効にすると ACME のメールアドレスとディレクトリ設定は無視されます',
     // Enable On-Demand TLS
     '启用 On-Demand TLS': 'オンデマンドTLSを有効にする',
     // Certificates are requested on demand, suited to multi-tenant setups with changing domains; in production combine with
@@ -2135,7 +2141,7 @@ const messages: Record<string, string> = {
     // Enter the Ask endpoint (optional)
     '请输入 Ask 鉴权端点（可选）': 'Ask 認証エンドポイントを入力してください（任意）',
     // Caddy sends a GET request to this URL before issuing; 2xx allows it, e.g. http://localhost:9090/tls-ask; empty means no check (testing only)
-    'Caddy 在申请证书前会向此 URL 发起 GET 请求，返回 2xx 则允许，例如：http://localhost:9090/tls-ask；留空时不配置鉴权（仅测试环境使用）': 'Caddy は証明書の発行前にこの URL へ GET リクエストを送信します。2xx が返ると許可します。例：http://localhost:9090/tls-ask。空欄では認証を設定しません（テスト環境のみ）。',
+    'Caddy 在申请证书前会向此 URL 发起 GET 请求，返回 2xx 则允许，例如：http://localhost:9090/tls-ask；留空时不配置鉴权（仅测试环境使用）': 'Caddy は証明書の発行前にこの URL へ GET リクエストを送信します。2xx が返ると許可します。例：http://localhost:9090/tls-ask。空欄では認証を設定しません（テスト環境のみ）',
     // Log Level
     '日志级别': 'ログレベル',
     // Default (INFO)
@@ -2187,7 +2193,7 @@ const messages: Record<string, string> = {
     // Pass the authenticated username upstream
     '将认证用户名传给后端': '認証ユーザー名をバックエンドに渡す',
     // After authentication, the username is injected into the given header and forwarded upstream
-    '认证通过后，将登录用户名注入到指定请求头中转发给上游服务': '認証に合格した後、ログイン ユーザー名が指定されたリクエスト ヘッダーに挿入され、アップストリームのサービスに転送されます。',
+    '认证通过后，将登录用户名注入到指定请求头中转发给上游服务': '認証に合格した後、ログイン ユーザー名が指定されたリクエスト ヘッダーに挿入され、アップストリームのサービスに転送されます',
     // Caddy Variable
     'Caddy 变量': 'キャディ変数',
     // Will be injected into this header
@@ -2203,9 +2209,9 @@ const messages: Record<string, string> = {
     // All accounts selected
     '已选择全部账号': 'すべてのアカウントが選択されました',
     // Click the × on an account tag to remove it, effective after saving
-    '点击账号标签上的 × 标记移除，保存后生效': 'アカウントラベルの×マークをクリックして削除すると、保存後に有効になります。',
+    '点击账号标签上的 × 标记移除，保存后生效': 'アカウントラベルの×マークをクリックして削除すると、保存後に有効になります',
     // Passwords are stored as bcrypt hashes in the Caddy config
-    '密码将以 bcrypt 形式存储在 Caddy 配置中': 'パスワードは Caddy 設定に bcrypt として保存されます。',
+    '密码将以 bcrypt 形式存储在 Caddy 配置中': 'パスワードは Caddy 設定に bcrypt として保存されます',
     // Enter the certificate file path
     '请填写证书文件路径': '証明書ファイルのパスを入力してください',
     // Enter the private key file path
@@ -2247,7 +2253,7 @@ const messages: Record<string, string> = {
     // Format: -----BEGIN PRIVATE KEY----- ... -----END PRIVATE KEY-----
     '格式：-----BEGIN PRIVATE KEY----- ... -----END PRIVATE KEY-----': '形式: -----BEGIN PRIVATE KEY----- ... -----END PRIVATE KEY-----',
     // Caddy requests and renews the certificate via ACME, e.g. example.com
-    'Caddy 将通过 ACME 自动为该主机申请并续期证书，例如：example.com': 'Caddy は、ACME を通じてホストの証明書を自動的に申請し、更新します (例: example.com)。',
+    'Caddy 将通过 ACME 自动为该主机申请并续期证书，例如：example.com': 'Caddy は、ACME を通じてホストの証明書を自動的に申請し、更新します (例: example.com)',
     // Submit
     '提交': '送信する',
     // Enter the service name
@@ -2266,8 +2272,8 @@ const messages: Record<string, string> = {
     '例如 srv0': 'たとえば、srv0',
     // The name cannot be changed after creation and is kept as is.
     '名称创建后不可修改，并会原样保留。': '名前は作成後に変更できず、そのまま保持されます。',
-    // One address per line, e.g. :80, :443 or 127.0.0.1:8080.
-    '每行一个地址，例如 :80、:443 或 127.0.0.1:8080。': ':80、:443、または 127.0.0.1:8080 など、1 行に 1 つのアドレス。',
+    // One address per line, e.g. :80, :443 or 127.0.0.1:8080
+    '每行一个地址，例如 :80、:443 或 127.0.0.1:8080': ':80、:443、または 127.0.0.1:8080 など、1 行に 1 つのアドレス',
     // Service Protocols
     '服务协议': 'サービス契約',
     // Select the service protocols
@@ -2276,8 +2282,8 @@ const messages: Record<string, string> = {
     '搜索协议': '調査契約',
     // No matching protocol
     '未找到匹配协议': '一致するプロトコルが見つかりません',
-    // Multiple selection supported; Caddy defaults apply when empty. H2 and H2C depend on H1.
-    '支持多选；未选择时使用 Caddy 默认协议。H2 与 H2C 依赖 H1。': '複数の選択をサポートします。選択されていない場合は、Caddy のデフォルト プロトコルを使用します。 H2 と H2C は H1 に依存します。',
+    // Multiple selection supported; Caddy defaults apply when empty. H2 and H2C depend on H1
+    '支持多选；未选择时使用 Caddy 默认协议。H2 与 H2C 依赖 H1': '複数の選択をサポートします。選択されていない場合は、Caddy のデフォルト プロトコルを使用します。 H2 と H2C は H1 に依存します',
     // Idle Timeout
     '空闲超时': 'アイドルタイムアウト',
     // e.g. 5m
@@ -2290,14 +2296,14 @@ const messages: Record<string, string> = {
     '严格校验 SNI Host': '厳密な検証 SNI ホスト',
     // Follow Caddy default rules
     '跟随 Caddy 默认规则': 'Caddy のデフォルト ルールに従ってください',
-    // The default rules enable strict matching automatically when TLS client auth is configured.
-    '默认规则会在配置 TLS 客户端认证时自动启用严格校验。': 'デフォルトのルールでは、TLS クライアント認証を構成するときに厳密な検証が自動的に有効になります。',
+    // The default rules enable strict matching automatically when TLS client auth is configured
+    '默认规则会在配置 TLS 客户端认证时自动启用严格校验': 'デフォルトのルールでは、TLS クライアント認証を構成するときに厳密な検証が自動的に有効になります',
     // Disable Automatic HTTPS
     '禁用自动 HTTPS': '自動HTTPSを無効にする',
     // Disable HTTPS Redirects
     '禁用 HTTPS 重定向': 'HTTPS リダイレクトを無効にする',
-    // Keeps automatic HTTPS but does not redirect HTTP requests to HTTPS.
-    '保留自动 HTTPS，但不将 HTTP 请求重定向到 HTTPS。': '自動 HTTPS を維持しますが、HTTP リクエストを HTTPS にリダイレクトしないでください。',
+    // Keeps automatic HTTPS but does not redirect HTTP requests to HTTPS
+    '保留自动 HTTPS，但不将 HTTP 请求重定向到 HTTPS': '自動 HTTPS を維持しますが、HTTP リクエストを HTTPS にリダイレクトしないでください',
     // Enter the route JSON
     '请输入路由 JSON': 'ルート JSON を入力してください',
     // Invalid JSON
@@ -2311,13 +2317,13 @@ const messages: Record<string, string> = {
     // The handler cannot be empty
     '处理器不能为空': 'プロセッサーを空にすることはできません',
     // The service of a route cannot be changed
-    '路由所属服务不可修改': 'ルートが属するサービスは変更できません。',
+    '路由所属服务不可修改': 'ルートが属するサービスは変更できません',
     // Select the service the new route belongs to
     '选择新路由所属的服务': '新しいルートが属するサービスを選択します',
     // Match Conditions
     '匹配条件': '一致条件',
     // One per line, empty matches all, e.g. example.com or *.example.com
-    '每行一个，留空匹配所有，例如：example.com 或 *.example.com': '1 行に 1 つ、すべてに一致させるには空白のままにします (例: example.com または *.example.com)。',
+    '每行一个，留空匹配所有，例如：example.com 或 *.example.com': '1 行に 1 つ、すべてに一致させるには空白のままにします (例: example.com または *.example.com)',
     // Enter Path (optional)
     '请输入 Path（可选）': 'パスを入力してください (オプション)',
     // One per line, * wildcard supported, e.g. /api/* or /static/*
@@ -2339,7 +2345,7 @@ const messages: Record<string, string> = {
     // Enter a container name (optional)
     '请输入容器名（可选）': 'コンテナ名を入力してください (オプション)',
     // Enter a container name or IP; the first upstream below is filled automatically, manual input is also allowed
-    '可输入容器名或 IP 地址，选择后自动填充下方第一个上游，也可手动输入': 'コンテナ名または IP アドレスを入力できます。選択後に下の最初のアップストリームが自動的に入力されるか、手動で入力できます。',
+    '可输入容器名或 IP 地址，选择后自动填充下方第一个上游，也可手动输入': 'コンテナ名または IP アドレスを入力できます。選択後に下の最初のアップストリームが自動的に入力されるか、手動で入力できます',
     // Upstream Address
     '上游地址': 'アップストリームアドレス',
     // Enter upstream addresses (one per line)
@@ -2361,13 +2367,13 @@ const messages: Record<string, string> = {
     // , leave empty to omit root, e.g. /var/www/html
     '，留空不传 root，例如：/var/www/html': '空白のままにし、root を渡さないでください。例: /var/www/html',
     // , only affects the request URI forwarded upstream
-    '，仅影响转发给上游的请求 URI': '、アップストリームに転送されたリクエスト URI にのみ影響します。',
+    '，仅影响转发给上游的请求 URI': '、アップストリームに転送されたリクエスト URI にのみ影響します',
     // Upstream URI Rewrite
     '代理前 URI 重写': 'プロキシ URI の事前書き換え',
     // Override Request Method
     '覆盖请求方法': 'リクエストメソッドをオーバーライドする',
     // e.g. GET, POST; leave empty to keep unchanged
-    '如 GET、POST，留空不修改': 'GET、POSTなど、空白のままにして変更しないでください。',
+    '如 GET、POST，留空不修改': 'GET、POSTなど、空白のままにして変更しないでください',
     // Replace URI
     'URI 整体替换': 'URI全体の置換',
     // e.g. /backend/{http.request.uri.path.1}
@@ -2435,7 +2441,7 @@ const messages: Record<string, string> = {
     // Enter the suffix to strip
     '请输入要去掉的后缀': '削除するサフィックスを入力してください',
     // Strips the given suffix from the end of the path, e.g. .php
-    '从路径末尾去掉指定后缀，例如：.php': 'パスの末尾から指定されたサフィックスを削除します (例: .php)。',
+    '从路径末尾去掉指定后缀，例如：.php': 'パスの末尾から指定されたサフィックスを削除します (例: .php)',
     // Find Substring
     '子串查找': '部分文字列検索',
     // Enter the substring to find
@@ -2505,7 +2511,7 @@ const messages: Record<string, string> = {
     // Auto-issued Domain
     '自动签发域名': 'ドメイン名を自動発行する',
     // The private key is not returned; leave empty when editing to keep it
-    '响应不返回私钥；编辑时留空表示保持原值': '応答では秘密キーは返されません。編集時に空白のままにすると、元の値が保持されることになります。',
+    '响应不返回私钥；编辑时留空表示保持原值': '応答では秘密キーは返されません。編集時に空白のままにすると、元の値が保持されることになります',
     // Failed to stage the template, please retry
     '暂存模板失败，请重试': '一時テンプレートが失敗しました。もう一度お試しください。',
     // Selecting an app jumps to the deploy page with the template filled in
@@ -2519,9 +2525,9 @@ const messages: Record<string, string> = {
     // Go to Settings
     '前往配置': '設定に移動',
     // The compose file must define a non-empty top-level name; environment variables belong in .env
-    'compose 文件顶层必须填写非空 name；如引用环境变量，请在 .env 中填写对应变量': 'Compose ファイルのトップレベルに空でない name を指定してください。環境変数を参照する場合は、.env に定義してください。',
+    'compose 文件顶层必须填写非空 name；如引用环境变量，请在 .env 中填写对应变量': 'Compose ファイルのトップレベルに空でない name を指定してください。環境変数を参照する場合は、.env に定義してください',
     // Template prefilled from the marketplace, deploy it directly or adjust it first
-    '已从应用市场预填模板，可在此基础上直接部署或调整后再部署': 'テンプレートはアプリケーション マーケットから事前に入力されており、直接展開することも、展開前に調整することもできます。',
+    '已从应用市场预填模板，可在此基础上直接部署或调整后再部署': 'テンプレートはアプリケーション マーケットから事前に入力されており、直接展開することも、展開前に調整することもできます',
     // Unknown error
     '未知错误': '不明なエラー',
     // Unexpected template format, loaded as is: {0}
@@ -2545,7 +2551,7 @@ const messages: Record<string, string> = {
     // Use either a URL or an upload, only .zip is supported
     'URL 与上传文件二选一，仅支持 .zip 格式': 'URL とアップロードされたファイルのどちらかを選択します。.zip 形式のみがサポートされています',
     // In Swarm mode additional files are only written to the manager node; for sharing across nodes configure the container data root as NFS or other shared storage
-    'Swarm 模式下，附加文件仅落盘到管理节点；如需各节点共享，请将容器数据根目录配置为 NFS 等共享存储': 'Swarm モードでは、追加ファイルは管理ノードにのみ配置されます。すべてのノードを共有する必要がある場合は、コンテナ データのルート ディレクトリを NFS などの共有ストレージとして構成してください。',
+    'Swarm 模式下，附加文件仅落盘到管理节点；如需各节点共享，请将容器数据根目录配置为 NFS 等共享存储': 'Swarm モードでは、追加ファイルは管理ノードにのみ配置されます。すべてのノードを共有する必要がある場合は、コンテナ データのルート ディレクトリを NFS などの共有ストレージとして構成してください',
     // Rebuild with This Config
     '使用此配置重建': 'この構成で再構築します',
     // Update and Rebuild
@@ -2586,8 +2592,8 @@ const messages: Record<string, string> = {
     '返回编辑': '編集に戻る',
     // Loaded config → draft
     '已读取配置 → 待提交配置': '読み込み済みの構成 → 下書き',
-    // Compares loaded text, not live configuration or deployment results.
-    '对比已读取的文本，不代表实时配置或部署结果。': '読み込み済みのテキストを比較します。現在の実際の構成やデプロイ結果を示すものではありません。',
+    // Compares loaded text, not live configuration or deployment results
+    '对比已读取的文本，不代表实时配置或部署结果': '読み込み済みのテキストを比較します。現在の実際の構成やデプロイ結果を示すものではありません',
     // File diff
     '文件差异': 'ファイルの差分',
     // {0} lines added
@@ -2675,7 +2681,7 @@ const messages: Record<string, string> = {
     // Enter the schedule (cron expression)
     '请输入执行计划（cron 表达式）': '実行計画 (cron 式) を入力してください',
     // Standard cron expression, e.g. 0 2 * * * for 2 AM daily
-    '标准 cron 表达式，例如：每天 2 点可填 0 2 * * *': '標準の cron 式、例: 0 2 * * * は毎日 2 時に入力できます。',
+    '标准 cron 表达式，例如：每天 2 点可填 0 2 * * *': '標準の cron 式、例: 0 2 * * * は毎日 2 時に入力できます',
     // Script Type
     '脚本类型': 'スクリプトの種類',
     // Enter the working directory (optional)
@@ -3063,7 +3069,7 @@ const messages: Record<string, string> = {
     // Enter environment variables
     '请输入环境变量': '環境変数を入力してください',
     // One per line, KEY=value or KEY: value
-    '每行一条，支持 KEY=value 或 KEY: value 格式': '1 行に 1 つ、KEY=value または KEY: value 形式をサポートします。',
+    '每行一条，支持 KEY=value 或 KEY: value 格式': '1 行に 1 つ、KEY=value または KEY: value 形式をサポートします',
     // Enter the start command
     '请输入启动命令': '起動コマンドを入力してください',
     // Enter the container hostname
@@ -3124,8 +3130,8 @@ const messages: Record<string, string> = {
     '镜像引用': 'イメージリファレンス',
     // Enter the image reference
     '请输入镜像引用': 'イメージ参照を入力してください',
-    // Pulls latest when no tag is given; the registry address is not needed again when a private registry is selected.
-    '未指定 tag 时默认拉取 latest；选择私有仓库时不需要重复填写仓库地址。': 'タグを指定しない場合は latest を取得します。プライベートレジストリを選択した場合、レジストリアドレスを再入力する必要はありません。',
+    // Pulls latest when no tag is given; the registry address is not needed again when a private registry is selected
+    '未指定 tag 时默认拉取 latest；选择私有仓库时不需要重复填写仓库地址': 'タグを指定しない場合は latest を取得します。プライベートレジストリを選択した場合、レジストリアドレスを再入力する必要はありません',
     // Will pull
     '最终将拉取': '結局引っ張るだろう',
     // Aliyun
@@ -3392,7 +3398,7 @@ const messages: Record<string, string> = {
     // Destroy the container automatically after the upgrade
     '升级完成后自动销毁容器': 'アップグレード完了後にコンテナを自動的に破棄する',
     // After closing, the upgrade progress is visible in the container logs
-    '关闭后可通过容器日志查看升级过程': '閉じた後、コンテナー ログを通じてアップグレード プロセスを確認できます。',
+    '关闭后可通过容器日志查看升级过程': '閉じた後、コンテナー ログを通じてアップグレード プロセスを確認できます',
     // Goes through
     '将通过': '通ります',
     // A temporary container pulls the latest image and restarts, the service is briefly interrupted.
@@ -3480,7 +3486,7 @@ const messages: Record<string, string> = {
     // SSH Username
     'SSH 登录用户名': 'SSHログインユーザー名',
     // PEM private key, key authentication takes precedence when set
-    'PEM 格式私钥，设置后优先使用私钥认证': 'PEM形式の秘密鍵。設定後は、最初に秘密鍵認証が使用されます。',
+    'PEM 格式私钥，设置后优先使用私钥认证': 'PEM形式の秘密鍵。設定後は、最初に秘密鍵認証が使用されます',
     // Edit SSH Host
     '编辑 SSH 主机': 'SSHホストの編集',
     // Add SSH Host
@@ -3547,8 +3553,8 @@ const messages: Record<string, string> = {
     '请输入 Manager 地址': 'マネージャーのアドレスを入力してください',
     // Leave empty to use a placeholder, fill it in to get a ready-to-use command
     '留空则使用占位符，填写后命令可直接使用': '空白のままにすると、プレースホルダーが使用されます。入力後、コマンドを直接使用できます。',
-    // Join Command
-    '加入命令': '結合コマンド',
+    // {0} Join Command
+    '{0} 加入命令': '{0} の参加コマンド',
     // Copied
     '已复制': 'コピーされました',
     // Update status
@@ -3655,7 +3661,7 @@ const messages: Record<string, string> = {
     '基础目录': 'ベースディレクトリ',
     // Enter the base directory
     // Base directory for member homes and container data, defaults to the current directory (.)
-    '基础目录由部署配置指定，修改后需重启服务。': 'ベースディレクトリはデプロイ設定で指定します。変更を適用するにはサービスを再起動してください。',
+    '基础目录由部署配置指定，修改后需重启服务': 'ベースディレクトリはデプロイ設定で指定します。変更を適用するにはサービスを再起動してください',
     // Upload Size Limit (bytes)
     '文件上传大小限制（字节）': 'ファイルのアップロード サイズ制限 (バイト)',
     // Enter the upload size limit
@@ -3667,11 +3673,11 @@ const messages: Record<string, string> = {
     // Enter one per line
     '请输入，每行一个': '1 行に 1 つずつ入力してください',
     // e.g. https://example.com, https://*.example.com; the * wildcard is supported; empty means no restriction
-    '示例：https://example.com、https://*.example.com；支持通配符 *；留空则不限制': '例：https://example.com、https://*.example.com。ワイルドカード * に対応しています。空欄の場合は制限しません。',
+    '示例：https://example.com、https://*.example.com；支持通配符 *；留空则不限制': '例：https://example.com、https://*.example.com。ワイルドカード * に対応しています。空欄の場合は制限しません',
     // JWT Signing Key
     'JWT 认证密钥': 'JWT認証キー',
     // Used to sign login tokens, all users must sign in again after changing it
-    '用于签名登录令牌，修改后所有用户需要重新登录': 'ログイン トークンに署名するために使用されます。変更後は、すべてのユーザーが再度ログインする必要があります。',
+    '用于签名登录令牌，修改后所有用户需要重新登录': 'ログイン トークンに署名するために使用されます。変更後は、すべてのユーザーが再度ログインする必要があります',
     // JWT Validity (seconds)
     'JWT 有效期（秒）': 'JWTの有効期間(秒)',
     // Enter the JWT validity
@@ -3679,7 +3685,7 @@ const messages: Record<string, string> = {
     // Validity of the login token, defaults to 86400 (24 hours)
     '登录令牌的有效期，默认 86400（24 小时）': 'ログイントークンの有効期間、デフォルトは86400（24時間）',
     // Serves the /openapi/ docs page (contains all API structures, keep it off in production)
-    '开启后对外提供 /openapi/ 接口文档页（含全部接口结构，建议生产环境关闭）': '開いた後、/openapi/ インターフェイス ドキュメント ページが外部に提供されます (すべてのインターフェイス構造を含むため、運用環境では閉じることをお勧めします)。',
+    '开启后对外提供 /openapi/ 接口文档页（含全部接口结构，建议生产环境关闭）': '開いた後、/openapi/ インターフェイス ドキュメント ページが外部に提供されます (すべてのインターフェイス構造を含むため、運用環境では閉じることをお勧めします)',
     // Debug Mode
     'Debug 模式': 'デバッグモード',
     // Outputs verbose debug logs when enabled
@@ -3691,17 +3697,17 @@ const messages: Record<string, string> = {
     // Enter the model name
     '请输入模型名称': 'モデル名を入力してください',
     // Rewrites the model field of the request body when proxying, empty means no rewrite
-    '代理转发时强制改写请求体中的 model 字段，留空则不改写': 'リクエスト本文のモデルフィールドは、プロキシによって転送されるときに強制的に書き換えられます。空白のままにすると書き換えられません。',
+    '代理转发时强制改写请求体中的 model 字段，留空则不改写': 'リクエスト本文のモデルフィールドは、プロキシによって転送されるときに強制的に書き換えられます。空白のままにすると書き換えられません',
     // Base URL
     '基础地址': 'ベースアドレス',
     // Enter the base URL
     '请输入基础地址': 'ベースアドレスを入力してください',
     // e.g. https://api.openai.com/v1; OpenAI compatible LLM API base URL, empty disables the proxy
-    '示例：https://api.openai.com/v1；OpenAI 兼容的 LLM API 基础地址，留空则禁用代理': '例：https://api.openai.com/v1。OpenAI 互換の LLM API ベース URL です。空欄の場合はプロキシを無効にします。',
+    '示例：https://api.openai.com/v1；OpenAI 兼容的 LLM API 基础地址，留空则禁用代理': '例：https://api.openai.com/v1。OpenAI 互換の LLM API ベース URL です。空欄の場合はプロキシを無効にします',
     // API Key
     'API 密钥': 'APIキー',
     // Injected as a Bearer Authorization header when proxying
-    '代理转发时以 Bearer 形式注入 Authorization 请求头': 'プロキシ経由で転送するときに、Authorization リクエスト ヘッダーを Bearer の形式で挿入します。',
+    '代理转发时以 Bearer 形式注入 Authorization 请求头': 'プロキシ経由で転送するときに、Authorization リクエスト ヘッダーを Bearer の形式で挿入します',
     // Marketplace iframe Site Address
     '市场 iframe 站点地址': 'マーケット iframe サイトのアドレス',
     // Site URL
@@ -3709,7 +3715,7 @@ const messages: Record<string, string> = {
     // Enter the marketplace URL
     '请输入应用市场 URL': 'アプリマーケットのURLを入力してください',
     // The marketplace page is embedded as an iframe and receives install events via postMessage
-    '应用市场页面以 iframe 方式嵌入，并通过 postMessage 协议接收安装事件': 'アプリ マーケット ページは iframe に埋め込まれており、postMessage プロトコルを通じてインストール イベントを受け取ります。',
+    '应用市场页面以 iframe 方式嵌入，并通过 postMessage 协议接收安装事件': 'アプリ マーケット ページは iframe に埋め込まれており、postMessage プロトコルを通じてインストール イベントを受け取ります',
     // Navigation Links
     '导航链接': 'ナビゲーションリンク',
     // External links in the top toolbar
@@ -3761,7 +3767,7 @@ const messages: Record<string, string> = {
     // 60 seconds
     '60 秒': '60秒',
     // Collection frequency of system and container metrics; when disabled, history collection and resource threshold alerts stop; app fault alerts still run independently
-    '系统与容器监控数据的采集频率，禁用后停止历史采集与资源阈值告警；应用故障告警仍可独立运行': 'システムおよびコンテナの監視データの収集頻度。これを無効にすると、履歴収集とリソースしきい値アラームが停止します。アプリケーション障害アラームは引き続き独立して実行できます。',
+    '系统与容器监控数据的采集频率，禁用后停止历史采集与资源阈值告警；应用故障告警仍可独立运行': 'システムおよびコンテナの監視データの収集頻度。これを無効にすると、履歴収集とリソースしきい値アラームが停止します。アプリケーション障害アラームは引き続き独立して実行できます',
     // Notification Channels
     '通知通道': '通知チャネル',
     // Configure webhook URL and message format, resource and app fault alerts are pushed to all channels
@@ -3786,12 +3792,12 @@ const messages: Record<string, string> = {
     '自定义请求体模板': 'カスタムリクエスト本文テンプレート',
     // Use standard JSON (no template)
     '使用标准 JSON（无需模板）': '標準の JSON を使用します (テンプレートは必要ありません)',
-    // Selecting it overwrites the request body below; templates with placeholders need the parameters described.
-    '选择后会覆盖下方请求体；带占位符的模板需按提示补充对应参数。': '選択後、以下のリクエスト本文が上書きされます。プレースホルダーを含むテンプレートの場合は、プロンプトに従って対応するパラメーターを追加する必要があります。',
+    // Selecting it overwrites the request body below; templates with placeholders need the parameters described
+    '选择后会覆盖下方请求体；带占位符的模板需按提示补充对应参数': '選択後、以下のリクエスト本文が上書きされます。プレースホルダーを含むテンプレートの場合は、プロンプトに従って対応するパラメーターを追加する必要があります',
     // Standard Request Body Preview
     '标准请求体结构预览': '標準リクエストボディ構造のプレビュー',
-    // Generated by the backend from the actual alert when sending, no template content is stored in the config.
-    '发送时由后端根据实际告警自动生成，配置中无需保存模板内容。': '送信時には、実際のアラームに基づいてバックエンドによって自動的に生成されるため、テンプレートの内容を設定に保存する必要はありません。',
+    // Generated by the backend from the actual alert when sending, no template content is stored in the config
+    '发送时由后端根据实际告警自动生成，配置中无需保存模板内容': '送信時には、実際のアラームに基づいてバックエンドによって自動的に生成されるため、テンプレートの内容を設定に保存する必要はありません',
     // Leave empty to send the standard isrvd event JSON
     '留空则发送 isrvd 标准事件 JSON': 'isrvd 標準イベント JSON を送信するには空白のままにします',
     // Add Channel
@@ -3808,20 +3814,20 @@ const messages: Record<string, string> = {
     '频繁重启次数': '頻繁な再起動時間',
     // Restart Statistics Window (seconds)
     '重启统计窗口（秒）': '統計ウィンドウの再起動 (秒)',
-    // Checks every 30 seconds, the same fault is not sent twice; normal exits and common stop signals are ignored. Add the isrvd.notify.ignore=true label to exclude a container.
-    '每 30 秒检测一次，同一故障不重复发送；正常退出及常见停止信号不告警。为容器添加 isrvd.notify.ignore=true 标签可排除检测。': 'これは 30 秒ごとに検出され、同じ障害が繰り返し送信されることはありません。通常の終了信号と共通の停止信号は警報を発しません。 isrvd.notify.ignore=true タグをコンテナに追加して、検出を除外します。',
+    // Checks every 30 seconds, the same fault is not sent twice; normal exits and common stop signals are ignored. Add the isrvd.notify.ignore=true label to exclude a container
+    '每 30 秒检测一次，同一故障不重复发送；正常退出及常见停止信号不告警。为容器添加 isrvd.notify.ignore=true 标签可排除检测': 'これは 30 秒ごとに検出され、同じ障害が繰り返し送信されることはありません。通常の終了信号と共通の停止信号は警報を発しません。 isrvd.notify.ignore=true タグをコンテナに追加して、検出を除外します',
     // Cron Job Failures
     '计划任务失败': 'スケジュールされたタスクが失敗しました',
     // One notification per failed execution, including timeouts; see the execution history for details, notifications contain no script or output
-    '每次失败执行发送一次通知，包括超时；详细原因在执行历史中查看，通知不含脚本或输出': 'タイムアウトを含む実行が失敗するたびに通知が送信されます。詳細な理由は実行履歴で確認できます。通知にはスクリプトや出力は含まれません。',
+    '每次失败执行发送一次通知，包括超时；详细原因在执行历史中查看，通知不含脚本或输出': 'タイムアウトを含む実行が失敗するたびに通知が送信されます。詳細な理由は実行履歴で確認できます。通知にはスクリプトや出力は含まれません',
     // Certificate Expiry
     '证书到期': '証明書の有効期限が切れます',
     // Checks readable APISIX and Caddy certificates, reminds before expiry and notifies after renewal
-    '检查 APISIX 与 Caddy 的可读取证书，到期前提醒，续期恢复后通知': 'APISIX と Caddy の読み取り可能な証明書を確認し、有効期限が切れる前に通知し、更新および回復後に通知します。',
+    '检查 APISIX 与 Caddy 的可读取证书，到期前提醒，续期恢复后通知': 'APISIX と Caddy の読み取り可能な証明書を確認し、有効期限が切れる前に通知し、更新および回復後に通知します',
     // Days to Remind in Advance
     '提前提醒天数': '事前に通知する日数',
-    // Checks every hour, each certificate is reminded at most once a day; the level is raised when expired. Caddy file and cached certificates must be readable by the panel process.
-    '每小时检查一次，同一证书每天最多提醒一次；检测到过期时升级告警级别。Caddy 文件与缓存证书需要面板进程能够读取。': '1 時間ごとに確認すると、同じ証明書が最大 1 日に 1 回通知されます。期限切れが検出されると、アラームレベルがアップグレードされます。 Caddy ファイルとキャッシュされた証明書は、パネル プロセスで読み取れる必要があります。',
+    // Checks every hour, each certificate is reminded at most once a day; the level is raised when expired. Caddy file and cached certificates must be readable by the panel process
+    '每小时检查一次，同一证书每天最多提醒一次；检测到过期时升级告警级别。Caddy 文件与缓存证书需要面板进程能够读取': '1 時間ごとに確認すると、同じ証明書が最大 1 日に 1 回通知されます。期限切れが検出されると、アラームレベルがアップグレードされます。 Caddy ファイルとキャッシュされた証明書は、パネル プロセスで読み取れる必要があります',
     // Resource Alert Rules
     '资源告警规则': 'リソースアラートルール',
     // Resource thresholds and consecutive hits that trigger a push
@@ -3844,8 +3850,8 @@ const messages: Record<string, string> = {
     '持续次数': '継続時間の数',
     // Add Rule
     '添加规则': 'ルールの追加',
-    // Consecutive hits is the number of collection cycles above the threshold before alerting, to suppress spikes.
-    '持续次数指连续多少个采集周期超阈值才告警，用于抑制瞬时抖动。': '持続時間の数は、アラームが発行される前に、連続した収集サイクルがしきい値を超えた回数を指し、瞬間的なジッターを抑制するために使用されます。',
+    // Consecutive hits is the number of collection cycles above the threshold before alerting, to suppress spikes
+    '持续次数指连续多少个采集周期超阈值才告警，用于抑制瞬时抖动': '持続時間の数は、アラームが発行される前に、連続した収集サイクルがしきい値を超えた回数を指し、瞬間的なジッターを抑制するために使用されます',
     // Password Login
     '密码登录': 'パスワードログイン',
     // Password Login Switch
@@ -3881,7 +3887,7 @@ const messages: Record<string, string> = {
     // Enter allowed origins, one per line
     '请输入允许的 Origin，每行一个': '許可する Origin を 1 行に 1 つずつ入力してください',
     // e.g. https://example.com, https://*.example.com; must match the access address
-    '示例：https://example.com、https://*.example.com；必须与访问地址一致': '例：https://example.com、https://*.example.com。アクセス先のアドレスと一致する必要があります。',
+    '示例：https://example.com、https://*.example.com；必须与访问地址一致': '例：https://example.com、https://*.example.com。アクセス先のアドレスと一致する必要があります',
     // Timeout (ms)
     '超时时间（毫秒）': 'タイムアウト (ミリ秒)',
     // Enter the timeout
@@ -3899,7 +3905,7 @@ const messages: Record<string, string> = {
     // Enter the issuer URL
     '请输入颁发者地址': '発行者のアドレスを入力してください',
     // e.g. https://idp.example.com; used to discover authorization_endpoint, token_endpoint, jwks_uri and other metadata; takes effect right after saving
-    '示例：https://idp.example.com；用于自动发现 authorization_endpoint、token_endpoint、jwks_uri 等元数据；保存后立即生效': '例：https://idp.example.com。authorization_endpoint、token_endpoint、jwks_uri などのメタデータを自動検出します。保存後すぐに反映されます。',
+    '示例：https://idp.example.com；用于自动发现 authorization_endpoint、token_endpoint、jwks_uri 等元数据；保存后立即生效': '例：https://idp.example.com。authorization_endpoint、token_endpoint、jwks_uri などのメタデータを自動検出します。保存後すぐに反映されます',
     // Client ID
     '客户端 ID': 'クライアントID',
     // Enter the client ID
@@ -3911,25 +3917,25 @@ const messages: Record<string, string> = {
     // Enter the callback URL
     '请输入回调地址': 'コールバックアドレスを入力してください',
     // e.g. https://isrvd.example.com/api/account/oidc/callback; auto-generated when empty in development, a fixed HTTPS callback is recommended in production
-    '示例：https://isrvd.example.com/api/account/oidc/callback；开发环境可留空自动生成，生产环境建议填写固定 HTTPS 回调地址': '例：https://isrvd.example.com/api/account/oidc/callback。開発環境では空欄にすると自動生成されます。本番環境では固定の HTTPS コールバック URL を指定してください。',
+    '示例：https://isrvd.example.com/api/account/oidc/callback；开发环境可留空自动生成，生产环境建议填写固定 HTTPS 回调地址': '例：https://isrvd.example.com/api/account/oidc/callback。開発環境では空欄にすると自動生成されます。本番環境では固定の HTTPS コールバック URL を指定してください',
     // Username Claim
     '用户名字段': 'ユーザー名フィールド',
     // Enter the username claim
     '请输入用户名字段': 'ユーザー名フィールドを入力してください',
     // Claim used as the username, defaults to sub; its value must match members.username exactly, sign-in fails when the user does not exist
-    'OIDC 用户信息中作为用户名的字段，默认 sub；该字段的值必须与 members.username 完全一致，用户不存在时登录失败': 'OIDC ユーザー情報のユーザー名として使用されるフィールド。デフォルトは sub です。このフィールドの値は members.username とまったく同じである必要があります。ユーザーが存在しない場合はログインに失敗します。',
+    'OIDC 用户信息中作为用户名的字段，默认 sub；该字段的值必须与 members.username 完全一致，用户不存在时登录失败': 'OIDC ユーザー情報のユーザー名として使用されるフィールド。デフォルトは sub です。このフィールドの値は members.username とまったく同じである必要があります。ユーザーが存在しない場合はログインに失敗します',
     // Scopes
     '授权范围': '認可範囲',
     // Enter the scopes
     '请输入授权范围': '認可範囲を入力してください',
     // e.g. openid profile email; space separated, openid is always included
-    '示例：openid profile email；以空格分隔，系统会自动确保包含 openid': '例: openid プロファイル電子メール。スペースで区切ると、システムは自動的に openid が含まれていることを確認します。',
+    '示例：openid profile email；以空格分隔，系统会自动确保包含 openid': '例: openid プロファイル電子メール。スペースで区切ると、システムは自動的に openid が含まれていることを確認します',
     // Login Button Label
     '登录按钮名称': 'ログインボタン名',
     // Enter the login button label
     '请输入登录按钮名称': 'ログインボタン名を入力してください',
     // Custom label of the OIDC login button; empty uses the default "Sign in with OIDC"
-    '自定义 OIDC 登录按钮显示名称；留空则使用默认文案「使用 OIDC 登录」': 'OIDC ログイン ボタンの表示名をカスタマイズします。デフォルトのコピー「OIDC でログイン」を使用するには、空白のままにします。',
+    '自定义 OIDC 登录按钮显示名称；留空则使用默认文案「使用 OIDC 登录」': 'OIDC ログイン ボタンの表示名をカスタマイズします。デフォルトのコピー「OIDC でログイン」を使用するには、空白のままにします',
     // Proxy Header Login
     '代理 Header 登录': 'エージェントヘッダーログイン',
     // Read the username from an upstream proxy header
@@ -3937,7 +3943,7 @@ const messages: Record<string, string> = {
     // Enable Proxy Header Login
     '启用代理 Header 登录': 'プロキシヘッダーログインを有効にする',
     // Uses the username header passed by the upstream proxy when enabled
-    '开启后使用上游代理传入的用户名 Header': '開いた後、アップストリームプロキシによって渡されたユーザー名ヘッダーを使用します。',
+    '开启后使用上游代理传入的用户名 Header': '開いた後、アップストリームプロキシによって渡されたユーザー名ヘッダーを使用します',
     // Username Header
     '用户名 Header': 'ユーザー名のヘッダー',
     // Enter the header name
@@ -3949,7 +3955,7 @@ const messages: Record<string, string> = {
     // Enter proxy source CIDRs, one per line
     '请输入代理来源 CIDR，每行一个': 'プロキシ ソース CIDR を 1 行に 1 つずつ入力してください',
     // e.g. 127.0.0.1/32, 10.0.0.0/8; only listed proxy source IPs may pass the username header; saving empty fills in the loopback addresses (127.0.0.1/32, ::1/128)
-    '示例：127.0.0.1/32、10.0.0.0/8；仅列出的代理来源 IP 允许传入用户名 Header；留空保存时默认填充本机回环地址（127.0.0.1/32、::1/128）': '例: 127.0.0.1/32、10.0.0.0/8;リストされたプロキシ ソース IP のみが受信ユーザー名ヘッダーを許可します。空白のままにすると、ローカル ループバック アドレス (127.0.0.1/32、::1/128) がデフォルトで入力されます。',
+    '示例：127.0.0.1/32、10.0.0.0/8；仅列出的代理来源 IP 允许传入用户名 Header；留空保存时默认填充本机回环地址（127.0.0.1/32、::1/128）': '例: 127.0.0.1/32、10.0.0.0/8;リストされたプロキシ ソース IP のみが受信ユーザー名ヘッダーを許可します。空白のままにすると、ローカル ループバック アドレス (127.0.0.1/32、::1/128) がデフォルトで入力されます',
     // APISIX Admin API address, defaults to http://127.0.0.1:9180
     'APISIX Admin API 地址，默认 http://127.0.0.1:9180': 'APISIX 管理 API アドレス、デフォルト http://127.0.0.1:9180',
     // Key used to access the APISIX Admin API
@@ -3961,13 +3967,13 @@ const messages: Record<string, string> = {
     // Enter the Docker host
     '请输入 Docker Host': 'Dockerホストを入力してください',
     // e.g. unix:///var/run/docker.sock, tcp://host:2375 (plain) or tcp://host:2376 (with TLS below); empty uses the DOCKER_HOST environment variable
-    '示例：unix:///var/run/docker.sock、tcp://host:2375（明文）或 tcp://host:2376（配合下方 TLS）；留空则使用环境变量 DOCKER_HOST': '例: unix:///var/run/docker.sock、tcp://host:2375 (プレーンテキスト) または tcp://host:2376 (以下は TLS)。環境変数 DOCKER_HOST を使用するには、空白のままにします。',
+    '示例：unix:///var/run/docker.sock、tcp://host:2375（明文）或 tcp://host:2376（配合下方 TLS）；留空则使用环境变量 DOCKER_HOST': '例: unix:///var/run/docker.sock、tcp://host:2375 (プレーンテキスト) または tcp://host:2376 (以下は TLS)。環境変数 DOCKER_HOST を使用するには、空白のままにします',
     // Used when connecting to remote Docker / Swarm; the Docker host must be a tcp:// address. Swarm and Docker share this connection, the target node must be a manager
     '连接远程 Docker / Swarm 时使用；Docker Host 必须是 tcp:// 地址。Swarm 与 Docker 共用此连接，目标节点需为 manager': 'リモートの Docker / Swarm に接続するときに使用されます。 Docker ホストは tcp:// アドレスである必要があります。 Swarm と Docker はこの接続を共有し、ターゲット ノードはマネージャーである必要があります',
     // Skip Server Certificate Verification
     '跳过服务端证书校验': 'サーバー証明書の検証をスキップする',
     // For testing only; man-in-the-middle attacks are no longer prevented
-    '仅用于测试环境；开启后无法防范中间人攻击': 'テスト環境でのみ使用されます。有効にすると、中間者攻撃を防ぐことはできません。',
+    '仅用于测试环境；开启后无法防范中间人攻击': 'テスト環境でのみ使用されます。有効にすると、中間者攻撃を防ぐことはできません',
     // CA Certificate
     'CA 证书': 'CA証明書',
     // CA used to verify the server certificate (PEM, ca.pem); empty uses the system root certificates
@@ -3975,7 +3981,7 @@ const messages: Record<string, string> = {
     // Required for mutual TLS (daemon started with --tlsverify) (PEM, cert.pem), paired with the private key; clearing it also clears the key
     '双向认证（daemon 启用 --tlsverify）时填写（PEM，即 cert.pem），需与私钥成对；清空证书会同时清除私钥': '双方向認証 (デーモンが --tlsverify を有効にする) の場合は (PEM、cert.pem) を入力します。これは秘密キーと組み合わせる必要があります。証明書をクリアすると秘密キーもクリアされます',
     // Private key of the client certificate (PEM, key.pem); never shown again after saving
-    '客户端证书对应的私钥（PEM，即 key.pem）；保存后不会再显示': 'クライアント証明書に対応する秘密キー (PEM、つまり key.pem)。保存後は再度表示されません。',
+    '客户端证书对应的私钥（PEM，即 key.pem）；保存后不会再显示': 'クライアント証明書に対応する秘密キー (PEM、つまり key.pem)。保存後は再度表示されません',
     // Container Data Root
     '容器数据根目录': 'コンテナデータのルートディレクトリ',
     // Enter the container data root directory
@@ -4046,8 +4052,6 @@ const messages: Record<string, string> = {
     '转发规则已删除': '転送ルールを削除しました',
     // Delete the forwarding rule for listen address <strong class="text-slate-900">{1}/{2}</strong> on node <strong class="text-slate-900">{0}</strong>? Established connections will be closed immediately.
     '确定要删除节点 <strong class="text-slate-900">{0}</strong> 上监听地址 <strong class="text-slate-900">{1}/{2}</strong> 的转发规则吗？已建立的连接会被立即断开。': 'ノード <strong class="text-slate-900">{0}</strong> のリッスンアドレス <strong class="text-slate-900">{1}/{2}</strong> の転送ルールを削除しますか？確立済みの接続は直ちに切断されます。',
-    // The center listens on the given port and connects through the tunnel to a target on the node. TCP and UDP are supported.
-    '中控监听指定端口，经隧道连接到节点上的目标地址，支持 TCP 与 UDP。': 'コントローラーが指定ポートで待ち受け、トンネル経由でノード上の転送先に接続します。TCP と UDP に対応しています。',
     // Forwarded connections bypass isrvd authentication; the target application is responsible for it. Do not forward services without authentication.
     '转发的连接不经过 isrvd 认证，鉴权由目标应用负责；请勿转发无认证的服务。': '転送される接続は isrvd の認証を通りません。認証は転送先アプリケーションの責任です。認証のないサービスは転送しないでください。',
     // Node
@@ -4063,7 +4067,7 @@ const messages: Record<string, string> = {
     // Enter the node name
     '请输入节点名称': 'ノード名を入力してください',
     // 1–64 characters, only used to tell nodes apart in the UI
-    '1–64 个字符，仅用于在界面中区分节点': '1 ～ 64 文字。インターフェイス内のノードを区別するためにのみ使用されます。',
+    '1–64 个字符，仅用于在界面中区分节点': '1 ～ 64 文字。インターフェイス内のノードを区別するためにのみ使用されます',
     // Command copied to clipboard
     '命令已复制到剪贴板': 'コマンドがクリップボードにコピーされました',
     // Install with Docker
@@ -4088,8 +4092,8 @@ const messages: Record<string, string> = {
     '配置已保存，但尚未确认生效': '設定を保存しましたが、反映されたことはまだ確認できていません。',
     // The currently saved configuration revision does not match this submission.
     '当前保存的配置版本与本次提交不一致': '現在保存されている設定のリビジョンは、今回送信したものと一致しません。',
-    // The token is shown only when created. Save it securely; it does not expire and permits only one client online.
-    'token 仅在创建时显示，请妥善保存；长期有效，仅允许一个客户端在线。': 'トークンは作成時にのみ表示されます。安全に保管してください。有効期限はなく、オンラインにできるクライアントは 1 つだけです。',
+    // The token is shown only when created. Save it securely; it does not expire and permits only one client online
+    'token 仅在创建时显示，请妥善保存；长期有效，仅允许一个客户端在线': 'トークンは作成時にのみ表示されます。安全に保管してください。有効期限はなく、オンラインにできるクライアントは 1 つだけです',
 
     // ─── 监控指标 ───
     // Monitoring Metrics
