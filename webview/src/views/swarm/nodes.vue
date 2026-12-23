@@ -123,13 +123,13 @@ class Nodes extends Vue {
         return `docker swarm join --token ${token}`
     }
 
-    async copyJoinCommand(role: JoinRole) {
+    async copyJoinCommand(role: JoinRole, event: MouseEvent) {
         const addr = this.trimmedJoinAddr
         if (!this.joinTokens || !addr) {
             return
         }
         const command = `${this.joinCommandPrefix(this.joinTokens[role])} ${addr}`
-        const ok = await copyToClipboard(command)
+        const ok = await copyToClipboard(command, event.currentTarget)
         if (ok) {
             const feedback = Symbol()
             this.copiedCommands[role] = feedback
@@ -364,16 +364,16 @@ export default toNative(Nodes)
       </div>
       <div class="space-y-3">
         <section v-for="role in joinRoles" :key="role.key" :aria-labelledby="`swarm-join-${role.key}`" class="space-y-1">
-          <div class="flex min-h-8 items-center justify-between gap-3">
+          <div class="flex items-center justify-between gap-3">
             <h2 :id="`swarm-join-${role.key}`" class="text-sm font-semibold text-slate-700">{{ $t('{0} 加入命令', role.label) }}</h2>
             <button
-              v-if="trimmedJoinAddr"
               type="button"
-              class="btn-icon-sm"
+              class="btn-icon-sm shrink-0 bg-slate-50 enabled:not-data-success:text-slate-600"
+              :disabled="!trimmedJoinAddr"
               :data-success="copiedCommands[role.key] ? '' : undefined"
               :aria-label="`${$t('复制命令')} · ${role.label}`"
               :title="copiedCommands[role.key] ? $t('已复制') : $t('复制命令')"
-              @click="copyJoinCommand(role.key)"
+              @click="copyJoinCommand(role.key, $event)"
             >
               <i :class="copiedCommands[role.key] ? 'fas fa-check' : 'fas fa-copy'" class="text-xs" aria-hidden="true"></i>
             </button>

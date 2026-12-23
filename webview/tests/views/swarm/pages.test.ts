@@ -6,7 +6,6 @@ import { usePortal } from '@/stores'
 
 import api from '@/service/api'
 import type { SwarmServiceDetail, SwarmTask } from '@/service/types'
-import * as dom from '@/helper/dom'
 import Nodes from '@/views/swarm/nodes.vue'
 import Service from '@/views/swarm/service.vue'
 
@@ -20,11 +19,32 @@ vi.mock('@/service/api', () => ({
 }))
 
 describe('views/swarm', () => {
-    it('previews both roles and only copies commands with a Manager address', async () => {
+    it.each(['available', 'unavailable', 'denied'] as const)('shows both commands without tabs and copies them with the Clipboard API %s', async (clipboardStatus) => {
         const pinia = createPinia()
         vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(true)
-        const copy = vi.spyOn(dom, 'copyToClipboard').mockResolvedValue(true)
+        const writeText = vi.fn().mockResolvedValue(undefined)
+        if (clipboardStatus === 'denied') {
+            writeText.mockRejectedValue(new DOMException('Clipboard permission denied', 'NotAllowedError'))
+        }
+        vi.stubGlobal('navigator', { languages: ['en'], clipboard: clipboardStatus === 'unavailable' ? undefined : { writeText } })
+        const selections: Array<{ command: string; inDialog: boolean; readOnly: boolean; text: string }> = []
+        const execCommand = vi.fn((command: string) => {
+            const active = document.activeElement
+            if (!(active instanceof HTMLTextAreaElement)) {
+                return false
+            }
+            selections.push({
+                command,
+                inDialog: Boolean(active.closest('[role="dialog"]')),
+                readOnly: active.readOnly,
+                text: active.value.slice(active.selectionStart, active.selectionEnd),
+            })
+            return true
+        })
+        const originalExecCommand = Object.getOwnPropertyDescriptor(document, 'execCommand')
+        Object.defineProperty(document, 'execCommand', { configurable: true, value: execCommand })
         const wrapper = mount(Nodes, {
+            attachTo: document.body,
             global: {
                 plugins: [pinia],
                 mocks: { $t: (key: string, value = '') => key.replace('{0}', value) },
@@ -38,16 +58,25 @@ describe('views/swarm', () => {
             const address = dialog.get<HTMLInputElement>('input[required]')
             const worker = dialog.get('section[aria-labelledby="swarm-join-worker"]')
             const manager = dialog.get('section[aria-labelledby="swarm-join-manager"]')
+            const workerCopy = worker.get<HTMLButtonElement>('h2 + button')
+            const managerCopy = manager.get<HTMLButtonElement>('h2 + button')
             expect(dialog.text()).not.toContain('节点角色')
+            expect(dialog.findAll('[role="tablist"], [role="tab"], [role="tabpanel"]')).toHaveLength(0)
+            expect(worker.isVisible()).toBe(true)
+            expect(manager.isVisible()).toBe(true)
             expect(dialog.findAll('h2').map(heading => heading.text())).toEqual(['Worker 加入命令', 'Manager 加入命令'])
             for (const value of ['', '   ']) {
                 await address.setValue(value)
                 expect(worker.get('pre').text()).toBe('docker swarm join --token worker-token <manager-addr>:2377')
                 expect(manager.get('pre').text()).toBe('docker swarm join --token manager-token <manager-addr>:2377')
                 expect(dialog.findAll('pre strong.text-amber-300.underline')).toHaveLength(2)
-                expect(dialog.findAll('section button')).toHaveLength(0)
+                expect(workerCopy.element.disabled).toBe(true)
+                expect(managerCopy.element.disabled).toBe(true)
             }
-            expect(copy).not.toHaveBeenCalled()
+            await workerCopy.trigger('click')
+            await managerCopy.trigger('click')
+            expect(writeText).not.toHaveBeenCalled()
+            expect(execCommand).not.toHaveBeenCalled()
 
             await address.setValue(' 192.0.2.10:2377 ')
             const workerCommand = 'docker swarm join --token worker-token 192.0.2.10:2377'
@@ -55,18 +84,32 @@ describe('views/swarm', () => {
             expect(worker.get('pre').text()).toBe(workerCommand)
             expect(manager.get('pre').text()).toBe(managerCommand)
             expect(dialog.findAll('pre strong')).toHaveLength(0)
-            const workerCopy = worker.get('button')
-            const managerCopy = manager.get('button')
+            expect(workerCopy.element.disabled).toBe(false)
+            expect(managerCopy.element.disabled).toBe(false)
             await workerCopy.trigger('click')
             await flushPromises()
             expect(workerCopy.attributes('title')).toBe('已复制')
             expect(workerCopy.attributes('data-success')).toBe('')
             expect(managerCopy.attributes('title')).toBe('复制命令')
             expect(managerCopy.attributes('data-success')).toBeUndefined()
+            address.element.focus()
+            expect(document.activeElement).toBe(address.element)
             await managerCopy.trigger('click')
-            expect(copy.mock.calls).toEqual([[workerCommand], [managerCommand]])
+            await flushPromises()
+            expect(managerCopy.attributes('title')).toBe('已复制')
+            const commands = [workerCommand, managerCommand]
+            expect(writeText.mock.calls).toEqual(clipboardStatus === 'unavailable' ? [] : commands.map(text => [text]))
+            expect(selections).toEqual(clipboardStatus === 'available' ? [] : commands.map(text => ({ command: 'copy', inDialog: true, readOnly: true, text })))
+            expect(dialog.find('textarea').exists()).toBe(false)
+            expect(document.activeElement).toBe(address.element)
         } finally {
             wrapper.unmount()
+            if (originalExecCommand) {
+                Object.defineProperty(document, 'execCommand', originalExecCommand)
+            } else {
+                Reflect.deleteProperty(document, 'execCommand')
+            }
+            vi.unstubAllGlobals()
         }
     })
 

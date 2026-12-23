@@ -85,26 +85,46 @@ export const bindTypeToSearchFocus = (getInput: () => SearchInputRef): (() => vo
     return () => window.removeEventListener('keydown', handleKeydown)
 }
 
+const copyWithSelection = (text: string, container: Element): boolean => {
+    if (!container.isConnected || typeof document.execCommand !== 'function') {
+        return false
+    }
+
+    const previousFocus = document.activeElement
+    const el = document.createElement('textarea')
+    el.value = text
+    el.readOnly = true
+    el.tabIndex = -1
+    el.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none'
+    container.appendChild(el)
+    try {
+        el.focus({ preventScroll: true })
+        el.setSelectionRange(0, el.value.length)
+        return document.execCommand('copy')
+    } catch {
+        return false
+    } finally {
+        el.remove()
+        if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+            previousFocus.focus({ preventScroll: true })
+        }
+    }
+}
+
 /**
- * 复制文本到剪贴板
- * 优先使用 Clipboard API，降级到 execCommand
- * @returns 是否复制成功
+ * 复制文本到剪贴板，Clipboard API 不可用或被拒绝时尝试 execCommand。
+ * 传入触发元素可使备用输入框留在弹窗的焦点范围内。
  */
-export const copyToClipboard = async (text: string): Promise<boolean> => {
+export const copyToClipboard = async (text: string, source?: EventTarget | null): Promise<boolean> => {
+    const origin = source instanceof Element ? source : document.activeElement
+    const container = origin?.closest('[role="dialog"][aria-modal="true"]') ?? document.body
     try {
         if (navigator.clipboard?.writeText) {
             await navigator.clipboard.writeText(text)
             return true
         }
-        const el = document.createElement('textarea')
-        el.value = text
-        el.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0'
-        document.body.appendChild(el)
-        el.select()
-        const ok = document.execCommand('copy')
-        document.body.removeChild(el)
-        return ok
     } catch {
-        return false
+        // Safari 可能提供 Clipboard API，但拒绝写入。
     }
+    return copyWithSelection(text, container)
 }
