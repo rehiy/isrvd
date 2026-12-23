@@ -43,9 +43,14 @@ def find_line(lines: list[str], text: str) -> int:
 def has_toolbar(tmpl: str) -> bool:
     return bool(re.search(r'class="[^"]*\bpage-toolbar\b', tmpl))
 
+def mobile_card_start(tmpl: str, offset: int = 0) -> int:
+    match = re.search(r'\b(?:card-list-mobile|md:hidden space-y-3)\b', tmpl[offset:])
+    return offset + match.start() if match else -1
+
+
 def has_card_list(tmpl: str) -> bool:
-    """判断是否是有卡片列表的页面（移动端 space-y-3 + card-interactive 卡片）"""
-    pos = tmpl.find('md:hidden space-y-3')
+    """判断是否是有移动端卡片列表的页面。"""
+    pos = mobile_card_start(tmpl)
     if pos == -1:
         return False
     section = tmpl[pos:pos+500]
@@ -129,7 +134,7 @@ def check_mobile_card_hover(filepath, lines, tmpl, tmpl_line0):
     """6.7 移动端卡片应有 transition-all hover:shadow-sm"""
     if not has_card_list(tmpl):
         return
-    mobile_start = tmpl.find('md:hidden space-y-3')
+    mobile_start = mobile_card_start(tmpl)
     base_lineno = tmpl_line0 + tmpl[:mobile_start].count('\n')
     for i, line in enumerate(tmpl[mobile_start:].splitlines()):
         stripped = line.strip()
@@ -152,7 +157,7 @@ def check_mobile_card_top(filepath, lines, tmpl, tmpl_line0):
     """
     if not has_card_list(tmpl):
         return
-    mobile_start = tmpl.find('md:hidden space-y-3')
+    mobile_start = mobile_card_start(tmpl)
     mobile_section = tmpl[mobile_start:]
     base_lineno = tmpl_line0 + tmpl[:mobile_start].count('\n')
     mobile_lines = mobile_section.splitlines()
@@ -209,7 +214,7 @@ def check_mobile_card_rows(filepath, lines, tmpl, tmpl_line0):
     """
     if not has_card_list(tmpl):
         return
-    mobile_start = tmpl.find('md:hidden space-y-3')
+    mobile_start = mobile_card_start(tmpl)
     mobile_end = len(tmpl)
     for marker in ['hidden md:block']:
         pos = tmpl.find(marker, mobile_start)
@@ -276,7 +281,7 @@ def check_table_first_col(filepath, lines, tmpl, tmpl_line0):
     desktop_start = tmpl.find('hidden md:block overflow-x-auto')
     if desktop_start == -1:
         return
-    desktop_end = tmpl.find('md:hidden space-y-3', desktop_start)
+    desktop_end = mobile_card_start(tmpl, desktop_start)
     if desktop_end == -1:
         desktop_end = len(tmpl)
     desktop_section = tmpl[desktop_start:desktop_end]
@@ -302,7 +307,7 @@ def check_table_icon_size(filepath, lines, tmpl, tmpl_line0):
     """6.9 桌面端表格图标应为 w-8 h-8，移动端卡片图标应为 w-10 h-10"""
     desktop_start = tmpl.find('hidden md:block overflow-x-auto')
     if desktop_start != -1:
-        desktop_end = tmpl.find('md:hidden space-y-3', desktop_start)
+        desktop_end = mobile_card_start(tmpl, desktop_start)
         if desktop_end == -1:
             desktop_end = len(tmpl)
         desktop_section = tmpl[desktop_start:desktop_end]
@@ -318,7 +323,7 @@ def check_table_icon_size(filepath, lines, tmpl, tmpl_line0):
                 report(filepath, base_lineno + i + 1, "WARN",
                        f"桌面端表格图标应为 w-8 h-8，当前为 w-{w_m.group(1)} h-{h_m.group(1)}")
 
-    mobile_start = tmpl.find('md:hidden space-y-3')
+    mobile_start = mobile_card_start(tmpl)
     if mobile_start != -1 and has_card_list(tmpl):
         mobile_section = tmpl[mobile_start:]
         base_lineno = tmpl_line0 + tmpl[:mobile_start].count('\n')
@@ -339,7 +344,7 @@ def check_table_text_colors(filepath, lines, tmpl, tmpl_line0):
     desktop_start = tmpl.find('hidden md:block overflow-x-auto')
     if desktop_start == -1:
         return
-    desktop_end = tmpl.find('md:hidden space-y-3', desktop_start)
+    desktop_end = mobile_card_start(tmpl, desktop_start)
     if desktop_end == -1:
         desktop_end = len(tmpl)
     desktop_section = tmpl[desktop_start:desktop_end]
@@ -414,7 +419,7 @@ def check_desktop_badge_shape(filepath, lines, tmpl, tmpl_line0):
     desktop_start = tmpl.find('hidden md:block overflow-x-auto')
     if desktop_start == -1:
         return
-    desktop_end = tmpl.find('md:hidden space-y-3', desktop_start)
+    desktop_end = mobile_card_start(tmpl, desktop_start)
     if desktop_end == -1:
         desktop_end = len(tmpl)
     desktop_section = tmpl[desktop_start:desktop_end]
@@ -602,12 +607,16 @@ def check_redundant_component_classes(filepath, lines, tmpl, tmpl_line0):
         ("relative h-28 bg-slate-50 rounded-lg overflow-hidden", "monitor-chart-box"),
         ("inline-block text-xs px-2 py-0.5 rounded-lg font-mono break-all", "code-chip"),
         ("rounded-xl border border-slate-200 overflow-hidden", "panel-frame"),
+        ("p-3 text-xs font-mono overflow-auto whitespace-pre-wrap break-all", "log-output overflow-auto"),
         ("text-sm text-slate-400 py-6 text-center bg-slate-50 rounded-xl", "empty-note"),
         ("bg-slate-50 rounded-xl p-4 md:p-5 border border-slate-200/60 relative overflow-hidden", "metric-card"),
         ("flex items-center justify-center py-10", "overview-loading"),
         ("flex items-center gap-3 py-6 px-4 rounded-xl bg-slate-50", "overview-unavailable"),
         ("grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4", "resource-service-summary"),
         ("bg-blue-50 text-blue-700 hover:bg-blue-100", "nav-link-active"),
+        ("flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50", "form-disclosure"),
+        ("flex w-full cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50", "form-disclosure"),
+        ("border-t border-slate-200 pt-6", "form-divider（用同级分隔线与父容器间距保持上下对称）"),
     ]
     if "/local/monitor/" in str(filepath) or str(filepath).endswith("/docker/container-stats.vue"):
         patterns.extend([
@@ -750,22 +759,76 @@ def check_dark_utility(filepath, lines, tmpl, tmpl_line0):
             report(filepath, tmpl_line0 + i - 1, "ERROR", "组件模板禁止使用 dark: 工具类")
 
 
+def check_shared_template_classes(filepath, lines, tmpl, tmpl_line0):
+    """按元素和语义场景检查，避免仅因公共页面恰好使用同一颜色而告警。"""
+    parser = FormTemplateParser()
+    parser.feed(tmpl)
+    fixed = {
+        'table': {'w-full border-collapse': 'data-table'},
+        'tr': {'bg-slate-100 border-b border-slate-200': 'data-table-heading',
+               'hover:bg-slate-50 transition-colors': 'data-table-row'},
+        'tbody': {'divide-y divide-slate-100': 'data-table-body'},
+        'td': {'px-4 py-3 max-w-[280px]': 'td-resource'},
+        'div': {'card-body md:hidden space-y-3': 'card-list-mobile',
+                'card-table hidden md:block': 'card-table card-table-desktop'},
+    }
+    form = '/widget/' in filepath or '/views/system/config/' in filepath or filepath.endswith('/views/caddy/global.vue')
+
+    def walk(node, in_empty=False, in_props=False, after_title=False):
+        attrs = node['attrs']
+        classes = set((attrs.get('class') or '').split())
+        tag = node['tag']
+        line = tmpl_line0 + node['line'] - 1
+        for inline, shared in fixed.get(tag, {}).items():
+            expected = set(inline.split())
+            if (tag == 'table' and expected == classes) or (tag != 'table' and expected <= classes):
+                report(filepath, line, 'WARN', f'应使用 {shared}，避免手写等价 Tailwind')
+        if attrs.get('style'):
+            report(filepath, line, 'ERROR', '静态内联 style 应移到样式表；运行时值才使用 :style')
+        if form and {'grid', 'grid-cols-1'} <= classes and {'gap-3', 'gap-4'} & classes and {'sm:grid-cols-2', 'md:grid-cols-2'} & classes:
+            if not filepath.endswith('/cert-detail-modal.vue'):
+                report(filepath, line, 'WARN', '双列表单应使用 .form-grid 及对应断点变体')
+        if in_empty and tag == 'p':
+            if {'text-slate-600', 'font-medium'} <= classes and {'mb-1', 'mb-2'} & classes:
+                report(filepath, line, 'WARN', '空状态标题应使用 .empty-state-title')
+            if classes == {'text-sm', 'text-slate-400'}:
+                report(filepath, line, 'WARN', '空状态说明应使用 .empty-state-description')
+        if in_props and tag == 'span' and classes == {'text-xs', 'text-slate-400', 'flex-shrink-0'}:
+            report(filepath, line, 'WARN', '移动卡片属性标签应使用 .prop-label')
+        if after_title and tag == 'p' and classes in ({'text-xs', 'text-slate-500'}, {'text-xs', 'text-slate-500', 'truncate'}):
+            report(filepath, line, 'WARN', '工具栏副标题应使用 .title-subtitle 或截断变体')
+        previous_is_title = False
+        for child in node['children']:
+            walk(child, in_empty or 'empty-state' in classes, bool({'card-prop-row', 'card-prop-row-start'} & classes), previous_is_title)
+            previous_is_title = child['tag'] in {'h1', 'h2'} and 'title-text' in (child['attrs'].get('class') or '').split()
+
+    walk(parser.root)
+
+
 def check_overview_stat_grid(filepath, lines, tmpl, tmpl_line0):
     """概览统计卡片使用统一响应式网格，宽屏最多四列。"""
     if Path(filepath).parent != SRC_DIR / "views" / "overview" / "widget":
         return
     parser = FormTemplateParser()
     parser.feed(tmpl)
-    standard = {"grid", "grid-cols-1", "sm:grid-cols-2", "md:grid-cols-3", "lg:grid-cols-4", "gap-3"}
+    bound_class = re.compile(r"""(['"`])((?:\\.|(?!\1)[^\\])*)\1|[{,]\s*(grid)(?=\s*:)""", re.DOTALL)
 
     def walk(node, in_grid=False):
-        classes = set((node["attrs"].get("class") or "").split())
-        bound = node["attrs"].get(":class") or ""
-        if ("stat-card" in classes or re.search(r"\bstat-card\b", bound)) and not in_grid:
-            report(filepath, tmpl_line0 + node["line"] - 1, "ERROR", "概览统计卡片须使用统一的四列响应式网格")
-        if "grid" in classes:
-            columns = {token for token in classes if "grid-cols-" in token}
-            in_grid = standard <= classes and columns == {token for token in standard if "grid-cols-" in token}
+        attrs = node["attrs"]
+        classes = set((attrs.get("class") or "").split())
+        # 只提取绑定中写出的类名，不执行表达式。
+        for attr in (":class", "v-bind:class"):
+            for match in bound_class.finditer(attrs.get(attr) or ""):
+                classes.update((match[2] or match[3] or "").split())
+        line = tmpl_line0 + node["line"] - 1
+        if "stat-card" in classes and not in_grid:
+            report(filepath, line, "ERROR", "概览统计卡片须使用 .overview-stat-grid")
+        if "overview-stat-grid" in classes:
+            if any(re.search(r"(?:^|:)!?grid-cols-", token) for token in classes):
+                report(filepath, line, "ERROR", ".overview-stat-grid 不得用 grid-cols-* 覆盖列数")
+            in_grid = True
+        elif any(re.search(r"(?:^|:)!?(?:inline-)?grid!?$", token) for token in classes):
+            in_grid = False
         for child in node["children"]:
             walk(child, in_grid)
 
@@ -774,6 +837,7 @@ def check_overview_stat_grid(filepath, lines, tmpl, tmpl_line0):
 
 CHECKS = [
     check_dark_utility,
+    check_shared_template_classes,
     check_overview_stat_grid,
     check_form_help_layout,
     check_form_label_hints,

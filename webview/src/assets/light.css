@@ -18,27 +18,30 @@
   --breakpoint-2xl: 1536px;
 
   /* 字体 */
-  --font-sans: 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif';
-  --font-mono: 'Consolas', 'Monaco', 'Courier New', 'monospace';
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, Consolas, Monaco, 'Courier New', monospace;
 
   /* 阴影 */
   --shadow-soft: 0 2px 15px -3px rgba(0, 0, 0, 0.07), 0 10px 20px -2px rgba(0, 0, 0, 0.04);
 
   /* 动画 */
   --animate-fade-in: fadeIn 0.5s ease-out;
-  --animate-slide-down: slideDown 0.3s ease-out;
   --animate-scale-in: scaleIn 0.2s ease-out;
+}
+
+:root {
+  --form-control-height: 46px;
+  --solid-button-text: #fff;
+  --solid-button-hover-tint: #000;
+  /* 高于 Copilot 侧栏（1200），低于全局通知与加载遮罩。 */
+  --layer-dropdown: 1250;
+  --layer-modal: 1300;
 }
 
 /* 关键帧动画 */
 @keyframes fadeIn {
   0% { opacity: 0; }
   100% { opacity: 1; }
-}
-
-@keyframes slideDown {
-  0% { transform: translateY(-10px); opacity: 0; }
-  100% { transform: translateY(0); opacity: 1; }
 }
 
 @keyframes scaleIn {

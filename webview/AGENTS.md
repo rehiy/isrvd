@@ -140,8 +140,8 @@ webview/src/
 
 ### 1.7 列表双视图与搜索（强制）
 
-- 桌面：`.card-table hidden md:block` + `<table>`（表格直接贴边，无内边距，`overflow-x-auto` 由 `.card-table` 提供）
-- 移动：`.card-body md:hidden space-y-3` + `.card-interactive` 卡片列表
+- 桌面：`.card-table.card-table-desktop` + `<table class="data-table">`（表格直接贴边，无内边距，`overflow-x-auto` 由 `.card-table` 提供）
+- 移动：`.card-list-mobile` + `.card-interactive` 卡片列表
 - loading / 空状态：`.card-body`（带内边距）包裹 `.empty-state`；视口高度不超过 `32rem` 时，主内容区自动缩小空状态的纵向留白
 - 列表有数据时用 `<template v-else>` 包裹桌面和移动两个分支，**不得用 `<div v-else>`**（减少无意义 DOM 层级）
 
@@ -160,10 +160,10 @@ webview/src/
 
 <!-- 列表 -->
 <template v-else>
-  <div class="card-table hidden md:block">
-    <table>...</table>
+  <div class="card-table card-table-desktop">
+    <table class="data-table">...</table>
   </div>
-  <div class="card-body md:hidden space-y-3">
+  <div class="card-list-mobile">
     ...移动端卡片...
   </div>
 </template>
@@ -237,8 +237,8 @@ webview/src/
 - badge 形状：`rounded-lg`（禁止 `rounded-full`/`rounded-md`）
 
 ```html
-<td class="px-4 py-3 max-w-[280px]">
-  <div class="flex items-center gap-2 min-w-0">
+<td class="td-resource">
+  <div class="inline-info">
     <div class="row-icon bg-xxx">
       <i class="fas fa-xxx text-white text-sm"></i>
     </div>
@@ -313,11 +313,11 @@ webview/src/
 | --- | --- |
 | 表单字段间距 | `space-y-4` |
 | 表单分组（section）间距 | `space-y-6`，或 `divide-y divide-slate-100` + 每组 `py-6`（首组 `pb-6`，末组 `pt-6`） |
-| 表单内嵌子分组分隔线 | `border-t border-slate-200 pt-6`，分组标题 `mb-4` |
+| 表单内嵌子分组分隔线 | `<hr class="form-divider" />` 作为分组的同级元素，由同一个 `space-y-*` 或纵向 `gap-*` 控制线上下留白；分组标题 `mb-4` |
 | 表单保存/操作按钮区 | `mt-6 pt-4 border-t border-slate-200` |
 | 表单提交按钮与说明文字 | `flex items-center gap-3` 或 `flex flex-col sm:flex-row sm:items-center gap-3` |
 | **card-body 内容区（详情/图表/通用内容）** | `card-body space-y-4` |
-| **card-body 移动端卡片列表** | `card-body md:hidden space-y-3` |
+| **移动端卡片列表** | `card-list-mobile` |
 | **card-body 日志/紧凑内容区** | `card-body space-y-3` |
 
 > `space-y-6` 仅用于表单分组（section）间距，**禁止**用于 `card-body` 内容区（详情页等）。
@@ -386,7 +386,7 @@ webview/src/
 
 ### 1.12 概览 Widget 统计卡片（强制）
 
-概览页各服务 widget（`overview/widget/*.vue`）统一使用 `grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3`：
+概览页各服务 widget（`overview/widget/*.vue`）统一使用 `.overview-stat-grid`：
 
 - 大屏最多四列；统计项超过四个时自然换行，禁止为了单行展示使用 `lg:grid-cols-5` 及以上，避免卡片过窄、文字频繁截断
 - 卡片统一使用 `.stat-card`
@@ -463,7 +463,7 @@ try { await api.xxx() } catch { /* ... */ }
 
 ### 1.17 CSS 组件库规范（强制）
 
-所有前端组件样式**优先使用** `webview/src/assets/light_components.css` 中定义的 CSS 类，禁止在同功能场景下使用等价的 inline Tailwind 类。新增样式必须先评估是否应提取到 CSS 文件。
+所有前端组件样式**优先使用** `webview/src/assets/light_components.css` 中定义的 CSS 类。同一用途重复出现的固定样式应抽成语义类，而不是在模板中反复组合等价的 Tailwind 类。断点、间距等有意保留的差异可用变体或工具类覆盖；动态颜色、进度、拖拽尺寸等运行时值可通过 `:style` 传入 CSS 变量，固定规则留在样式表。
 
 #### 文件结构与类清单
 
@@ -518,6 +518,7 @@ try { await api.xxx() } catch { /* ... */ }
 | `.empty-note` | 紧凑空内容提示 |
 | `.spinner` | 加载动画基础样式 `animate-spin rounded-full border-4 border-slate-200 border-t-primary-500` |
 | `.spinner-lg` / `.spinner-md` | 加载动画尺寸：`.spinner-lg` 为 `w-12 h-12 mb-3` + spinner 基础样式；`.spinner-md` 为 `w-8 h-8 mr-2` + spinner 基础样式 |
+| `.notification` | 全局通知，由 `NotificationManager` 按 `data-type` 配置成功或错误配色，复用主题卡片表面 |
 
 **4. 按钮**
 
@@ -530,7 +531,7 @@ try { await api.xxx() } catch { /* ... */ }
 | `.btn-ghost` | 幽灵按钮（透明背景） | — |
 | `.btn-icon` | 表格和卡片行级操作，搭配 `.btn-icon-{color}` | — |
 | `.btn-icon-{color}` | 图标按钮语义色（primary/slate/blue/indigo/violet/cyan/teal/emerald/amber/rose/red） | 手写等价的文字色与悬停背景 |
-| `.btn-icon-sm` | 小型图标按钮 32×32（关闭/刷新等非行操作） | 手写等价的尺寸和悬停样式 |
+| `.btn-icon-sm` | 小型图标按钮 32×32（关闭/刷新等非行操作）；复制等短暂成功反馈使用 `data-success` | 手写等价的尺寸和悬停样式，或混用 `.btn-icon-{color}` |
 | `.tab-group` | Tab 切换按钮组容器（整体高度 36px） | `bg-slate-100 p-1 rounded-lg flex items-center gap-0.5` |
 | `.tab-btn` | Tab 按钮（文字与图标居中，h-7） | `h-7 px-3 text-xs font-medium rounded-md transition-colors flex items-center justify-center gap-1.5` |
 | `.tab-btn-active` | Tab 激活态（白底+阴影） | `bg-white shadow-sm` |
@@ -567,8 +568,11 @@ try { await api.xxx() } catch { /* ... */ }
 | --- | --- | --- |
 | `.config-section-heading` / `.config-section-title` / `.config-section-description` | 配置页分组的容器、标题与说明 | 对应色带容器和分组文字样式 |
 | `.form-label` | 字段 label（灰色大写标题） | `block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1` |
-| `.input` | 文本输入框 | `w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl placeholder:text-slate-400 text-slate-700 hover:border-slate-300` |
-| `.input + .btn` | input 后紧跟的按钮等高处理 | `height: 46px` |
+| `.form-divider` | 表单分组间的 `<hr>`，上下留白由父容器管理 | 分组容器的 `border-t` 与单独的顶部内边距 |
+| `.input` | 文本输入外观；原生单行输入和表单下拉默认使用 46px，多行 `textarea` 高度保持自适应 | `w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl placeholder:text-slate-400 text-slate-700 hover:border-slate-300` |
+| `.form-control` | 自定义单行控件及并排操作的标准高度，由 `--form-control-height` 统一管理；多选和开关标题行只用该值作为最小高度 | `h-[46px]` |
+| `.form-disclosure` | 表单分组的折叠标题按钮，使用标准表单高度 | 手写等价折叠按钮样式 |
+| `input.input + .btn` | 原生输入框后紧跟的按钮等高处理 | 手写固定高度 |
 | `select` | select 基础样式（自定义箭头、边框交互） | `bg-white border border-slate-200 text-slate-700 appearance-none truncate hover:border-slate-300` |
 | `select.input` | select 表单尺寸（配合 `.input` 使用） | `pr-10 rounded-xl`，固定高度 46px |
 | `.select-sm` | 小尺寸 select（toolbar 内使用，固定 `h-9`） | `h-9 px-3 pr-8 rounded-md text-xs` |
@@ -612,7 +616,9 @@ try { await api.xxx() } catch { /* ... */ }
 - **toolbar 下拉框**：使用 `.select-sm`（固定 `h-9`），禁止手写等价的 inline Tailwind
 - **toolbar 操作按钮**：使用 `.btn-icon-{color}` 语义类，禁止手写 `text-{color}-600 hover:bg-{color}-50`
 - **移动端搜索**：使用 `.mobile-search` 类，禁止手写 `md:hidden px-4 py-2 border-b ...`
-- **表格表头**：使用 `.th` / `.th-sm` / `.th-right`，禁止手写等价的 inline Tailwind
+- **表格骨架**：使用 `.data-table`、`.data-table-heading`、`.data-table-body`、`.data-table-row`，默认资源信息列用 `.td-resource`；表头单元格仍用 `.th` / `.th-sm` / `.th-right`。仅桌面显示的表格外层用 `.card-table.card-table-desktop`，对应移动端卡片列表用 `.card-list-mobile`。
+- **标题与空状态**：副标题用 `.title-subtitle`，需单行截断时用 `.title-subtitle-truncate`；空状态用 `.empty-state-title` / `.empty-state-description`。移动卡片属性用 `.prop-label`，与换行值顶部对齐时用 `.prop-label-start`。
+- **双列表单**：使用 `.form-grid` 配 `.form-grid-sm` 或 `.form-grid-md`；紧凑场景允许 `gap-3`。分组选项用 `.select-group` / `.select-item`，默认主色选中效果用 `.select-item-primary`，由 `aria-selected` 驱动。
 - **卡片操作栏（移动端）**：使用 `.card-actions`，`gap-1.5` 不得用 `gap-1`
 - **单选模式/来源卡片**：使用 `.option-card` + `.option-card-inactive` / `.option-card-disabled` + `.option-card-icon`
 - **Tab 切换**：使用 `.tab-group` + `.tab-btn`，整体高度 36px

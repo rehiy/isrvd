@@ -25,21 +25,32 @@ describe('assets', () => {
         expect(styles).toMatch(/\.editor-page \.editor-file > div:first-child \{\s*@apply flex flex-1 flex-col min-h-min;/)
     })
 
-    it('limits long-label action styling to compact compose footers', () => {
+    it('wraps footer warnings and actions without truncating either', () => {
         const styles = css('light_components.css')
-        const actions = styles.match(/\.modal-footer-inline > \.btn \{([^}]+)\}/)?.[1]
-        expect(actions).toContain('w-auto min-w-0 h-auto min-h-9 whitespace-normal')
-        expect(actions).not.toMatch(/\bpy-/)
-        expect(actions).toContain('overflow-wrap: anywhere')
-        expect(styles).toMatch(/\.modal-footer-inline > \.btn > i \{\s*flex-shrink: 0;/)
-        expect(styles).not.toMatch(/\.modal-footer > \.btn \{/)
+        expect(styles.match(/\.modal-footer \{([^}]+)\}/)?.[1]).toContain('flex flex-wrap items-center justify-end')
+        const note = styles.match(/\.modal-footer-note \{([^}]+)\}/)?.[1]
+        expect(note).toContain('grow basis-48 min-w-0 flex flex-wrap')
+        expect(note).not.toContain('line-clamp')
+        const text = styles.match(/\.modal-footer-note-text \{([^}]+)\}/)?.[1]
+        expect(text).toContain('whitespace-normal wrap-anywhere')
+        expect(text).not.toContain('line-clamp')
+        expect(`${note} ${text}`).not.toMatch(/\b(?:border|bg-)/)
+        expect(styles.match(/\.modal-footer-actions \{([^}]+)\}/)?.[1]).toContain('flex flex-wrap justify-end')
+        expect(styles.match(/\.modal-footer-actions > \.btn \{([^}]+)\}/)?.[1]).toContain('min-w-0 h-auto min-h-9 whitespace-normal wrap-anywhere')
     })
 
-    it('keeps compact modal notes beside desktop actions and out of mobile footers', () => {
+    it('leaves spacing around form dividers to the parent layout', () => {
+        const divider = css('light_components.css').match(/\.form-divider \{([^}]+)\}/)?.[1]
+        expect(divider?.trim()).toBe('@apply border-t border-slate-200;')
+    })
+
+    it('shares the standard height for single-line controls and allows toggle rows to grow', () => {
         const styles = css('light_components.css')
-        expect(styles.match(/\.modal-footer-inline \{([\s\S]*?)\n {2}\}/)?.[1]).toContain('grid-template-columns: minmax(0, 1fr) auto auto')
-        expect(styles.match(/\.modal-footer-inline > \.modal-footer-note \{([^}]+)\}/)?.[1]).toContain('hidden sm:block w-auto truncate')
-        expect(styles.match(/\.modal-footer-inline > \.btn \{([^}]+)\}/)?.[1]).toContain('w-auto min-w-0')
+        expect(css('light.css')).toContain('--form-control-height: 46px;')
+        expect(styles).toMatch(/:where\(input\.input, select\.input, \.form-disclosure, \.form-control\),\s*input\.input \+ \.btn \{\s*height: var\(--form-control-height\);/)
+        const toggle = styles.match(/\.toggle-row \{([^}]+)\}/)?.[1]
+        expect(toggle).toContain('min-height: var(--form-control-height)')
+        expect(toggle).not.toMatch(/(?:^|\s)height:/)
     })
 
     it('uses standard form dimensions for compose version controls', () => {
@@ -47,9 +58,8 @@ describe('assets', () => {
         const select = styles.match(/\.compose-version-toolbar select\.compose-version-select \{([^}]+)\}/)?.[1]
         expect(select).toContain('min-w-0 flex-1 basis-48')
         expect(select).not.toMatch(/\bh-|\bpy-|\btext-|height:/)
-        expect(styles.match(/select\.input \{([^}]+)\}/)?.[1]).toContain('height: 46px')
-        expect(styles.match(/\.compose-version-toolbar > \.action-group > \.btn \{([^}]+)\}/)?.[1]).toContain('height: 46px')
-        expect(styles.match(/\.compose-version-toolbar > \.action-group > \.btn-square \{([^}]+)\}/)?.[1]).toContain('width: 46px')
+        expect(styles.match(/\.compose-version-toolbar > \.action-group > \.btn \{([^}]+)\}/)?.[1]).toContain('height: var(--form-control-height)')
+        expect(styles.match(/\.compose-version-toolbar > \.action-group > \.btn-square \{([^}]+)\}/)?.[1]).toContain('width: var(--form-control-height)')
     })
 
     it('declares light theme tokens and dark overrides', () => {
