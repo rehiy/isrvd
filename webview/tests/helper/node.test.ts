@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import api from '@/service/api'
 import type { NodeInfo, NodePortMap } from '@/service/types'
 
-import { NODE_LIST_PERM, centerUrl, nodeLocation, nodeMissingFeatures, nodePath, nodeStatus, switchNode } from '@/helper/node'
+import { NODE_LIST_PERM, nodeLocation, nodeMissingFeatures, nodePath, nodeStatus, switchNode } from '@/helper/node'
 import { portmapIs, portmapPatch } from '@/helper/portmap'
 
 vi.mock('@/service/api', () => ({ default: { nodeList: vi.fn(), nodePortMapUpdate: vi.fn() } }))
@@ -11,7 +11,7 @@ vi.mock('@/service/api', () => ({ default: { nodeList: vi.fn(), nodePortMapUpdat
 afterEach(() => vi.unstubAllGlobals())
 
 const stubLocation = (pathname: string): void => {
-    vi.stubGlobal('window', { location: { pathname, origin: 'https://center.example.invalid' } })
+    vi.stubGlobal('window', { location: { pathname } })
 }
 
 describe('node helpers', () => {
@@ -59,7 +59,6 @@ describe('node location helpers', () => {
     it('extracts node id from page path', () => {
         stubLocation('/isrvd/n/abcdefghij/')
         expect(nodeLocation()).toEqual({ root: '/isrvd/', id: 'abcdefghij' })
-        expect(centerUrl()).toBe('https://center.example.invalid/isrvd')
         expect(nodePath('')).toBe('/isrvd/')
         expect(nodePath('other-node')).toBe('/isrvd/n/other-node/')
     })

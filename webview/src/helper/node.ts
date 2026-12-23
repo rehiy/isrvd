@@ -26,10 +26,6 @@ export const nodeLocation = (pathname = window.location.pathname): { root: strin
     return { root: pathname.replace(/\/index\.html$/, '/'), id: '' }
 }
 
-/** 中控对外地址（不含节点前缀与末尾斜杠），受管机用它接入 */
-export const centerUrl = (): string =>
-    window.location.origin + nodeLocation().root.replace(/\/+$/, '')
-
 /** 节点状态的展示：text 为待翻译的文案，cls 为样式类 */
 export const nodeStatus = (node: { status: string; online: boolean }): { text: string; cls: string } => {
     if (node.status === 'pending') {

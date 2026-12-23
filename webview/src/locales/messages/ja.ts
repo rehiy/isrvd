@@ -4068,12 +4068,12 @@ const messages: Record<string, string> = {
     '请输入节点名称': 'ノード名を入力してください',
     // 1–64 characters, only used to tell nodes apart in the UI
     '1–64 个字符，仅用于在界面中区分节点': '1 ～ 64 文字。インターフェイス内のノードを区別するためにのみ使用されます',
-    // Command copied to clipboard
-    '命令已复制到剪贴板': 'コマンドがクリップボードにコピーされました',
     // Install with Docker
     'Docker 安装': 'Docker でインストール',
     // Install on bare metal
     '裸机安装': 'ベアメタルにインストール',
+    // Enter an HTTP(S) center URL reachable from the managed host, without a path, query, fragment, or credentials
+    '请输入受管机可访问的 HTTP(S) 中控地址，不含路径、查询参数、片段或账号密码': '管理対象ホストからアクセスできる HTTP(S) の中控 URL を入力してください。パス、クエリ、フラグメント、認証情報は含めないでください',
     // Note
     '备注': '備考',
     // e.g. Hangzhou IDC web-01

@@ -113,9 +113,9 @@ const copyWithSelection = (text: string, container: Element): boolean => {
 
 /**
  * 复制文本到剪贴板，Clipboard API 不可用或被拒绝时尝试 execCommand。
- * 传入触发元素可使备用输入框留在弹窗的焦点范围内。
+ * 传入触发元素可使备用输入框留在弹窗的焦点范围内；shouldFallback 用于跳过已过期的请求。
  */
-export const copyToClipboard = async (text: string, source?: EventTarget | null): Promise<boolean> => {
+export const copyToClipboard = async (text: string, source?: EventTarget | null, shouldFallback?: () => boolean): Promise<boolean> => {
     const origin = source instanceof Element ? source : document.activeElement
     const container = origin?.closest('[role="dialog"][aria-modal="true"]') ?? document.body
     try {
@@ -126,5 +126,5 @@ export const copyToClipboard = async (text: string, source?: EventTarget | null)
     } catch {
         // Safari 可能提供 Clipboard API，但拒绝写入。
     }
-    return copyWithSelection(text, container)
+    return (shouldFallback?.() ?? true) && copyWithSelection(text, container)
 }

@@ -1,16 +1,113 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
+import api from '@/service/api'
 import NodeActions from '@/views/node/widget/node-actions.vue'
 import NodeCreateModal from '@/views/node/widget/node-create-modal.vue'
 import NodePortmapModal from '@/views/node/widget/node-portmap-modal.vue'
 import PortmapActions from '@/views/node/widget/portmap-actions.vue'
 import { expectVueComponents } from '../../../support/component'
 
+vi.mock('@/service/api', () => ({ default: { nodeCreate: vi.fn() } }))
+
 describe('views/node/widget', () => {
     it('exports node actions and modals', () => {
         expectVueComponents([NodeActions, NodeCreateModal, NodePortmapModal, PortmapActions])
+    })
+
+    it('shows both install commands without tabs and copies the edited center URL', async () => {
+        const node = { id: 'node-id', name: 'web-01', status: 'pending' as const, hostname: '', os: '', arch: '', createdAt: '', online: false, latency: 0, negotiated: false }
+        const create = vi.mocked(api.nodeCreate).mockResolvedValue({ success: true, payload: { node, token: 'test-token' } })
+        const writeText = vi.fn().mockResolvedValue(undefined)
+        vi.stubGlobal('navigator', { languages: ['en'], clipboard: { writeText } })
+        const execCommand = vi.fn(() => true)
+        const originalExecCommand = Object.getOwnPropertyDescriptor(document, 'execCommand')
+        Object.defineProperty(document, 'execCommand', { configurable: true, value: execCommand })
+        const wrapper = mount(NodeCreateModal, {
+            attachTo: document.body,
+            global: {
+                plugins: [createPinia()],
+                mocks: { $t: (key: string) => key },
+                stubs: { Teleport: true }
+            }
+        })
+        try {
+            wrapper.vm.show()
+            await wrapper.vm.$nextTick()
+            expect(wrapper.find('input[type="url"]').exists()).toBe(false)
+            await wrapper.get('form input').setValue(' web-01 ')
+            await wrapper.get('form').trigger('submit')
+            await flushPromises()
+            expect(create).toHaveBeenCalledExactlyOnceWith({ name: 'web-01' })
+            expect(wrapper.emitted('success')).toHaveLength(1)
+
+            const dialog = wrapper.get('[role="dialog"]')
+            const address = dialog.get<HTMLInputElement>('input[type="url"]')
+            const sections = dialog.findAll('section')
+            const buttons = dialog.findAll<HTMLButtonElement>('section h2 + button')
+            const previews = dialog.findAll('section > pre')
+            expect(address.element.value).toBe(window.location.origin)
+            expect(dialog.findAll('[role="tablist"], [role="tab"], [role="tabpanel"]')).toHaveLength(0)
+            expect(sections.map(section => section.get('h2').text())).toEqual(['裸机安装', 'Docker 安装'])
+            expect(previews).toHaveLength(2)
+            expect(buttons).toHaveLength(2)
+            for (const preview of previews) {
+                expect(preview.text()).toContain(`ISRVD_CENTER_URL='${window.location.origin}'`)
+            }
+
+            for (const invalid of ['', 'ftp://center.example.com', 'https://center.example.com/path', 'https://center.example.com?', 'https://center.example.com#', 'https://user@center.example.com']) {
+                await address.setValue(invalid)
+                expect(address.attributes('aria-invalid')).toBe('true')
+                for (const preview of previews) {
+                    expect(preview.get('strong').text()).toBe('<center-url>')
+                }
+                for (const button of buttons) {
+                    expect(button.element.disabled).toBe(true)
+                    await button.trigger('click')
+                }
+            }
+            expect(writeText).not.toHaveBeenCalled()
+
+            await address.setValue(' https://[2001:db8::10]:8443/ ')
+            const command = "export ISRVD_MODE=agent\nexport ISRVD_CENTER_URL='https://[2001:db8::10]:8443'\nexport ISRVD_NODE_TOKEN='test-token'\nbash <(curl -sL https://isrvd.rehiy.com/install/) install"
+            expect(address.attributes('aria-invalid')).toBe('false')
+            expect(previews.map(preview => preview.text())).toEqual([command, `${command} --docker`])
+            for (const button of buttons) {
+                expect(button.element.disabled).toBe(false)
+                await button.trigger('click')
+                expect(button.attributes('title')).toBe('已复制')
+            }
+            expect(writeText.mock.calls).toEqual([[command], [`${command} --docker`]])
+            expect(sections.map(section => section.get('[role="status"]').text())).toEqual(['裸机安装 · 已复制', 'Docker 安装 · 已复制'])
+
+            await address.setValue('https://old.example.com')
+            expect(buttons.every(button => button.attributes('title') === '复制命令')).toBe(true)
+            expect(sections.every(section => section.get('[role="status"]').text() === '')).toBe(true)
+            let rejectOldCopy!: (reason: DOMException) => void
+            writeText.mockImplementationOnce(() => new Promise<void>((_, reject) => { rejectOldCopy = reject }))
+            await buttons[0].trigger('click')
+            expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining("ISRVD_CENTER_URL='https://old.example.com'"))
+
+            await address.setValue('https://%65xample.com')
+            const updatedCommand = command.replace('https://[2001:db8::10]:8443', 'https://example.com')
+            expect(previews.map(preview => preview.text())).toEqual([updatedCommand, `${updatedCommand} --docker`])
+            await buttons[1].trigger('click')
+            expect(writeText).toHaveBeenLastCalledWith(`${updatedCommand} --docker`)
+            rejectOldCopy(new DOMException('Clipboard permission denied', 'NotAllowedError'))
+            await flushPromises()
+            expect(execCommand).not.toHaveBeenCalled()
+            expect(buttons.map(button => button.attributes('title'))).toEqual(['复制命令', '已复制'])
+        } finally {
+            wrapper.unmount()
+            create.mockRestore()
+            vi.unstubAllGlobals()
+            if (originalExecCommand) {
+                Object.defineProperty(document, 'execCommand', originalExecCommand)
+            } else {
+                Reflect.deleteProperty(document, 'execCommand')
+            }
+        }
     })
 
     it('shows only the forwarding security warning in the footer and keeps field examples in the form', async () => {
