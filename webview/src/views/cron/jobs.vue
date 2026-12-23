@@ -245,7 +245,7 @@ export default toNative(CronJobs)
               <th class="th">{{ $t('任务名称') }}</th>
               <th class="w-36 th">{{ $t('执行计划') }}</th>
               <th class="w-20 th">{{ $t('类型') }}</th>
-              <th class="w-20 th">{{ $t('状态') }}</th>
+              <th class="w-28 th">{{ $t('状态') }}</th>
               <th class="w-36 th">{{ $t('下次执行') }}</th>
               <th class="w-36 th">{{ $t('上次执行') }}</th>
               <th class="w-36 th-right">{{ $t('操作') }}</th>
@@ -270,7 +270,7 @@ export default toNative(CronJobs)
               <td class="px-4 py-3">
                 <span class="badge-sm font-mono bg-slate-100 text-slate-700">{{ job.type }}</span>
               </td>
-              <td class="px-4 py-3">
+              <td class="px-4 py-3 whitespace-nowrap">
                 <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" :title="job.enabled ? $t('点击禁用') : $t('点击启用')" type="button" class="btn btn-ghost btn-sm" :class="runtimeStatusClass(job)" :disabled="togglingJobs.has(job.id)" :aria-busy="togglingJobs.has(job.id)" @click="toggleEnabled(job)">
                   <i v-if="togglingJobs.has(job.id)" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
                   {{ runtimeStatusText(job) }}
