@@ -3,7 +3,8 @@ import { Component, Ref, Vue, Watch, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
-import type { NodeInfo } from '@/service/types'
+import api from '@/service/api'
+import type { NodeInfo, SystemInfo } from '@/service/types'
 
 import { nodeMissingFeatures, nodeStatus } from '@/helper/node'
 
@@ -23,18 +24,40 @@ class NodeManage extends Vue {
 
     // ─── 数据属性 ───
     searchText = ''
+    centerSystem: SystemInfo | null = null
+    centerVersion = ''
     private stopPoll: (() => void) | null = null
+    private lifetime = new AbortController()
 
     // ─── 计算属性 ───
     get filteredNodes() {
         const keyword = this.searchText.trim().toLowerCase()
-        if (!keyword) {
-            return this.portal.nodes
+        const system = this.centerSystem
+        const center = {
+            id: '', name: this.$t('中控'), hostname: system?.hostName,
+            os: system?.platform, arch: system?.kernelArch,
+            status: 'active', online: true, agentVersion: this.centerVersion
         }
-        return this.portal.nodes.filter(node =>
-            [node.name, node.hostname, node.id, node.os, node.arch, node.agentVersion, this.statusText(node)]
-                .some(value => (value || '').toLowerCase().includes(keyword))
-        )
+        return [center, ...this.portal.nodes].flatMap(node => {
+            const status = nodeStatus(node)
+            const statusLabel = this.$t(status.text)
+            const { id, name, hostname, os, arch, agentVersion } = node
+            if (keyword && ![name, hostname, id, os, arch, agentVersion, statusLabel]
+                .some(value => value?.toLowerCase().includes(keyword))) {
+                return []
+            }
+            const managed = 'latency' in node ? node : undefined
+            const missing = managed?.status === 'active' && managed.online ? nodeMissingFeatures(managed) : []
+            return [{
+                id, name, hostname, managed, statusLabel, statusClass: status.cls,
+                platform: [os, arch].filter(Boolean).join(' / ') || '-',
+                version: agentVersion || '-',
+                latency: managed?.online ? `${managed.latency} ms` : '-',
+                featureHint: missing.length
+                    ? this.$t('部分功能不可用：{0}，请升级节点程序', missing.map(name => this.$t(name)).join('、'))
+                    : ''
+            }]
+        })
     }
 
     // ─── 监听器 ───
@@ -42,36 +65,25 @@ class NodeManage extends Vue {
     onInitialized(initialized: boolean) {
         if (initialized) {
             this.stopPoll ??= this.portal.nodePoll()
+            this.loadCenterInfo()
         }
-    }
-
-    // ─── 展示辅助 ───
-    statusText(node: NodeInfo) {
-        return this.$t(nodeStatus(node).text)
-    }
-
-    // 协商成功但节点程序缺少部分可选能力时的提示；基础转发不受影响
-    featureHint(node: NodeInfo) {
-        if (node.status !== 'active' || !node.online) {
-            return ''
-        }
-        const missing = nodeMissingFeatures(node).map(name => this.$t(name))
-        return missing.length ? this.$t('部分功能不可用：{0}，请升级节点程序', missing.join('、')) : ''
-    }
-
-    statusClass(node: NodeInfo) {
-        return nodeStatus(node).cls
-    }
-
-    platformText(node: NodeInfo) {
-        return node.os ? `${node.os} / ${node.arch}` : '-'
-    }
-
-    latencyText(node: NodeInfo) {
-        return node.online ? `${node.latency} ms` : '-'
     }
 
     // ─── 操作 ───
+    loadCenterInfo() {
+        const { signal } = this.lifetime
+        if (this.portal.hasPerm('GET /api/monitor/host')) {
+            api.monitorHostInspect({ since: 0 }, signal).then(({ payload }) => {
+                this.centerSystem = payload?.data?.system ?? null
+            }).catch(() => {})
+        }
+        if (this.portal.hasPerm('GET /api/overview/version')) {
+            api.overviewCurrentVersion(signal).then(({ payload }) => {
+                this.centerVersion = payload?.current ?? ''
+            }).catch(() => {})
+        }
+    }
+
     openCreateModal() {
         this.createModalRef.show()
     }
@@ -83,6 +95,7 @@ class NodeManage extends Vue {
     // ─── 生命周期 ───
     unmounted() {
         this.stopPoll?.()
+        this.lifetime.abort()
     }
 }
 
@@ -163,8 +176,8 @@ export default toNative(NodeManage)
         <div class="empty-state-icon">
           <i class="fas fa-sitemap text-4xl text-slate-300"></i>
         </div>
-        <p class="empty-state-title">{{ portal.nodes.length === 0 ? $t('暂无受管节点') : $t('未找到匹配节点') }}</p>
-        <p class="empty-state-description">{{ portal.nodes.length === 0 ? $t('点击右上角「接入节点」生成令牌，并在受管机上以 agent 模式启动') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-title">{{ $t('未找到匹配节点') }}</p>
+        <p class="empty-state-description">{{ $t('尝试更换关键词或清空搜索条件') }}</p>
       </div>
     </div>
 
@@ -187,24 +200,27 @@ export default toNative(NodeManage)
               <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-orange-400">
-                    <i class="fas fa-server text-white text-sm"></i>
+                    <i class="fas text-white text-sm" :class="node.id ? 'fa-server' : 'fa-sitemap'"></i>
                   </div>
                   <div class="min-w-0">
                     <span class="item-title">{{ node.name }}</span>
-                    <span :class="node.hostname ? 'item-subtitle' : 'item-subtitle-mono'">{{ node.hostname || node.id }}</span>
+                    <span v-if="node.hostname || node.id" :class="node.hostname ? 'item-subtitle' : 'item-subtitle-mono'">{{ node.hostname || node.id }}</span>
                   </div>
                 </div>
               </td>
               <td class="td-text">
-                <span :class="statusClass(node)">{{ statusText(node) }}</span>
-                <i v-if="featureHint(node)" class="fas fa-triangle-exclamation text-amber-500 text-xs ml-1.5" :title="featureHint(node)"></i>
+                <span :class="node.statusClass">{{ node.statusLabel }}</span>
+                <i v-if="node.featureHint" class="fas fa-triangle-exclamation text-amber-500 text-xs ml-1.5" :title="node.featureHint"></i>
               </td>
-              <td class="td-text">{{ platformText(node) }}</td>
-              <td class="td-text">{{ node.agentVersion || '-' }}</td>
-              <td class="td-text">{{ latencyText(node) }}</td>
+              <td class="td-text">{{ node.platform }}</td>
+              <td class="td-text">{{ node.version }}</td>
+              <td class="td-text">{{ node.latency }}</td>
               <td class="px-4 py-3">
-                <NodeActions :node="node" compact @edit="openEditModal" @success="portal.nodeRefreshAfterWrite()" />
+                <NodeActions v-if="node.managed" :node="node.managed" compact @edit="openEditModal" @success="portal.nodeRefreshAfterWrite()" />
               </td>
+            </tr>
+            <tr v-if="portal.nodes.length === 0" class="data-table-row">
+              <td colspan="6" class="px-4 py-6 text-center text-xs text-slate-400">{{ $t('点击右上角「接入节点」生成令牌，并在受管机上以 agent 模式启动') }}</td>
             </tr>
           </tbody>
         </table>
@@ -215,34 +231,27 @@ export default toNative(NodeManage)
         <div v-for="node in filteredNodes" :key="node.id" class="card-interactive">
           <div class="card-info-row">
             <div class="list-icon bg-orange-400">
-              <i class="fas fa-server text-white text-base"></i>
+              <i class="fas text-white text-base" :class="node.id ? 'fa-server' : 'fa-sitemap'"></i>
             </div>
             <div class="min-w-0">
               <span class="item-title-sm">{{ node.name }}</span>
-              <span :class="node.hostname ? 'item-subtitle' : 'item-subtitle-mono'">{{ node.hostname || node.id }}</span>
+              <span v-if="node.hostname || node.id" :class="node.hostname ? 'item-subtitle' : 'item-subtitle-mono'">{{ node.hostname || node.id }}</span>
             </div>
           </div>
 
           <div class="card-prop-row">
             <span class="prop-label">{{ $t('状态') }}</span>
-            <span class="text-xs" :class="statusClass(node)">{{ statusText(node) }}</span>
-            <i v-if="featureHint(node)" class="fas fa-triangle-exclamation text-amber-500 text-xs ml-1.5" :title="featureHint(node)"></i>
+            <span class="text-xs" :class="node.statusClass">{{ node.statusLabel }}</span>
+            <i v-if="node.featureHint" class="fas fa-triangle-exclamation text-amber-500 text-xs ml-1.5" :title="node.featureHint"></i>
           </div>
-          <div class="card-prop-row">
-            <span class="prop-label">{{ $t('系统') }}</span>
-            <span class="text-xs text-slate-500">{{ platformText(node) }}</span>
-          </div>
-          <div class="card-prop-row">
-            <span class="prop-label">{{ $t('版本') }}</span>
-            <span class="text-xs text-slate-500">{{ node.agentVersion || '-' }}</span>
-          </div>
-          <div class="card-prop-row">
-            <span class="prop-label">{{ $t('延迟') }}</span>
-            <span class="text-xs text-slate-500">{{ latencyText(node) }}</span>
+          <div v-for="(value, label) in { '系统': node.platform, '版本': node.version, '延迟': node.latency }" :key="label" class="card-prop-row">
+            <span class="prop-label">{{ $t(label) }}</span>
+            <span class="text-xs text-slate-500">{{ value }}</span>
           </div>
 
-          <NodeActions :node="node" @edit="openEditModal" @success="portal.nodeRefreshAfterWrite()" />
+          <NodeActions v-if="node.managed" :node="node.managed" @edit="openEditModal" @success="portal.nodeRefreshAfterWrite()" />
         </div>
+        <p v-if="portal.nodes.length === 0" class="px-1 text-xs text-slate-400">{{ $t('点击右上角「接入节点」生成令牌，并在受管机上以 agent 模式启动') }}</p>
       </div>
     </template>
   </div>
