@@ -21,19 +21,13 @@
  *   error    错误信息，非空时客户端终止更新。
  *
  * 缓存策略：
- *   Release 数据缓存 1 小时；按请求参数生成的 JSON 响应不缓存。
+ *   本地 Release 数据由部署脚本更新；按请求参数生成的 JSON 响应不缓存。
  */
 
 // ── 常量配置 ──────────────────────────────────────────────
 
-const CONTENT_TYPE      = 'application/json; charset=utf-8';
-const CACHE_TTL         = 3600; // 1 小时
-const DOWNLOAD_BASE_URL = 'https://api.github.com/repos/rehiy/isrvd/releases/';
-const DOWNLOAD_FILES    = ['latest.json' => 'latest'];
-const DOWNLOAD_HEADERS  = [
-    'Accept: application/vnd.github+json',
-    'X-GitHub-Api-Version: 2022-11-28',
-];
+const CONTENT_TYPE = 'application/json; charset=utf-8';
+const RELEASE_FILE = __DIR__ . '/latest.json';
 
 // 国内镜像：客户端声明 area=cn 时优先使用 CNB 发布的同名升级包。
 const CN_DOWNLOAD_URL = 'https://cnb.cool/rehiy/isrvd/-/releases/download/';
@@ -73,7 +67,7 @@ function main(): void
 
     $release = fetchLatestRelease();
     if ($release === null) {
-        respondUpdate('', '', '', '', 'failed to fetch release info, please retry later');
+        respondUpdate('', '', '', '', 'release info unavailable, please retry later');
     }
 
     $latest     = $release['tag_name'];
@@ -151,86 +145,16 @@ function httpStatus(array $headers): int
 }
 
 /**
- * 输出响应并终止请求。
- * 仅允许缓存的 HTTP 200 响应使用 CACHE_TTL，其余响应禁止缓存。
+ * 输出响应并终止请求；所有动态响应均禁止缓存。
  */
-function respond(string $content, int $status = 200, bool $cacheable = true): void
+function respond(string $content, int $status = 200): void
 {
     http_response_code($status);
     header('Content-Type: ' . CONTENT_TYPE);
-    header('Cache-Control: ' . ($status === 200 && $cacheable
-        ? 'public, max-age=' . CACHE_TTL
-        : 'no-store'));
+    header('Cache-Control: no-store');
     header('Content-Length: ' . strlen($content));
     echo $content;
     exit;
-}
-
-/**
- * 下载白名单文件，优先使用 CACHE_TTL 秒内的有效缓存。
- * 拉取失败或内容无效时回退到有效旧缓存；有效新内容通过临时文件原子写入。
- * 缓存写入失败不影响返回已下载的有效内容。
- * $file 为 DOWNLOAD_FILES 的本地缓存文件名。
- */
-function fetchFile(string $file): ?string
-{
-    if (!array_key_exists($file, DOWNLOAD_FILES)) {
-        return null;
-    }
-
-    $cached = null;
-    $cacheFile = __DIR__ . '/' . $file;
-    clearstatcache(true, $cacheFile);
-
-    if (is_file($cacheFile)) {
-        $cached = @file_get_contents($cacheFile);
-        if ($cached === false || !validateRelease($cached)) {
-            $cached = null;
-        }
-        $mtime = @filemtime($cacheFile);
-        if ($cached !== null && $mtime !== false && (time() - $mtime) < CACHE_TTL) {
-            return $cached;
-        }
-    }
-
-    $ctx = stream_context_create([
-        'http' => [
-            'method'          => 'GET',
-            'header'          => implode("\r\n", array_merge([
-                'User-Agent: iSrvd-Proxy/1.0',
-            ], DOWNLOAD_HEADERS)),
-            'timeout'         => 15,
-            'ignore_errors'   => true,
-            'follow_location' => 0,
-        ],
-    ]);
-
-    $body = @file_get_contents(DOWNLOAD_BASE_URL . DOWNLOAD_FILES[$file], false, $ctx);
-
-    $status = httpStatus($http_response_header ?? []);
-
-    if ($body === false || $status !== 200 || !validateRelease($body)) {
-        return $cached;
-    }
-
-    $cacheDir = dirname($cacheFile);
-    if (!is_dir($cacheDir) && !@mkdir($cacheDir, 0755, true) && !is_dir($cacheDir)) {
-        return $body;
-    }
-
-    $tempFile = @tempnam($cacheDir, '.isrvd-');
-    if ($tempFile === false) {
-        return $body;
-    }
-    if (dirname($tempFile) !== $cacheDir
-        || @file_put_contents($tempFile, $body, LOCK_EX) !== strlen($body)
-        || !@chmod($tempFile, 0644)
-        || !@rename($tempFile, $cacheFile)) {
-        @unlink($tempFile);
-    }
-    clearstatcache(true, $cacheFile);
-
-    return $body;
 }
 
 /**
@@ -250,16 +174,20 @@ function respondUpdate(
         'message' => $message,
         'error'   => $error,
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
-    respond($content, 200, false);
+    respond($content);
 }
 
 /**
- * 获取经业务校验的最新 Release 数据，拉取失败时回退到有效旧缓存。
+ * 读取本地最新 Release 数据，并做业务字段校验。
  */
 function fetchLatestRelease(): ?array
 {
-    $content = fetchFile('latest.json');
-    return $content === null ? null : json_decode($content, true);
+    $content = @file_get_contents(RELEASE_FILE);
+    if ($content === false || !validateRelease($content)) {
+        return null;
+    }
+
+    return json_decode($content, true);
 }
 
 /**
