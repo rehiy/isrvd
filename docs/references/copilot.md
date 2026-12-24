@@ -74,7 +74,7 @@ SSE、WebSocket、仅支持 multipart 的上传接口，以及 `/swarm/token`、
 POST /api/copilot/agui
 ```
 
-**功能：** 接收 [AG-UI](https://github.com/ag-ui-protocol/ag-ui) 协议的 `RunAgentInput`，转换为 OpenAI 兼容请求发给上游 LLM，再将流式响应翻译为 AG-UI 事件以 SSE 返回。收到上游 `[DONE]` 或 `finish_reason` 后结束本次运行。上游提前断开时返回 `RUN_ERROR`，客户端取消请求会关闭上游流。
+**功能：** 接收 [AG-UI](https://github.com/ag-ui-protocol/ag-ui) 协议的 `RunAgentInput`，转换为 OpenAI 兼容请求发给上游 LLM，再将流式响应翻译为 AG-UI 事件以 SSE 返回。收到上游 `[DONE]` 或 `finish_reason` 后结束本次运行。上游提前断开，或结束时没有返回文本和工具调用，均返回 `RUN_ERROR`，客户端取消请求会关闭上游流。
 
 普通成员需授予 `POST /api/copilot/agui` 权限；前端仅在具备该权限且服务可用（`bootstrap` 的 `probe.copilot`，要求 `baseUrl` 与 `apiKey` 均已配置）时挂载 Copilot。后端对该接口仅检查 `baseUrl`。
 
@@ -95,7 +95,7 @@ POST /api/copilot/agui
 | `runId` | string | 本次运行 ID，**必填** |
 | `messages` | array | 会话历史，元素含 `id`、`role`、`content`；`assistant` 可带 `toolCalls`（`{id, type, function:{name, arguments}}`）；`tool` 可带 `toolCallId`。转发给上游的仅 `role`、`content`、`toolCalls`、`toolCallId`，`name` 只接收不转发 |
 | `tools` | array | 前端工具声明，元素含 `name`、`description`、`parameters`（JSON Schema） |
-| `context` | array | 页面上下文，元素含 `description`、`value`；`value` 为空的条目忽略，其余合并为追加在全部消息之后的一条 system 消息 |
+| `context` | array | 页面上下文，元素含 `description`、`value`；`value` 为空的条目忽略，其余合并为一条 system 消息，置于会话历史之前，不改变工具调用与结果的顺序 |
 | `state` | object | 前端共享状态；接收但不转发给上游 |
 | `forwardedProps` | object | 附加属性；接收但不转发给上游 |
 

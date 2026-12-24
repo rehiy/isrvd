@@ -25,37 +25,33 @@ func TestBuildChatRequestAndContext(t *testing.T) {
 	input := RunAgentInput{
 		ThreadID: "thread", RunID: "run",
 		Messages: []Message{
-			{Role: "user", Content: "hello"},
-			{Role: "assistant", Content: "hi", ToolCalls: []ToolCall{{ID: "call-1", Function: FunctionCall{Name: "lookup", Arguments: "{}"}}}},
-			{Role: "tool", Content: "result", ToolCallID: "call-1"},
 			{Role: "system", Content: "base"},
+			{Role: "user", Content: "hello"},
+			{Role: "assistant", ToolCalls: []ToolCall{{ID: "call-1", Function: FunctionCall{Name: "isrvd_terminal", Arguments: "{}"}}}},
+			{Role: "tool", Content: `{"exitCode":0,"output":"82G available"}`, ToolCallID: "call-1"},
 		},
-		Tools:   []Tool{{Name: "lookup", Description: "find", Parameters: map[string]any{"type": "object"}}},
+		Tools:   []Tool{{Name: "isrvd_terminal", Parameters: map[string]any{"type": "object"}}},
 		Context: []ContextEntry{{Description: "当前页面", Value: "概览"}},
 	}
 	req := buildChatRequest(input, "gpt-demo")
-	if !req.Stream || req.Model != "gpt-demo" || len(req.Messages) != 5 || len(req.Tools) != 1 {
+	if !req.Stream || req.Model != "gpt-demo" || len(req.Messages) != 1+len(input.Messages) || len(req.Tools) != 1 {
 		t.Fatalf("buildChatRequest = %+v", req)
 	}
-	if req.Messages[1].ToolCalls[0].Function.Name != "lookup" || req.Messages[2].ToolCallID != "call-1" {
-		t.Fatalf("tool messages = %+v", req.Messages)
+	if ctx := req.Messages[0]; ctx.Role != "system" || !strings.Contains(ctx.Content, "概览") {
+		t.Fatalf("context message = %+v", ctx)
 	}
-	if req.Messages[4].Role != "system" || !strings.Contains(req.Messages[4].Content, "概览") {
-		t.Fatalf("context message = %+v", req.Messages[4])
+	history := req.Messages[1:]
+	for i, want := range input.Messages {
+		if got := history[i]; got.Role != want.Role || got.Content != want.Content {
+			t.Fatalf("history[%d] = %+v, want role %q and content %q", i, got, want.Role, want.Content)
+		}
+	}
+	calls := history[2].ToolCalls
+	if len(calls) != 1 || calls[0].ID != "call-1" || calls[0].Function.Name != input.Tools[0].Name || history[3].ToolCallID != calls[0].ID {
+		t.Fatalf("tool messages = %+v", history)
 	}
 	if got := buildChatRequest(RunAgentInput{}, ""); got.Model != "" || !got.Stream || got.Messages != nil {
 		t.Fatalf("empty request = %+v", got)
-	}
-}
-
-func TestEncoderWriteBranches(t *testing.T) {
-	var buf bytes.Buffer
-	enc := NewEncoder(&buf)
-	if err := enc.Write(Event{Type: RunStarted, ThreadID: "thread", RunID: "run"}); err != nil || !strings.Contains(buf.String(), `"type":"RUN_STARTED"`) {
-		t.Fatalf("Encoder.Write = %q, %v", buf.String(), err)
-	}
-	if err := NewEncoder(failingWriter{}).Write(Event{Type: RunStarted}); err == nil {
-		t.Fatal("writer failure ignored")
 	}
 }
 

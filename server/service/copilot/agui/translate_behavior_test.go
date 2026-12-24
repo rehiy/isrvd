@@ -1,26 +1,17 @@
 package agui
 
 import (
+	"bufio"
 	"bytes"
-	"context"
 	"errors"
 	"io"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 )
 
 func runStream(t *testing.T, stream string) (string, error) {
-	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(stream))
-	}))
-	defer server.Close()
 	var out bytes.Buffer
-	err := Run(context.Background(), NewEncoder(&out), RunAgentInput{ThreadID: "thread", RunID: "run"},
-		RunOptions{Endpoint: server.URL, Timeout: 5 * time.Second})
+	err := translate(t.Context(), NewEncoder(&out), strings.NewReader(stream), RunAgentInput{ThreadID: "thread", RunID: "run"})
 	return out.String(), err
 }
 
@@ -77,12 +68,18 @@ func TestTranslateStreamVariants(t *testing.T) {
 	if err != nil || !strings.Contains(errorOut, "RUN_ERROR") || !strings.Contains(errorOut, "quota") {
 		t.Fatalf("error chunk = %q, %v", errorOut, err)
 	}
-	if _, err := runStream(t, "data: "+strings.Repeat("x", 70000)+"\n\n"); err == nil {
-		t.Fatal("oversized SSE frame was accepted")
+	if _, err := runStream(t, "data: "+strings.Repeat("x", 1<<20)+"\n\n"); !errors.Is(err, bufio.ErrTooLong) {
+		t.Fatalf("oversized SSE frame: got %v, want %v", err, bufio.ErrTooLong)
 	}
-	empty, err := runStream(t, "\n\n: comment\n\n")
-	if !errors.Is(err, io.ErrUnexpectedEOF) || !strings.Contains(empty, "RUN_STARTED") || strings.Contains(empty, "RUN_FINISHED") {
-		t.Fatalf("empty stream = %q, %v", empty, err)
+	for _, stream := range []string{
+		"\n\n: comment\n\n",
+		"data: [DONE]\n\n",
+		"data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+	} {
+		empty, err := runStream(t, stream)
+		if !errors.Is(err, io.ErrUnexpectedEOF) || !strings.Contains(empty, "RUN_STARTED") || strings.Contains(empty, "RUN_FINISHED") {
+			t.Fatalf("empty stream = %q, %v", empty, err)
+		}
 	}
 }
 

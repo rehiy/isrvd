@@ -145,21 +145,19 @@ func Run(ctx context.Context, enc *Encoder, input RunAgentInput, opt RunOptions)
 // buildChatRequest 将 AG-UI 输入映射为 OpenAI 请求。
 // Context 条目以 system 消息注入，使页面上下文对模型可见。
 func buildChatRequest(input RunAgentInput, model string) ChatRequest {
-	req := ChatRequest{Stream: true}
-	if model != "" {
-		req.Model = model
+	req := ChatRequest{Stream: true, Model: model}
+
+	// 上下文置于历史之前，续跑时最后一条消息仍是工具结果。
+	if ctxText := renderContext(input.Context); ctxText != "" {
+		req.Messages = append(req.Messages, ChatMessage{Role: "system", Content: ctxText})
 	}
 
 	for _, m := range input.Messages {
+		msg := ChatMessage{Role: m.Role, Content: m.Content}
 		switch m.Role {
 		case "tool":
-			req.Messages = append(req.Messages, ChatMessage{
-				Role:       "tool",
-				Content:    m.Content,
-				ToolCallID: m.ToolCallID,
-			})
+			msg.ToolCallID = m.ToolCallID
 		case "assistant":
-			msg := ChatMessage{Role: "assistant", Content: m.Content}
 			for _, tc := range m.ToolCalls {
 				msg.ToolCalls = append(msg.ToolCalls, ChatToolCall{
 					ID:       tc.ID,
@@ -167,14 +165,8 @@ func buildChatRequest(input RunAgentInput, model string) ChatRequest {
 					Function: ChatToolCallFunc{Name: tc.Function.Name, Arguments: tc.Function.Arguments},
 				})
 			}
-			req.Messages = append(req.Messages, msg)
-		default:
-			req.Messages = append(req.Messages, ChatMessage{Role: m.Role, Content: m.Content})
 		}
-	}
-
-	if ctxText := renderContext(input.Context); ctxText != "" {
-		req.Messages = append(req.Messages, ChatMessage{Role: "system", Content: ctxText})
+		req.Messages = append(req.Messages, msg)
 	}
 
 	for _, t := range input.Tools {
@@ -340,7 +332,7 @@ func translate(ctx context.Context, enc *Encoder, body io.Reader, input RunAgent
 		}
 	}
 
-	if !finished {
+	if !finished || (!messageStarted && len(toolIDs) == 0) {
 		return fmt.Errorf("读取上游流式响应失败: %w", io.ErrUnexpectedEOF)
 	}
 	// 终止后按开始顺序结束工具调用。
