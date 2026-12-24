@@ -9,7 +9,7 @@
  *   uploadRef.startDrop(entries)   —— 传入拖拽 FileSystemEntry[]（拖拽落下调用）
  */
 import axios from 'axios'
-import { defineComponent, h, resolveComponent, type VNodeChild } from 'vue'
+import { h, type VNodeChild } from 'vue'
 import { Component, Prop, Ref, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
@@ -20,149 +20,125 @@ import type { ExplorerAdapter } from '../types'
 
 // ─── 递归节点渲染子组件 ─────────────────────────────────────────────────────────
 
-const UploadNodeItem = defineComponent({
-    name: 'UploadNodeItem',
-    props: {
-        node: { type: Object as () => UploadNode, required: true },
-        depth: { type: Number, default: 0 },
-    },
-    emits: ['cancel', 'retry', 'clearCancelled'],
-    setup(props, { emit }): () => VNodeChild {
-        const t = usePortal().t
-        return (): VNodeChild => {
-            const node = props.node
-            const depth = props.depth
-            const pl = `${12 + depth * 16}px`
-            const uploadNodeItem = resolveComponent('UploadNodeItem')
+@Component({ emits: ['cancel', 'retry', 'clearCancelled'] })
+class UploadNodeItem extends Vue {
+    @Prop({ type: Object, required: true }) readonly node!: UploadNode
+    @Prop({ type: Number, default: 0 }) readonly depth!: number
 
-            const actionBtn = (title: string, icon: string, onClick: (e: Event) => void) =>
-                h('button', {
-                    type: 'button',
-                    class: 'btn-icon btn-icon-slate shrink-0',
-                    title,
-                    onClick,
-                }, h('i', { class: `fas ${icon} text-xs` }))
+    render(): VNodeChild {
+        const t = this.$t
+        const { node, depth } = this
+        const pl = `${12 + depth * 16}px`
+        const actionBtn = (title: string, icon: string, action: 'cancel' | 'retry' | 'clearCancelled') =>
+            h('button', {
+                type: 'button',
+                class: 'btn-icon btn-icon-slate shrink-0',
+                title,
+                onClick: (event: Event) => {
+                    if (node.type === 'dir') {
+                        event.stopPropagation()
+                    }
+                    this.$emit(action)
+                },
+            }, h('i', { class: `fas ${icon} text-xs` }))
 
-            if (node.type === 'dir') {
-                const dir = node as UploadDirNode
-                const files = flattenUploadTree(dir.children)
-                const total = files.length
-                const done = files.filter(f => f.done && !f.error && !f.cancelled).length
-                const fail = files.filter(f => !!f.error).length
-                const cancelled = files.filter(f => f.cancelled).length
-                const allFinished = done + fail + cancelled >= total
-                const hasFailed = fail > 0
-                const hasCancelled = cancelled > 0
+        if (node.type === 'dir') {
+            const dir = node as UploadDirNode
+            const files = flattenUploadTree(dir.children)
+            const total = files.length
+            const done = files.filter(f => f.done && !f.error && !f.cancelled).length
+            const fail = files.filter(f => !!f.error).length
+            const cancelled = files.filter(f => f.cancelled).length
+            const allFinished = done + fail + cancelled >= total
+            const hasFailed = fail > 0
+            const hasCancelled = cancelled > 0
 
-                return [
-                    h('div', {
-                        class: 'flex items-center gap-2 px-4 py-2 cursor-pointer hover:bg-slate-100 select-none transition-colors',
-                        style: { paddingLeft: pl },
-                        onClick: () => { dir.expanded = !dir.expanded },
-                    }, [
-                        h('i', { class: `fas fa-chevron-right text-slate-400 w-3 flex-shrink-0 transition-transform${dir.expanded ? ' rotate-90' : ''}` }),
-                        // 与文件列表 row-icon 保持一致：32×32 圆角色块
-                        h('div', { class: 'row-icon bg-amber-400' },
-                            h('i', { class: 'fas fa-folder text-white text-sm' })
-                        ),
-                        h('span', { class: 'text-sm text-slate-700 font-medium flex-1 truncate' }, node.name),
-                        h('span', { class: 'text-xs text-slate-400 flex-shrink-0' }, [
-                            `${done}/${total}`,
-                            fail > 0 ? h('span', { class: 'text-red-400 ml-1.5' }, t('{0} 失败', fail)) : null,
-                            cancelled > 0 ? h('span', { class: 'text-slate-300 ml-1.5' }, t('{0} 已取消', cancelled)) : null,
-                        ]),
-                        depth === 0 && !allFinished
-                            ? actionBtn(t('取消上传'), 'fa-xmark', (e) => {
-                                e.stopPropagation()
-                                emit('cancel')
-                            })
-                            : null,
-                        depth === 0 && hasFailed
-                            ? actionBtn(t('重试失败项'), 'fa-rotate-right', (e) => {
-                                e.stopPropagation()
-                                emit('retry')
-                            })
-                            : null,
-                        depth === 0 && hasCancelled
-                            ? actionBtn(t('清理已取消'), 'fa-broom', (e) => {
-                                e.stopPropagation()
-                                emit('clearCancelled')
-                            })
-                            : null,
-                    ]),
-                    dir.expanded
-                        ? dir.children.map(child =>
-                            h(uploadNodeItem, {
-                                key: child.name,
-                                node: child,
-                                depth: depth + 1,
-                                onCancel: () => emit('cancel'),
-                                onRetry: () => emit('retry'),
-                                onClearCancelled: () => emit('clearCancelled'),
-                            })
-                        )
-                        : null,
-                ]
-            } else {
-                const file = node as UploadFileNode
-                // 图标色块与 row-icon 对齐
-                const iconBg = file.cancelled ? 'bg-slate-200'
-                    : file.error ? 'bg-red-400'
-                    : file.done ? 'bg-teal-500'
-                    : 'bg-blue-400'
-                const iconName = file.cancelled ? 'fa-ban'
-                    : file.error ? 'fa-circle-exclamation'
-                    : file.done ? 'fa-circle-check'
-                    : 'fa-arrow-up-from-bracket'
-
-                return h('div', {
-                    class: 'flex items-center gap-2 px-4 py-2 transition-colors',
+            return [
+                h('div', {
+                    class: 'flex items-center gap-2 px-4 py-2 cursor-pointer hover:bg-slate-100 select-none transition-colors',
                     style: { paddingLeft: pl },
+                    onClick: () => { dir.expanded = !dir.expanded },
                 }, [
-                    h('div', { class: `row-icon ${iconBg}` },
-                        h('i', { class: `fas ${iconName} text-white text-sm` })
+                    h('i', { class: `fas fa-chevron-right text-slate-400 w-3 flex-shrink-0 transition-transform${dir.expanded ? ' rotate-90' : ''}` }),
+                    // 与文件列表 row-icon 保持一致：32×32 圆角色块
+                    h('div', { class: 'row-icon bg-amber-400' },
+                        h('i', { class: 'fas fa-folder text-white text-sm' })
                     ),
-                    h('div', { class: 'flex-1 min-w-0' }, [
-                        h('p', {
-                            class: `text-sm font-medium truncate ${file.cancelled ? 'text-slate-300 line-through' : 'text-slate-700'}`,
-                        }, node.name),
-                        // 进度条（上传中）或状态文字（完成/失败/取消）
-                        !file.cancelled && !file.error
-                            ? h('div', { class: 'flex items-center gap-2 mt-1' }, [
-                                h('div', { class: 'flex-1 h-1.5 bg-slate-200 rounded-full overflow-hidden' },
-                                    h('div', {
-                                        class: `h-full rounded-full transition-all duration-300 ${file.done ? 'bg-teal-500' : 'bg-teal-400'}`,
-                                        style: { width: `${file.percent}%` },
-                                    })
-                                ),
-                                h('span', { class: 'text-xs text-slate-400 text-right flex-shrink-0' },
-                                    file.percent === 100 && !file.done ? t('服务器写入中') : `${file.percent}%`
-                                ),
-                            ])
-                            : h('p', {
-                                class: `text-xs mt-0.5 ${file.error ? 'text-red-400' : 'text-slate-300'}`,
-                            }, file.error ? file.error : t('已取消')),
+                    h('span', { class: 'text-sm text-slate-700 font-medium flex-1 truncate' }, node.name),
+                    h('span', { class: 'text-xs text-slate-400 flex-shrink-0' }, [
+                        `${done}/${total}`,
+                        fail > 0 ? h('span', { class: 'text-red-400 ml-1.5' }, t('{0} 失败', fail)) : null,
+                        cancelled > 0 ? h('span', { class: 'text-slate-300 ml-1.5' }, t('{0} 已取消', cancelled)) : null,
                     ]),
-                    depth === 0 && !file.done && !file.cancelled
-                        ? actionBtn(t('取消上传'), 'fa-xmark', () => emit('cancel'))
-                        : null,
-                    depth === 0 && !!file.error
-                        ? actionBtn(t('重试'), 'fa-rotate-right', () => emit('retry'))
-                        : null,
-                    depth === 0 && file.cancelled
-                        ? actionBtn(t('清理'), 'fa-broom', () => emit('clearCancelled'))
-                        : null,
-                ])
-            }
+                    depth === 0 && !allFinished ? actionBtn(t('取消上传'), 'fa-xmark', 'cancel') : null,
+                    depth === 0 && hasFailed ? actionBtn(t('重试失败项'), 'fa-rotate-right', 'retry') : null,
+                    depth === 0 && hasCancelled ? actionBtn(t('清理已取消'), 'fa-broom', 'clearCancelled') : null,
+                ]),
+                dir.expanded
+                    ? dir.children.map(child =>
+                        h(UploadNodeItemView, {
+                            key: child.name,
+                            node: child,
+                            depth: depth + 1,
+                        })
+                    )
+                    : null,
+            ]
+        } else {
+            const file = node as UploadFileNode
+            // 图标色块与 row-icon 对齐
+            const iconBg = file.cancelled ? 'bg-slate-200'
+                : file.error ? 'bg-red-400'
+                : file.done ? 'bg-teal-500'
+                : 'bg-blue-400'
+            const iconName = file.cancelled ? 'fa-ban'
+                : file.error ? 'fa-circle-exclamation'
+                : file.done ? 'fa-circle-check'
+                : 'fa-arrow-up-from-bracket'
+
+            return h('div', {
+                class: 'flex items-center gap-2 px-4 py-2 transition-colors',
+                style: { paddingLeft: pl },
+            }, [
+                h('div', { class: `row-icon ${iconBg}` },
+                    h('i', { class: `fas ${iconName} text-white text-sm` })
+                ),
+                h('div', { class: 'flex-1 min-w-0' }, [
+                    h('p', {
+                        class: `text-sm font-medium truncate ${file.cancelled ? 'text-slate-300 line-through' : 'text-slate-700'}`,
+                    }, node.name),
+                    // 进度条（上传中）或状态文字（完成/失败/取消）
+                    !file.cancelled && !file.error
+                        ? h('div', { class: 'flex items-center gap-2 mt-1' }, [
+                            h('div', { class: 'flex-1 h-1.5 bg-slate-200 rounded-full overflow-hidden' },
+                                h('div', {
+                                    class: `h-full rounded-full transition-all duration-300 ${file.done ? 'bg-teal-500' : 'bg-teal-400'}`,
+                                    style: { width: `${file.percent}%` },
+                                })
+                            ),
+                            h('span', { class: 'text-xs text-slate-400 text-right flex-shrink-0' },
+                                file.percent === 100 && !file.done ? t('服务器写入中') : `${file.percent}%`
+                            ),
+                        ])
+                        : h('p', {
+                            class: `text-xs mt-0.5 ${file.error ? 'text-red-400' : 'text-slate-300'}`,
+                        }, file.error ? file.error : t('已取消')),
+                ]),
+                depth === 0 && !file.done && !file.cancelled ? actionBtn(t('取消上传'), 'fa-xmark', 'cancel') : null,
+                depth === 0 && file.error ? actionBtn(t('重试'), 'fa-rotate-right', 'retry') : null,
+                depth === 0 && file.cancelled ? actionBtn(t('清理'), 'fa-broom', 'clearCancelled') : null,
+            ])
         }
-    },
-})
+    }
+}
+
+const UploadNodeItemView = toNative(UploadNodeItem)
 
 // ─── 上传主组件 ────────────────────────────────────────────────────────────────
 
 @Component({
     expose: ['triggerFileSelect', 'startDrop'],
-    components: { UploadNodeItem },
+    components: { UploadNodeItem: UploadNodeItemView },
     emits: ['done', 'refresh'],
 })
 class Upload extends Vue {
