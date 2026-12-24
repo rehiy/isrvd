@@ -126,7 +126,7 @@ export const detectRouteUpstreamMode = (route?: Pick<ApisixRoute, 'upstream_id' 
 }
 
 /** 引用上游的显示文案：优先上游名称，其次描述，均缺失时回落 ID */
-export const formatRouteUpstreamRef = (upstreamId: string, upstream?: Pick<ApisixUpstream, 'name' | 'desc'>): string => {
+const formatRouteUpstreamRef = (upstreamId: string, upstream?: Pick<ApisixUpstream, 'name' | 'desc'>): string => {
     const t = useLocaleStore().t
     const label = upstream?.name?.trim() || upstream?.desc?.trim()
     return label ? t('引用上游 {0}', label) : t('引用上游 #{0}', upstreamId)
