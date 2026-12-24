@@ -5,16 +5,23 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	gorillawebsocket "github.com/gorilla/websocket"
 	"github.com/rehiy/libgo/websocket"
 
 	"isrvd/server/config"
 	"isrvd/server/service/account"
 	"isrvd/server/service/overview"
+	"isrvd/server/service/shell"
 )
 
 func TestGatewayBootstrapSkipsLocalBusinessProbes(t *testing.T) {
@@ -152,6 +159,70 @@ func TestExternalAuthorizeUsesRouteMetadata(t *testing.T) {
 				t.Fatalf("authorization returned %d, user %q, audit %v, error %v", status, user, audit, err)
 			}
 		})
+	}
+}
+
+func TestShellWebSocketKeepsBashStartupUnmodified(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires a Bash PTY")
+	}
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("requires Bash")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	const prompt = "isrvd-test> "
+	if err := os.WriteFile(filepath.Join(home, ".bashrc"), []byte("PS1='"+prompt+"'\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	previous := config.Current()
+	snapshot := *previous
+	snapshot.Members = map[string]*config.MemberConfig{"owner": {Username: "owner", Founder: true, HomeDirectory: home}}
+	config.Publish(&snapshot)
+	t.Cleanup(func() { config.Publish(previous) })
+	accountService := account.NewService()
+	t.Cleanup(accountService.Close)
+	app := &App{
+		wsConfig:          &websocket.ServerConfig{},
+		serviceGeneration: &serviceGeneration{accountSvc: accountService, shellSvc: shell.NewService()},
+	}
+	router := gin.New()
+	router.GET("/api/shell", func(c *gin.Context) {
+		c.Set("username", "owner")
+		app.shellWebSocket(c)
+	})
+	server := httptest.NewServer(router)
+	defer server.Close()
+	ws, _, err := gorillawebsocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/api/shell?shell=bash", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ws.Close()
+	if err := ws.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	readPrompt := func() string {
+		t.Helper()
+		var output strings.Builder
+		for !strings.Contains(output.String(), prompt) {
+			_, message, err := ws.ReadMessage()
+			if err != nil {
+				t.Fatalf("waiting for shell prompt: %v: %q", err, output.String())
+			}
+			output.Write(message)
+		}
+		out := output.String()
+		if strings.Contains(out, "\x1b]133;") {
+			t.Fatalf("unexpected shell integration: %q", out)
+		}
+		return out
+	}
+	readPrompt()
+	if err := ws.WriteMessage(gorillawebsocket.TextMessage, []byte("printf '%s%s\\n' test- output\r")); err != nil {
+		t.Fatal(err)
+	}
+	if out := readPrompt(); !strings.Contains(out, "test-output\r\n") {
+		t.Fatalf("unexpected shell output: %q", out)
 	}
 }
 
