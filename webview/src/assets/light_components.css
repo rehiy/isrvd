@@ -934,10 +934,20 @@
   .log-output {
     @apply p-3 text-xs font-mono leading-relaxed whitespace-pre-wrap break-all;
   }
+
+  .copilot-tool-line {
+    @apply flex items-start gap-1.5 text-xs leading-relaxed text-slate-600;
+  }
 }
 
 @utility translucent-surface {
   background-color: var(--translucent-surface-background, rgb(255 255 255 / 80%));
+}
+
+/* 覆盖 Font Awesome 默认尺寸，让图标居中于提示文字的首行。 */
+.copilot-tool-line > .fas {
+  @apply w-4 shrink-0;
+  line-height: inherit;
 }
 
 /* CopilotKit 的宿主样式保持在组件层外，以覆盖第三方样式。 */

@@ -36,6 +36,7 @@ export const usePortalStore = defineStore('portal', () => {
     watch(() => authStore.sessionVersion, () => {
         nodeStore.reset()
         useConfigStore().reset()
+        copilotStore.terminal = null
         uiStore.closeConfirm()
     }, { flush: 'sync' })
 

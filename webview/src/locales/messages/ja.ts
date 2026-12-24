@@ -519,16 +519,58 @@ const messages: Record<string, string> = {
     '{0} 条进度': '進捗 {0} 件',
     // In progress
     '进行中': '進行中',
+    // Copilot is processing the results…
+    'Copilot 正在处理结果…': 'Copilot が結果を処理しています…',
     // Includes failed or cancelled actions
     '含失败或取消记录': '失敗またはキャンセルを含む',
-    // Finished
-    '已结束': '終了',
+    // Workflow finished
+    '流程已结束': '処理フロー終了',
     // Looking up API documentation
     '查阅接口文档': 'API ドキュメントを参照中',
     // Reading query results
     '读取查询结果': 'クエリ結果を読み取り中',
+    // Copilot could not generate a reply. Check the model configuration or try again later.
+    'Copilot 未能生成回复，请检查模型配置或稍后再试。': 'Copilot が応答を生成できませんでした。モデルの設定を確認するか、しばらくしてから再試行してください。',
     // Waiting for confirmation
     '等待确认': '確認を待っています',
+    // Output collected
+    '已收集回显': 'ターミナル出力を収集済み',
+    // The exit code was not tracked for this command.
+    '本次未追踪退出码。': 'このコマンドの終了コードは取得していません。',
+    // Execution result is unknown.
+    '执行结果未知。': '実行結果は不明です。',
+    // Command finished
+    '命令已结束': 'コマンド終了',
+    // Connect to the target terminal first
+    '请先连接目标终端': '先に対象のターミナルに接続してください',
+    // Make sure the terminal is idle with no pending input.
+    '请确认终端空闲，无未提交输入。': 'ターミナルが待機中で、未送信の入力がないことを確認してください。',
+    // Terminal input or connection changed. The command was not sent; please request it again.
+    '终端输入或连接已变化，命令未发送，请重新请求。': 'ターミナルの入力または接続が変わったため、コマンドを送信しませんでした。再度リクエストしてください。',
+    // Could not send the command. Check the terminal status.
+    '无法向终端发送命令，请检查终端状态。': 'コマンドを送信できませんでした。ターミナルの状態を確認してください。',
+    // Waiting for the terminal command to finish
+    '等待终端命令结束': 'ターミナルコマンドの終了を待っています',
+    // Collecting terminal output…
+    '正在收集终端回显…': 'ターミナル出力を収集しています…',
+    // Terminal output collected; command completion is unconfirmed.
+    '已收集终端回显，未确认命令结束。': 'ターミナル出力を収集しましたが、コマンドの終了は確認できていません。',
+    // Could not confirm the command result. Check the terminal.
+    '未能确认命令结果，请检查终端。': 'コマンドの結果を確認できませんでした。ターミナルを確認してください。',
+    // Exit code: {0}
+    '退出码：{0}': '終了コード：{0}',
+    // Command sent
+    '命令已发送': 'コマンドを送信しました',
+    // Command sent; execution result is unknown.
+    '命令已发送，执行结果未知。': 'コマンドを送信しましたが、実行結果は不明です。',
+    // Provide one single-line command or up to ten independent single-line commands.
+    '请提供一条单行命令，或至多十条独立的单行命令。': '1 行のコマンドを 1 件、または独立した 1 行のコマンドを 10 件まで指定してください。',
+    // This terminal does not report command results, so it cannot run a sequence of commands.
+    '当前终端不支持结果追踪，无法逐条执行多条命令。': 'このターミナルはコマンドの結果を通知しないため、複数のコマンドを順番に実行できません。',
+    // No terminal output available
+    '暂无终端回显': 'ターミナル出力がありません',
+    // Terminal output read
+    '已读取终端回显': 'ターミナル出力を読み取りました',
     // Preparing operation
     '正在准备操作': '操作を準備しています',
     // Querying resource

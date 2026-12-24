@@ -1,8 +1,6 @@
-<script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+<script lang="ts">
+import { Component, Vue, toNative } from 'vue-facing-decorator'
 
-// Inspector 仅在开发构建加载，入口位于聊天标题栏；其内置浮动启动器保持隐藏。
-const enabled = import.meta.env.DEV
 const inspectorSelector = 'cpk-web-inspector'
 const launcherStyleID = 'isrvd-copilot-inspector-launcher'
 
@@ -10,57 +8,64 @@ type InspectorElement = HTMLElement & {
     openInspector?: (source: 'floating_button') => void
 }
 
-let documentObserver: MutationObserver | undefined
-let shadowObserver: MutationObserver | undefined
-let observedRoot: ShadowRoot | undefined
+@Component({ expose: [] })
+class InspectorButton extends Vue {
+    // Inspector 仅在开发构建加载，入口位于聊天标题栏；其内置浮动启动器保持隐藏。
+    readonly enabled = import.meta.env.DEV
+    private documentObserver?: MutationObserver
+    private shadowObserver?: MutationObserver
+    private observedRoot?: ShadowRoot
 
-function inspector(): InspectorElement | null {
-    return document.querySelector<InspectorElement>(inspectorSelector)
-}
+    mounted() {
+        if (!this.enabled) {
+            return
+        }
 
-function hideFloatingLauncher() {
-    const root = inspector()?.shadowRoot
-    if (!root || root.getElementById(launcherStyleID)) {
-        return
+        this.observeInspector()
+        this.documentObserver = new MutationObserver(this.observeInspector)
+        this.documentObserver.observe(document.body, { childList: true, subtree: true })
     }
 
-    const style = document.createElement('style')
-    style.id = launcherStyleID
-    style.textContent = '.console-button-wrapper { display: none !important; }'
-    root.append(style)
-}
-
-function observeInspector() {
-    const root = inspector()?.shadowRoot
-    if (!root || root === observedRoot) {
-        return
+    unmounted() {
+        this.documentObserver?.disconnect()
+        this.shadowObserver?.disconnect()
     }
 
-    shadowObserver?.disconnect()
-    observedRoot = root
-    shadowObserver = new MutationObserver(hideFloatingLauncher)
-    shadowObserver.observe(root, { childList: true })
-    hideFloatingLauncher()
-}
-
-function openInspector() {
-    inspector()?.openInspector?.('floating_button')
-}
-
-onMounted(() => {
-    if (!enabled) {
-        return
+    openInspector() {
+        this.inspector()?.openInspector?.('floating_button')
     }
 
-    observeInspector()
-    documentObserver = new MutationObserver(observeInspector)
-    documentObserver.observe(document.body, { childList: true, subtree: true })
-})
+    private inspector(): InspectorElement | null {
+        return document.querySelector<InspectorElement>(inspectorSelector)
+    }
 
-onUnmounted(() => {
-    documentObserver?.disconnect()
-    shadowObserver?.disconnect()
-})
+    private hideFloatingLauncher() {
+        const root = this.inspector()?.shadowRoot
+        if (!root || root.getElementById(launcherStyleID)) {
+            return
+        }
+
+        const style = document.createElement('style')
+        style.id = launcherStyleID
+        style.textContent = '.console-button-wrapper { display: none !important; }'
+        root.append(style)
+    }
+
+    private observeInspector() {
+        const root = this.inspector()?.shadowRoot
+        if (!root || root === this.observedRoot) {
+            return
+        }
+
+        this.shadowObserver?.disconnect()
+        this.observedRoot = root
+        this.shadowObserver = new MutationObserver(this.hideFloatingLauncher)
+        this.shadowObserver.observe(root, { childList: true })
+        this.hideFloatingLauncher()
+    }
+}
+
+export default toNative(InspectorButton)
 </script>
 
 <template>

@@ -25,6 +25,7 @@ class ContainerTerminal extends Vue {
     get containerId() { return this.$route.params.id as string }
     get containerLabel() { return this.container ? `${this.container.name || this.containerId} · ${this.container.image}` : this.containerId }
     get connected() { return this.adapter?.connected ?? false }
+    get canConnect() { return this.portal.hasPerm('GET /api/docker/container/:id/exec') }
 
     mounted() {
         return this.loadContainer()
@@ -61,13 +62,15 @@ class ContainerTerminal extends Vue {
     }
 
     handleConnect() {
-        if (this.connected || !this.portal.hasPerm('GET /api/docker/container/:id/exec')) {
+        if (this.connected || !this.canConnect) {
             return
         }
-        this.adapter = new WsTerminal(wsUrl(`docker/container/${encodeURIComponent(this.containerId)}/exec?token=${this.portal.token ?? ''}&shell=${encodeURIComponent(this.shell)}`))
+        this.adapter = new WsTerminal(wsUrl(`docker/container/${encodeURIComponent(this.containerId)}/exec?token=${this.portal.token ?? ''}&shell=${encodeURIComponent(this.shell)}`), true)
+        this.portal.copilot.bindTerminal(this.$route.path, this.adapter, () => this.canConnect)
     }
 
     handleDisconnect() {
+        this.portal.copilot.unbindTerminal(this.adapter)
         this.adapter?.disconnect()
         this.adapter = null
     }

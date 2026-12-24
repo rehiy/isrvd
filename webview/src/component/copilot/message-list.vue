@@ -1,15 +1,31 @@
-<script setup lang="ts">
+<script lang="ts">
 import type { Message } from '@ag-ui/core'
 import { CopilotChatAssistantMessage, CopilotChatMessageView } from '@copilotkit/vue'
-import { computed } from 'vue'
+import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
 
-import { groupAssistantProcesses } from '@/helper/copilot/messages'
+import { groupAssistantProcesses, toolMessageResults } from '@/helper/copilot/messages'
 
 import MessageProcess from '@/component/copilot/message-process.vue'
 
-const props = defineProps<{ messages: Message[]; isRunning: boolean }>()
-const processes = computed(() => groupAssistantProcesses(props.messages, props.isRunning))
-const showingProgress = computed(() => [...processes.value.values()].some(process => process.active && !process.hasAnswer))
+@Component({ components: { CopilotChatAssistantMessage, CopilotChatMessageView, MessageProcess }, expose: [] })
+class MessageList extends Vue {
+    @Prop({ type: Array, required: true }) readonly messages!: Message[]
+    @Prop({ type: Boolean, required: true }) readonly isRunning!: boolean
+
+    get processes() {
+        return groupAssistantProcesses(this.messages, this.isRunning)
+    }
+
+    get toolResults() {
+        return toolMessageResults(this.messages)
+    }
+
+    get showingProgress() {
+        return [...this.processes.values()].some(process => process.active && !process.hasAnswer)
+    }
+}
+
+export default toNative(MessageList)
 </script>
 
 <template>
@@ -19,6 +35,7 @@ const showingProgress = computed(() => [...processes.value.values()].some(proces
         v-if="processes.get(message.id)?.id === message.id"
         :process="processes.get(message.id)!"
         :messages="messages"
+        :results="toolResults"
       />
       <CopilotChatAssistantMessage
         v-else-if="!processes.has(message.id)"

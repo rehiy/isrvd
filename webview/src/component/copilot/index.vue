@@ -1,6 +1,7 @@
-<script setup lang="ts">
+<script lang="ts">
 import { HttpAgent } from '@ag-ui/client'
 import { CopilotKitProvider } from '@copilotkit/vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -8,24 +9,30 @@ import { absUrl } from '@/service/client'
 
 import Chat from '@/component/copilot/chat.vue'
 
-const portal = usePortal()
+@Component({ components: { CopilotKitProvider, Chat }, expose: [] })
+class CopilotRoot extends Vue {
+    @Setup(() => usePortal()) readonly portal!: ReturnType<typeof usePortal>
 
-// HttpAgent 直连后端 /api/copilot/agui，不经 CopilotKit 的 Node 运行时。
-// Provider 必须在应用根同步挂载：composable 的 provide/inject 依赖它，
-// 异步加载会导致子树注入失败而整页崩溃。
-const agents = { default: new HttpAgent({ url: absUrl('copilot/agui') }) }
+    // HttpAgent 直连后端 /api/copilot/agui，不经 CopilotKit 的 Node 运行时。
+    // 在 setup 中同步创建原生实例，避免被类组件的响应式 data 深层代理。
+    @Setup(() => ({ default: new HttpAgent({ url: absUrl('copilot/agui') }) }))
+    readonly agents!: { default: HttpAgent }
 
-function requestHeaders(): Record<string, string> {
-    const headers: Record<string, string> = { 'Accept-Language': portal.locale }
-    if (portal.token) {
-        headers.Authorization = `Bearer ${portal.token}`
+    requestHeaders(): Record<string, string> {
+        const headers: Record<string, string> = { 'Accept-Language': this.portal.locale }
+        if (this.portal.token) {
+            headers.Authorization = `Bearer ${this.portal.token}`
+        }
+        return headers
     }
-    return headers
+
+    onError(event: { error: Error }) {
+        console.error('[copilot]', event.error)
+        this.portal.showNotification('error', this.portal.t('Copilot 未能生成回复，请检查模型配置或稍后再试。'))
+    }
 }
 
-function onError(event: { error: Error }) {
-    console.error('[copilot]', event.error)
-}
+export default toNative(CopilotRoot)
 </script>
 
 <template>

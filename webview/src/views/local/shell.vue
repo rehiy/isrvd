@@ -29,10 +29,12 @@ class Shell extends Vue {
         if (this.connected) {
             return
         }
-        this.adapter = new WsTerminal(wsUrl(`shell?token=${this.portal.token || ''}&shell=${encodeURIComponent(this.shellType)}`))
+        this.adapter = new WsTerminal(wsUrl(`shell?token=${this.portal.token || ''}&shell=${encodeURIComponent(this.shellType)}`), true)
+        this.portal.copilot.bindTerminal(this.$route.path, this.adapter, () => this.portal.hasPerm('GET /api/shell'))
     }
 
     handleDisconnect() {
+        this.portal.copilot.unbindTerminal(this.adapter)
         this.adapter?.disconnect()
         this.adapter = null
     }
