@@ -19,11 +19,10 @@ type fakeReply struct {
 }
 
 type engineFake struct {
-	mu       sync.Mutex
-	server   *httptest.Server
-	replies  map[string]fakeReply
-	fail     map[string]string
-	requests []string
+	mu      sync.Mutex
+	server  *httptest.Server
+	replies map[string]fakeReply
+	fail    map[string]string
 }
 
 func newEngineFake(t *testing.T) (*Service, *engineFake) {
@@ -66,18 +65,6 @@ func (f *engineFake) clearError(method, path string) {
 	delete(f.fail, method+" "+path)
 }
 
-func (f *engineFake) count(method, path string) int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	n := 0
-	for _, key := range f.requests {
-		if key == method+" "+path {
-			n++
-		}
-	}
-	return n
-}
-
 func (f *engineFake) serve(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	if strings.HasPrefix(path, "/v1.") {
@@ -93,7 +80,6 @@ func (f *engineFake) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	key := r.Method + " " + path
 	f.mu.Lock()
-	f.requests = append(f.requests, key)
 	message, failing := f.fail[key]
 	reply, ok := f.replies[key]
 	f.mu.Unlock()

@@ -63,15 +63,6 @@ func (f *oidcFake) sign(t *testing.T, claims map[string]any) string {
 	return signed
 }
 
-func (f *oidcFake) idToken(t *testing.T) string {
-	t.Helper()
-	return f.sign(t, map[string]any{
-		"iss": f.server.URL, "sub": f.subject, "aud": f.clientID,
-		"iat": time.Now().Unix(), "exp": time.Now().Add(time.Hour).Unix(),
-		"nonce": f.nonce, "email": "bob@example.invalid",
-	})
-}
-
 func (f *oidcFake) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

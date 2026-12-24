@@ -225,18 +225,15 @@ class BasicAuthEditModal extends Vue {
         if (this.modalLoading || this.confirmDisabled || !this.isOpen) {
             return
         }
-        if (this.mode === 'setup') {
-            return this.handleSetup()
-        }
-        if (this.mode === 'addUser') {
-            return this.handleAddUser()
+        if (this.mode === 'setup' || this.mode === 'addUser') {
+            return this.handleCreateUser(this.mode === 'setup')
         }
         return this.handleEdit()
     }
 
-    async handleSetup() {
+    async handleCreateUser(setup: boolean) {
         const { routeIndex, username, password, realm } = this.form
-        if (routeIndex < 0) {
+        if (setup && routeIndex < 0) {
             return this.portal.showNotification('error', this.$t('请选择目标路由'))
         }
         if (!username.trim()) {
@@ -255,36 +252,7 @@ class BasicAuthEditModal extends Vue {
                 realm: realm || undefined,
                 forwardHeader: this.forwardHeaderValue,
             }, this.targetServer)
-            this.portal.showNotification('success', this.$t('认证配置成功'))
-            this.isOpen = false
-            this.$emit('success')
-        } catch (error) {
-            this.invalidateDraft()
-            throw error
-        } finally {
-            this.modalLoading = false
-        }
-    }
-
-    async handleAddUser() {
-        const { routeIndex, username, password, realm } = this.form
-        if (!username.trim()) {
-            return this.portal.showNotification('error', this.$t('请输入用户名'))
-        }
-        if (!password) {
-            return this.portal.showNotification('error', this.$t('请输入密码'))
-        }
-
-        this.modalLoading = true
-        try {
-            await api.caddyBasicAuthUserCreate(routeIndex, {
-                username: username.trim(),
-                password,
-                revision: this.revision,
-                realm: realm || undefined,
-                forwardHeader: this.forwardHeaderValue,
-            }, this.targetServer)
-            this.portal.showNotification('success', this.$t('账号 "{0}" 添加成功', username.trim()))
+            this.portal.showNotification('success', setup ? this.$t('认证配置成功') : this.$t('账号 "{0}" 添加成功', username.trim()))
             this.isOpen = false
             this.$emit('success')
         } catch (error) {

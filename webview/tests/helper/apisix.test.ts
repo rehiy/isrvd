@@ -63,6 +63,15 @@ describe('route upstream summaries', () => {
         expect(formatRouteUpstreamSummary(route)).toBe('roundrobin · a:80')
         expect(formatRouteUpstreamNodes(route)).toBe('a:80')
         expect(formatRouteUpstreamSummary({})).toBe('未配置')
+        expect(formatRouteUpstreamNodes({})).toBe('未配置')
+        const discovery = { upstream: { discovery_type: 'dns', service_name: 'backend' } }
+        expect(formatRouteUpstreamSummary(discovery)).toBe('backend')
+        expect(formatRouteUpstreamNodes(discovery)).toBe('backend')
+        expect(formatRouteUpstreamSummary({ upstream: {} })).toBe('无节点')
+        expect(formatRouteUpstreamNodes({ upstream: {} })).toBe('无节点')
+        const multiple = { upstream: { nodes: { 'a:80': 1, 'b:80': 1 } } }
+        expect(formatRouteUpstreamSummary(multiple)).toBe('{0} · {1} 等 {2} 个节点')
+        expect(formatRouteUpstreamNodes(multiple)).toBe('{0} 等 {1} 个节点')
     })
 })
 

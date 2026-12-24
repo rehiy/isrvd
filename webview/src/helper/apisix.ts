@@ -126,51 +126,43 @@ export const detectRouteUpstreamMode = (route?: Pick<ApisixRoute, 'upstream_id' 
 }
 
 /** 引用上游的显示文案：优先上游名称，其次描述，均缺失时回落 ID */
-export const formatRouteUpstreamRef = (upstreamId: string, upstream?: Pick<ApisixUpstream, 'name' | 'desc'>): string => {
+const formatRouteUpstreamRef = (upstreamId: string, upstream?: Pick<ApisixUpstream, 'name' | 'desc'>): string => {
     const t = useLocaleStore().t
     const label = upstream?.name?.trim() || upstream?.desc?.trim()
     return label ? t('引用上游 {0}', label) : t('引用上游 #{0}', upstreamId)
 }
 
-export const formatRouteUpstreamSummary = (route: Pick<ApisixRoute, 'upstream_id' | 'upstream'>, upstream?: Pick<ApisixUpstream, 'name' | 'desc'>): string => {
+const formatRouteUpstream = (
+    route: Pick<ApisixRoute, 'upstream_id' | 'upstream'>,
+    upstream: Pick<ApisixUpstream, 'name' | 'desc'> | undefined,
+    includeType: boolean
+): string => {
     const t = useLocaleStore().t
     if (route.upstream_id) {
         return formatRouteUpstreamRef(route.upstream_id, upstream)
     }
-
     const nodes = normalizeUpstreamNodes(route.upstream)
     if (nodes.length === 0) {
         const service = route.upstream?.service_name
         return typeof service === 'string' && service ? service : t(route.upstream ? '无节点' : '未配置')
     }
-
-    const upstreamType = normalizeUpstreamType(route.upstream?.type)
     const first = nodes[0]
     const firstLabel = `${first.host || '-'}:${first.port || '-'}`
-    if (nodes.length === 1) {
-        return `${upstreamType} · ${firstLabel}`
+    if (!includeType) {
+        return nodes.length === 1 ? firstLabel : t('{0} 等 {1} 个节点', firstLabel, nodes.length)
     }
-    return t('{0} · {1} 等 {2} 个节点', upstreamType, firstLabel, nodes.length)
+    const upstreamType = normalizeUpstreamType(route.upstream?.type)
+    return nodes.length === 1
+        ? `${upstreamType} · ${firstLabel}`
+        : t('{0} · {1} 等 {2} 个节点', upstreamType, firstLabel, nodes.length)
 }
+
+export const formatRouteUpstreamSummary = (route: Pick<ApisixRoute, 'upstream_id' | 'upstream'>, upstream?: Pick<ApisixUpstream, 'name' | 'desc'>): string =>
+    formatRouteUpstream(route, upstream, true)
 
 /** 仅返回节点信息，引用上游时返回完整摘要 */
-export const formatRouteUpstreamNodes = (route: Pick<ApisixRoute, 'upstream_id' | 'upstream'>, upstream?: Pick<ApisixUpstream, 'name' | 'desc'>): string => {
-    const t = useLocaleStore().t
-    if (route.upstream_id) {
-        return formatRouteUpstreamRef(route.upstream_id, upstream)
-    }
-    const nodes = normalizeUpstreamNodes(route.upstream)
-    if (nodes.length === 0) {
-        const service = route.upstream?.service_name
-        return typeof service === 'string' && service ? service : t(route.upstream ? '无节点' : '未配置')
-    }
-    const first = nodes[0]
-    const firstLabel = `${first.host || '-'}:${first.port || '-'}`
-    if (nodes.length === 1) {
-        return firstLabel
-    }
-    return t('{0} 等 {1} 个节点', firstLabel, nodes.length)
-}
+export const formatRouteUpstreamNodes = (route: Pick<ApisixRoute, 'upstream_id' | 'upstream'>, upstream?: Pick<ApisixUpstream, 'name' | 'desc'>): string =>
+    formatRouteUpstream(route, upstream, false)
 
 interface RouteFormData {
     name: string

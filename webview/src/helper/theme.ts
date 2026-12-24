@@ -36,7 +36,7 @@ export const initTheme = (): void => {
 }
 
 /** 设置主题：light/dark 持久化，system 清除存储以恢复跟随系统 */
-export const setThemeMode = (mode: ThemeMode): void => {
+const setThemeMode = (mode: ThemeMode): void => {
     const saved = withLocalStorage(storage => {
         if (mode === 'system') {
             storage.removeItem(THEME_KEY)

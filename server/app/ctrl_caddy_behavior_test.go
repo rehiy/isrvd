@@ -35,12 +35,6 @@ func (f *caddyHandlerFake) setFailure(on bool) {
 	f.failure = on
 }
 
-func (f *caddyHandlerFake) config() map[string]any {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.cfg
-}
-
 func newCaddyHandlerApp(t *testing.T) (*App, *caddy.Service, *caddyHandlerFake) {
 	t.Helper()
 	initial := map[string]any{
