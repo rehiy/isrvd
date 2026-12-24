@@ -10,24 +10,17 @@ import (
 	"testing"
 )
 
-type fakeReply struct {
-	body   string
-	status int
-}
-
 // appCluster 提供一套完整的伪 Caddy / APISIX / Docker(含 Swarm) 服务，
 // 让控制器 handler 在测试中能走通真实服务调用的成功分支。
 type appCluster struct {
-	mu        sync.Mutex
-	failAll   bool
-	overrides map[string]fakeReply
-	requests  []string
-	servers   []*httptest.Server
+	mu      sync.Mutex
+	failAll bool
+	servers []*httptest.Server
 }
 
 func newAppCluster(t *testing.T) *appCluster {
 	t.Helper()
-	f := &appCluster{overrides: map[string]fakeReply{}}
+	f := &appCluster{}
 	for _, kind := range []string{"docker", "caddy", "apisix"} {
 		kind := kind
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -49,12 +42,6 @@ func (f *appCluster) setFailAll(on bool) {
 	f.failAll = on
 }
 
-func (f *appCluster) reply(method, path, body string, status int) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.overrides[method+" "+path] = fakeReply{body: body, status: status}
-}
-
 func (f *appCluster) serve(kind string, w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	if strings.HasPrefix(path, "/v1.") {
@@ -62,22 +49,12 @@ func (f *appCluster) serve(kind string, w http.ResponseWriter, r *http.Request) 
 			path = path[i+1:]
 		}
 	}
-	key := r.Method + " " + path
 	f.mu.Lock()
-	f.requests = append(f.requests, kind+" "+key)
-	reply, ok := f.overrides[key]
 	failing := f.failAll
 	f.mu.Unlock()
 	if failing && path != "/_ping" && path != "/info" && path != "/config/" && !strings.HasPrefix(path, "/v1.") {
 		w.WriteHeader(http.StatusInternalServerError)
 		_, _ = io.WriteString(w, `{"message":"injected failure"}`)
-		return
-	}
-	if ok {
-		if reply.status != 0 {
-			w.WriteHeader(reply.status)
-		}
-		_, _ = io.WriteString(w, reply.body)
 		return
 	}
 	if path == "/_ping" {
