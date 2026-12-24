@@ -2524,8 +2524,13 @@ const messages: Record<string, string> = {
     '请前往「系统设置 → 应用市场」配置站点 URL': '「システム設定→App Market」に進み、サイトURLを設定してください。',
     // Go to Settings
     '前往配置': '設定に移動',
-    // The compose file must define a non-empty top-level name; environment variables belong in .env
-    'compose 文件顶层必须填写非空 name；如引用环境变量，请在 .env 中填写对应变量': 'Compose ファイルのトップレベルに空でない name を指定してください。環境変数を参照する場合は、.env に定義してください',
+    '正在加载部署权限…': 'デプロイ権限を読み込み中…',
+    '当前账号没有部署权限': 'このアカウントにはデプロイ権限がありません',
+    '当前部署目标不可用': 'このデプロイ先は利用できません',
+    '请先填写 compose.yml': 'compose.yml の内容を入力してください',
+    '请在 compose.yml 顶层添加非空的项目名，例如 name: my-app': 'compose.yml のトップレベルでプロジェクト名を指定してください（例 name: my-app）',
+    'compose.yml 第 {0} 行附近有 YAML 语法错误': 'compose.yml の {0} 行目付近に YAML の構文エラーがあります',
+    'compose.yml 无法解析，请检查 YAML 格式': 'compose.yml の YAML 構文を確認してください',
     // Template prefilled from the marketplace, deploy it directly or adjust it first
     '已从应用市场预填模板，可在此基础上直接部署或调整后再部署': 'テンプレートはアプリケーション マーケットから事前に入力されており、直接展開することも、展開前に調整することもできます',
     // Unknown error

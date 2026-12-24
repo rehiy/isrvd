@@ -46,24 +46,34 @@ class ComposeDeploy extends Vue {
     }
 
     get canSubmit(): boolean {
-        if (!this.portal.initialized || this.loading || !this.portal.hasPerm(`POST /api/compose/${this.target}`)) {
-            return false
+        return !this.loading && !this.deployDisabledReason
+    }
+
+    get deployDisabledReason(): string {
+        if (!this.portal.initialized) {
+            return this.$t('正在加载部署权限…')
+        }
+        if (!this.portal.hasPerm(`POST /api/compose/${this.target}`)) {
+            const { compose, [this.target]: targetAvailable } = this.portal.serviceAvailability
+            return compose && targetAvailable
+                ? this.$t('当前账号没有部署权限')
+                : this.$t('当前部署目标不可用')
+        }
+        if (!this.content.trim()) {
+            return this.$t('请先填写 compose.yml')
         }
         try {
             const doc = yaml.load(this.content) as Record<string, unknown> | null
-            return !!doc && typeof doc.name === 'string' && !!doc.name.trim()
-        } catch {
-            return false
+            if (!doc || typeof doc.name !== 'string' || !doc.name.trim()) {
+                return this.$t('请在 compose.yml 顶层添加非空的项目名，例如 name: my-app')
+            }
+        } catch (error) {
+            if (error instanceof yaml.YAMLException && error.mark) {
+                return this.$t('compose.yml 第 {0} 行附近有 YAML 语法错误', error.mark.line + 1)
+            }
+            return this.$t('compose.yml 无法解析，请检查 YAML 格式')
         }
-    }
-
-    /** 编辑器提示文案（整行展示） */
-    get dynamicWarning(): string {
-        const parts = [this.$t('compose 文件顶层必须填写非空 name；如引用环境变量，请在 .env 中填写对应变量')]
-        if (this.fromMarketplace) {
-            parts.push(this.$t('已从应用市场预填模板，可在此基础上直接部署或调整后再部署'))
-        }
-        return parts.join('；')
+        return ''
     }
 
     // ─── 方法 ───
@@ -184,7 +194,7 @@ export default toNative(ComposeDeploy)
             <button type="button" :disabled="loading" class="btn btn-secondary" @click="resetForm()">
               <i class="fas fa-rotate-left"></i>{{ $t('清空') }}
             </button>
-            <button type="button" :disabled="!canSubmit" :aria-busy="loading" class="btn btn-amber" @click="handleDeploy()">
+            <button type="button" :disabled="!canSubmit" :aria-busy="loading" aria-describedby="compose-deploy-status" class="btn btn-amber" @click="handleDeploy()">
               <i v-if="loading" class="fas fa-spinner fa-spin"></i>
               <i v-else class="fas fa-rocket"></i>
               <span>{{ $t('部署') }}</span>
@@ -205,12 +215,22 @@ export default toNative(ComposeDeploy)
             <button type="button" :disabled="loading" class="btn btn-secondary btn-square" :title="$t('清空')" @click="resetForm()">
               <i class="fas fa-rotate-left"></i>
             </button>
-            <button type="button" :disabled="!canSubmit" :aria-busy="loading" class="btn btn-amber btn-square" :title="$t('部署')" @click="handleDeploy()">
+            <button type="button" :disabled="!canSubmit" :aria-busy="loading" aria-describedby="compose-deploy-status" class="btn btn-amber btn-square" :title="$t('部署')" @click="handleDeploy()">
               <i v-if="loading" class="fas fa-spinner fa-spin"></i>
               <i v-else class="fas fa-rocket"></i>
             </button>
           </div>
         </div>
+        <p
+          id="compose-deploy-status"
+          role="status"
+          :title="!loading && deployDisabledReason ? deployDisabledReason : undefined"
+          :class="!loading && deployDisabledReason
+            ? 'absolute left-4 right-4 top-full truncate text-left text-xs text-amber-700 md:text-right'
+            : 'sr-only'"
+        >
+          {{ loading ? '' : deployDisabledReason }}
+        </p>
       </div>
 
       <!-- 表单 -->
@@ -224,7 +244,7 @@ export default toNative(ComposeDeploy)
             <div class="flex min-h-min min-w-0 flex-col" :class="activeFile === 'compose.yml' ? '' : 'hidden lg:flex'" @focusin="activeFile = 'compose.yml'">
               <ComposeEditor v-model="content" class="editor-file" :disabled="loading" :line-wrapping="false" height="100%">
                 <template #help>
-                  <p class="form-help">{{ dynamicWarning }}</p>
+                  <p v-if="fromMarketplace" class="form-help">{{ $t('已从应用市场预填模板，可在此基础上直接部署或调整后再部署') }}</p>
                 </template>
               </ComposeEditor>
             </div>
@@ -232,7 +252,7 @@ export default toNative(ComposeDeploy)
               <ComposeEditor filename=".env" class="editor-file" :model-value="envContent" :disabled="loading" :line-wrapping="false" height="100%" @update:model-value="onEnvContentChange">
                 <template #help>
                   <p class="form-help">{{ $t('每行 KEY=VALUE，用于 Compose 变量插值') }}</p>
-                  <p class="form-help lg:hidden">{{ dynamicWarning }}</p>
+                  <p v-if="fromMarketplace" class="form-help lg:hidden">{{ $t('已从应用市场预填模板，可在此基础上直接部署或调整后再部署') }}</p>
                 </template>
               </ComposeEditor>
             </div>

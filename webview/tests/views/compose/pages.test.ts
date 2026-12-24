@@ -20,7 +20,8 @@ function mountDeploy(target: ComposeDeployTarget) {
     const pinia = createPinia()
     const portal = usePortal(pinia)
     portal.initialized = true
-    vi.spyOn(portal, 'hasPerm').mockReturnValue(true)
+    Object.assign(portal.serviceAvailability, { compose: true, docker: true, swarm: true })
+    portal.permissions = ['POST /api/compose/docker', 'POST /api/compose/swarm']
     return mount(Deploy, {
         props: { target },
         global: {
@@ -43,6 +44,68 @@ function mountDeploy(target: ComposeDeployTarget) {
 describe('views/compose', () => {
     it('exports deploy and marketplace pages', () => {
         expectVueComponents([Deploy, Marketplace])
+    })
+
+    it.each(['docker', 'swarm'] as const)('shows why %s deployment is disabled and clears the hint after edits', async target => {
+        const wrapper = mountDeploy(target)
+        try {
+            const compose = wrapper.get('textarea[aria-label="compose.yml"]')
+            const status = wrapper.get('.page-toolbar [role="status"]')
+            const deployButtons = wrapper.findAll<HTMLButtonElement>('.page-toolbar .btn-amber')
+            expect(deployButtons).toHaveLength(2)
+            expect(status.text()).toBe('请先填写 compose.yml')
+            for (const button of deployButtons) {
+                expect(button.attributes('aria-describedby')).toBe(status.attributes('id'))
+                expect(button.element.disabled).toBe(true)
+            }
+
+            await compose.setValue('version: "3.8"\nservices: {}')
+            expect(status.text()).toContain('name: my-app')
+            expect(deployButtons.every(button => button.element.disabled)).toBe(true)
+
+            await compose.setValue('name: "  "\nservices: {}')
+            expect(status.text()).toContain('name: my-app')
+            expect(deployButtons.every(button => button.element.disabled)).toBe(true)
+
+            await compose.setValue('name: sample\nservices: [}')
+            expect(status.text()).toBe('compose.yml 第 2 行附近有 YAML 语法错误')
+            expect(deployButtons.every(button => button.element.disabled)).toBe(true)
+
+            await compose.setValue('name: sample\nservices: {}')
+            expect(status.text()).toBe('')
+            expect(deployButtons.every(button => !button.element.disabled)).toBe(true)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('reports deployment permission and availability changes with valid YAML', async () => {
+        const wrapper = mountDeploy('swarm')
+        try {
+            await wrapper.get('textarea[aria-label="compose.yml"]').setValue('name: sample\nservices: {}')
+            const status = wrapper.get('.page-toolbar [role="status"]')
+            const button = wrapper.get<HTMLButtonElement>('.toolbar-desktop .btn-amber')
+            const portal = wrapper.vm.portal
+
+            portal.initialized = false
+            await wrapper.vm.$nextTick()
+            expect(status.text()).toBe('正在加载部署权限…')
+            expect(button.element.disabled).toBe(true)
+
+            portal.initialized = true
+            portal.serviceAvailability.swarm = false
+            await wrapper.vm.$nextTick()
+            expect(status.text()).toBe('当前部署目标不可用')
+            expect(button.element.disabled).toBe(true)
+
+            portal.serviceAvailability.swarm = true
+            portal.permissions = ['POST /api/compose/docker']
+            await wrapper.vm.$nextTick()
+            expect(status.text()).toBe('当前账号没有部署权限')
+            expect(button.element.disabled).toBe(true)
+        } finally {
+            wrapper.unmount()
+        }
     })
 
     it.each(['docker', 'swarm'] as const)('uses CSS to fill the available %s editor space', target => {
@@ -125,7 +188,6 @@ describe('views/compose', () => {
             expect(wrapper.vm.content).toBe('name: redis\nservices: {}')
             expect(wrapper.get('.tab-group button:first-child').attributes('aria-pressed')).toBe('true')
             const help = wrapper.get('.editor-file:first-child .form-help')
-            expect(help.text()).toContain('compose 文件顶层必须填写非空 name')
             expect(help.text()).toContain('已从应用市场预填模板')
             expect(help.classes().some(name => name.startsWith('text-amber-'))).toBe(false)
             const envHelp = wrapper.findAll('.editor-file')[1].get('.lg\\:hidden')
