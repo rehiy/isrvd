@@ -190,19 +190,18 @@ func (s *SwarmService) ServiceLogs(ctx context.Context, serviceID, tail string) 
 }
 
 // ServiceLogsStream 实时转发服务日志到 writer。
-// writer 可选实现 httpd.Writer 以区分 error 事件与普通 data 事件。
+// writer 可选实现 WriteEvent 以区分错误事件与普通日志。
 func (s *SwarmService) ServiceLogsStream(ctx context.Context, w io.Writer, serviceID, tail string) {
 	reader, err := s.client.ServiceLogs(ctx, serviceID, docker.LogOptions(tail, true))
 	if err != nil {
-		logman.Error("Start service logs stream failed", "id", serviceID, "error", err)
-		docker.LogErrorWrite(w, "获取服务日志失败: "+err.Error())
+		if ctx.Err() == nil {
+			logman.Error("Start service logs stream failed", "id", serviceID, "error", err)
+			docker.LogErrorWrite(w, "获取服务日志失败: "+err.Error())
+		}
 		return
 	}
-	cancelled, err := docker.LogStream(ctx, w, reader, false, serviceID)
-	if err != nil {
+	if err := docker.LogStream(ctx, w, reader, false, serviceID); err != nil {
 		logman.Warn("Service logs stream stopped with error", "id", serviceID, "error", err)
-	} else if cancelled {
-		logman.Info("Service logs stream cancelled by context", "id", serviceID)
 	}
 }
 

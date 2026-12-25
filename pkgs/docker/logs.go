@@ -1,8 +1,10 @@
 package docker
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -11,7 +13,6 @@ import (
 
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/pkg/stdcopy"
-	"github.com/rehiy/libgo/httpd"
 	"github.com/rehiy/libgo/logman"
 )
 
@@ -46,27 +47,18 @@ func (s *DockerService) ContainerLogs(ctx context.Context, id, tail string) ([]s
 type logSnapshotWriter struct {
 	logs      []string
 	remaining int64
-	truncated bool
 }
 
 func (w *logSnapshotWriter) Write(p []byte) (int, error) {
-	if len(p) == 0 {
-		return 0, nil
-	}
-	if w.remaining <= 0 {
-		w.truncated = true
-		return 0, errLogSnapshotFull
-	}
-	if int64(len(p)) > w.remaining {
-		n := int(w.remaining)
+	n := int(min(int64(len(p)), w.remaining))
+	if n > 0 {
 		w.logs = append(w.logs, string(p[:n]))
-		w.remaining = 0
-		w.truncated = true
+		w.remaining -= int64(n)
+	}
+	if n < len(p) {
 		return n, errLogSnapshotFull
 	}
-	w.logs = append(w.logs, string(p))
-	w.remaining -= int64(len(p))
-	return len(p), nil
+	return n, nil
 }
 
 // LogSnapshotRead 读取默认大小限制的 Docker 日志快照，供容器与 Swarm 共用。
@@ -75,58 +67,76 @@ func LogSnapshotRead(reader io.Reader, tty bool) ([]string, error) {
 }
 
 // ContainerLogsStream 实时转发容器日志到 writer。
-// writer 可选实现 httpd.Writer 以区分 error 事件与普通 data 事件。
+// writer 可选实现 WriteEvent 以区分错误事件与普通日志。
 func (s *DockerService) ContainerLogsStream(ctx context.Context, w io.Writer, id, tail string) {
 	info, err := s.client.ContainerInspect(ctx, id)
 	if err != nil {
-		logman.Error("Inspect container for logs stream failed", "id", id, "error", err)
-		LogErrorWrite(w, "获取容器信息失败: "+err.Error())
+		if ctx.Err() == nil {
+			logman.Error("Inspect container for logs stream failed", "id", id, "error", err)
+			LogErrorWrite(w, "获取容器信息失败: "+err.Error())
+		}
 		return
 	}
 
 	reader, err := s.client.ContainerLogs(ctx, id, LogOptions(tail, true))
 	if err != nil {
-		logman.Error("Start container logs stream failed", "id", id, "error", err)
-		LogErrorWrite(w, "获取容器日志失败: "+err.Error())
+		if ctx.Err() == nil {
+			logman.Error("Start container logs stream failed", "id", id, "error", err)
+			LogErrorWrite(w, "获取容器日志失败: "+err.Error())
+		}
 		return
 	}
-	cancelled, err := LogStream(ctx, w, reader, info.Config != nil && info.Config.Tty, id)
-	if err != nil {
+	if err := LogStream(ctx, w, reader, info.Config != nil && info.Config.Tty, id); err != nil {
 		logman.Warn("Container logs stream stopped with error", "id", id, "error", err)
-	} else if cancelled {
-		logman.Info("Container logs stream cancelled by context", "id", id)
 	}
 }
 
-// LogStream 转发 Docker 日志流、发送 SSE 心跳，并在上下文取消时关闭 reader。
-// tty 为 true 时直接复制文本，否则使用 Docker 多路复用帧格式解码。
-// 返回值分别表示是否因上下文取消而停止、复制过程中发生的错误。
-func LogStream(ctx context.Context, w io.Writer, reader io.ReadCloser, tty bool, id string) (bool, error) {
-	defer reader.Close()
-	heartbeat := time.NewTicker(25 * time.Second)
-	defer heartbeat.Stop()
-	errCh := make(chan error, 1)
-	go func() {
-		var copyErr error
-		if tty {
-			_, copyErr = io.Copy(w, reader)
-		} else {
-			_, copyErr = stdcopy.StdCopy(w, w, reader)
-		}
-		errCh <- copyErr
-	}()
+type logEventWriter interface {
+	WriteEvent(event, data string) error
+}
+
+// LogStream 转发 Docker 日志，支持事件的 writer 额外收到心跳及结束或错误事件。
+// tty 为 true 时直接复制文本，否则使用 Docker 多路复用帧格式解码；上下文取消不作为错误返回。
+func LogStream(ctx context.Context, w io.Writer, reader io.ReadCloser, tty bool, id string) error {
+	if ctx.Err() != nil {
+		_ = reader.Close()
+		return nil
+	}
+
+	events, _ := w.(logEventWriter)
+	var heartbeat <-chan time.Time
+	if events != nil {
+		ticker := time.NewTicker(25 * time.Second)
+		defer ticker.Stop()
+		heartbeat = ticker.C
+	}
+	errCh := make(chan error)
+	go func() { errCh <- copyLogs(w, reader, tty) }()
 	for {
 		select {
 		case err := <-errCh:
-			if err != nil && ctx.Err() == nil && !errors.Is(err, io.EOF) {
-				return false, err
+			_ = reader.Close()
+			if ctx.Err() != nil {
+				return nil
 			}
-			return false, nil
+			if err != nil {
+				if events != nil {
+					LogErrorWrite(w, err.Error())
+				}
+				return err
+			}
+			if events != nil {
+				_ = events.WriteEvent("end", "done")
+			}
+			return nil
 		case <-ctx.Done():
-			return true, nil
-		case <-heartbeat.C:
-			if sw, ok := w.(httpd.Writer); ok {
-				if err := sw.WriteEvent("heartbeat", "ping"); err != nil {
+			_ = reader.Close()
+			// 等复制退出后再返回，避免仍有写操作使用响应。
+			<-errCh
+			return nil
+		case <-heartbeat:
+			if ctx.Err() == nil {
+				if err := events.WriteEvent("heartbeat", "ping"); err != nil {
 					logman.Warn("Failed to send heartbeat", "id", id, "error", err)
 				}
 			}
@@ -134,12 +144,15 @@ func LogStream(ctx context.Context, w io.Writer, reader io.ReadCloser, tty bool,
 	}
 }
 
+// Docker 错误可能含有换行，不能将其作为 SSE 字段写入。
+var logErrorText = strings.NewReplacer("\r", `\r`, "\n", `\n`)
+
 // LogErrorWrite 将日志读取错误写为 SSE error 事件，普通 writer 使用文本格式。
 func LogErrorWrite(w io.Writer, message string) {
-	if sw, ok := w.(httpd.Writer); ok {
-		_ = sw.WriteEvent("error", message)
+	if events, ok := w.(logEventWriter); ok {
+		_ = events.WriteEvent("error", logErrorText.Replace(message))
 	} else {
-		_, _ = w.Write([]byte("[" + message + "]\n"))
+		_, _ = io.WriteString(w, "["+message+"]\n")
 	}
 }
 
@@ -156,18 +169,57 @@ func LogOptions(tail string, follow bool) container.LogsOptions {
 	}
 }
 
+// copyLogs 供日志快照和实时流共用：TTY 输出直接复制，非 TTY 输出按 Docker 多路复用帧解码。
+// stdcopy.StdCopy 会把不完整的帧当作正常结束，这里显式区分帧边界 EOF 和帧内截断。
+func copyLogs(w io.Writer, reader io.Reader, tty bool) error {
+	if tty {
+		_, err := io.Copy(w, reader)
+		return err
+	}
+
+	// Docker 帧头共 8 字节：首字节为流类型，最后 4 字节为大端编码的正文长度。
+	var header [8]byte
+	var frame bytes.Buffer
+	for {
+		if _, err := io.ReadFull(reader, header[:]); err != nil {
+			// 尚未读到新帧头时的 EOF 才是正常结束；读到部分帧头时 ReadFull 返回 ErrUnexpectedEOF。
+			if err == io.EOF {
+				return nil
+			}
+			return err
+		}
+		stream := stdcopy.StdType(header[0])
+		switch stream {
+		case stdcopy.Stdin, stdcopy.Stdout, stdcopy.Stderr, stdcopy.Systemerr:
+		default:
+			return fmt.Errorf("unrecognized Docker log stream: %d", stream)
+		}
+
+		// 正文读满后才转发，避免输出半帧；缓冲随实际读入的数据增长。
+		frame.Reset()
+		size := int64(binary.BigEndian.Uint32(header[4:]))
+		if _, err := io.CopyN(&frame, reader, size); err != nil {
+			if errors.Is(err, io.EOF) {
+				return io.ErrUnexpectedEOF
+			}
+			return err
+		}
+		if stream == stdcopy.Systemerr {
+			return fmt.Errorf("error from daemon in stream: %s", frame.Bytes())
+		}
+		if _, err := frame.WriteTo(w); err != nil {
+			return err
+		}
+	}
+}
+
 func readLogSnapshot(reader io.Reader, tty bool, limit int64) ([]string, error) {
 	if limit < 0 {
 		return nil, fmt.Errorf("日志读取上限不能为负数")
 	}
 	writer := &logSnapshotWriter{remaining: limit}
-	var err error
-	if tty {
-		_, err = io.Copy(writer, reader)
-	} else {
-		_, err = stdcopy.StdCopy(writer, writer, reader)
-	}
-	truncated := errors.Is(err, errLogSnapshotFull) || writer.truncated
+	err := copyLogs(writer, reader, tty)
+	truncated := errors.Is(err, errLogSnapshotFull)
 	if err != nil && !truncated {
 		return nil, err
 	}

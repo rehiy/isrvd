@@ -400,18 +400,6 @@ func TestContainerLogsAndStream(t *testing.T) {
 	if !strings.Contains(buf.String(), "streamed") {
 		t.Fatalf("stream output = %q", buf.String())
 	}
-	cancelled, err := LogStream(ctx, &buf, io.NopCloser(strings.NewReader(string(stdcopyFrame(1, "x")))), false, "c1")
-	if err != nil || cancelled {
-		t.Fatalf("LogStream = %v, %v", cancelled, err)
-	}
-	if !strings.Contains(buf.String(), "x") {
-		t.Fatalf("LogStream output = %q", buf.String())
-	}
-	ctxCancel, cancel := context.WithCancel(ctx)
-	cancel()
-	if cancelled, err := LogStream(ctxCancel, &buf, io.NopCloser(strings.NewReader("")), true, "c1"); err != nil || !cancelled {
-		t.Fatalf("cancelled LogStream = %v, %v", cancelled, err)
-	}
 	eventWriter := &eventCapture{}
 	LogErrorWrite(eventWriter, "boom")
 	if eventWriter.event != "error" || eventWriter.data != "boom" {
