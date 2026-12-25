@@ -1,6 +1,7 @@
 package copilot
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -15,7 +16,8 @@ const catalogFixture = `{
       "parameters": [{"name": "id", "in": "path", "required": true}],
       "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object"}}}},
       "responses": {"200": {"content": {"application/json": {"schema": {"type": "string"}}}}}}},
-    "/swarm/services": {"get": {"summary": "服务列表", "description": "[SSE] 流式输出", "tags": ["swarm"]}},
+    "/swarm/services": {"get": {"summary": "服务列表", "tags": ["swarm"],
+      "responses": {"200": {"content": {"text/event-stream": {"schema": {"type": "string"}}}}}}},
     "/account/token": {"post": {"summary": "签发令牌"}}
   }
 }`
@@ -153,6 +155,18 @@ func TestOpenAPILookupToolUnsupportedReason(t *testing.T) {
 		if !strings.Contains(got.ToolUnsupportedReason, tt.want) {
 			t.Fatalf("reason for %s = %q, want %q", tt.path, got.ToolUnsupportedReason, tt.want)
 		}
+	}
+}
+
+func TestOpenAPIDualFormatSupportsJSONTool(t *testing.T) {
+	const operation = `{"responses":{"200":{"content":{"text/event-stream":{},"application/json":{"schema":{"type":"object"}}}}}}`
+	var op openAPIOp
+	op.Description = "[SSE] 文案不决定响应类型"
+	if err := json.Unmarshal([]byte(operation), &op.Raw); err != nil {
+		t.Fatal(err)
+	}
+	if reason := op.toolUnsupportedReason(); reason != "" {
+		t.Fatalf("dual-format operation is blocked: %s", reason)
 	}
 }
 

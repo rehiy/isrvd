@@ -203,7 +203,7 @@ const routes: RouteRecordRaw[] = [
     path: '/docker/container/:id/logs',
     name: 'docker-container-logs',
     component: () => import('@/views/docker/container-logs.vue'),
-    meta: { title: '容器日志', permissions: ['GET /api/docker/container/:id/logs', 'GET /api/docker/container/:id/logs/stream'] }
+    meta: { title: '容器日志', permissions: ['GET /api/docker/container/:id/logs'] }
   },
   {
     path: '/docker/container/:id/exec',
@@ -286,7 +286,7 @@ const routes: RouteRecordRaw[] = [
     path: '/swarm/service/:id/logs',
     name: 'swarm-service-logs',
     component: () => import('@/views/swarm/service-logs.vue'),
-    meta: { title: '服务日志' }
+    meta: { title: '服务日志', permissions: ['GET /api/swarm/service/:id/logs'] }
   },
   {
     path: '/swarm/tasks',

@@ -8,12 +8,14 @@ import type { DockerContainerInfo } from '@/service/types'
 import { COMPOSE_PROJECT_LABEL, COMPOSE_SERVICE_LABEL } from '@/service/types/docker'
 
 import ContainerExec from '@/views/docker/container-exec.vue'
+import ContainerLogs from '@/views/docker/container-logs.vue'
 import Container from '@/views/docker/container.vue'
 import Containers from '@/views/docker/containers.vue'
 import Images from '@/views/docker/images.vue'
 import Networks from '@/views/docker/networks.vue'
 import Registries from '@/views/docker/registries.vue'
 import Volumes from '@/views/docker/volumes.vue'
+import ServiceLogs from '@/views/swarm/service-logs.vue'
 import { expectVueComponents } from '../../support/component'
 
 describe('views/docker', () => {
@@ -78,6 +80,101 @@ describe('views/docker', () => {
             wrapper.unmount()
             vi.restoreAllMocks()
         }
+    })
+
+    it.each([
+        ['/api/docker/container/resource-id/logs', ContainerLogs],
+        ['/api/swarm/service/resource-id/logs', ServiceLogs],
+    ] as const)('opens %s directly and changes the tail without starting a stopped stream', async (path, page) => {
+        const sources: LogSource[] = []
+        class LogSource extends EventTarget {
+            onmessage?: (event: MessageEvent) => void
+            close = vi.fn()
+
+            constructor(readonly url: string) {
+                super()
+                sources.push(this)
+            }
+        }
+        vi.stubGlobal('EventSource', LogSource)
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        portal.token = 'test-token'
+        const notify = vi.spyOn(portal, 'showNotification')
+        const wrapper = mount(page, {
+            global: {
+                plugins: [pinia],
+                mocks: { $t: (key: string) => key, $route: { params: { id: 'resource-id' } } },
+                stubs: { ContainerTabs: true }
+            }
+        })
+        try {
+            await wrapper.vm.$nextTick()
+            expect(sources).toHaveLength(1)
+            const url = new URL(sources[0].url)
+            expect(url.pathname).toBe(path)
+            expect(url.searchParams.get('token')).toBe('test-token')
+            expect(url.searchParams.get('tail')).toBe('100')
+            expect(url.searchParams.get('lang')).toBe(portal.locale)
+            expect(wrapper.findAll('.toolbar-desktop button').map(button => button.text())).toEqual(['停止'])
+            sources[0].dispatchEvent(new Event('open'))
+            for (const chunk of [' first line\r', '\nunfinished', ' line\n\n', 'last line ']) {
+                sources[0].onmessage?.(new MessageEvent('message', { data: JSON.stringify(chunk) }))
+            }
+            sources[0].dispatchEvent(new Event('end'))
+            sources[0].dispatchEvent(new Event('error'))
+            await wrapper.vm.$nextTick()
+            expect(wrapper.get('pre').element.textContent).toBe(' first line\r\nunfinished line\n\nlast line ')
+            expect(sources[0].close).toHaveBeenCalledOnce()
+            expect(notify).not.toHaveBeenCalled()
+
+            const [desktopTail, mobileTail] = wrapper.findAll<HTMLSelectElement>('select')
+            await mobileTail.setValue('200')
+            expect(desktopTail.element.value).toBe('200')
+            expect(sources).toHaveLength(1)
+            expect(wrapper.get('pre').element.textContent).toBe(' first line\r\nunfinished line\n\nlast line ')
+            await wrapper.get('.toolbar-desktop button[aria-label="连接"]').trigger('click')
+            expect(sources).toHaveLength(2)
+            expect(new URL(sources[1].url).searchParams.get('tail')).toBe('200')
+            await desktopTail.setValue('500')
+            expect(mobileTail.element.value).toBe('500')
+            expect(sources[1].close).toHaveBeenCalledOnce()
+            expect(sources).toHaveLength(3)
+            expect(new URL(sources[2].url).searchParams.get('tail')).toBe('500')
+
+            const latest = 'a'.repeat(299_999) + '\n'
+            const status = wrapper.get('[role="status"]')
+            expect(status.text()).toBe('')
+            sources[2].onmessage?.(new MessageEvent('message', { data: JSON.stringify(`old${latest}`) }))
+            await wrapper.vm.$nextTick()
+            expect(wrapper.get('pre').element.textContent).toBe(latest)
+            expect(status.text()).toBe('日志过长，仅显示最新内容')
+            expect(wrapper.get('pre').element.contains(status.element)).toBe(false)
+
+            await wrapper.get('.toolbar-desktop button[aria-label="停止"]').trigger('click')
+            expect(sources[2].close).toHaveBeenCalledOnce()
+            await desktopTail.setValue('50')
+            expect(sources).toHaveLength(3)
+            expect(wrapper.get('pre').element.textContent).toBe(latest)
+            expect(status.text()).toBe('日志过长，仅显示最新内容')
+            portal.token = 'renewed-token'
+            await wrapper.get('.md\\:hidden button[aria-label="连接"]').trigger('click')
+            expect(wrapper.get('pre').text()).toBe('等待日志输出...')
+            expect(status.text()).toBe('')
+            const reopened = new URL(sources[3].url)
+            expect(reopened.searchParams.get('tail')).toBe('50')
+            expect(reopened.searchParams.get('token')).toBe('renewed-token')
+            sources[3].dispatchEvent(new MessageEvent('error', { data: 'stream unavailable' }))
+            expect(sources[3].close).toHaveBeenCalledOnce()
+            expect(notify).toHaveBeenCalledExactlyOnceWith('error', 'stream unavailable')
+            await wrapper.vm.$nextTick()
+            await wrapper.get('.toolbar-desktop button[aria-label="连接"]').trigger('click')
+        } finally {
+            wrapper.unmount()
+            vi.unstubAllGlobals()
+        }
+        expect(sources).toHaveLength(5)
+        expect(sources[4].close).toHaveBeenCalledOnce()
     })
 
     it('shows the route container ID in both toolbars without metadata', () => {

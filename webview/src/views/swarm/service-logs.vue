@@ -28,38 +28,26 @@ class ServiceLogs extends Vue {
     }
 
     switchTab(name: string) {
-        this.logs.stop()
         this.$router.push({ name, params: { id: this.serviceId } })
-    }
-
-    async loadLogs() {
-        await this.logs.load(async signal => (await api.swarmServiceLogs(this.serviceId, this.logs.tail, signal)).payload?.logs || [])
     }
 
     startStream() {
         this.logs.start(
-            `swarm/service/${encodeURIComponent(this.serviceId)}/logs/stream`,
+            `swarm/service/${encodeURIComponent(this.serviceId)}/logs`,
             this.portal.token ?? '',
             message => this.portal.showNotification('error', message)
         )
     }
 
-    handleTailChange(tail: string) {
-        this.logs.reloadTail(tail, this.loadLogs, this.startStream)
+    async mounted() {
+        this.startStream()
+        if (this.portal.hasPerm('GET /api/swarm/service/:id')) {
+            const res = await api.swarmServiceInspect(this.serviceId)
+            this.serviceName = res.payload?.name || ''
+        }
     }
 
-    async loadServiceName() {
-        const res = await api.swarmServiceInspect(this.serviceId)
-        this.serviceName = res.payload?.name || ''
-    }
-
-    // ─── 生命周期 ───
-    mounted() {
-        this.loadServiceName()
-        this.loadLogs()
-    }
-
-    unmounted() {
+    beforeUnmount() {
         this.logs.stop()
     }
 }
@@ -91,7 +79,7 @@ export default toNative(ServiceLogs)
               <i class="fas fa-file-lines"></i><span>{{ $t('日志') }}</span>
             </button>
           </div>
-          <LogControls :logs="logs" :can-stream="portal.hasPerm('GET /api/swarm/service/:id/logs/stream')" @tail-change="handleTailChange" @refresh="loadLogs" @start="startStream" @stop="logs.stop()" />
+          <LogControls :tail="logs.tail" :active="logs.active" @tail-change="logs.setTail($event, startStream)" @toggle="logs.toggle(startStream)" />
         </div>
       </div>
       <!-- 移动端 -->
@@ -107,7 +95,7 @@ export default toNative(ServiceLogs)
             </div>
           </div>
           <div class="action-group-sm">
-            <LogControls :logs="logs" :can-stream="portal.hasPerm('GET /api/swarm/service/:id/logs/stream')" mobile @tail-change="handleTailChange" @refresh="loadLogs" @start="startStream" @stop="logs.stop()" />
+            <LogControls :tail="logs.tail" :active="logs.active" mobile @tail-change="logs.setTail($event, startStream)" @toggle="logs.toggle(startStream)" />
           </div>
         </div>
         <div class="tab-group">
@@ -121,6 +109,6 @@ export default toNative(ServiceLogs)
       </div>
     </div>
 
-    <LogOutput :logs="logs" />
+    <LogOutput :content="logs.content" :active="logs.active" :truncated="logs.truncated" />
   </div>
 </template>

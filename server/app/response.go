@@ -1,11 +1,17 @@
 package app
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"mime"
 	"net/http"
 	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/rehiy/libgo/logman"
@@ -137,6 +143,103 @@ func respondResultMsg(c *gin.Context, message string, data any, err error) {
 		return
 	}
 	respondSuccess(c, message, data)
+}
+
+// acceptsLogEventStream 匹配 EventSource 的 Accept；其他请求继续返回 JSON。
+func acceptsLogEventStream(r *http.Request) bool {
+	accept := r.Header.Values("Accept")
+	return len(accept) == 1 && strings.EqualFold(strings.TrimSpace(accept[0]), "text/event-stream")
+}
+
+const logWriteTimeout = 5 * time.Second
+
+func respondLogStream(c *gin.Context, stream func(context.Context, io.Writer)) {
+	ctx, cancel := context.WithCancel(c.Request.Context())
+	defer cancel()
+	// Gin 的 Flush 不返回底层错误；写入仍经过 Gin，以保留响应状态。
+	raw := http.ResponseWriter(c.Writer)
+	if wrapper, ok := raw.(interface{ Unwrap() http.ResponseWriter }); ok {
+		raw = wrapper.Unwrap()
+	}
+	w := &logEventWriter{writer: c.Writer, control: http.NewResponseController(raw), ctx: ctx, cancel: cancel}
+	c.Header("Content-Type", "text/event-stream; charset=utf-8")
+	c.Header("Cache-Control", "no-cache")
+	c.Header("X-Accel-Buffering", "no")
+	if w.send("") == nil {
+		stream(ctx, w)
+	}
+}
+
+type logEventWriter struct {
+	mu      sync.Mutex
+	writer  gin.ResponseWriter
+	control *http.ResponseController
+	ctx     context.Context
+	cancel  context.CancelFunc
+	pending []byte
+}
+
+func (w *logEventWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	n := len(p)
+	if len(w.pending) != 0 {
+		p = append(w.pending, p...)
+	}
+	end := len(p)
+	// JSON 编码前只保留末尾尚未读完的 UTF-8 字符，最多三个字节。
+	for i := end - 1; i >= 0 && end-i < utf8.UTFMax; i-- {
+		if utf8.RuneStart(p[i]) {
+			if !utf8.FullRune(p[i:]) {
+				end = i
+			}
+			break
+		}
+	}
+	if end != 0 {
+		if err := w.sendText(p[:end]); err != nil {
+			return 0, err
+		}
+	}
+	w.pending = append(w.pending[:0], p[end:]...)
+	return n, nil
+}
+
+func (w *logEventWriter) WriteEvent(event, data string) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if (event == "end" || event == "error") && len(w.pending) != 0 {
+		if err := w.sendText(w.pending); err != nil {
+			return err
+		}
+		w.pending = nil
+	}
+	return w.send("event: " + event + "\ndata: " + data + "\n\n")
+}
+
+func (w *logEventWriter) sendText(p []byte) error {
+	data, _ := json.Marshal(string(p))
+	return w.send("data: " + string(data) + "\n\n")
+}
+
+func (w *logEventWriter) send(frame string) (err error) {
+	if err := w.ctx.Err(); err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			w.cancel()
+		}
+	}()
+	if err := w.control.SetWriteDeadline(time.Now().Add(logWriteTimeout)); err == nil {
+		defer w.control.SetWriteDeadline(time.Time{})
+	} else if !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
+	if _, err := w.writer.WriteString(frame); err != nil {
+		return err
+	}
+	return w.control.Flush()
 }
 
 // respondFileDownload 只在尚未提交响应时返回 JSON。部分传输保留长度，

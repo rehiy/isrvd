@@ -28,10 +28,6 @@ class ContainerLogs extends Vue {
         return this.$route.params.id as string
     }
 
-    get canReadLogs() {
-        return this.portal.hasPerm('GET /api/docker/container/:id/logs')
-    }
-
     // ─── 方法 ───
     async loadContainer() {
         const id = this.containerId
@@ -42,28 +38,17 @@ class ContainerLogs extends Vue {
         this.container = (res.payload || []).find((c: DockerContainerInfo) => c.id === id) ?? null
     }
 
-    async loadLogs() {
-        if (!this.canReadLogs) {
-            return
-        }
-        await this.logs.load(async signal => (await api.dockerContainerLogs(this.containerId, this.logs.tail, signal)).payload?.logs || [])
-    }
-
     startStream() {
         this.logs.start(
-            `docker/container/${encodeURIComponent(this.containerId)}/logs/stream`,
+            `docker/container/${encodeURIComponent(this.containerId)}/logs`,
             this.portal.token ?? '',
             message => this.portal.showNotification('error', message)
         )
     }
 
-    handleTailChange(tail: string) {
-        this.logs.reloadTail(tail, this.loadLogs, this.startStream)
-    }
-
     // ─── 生命周期 ───
     async mounted() {
-        this.loadLogs()
+        this.startStream()
         if (this.portal.hasPerm('GET /api/docker/containers')) {
             await this.loadContainer()
         }
@@ -95,7 +80,7 @@ export default toNative(ContainerLogs)
         </div>
         <div class="action-group">
           <ContainerTabs :container-id="containerId" />
-          <LogControls :logs="logs" :can-refresh="canReadLogs" :can-stream="portal.hasPerm('GET /api/docker/container/:id/logs/stream')" @tail-change="handleTailChange" @refresh="loadLogs" @start="startStream" @stop="logs.stop()" />
+          <LogControls :tail="logs.tail" :active="logs.active" @tail-change="logs.setTail($event, startStream)" @toggle="logs.toggle(startStream)" />
         </div>
       </div>
       <!-- 移动端 -->
@@ -111,13 +96,13 @@ export default toNative(ContainerLogs)
             </div>
           </div>
           <div class="action-group-sm">
-            <LogControls :logs="logs" :can-refresh="canReadLogs" :can-stream="portal.hasPerm('GET /api/docker/container/:id/logs/stream')" mobile @tail-change="handleTailChange" @refresh="loadLogs" @start="startStream" @stop="logs.stop()" />
+            <LogControls :tail="logs.tail" :active="logs.active" mobile @tail-change="logs.setTail($event, startStream)" @toggle="logs.toggle(startStream)" />
           </div>
         </div>
         <ContainerTabs :container-id="containerId" />
       </div>
     </div>
 
-    <LogOutput :logs="logs" />
+    <LogOutput :content="logs.content" :active="logs.active" :truncated="logs.truncated" />
   </div>
 </template>

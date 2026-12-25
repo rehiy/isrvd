@@ -1,105 +1,105 @@
 import { useLocaleStore } from '@/stores'
 
+import api from '@/service/api'
 import { absUrl } from '@/service/client'
 
 const MAX_LOG_LENGTH = 300000
 
-type StreamState = 'snapshot' | 'connecting' | 'streaming'
-
-// Docker 和 Swarm 日志页共用快照加载、SSE 状态与有界日志缓冲。
 export class LogStream {
-    loading = false
     content = ''
-    state: StreamState = 'snapshot'
-    private tailLines = '100'
+    truncated = false
+    tail = '100'
     private source: EventSource | null = null
-    private snapshot: AbortController | null = null
 
     get active() {
-        return this.state !== 'snapshot'
+        return this.source !== null
     }
 
-    get tail() {
-        return this.tailLines
+    setTail(tail: string, start: () => void) {
+        this.tail = tail
+        if (this.active) {
+            start()
+        }
     }
 
-    async load(fetchLogs: (signal: AbortSignal) => Promise<string[]>) {
-        this.stop()
-        const request = new AbortController()
-        this.snapshot = request
-        this.loading = true
-        this.content = ''
-        try {
-            const lines = await fetchLogs(request.signal)
-            if (!request.signal.aborted) {
-                this.content = lines.join('')
-            }
-        } catch {
-            if (!request.signal.aborted) {
-                this.content = useLocaleStore().t('加载日志失败')
-            }
-        } finally {
-            if (!request.signal.aborted) {
-                this.snapshot = null
-                this.loading = false
-            }
+    toggle(start: () => void) {
+        if (this.active) {
+            this.stop()
+        } else {
+            start()
         }
     }
 
     start(path: string, token: string, onError: (message: string) => void) {
-        if (this.active) {
-            return
-        }
         this.stop()
         this.content = ''
-        this.state = 'connecting'
-        // EventSource 同样无法自定义请求头，用 lang 查询参数携带界面语言
-        const params = new URLSearchParams({ token, tail: this.tail, lang: useLocaleStore().locale })
+        this.truncated = false
+        const locale = useLocaleStore()
+        const params = new URLSearchParams({ token, tail: this.tail, lang: locale.locale })
         const source = new EventSource(absUrl(`${path}?${params.toString()}`))
         this.source = source
-        source.onopen = () => {
-            if (this.source === source) {
-                this.state = 'streaming'
-            }
+        const fail = (message?: string) => {
+            this.stop()
+            onError(message || locale.t('实时日志连接失败'))
         }
+        let opened = false
+        source.addEventListener('open', () => {
+            opened = true
+        })
         source.onmessage = event => {
-            if (this.source === source) {
-                this.append(event.data)
+            if (this.source !== source) {
+                return
+            }
+            let chunk: unknown
+            try {
+                chunk = JSON.parse(event.data)
+            } catch {
+                // 非 JSON 数据不属于日志分块。
+            }
+            if (typeof chunk === 'string') {
+                this.append(chunk)
+            } else {
+                fail()
             }
         }
+        source.addEventListener('end', () => {
+            if (this.source === source) {
+                this.stop()
+            }
+        })
         source.addEventListener('error', event => {
             if (this.source !== source) {
                 return
             }
-            const message = (event as MessageEvent).data ?? ''
-            this.stop()
-            onError(message || useLocaleStore().t('实时日志连接失败'))
+            const message = (event as MessageEvent<string | undefined>).data
+            if (!opened && message === undefined) {
+                // EventSource 不提供 HTTP 状态；由常规请求拦截器确认会话。
+                void api.accountRouteList(true).catch(() => {})
+            }
+            fail(message)
         })
     }
 
     stop() {
-        this.snapshot?.abort()
-        this.snapshot = null
-        this.source?.close()
+        const source = this.source
         this.source = null
-        this.loading = false
-        this.state = 'snapshot'
+        source?.close()
     }
 
-    reloadTail(tail: string, loadSnapshot: () => void, startStream: () => void) {
-        this.tailLines = tail
-        if (this.active) {
-            this.stop()
-            startStream()
-        } else {
-            loadSnapshot()
+    private append(chunk: string) {
+        const content = this.content + chunk
+        let start = content.length - MAX_LOG_LENGTH
+        if (start <= 0) {
+            this.content = content
+            return
         }
-    }
-
-    private append(data: string) {
-        this.content += data + '\n'
-        if (this.content.length > MAX_LOG_LENGTH) {
-            this.content = this.content.slice(-MAX_LOG_LENGTH)
+        // 预定切点落在代理对中间时，丢弃整个字符而不超出上限。
+        const before = content.charCodeAt(start - 1)
+        const after = content.charCodeAt(start)
+        if (before >= 0xD800 && before <= 0xDBFF && after >= 0xDC00 && after <= 0xDFFF) {
+            start++
         }
+        this.truncated = true
+        this.content = content.slice(start)
     }
 }

@@ -215,6 +215,9 @@ func (g *generator) analyzeCallExpr(stmt *ast.CallExpr, r *RouteDef, state *hand
 				g.analyzeRespondData(stmt.Args[2], r, state)
 			}
 			return
+		case "respondLogStream":
+			r.NegotiatesSSE = true
+			return
 		case "respondFileDownload":
 			r.RawContentType = "application/octet-stream"
 			return
@@ -251,8 +254,6 @@ func (g *generator) analyzeCallExpr(stmt *ast.CallExpr, r *RouteDef, state *hand
 		extractFormField(stmt, r, "file")
 	case "ParseMultipartForm":
 		r.FormData = true
-	case "NewEventWriter":
-		r.IsSSE = true
 	case "Data":
 		analyzeTextResponse(stmt, r)
 	}

@@ -44,6 +44,7 @@ func newGatewayFixture(t *testing.T) (*gateway, *gatewayAuditor, *httptest.Serve
 	t.Helper()
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Upstream", "yes")
+		w.Header().Set("X-Upstream-Accept", r.Header.Get("Accept"))
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	t.Cleanup(upstream.Close)
@@ -62,7 +63,7 @@ func newGatewayFixture(t *testing.T) (*gateway, *gatewayAuditor, *httptest.Serve
 	}
 	t.Cleanup(nodes.Close)
 	audit := &gatewayAuditor{}
-	keys := []string{"GET /api/docker/container/:id/logs/stream", "GET /api/overview/bootstrap"}
+	keys := []string{"GET /api/docker/container/:id/logs", "GET /api/swarm/service/:id/logs", "GET /api/overview/bootstrap"}
 	for _, route := range PermissionRoutes() {
 		keys = append(keys, route.Method+" "+route.Path)
 	}
@@ -304,12 +305,12 @@ func TestStatusRecorderMarkUpgrade(t *testing.T) {
 
 func TestNodeForwardCredentialsAndOrigins(t *testing.T) {
 	g, _, upstream := newGatewayFixture(t)
-	r := httptest.NewRequest(http.MethodGet, "/api/docker/list?token=secret&other=1", nil)
+	r := httptest.NewRequest(http.MethodGet, "/api/docker/container/x/logs?token=secret&tail=17", nil)
 	r.Header.Set("X-User", "tester")
 	r.Header.Set("Authorization", "Bearer secret")
-	r.Header.Set("X-Keep", "yes")
+	r.Header.Set("Accept", "text/event-stream")
 	out := g.withoutCredentials(r)
-	if out.Header.Get("X-User") != "" || out.Header.Get("Authorization") != "" || out.Header.Get("X-Keep") != "yes" || out.URL.Query().Has("token") || !out.URL.Query().Has("other") {
+	if out.Header.Get("X-User") != "" || out.Header.Get("Authorization") != "" || out.Header.Get("Accept") != "text/event-stream" || out.URL.Query().Has("token") || out.URL.Query().Get("tail") != "17" {
 		t.Fatalf("withoutCredentials = %+v", out)
 	}
 	if r.Header.Get("X-User") != "tester" || r.URL.Query().Get("token") != "secret" {
@@ -340,7 +341,7 @@ func TestNodeForwardCredentialsAndOrigins(t *testing.T) {
 	if g.originAllowed(withHost) {
 		t.Fatal("empty whitelist accepted a cross-site origin")
 	}
-	ws := httptest.NewRequest(http.MethodGet, "/api/docker/container/x/logs/stream", nil)
+	ws := httptest.NewRequest(http.MethodGet, "/api/docker/container/x/exec", nil)
 	ws.Header.Set("Upgrade", "websocket")
 	ws.Header.Set("Connection", "Upgrade")
 	ws.Header.Set("X-Audit", "1")
@@ -393,7 +394,7 @@ func TestGatewayDispatchAndBootstrap(t *testing.T) {
 		{http.MethodGet, "/n/sample-node/api/overview/%62ootstrap", http.StatusOK},
 		{http.MethodPost, "/n/sample-node/api/overview/%62ootstrap", http.StatusNotFound},
 		{http.MethodGet, "/n/sample-node/api/account/routes", http.StatusNoContent},
-		{http.MethodGet, "/n/sample-node/api/docker/container/x/logs/stream", http.StatusNotFound},
+		{http.MethodGet, "/n/sample-node/api/docker/container/x/logs", http.StatusNotFound},
 		{http.MethodGet, "/anything-else", http.StatusNoContent},
 	} {
 		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
@@ -403,6 +404,16 @@ func TestGatewayDispatchAndBootstrap(t *testing.T) {
 				t.Fatalf("status = %d, want %d, body %q", w.Code, tt.status, w.Body.String())
 			}
 		})
+	}
+	const eventStream = "text/event-stream"
+	for _, path := range []string{"/api/docker/container/x/logs", "/api/swarm/service/x/logs"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Accept", eventStream)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		if got := w.Header().Get("X-Upstream-Accept"); w.Code != http.StatusNoContent || got != eventStream {
+			t.Errorf("%s: status = %d, upstream Accept = %q", path, w.Code, got)
+		}
 	}
 	for _, path := range []string{"/n/short/api?lang=en", "/n/short/api/node/nodes?lang=en"} {
 		w := httptest.NewRecorder()

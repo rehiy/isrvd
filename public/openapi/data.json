@@ -4660,6 +4660,7 @@
     },
     "/docker/container/{id}/logs": {
       "get": {
+        "description": "默认返回 JSON；仅当 Accept 为单一、不带参数的 text/event-stream 时返回 SSE。",
         "operationId": "get_docker_container_id_logs",
         "parameters": [
           {
@@ -4699,42 +4700,7 @@
                   },
                   "type": "object"
                 }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "summary": "获取容器日志",
-        "tags": [
-          "docker"
-        ]
-      }
-    },
-    "/docker/container/{id}/logs/stream": {
-      "get": {
-        "description": "[SSE] 实时查看容器日志",
-        "operationId": "get_docker_container_id_logs_stream",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "tail",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
+              },
               "text/event-stream": {
                 "schema": {
                   "type": "string"
@@ -4762,7 +4728,7 @@
             "QueryTokenAuth": []
           }
         ],
-        "summary": "实时查看容器日志",
+        "summary": "获取容器日志",
         "tags": [
           "docker"
         ]
@@ -8581,6 +8547,7 @@
     },
     "/swarm/service/{id}/logs": {
       "get": {
+        "description": "默认返回 JSON；仅当 Accept 为单一、不带参数的 text/event-stream 时返回 SSE。",
         "operationId": "get_swarm_service_id_logs",
         "parameters": [
           {
@@ -8622,42 +8589,7 @@
                   },
                   "type": "object"
                 }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "summary": "获取 Swarm 服务日志",
-        "tags": [
-          "swarm"
-        ]
-      }
-    },
-    "/swarm/service/{id}/logs/stream": {
-      "get": {
-        "description": "[SSE] 实时查看 Swarm 服务日志",
-        "operationId": "get_swarm_service_id_logs_stream",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "tail",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
+              },
               "text/event-stream": {
                 "schema": {
                   "type": "string"
@@ -8685,7 +8617,7 @@
             "QueryTokenAuth": []
           }
         ],
-        "summary": "实时查看 Swarm 服务日志",
+        "summary": "获取 Swarm 服务日志",
         "tags": [
           "swarm"
         ]

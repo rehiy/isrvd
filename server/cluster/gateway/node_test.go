@@ -15,7 +15,8 @@ func TestGatewayDispatchUsesCanonicalRouteKeys(t *testing.T) {
 	const nodeListKey = "GET /api/node/nodes"
 	const nodeUpdateKey = "PUT /api/node/:id"
 	const portMapKey = "PUT /api/node/:id/portmap"
-	const logsKey = "GET /api/docker/container/:id/logs/stream"
+	const dockerLogsKey = "GET /api/docker/container/:id/logs"
+	const swarmLogsKey = "GET /api/swarm/service/:id/logs"
 	const monitorKey = "GET /api/monitor/host"
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -28,7 +29,7 @@ func TestGatewayDispatchUsesCanonicalRouteKeys(t *testing.T) {
 	var matched string
 	authorized := 0
 	bootstrap := 0
-	routeKeys := []string{logsKey, monitorKey, "GET /api/account/routes", "GET /api/copilot/chat", "GET /api/overview/bootstrap"}
+	routeKeys := []string{dockerLogsKey, swarmLogsKey, monitorKey, "GET /api/account/routes", "GET /api/copilot/chat", "GET /api/overview/bootstrap"}
 	for _, route := range PermissionRoutes() {
 		routeKeys = append(routeKeys, route.Method+" "+route.Path)
 	}
@@ -53,8 +54,9 @@ func TestGatewayDispatchUsesCanonicalRouteKeys(t *testing.T) {
 		{http.MethodGet, "/api/node/nodes", nodeListKey, http.StatusUnauthorized},
 		{http.MethodPut, "/api/node/sample-node", nodeUpdateKey, http.StatusUnauthorized},
 		{http.MethodPut, "/n/sample-node/api/node/sample-node/portmap", portMapKey, http.StatusUnauthorized},
-		{http.MethodGet, "/n/sample-node/api/docker/container/sample/logs/stream", logsKey, http.StatusUnauthorized},
-		{http.MethodHead, "/n/sample-node/api/docker/container/sample/logs/stream", "", http.StatusUnauthorized},
+		{http.MethodGet, "/n/sample-node/api/docker/container/sample/logs", dockerLogsKey, http.StatusUnauthorized},
+		{http.MethodGet, "/n/sample-node/api/swarm/service/sample/logs", swarmLogsKey, http.StatusUnauthorized},
+		{http.MethodHead, "/n/sample-node/api/docker/container/sample/logs", "", http.StatusUnauthorized},
 		{http.MethodGet, "/n/sample-node/api/monitor/host", monitorKey, http.StatusUnauthorized},
 		{http.MethodGet, "/n/sample-node/api/account/routes", "", http.StatusNoContent},
 		{http.MethodGet, "/n/sample-node/api/copilot/chat", "", http.StatusNoContent},
@@ -69,7 +71,7 @@ func TestGatewayDispatchUsesCanonicalRouteKeys(t *testing.T) {
 			}
 		})
 	}
-	if authorized != 6 || bootstrap != 1 {
+	if authorized != 7 || bootstrap != 1 {
 		t.Fatalf("authorization calls = %d, bootstrap calls = %d", authorized, bootstrap)
 	}
 }

@@ -1,14 +1,25 @@
+import { flushPromises } from '@vue/test-utils'
 import { AxiosError, AxiosHeaders, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useLocaleStore } from '@/stores'
+
 import api from '@/service/api'
 import { absUrl, http, interceptors, isHandledRequestError, wsUrl } from '@/service/client'
+
+import { LogStream } from '@/helper/log'
 
 vi.unmock('@/service/api')
 
 beforeEach(() => setActivePinia(createPinia()))
 afterEach(() => setActivePinia(undefined))
+
+function stubLogSource() {
+    const source = Object.assign(new EventTarget(), { close: vi.fn(), onmessage: vi.fn<(event: MessageEvent) => void>() })
+    vi.stubGlobal('EventSource', class { constructor() { return source } })
+    return source
+}
 
 describe('service', () => {
     it('builds absolute and websocket urls from the base', () => {
@@ -65,9 +76,118 @@ describe('service', () => {
             expect(adapter.mock.lastCall?.[0]).toMatchObject({ baseURL: '/n/target-node/api/', url: 'monitor/host' })
             await api.monitorSwarmInspect(300, '', signal)
             expect(adapter.mock.lastCall?.[0]).toMatchObject({ baseURL: '/api/', url: 'monitor/swarm' })
+            await api.accountRouteList()
+            expect(adapter.mock.lastCall?.[0]).toMatchObject({ baseURL: 'api/', url: 'account/routes', timeout: 0 })
+            expect(adapter.mock.lastCall?.[0]).not.toHaveProperty('inlineErrors')
         } finally {
             defaults.adapter = original
             window.history.replaceState(null, '', originalUrl)
+        }
+    })
+
+    it.each([
+        { status: 401, changeSession: false, clears: true },
+        { status: 401, changeSession: true, clears: false },
+        { status: 403, changeSession: false, clears: false },
+        { status: 502, changeSession: false, clears: false },
+    ])('checks the session after initial native SSE failure (HTTP $status, new session: $changeSession)', async ({ status, changeSession, clears }) => {
+        const source = stubLogSource()
+        const state = { token: 'fixture-token', sessionVersion: 0 }
+        const showNotification = vi.fn()
+        const clearAuth = vi.fn()
+        const detach = interceptors(state, { showNotification, clearAuth })
+        const { defaults } = http as unknown as AxiosInstance
+        const original = defaults.adapter
+        let rejectRequest!: () => void
+        const adapter = vi.fn((config: InternalAxiosRequestConfig) => new Promise<never>((_, reject) => {
+            rejectRequest = () => reject(new AxiosError('fixture', undefined, config, {}, {
+                status, statusText: '', config, headers: new AxiosHeaders(), data: { success: false, message: 'request rejected' }
+            }))
+        }))
+        defaults.adapter = adapter
+        const stream = new LogStream()
+        const onError = vi.fn()
+        try {
+            stream.start('docker/container/id/logs', state.token, onError)
+            source.dispatchEvent(new Event('error'))
+            source.dispatchEvent(new Event('error'))
+            expect(stream.active).toBe(false)
+            expect(source.close).toHaveBeenCalledOnce()
+            expect(onError).toHaveBeenCalledExactlyOnceWith(useLocaleStore().t('实时日志连接失败'))
+            expect(adapter).toHaveBeenCalledOnce()
+            const config = adapter.mock.lastCall?.[0]
+            expect(config).toMatchObject({ baseURL: 'api/', url: 'account/routes', timeout: 5_000, inlineErrors: true })
+            expect(config?.headers.get('Authorization')).toBe('fixture-token')
+            if (changeSession) {
+                state.token = 'new-token'
+                state.sessionVersion++
+            }
+            rejectRequest()
+            await flushPromises()
+            expect(showNotification).not.toHaveBeenCalled()
+            expect(clearAuth).toHaveBeenCalledTimes(clears ? 1 : 0)
+        } finally {
+            stream.stop()
+            defaults.adapter = original
+            detach()
+            vi.unstubAllGlobals()
+        }
+    })
+
+    it.each([
+        { event: new Event('end'), opened: false, key: '' },
+        { event: new MessageEvent('error', { data: 'stream unavailable' }), opened: false, key: 'stream unavailable' },
+        { event: new MessageEvent('error', { data: '' }), opened: false, key: '实时日志连接失败' },
+        { event: new Event('error'), opened: true, key: '实时日志连接失败' },
+    ])('does not check the session after $event.type (open: $opened, message: $key)', ({ event, opened, key }) => {
+        const source = stubLogSource()
+        const confirmSession = vi.spyOn(api, 'accountRouteList').mockResolvedValue({ success: true })
+        const stream = new LogStream()
+        const onError = vi.fn()
+        try {
+            stream.start('swarm/service/id/logs', 'fixture-token', onError)
+            if (opened) {
+                source.dispatchEvent(new Event('open'))
+            }
+            source.dispatchEvent(event)
+            source.dispatchEvent(new Event('error'))
+            expect(source.close).toHaveBeenCalledOnce()
+            expect(confirmSession).not.toHaveBeenCalled()
+            expect(onError.mock.calls).toEqual(key ? [[useLocaleStore().t(key)]] : [])
+        } finally {
+            stream.stop()
+            confirmSession.mockRestore()
+            vi.unstubAllGlobals()
+        }
+    })
+
+    it('marks clipped log text without splitting a surrogate pair and keeps the state after an error', () => {
+        const source = stubLogSource()
+        const stream = new LogStream()
+        const onError = vi.fn()
+        const send = (data: string) => source.onmessage(new MessageEvent('message', { data }))
+        const latest = 'a'.repeat(299_998)
+        try {
+            stream.start('docker/container/id/logs', 'fixture-token', onError)
+            send(JSON.stringify(`😀${latest}`))
+            expect(stream.content).toBe(`😀${latest}`)
+            expect(stream.truncated).toBe(false)
+
+            send(JSON.stringify('\r'))
+            expect(stream.content).toBe(`${latest}\r`)
+            expect(stream.truncated).toBe(true)
+            send(JSON.stringify('\n'))
+            expect(stream.content).toBe(`${latest}\r\n`)
+            expect(stream.truncated).toBe(true)
+
+            send('plain text is not a log event')
+            expect(stream.content).toBe(`${latest}\r\n`)
+            expect(stream.truncated).toBe(true)
+            expect(source.close).toHaveBeenCalledOnce()
+            expect(onError).toHaveBeenCalledExactlyOnceWith(useLocaleStore().t('实时日志连接失败'))
+        } finally {
+            stream.stop()
+            vi.unstubAllGlobals()
         }
     })
 

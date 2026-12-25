@@ -24,9 +24,9 @@ type RouteDef struct {
 	FormFields  []ParamDef  // c.PostForm / c.GetPostForm / c.FormFile 字段
 	QueryParams []ParamDef  // c.Query / c.DefaultQuery 参数
 	IsWS        bool        // WebSocket 路由
-	IsSSE       bool        // SSE 路由
 
 	// 响应信息
+	NegotiatesSSE    bool   // 默认 JSON，可通过 Accept 协商 SSE
 	ResponseBodyType string // 响应类型的 Go 类型字符串（用于 slice/map 等复杂类型）
 	RawContentType   string // 非 JSON 封装的文本响应媒体类型
 }

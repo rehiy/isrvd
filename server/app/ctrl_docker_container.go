@@ -1,11 +1,12 @@
 package app
 
 import (
+	"context"
 	"errors"
+	"io"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/rehiy/libgo/httpd"
 	"github.com/rehiy/libgo/websocket"
 
 	"isrvd/server/service/docker"
@@ -62,33 +63,23 @@ func (app *App) dockerContainerAction(c *gin.Context) {
 }
 
 func (app *App) dockerContainerLogs(c *gin.Context) {
+	c.Writer.Header().Add("Vary", "Accept")
 	req := docker.ContainerLogsRequest{
 		ID:   c.Param("id"),
 		Tail: c.DefaultQuery("tail", "100"),
 	}
 	if req.ID == "" {
 		respondError(c, http.StatusBadRequest, "缺少容器 ID")
+		return
+	}
+	if acceptsLogEventStream(c.Request) {
+		respondLogStream(c, func(ctx context.Context, w io.Writer) {
+			app.dockerSvc.ContainerLogsStream(ctx, w, req)
+		})
 		return
 	}
 	result, err := app.dockerSvc.ContainerLogs(c.Request.Context(), req)
 	respondResultMsg(c, "获取容器日志成功", result, err)
-}
-
-func (app *App) dockerContainerLogsStream(c *gin.Context) {
-	req := docker.ContainerLogsRequest{
-		ID:   c.Param("id"),
-		Tail: c.DefaultQuery("tail", "100"),
-	}
-	if req.ID == "" {
-		respondError(c, http.StatusBadRequest, "缺少容器 ID")
-		return
-	}
-	w, err := httpd.NewEventWriter(c.Writer)
-	if err != nil {
-		respondError(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	app.dockerSvc.ContainerLogsStream(c.Request.Context(), w, req)
 }
 
 func (app *App) dockerContainerExec(c *gin.Context) {

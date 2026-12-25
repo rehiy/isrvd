@@ -55,10 +55,14 @@ func TestGeneratedOpenAPIContract(t *testing.T) {
 			t.Fatalf("GET %s must inherit default bearer authentication", path)
 		}
 	}
-	for _, path := range []string{"/docker/container/{id}/logs/stream", "/swarm/service/{id}/logs/stream"} {
+	for _, path := range []string{"/docker/container/{id}/logs", "/swarm/service/{id}/logs"} {
+		if _, ok := doc.Paths[path+"/stream"]; ok {
+			t.Fatalf("%s/stream must not be a separate operation", path)
+		}
 		responses := doc.Paths[path]["get"].Responses
-		if responses["200"].Content["text/event-stream"] == nil || responses["default"].Content["application/json"] == nil {
-			t.Fatalf("%s must declare SSE success and JSON errors", path)
+		success := responses["200"].Content
+		if success["application/json"] == nil || success["text/event-stream"] == nil || responses["default"].Content["application/json"] == nil {
+			t.Fatalf("%s must declare JSON snapshots, SSE, and JSON errors", path)
 		}
 	}
 
@@ -74,12 +78,12 @@ func TestGeneratedOpenAPIContract(t *testing.T) {
 	for _, path := range []string{
 		"/docker/container/{id}/exec",
 		"/docker/container/{id}/file/download",
-		"/docker/container/{id}/logs/stream",
+		"/docker/container/{id}/logs",
 		"/filer/download",
 		"/sftp/{id}/download",
 		"/shell",
 		"/ssh/to/{id}",
-		"/swarm/service/{id}/logs/stream",
+		"/swarm/service/{id}/logs",
 	} {
 		overrides["get "+path] = security{{"BearerAuth": {}}, {"QueryTokenAuth": {}}}
 	}

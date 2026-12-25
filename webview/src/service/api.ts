@@ -253,8 +253,8 @@ class ApiService {
         return http.post<AuthLoginResult>('account/oidc/exchange', data)
     }
 
-    accountRouteList() {
-        return http.get<Route[]>('account/routes')
+    accountRouteList(inlineErrors = false) {
+        return http.get<Route[]>('account/routes', inlineErrors ? { inlineErrors, timeout: 5_000 } : undefined)
     }
 
     accountMemberList() {
@@ -675,10 +675,6 @@ class ApiService {
         })
     }
 
-    dockerContainerLogs(id: string, tail = '100', signal?: AbortSignal) {
-        return http.get<{ logs: string[] }>(`docker/container/${id}/logs`, { params: { tail }, signal })
-    }
-
     dockerContainerStats(id: string) {
         return http.get<DockerContainerStats>(`docker/container/${id}/stats`)
     }
@@ -888,10 +884,6 @@ class ApiService {
 
     composeSwarmInspect(name: string, force = false) {
         return http.get<SwarmServiceCompose>(`compose/swarm/${name}`, { params: force ? { force: 'true' } : undefined })
-    }
-
-    swarmServiceLogs(id: string, tail = '100', signal?: AbortSignal) {
-        return http.get<{ logs: string[] }>(`swarm/service/${id}/logs`, { params: { tail }, signal })
     }
 
     swarmTaskList(serviceID?: string, options?: { signal?: AbortSignal; inlineErrors?: boolean }) {

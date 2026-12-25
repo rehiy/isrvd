@@ -619,12 +619,12 @@ const messages: Record<string, string> = {
     '使用率: ': '使用率: ',
     // Failed to save the system config
     '保存系统配置失败': 'システム設定の保存に失敗しました',
-    // Failed to load logs
-    '加载日志失败': 'ログの読み込みに失敗しました',
     // Cancel Upload
     '取消上传': 'アップロードのキャンセル',
     // Failed to connect to the live log stream
     '实时日志连接失败': 'リアルタイムログへの接続に失敗しました',
+    // Logs are too long. Only the most recent content is shown.
+    '日志过长，仅显示最新内容': 'ログが長すぎるため、最新の部分のみ表示しています。',
     // Cancelled
     '已取消': 'キャンセルしました',
     // References upstream #{0}
@@ -921,8 +921,6 @@ const messages: Record<string, string> = {
     '端口': 'ポート',
     // View details
     '查看详情': '詳細を見る',
-    // Live
-    '实时': 'リアルタイム',
     // Force kill
     '强制终止': '強制終了（SIGKILL）',
     // Mode

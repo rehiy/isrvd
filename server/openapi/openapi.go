@@ -120,21 +120,17 @@ func (g *generator) addPathItem(oa *OpenAPI, r RouteDef, allSchemas map[string]*
 
 func (g *generator) buildOperation(r RouteDef, allSchemas map[string]*SchemaInfo) map[string]any {
 	contentType := r.RawContentType
-	var responseSchema map[string]any
-	if r.IsSSE {
-		contentType = "text/event-stream"
-		responseSchema = map[string]any{"type": "string"}
-	} else {
-		if contentType == "" {
-			contentType = "application/json"
-		}
-		responseSchema = g.buildResponseSchema(r, allSchemas)
+	if contentType == "" {
+		contentType = "application/json"
+	}
+	content := map[string]any{
+		contentType: map[string]any{"schema": g.buildResponseSchema(r, allSchemas)},
 	}
 
 	responses := map[string]any{
 		"200": map[string]any{
 			"description": "成功",
-			"content":     map[string]any{contentType: map[string]any{"schema": responseSchema}},
+			"content":     content,
 		},
 	}
 	op := map[string]any{
@@ -240,8 +236,9 @@ func (g *generator) buildOperation(r RouteDef, allSchemas map[string]*SchemaInfo
 	case r.Method == http.MethodGet && (r.QueryToken || r.IsWS):
 		op["security"] = []map[string][]string{{bearerAuth: {}}, {queryTokenAuth: {}}}
 	}
-	if r.IsSSE {
-		op["description"] = "[SSE] " + r.Label
+	if r.NegotiatesSSE {
+		content["text/event-stream"] = map[string]any{"schema": map[string]any{"type": "string"}}
+		op["description"] = "默认返回 JSON；仅当 Accept 为单一、不带参数的 text/event-stream 时返回 SSE。"
 		responses["default"] = map[string]any{
 			"description": "请求失败",
 			"content": map[string]any{"application/json": map[string]any{

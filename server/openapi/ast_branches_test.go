@@ -161,6 +161,20 @@ func TestAliasAndTypeExprHelpers(t *testing.T) {
 	}
 }
 
+func TestLogStreamWithJSONSuccessWithoutPayload(t *testing.T) {
+	g := openapiGenerator(t)
+	var route RouteDef
+	var state handlerAnalysisState
+	g.analyzeCallExpr(openapiCall(t, `respondLogStream(c, stream)`), &route, &state)
+	g.analyzeCallExpr(openapiCall(t, `respondResultMsg(c, "ok", nil, err)`), &route, &state)
+	op := g.buildOperation(route, nil)
+	response := op["responses"].(map[string]any)["200"].(map[string]any)
+	content := response["content"].(map[string]any)
+	if route.ResponseBodyType != "" || len(content) != 2 || content["application/json"] == nil || content["text/event-stream"] == nil {
+		t.Fatalf("expected JSON without payload and SSE, got %+v and %+v", route, content)
+	}
+}
+
 func TestBoundSchemaAndHandlerAnalysisBranches(t *testing.T) {
 	g := openapiGenerator(t)
 	state := &handlerAnalysisState{varTypes: map[string]string{}, localTypes: map[string]string{}, visited: map[*ast.BlockStmt]bool{}}

@@ -1,19 +1,19 @@
 <script lang="ts">
 import { Component, Prop, Ref, Vue, Watch, toNative } from 'vue-facing-decorator'
 
-import type { LogStream } from '@/helper/log'
-
 @Component
 class LogOutput extends Vue {
-    @Prop({ type: Object, required: true }) readonly logs!: LogStream
+    @Prop({ type: String, required: true }) readonly content!: string
+    @Prop({ type: Boolean, required: true }) readonly active!: boolean
+    @Prop({ type: Boolean, required: true }) readonly truncated!: boolean
     @Ref readonly outputRef?: HTMLPreElement
 
     private followFrame: number | null = null
     private lastFollowTop: number | null = null
 
-    @Watch('logs.content')
+    @Watch('content')
     onContentChange(content: string, previous: string) {
-        if (!this.logs.active || !content || this.followFrame !== null) {
+        if (!content || this.followFrame !== null) {
             return
         }
 
@@ -28,7 +28,7 @@ class LogOutput extends Vue {
         this.followFrame = requestAnimationFrame(() => {
             this.followFrame = null
             const panel = this.outputRef
-            if (this.logs.active && panel && panel.scrollTop >= top) {
+            if (panel && panel.scrollTop >= top) {
                 panel.scrollTop = panel.scrollHeight
                 this.lastFollowTop = panel.scrollTop
             }
@@ -46,13 +46,10 @@ export default toNative(LogOutput)
 </script>
 
 <template>
-  <div v-if="logs.loading" class="card-body">
-    <div class="empty-state">
-      <div class="spinner-lg"></div>
-      <p class="text-slate-500">{{ $t('加载中...') }}</p>
-    </div>
-  </div>
-  <pre v-else-if="logs.content || logs.active" ref="outputRef" tabindex="0" class="terminal-surface log-output m-4">{{ logs.content || $t('等待日志输出...') }}</pre>
+  <p class="mx-4 shrink-0" role="status">
+    <span v-if="truncated" class="badge badge-warning mt-4">{{ $t('日志过长，仅显示最新内容') }}</span>
+  </p>
+  <pre v-if="content || active" ref="outputRef" tabindex="0" class="terminal-surface log-output m-4">{{ content || $t('等待日志输出...') }}</pre>
   <div v-else class="card-body">
     <div class="empty-state">
       <div class="empty-state-icon">

@@ -135,7 +135,8 @@ func TestExternalAuthorizeUsesRouteMetadata(t *testing.T) {
 		audit                   bool
 	}{
 		{name: "download", method: "GET", path: "/api/filer/download", key: "GET /api/filer/download", status: http.StatusOK},
-		{name: "parameterized log stream", method: "GET", path: "/api/docker/container/test/logs/stream", key: "GET /api/docker/container/:id/logs/stream", status: http.StatusOK},
+		{name: "Docker logs query token", method: "GET", path: "/api/docker/container/test/logs", key: "GET /api/docker/container/:id/logs", status: http.StatusOK},
+		{name: "Swarm logs query token", method: "GET", path: "/api/swarm/service/test/logs", key: "GET /api/swarm/service/:id/logs", status: http.StatusOK},
 		{name: "ordinary GET", method: "GET", path: "/api/monitor/host", key: "GET /api/monitor/host", status: http.StatusUnauthorized},
 		{name: "websocket", method: "GET", path: "/api/shell", websocket: true, key: "GET /api/shell", status: http.StatusOK, audit: true},
 		{name: "shell without upgrade", method: "GET", path: "/api/shell", key: "GET /api/shell", status: http.StatusUnauthorized},

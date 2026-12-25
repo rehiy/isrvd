@@ -238,8 +238,11 @@ func (op openAPIOp) toolUnsupportedReason() string {
 	case "/swarm/token", "/account/token", "/account/2fa/totp/begin":
 		return "密钥或令牌接口不提供 Copilot 调用引用，请由用户在对应页面操作。"
 	}
-	if strings.HasPrefix(op.Description, "[SSE]") {
-		return "通用工具不支持 SSE，请查阅同资源的非流式日志接口或由用户在页面查看。"
+	content, _ := successResponse(op.Raw)["content"].(map[string]any)
+	if _, sse := content["text/event-stream"]; sse {
+		if _, jsonOK := content["application/json"]; !jsonOK {
+			return "通用工具不支持 SSE，请查阅同资源的非流式日志接口或由用户在页面查看。"
+		}
 	}
 	if strings.HasPrefix(op.Description, "[WebSocket]") {
 		return "通用工具不支持 WebSocket，请由用户在页面连接。"
@@ -308,16 +311,14 @@ func (spec *openAPISpec) collectRequestBody(op map[string]any) any {
 	return spec.resolveSchema(schema, 0)
 }
 
+func successResponse(op map[string]any) map[string]any {
+	responses, _ := op["responses"].(map[string]any)
+	resp, _ := responses["200"].(map[string]any)
+	return resp
+}
+
 func (spec *openAPISpec) collectResponse(op map[string]any) any {
-	responses, ok := op["responses"].(map[string]any)
-	if !ok {
-		return nil
-	}
-	resp, ok := responses["200"].(map[string]any)
-	if !ok {
-		return nil
-	}
-	schema := mediaSchema(resp)
+	schema := mediaSchema(successResponse(op))
 	if schema == nil {
 		return nil
 	}

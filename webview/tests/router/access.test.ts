@@ -1,11 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 
-vi.mock('vue-router', () => ({
-    createRouter: () => ({ beforeEach: vi.fn() }),
-    createWebHashHistory: () => ({})
-}))
+import router, { canAccessRoute } from '@/router'
 
-import { canAccessRoute } from '@/router'
+afterAll(() => router.options.history.destroy())
 
 const route = (path: string, meta: Record<string, unknown> = {}) => ({ path, meta })
 const allow = (...perms: string[]) => (perm: string) => perms.includes(perm)
@@ -28,6 +25,17 @@ describe('canAccessRoute', () => {
         expect(check(to, allow('metrics'))).toBe(true)
         expect(check(to, allow('GET /api/system/config'))).toBe(true)
         expect(check(to, allow('other'))).toBe(false)
+    })
+
+    it.each([
+        ['/docker/container/container-1/logs', 'GET /api/docker/container/:id/logs', 'docker'],
+        ['/swarm/service/service-1/logs', 'GET /api/swarm/service/:id/logs', 'swarm']
+    ])('requires the shared log permission for %s', (path, logsPerm, modulePerm) => {
+        const to = router.resolve(path)
+        expect(to.meta.permissions).toEqual([logsPerm])
+        expect(check(to, allow(logsPerm))).toBe(true)
+        expect(check(to, allow(modulePerm))).toBe(false)
+        expect(check(to, allow())).toBe(false)
     })
 
     it('allows public modules and delegates other modules by name', () => {

@@ -1,11 +1,12 @@
 package app
 
 import (
+	"context"
+	"io"
 	"net/http"
 
 	"github.com/docker/docker/errdefs"
 	"github.com/gin-gonic/gin"
-	"github.com/rehiy/libgo/httpd"
 
 	"isrvd/server/service/swarm"
 )
@@ -27,8 +28,7 @@ func (app *App) defineSwarmRoutes() []Route {
 		{Method: "GET", Path: "/swarm/service/:id", Handler: app.swarmServiceInspect, Module: "swarm", Label: "获取 Swarm 服务详情"},
 		{Method: "POST", Path: "/swarm/service", Handler: app.swarmServiceCreate, Module: "swarm", Label: "创建 Swarm 服务"},
 		{Method: "POST", Path: "/swarm/service/:id/action", Handler: app.swarmServiceAction, Module: "swarm", Label: "执行 Swarm 服务操作"},
-		{Method: "GET", Path: "/swarm/service/:id/logs", Handler: app.swarmServiceLogs, Module: "swarm", Label: "获取 Swarm 服务日志"},
-		{Method: "GET", Path: "/swarm/service/:id/logs/stream", Handler: app.swarmServiceLogsStream, Module: "swarm", Label: "实时查看 Swarm 服务日志", QueryToken: true},
+		{Method: "GET", Path: "/swarm/service/:id/logs", Handler: app.swarmServiceLogs, Module: "swarm", Label: "获取 Swarm 服务日志", QueryToken: true},
 		// 任务
 		{Method: "GET", Path: "/swarm/tasks", Handler: app.swarmTaskList, Module: "swarm", Label: "查询 Swarm 任务列表"},
 	}
@@ -125,25 +125,21 @@ func (app *App) swarmServiceAction(c *gin.Context) {
 }
 
 func (app *App) swarmServiceLogs(c *gin.Context) {
+	c.Writer.Header().Add("Vary", "Accept")
 	serviceID := c.Param("id")
 	tail := c.DefaultQuery("tail", "100")
+	if acceptsLogEventStream(c.Request) {
+		if serviceID == "" {
+			respondError(c, http.StatusBadRequest, "缺少服务 ID")
+			return
+		}
+		respondLogStream(c, func(ctx context.Context, w io.Writer) {
+			app.swarmSvc.ServiceLogsStream(ctx, w, serviceID, tail)
+		})
+		return
+	}
 	logs, err := app.swarmSvc.ServiceLogs(c.Request.Context(), serviceID, tail)
 	respondResultMsg(c, "获取日志成功", gin.H{"logs": logs}, err)
-}
-
-func (app *App) swarmServiceLogsStream(c *gin.Context) {
-	serviceID := c.Param("id")
-	if serviceID == "" {
-		respondError(c, http.StatusBadRequest, "缺少服务 ID")
-		return
-	}
-	tail := c.DefaultQuery("tail", "100")
-	w, err := httpd.NewEventWriter(c.Writer)
-	if err != nil {
-		respondError(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	app.swarmSvc.ServiceLogsStream(c.Request.Context(), w, serviceID, tail)
 }
 
 func (app *App) swarmTaskList(c *gin.Context) {
