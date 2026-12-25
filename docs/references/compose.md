@@ -53,7 +53,7 @@ Docker 和 Swarm 仅检查启用服务实际引用的网络及具名 `network_mo
 
 单机 Docker 不支持静态 IP：部署和重建遇到 `ipv4_address` 或 `ipv6_address` 时在预检拒绝，不会移除旧容器；需要固定 IP 请使用 Docker Compose CLI。运行态反推可能保留这类字段，重建前需自行删除。
 
-状态码：`400` 为 JSON/表单解析失败、`content` 为空、请求体超过 `server.maxUploadSize`、路径参数 `:name` 非法；其余错误（含项目名非法、冲突校验、重部署参数校验、部署忙碌）返回 `500`。
+状态码：`400` 为 JSON/表单解析失败、`content` 为空、multipart 请求体超过 `server.maxUploadSize`、路径参数 `:name` 非法（JSON 请求体超限返回 `413`）；其余错误（含项目名非法、冲突校验、重部署参数校验、部署忙碌）返回 `500`。
 
 ### 重部署请求
 

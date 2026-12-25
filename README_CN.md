@@ -96,9 +96,9 @@ bash <(curl -fsSL 'https://isrvd.rehiy.com/install/?script=docker') install --ta
 
 `--caddy` / `--apisix` 在 `isrvd-system.sh` 中选择独立组件，在 `isrvd-docker.sh` 中选择一体化镜像。`--systemd`、`--docker` 在各自脚本中可省略。Docker 版容器名为 `isrvd`，独立组件名为 `isrvd-caddy`、`isrvd-apisix`、`isrvd-etcd`。
 
-数据目录须为非根绝对路径，不能包含 `.`、`..` 路径段、冒号、反斜杠或控制字符，也不能与 `/usr/local/isrvd` 安装目录重叠；脚本用 `realpath` 解析路径，选择网关时，组件子目录及配置文件不能通过符号链接重定向。各组件的配置与数据集中在自己的目录（独立组件与全容器镜像一致）：`caddy/{caddy.json,config}`（含证书等存储）、`etcd/`、`apisix/{apisix.yaml,conf,cert,logs}`。`update` 会迁移旧布局（`conf/components`、`caddy-config`、`conf/caddy.json`、`conf/apisix.yaml`），新容器运行后清理旧文件；全容器镜像启动时也会复制。新安装的 isrvd 主配置位于 `DATA/isrvd.yml`（0600），系统服务保留 `/usr/local/isrvd/config.yml` 兼容链接。安装脚本在启动兼容的部署时，将受管的 `DATA/conf/isrvd.yml` 迁到 `DATA/isrvd.yml`。新旧文件内容冲突时在停服前中止。启动验证后，旧文件归档为 `conf/isrvd.yml.migrated.*`。显式指定的外部配置地址保持有效。旧版 Docker 镜像和手动替换容器仍支持旧路径。业务数据、审计/监控/计划任务文件日志、默认上传目录以及 Compose 项目与历史记录都使用所选数据根目录；Docker 镜像默认以 `/data` 作为工作与数据目录，成员家目录使用相对路径。`--data` 仅用于新安装，不会迁移已有数据。
+数据目录须为非根绝对路径，不能包含 `.`、`..` 路径段、冒号、反斜杠或控制字符，也不能与 `/usr/local/isrvd` 安装目录重叠；脚本用 `realpath` 解析路径，受管配置与组件子目录不能通过符号链接重定向。各组件的配置与数据集中在自己的目录（独立组件与全容器镜像一致）：`caddy/{caddy.json,config}`（含证书等存储）、`etcd/`、`apisix/{apisix.yaml,conf,cert,logs}`。`update` 会迁移旧布局（`conf/components`、`caddy-config`、`conf/caddy.json`、`conf/apisix.yaml`），新容器运行后清理旧文件；全容器镜像启动时也会复制。新安装的 isrvd 主配置位于 `DATA/isrvd.yml`（0600），新的系统服务安装仅保留 `/usr/local/isrvd/config.yml` 作为兼容符号链接，二进制仍在 `/usr/local/isrvd`。安装脚本在启动兼容的部署时，将受管的 `DATA/conf/isrvd.yml` 迁到 `DATA/isrvd.yml`。新旧文件内容冲突时在停服前中止。启动验证后，旧文件归档为 `conf/isrvd.yml.migrated.*`。显式指定的外部配置地址保持有效。旧版 Docker 镜像和手动替换容器仍支持旧路径。业务数据、审计/监控/计划任务文件日志、默认上传目录以及 Compose 项目与历史记录都使用所选数据根目录；Docker 镜像默认以 `/data` 作为工作与数据目录，成员家目录使用相对路径。`--data` 仅用于新安装，不会迁移已有数据。显式指定的外部绝对路径、Docker 守护进程存储/具名卷、系统 journal 与 etcd key 命名空间均不受影响；该选项不会改写无关服务或外部挂载。
 
-更新和卸载必须使用对应脚本，不再自动切换部署方式：`isrvd-system.sh update` 更新二进制及所属组件，从所属容器的实际 bind 挂载恢复组件数据目录，挂载不一致时在停服前中止；`isrvd-docker.sh update` 重建主容器。保留已有配置；Docker 更新保留镜像 tag，也可用 `isrvd-docker.sh update --tag YOUR_PUBLISHED_TAG --variant apisix` 更换标签。替换 APISIX 容器前，脚本会把其配置、证书和文件日志复制到所选数据根目录；一体化镜像更新保留已有持久文件，并在复制失败时保留迁移快照。迁移或容器替换失败时恢复旧容器。两种更新脚本都按实际安装位置恢复数据根目录，包括 Docker 的 `/data` 挂载与系统配置链接，不会将其重置为 `/srv/isrvd`。系统服务更新时，etcd 等独立组件沿用现有镜像标签，不会自动跨版本升级。新装带 APISIX 的系统服务，或将一体化部署更新到内置新版 etcd 的 APISIX 镜像，才会使用新版 etcd。`isrvd-system.sh uninstall` 删除系统服务及所属组件，保留主配置和实际数据目录。若主配置仍位于旧版安装目录，先复制到 `DATA/isrvd.yml`。`isrvd-docker.sh uninstall` 只删除主容器，保留实际挂载的数据目录。
+更新和卸载必须使用对应脚本，不再自动切换部署方式：`isrvd-system.sh update` 更新二进制及所属组件，从所属容器的实际 bind 挂载恢复组件数据目录，挂载不一致时在停服前中止；`isrvd-docker.sh update` 重建主容器。保留已有配置；Docker 更新保留镜像 tag，也可用 `isrvd-docker.sh update --tag YOUR_PUBLISHED_TAG --variant apisix` 更换标签。替换 APISIX 容器前，脚本会把其配置、证书和文件日志复制到所选数据根目录；一体化镜像更新保留已有持久文件，并在复制失败时保留迁移快照。迁移或容器替换失败时恢复旧容器。两种更新脚本都按实际安装位置恢复数据根目录，包括 Docker 的 `/data` 挂载与系统配置链接，不会将其重置为 `/srv/isrvd`。系统服务更新时，etcd 等独立组件沿用现有镜像标签，不会自动跨版本升级。新装带 APISIX 的系统服务，或将一体化部署更新到内置新版 etcd 的 APISIX 镜像，才会使用新版 etcd。`isrvd-system.sh uninstall` 删除系统服务及所属组件，保留主配置和实际数据目录。若主配置仍位于旧版安装目录，先复制到 `DATA/isrvd.yml`（不覆盖已有文件）。`isrvd-docker.sh uninstall` 只删除主容器，保留实际挂载的配置与数据目录。执行破坏性管理操作前请自行独立备份。
 
 应用此次 APISIX 安全更新时，一体化部署须拉取已用新基础镜像重新构建并发布的 isrvd 镜像，再执行 `isrvd-docker.sh update` 重建容器；已有系统服务部署须显式将独立 APISIX 组件替换为 `apache/apisix:3.21.0-debian`，保留原有挂载、环境变量、网络和安装器标签，仅执行 `isrvd-system.sh update` 会沿用旧版本。升级前备份 APISIX 配置和 etcd；`deployment.admin.admin_key` 中每个条目须显式设置 `admin` 或 `viewer` 角色，密钥须为字符串，内置模板已符合要求。启用插件字段加密时，滚动升级期间避免 Admin API 写入；3.21.0 写入带新 `$ENC$v1$` 标记的数据后，回退旧版本须恢复升级前的 etcd 快照，仅恢复旧容器不会恢复数据。替换后检查 APISIX 启动、带密钥的 Admin API 和 HTTP/HTTPS 代理访问。
 
@@ -112,7 +112,7 @@ bash <(curl -fsSL 'https://isrvd.rehiy.com/install/?script=docker') install --ta
 
 ### 准备网络
 
-使用安装脚本时无需手动操作。手动部署 Docker 版时，推荐先初始化 Swarm，再创建可挂载的 overlay 网络：
+使用安装脚本时无需手动操作。手动部署 Docker 版时，先初始化 Swarm，再创建可挂载的 overlay 网络：
 
 ```bash
 docker swarm init
@@ -309,7 +309,7 @@ ISRVD_CONFIG="etcd://127.0.0.1:2379/isrvd/config?fallback=/data/isrvd.yml" ./isr
 
 ## GPU 监控
 
-支持自动检测 NVIDIA / AMD / Intel / Apple Silicon 独立显卡，显示使用率、显存、温度、功耗、风扇转速。
+支持自动检测 NVIDIA / AMD / Intel / Apple Silicon GPU，显示使用率、显存、温度、功耗、风扇转速。
 
 检测方式、采集指标与容器部署注意事项见 [docs/gpu-monitoring.md](docs/gpu-monitoring.md)。
 

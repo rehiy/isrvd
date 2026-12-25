@@ -29,7 +29,7 @@ webview/src/
 │                           cron / system / account / overview / filer / ssh / local / node
 ├── helper/                 通用函数：format.ts（含 POLL_INTERVAL）、monitor.ts、chart.ts、
 │                           dom.ts、file.ts、node.ts、portmap.ts、theme.ts、webauthn.ts、log.ts、
-│                           apisix.ts、split-pane.ts、copilot/
+│                           apisix.ts、oidc.ts、copilot/
 ├── locales/                国际化：index.ts（翻译入口，自动发现语言）、types.ts（LanguageModule）、messages/<code>.ts（一种语言一个文件）
 ├── stores/                 Pinia：index.ts（usePortal）、portal.ts、auth.ts、system.ts、
 │                           ui.ts、node.ts、locale.ts、copilot.ts；config.ts 是页面级配置草稿 store，不进 portal

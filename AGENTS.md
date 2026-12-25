@@ -58,7 +58,7 @@ server/service/{compose,docker,metrics,shell,system} → server/i18n（TC 或 TR
 - `server/cluster/node/` 管理中控侧节点状态。`node.go` 定义持久化实体和在线响应，`store.go` 负责持久化，`auth.go` 负责认证和限流，`session.go` 管理在线会话，`proxy.go` 经隧道转发请求。`portmap.go` 校验规则，`portmap_rules.go` 负责提交、回滚和恢复，`portmap_listener.go` 管理监听套接字和 TCP/UDP 转发。
 - `server/cluster/agent/` 管理受管机的隧道客户端、重连、流分发和本机代理。`server/cluster/tunnel/` 定义两端共用的接入路径、能力协商、端口转发头、UDP 分帧和 TCP 中继。部署环境配置由 `server/config/cluster.go` 读取和校验。
 - `server/openapi/`：OpenAPI 文档生成核心，静态解析 `server/app`、`server/service`、`server/config`、`pkgs` 源码（只读文件，不 import 任何业务包）；入口是 `server/cmd/openapi-gen`（仅参数解析与写文件）。一次 `Generate` 使用独立的 `generator`，状态不得放在包级变量
-- `server/cmd/server/`：`main.go` 调用 `config.Init`；`launch.go` 负责信号与模式分派，单机启动 `app`，中控和受管机调用 `cluster` 根包。业务逻辑不得写在命令入口。构建与运行一律用包路径 `./server/cmd/server`（含多个文件，不能再用单文件路径）
+- `server/cmd/server/`：`main.go` 调用 `config.Init`，其 `run` 函数负责信号与模式分派，单机启动 `app`，中控和受管机调用 `cluster` 根包。业务逻辑不得写在命令入口。构建与运行一律用包路径 `./server/cmd/server`
 
 ### 禁止
 
@@ -266,7 +266,7 @@ docs/
 **context 来源**：
 
 - 请求处理路径一律使用 `c.Request.Context()`
-- `context.Background()` 仅允许用于生命周期根、后台 goroutine 与优雅退出（`server/app/app.go` 生命周期、`lifecycle.go` 信号监听与优雅退出、`config/provider.go` 的 watch、cron 父 context、`server/cmd/server/launch.go` 的 agent 生命周期与网关优雅退出），禁止出现在请求处理路径
+- `context.Background()` 仅允许用于生命周期根、后台 goroutine 与优雅退出（`server/app/app.go` 生命周期、`lifecycle.go` 信号监听与优雅退出、`config/provider.go` 的 watch、cron 父 context、`server/cmd/server/main.go` 的信号上下文、`server/cluster/center.go` 的网关优雅退出），禁止出现在请求处理路径
 
 **服务 nil 契约**（新增服务时最易遗漏）：
 
@@ -365,7 +365,7 @@ docs/
 - Docker：`/docker/containers`、`/docker/images`、`/docker/networks`、`/docker/volumes`、`/docker/registries` 及对应详情页
 - Swarm：`/swarm/nodes`、`/swarm/services`、`/swarm/tasks` 及对应详情/日志页
 - 集中管控（仅 `center` 模式；节点管理入口依赖节点列表路由权限）：侧边栏二级菜单，`/node/access`（节点管理）单个列表页展示全部节点，通过 pending/active/revoked 状态区分待接入、已激活和已吊销；`/node/portmaps`（端口转发）展示全部节点的转发规则；`/node` 重定向到 `/node/access`；节点视角为页面路径 `/n/<节点ID>/`
-- 系统模块：`/system/config`（父布局 + 5 个分组子路由 `/system/config/{service,auth,gateway,alert,integrations}`，默认跳转 `service`；侧边栏「系统配置」为折叠子菜单，项名与顺序来自 `webview/src/stores/config.ts` 的 `configGroups`，该常量同时定义分组与后端配置分区的映射）、`/system/audit/logs`；用户管理：`/account/members`；账户设置：`/account/password`、`/account/passkeys`、`/account/apikey`
+- 系统模块：`/system/config`（父布局 + 6 个分组子路由 `/system/config/{service,auth,gateway,metrics,alert,integrations}`，默认跳转 `service`；侧边栏「系统配置」为折叠子菜单，项名与顺序来自 `webview/src/stores/config.ts` 的 `configGroups`，该常量同时定义分组与后端配置分区的映射）、`/system/audit/logs`；用户管理：`/account/members`；账户设置：`/account/password`、`/account/passkeys`、`/account/apikey`
 - 计划任务：`/cron/jobs`；Compose：`/compose/marketplace`、`/compose/deploy`
 - 折叠子菜单展开状态跟随当前路由（`@Watch` immediate）
 - 侧边栏宽度 `w-16`（折叠）→ `w-64`（展开）

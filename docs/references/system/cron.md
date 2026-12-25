@@ -225,7 +225,7 @@ isrvd_delete "/cron/jobs/<JOB_ID>"
 
 ## 失败通知
 
-在「系统配置 → 监控告警」开启计划任务失败通知，或按 [系统配置文档](config.md#应用故障告警) 更新 `notify.events.cronEnabled`。需要至少一个可用 Webhook 通道。
+在「系统配置 → 告警通知」开启计划任务失败通知，或按 [系统配置文档](config.md#应用故障告警) 更新 `notify.events.cronEnabled`。需要至少一个可用 Webhook 通道。
 
 每次手动或定时执行失败（包括超时）会发送一次 `cron.failed`；事件包含 `jobId`、`jobName`、`runId` 和 `duration`（毫秒），不包含脚本、输出或原始错误。成功执行不推送；失败原因通过执行历史查看：
 
