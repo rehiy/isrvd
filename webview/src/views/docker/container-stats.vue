@@ -608,9 +608,9 @@ export default toNative(ContainerStats)
               </div>
             </div>
           </div>
-          <div v-if="statsData.processList && statsData.processList.processes && statsData.processList.processes.length > 0" class="overflow-x-auto">
+          <div v-if="statsData.processList && statsData.processList.processes && statsData.processList.processes.length > 0" class="max-h-[50dvh] overflow-auto overscroll-contain">
             <table class="w-full text-xs">
-              <thead class="bg-slate-100">
+              <thead class="sticky top-0 z-10 bg-slate-100">
                 <tr>
                   <th v-for="title in statsData.processList.titles" :key="title" class="th-sm whitespace-nowrap">
                     {{ title }}

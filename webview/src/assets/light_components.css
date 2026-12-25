@@ -11,13 +11,24 @@
     @apply sticky top-16 z-30 bg-slate-50/80 backdrop-blur-xl border-b border-slate-200/70 px-4 py-3;
   }
 
+  .page-viewport,
   .editor-page {
     @apply flex flex-col;
     height: calc(100dvh - 4rem);
   }
 
+  .page-viewport > .page-toolbar,
   .editor-page > .page-toolbar {
     @apply shrink-0;
+  }
+
+  /* 长列表和日志只在工具栏下方的剩余空间内滚动。 */
+  .page-viewport > :is(.card-body, .card-table, .card-list-mobile, .log-output) {
+    @apply min-h-0 flex-1 overflow-auto overscroll-contain;
+  }
+
+  .page-viewport > .card-table thead {
+    @apply sticky top-0 z-10;
   }
 
   .editor-page > .card-body {

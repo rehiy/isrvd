@@ -260,6 +260,8 @@ isrvd_put "/system/config" "$notify_config"
 
 审计服务启动或重载时，从当前目录最近 30 天的日志补齐最近 100 条记录，查询按时间倒序返回。
 
+Web 控制台的审计记录列表独立滚动，筛选工具栏和桌面表头保持可见。
+
 审计策略由后端路由的 `Audit` 字段控制：`0` 按 Method 审计（非 GET 与 WebSocket 记录），`-1` 忽略，`1` 强制记录。未显式配置时默认为 `0`。文件管理读取类接口（`GET /filer/files`、`/filer/file`、`/filer/download`）为 GET 请求，按默认策略不记录审计日志。
 
 敏感字段（密码、`privateKey`、`content`、`envContent` 等）在审计请求体中脱敏为 `[REDACTED]`；multipart、二进制、其他类型与非法 JSON 分别记为 `[Multipart Omitted]`、`[Binary Omitted]`、`[Body Omitted]`、`[Invalid JSON Omitted]`，超过 4 MiB 记为 `[Body Too Large Omitted]`。长字符串与数组会截断，结果超过 64 KiB 时逐级收紧字符串上限，仍超限才记为 `{"[Truncated]":true}`；URI 中的 `token` 等敏感参数替换为 `******`。脱敏只影响审计记录，不修改实际请求。

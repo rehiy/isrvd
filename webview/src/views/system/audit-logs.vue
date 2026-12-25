@@ -139,7 +139,7 @@ export default toNative(AuditLogs)
 </script>
 
 <template>
-  <div class="page">
+  <div class="page page-viewport">
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop flex-wrap gap-3">

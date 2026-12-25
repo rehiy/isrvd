@@ -143,6 +143,8 @@ isrvd_post "/docker/container/<CONTAINER_ID>/action" '{"action":"unpause"}'
 
 Web 控制台分别按日志快照与实时日志的权限提供对应操作。查看日志无需容器列表权限。
 
+快照和实时日志都在日志面板内滚动。实时模式下，上翻查看历史时暂停自动跟随，滚回底部附近后继续跟随新日志。
+
 ```bash
 isrvd_get "/docker/container/<CONTAINER_ID>/logs?tail=100"
 ```
@@ -162,6 +164,8 @@ GET /api/docker/container/<CONTAINER_ID>/logs/stream?tail=100&token=<JWT>
 响应类型为 `text/event-stream`。服务端会先输出最近 `tail` 行，然后持续推送新日志；每 25 秒发送 `event: heartbeat`，获取容器信息或日志失败时发送 `event: error`；断开 SSE 连接即停止跟随。
 
 ## 容器资源统计
+
+Web 控制台性能页的进程表最多占半屏高度，超出时在表内滚动，表头保持可见。
 
 ```bash
 isrvd_get "/docker/container/<CONTAINER_ID>/stats"

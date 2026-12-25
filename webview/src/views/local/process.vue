@@ -282,7 +282,7 @@ export default toNative(SystemProcessInfoView)
 </script>
 
 <template>
-  <div class="page">
+  <div class="page page-viewport">
     <div class="page-toolbar">
       <div class="toolbar-desktop flex-wrap gap-3">
         <div class="flex items-center gap-3">
