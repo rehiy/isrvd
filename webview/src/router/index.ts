@@ -407,6 +407,11 @@ const routes: RouteRecordRaw[] = [
   },
 ]
 
+// Hash 路由创建时会记住入口地址。先按相对 API 的目录修正误输的页面名，保留查询参数和路由。
+if (!window.location.pathname.endsWith('/')) {
+  window.history.replaceState(window.history.state, '', './' + window.location.search + window.location.hash)
+}
+
 const router = createRouter({
   history: createWebHashHistory(),
   routes

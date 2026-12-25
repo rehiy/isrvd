@@ -56,22 +56,23 @@ describe('port forwarding edits', () => {
 })
 
 describe('node location helpers', () => {
-    it('extracts node id from page path', () => {
-        stubLocation('/isrvd/n/abcdefghij/')
+    it.each(['', 'index.html', 'typo'])('switches between sibling nodes from a node page ending in %s', suffix => {
+        stubLocation('/isrvd/n/abcdefghij/' + suffix)
         expect(nodeLocation()).toEqual({ root: '/isrvd/', id: 'abcdefghij' })
         expect(nodePath('')).toBe('/isrvd/')
         expect(nodePath('other-node')).toBe('/isrvd/n/other-node/')
     })
 
-    it('treats the center index as local root', () => {
-        stubLocation('/isrvd/index.html')
-        expect(nodeLocation()).toEqual({ root: '/isrvd/', id: '' })
-        expect(nodePath('abcdefghij')).toBe('/isrvd/n/abcdefghij/')
-    })
-
-    it('switches node by reloading with the hash', () => {
-        stubLocation('/isrvd/')
+    it.each([
+        ['/n', '/'],
+        ['/n/', '/n/'],
+        ['/isrvd/', '/isrvd/'],
+        ['/isrvd/index.html', '/isrvd/'],
+        ['/ops/isrvd/typo', '/ops/isrvd/']
+    ])('switches from %s relative to the center page directory', (pathname, root) => {
+        stubLocation(pathname)
+        expect(nodeLocation()).toEqual({ root, id: '' })
         switchNode('abcdefghij', '#/overview')
-        expect(window.location.href).toBe('/isrvd/n/abcdefghij/#/overview')
+        expect(window.location.href).toBe(root + 'n/abcdefghij/#/overview')
     })
 })
