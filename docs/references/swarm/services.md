@@ -106,6 +106,8 @@ isrvd_post "/swarm/service/<SVC_ID>/action" '{"action":"force-update"}'
 
 ## 服务日志
 
+Web 控制台的快照和实时日志都在日志面板内滚动。实时模式下，上翻查看历史时暂停自动跟随，滚回底部附近后继续跟随新日志。
+
 ```bash
 isrvd_get "/swarm/service/<SVC_ID>/logs?tail=100"
 ```

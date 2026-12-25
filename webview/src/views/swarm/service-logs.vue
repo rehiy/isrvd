@@ -8,8 +8,9 @@ import api from '@/service/api'
 import { LogStream } from '@/helper/log'
 
 import LogControls from '@/component/log-controls.vue'
+import LogOutput from '@/component/log-output.vue'
 
-@Component({ components: { LogControls } })
+@Component({ components: { LogControls, LogOutput } })
 class ServiceLogs extends Vue {
     portal = usePortal()
 
@@ -67,7 +68,7 @@ export default toNative(ServiceLogs)
 </script>
 
 <template>
-  <div class="page">
+  <div class="page page-viewport">
     <!-- Toolbar -->
     <div class="page-toolbar">
       <!-- 桌面端 -->
@@ -120,19 +121,6 @@ export default toNative(ServiceLogs)
       </div>
     </div>
 
-    <!-- 内容区域 -->
-    <div class="p-4">
-      <div v-if="logs.loading" class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-      <pre v-else-if="logs.content || logs.active" class="terminal-surface log-output min-h-[18rem]">{{ logs.content || $t('等待日志输出...') }}</pre>
-      <div v-else class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-file-lines text-2xl text-slate-300"></i>
-        </div>
-        <p class="text-slate-500 text-sm">{{ $t('暂无日志') }}</p>
-      </div>
-    </div>
+    <LogOutput :logs="logs" />
   </div>
 </template>

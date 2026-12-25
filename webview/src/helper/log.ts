@@ -1,5 +1,3 @@
-import { nextTick } from 'vue'
-
 import { useLocaleStore } from '@/stores'
 
 import { absUrl } from '@/service/client'
@@ -102,13 +100,6 @@ export class LogStream {
         this.content += data + '\n'
         if (this.content.length > MAX_LOG_LENGTH) {
             this.content = this.content.slice(-MAX_LOG_LENGTH)
-        }
-        // 用户位于底部 100px 内时才追尾，保留手动翻阅历史的位置。
-        const nearBottom = document.body.scrollHeight - window.scrollY - window.innerHeight < 100
-        if (nearBottom) {
-            nextTick(() => requestAnimationFrame(() => {
-                window.scrollTo({ top: document.body.scrollHeight })
-            }))
         }
     }
 }

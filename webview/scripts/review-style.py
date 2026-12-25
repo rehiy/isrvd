@@ -60,6 +60,8 @@ def has_card_list(tmpl: str) -> bool:
 
 def check_toolbar_layout(filepath, lines, tmpl, tmpl_line0):
     """核对 page-toolbar 的桌面、移动双布局。"""
+    if '<LogOutput' in tmpl and 'page-viewport' not in tmpl:
+        report(filepath, tmpl_line0, "ERROR", "LogOutput 需要 page-viewport 限制滚动范围")
     if not has_toolbar(tmpl):
         return
 

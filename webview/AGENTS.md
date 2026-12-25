@@ -474,6 +474,7 @@ try { await api.xxx() } catch { /* ... */ }
 | 类 | 用途 | 禁止手写 |
 | --- | --- | --- |
 | `.page` | 页面级全宽内容容器 | `min-w-0` |
+| `.page-viewport` | 与 `.page` 搭配，工具栏下的直接子元素 `.card-body`、`.card-table`、`.card-list-mobile` 或 `LogOutput` 独立滚动，桌面表头吸顶 | — |
 | `.page-toolbar` | 页面标题栏，吸附于全局 header 下方 | `sticky top-16 z-30 bg-slate-50/80 backdrop-blur-xl border-b border-slate-200/70 px-4 py-3` |
 | `.page-toolbar-static` | 内嵌面板工具栏修饰类，取消吸顶并防止收缩 | `position: static; z-index: auto; flex-shrink: 0` |
 | `.title-text` | 通用标题文字 | `text-lg font-semibold text-slate-800 truncate` |
@@ -608,7 +609,7 @@ try { await api.xxx() } catch { /* ... */ }
 |---|---|---|
 | `.terminal-pane` | 终端黑色面板（固定深色背景，不跟随主题切换） | `flex-1 p-2 md:p-3 overflow-hidden`，背景 `#0f172a` |
 | `.terminal-surface` | 终端、日志或预览使用的固定深底浅字 | 背景 `#0f172a`，文字 `#f1f5f9` |
-| `.log-output` | 持续输出日志的文字布局 | `p-3 text-xs font-mono leading-relaxed whitespace-pre-wrap break-all` |
+| `.log-output` | 日志与文本预览布局；`LogOutput` 组件实时追尾时仅滚动该面板 | `p-3 text-xs font-mono leading-relaxed whitespace-pre-wrap break-all` |
 
 #### 使用规则
 
