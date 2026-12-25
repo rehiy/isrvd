@@ -64,6 +64,7 @@ Bash 版可在 selector 位置传 `--raw`（例如 `isrvd_post "/copilot/agui" '
 | 概览 | [references/overview.md](references/overview.md) | 启动聚合、服务探测、系统版本、监控数据 |
 | 网关监控 | [references/overview.md](references/overview.md#网关监控monitor-模块) | `/monitor/apisix`、`/monitor/caddy` 最新采样与历史 |
 | Swarm 监控 | [references/swarm/services.md](references/swarm/services.md#查询服务资源) | `/monitor/swarm` 服务 CPU 与内存采样及历史 |
+| 日志 | [容器日志](references/docker/containers.md#容器日志)、[Swarm 服务日志](references/swarm/services.md#服务日志) | 同一 `/logs` 路由：默认返回 JSON 快照，发送 `Accept: text/event-stream` 获取实时日志 |
 | 容器 | [references/docker/containers.md](references/docker/containers.md) | 容器 CRUD、日志、终端 |
 | 镜像 | [references/docker/images.md](references/docker/images.md) | 镜像搜索/拉取/构建/推送 |
 | 网络 | [references/docker/networks.md](references/docker/networks.md) | Docker 网络管理 |
@@ -138,7 +139,7 @@ Bash 版可在 selector 位置传 `--raw`（例如 `isrvd_post "/copilot/agui" '
 │   ├── APISIX/Caddy 请求、流量、延迟趋势 → references/overview.md §网关监控（/monitor/apisix、/monitor/caddy）
 │   ├── Swarm 服务 CPU 与内存趋势 → references/swarm/services.md §查询服务资源（/monitor/swarm）
 │   ├── 容器/任务/证书故障告警 → references/system/config.md §应用故障告警
-│   ├── 日志             → references/docker/containers.md 或 references/swarm/services.md
+│   ├── 日志快照 / 实时跟随 → references/docker/containers.md §容器日志 或 references/swarm/services.md §服务日志
 │   ├── 文件管理         → references/system/filer.md
 │   ├── 主机进程         → references/local.md
 │   └── 受管节点状态     → references/node/nodes.md (GET /node/nodes，仅 center 模式)

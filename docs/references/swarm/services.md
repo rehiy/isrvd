@@ -106,18 +106,27 @@ isrvd_post "/swarm/service/<SVC_ID>/action" '{"action":"force-update"}'
 
 ## 服务日志
 
-Web 控制台的快照和实时日志都在日志面板内滚动。实时模式下，上翻查看历史时暂停自动跟随，滚回底部附近后继续跟随新日志。
+日志快照和实时日志共用 `GET /api/swarm/service/:id/logs` 权限，无需服务详情权限。Web 控制台打开日志页时自动连接实时日志；可点击「停止」断开后再点击「连接」。连接期间更改行数会重新连接并清空当前输出；断开后更改只在下次连接时生效。上翻查看历史时暂停自动滚动，回到底部附近后随新日志继续滚动。日志超过面板缓冲上限时，仅保留最新内容并显示截断提示；停止连接后提示仍保留，重新连接时与旧日志一起清除。
+
+### JSON 快照（默认）
 
 ```bash
 isrvd_get "/swarm/service/<SVC_ID>/logs?tail=100"
 ```
 
-返回：`{"logs": ["timestamped log line", ...]}`。快照最多 4MB，超出截断并追加 `[output truncated at 4194304 bytes]`。
+返回的 `payload.logs` 是日志文本块数组（无日志时为 `null`），按顺序拼接即可还原文本，不要额外插入换行。快照最多保留 4 MiB 日志正文，超出后追加 `[output truncated at 4194304 bytes]`。
 
-实时日志使用 SSE：
+两种模式的 `tail` 均默认 `100`，可传 `all`；日志记录带时间戳。
+
+### SSE 实时日志
+
+仅当 `Accept` 只有一个值，且该值为不带参数的 `text/event-stream` 时返回 SSE；省略、使用通配符或同时列出其他媒体类型时均返回 JSON。响应带有 `Vary: Accept`。
 
 ```bash
-GET /api/swarm/service/<SVC_ID>/logs/stream?tail=100&token=<JWT>
+curl --no-buffer -H 'Accept: text/event-stream' -H "Authorization: Bearer $TOKEN" \
+  "$API_ROOT/swarm/service/<SVC_ID>/logs?tail=100"
 ```
 
-响应类型为 `text/event-stream`。服务端会先输出最近 `tail` 行，然后持续推送服务所有任务的聚合日志；每 25 秒发送 `event: heartbeat`，启动日志流失败时发送 `event: error`；断开 SSE 连接即停止跟随。
+`API_ROOT` 包含 `/api`。浏览器原生 `EventSource` 会自动发送 SSE 请求头，可使用 `?token=` 认证；JSON 快照也接受该查询参数。
+
+连接建立后先回放请求的历史日志，再持续推送服务各任务的聚合日志。普通 `message` 事件的 `data` 是 JSON 字符串（不是按行分帧）；解码后直接按顺序拼接。连接期间每 25 秒发送 `heartbeat`（`data: ping`）；正常结束发送 `end`（`data: done`），启动或读取日志流失败（包括 Docker 日志帧不完整）时发送 `error`，不发送 `end`；`error` 的 `data` 为错误文本。客户端断开连接即可停止接收。

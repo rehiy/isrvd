@@ -62,7 +62,9 @@ isrvd_get "/copilot/catalog?path=/docker/containers&method=get"
 
 文档来自构建时生成的 `public/openapi/data.json`（`go run ./server/cmd/openapi-gen/`），与对外 `/openapi/` 页同一份规格。
 
-SSE、WebSocket、仅支持 multipart 的上传接口，以及 `/swarm/token`、`/account/token`、`/account/2fa/totp/begin`，只提供说明，不签发 `callRef`。已有引用在刷新接口定义后也会检查限制。日志请使用同资源的非流式接口，文件上传和令牌操作请由用户在页面完成。Compose 同时支持 JSON 和 multipart，因此 JSON 部署仍可使用工具。
+仅返回 SSE 的接口、WebSocket、仅支持 multipart 的上传接口，以及 `/swarm/token`、`/account/token`、`/account/2fa/totp/begin`，只提供说明，不签发 `callRef`。已有引用在刷新接口定义后也会检查限制。文件上传和令牌操作请由用户在页面完成；Compose 同时支持 JSON 和 multipart，因此 JSON 部署仍可使用工具。
+
+[Docker 容器日志](docker/containers.md#容器日志)和 [Swarm 服务日志](swarm/services.md#服务日志)在同一路径同时支持 JSON 快照和 SSE。接口目录的 `response` 展示 JSON 快照字段，通用工具也只读取快照，不跟随实时日志；查看实时日志请使用 Web 控制台或支持 SSE 的客户端。
 
 工具结果在返回模型和大结果暂存前统一递归脱敏：密码、secret、token、API key、JWT、authorization、私钥和 `key` 字段替换为占位符；字符串中的 PEM 私钥也会隐藏。卡片使用同一脱敏逻辑，不改变原始业务 API 的响应。该规则不识别任意自由文本中的所有凭据，仍不得用工具读取密钥文件。
 

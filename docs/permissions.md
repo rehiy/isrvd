@@ -19,7 +19,7 @@
 | 匿名（`AccessAnon`） | `GET /api/overview/bootstrap`、`POST /api/account/login`、`POST /api/account/passkey/login/begin`、`POST /api/account/passkey/login/finish`、`GET /api/account/oidc/login`、`GET /api/account/oidc/callback`、`POST /api/account/oidc/exchange` |
 | 登录即可（`AccessAuth`） | `PUT /api/account/password`、`GET /api/account/routes`、`GET /api/copilot/catalog`、`GET /api/cron/types` |
 
-可用 `?token=` 认证的路由：WebSocket 升级请求，以及声明了 `QueryToken` 的 `GET` 路由（`/api/filer/download`、`/api/docker/container/:id/logs/stream`、`/api/docker/container/:id/file/download`、`/api/swarm/service/:id/logs/stream`、`/api/sftp/:id/download`、`/api/ssh/to/:id`）；其余请求必须使用 `Authorization` 头。
+可用 `?token=` 认证的路由：WebSocket 升级请求，以及声明了 `QueryToken` 的 `GET` 路由（`/api/filer/download`、`/api/docker/container/:id/logs`、`/api/docker/container/:id/file/download`、`/api/swarm/service/:id/logs`、`/api/sftp/:id/download`、`/api/ssh/to/:id`）；其余请求必须使用 `Authorization` 头。凭据通过认证后，仍需持有相应的路由权限。
 
 ## 权限点参考
 
@@ -96,6 +96,7 @@
 | `apisix` | `GET /api/apisix/whitelist` | APISIX 管理（访问授权列出） |
 | `docker` | `GET /api/docker/info` | Docker 管理（服务信息） |
 | `docker` | `GET /api/docker/containers` | Docker 管理（容器列出） |
+| `docker` | `GET /api/docker/container/:id/logs` | 容器日志（JSON 快照和 SSE 实时日志共用；仅有模块或列表权限不够） |
 | `docker` | `GET /api/docker/images` | Docker 管理（镜像列出） |
 | `docker` | `GET /api/docker/networks` | Docker 管理（网络列出） |
 | `docker` | `GET /api/docker/volumes` | Docker 管理（卷列出） |
@@ -105,6 +106,7 @@
 | `swarm` | `PUT /api/swarm/node/:id/labels` | Swarm 管理（添加、修改、删除节点标签，可能触发服务重新调度） |
 | `swarm` | `GET /api/swarm/node/:id/services` | Swarm 管理（节点运行服务及本节点副本数） |
 | `swarm` | `GET /api/swarm/services` | Swarm 管理（服务列出） |
+| `swarm` | `GET /api/swarm/service/:id/logs` | 服务日志（JSON 快照和 SSE 实时日志共用；仅有模块或详情权限不够） |
 | `swarm` | `GET /api/swarm/tasks` | Swarm 管理（任务列出） |
 | `compose` | `GET /api/compose/docker/:name` | Compose 管理（读取配置） |
 | `compose` | `POST /api/compose/docker` | Compose 管理（部署） |

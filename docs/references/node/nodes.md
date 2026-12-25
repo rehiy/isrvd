@@ -133,7 +133,7 @@ isrvd_get "/docker/containers"
 
 ### `?token=` 的适用范围
 
-与 isrvd 原生规则一致：只有 WebSocket 升级请求，以及 isrvd 声明了 `QueryToken` 的 `GET` 路由（文件下载、容器文件下载、容器/Swarm 实时日志）可以用 `?token=` 认证。**其余请求包括所有写操作与节点管理接口，必须使用 `Authorization` 头**，否则返回 `401`。这样可避免令牌进入访问日志、浏览器历史和 `Referer`。
+与 isrvd 原生规则一致：只有 WebSocket 升级请求，以及 isrvd 声明了 `QueryToken` 的 `GET` 路由（如文件下载、容器文件下载、Docker 容器和 Swarm 服务的 `/logs`）可以用 `?token=` 认证。日志路由的 JSON 快照与 SSE 共用此认证规则及同一路由权限。**其余请求包括所有写操作与节点管理接口，必须使用 `Authorization` 头**，否则返回 `401`。这样可避免令牌进入访问日志、浏览器历史和 `Referer`。
 
 ---
 
