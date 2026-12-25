@@ -21,6 +21,7 @@ import (
 func TestAppAuditDelegation(t *testing.T) {
 	initAppConfig(t)
 	audit := system.NewAuditService()
+	t.Cleanup(func() { _ = audit.Close() })
 	app := &App{serviceGeneration: &serviceGeneration{auditSvc: audit}}
 	req := httptest.NewRequest(http.MethodPost, "/api/node", strings.NewReader(`{"key":"value"}`))
 	req.Header.Set("Content-Type", "application/json")
