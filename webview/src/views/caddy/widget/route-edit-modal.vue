@@ -505,7 +505,7 @@ export default toNative(RouteEditModal)
           <div v-if="canLoadUpstreamTargets">
             <label class="form-label">{{ $t('选择上游目标与端口') }}</label>
             <div class="grid grid-cols-[2fr_1fr] gap-2">
-              <UpstreamTargetSelect :model-value="formData.upstreamHost" :targets="upstreamTargets" :remote-loading="remoteTargetsLoading" :placeholder="$t('请输入 Host（IP、容器名或服务名）')" @update:model-value="setUpstreamHost" @select-target="selectUpstreamTarget" />
+              <UpstreamTargetSelect :model-value="formData.upstreamHost" :targets="upstreamTargets" :selected-key="selectedTargetKey" :remote-loading="remoteTargetsLoading" :placeholder="$t('请输入 Host（IP、容器名或服务名）')" @update:model-value="setUpstreamHost" @select-target="selectUpstreamTarget" />
               <ContainerPortSelect :model-value="formData.upstreamPort" :port-options="getPortOptions(formData.upstreamHost)" :placeholder="$t('请输入端口')" @update:model-value="setUpstreamPort" />
             </div>
             <p class="form-help">{{ $t('可选择本机容器、Swarm 服务、跨节点共享网络容器或端口转发，选择后自动填充下方第一个上游，也可手动输入') }}</p>

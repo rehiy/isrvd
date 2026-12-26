@@ -11,6 +11,7 @@ class Dropdown extends Vue {
     @Prop({ type: Number, default: 6 }) readonly offset!: number
     @Prop({ type: String, default: 'left' }) readonly align!: 'left' | 'right' | 'match' | 'match-right'
     @Prop({ type: String, default: undefined }) readonly maxWidth!: string | undefined
+    @Prop({ type: Number, default: 0 }) readonly minWidth!: number
     @Prop({ type: String, default: '360px' }) readonly maxHeight!: string
     @Prop({ type: Boolean, default: false }) readonly closeOnClick!: boolean
 
@@ -21,6 +22,7 @@ class Dropdown extends Vue {
     // ─── 数据属性 ───
     actualPlacement = 'bottom'
     panelStyle: Record<string, string> = {}
+    panelTarget: HTMLElement | string = 'body'
 
     // ─── 计算属性 ───
     get isOpen() {
@@ -72,7 +74,7 @@ class Dropdown extends Vue {
         // 计算 fixed 定位坐标
         const style: Record<string, string> = {
             left: gutter + 'px',
-            width: this.align === 'match' || this.align === 'match-right' ? rect.width + 'px' : 'max-content',
+            width: this.align === 'match' || this.align === 'match-right' ? Math.max(rect.width, this.minWidth) + 'px' : 'max-content',
             maxWidth: this.maxWidth ? `min(${this.maxWidth}, ${availableWidth}px)` : availableWidth + 'px',
         }
         const ownerLayer = this.containerRef.closest<HTMLElement>('.modal-backdrop')?.style.getPropertyValue('--modal-layer')
@@ -126,6 +128,8 @@ class Dropdown extends Vue {
 
     // ─── 生命周期 ───
     mounted() {
+        // 保持弹窗内的下拉控件在其焦点范围内，同时避开可滚动的表单主体。
+        this.panelTarget = this.containerRef.closest<HTMLElement>('[role="dialog"]') ?? 'body'
         document.addEventListener('click', this.handleClickOutside, true)
         window.addEventListener('resize', this.handleScroll)
         document.addEventListener('scroll', this.handleScroll, true)
@@ -150,8 +154,7 @@ export default toNative(Dropdown)
     <slot name="trigger" :open="isOpen" :toggle="() => isOpen = !isOpen" />
   </div>
 
-  <!-- 下拉面板 - Teleport 到 body 以避免 overflow 裁剪 -->
-  <Teleport to="body">
+  <Teleport :to="panelTarget">
     <Transition
       enter-active-class="transition duration-200 ease-out motion-reduce:transition-none"
       :enter-from-class="actualPlacement === 'top'

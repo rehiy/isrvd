@@ -67,7 +67,7 @@ describe('views/caddy/widget', () => {
         }
     })
 
-    it('fills reverse_proxy upstream from a shared-overlay remote container in RouteEditModal', async () => {
+    it('filters Caddy upstreams by node then network and counts each container once', async () => {
         clearUpstreamTargetCache()
         const pinia = createPinia()
         const portal = usePortal(pinia)
@@ -76,7 +76,10 @@ describe('views/caddy/widget', () => {
             { id: 'node-b-12345', name: '节点 B', status: 'active', hostname: 'host-b', os: 'linux', arch: 'amd64', createdAt: '', online: true, latency: 5, negotiated: true },
         ]
         vi.spyOn(api, 'caddyRouteSnapshot').mockResolvedValue({ success: true, payload: { revision: 'r1', routes: [] } })
-        vi.spyOn(api, 'dockerContainerList').mockResolvedValue({ success: true, payload: [] })
+        vi.spyOn(api, 'dockerContainerList').mockResolvedValue({
+            success: true,
+            payload: [{ id: 'l1', name: 'caddy-target', image: 'app:1', state: 'running', status: 'Up', ports: ['80/tcp'], networks: ['localnet', 'sdnet'], created: 1 }],
+        })
         vi.spyOn(api, 'dockerNetworkList').mockResolvedValue({
             success: true,
             payload: [{ id: 'ov-shared', name: 'sdnet', driver: 'overlay', subnet: '10.0.1.0/24', scope: 'swarm' }],
@@ -84,7 +87,11 @@ describe('views/caddy/widget', () => {
         vi.spyOn(api, 'swarmServiceList').mockResolvedValue({ success: true, payload: [] })
         vi.spyOn(api, 'nodeContainerList').mockResolvedValue({
             success: true,
-            payload: [{ id: 'r1', name: 'caddy-target', image: 'app:1', state: 'running', status: 'Up', ports: ['9000:8081/tcp'], networks: ['sdnet'], created: 1 }],
+            payload: [
+                { id: 'r1', name: 'caddy-target', image: 'app:1', state: 'running', status: 'Up', ports: ['9000:8081/tcp'], networks: ['sdnet', 'devnet'], created: 1 },
+                { id: 'r2', name: 'other-web', image: 'app:1', state: 'running', status: 'Up', ports: ['8082/tcp'], networks: ['sdnet'], created: 1 },
+                { id: 'r3', name: 'isolated', image: 'app:1', state: 'running', status: 'Up', ports: [], networks: ['private'], created: 1 },
+            ],
         })
         vi.spyOn(api, 'nodeNetworkList').mockResolvedValue({
             success: true,
@@ -98,9 +105,35 @@ describe('views/caddy/widget', () => {
             wrapper.vm.show(null)
             await flushPromises()
             await wrapper.get('input[role="combobox"]').trigger('focus')
-            await wrapper.get('button.select-item-primary').trigger('click')
+            const list = wrapper.get('[role="listbox"]')
+            const buttons = wrapper.get('[role="group"][aria-label="节点"]').findAll('button')
+            expect(buttons.map(b => b.text())).toEqual(['全部', '本机 1', '节点 B 3'])
+            expect(list.findAll('[role="option"]')).toHaveLength(3)
+            const network = wrapper.get<HTMLSelectElement>('select[aria-label="网络"]')
+            await network.setValue('sdnet')
+            expect(list.findAll('[role="option"]')).toHaveLength(3)
+            expect(list.text()).not.toContain('不可直连')
+            await buttons[2].trigger('click')
+            expect(network.element.value).toBe('')
+            expect(Array.from(network.element.options, opt => opt.value)).toEqual(['', 'sdnet', 'devnet', 'private'])
+            await network.setValue('private')
+            expect(list.text()).toContain('不可直连')
+            expect(list.findAll('[role="option"]')).toHaveLength(0)
+            await network.setValue('devnet')
+            expect(list.findAll('[role="option"]')).toHaveLength(1)
+            expect(list.text()).not.toContain('other-web')
+            expect(list.text()).not.toContain('不可直连')
+            await list.get('[role="option"]').trigger('click')
             const upstreamTextarea = wrapper.get<HTMLTextAreaElement>('textarea[placeholder="请输入上游地址"]')
             expect(upstreamTextarea.element.value).toBe('caddy-target:8081')
+            await wrapper.get('input[role="combobox"]').trigger('focus')
+            await wrapper.get('button[title="全部"]').trigger('click')
+            const selected = wrapper.findAll('[role="option"][aria-selected="true"]')
+            expect(selected).toHaveLength(1)
+            expect(selected[0].text()).toContain(':8081')
+            await wrapper.get('button[title="本机"]').trigger('click')
+            await wrapper.get('[role="option"]').trigger('click')
+            expect(upstreamTextarea.element.value).toBe('caddy-target:80')
         } finally {
             wrapper.unmount()
             vi.restoreAllMocks()

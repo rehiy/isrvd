@@ -368,7 +368,7 @@ export default toNative(UpstreamEditModal)
           <div v-for="(node, index) in formData.nodes" :key="index" class="grid grid-cols-12 gap-2 p-3 items-start">
             <div class="col-span-12 md:col-span-5">
               <label class="form-label">Host</label>
-              <UpstreamTargetSelect v-if="canLoadUpstreamTargets" :model-value="node.host" :targets="upstreamTargets" :remote-loading="remoteTargetsLoading" :placeholder="$t('请输入 Host（IP、容器名或服务名）')" @update:model-value="updateNode(index, 'host', $event)" @select-target="selectTarget(index, $event)" />
+              <UpstreamTargetSelect v-if="canLoadUpstreamTargets" :model-value="node.host" :targets="upstreamTargets" :selected-key="selectedTargetKeys[index]" :remote-loading="remoteTargetsLoading" :placeholder="$t('请输入 Host（IP、容器名或服务名）')" @update:model-value="updateNode(index, 'host', $event)" @select-target="selectTarget(index, $event)" />
               <input v-else v-model="node.host" type="text" class="input" :placeholder="$t('请输入 Host（IP 或域名）')" />
               <p class="form-help">{{ $t('例如：127.0.0.1 或 nginx') }}</p>
             </div>

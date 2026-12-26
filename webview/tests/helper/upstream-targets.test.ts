@@ -178,7 +178,7 @@ describe('helper/upstream-targets', () => {
         })
 
         expect(targets.find(t => t.host === 'old')).toBeUndefined()
-        expect(targets.find(t => t.key === 'local:local-dup:sdnet')?.conflict).toBe(true)
+        expect(targets.find(t => t.key === 'local:local-dup')?.conflict).toBe(true)
         expect(targets.find(t => t.key === 'remote:node-b-12345:r-dup')?.conflict).toBe(true)
         expect(targets.find(t => t.key === 'remote:node-b-12345:r-ok')).toMatchObject({
             kind: 'remote_overlay',

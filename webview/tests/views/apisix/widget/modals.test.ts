@@ -323,7 +323,7 @@ describe('views/apisix/widget', () => {
         }
     })
 
-    it('fills host and port from a shared-overlay remote container in RouteEditModal and UpstreamEditModal', async () => {
+    it('uses the selected node’s port for a same-name host in both APISIX editors', async () => {
         clearUpstreamTargetCache()
         const pinia = createPinia()
         const portal = usePortal(pinia)
@@ -334,7 +334,10 @@ describe('views/apisix/widget', () => {
         vi.spyOn(api, 'apisixPluginConfigList').mockResolvedValue({ success: true, payload: [] })
         vi.spyOn(api, 'apisixUpstreamList').mockResolvedValue({ success: true, payload: [] })
         vi.spyOn(api, 'apisixPluginList').mockResolvedValue({ success: true, payload: {} })
-        vi.spyOn(api, 'dockerContainerList').mockResolvedValue({ success: true, payload: [] })
+        vi.spyOn(api, 'dockerContainerList').mockResolvedValue({
+            success: true,
+            payload: [{ id: 'l1', name: 'compose-api', image: 'api:2', state: 'running', status: 'Up', ports: ['9090/tcp'], networks: ['sdnet'], created: 1 }],
+        })
         vi.spyOn(api, 'dockerNetworkList').mockResolvedValue({
             success: true,
             payload: [{ id: 'ov-shared', name: 'sdnet', driver: 'overlay', subnet: '10.0.1.0/24', scope: 'swarm' }],
@@ -356,6 +359,7 @@ describe('views/apisix/widget', () => {
             await routeWrapper.vm.show(null, [])
             await flushPromises()
             await routeWrapper.get('input[role="combobox"]').trigger('focus')
+            await routeWrapper.get('button[title="节点 B"]').trigger('click')
             await routeWrapper.get('button.select-item-primary').trigger('click')
             expect(routeWrapper.get<HTMLInputElement>('input[role="combobox"]').element.value).toBe('compose-api')
             expect(routeWrapper.get<HTMLSelectElement>('select.input').element.value).toBe('3000')
@@ -370,6 +374,7 @@ describe('views/apisix/widget', () => {
             await upstreamWrapper.vm.show(null)
             await flushPromises()
             await upstreamWrapper.get('input[role="combobox"]').trigger('focus')
+            await upstreamWrapper.get('button[title="节点 B"]').trigger('click')
             await upstreamWrapper.get('button.select-item-primary').trigger('click')
             expect(upstreamWrapper.get<HTMLInputElement>('input[role="combobox"]').element.value).toBe('compose-api')
             const portSelect = upstreamWrapper.findAll<HTMLSelectElement>('select.input').find(s => s.element.value === '3000')

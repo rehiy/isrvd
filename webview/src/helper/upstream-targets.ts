@@ -19,7 +19,7 @@ export type UpstreamTargetKind =
     | 'portmap'
     | 'remote_unreachable'
 
-export type UpstreamTargetFilter = 'all' | 'local' | 'swarm' | 'remote' | 'portmap'
+export type UpstreamTargetFilter = 'all' | 'local' | 'swarm' | `remote:${string}` | 'portmap'
 
 export interface UpstreamPortOption {
     port: string
@@ -56,12 +56,9 @@ export interface UpstreamTarget {
     ports: UpstreamPortOption[]
     title: string
     subtitle: string
-    groupKey: string
-    groupLabel: string
-    groupColorKey: string
-    nodeId?: string
+    nodeId: string
     nodeName?: string
-    network?: string
+    networks?: string[]
     composeProject?: string
     state?: string
     conflict?: boolean
@@ -265,48 +262,31 @@ export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): Upstream
 
     const targets: UpstreamTarget[] = []
 
-    // 1. 本机容器（按所属网络分组，延续既有 ContainerSelect 语义）
+    // 1. 本机容器按实例去重，网络仅用于筛选，不改变上游地址。
     for (const c of runningLocal) {
         const ports = parseContainerPorts(c.ports)
-        const defaultPort = ports[0]?.port || ''
         const composeProject = c.labels?.[COMPOSE_PROJECT_LABEL] || undefined
-        const nets = c.networks?.length ? [...c.networks] : ['默认']
-        nets.sort((a, b) => {
-            if (a === '默认') {
-                return 1
-            }
-            if (b === '默认') {
-                return -1
-            }
-            return a.localeCompare(b)
-        })
-        for (const net of nets) {
-            const overlayId = localOverlayByName.get(net)
-            const conflict = isConflict(overlayId, c.name)
-            const subtitleParts = [c.state, c.id]
-            if (composeProject) {
-                subtitleParts.push(composeProject)
-            }
-            targets.push({
-                key: `local:${c.id}:${net}`,
-                kind: 'local_container',
-                selectable: true,
-                host: c.name,
-                defaultPort,
-                ports,
-                title: c.name,
-                subtitle: subtitleParts.join(' · '),
-                groupKey: `local:${net}`,
-                groupLabel: net,
-                groupColorKey: net,
-                nodeId: currentNodeId,
-                network: net,
-                composeProject,
-                state: c.state,
-                conflict,
-                searchText: [c.name, c.id, net, composeProject || ''].join(' ').toLowerCase(),
-            })
+        const networks = c.networks || []
+        const subtitleParts = [c.state, c.id]
+        if (composeProject) {
+            subtitleParts.push(composeProject)
         }
+        targets.push({
+            key: `local:${c.id}`,
+            kind: 'local_container',
+            selectable: true,
+            host: c.name,
+            defaultPort: ports[0]?.port || '',
+            ports,
+            title: c.name,
+            subtitle: subtitleParts.join(' · '),
+            nodeId: currentNodeId,
+            networks,
+            composeProject,
+            state: c.state,
+            conflict: networks.some(net => isConflict(localOverlayByName.get(net), c.name)),
+            searchText: [c.name, c.id, ...networks, composeProject || ''].join(' ').toLowerCase(),
+        })
     }
 
     // 2. Swarm 服务
@@ -331,11 +311,8 @@ export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): Upstream
             ports,
             title: svc.name,
             subtitle: subtitleParts.join(' · '),
-            groupKey: 'swarm',
-            groupLabel: 'Swarm 服务',
-            groupColorKey: 'swarm',
             nodeId: currentNodeId,
-            network: networkText || undefined,
+            networks: svc.networks,
             searchText: [svc.name, svc.id, svc.image, networkText].join(' ').toLowerCase(),
         })
     }
@@ -359,18 +336,15 @@ export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): Upstream
                 }
             }
             const composeProject = c.labels?.[COMPOSE_PROJECT_LABEL] || undefined
+            const networks = c.networks || []
+            const searchText = [c.name, c.id, snap.nodeName, ...networks, ...matched.map(m => m.localName), composeProject].join(' ').toLowerCase()
             if (matched.length > 0) {
-                const primary = matched[0]
-                const allSharedNames = matched.map(m => m.localName).join(', ')
                 const ports = parseContainerPorts(c.ports)
                 const defaultPort = ports[0]?.port || ''
                 const conflict = matched.some(m => isConflict(m.id, c.name))
                 const subtitleParts = [c.state, c.id]
                 if (composeProject) {
                     subtitleParts.push(composeProject)
-                }
-                if (matched.length > 1) {
-                    subtitleParts.push(allSharedNames)
                 }
                 targets.push({
                     key: `remote:${snap.nodeId}:${c.id}`,
@@ -381,16 +355,13 @@ export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): Upstream
                     ports,
                     title: c.name,
                     subtitle: subtitleParts.join(' · '),
-                    groupKey: `remote:${snap.nodeId}`,
-                    groupLabel: `${snap.nodeName} · ${primary.localName}`,
-                    groupColorKey: `remote:${snap.nodeId}`,
                     nodeId: snap.nodeId,
                     nodeName: snap.nodeName,
-                    network: primary.localName,
+                    networks,
                     composeProject,
                     state: c.state,
                     conflict,
-                    searchText: [c.name, c.id, snap.nodeName, allSharedNames, composeProject || ''].join(' ').toLowerCase(),
+                    searchText,
                 })
             } else {
                 const disabledReason = sharedMap.size === 0 ? '未与当前节点共享 overlay 网络' : '未加入共享网络'
@@ -407,15 +378,13 @@ export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): Upstream
                     ports: [],
                     title: c.name,
                     subtitle: subtitleParts.join(' · '),
-                    groupKey: `unreachable:${snap.nodeId}`,
-                    groupLabel: snap.nodeName,
-                    groupColorKey: `unreachable:${snap.nodeId}`,
                     nodeId: snap.nodeId,
                     nodeName: snap.nodeName,
+                    networks,
                     composeProject,
                     state: c.state,
                     disabledReason,
-                    searchText: [c.name, c.id, snap.nodeName, composeProject || ''].join(' ').toLowerCase(),
+                    searchText,
                 })
             }
         }
@@ -454,9 +423,6 @@ export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): Upstream
                     ports: [{ port, proto: 'tcp' }],
                     title,
                     subtitle,
-                    groupKey: 'portmap',
-                    groupLabel: '端口转发',
-                    groupColorKey: 'portmap',
                     nodeId: node.id,
                     nodeName: node.name,
                     searchText: [node.name, rule.name || '', host, port, rule.target].join(' ').toLowerCase(),
