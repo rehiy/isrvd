@@ -345,7 +345,10 @@ describe('views/apisix/widget', () => {
         vi.spyOn(api, 'swarmServiceList').mockResolvedValue({ success: true, payload: [] })
         vi.spyOn(api, 'nodeContainerList').mockResolvedValue({
             success: true,
-            payload: [{ id: 'r1', name: 'compose-api', image: 'api:1', state: 'running', status: 'Up', ports: ['8080:3000/tcp'], networks: ['sdnet'], created: 1 }],
+            payload: [
+                { id: 'r1', name: 'compose-api', image: 'api:1', state: 'running', status: 'Up', ports: ['8080:3000/tcp'], networks: ['sdnet'], created: 1 },
+                { id: 'r2', name: 'standby', image: 'api:1', state: 'running', status: 'Up', ports: [], networks: ['sdnet'], created: 1 },
+            ],
         })
         vi.spyOn(api, 'nodeNetworkList').mockResolvedValue({
             success: true,
@@ -363,6 +366,9 @@ describe('views/apisix/widget', () => {
             await routeWrapper.get('button.select-item-primary').trigger('click')
             expect(routeWrapper.get<HTMLInputElement>('input[role="combobox"]').element.value).toBe('compose-api')
             expect(routeWrapper.get<HTMLSelectElement>('select.input').element.value).toBe('3000')
+            await routeWrapper.get('input[role="combobox"]').trigger('focus')
+            await routeWrapper.get('[title="standby"]').trigger('click')
+            expect(routeWrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]').element.value).toBe('')
         } finally {
             routeWrapper.unmount()
         }
@@ -379,6 +385,8 @@ describe('views/apisix/widget', () => {
             expect(upstreamWrapper.get<HTMLInputElement>('input[role="combobox"]').element.value).toBe('compose-api')
             const portSelect = upstreamWrapper.findAll<HTMLSelectElement>('select.input').find(s => s.element.value === '3000')
             expect(portSelect).toBeDefined()
+            await upstreamWrapper.get('input[role="combobox"]').setValue('')
+            expect(upstreamWrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]').element.value).toBe('')
         } finally {
             upstreamWrapper.unmount()
             vi.restoreAllMocks()

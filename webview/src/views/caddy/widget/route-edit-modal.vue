@@ -224,22 +224,16 @@ class RouteEditModal extends Vue {
     }
 
     syncSelectedUpstream() {
-        const host = this.formData.upstreamHost.trim()
-        const port = this.formData.upstreamPort.trim()
-        if (!host) {
-            return
-        }
-        const lines = this.formData.upstreams.split('\n').map(t => t.trim()).filter(Boolean)
-        const upstream = formatHostPort(host, port)
-        this.formData.upstreams = [upstream, ...lines.slice(1)].join('\n')
+        // 清空时保留第一行的位置，避免重新选择后覆盖备用上游。
+        const lines = this.formData.upstreams.split('\n')
+        lines[0] = formatHostPort(this.formData.upstreamHost, this.formData.upstreamPort)
+        this.formData.upstreams = lines.join('\n')
     }
 
     selectUpstreamTarget(target: UpstreamTarget) {
         this.selectedTargetKey = target.key
         this.formData.upstreamHost = target.host
-        if (target.defaultPort) {
-            this.formData.upstreamPort = target.defaultPort
-        }
+        this.formData.upstreamPort = target.defaultPort
         this.syncSelectedUpstream()
     }
 
@@ -247,7 +241,7 @@ class RouteEditModal extends Vue {
         this.selectedTargetKey = ''
         this.formData.upstreamHost = host
         const port = findTargetPortsByHost(this.upstreamTargets, host)[0]?.port || ''
-        if (port) {
+        if (port || !host.trim()) {
             this.formData.upstreamPort = port
         }
         this.syncSelectedUpstream()
@@ -259,7 +253,7 @@ class RouteEditModal extends Vue {
     }
 
     syncSelectedFromText() {
-        const first = this.formData.upstreams.split('\n').map(t => t.trim()).filter(Boolean)[0] || ''
+        const first = this.formData.upstreams.split('\n', 1)[0]
         const { host, port } = parseHostPort(first)
         if (host !== this.formData.upstreamHost) {
             this.selectedTargetKey = ''

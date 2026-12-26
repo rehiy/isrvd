@@ -184,9 +184,7 @@ class UpstreamEditModal extends Vue {
         }
         this.selectedTargetKeys = { ...this.selectedTargetKeys, [index]: target.key }
         node.host = target.host
-        if (target.defaultPort) {
-            node.port = target.defaultPort
-        }
+        node.port = target.defaultPort
     }
 
     updateNode(index: number, field: 'host' | 'port', value: string) {
@@ -200,9 +198,9 @@ class UpstreamEditModal extends Vue {
             this.selectedTargetKeys = nextKeys
         }
         node[field] = value
-        if (field === 'host' && value.trim()) {
+        if (field === 'host') {
             const port = findTargetPortsByHost(this.upstreamTargets, value)[0]?.port || ''
-            if (port) {
+            if (port || !value.trim()) {
                 node.port = port
             }
         }

@@ -67,6 +67,46 @@ describe('views/caddy/widget', () => {
         }
     })
 
+    it('clears stale ports and edits just the first upstream when switching or clearing a Caddy target', async () => {
+        clearUpstreamTargetCache()
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.spyOn(portal, 'hasPerm').mockImplementation(key => key === 'GET /api/docker/containers')
+        vi.spyOn(api, 'caddyRouteSnapshot').mockResolvedValue({ success: true, payload: { revision: 'r1', routes: [] } })
+        vi.spyOn(api, 'dockerContainerList').mockResolvedValue({
+            success: true,
+            payload: [
+                { id: 'c1', name: 'server', image: 'app:1', state: 'running', status: 'Up', ports: ['8080/tcp'], created: 1 },
+                { id: 'c2', name: 'scheduler', image: 'app:1', state: 'running', status: 'Up', ports: [], created: 1 },
+            ],
+        })
+        const wrapper = mount(RouteEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true, CodeEditor: true } },
+        })
+        try {
+            wrapper.vm.show(null)
+            await flushPromises()
+            const host = wrapper.get('input[role="combobox"]')
+            const upstreams = wrapper.get<HTMLTextAreaElement>('textarea[placeholder="请输入上游地址"]')
+            await upstreams.setValue('server:8080\nbackup:9000')
+            await host.trigger('focus')
+            await wrapper.findAll('[role="option"]')[1].trigger('click')
+            expect(wrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]').element.value).toBe('')
+            expect(upstreams.element.value).toBe('scheduler\nbackup:9000')
+            await host.setValue('')
+            expect(upstreams.element.value.trim()).toBe('backup:9000')
+            await host.setValue('server')
+            expect(upstreams.element.value).toBe('server:8080\nbackup:9000')
+            await upstreams.setValue('server:8080')
+            await host.setValue('')
+            expect(upstreams.element.value).toBe('')
+            expect(wrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]').element.value).toBe('')
+        } finally {
+            wrapper.unmount()
+            vi.restoreAllMocks()
+        }
+    })
+
     it('filters Caddy upstreams by node then network and counts each container once', async () => {
         clearUpstreamTargetCache()
         const pinia = createPinia()

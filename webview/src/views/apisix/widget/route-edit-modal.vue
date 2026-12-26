@@ -255,9 +255,7 @@ class RouteEditModal extends Vue {
         }
         this.selectedTargetKey = target.key
         node.host = target.host
-        if (target.defaultPort) {
-            node.port = target.defaultPort
-        }
+        node.port = target.defaultPort
         this.formData.upstream_nodes = next
     }
 
@@ -271,9 +269,9 @@ class RouteEditModal extends Vue {
             this.selectedTargetKey = ''
         }
         node[field] = value
-        if (field === 'host' && value.trim()) {
+        if (field === 'host') {
             const port = findTargetPortsByHost(this.upstreamTargets, value)[0]?.port || ''
-            if (port) {
+            if (port || !value.trim()) {
                 node.port = port
             }
         }
