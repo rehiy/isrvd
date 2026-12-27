@@ -203,9 +203,10 @@ export default toNative(SwarmOverview)
 <template>
   <div>
     <header class="resource-section-header mb-4">
-      <div class="resource-section-heading">
+      <div class="resource-section-heading flex-wrap">
         <span class="row-icon resource-service-icon"><i class="fas fa-circle-nodes" aria-hidden="true"></i></span>
         <h2 class="resource-section-title">{{ $t('Swarm 集群') }}</h2>
+        <span v-if="swarmInfo?.versions?.length" class="badge-xs badge-muted break-all">{{ swarmInfo.versions.join(', ') }}</span>
       </div>
       <div v-if="canMonitor && services.length" class="ml-auto flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
         <div class="tab-group" :aria-label="$t('资源占用前三名')" role="group">

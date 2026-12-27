@@ -2,6 +2,7 @@ package swarm
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/docker/docker/api/types/swarm"
@@ -60,7 +61,11 @@ func (s *SwarmService) Info(ctx context.Context) (map[string]any, error) {
 	}
 
 	var managers, workers int
+	versions := []string{}
 	for _, n := range nodes {
+		if version := n.Description.Engine.EngineVersion; version != "" {
+			versions = append(versions, version)
+		}
 		if n.Spec.Role == swarm.NodeRoleManager {
 			managers++
 		} else {
@@ -68,7 +73,9 @@ func (s *SwarmService) Info(ctx context.Context) (map[string]any, error) {
 		}
 	}
 
+	slices.Sort(versions)
 	return map[string]any{
+		"versions":  slices.Compact(versions),
 		"clusterID": info.ID,
 		"createdAt": info.Meta.CreatedAt.Format(time.RFC3339),
 		"nodes":     len(nodes),

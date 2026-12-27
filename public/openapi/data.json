@@ -9302,6 +9302,13 @@
           "ts": {
             "description": "成功采样的 Unix 秒",
             "type": "integer"
+          },
+          "versions": {
+            "description": "运行版本",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -9884,6 +9891,13 @@
           "ts": {
             "description": "成功采样的 Unix 秒",
             "type": "integer"
+          },
+          "versions": {
+            "description": "运行版本",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -11399,6 +11413,10 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "version": {
+            "description": "Docker 引擎版本",
+            "type": "string"
           },
           "volumesTotal": {
             "description": "卷总数",

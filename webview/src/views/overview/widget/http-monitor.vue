@@ -9,7 +9,7 @@ import { formatMonitorBytes } from '@/helper/monitor'
 
 import MonitorLineChart from '@/component/monitor-line-chart.vue'
 
-@Component({ components: { MonitorLineChart } })
+@Component({ components: { MonitorLineChart }, emits: ['version'] })
 class HttpMonitor extends Vue {
     @Prop({ type: String, required: true }) readonly chartPrefix!: string
     @Prop({ type: String, required: true }) readonly color!: string
@@ -42,10 +42,22 @@ class HttpMonitor extends Vue {
         return this.request !== null
     }
 
-    get reading(): HttpMonitorValues {
+    get currentRecord() {
         return this.response && this.response.interval > 0 && ['ready', 'partial', 'warming'].includes(this.response.state) && !this.response.stale && !this.failed
-            ? this.response.latest?.data ?? {} : {}
+            ? this.response.latest : undefined
     }
+    get reading(): HttpMonitorValues {
+        return this.currentRecord?.data ?? {}
+    }
+    get version() {
+        return this.currentRecord?.versions?.join(', ') ?? ''
+    }
+
+    @Watch('version')
+    onVersionChange(version: string) {
+        this.$emit('version', version)
+    }
+
     get cards() {
         const values = this.reading
         return [

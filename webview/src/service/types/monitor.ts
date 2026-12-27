@@ -154,6 +154,7 @@ export interface HttpMonitorValues {
 export interface HttpMonitorRecord<T extends HttpMonitorValues = HttpMonitorValues> {
     ts: number
     epoch: string
+    versions?: string[]
     data: T
 }
 

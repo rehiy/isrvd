@@ -20,6 +20,9 @@ import WorkloadsOverview from './widget/workloads.vue'
 })
 class Overview extends Vue {
     portal = usePortal()
+    dockerVersion = ''
+    apisixVersion = ''
+    caddyVersion = ''
     selfContainer: DockerContainerInfo | null = null
     readonly monitorRanges = [{ label: '5分钟', seconds: 300 }, { label: '1小时', seconds: 3600 }, { label: '6小时', seconds: 21600 }]
     apisixRange = 300
@@ -142,13 +145,14 @@ export default toNative(Overview)
       </SystemOverview>
 
       <section v-if="canViewWorkloads || portal.hasPerm('GET /api/docker/info')" class="card resource-panel resource-service-docker">
-        <WorkloadsOverview v-if="canViewWorkloads" ref="workloadsRef" @self-container="selfContainer = $event" />
-        <div v-else class="resource-section-heading mb-4">
+        <WorkloadsOverview v-if="canViewWorkloads" ref="workloadsRef" :version="portal.hasPerm('GET /api/docker/info') ? dockerVersion : ''" @self-container="selfContainer = $event" />
+        <div v-else class="resource-section-heading mb-4 flex-wrap">
           <span class="row-icon resource-service-icon"><i class="fab fa-docker"></i></span>
           <h2 class="resource-section-title">{{ $t('Docker 服务') }}</h2>
+          <span v-if="dockerVersion" class="badge-xs badge-muted break-all">{{ dockerVersion }}</span>
         </div>
         <div v-if="portal.hasPerm('GET /api/docker/info')" :class="{ 'mt-4 border-t border-slate-200/70 pt-3': canViewWorkloads }">
-          <DockerOverview ref="dockerRef" :compact="canViewWorkloads" />
+          <DockerOverview ref="dockerRef" :compact="canViewWorkloads" @version="dockerVersion = $event" />
         </div>
       </section>
 
@@ -162,13 +166,14 @@ export default toNative(Overview)
         <div class="resource-section-heading mb-4 flex-wrap">
           <span class="row-icon resource-service-icon"><i class="fas fa-route"></i></span>
           <h2 class="resource-section-title">{{ $t('APISIX 网关') }}</h2>
+          <span v-if="apisixVersion && portal.hasPerm('GET /api/monitor/apisix')" class="badge-xs badge-muted break-all">{{ apisixVersion }}</span>
           <div v-if="portal.hasPerm('GET /api/monitor/apisix')" class="tab-group ml-auto shrink-0" role="group" :aria-label="$t('时间范围')">
             <button v-for="item in monitorRanges" :key="item.seconds" type="button" :class="['tab-btn', apisixRange === item.seconds ? 'tab-btn-active' : 'tab-btn-inactive']" :aria-pressed="apisixRange === item.seconds" @click="apisixRange = item.seconds">
               {{ $t(item.label) }}
             </button>
           </div>
         </div>
-        <ApisixOverview ref="apisixRef" :range="apisixRange" />
+        <ApisixOverview ref="apisixRef" :range="apisixRange" @version="apisixVersion = $event" />
       </section>
 
       <!-- Caddy 概览区块 -->
@@ -176,13 +181,14 @@ export default toNative(Overview)
         <div class="resource-section-heading mb-4 flex-wrap">
           <span class="row-icon resource-service-icon"><i class="fas fa-shield"></i></span>
           <h2 class="resource-section-title">{{ $t('Caddy 网关') }}</h2>
+          <span v-if="caddyVersion && portal.hasPerm('GET /api/monitor/caddy')" class="badge-xs badge-muted break-all">{{ caddyVersion }}</span>
           <div v-if="portal.hasPerm('GET /api/monitor/caddy')" class="tab-group ml-auto shrink-0" role="group" :aria-label="$t('时间范围')">
             <button v-for="item in monitorRanges" :key="item.seconds" type="button" :class="['tab-btn', caddyRange === item.seconds ? 'tab-btn-active' : 'tab-btn-inactive']" :aria-pressed="caddyRange === item.seconds" @click="caddyRange = item.seconds">
               {{ $t(item.label) }}
             </button>
           </div>
         </div>
-        <CaddyOverview ref="caddyRef" :range="caddyRange" />
+        <CaddyOverview ref="caddyRef" :range="caddyRange" @version="caddyVersion = $event" />
       </section>
     </div>
 

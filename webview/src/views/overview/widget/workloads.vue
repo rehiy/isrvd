@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -20,6 +20,7 @@ interface ContainerReading extends ReturnType<typeof containerResourceValues> {
 @Component({ components: { WorkloadTrend }, emits: ['self-container'] })
 class WorkloadsOverview extends Vue {
     portal = usePortal()
+    @Prop({ default: '' }) readonly version!: string
     containers: DockerContainerInfo[] | null = null
     readings = new Map<string, ContainerReading>()
     unhealthyIDs: Set<string> | null = null
@@ -307,6 +308,7 @@ export default toNative(WorkloadsOverview)
       <div class="resource-section-heading flex-wrap">
         <span class="row-icon resource-service-icon"><i class="fab fa-docker" aria-hidden="true"></i></span>
         <h2 class="resource-section-title">{{ $t('Docker 服务') }}</h2>
+        <span v-if="version" class="badge-xs badge-muted break-all">{{ version }}</span>
         <span v-if="pausedCount" class="badge-sm badge-muted tabular-nums">{{ $t('暂停 {0}', pausedCount) }}</span>
         <span
           v-if="canMonitor && runningContainers.length && rankingSamples.length < runningContainers.length"

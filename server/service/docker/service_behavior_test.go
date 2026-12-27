@@ -75,13 +75,13 @@ func TestDockerServiceConstructionAndInfo(t *testing.T) {
 	if err := selfContainerGuard(ctx, svc.Raw(), "abc", "stop"); err != nil {
 		t.Fatalf("stop without self ID = %v", err)
 	}
-	f.reply(http.MethodGet, "/info", `{"ID":"daemon","IndexServerAddress":"https://index.example.invalid","RegistryConfig":{"Mirrors":["https://mirror.example.invalid"]}}`)
+	f.reply(http.MethodGet, "/info", `{"ID":"daemon","ServerVersion":"29.1.3","IndexServerAddress":"https://index.example.invalid","RegistryConfig":{"Mirrors":["https://mirror.example.invalid"]}}`)
 	f.reply(http.MethodGet, "/containers/json", `[{"Id":"c1","State":"running"},{"Id":"c2","State":"paused"},{"Id":"c3","State":"exited"}]`)
 	f.reply(http.MethodGet, "/images/json", `[{"Id":"sha256:a"}]`)
 	f.reply(http.MethodGet, "/volumes", `{"Volumes":[{"Name":"v1"}]}`)
 	f.reply(http.MethodGet, "/networks", `[{"Id":"n1"}]`)
 	info, err := svc.Info(ctx)
-	if err != nil || info.ContainersRunning != 1 || info.ContainersPaused != 1 || info.ContainersStopped != 1 ||
+	if err != nil || info.Version != "29.1.3" || info.ContainersRunning != 1 || info.ContainersPaused != 1 || info.ContainersStopped != 1 ||
 		info.ImagesTotal != 1 || info.VolumesTotal != 1 || info.NetworksTotal != 1 ||
 		len(info.RegistryMirrors) != 1 || info.IndexServerAddress != "https://index.example.invalid" {
 		t.Fatalf("Info = %+v, %v", info, err)

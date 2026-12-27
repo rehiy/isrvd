@@ -8,6 +8,7 @@ export const COMPOSE_SERVICE_LABEL = 'com.docker.compose.service'
 // ─── Docker 概览 ───
 
 export interface DockerInfo {
+    version?: string
     containersRunning: number
     containersStopped: number
     containersPaused: number

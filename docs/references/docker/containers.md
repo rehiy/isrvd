@@ -10,6 +10,7 @@ isrvd_get "/docker/info"
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
+| version | string? | Docker 引擎实际版本，未知时省略 |
 | containersRunning | number | 运行中容器数 |
 | containersStopped | number | 已停止容器数（非 running/paused 均计入） |
 | containersPaused | number | 已暂停容器数 |

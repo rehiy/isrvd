@@ -209,3 +209,19 @@ func TestMonitorConverterResetAndIdentity(t *testing.T) {
 		t.Fatalf("sample = %+v / %q (%v)", recordOut, state, err)
 	}
 }
+
+func TestMonitorVersions(t *testing.T) {
+	converter := NewMonitorConverter(time.Minute)
+	now := time.Now()
+	record, state, err := converter.Sample([]byte(`apisix_node_info{hostname="a",version="3.14.0"} 1
+apisix_node_info{hostname="b",version="3.13.0"} 1
+apisix_node_info{hostname="c",version="3.14.0"} 1
+`), now)
+	if err != nil || state != "partial" || record == nil || strings.Join(record.Versions, ",") != "3.13.0,3.14.0" {
+		t.Fatalf("sample = %+v, %s, %v", record, state, err)
+	}
+	record, state, err = converter.Sample([]byte(`apisix_node_info{hostname="a"} 1`+"\n"), now.Add(time.Second))
+	if err != nil || record != nil || state != "no_metrics" {
+		t.Fatalf("old version sample = %+v, %s, %v", record, state, err)
+	}
+}

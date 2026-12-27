@@ -3,6 +3,7 @@ import type { ComposeConfigDetail } from './compose'
 // ─── Docker Swarm ───
 
 export interface SwarmInfo {
+    versions?: string[]
     clusterID: string
     createdAt: string
     nodes: number

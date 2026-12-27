@@ -127,3 +127,23 @@ func withoutMetricTypes(text []byte) []byte {
 	}
 	return []byte(strings.Join(lines, "\n"))
 }
+
+func TestMonitorVersions(t *testing.T) {
+	converter := NewMonitorConverter(time.Minute)
+	now := time.Now()
+	record, state, err := converter.Sample([]byte(`go_build_info{path="github.com/caddyserver/caddy/v2",version="v2.10.2"} 1
+`), now)
+	if err != nil || state != "partial" || record == nil || len(record.Versions) != 1 || record.Versions[0] != "v2.10.2" {
+		t.Fatalf("sample = %+v, %s, %v", record, state, err)
+	}
+	for _, metric := range []string{
+		`go_build_info{path="caddy",version="(devel)"} 1`,
+		`go_build_info{path="github.com/example/other",version="v1.0.0"} 1`,
+		`go_info{version="go1.25.0"} 1`,
+	} {
+		record, state, err = converter.Sample([]byte(metric+"\n"), now.Add(time.Second))
+		if err != nil || record != nil || state != "no_metrics" {
+			t.Fatalf("unknown version sample = %+v, %s, %v", record, state, err)
+		}
+	}
+}

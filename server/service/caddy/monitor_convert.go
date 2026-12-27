@@ -19,9 +19,10 @@ type MonitorValues struct {
 }
 
 type MonitorRecord struct {
-	Ts    int64         `json:"ts"`
-	Epoch string        `json:"epoch"`
-	Data  MonitorValues `json:"data"`
+	Ts       int64         `json:"ts"`
+	Epoch    string        `json:"epoch"`
+	Data     MonitorValues `json:"data"`
+	Versions []string      `json:"versions,omitempty"` // 运行版本
 }
 
 // MonitorConverter contains only the source metric baseline, never history or scheduling.
@@ -37,7 +38,7 @@ func (m *MonitorConverter) Reset() { m.baseline.Reset() }
 
 func (m *MonitorConverter) Sample(text []byte, now time.Time) (*MonitorRecord, string, error) {
 	families, err := prometheus.DecodeMetrics(text, map[string]string{
-		"process_start_time_seconds": "gauge", "caddy_http_requests_total": "counter", "caddy_http_requests_in_flight": "gauge",
+		"go_build_info": "gauge", "process_start_time_seconds": "gauge", "caddy_http_requests_total": "counter", "caddy_http_requests_in_flight": "gauge",
 		"caddy_http_request_duration_seconds": "histogram", "caddy_http_request_size_bytes": "histogram", "caddy_http_response_size_bytes": "histogram",
 	})
 	if err != nil {
@@ -45,9 +46,18 @@ func (m *MonitorConverter) Sample(text []byte, now time.Time) (*MonitorRecord, s
 	}
 	series := make(map[string]prometheus.Series)
 	var values MonitorValues
+	var versions []string
 	var process *float64
 	for name, family := range families {
 		for _, metric := range family.Metric {
+			if name == "go_build_info" {
+				path := prometheus.Label(metric.Label, "path")
+				version := prometheus.Label(metric.Label, "version")
+				if (path == "caddy" || path == "github.com/caddyserver/caddy/v2" || path == "github.com/caddyserver/caddy/v2/cmd/caddy") && version != "" && version != "(devel)" && metric.GetGauge().GetValue() == 1 {
+					versions = append(versions, version)
+				}
+				continue
+			}
 			if name == "process_start_time_seconds" {
 				process = prometheus.NonNegativeValue(metric.GetGauge().GetValue())
 				continue
@@ -72,7 +82,7 @@ func (m *MonitorConverter) Sample(text []byte, now time.Time) (*MonitorRecord, s
 			}
 		}
 	}
-	if len(series) == 0 && values.InFlightRequests == nil {
+	if len(series) == 0 && values.InFlightRequests == nil && len(versions) == 0 {
 		return nil, "no_metrics", nil
 	}
 	deltas, period := m.baseline.Update(series, process, now, m.maxGap)
@@ -138,7 +148,8 @@ func (m *MonitorConverter) Sample(text []byte, now time.Time) (*MonitorRecord, s
 	if period == 0 && len(series) > 0 {
 		state = "warming"
 	}
-	return &MonitorRecord{Ts: now.Unix(), Epoch: m.baseline.Epoch(), Data: values}, state, nil
+	slices.Sort(versions)
+	return &MonitorRecord{Ts: now.Unix(), Epoch: m.baseline.Epoch(), Data: values, Versions: slices.Compact(versions)}, state, nil
 }
 
 func (r MonitorRecord) SampleIdentity() (int64, string) { return r.Ts, r.Epoch }

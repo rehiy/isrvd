@@ -11,6 +11,7 @@ isrvd_get "/swarm/info"
 | clusterID | string | 集群 ID |
 | createdAt | string | 创建时间（RFC3339） |
 | nodes | number | 节点总数 |
+| versions | string[] | 节点已报告的 Docker 引擎版本，去重排序，未知时为空数组 |
 | managers | number | Manager 数 |
 | workers | number | Worker 数 |
 | services | number | 服务总数 |

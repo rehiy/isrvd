@@ -159,7 +159,7 @@ Swarm 服务的本地采样和历史同样通过监控路由 `/monitor/swarm` �
 | from / to | integer | 实际查询区间 Unix 秒；最新查询 `from=0` |
 | bucketSeconds | integer | 历史降采样桶宽，最新查询为 0 |
 
-`latest` / `records[]` 格式：`{ts, epoch, data}`。`ts` 是 Unix 秒，也表示最近成功采样时间；`epoch` 是不透明的连续采样标识，进程/采集器重启、累计量下降、标签序列变化或采集失败/断档后改变。速率使用实际采样间隔计算，不重复保存计算周期。
+`latest` / `records[]` 格式：`{ts, epoch, data, versions?}`。`versions` 是采样端点报告的实际版本列表（去重排序）：APISIX 读取 `apisix_node_info` 的 version 标签；Caddy 仅在 `go_build_info` 明确报告 Caddy 模块版本时展示，自定义构建的 `(devel)` 不展示。缺少版本信息时省略；仅采得版本时状态为 `partial`。`ts` 是 Unix 秒，也表示最近成功采样时间；`epoch` 是不透明的连续采样标识，进程/采集器重启、累计量下降、标签序列变化或采集失败/断档后改变。速率使用实际采样间隔计算，不重复保存计算周期。
 
 `data` 内所有数值均可省略，省略表示未知，不是 0：
 

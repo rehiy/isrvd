@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -48,12 +49,15 @@ func TestSwarmClientInfoAndJoinToken(t *testing.T) {
 	if err != nil || tokens["worker"] != "w" || tokens["manager"] != "m" {
 		t.Fatalf("JoinToken = %+v, %v", tokens, err)
 	}
-	f.reply(http.MethodGet, "/nodes", swarmReply{Body: `[{"ID":"n1","Spec":{"Role":"manager"}},{"ID":"n2","Spec":{"Role":"worker"}}]`})
+	f.reply(http.MethodGet, "/nodes", swarmReply{Body: `[{"ID":"n1","Spec":{"Role":"manager"},"Description":{"Engine":{"EngineVersion":"29.1.3"}}},{"ID":"n2","Spec":{"Role":"worker"},"Description":{"Engine":{"EngineVersion":"28.5.2"}}}]`})
 	f.reply(http.MethodGet, "/services", swarmReply{Body: `[{"ID":"s1"}]`})
 	f.reply(http.MethodGet, "/tasks", swarmReply{Body: `[{"ID":"t1"}]`})
 	info, err := s.Info(ctx)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if versions, ok := info["versions"].([]string); !ok || !slices.Equal(versions, []string{"28.5.2", "29.1.3"}) {
+		t.Fatalf("Info versions = %v", info["versions"])
 	}
 	for key, want := range map[string]any{
 		"clusterID": "cluster", "createdAt": "2024-01-02T03:04:05Z",

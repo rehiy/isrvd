@@ -8,7 +8,7 @@ import type { CaddyInfo, CaddyMonitorValues } from '@/service/types'
 
 import HttpMonitor from './http-monitor.vue'
 
-@Component({ components: { HttpMonitor } })
+@Component({ components: { HttpMonitor }, emits: ['version'] })
 class CaddyOverview extends Vue {
     portal = usePortal()
     @Prop({ type: Number, required: true }) readonly range!: number
@@ -79,6 +79,7 @@ export default toNative(CaddyOverview)
       :connection-value="connectionValue"
       :inspect="inspectMonitor"
       :range="range"
+      @version="$emit('version', $event)"
     />
     <div v-if="portal.hasPerm('GET /api/caddy/info')" :class="{ 'border-t border-slate-200/70 pt-3': portal.hasPerm('GET /api/monitor/caddy') }" :aria-busy="loading">
       <div v-if="loading" class="flex items-center gap-2 py-1" role="status">

@@ -87,6 +87,7 @@ func (s *Service) CheckAvailability(ctx context.Context) bool {
 
 // DockerInfo Docker 信息概览，保持前端稳定响应结构。
 type DockerInfo struct {
+	Version            string   `json:"version,omitempty"`  // Docker 引擎版本
 	ContainersRunning  int64    `json:"containersRunning"`  // 运行中的容器数
 	ContainersStopped  int64    `json:"containersStopped"`  // 已停止的容器数
 	ContainersPaused   int64    `json:"containersPaused"`   // 已暂停的容器数
@@ -140,6 +141,7 @@ func (s *Service) Info(ctx context.Context) (*DockerInfo, error) {
 	}
 
 	return &DockerInfo{
+		Version:            daemonInfo.ServerVersion,
 		ContainersRunning:  running,
 		ContainersStopped:  stopped,
 		ContainersPaused:   paused,

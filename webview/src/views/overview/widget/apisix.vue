@@ -8,7 +8,7 @@ import type { ApisixInfo, ApisixMonitorValues } from '@/service/types'
 
 import HttpMonitor from './http-monitor.vue'
 
-@Component({ components: { HttpMonitor } })
+@Component({ components: { HttpMonitor }, emits: ['version'] })
 class ApisixOverview extends Vue {
     portal = usePortal()
     @Prop({ type: Number, required: true }) readonly range!: number
@@ -124,6 +124,7 @@ export default toNative(ApisixOverview)
       :connection-value="connectionValue"
       :inspect="inspectMonitor"
       :range="range"
+      @version="$emit('version', $event)"
     >
       <template #details="{ reading }">
         <p v-if="'healthyUpstreams' in reading && 'unhealthyUpstreams' in reading" class="text-xs text-slate-500">

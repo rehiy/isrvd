@@ -6,7 +6,7 @@ import { usePortal } from '@/stores'
 import api from '@/service/api'
 import type { DockerInfo } from '@/service/types'
 
-@Component
+@Component({ emits: ['version'] })
 class DockerOverview extends Vue {
     portal = usePortal()
     @Prop({ default: false }) readonly compact!: boolean
@@ -19,7 +19,7 @@ class DockerOverview extends Vue {
         return this.infoRequest !== null
     }
 
-    readonly statCards: { key: keyof DockerInfo; label: string; icon: string }[] = [
+    readonly statCards: { key: Exclude<keyof DockerInfo, 'version'>; label: string; icon: string }[] = [
         { key: 'containersRunning', label: '运行中容器', icon: 'fa-play' },
         { key: 'containersStopped', label: '已停止容器', icon: 'fa-stop' },
         { key: 'containersPaused', label: '已暂停容器', icon: 'fa-pause' },
@@ -48,10 +48,12 @@ class DockerOverview extends Vue {
             this.info = payload && Object.keys(payload).length ? { ...payload } : null
         } catch {
             this.info = null
+        } finally {
+            this.$emit('version', this.info?.version ?? '')
         }
     }
 
-    cardValue(key: keyof DockerInfo): string | number {
+    cardValue(key: Exclude<keyof DockerInfo, 'version'>): string | number {
         if (!this.info) {
             return 0
         }
