@@ -133,7 +133,7 @@ export default toNative(Overview)
       </div>
     </div>
 
-    <div class="mx-auto max-w-[100rem] space-y-4 px-4 py-4 sm:px-6 lg:px-7">
+    <div class="card-body space-y-4">
       <!-- 系统信息区块 -->
       <SystemOverview v-if="canViewHost" ref="systemRef" :self-container="canViewWorkloads ? selfContainer : null">
         <template v-if="canViewNodes" #summary="{ reading, network }">
