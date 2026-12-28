@@ -6,6 +6,7 @@ import { usePortal } from '@/stores'
 import api from '@/service/api'
 import type { NodeInfo, SystemInfo } from '@/service/types'
 
+import { formatTime } from '@/helper/format'
 import { nodeMissingFeatures, nodeStatus } from '@/helper/node'
 
 import PageSearch from '@/component/page-search.vue'
@@ -48,11 +49,13 @@ class NodeManage extends Vue {
             }
             const managed = 'latency' in node ? node : undefined
             const missing = managed?.status === 'active' && managed.online ? nodeMissingFeatures(managed) : []
+            const createdAt = managed?.createdAt
             return [{
                 id, name, hostname, managed, statusLabel, statusClass: status.cls,
                 platform: [os, arch].filter(Boolean).join(' / ') || '-',
                 version: agentVersion || '-',
                 latency: managed?.online ? `${managed.latency} ms` : '-',
+                createdAt: formatTime(createdAt?.startsWith('0001-01-01T') ? undefined : createdAt),
                 featureHint: missing.length
                     ? this.$t('部分功能不可用：{0}，请升级节点程序', missing.map(name => this.$t(name)).join('、'))
                     : ''
@@ -192,6 +195,7 @@ export default toNative(NodeManage)
               <th class="th">{{ $t('系统') }}</th>
               <th class="th">{{ $t('版本') }}</th>
               <th class="w-24 th">{{ $t('延迟') }}</th>
+              <th class="w-36 th">{{ $t('创建时间') }}</th>
               <th class="w-44 th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
@@ -215,12 +219,13 @@ export default toNative(NodeManage)
               <td class="td-text">{{ node.platform }}</td>
               <td class="td-text">{{ node.version }}</td>
               <td class="td-text">{{ node.latency }}</td>
+              <td class="td-text whitespace-nowrap">{{ node.createdAt }}</td>
               <td class="px-4 py-3">
                 <NodeActions v-if="node.managed" :node="node.managed" compact @edit="openEditModal" @success="portal.nodeRefreshAfterWrite()" />
               </td>
             </tr>
             <tr v-if="portal.nodes.length === 0" class="data-table-row">
-              <td colspan="6" class="px-4 py-6 text-center text-xs text-slate-400">{{ $t('点击右上角「接入节点」生成令牌，并在受管机上以 agent 模式启动') }}</td>
+              <td colspan="7" class="px-4 py-6 text-center text-xs text-slate-400">{{ $t('点击右上角「接入节点」生成令牌，并在受管机上以 agent 模式启动') }}</td>
             </tr>
           </tbody>
         </table>
@@ -244,7 +249,7 @@ export default toNative(NodeManage)
             <span class="text-xs" :class="node.statusClass">{{ node.statusLabel }}</span>
             <i v-if="node.featureHint" class="fas fa-triangle-exclamation text-amber-500 text-xs ml-1.5" :title="node.featureHint"></i>
           </div>
-          <div v-for="(value, label) in { '系统': node.platform, '版本': node.version, '延迟': node.latency }" :key="label" class="card-prop-row">
+          <div v-for="(value, label) in { '系统': node.platform, '版本': node.version, '延迟': node.latency, '创建时间': node.createdAt }" :key="label" class="card-prop-row">
             <span class="prop-label">{{ $t(label) }}</span>
             <span class="text-xs text-slate-500">{{ value }}</span>
           </div>
