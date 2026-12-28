@@ -91,7 +91,7 @@ describe('component/upstream/upstream-target-select', () => {
             expect(wrapper.get('[role="status"]').text()).toContain(note)
             await wrapper.get('input[role="combobox"]').trigger('focus')
             const option = wrapper.findAll('[role="option"]')[1]
-            expect(option.text()).toContain(note)
+            expect(option.text()).not.toContain(note)
             await option.trigger('click')
             expect(wrapper.emitted('select-target')?.[0][0]).toMatchObject({ host: 'nginx', defaultPort: '80' })
         } finally {

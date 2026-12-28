@@ -11,7 +11,7 @@ interface TargetGroup {
     key: string
     label: string
     icon: string
-    items: Array<{ target: UpstreamTarget; hint?: NetworkHint }>
+    items: UpstreamTarget[]
 }
 
 interface NetworkHint {
@@ -253,7 +253,7 @@ class UpstreamTargetSelect extends Vue {
                 }
                 groups.set(key, group)
             }
-            group.items.push({ target, hint: this.networkHint(target) })
+            group.items.push(target)
         }
         return Array.from(groups.values())
     }
@@ -360,7 +360,7 @@ export default toNative(UpstreamTargetSelect)
           </div>
           <div class="select-list">
             <button
-              v-for="{ target, hint } in group.items"
+              v-for="target in group.items"
               :key="target.key"
               type="button"
               v-bind="optionAttrs(optionValue(target), target.key)"
@@ -381,10 +381,6 @@ export default toNative(UpstreamTargetSelect)
                   <i v-if="target.state === 'running'" class="fas fa-circle text-[6px] mr-1 text-emerald-500" aria-hidden="true"></i>
                   <span>{{ target.subtitle }}</span>
                   <span v-if="target.state && target.networks?.length"> · {{ target.networks.join(', ') }}</span>
-                </div>
-                <div v-if="hint" class="text-xs truncate" :class="hint.warning ? 'text-amber-700' : 'text-teal-700'" :title="hint.text">
-                  <i class="fas mr-1" :class="hint.warning ? 'fa-triangle-exclamation' : 'fa-network-wired'" aria-hidden="true"></i>
-                  {{ hint.text }}
                 </div>
               </div>
               <span v-if="target.ports.length" class="shrink-0 font-mono text-xs text-slate-500">{{ portHint(target) }}</span>
