@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import { usePortal } from '@/stores'
 
@@ -180,6 +180,55 @@ describe('views/caddy/widget', () => {
             expect(item.text()).not.toContain('未与当前节点共享')
         } finally {
             wrapper.unmount()
+        }
+    })
+
+    it('keeps a manual Caddy port until a specific forward is picked and follows subsequent port edits', async () => {
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.spyOn(portal, 'hasPerm').mockImplementation(key => key === 'GET /api/node/nodes')
+        portal.nodes = [{
+            id: 'node-b-12345', name: '节点 B', status: 'active', hostname: 'host-b', os: 'linux', arch: 'amd64',
+            createdAt: '', online: true, latency: 5, negotiated: true,
+            portmaps: [
+                { proto: 'tcp', bind: '127.0.0.1', listen: 18081, target: 'api:8080' },
+                { proto: 'tcp', bind: '127.0.0.1', listen: 18080, target: 'web:80' },
+                { proto: 'udp', bind: '127.0.0.1', listen: 10053, target: 'dns:53' },
+                { proto: 'tcp', bind: '::1', listen: 18082, target: 'v6:80' },
+            ],
+        }]
+        vi.mocked(api.caddyRouteSnapshot).mockResolvedValue({ success: true, payload: { revision: 'r1', routes: [] } })
+        const wrapper = mount(RouteEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true, CodeEditor: true } },
+        })
+        try {
+            wrapper.vm.show(null)
+            await flushPromises()
+            const text = wrapper.get<HTMLTextAreaElement>('textarea[placeholder="请输入上游地址"]')
+            const host = () => wrapper.get('input[role="combobox"]')
+            const port = () => wrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]')
+            await text.setValue('old:8888\nbackup:9000')
+            await host().setValue('127.0.0.1')
+            expect(text.element.value).toBe('127.0.0.1:8888\nbackup:9000')
+            expect(wrapper.findAll('datalist option').map(o => o.attributes('value'))).toEqual(['18080', '18081'])
+            const web = wrapper.findAll('[role="option"]').find(o => o.text().includes('18080'))
+            assert(web)
+            await web.trigger('click')
+            expect(port().element.value).toBe('18080')
+            await port().setValue('18081')
+            expect(text.element.value).toBe('127.0.0.1:18081\nbackup:9000')
+            await host().trigger('focus')
+            const selected = wrapper.findAll('[role="option"][aria-selected="true"]')
+            expect(selected).toHaveLength(1)
+            expect(selected[0].text()).toContain('18081')
+            await host().trigger('keydown', { key: 'Escape' })
+            await text.setValue('[::1]:18082\nbackup:9000')
+            expect(port().element.value).toBe('18082')
+            await port().setValue('23456')
+            expect(text.element.value).toBe('[::1]:23456\nbackup:9000')
+        } finally {
+            wrapper.unmount()
+            vi.restoreAllMocks()
         }
     })
 

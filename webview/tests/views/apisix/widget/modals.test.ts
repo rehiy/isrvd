@@ -547,6 +547,90 @@ describe('views/apisix/widget', () => {
         }
     })
 
+    it('reopens a second loopback forward and lets each APISIX row keep or type its own port', async () => {
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.spyOn(portal, 'hasPerm').mockImplementation(key => key === 'GET /api/node/nodes')
+        portal.nodes = [{
+            id: 'node-b-12345', name: '节点 B', status: 'active', hostname: 'host-b', os: 'linux', arch: 'amd64',
+            createdAt: '', online: true, latency: 5, negotiated: true,
+            portmaps: [
+                { proto: 'tcp', bind: '127.0.0.1', listen: 18080, target: 'web:80' },
+                { proto: 'tcp', bind: '127.0.0.1', listen: 18081, target: 'api:8080' },
+            ],
+        }]
+        const update = vi.mocked(api.apisixUpstreamUpdate).mockClear().mockResolvedValue({ success: true })
+        const wrapper = mount(UpstreamEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true } },
+        })
+        try {
+            const first = { host: '127.0.0.1', port: 18081, weight: 5 }
+            await wrapper.vm.show({
+                id: 'pool', name: 'pool', type: 'roundrobin',
+                nodes: [first, { host: '127.0.0.1', port: 18080, weight: 2 }],
+            })
+            await flushPromises()
+            const ports = () => wrapper.findAll<HTMLInputElement>('input[placeholder="请输入端口"]')
+            expect(ports().map(p => p.element.value)).toEqual(['18081', '18080'])
+            const hosts = () => wrapper.findAll('input[role="combobox"]')
+            await hosts()[0].trigger('focus')
+            const selected = () => wrapper.findAll('[role="option"][aria-selected="true"]')
+            expect(selected()).toHaveLength(1)
+            expect(selected()[0].text()).toContain('18081')
+            await hosts()[0].trigger('keydown', { key: 'Enter' })
+            await ports()[1].setValue('18888')
+            await hosts()[1].trigger('focus')
+            expect(selected()).toHaveLength(0)
+            await hosts()[1].trigger('keydown', { key: 'Enter' })
+            await wrapper.get('button.btn-emerald[aria-busy]').trigger('click')
+            await flushPromises()
+            expect(update).toHaveBeenCalledExactlyOnceWith('pool', expect.objectContaining({
+                nodes: [first, { host: '127.0.0.1', port: 18888, weight: 2 }],
+            }))
+        } finally {
+            wrapper.unmount()
+            update.mockClear()
+            vi.restoreAllMocks()
+        }
+    })
+
+    it('does not replace an inline APISIX port when typing an address with one forwarding rule', async () => {
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.spyOn(portal, 'hasPerm').mockImplementation(key => ['GET /api/node/nodes', 'GET /api/apisix/route/:id'].includes(key))
+        portal.nodes = [{
+            id: 'node-b-12345', name: '节点 B', status: 'active', hostname: 'host-b', os: 'linux', arch: 'amd64',
+            createdAt: '', online: true, latency: 5, negotiated: true,
+            portmaps: [{ proto: 'tcp', bind: '127.0.0.1', listen: 20022, target: '127.0.0.1:22' }],
+        }]
+        const route: ApisixRoute = {
+            id: 'r1', name: 'proxy', uri: '/web', status: 1, priority: 0, enable_websocket: false,
+            upstream: { type: 'roundrobin', nodes: { 'old:8888': 1 } },
+        }
+        vi.mocked(api.apisixRouteInspect).mockResolvedValue({ success: true, payload: route })
+        const update = vi.mocked(api.apisixRouteUpdate).mockClear().mockResolvedValue({ success: true })
+        const wrapper = mount(RouteEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true, CodeEditor: true } },
+        })
+        try {
+            await wrapper.vm.show(route, [])
+            await flushPromises()
+            await wrapper.get('input[role="combobox"]').setValue('127.0.0.1')
+            const port = wrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]')
+            expect(port.element.value).toBe('8888')
+            await port.setValue('18888')
+            await wrapper.get('button.btn-indigo[aria-busy]').trigger('click')
+            await flushPromises()
+            expect(update).toHaveBeenCalledExactlyOnceWith('r1', expect.objectContaining({
+                upstream: expect.objectContaining({ nodes: [{ host: '127.0.0.1', port: 18888, weight: 1 }] }),
+            }))
+        } finally {
+            wrapper.unmount()
+            update.mockClear()
+            vi.restoreAllMocks()
+        }
+    })
+
     it('keeps the selected node’s port on Enter for a same-name host in both APISIX editors', async () => {
         clearUpstreamTargetCache()
         const pinia = createPinia()

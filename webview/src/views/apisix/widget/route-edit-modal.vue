@@ -29,7 +29,7 @@ import {
     upstreamAdvancedSummary,
     upstreamHostError
 } from '@/helper/apisix'
-import { findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
+import { defaultPortForHost, findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
 import type { UpstreamTarget } from '@/helper/upstream-targets'
 
 import ContainerPortSelect from '@/component/docker/container-port-select.vue'
@@ -271,7 +271,7 @@ class RouteEditModal extends Vue {
         }
         node[field] = value
         if (field === 'host') {
-            const port = findTargetPortsByHost(this.upstreamTargets, value)[0]?.port || ''
+            const port = defaultPortForHost(this.upstreamTargets, value)
             if (port || !value.trim()) {
                 node.port = port
             }
@@ -510,7 +510,7 @@ export default toNative(RouteEditModal)
                 <label :for="canLoadUpstreamTargets ? undefined : `${sectionId}-host`" class="form-label">{{ $t('主机') }}</label>
                 <UpstreamTargetSelect
                   v-if="canLoadUpstreamTargets" v-model:gateway-key="gatewayKey" gateway="apisix"
-                  :model-value="formData.upstream_nodes[0]?.host || ''" :targets="upstreamTargets"
+                  :model-value="formData.upstream_nodes[0]?.host || ''" :port="formData.upstream_nodes[0]?.port || ''" :targets="upstreamTargets"
                   :selected-key="selectedTargetKey" :remote-loading="remoteTargetsLoading" :aria-label="$t('主机')"
                   @update:model-value="updateUpstreamNode(0, 'host', $event)" @select-target="selectUpstreamTarget(0, $event)"
                 />

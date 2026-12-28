@@ -17,7 +17,7 @@ import type {
 } from '@/service/types'
 
 import { hasUpstreamTimeout, normalizeUpstreamFormNodes, normalizeUpstreamScheme, normalizeUpstreamType, UPSTREAM_SCHEME_OPTIONS, upstreamAdvancedSummary, upstreamHostError } from '@/helper/apisix'
-import { findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
+import { defaultPortForHost, findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
 import type { UpstreamTarget } from '@/helper/upstream-targets'
 
 import ContainerPortSelect from '@/component/docker/container-port-select.vue'
@@ -205,7 +205,7 @@ class UpstreamEditModal extends Vue {
         }
         node[field] = value
         if (field === 'host') {
-            const port = findTargetPortsByHost(this.upstreamTargets, value)[0]?.port || ''
+            const port = defaultPortForHost(this.upstreamTargets, value)
             if (port || !value.trim()) {
                 node.port = port
             }
@@ -397,7 +397,7 @@ export default toNative(UpstreamEditModal)
               <label class="form-label">Host</label>
               <UpstreamTargetSelect
                 v-if="canLoadUpstreamTargets" v-model:gateway-key="gatewayKey" gateway="apisix"
-                :model-value="node.host" :targets="upstreamTargets"
+                :model-value="node.host" :port="String(node.port || '')" :targets="upstreamTargets"
                 :selected-key="selectedTargetKeys[index]" :remote-loading="remoteTargetsLoading"
                 @update:model-value="updateNode(index, 'host', $event)" @select-target="selectTarget(index, $event)"
               />

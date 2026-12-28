@@ -45,6 +45,7 @@ function targetSource(target: UpstreamTarget): UpstreamTargetFilter {
 })
 class UpstreamTargetSelect extends Vue {
     @Prop({ type: String, default: '' }) readonly modelValue!: string
+    @Prop({ type: String, default: '' }) readonly port!: string
     @Prop({ type: String, default: '' }) readonly selectedKey!: string
     @Prop({ type: Array, default: () => [] }) readonly targets!: UpstreamTarget[]
     @Prop({ type: String }) readonly gateway?: UpstreamGateway
@@ -112,7 +113,7 @@ class UpstreamTargetSelect extends Vue {
         if (!this.gateway || !host) {
             return undefined
         }
-        const matches = this.targets.filter(t => t.host === host && t.kind !== 'portmap' && (!this.selectedKey || t.key === this.selectedKey))
+        const matches = this.targets.filter(t => t.host === host && t.kind !== 'portmap' && (!this.activeTargetKey || t.key === this.activeTargetKey))
         if (!matches.length) {
             return undefined
         }
@@ -267,8 +268,22 @@ class UpstreamTargetSelect extends Vue {
         return Array.from(groups.values())
     }
 
+    get activeTargetKey() {
+        const host = this.modelValue.trim()
+        const port = this.port.trim()
+        const selected = this.targets.find(t => t.key === this.selectedKey && t.host === host)
+        if (selected && (selected.kind !== 'portmap' || selected.defaultPort === port)) {
+            return selected.key
+        }
+        const rules = this.targets.filter(t => t.kind === 'portmap' && t.host === host && t.defaultPort === port)
+        return rules.length === 1 ? rules[0].key : ''
+    }
+
     optionValue(target: UpstreamTarget) {
-        return this.selectedKey && this.selectedKey !== target.key ? null : target.host
+        if (this.activeTargetKey) {
+            return this.activeTargetKey === target.key ? target.host : null
+        }
+        return target.kind === 'portmap' ? null : target.host
     }
 
     portHint(target: UpstreamTarget): string {

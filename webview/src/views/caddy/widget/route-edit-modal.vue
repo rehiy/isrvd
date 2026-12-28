@@ -7,7 +7,7 @@ import api from '@/service/api'
 import type { CaddyRoute, CaddyRouteSnapshot, CaddyRouteUpsert } from '@/service/types'
 
 import { formatHostPort, parseHostPort } from '@/helper/format'
-import { findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
+import { defaultPortForHost, findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
 import type { UpstreamTarget } from '@/helper/upstream-targets'
 
 import CodeEditor from '@/component/code-editor.vue'
@@ -241,7 +241,7 @@ class RouteEditModal extends Vue {
     setUpstreamHost(host: string) {
         this.selectedTargetKey = ''
         this.formData.upstreamHost = host
-        const port = findTargetPortsByHost(this.upstreamTargets, host)[0]?.port || ''
+        const port = defaultPortForHost(this.upstreamTargets, host)
         if (port || !host.trim()) {
             this.formData.upstreamPort = port
         }
@@ -503,7 +503,7 @@ export default toNative(RouteEditModal)
             <div class="form-grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(9rem,1fr)]">
               <UpstreamTargetSelect
                 v-model:gateway-key="gatewayKey" gateway="caddy"
-                :model-value="formData.upstreamHost" :targets="upstreamTargets"
+                :model-value="formData.upstreamHost" :port="formData.upstreamPort" :targets="upstreamTargets"
                 :selected-key="selectedTargetKey" :remote-loading="remoteTargetsLoading"
                 @update:model-value="setUpstreamHost" @select-target="selectUpstreamTarget"
               />
