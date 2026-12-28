@@ -149,7 +149,7 @@ func (s *Service) prepareAttachments(ctx context.Context, installDir string, req
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	if req.InitFile != nil {
-		return compose.ExtractInitArchive(ctx, installDir, req.InitFile)
+		return compose.ExtractInitArchive(ctx, installDir, req.InitFile, compose.InitArchiveMaxBytes)
 	}
 	if s.attachmentHTTP == nil {
 		return nil, errors.New("下载附加文件失败")
@@ -166,7 +166,7 @@ func (s *Service) prepareAttachments(ctx context.Context, installDir string, req
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("下载附加文件失败: HTTP %d", response.StatusCode)
 	}
-	return compose.ExtractInitArchive(ctx, installDir, response.Body)
+	return compose.ExtractInitArchive(ctx, installDir, response.Body, compose.InitArchiveMaxBytes)
 }
 
 // projectDeploy 统一准备部署目录与配置，并在部署失败时还原原有 .env。

@@ -154,7 +154,7 @@ func TestExtractInitArchiveBounds(t *testing.T) {
 	}
 	dir := t.TempDir()
 	for _, data := range [][]byte{bytes.Repeat([]byte{'x'}, limit+1), archive.Bytes()} {
-		if _, err := extractInitArchive(t.Context(), dir, bytes.NewReader(data), limit); err == nil {
+		if _, err := ExtractInitArchive(t.Context(), dir, bytes.NewReader(data), limit); err == nil {
 			t.Fatal("oversized archive accepted")
 		}
 		if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {

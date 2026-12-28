@@ -124,7 +124,7 @@ func TestExtractInitArchiveAndCleanup(t *testing.T) {
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
 	}
-	cleanup, err := ExtractInitArchive(context.Background(), dir, bytes.NewReader(buf.Bytes()))
+	cleanup, err := ExtractInitArchive(context.Background(), dir, bytes.NewReader(buf.Bytes()), InitArchiveMaxBytes)
 	if err != nil || cleanup == nil {
 		t.Fatalf("ExtractInitArchive err = %v, cleanup nil = %t", err, cleanup == nil)
 	}
@@ -138,12 +138,12 @@ func TestExtractInitArchiveAndCleanup(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "extra")); !os.IsNotExist(err) {
 		t.Fatalf("cleanup did not remove files: %v", err)
 	}
-	if _, err := extractInitArchive(context.Background(), dir, bytes.NewReader(buf.Bytes()), 4); err == nil || !strings.Contains(err.Error(), "超过限制") {
+	if _, err := ExtractInitArchive(context.Background(), dir, bytes.NewReader(buf.Bytes()), 4); err == nil || !strings.Contains(err.Error(), "超过限制") {
 		t.Fatalf("size limit = %v", err)
 	}
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := extractInitArchive(cancelled, dir, bytes.NewReader(buf.Bytes()), 512<<20); err == nil {
+	if _, err := ExtractInitArchive(cancelled, dir, bytes.NewReader(buf.Bytes()), InitArchiveMaxBytes); err == nil {
 		t.Fatal("canceled extraction accepted")
 	}
 }

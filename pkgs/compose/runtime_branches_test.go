@@ -84,7 +84,7 @@ func TestComposeRuntimeFilesystemFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("TMPDIR", filepath.Join(root, "missing-tmp"))
-	cleanup, err := ExtractInitArchive(t.Context(), empty, bytes.NewReader(archive.Bytes()))
+	cleanup, err := ExtractInitArchive(t.Context(), empty, bytes.NewReader(archive.Bytes()), InitArchiveMaxBytes)
 	if !errors.Is(err, os.ErrNotExist) || cleanup != nil {
 		t.Fatalf("archive staging = %v, cleanup returned = %v", err, cleanup != nil)
 	}

@@ -19,6 +19,8 @@ const (
 	// EnvFileName 项目 .env 文件名。
 	EnvFileName = ".env"
 	envFileMode = 0644
+	// InitArchiveMaxBytes 附加 ZIP 解压后的默认大小上限。
+	InitArchiveMaxBytes = 512 << 20
 )
 
 var safeProjectName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
@@ -33,7 +35,7 @@ func ProjectNameValidate(name string) error {
 	return nil
 }
 
-// ==================== Project loading and persistence ====================
+// ==================== Project persistence ====================
 
 // ProjectSave 保存已预检的 compose.yml。
 func ProjectSave(content, installDir string) error {
@@ -48,6 +50,25 @@ func ProjectSave(content, installDir string) error {
 	}
 	return nil
 }
+
+// ExtractInitArchive 有界地解压附加 ZIP 流（解压后总量不超过 maximumBytes），不覆盖已有文件，并返回清理函数。
+func ExtractInitArchive(ctx context.Context, installDir string, source io.Reader, maximumBytes int64) (func() error, error) {
+	temp, err := os.CreateTemp("", "compose-init-*.zip")
+	if err != nil {
+		return nil, err
+	}
+	defer os.Remove(temp.Name())
+	n, err := io.Copy(temp, io.LimitReader(helper.ContextReader{Context: ctx, Reader: source}, maximumBytes+1))
+	if err := errors.Join(err, temp.Close()); err != nil {
+		return nil, err
+	}
+	if n > maximumBytes {
+		return nil, fmt.Errorf("附加文件大小超过限制")
+	}
+	return helper.ExtractZIP(ctx, temp.Name(), installDir, false, uint64(maximumBytes))
+}
+
+// ==================== Project .env ====================
 
 // EnvSave 以 env 为准写入 .env，空串表示清空内容。
 func EnvSave(installDir, env string) error {
@@ -165,27 +186,6 @@ func EnvApply(installDir string, envContent *string) error {
 		return EnvSave(installDir, *envContent)
 	}
 	return EnvEnsure(installDir)
-}
-
-// ExtractInitArchive 有界地解压附加 ZIP 流，不覆盖已有文件，并返回清理函数。
-func ExtractInitArchive(ctx context.Context, installDir string, source io.Reader) (func() error, error) {
-	return extractInitArchive(ctx, installDir, source, 512<<20)
-}
-
-func extractInitArchive(ctx context.Context, installDir string, source io.Reader, maximumBytes int64) (func() error, error) {
-	temp, err := os.CreateTemp("", "compose-init-*.zip")
-	if err != nil {
-		return nil, err
-	}
-	defer os.Remove(temp.Name())
-	n, err := io.Copy(temp, io.LimitReader(helper.ContextReader{Context: ctx, Reader: source}, maximumBytes+1))
-	if err := errors.Join(err, temp.Close()); err != nil {
-		return nil, err
-	}
-	if n > maximumBytes {
-		return nil, fmt.Errorf("附加文件大小超过限制")
-	}
-	return helper.ExtractZIP(ctx, temp.Name(), installDir, false, uint64(maximumBytes))
 }
 
 // ==================== Content mutation ====================
