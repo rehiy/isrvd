@@ -2014,6 +2014,10 @@ const messages: Record<string, string> = {
     '上游名称不能为空': 'アップストリーム名を空にすることはできません',
     // At least one valid node is required
     '至少需要配置一个有效节点': '少なくとも 1 つの有効なノードを構成する必要があります',
+    // Enter the upstream host in row {0}.
+    '请填写第 {0} 行的上游主机': '{0} 行目のアップストリームホストを入力してください。',
+    // Enter a port from 1 to 65535 in row {0} using whole numbers only.
+    '第 {0} 行的端口必须是 1 到 65535 之间的整数': '{0} 行目のポートは 1 から 65535 までの整数で入力してください。',
     // Edit Upstream
     '编辑上游': 'アップストリームで編集する',
     // Create Upstream

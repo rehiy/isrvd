@@ -1127,6 +1127,8 @@ const messages: Record<string, string> = {
     '启用后证书生效': 'Enabled, the certificate is in effect',
     '上游名称不能为空': 'The upstream name cannot be empty',
     '至少需要配置一个有效节点': 'At least one valid node is required',
+    '请填写第 {0} 行的上游主机': 'Enter the upstream host in row {0}.',
+    '第 {0} 行的端口必须是 1 到 65535 之间的整数': 'Enter a port from 1 to 65535 in row {0} using whole numbers only.',
     '编辑上游': 'Edit Upstream',
     '创建上游': 'Create Upstream',
     '请输入上游名称': 'Enter the upstream name',

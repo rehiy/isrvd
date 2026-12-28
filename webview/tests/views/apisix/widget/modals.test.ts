@@ -27,6 +27,7 @@ vi.mock('@/service/api', () => ({
         apisixConsumerList: vi.fn(),
         apisixWhitelistCreate: vi.fn(),
         apisixUpstreamList: vi.fn(),
+        apisixUpstreamCreate: vi.fn(),
         apisixUpstreamUpdate: vi.fn(),
         dockerContainerList: vi.fn(),
         dockerNetworkList: vi.fn(),
@@ -423,6 +424,126 @@ describe('views/apisix/widget', () => {
             expect(messages()[0]).toContain('edge-a（推测）')
         } finally {
             wrapper.unmount()
+        }
+    })
+
+    it('blocks an incomplete replacement row and preserves the other APISIX upstream and weights', async () => {
+        const pinia = createPinia()
+        vi.spyOn(usePortal(pinia), 'hasPerm').mockImplementation(key => key === 'GET /api/docker/containers')
+        vi.mocked(api.dockerContainerList).mockResolvedValue({
+            success: true,
+            payload: [{ id: 'job', name: 'no-ports', image: 'app', state: 'running', status: 'Up', ports: [], created: 1 }],
+        })
+        const update = vi.mocked(api.apisixUpstreamUpdate).mockClear().mockResolvedValue({ success: true })
+        const wrapper = mount(UpstreamEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string, ...args: unknown[]) => translate(key, 'zh-Hans', ...args) }, stubs: { Teleport: true } },
+        })
+        try {
+            const first = { host: 'old', port: 7070, weight: 1 }
+            await wrapper.vm.show({
+                id: 'up-1', name: 'pool', type: 'roundrobin',
+                nodes: [first, { host: 'second', port: 5050, weight: 9 }],
+            })
+            await flushPromises()
+            await wrapper.findAll('input[role="combobox"]')[1].trigger('focus')
+            await wrapper.get('[role="option"]').trigger('click')
+            const rows = wrapper.findAll<HTMLInputElement>('input[role="combobox"]')
+            expect(rows.map(row => row.element.value)).toEqual(['old', 'no-ports'])
+            const ports = wrapper.findAll<HTMLInputElement>('input[placeholder="请输入端口"]')
+            expect(ports[1].element.value).toBe('')
+            const submit = () => wrapper.get<HTMLButtonElement>('button.btn-emerald[aria-busy]')
+            expect(submit().element.disabled).toBe(true)
+            await submit().trigger('click')
+            await flushPromises()
+            expect(update).not.toHaveBeenCalled()
+            expect(wrapper.emitted('success')).toBeUndefined()
+            expect(wrapper.get('[role="alert"]').text()).toContain('第 2 行的端口')
+            await ports[1].setValue('6060')
+            expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+            expect(submit().element.disabled).toBe(false)
+            await submit().trigger('click')
+            await flushPromises()
+            expect(update).toHaveBeenCalledExactlyOnceWith('up-1', expect.objectContaining({
+                nodes: [first, { host: 'no-ports', port: 6060, weight: 9 }],
+            }))
+        } finally {
+            wrapper.unmount()
+            update.mockClear()
+            vi.restoreAllMocks()
+        }
+    })
+
+    it('requires explicit removal of a cleared existing APISIX node and skips a blank new row', async () => {
+        const pinia = createPinia()
+        vi.spyOn(usePortal(pinia), 'hasPerm').mockImplementation(key => key === 'GET /api/docker/containers')
+        vi.mocked(api.dockerContainerList).mockResolvedValue({ success: true, payload: [] })
+        const update = vi.mocked(api.apisixUpstreamUpdate).mockClear().mockResolvedValue({ success: true })
+        const wrapper = mount(UpstreamEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string, ...args: unknown[]) => translate(key, 'zh-Hans', ...args) }, stubs: { Teleport: true } },
+        })
+        try {
+            const first = { host: 'first', port: 80, weight: 0 }
+            await wrapper.vm.show({
+                id: 'pool', name: 'pool', type: 'roundrobin',
+                nodes: [first, { host: 'second', port: 90, weight: 1 }],
+            })
+            await flushPromises()
+            await wrapper.get('button.btn-secondary.btn-sm').trigger('click')
+            await wrapper.findAll('input[role="combobox"]')[1].setValue('')
+            const submit = () => wrapper.get('button.btn-emerald[aria-busy]')
+            await submit().trigger('click')
+            await flushPromises()
+            expect(update).not.toHaveBeenCalled()
+            expect(wrapper.get('[role="alert"]').text()).toContain('第 2 行')
+            await wrapper.findAll('button[title="删除节点"]')[1].trigger('click')
+            expect(wrapper.findAll('input[role="combobox"]')).toHaveLength(2)
+            expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+            await submit().trigger('click')
+            await flushPromises()
+            expect(update).toHaveBeenCalledExactlyOnceWith('pool', expect.objectContaining({ nodes: [first] }))
+        } finally {
+            wrapper.unmount()
+            update.mockClear()
+            vi.restoreAllMocks()
+        }
+    })
+
+    it('validates every manually entered APISIX row before creating an upstream', async () => {
+        const pinia = createPinia()
+        vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(false)
+        const create = vi.mocked(api.apisixUpstreamCreate).mockResolvedValue({ success: true })
+        const wrapper = mount(UpstreamEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string, ...args: unknown[]) => translate(key, 'zh-Hans', ...args) }, stubs: { Teleport: true } },
+        })
+        try {
+            await wrapper.vm.show(null)
+            await wrapper.get('input[placeholder="请输入上游名称"]').setValue('pool')
+            await wrapper.get('button.btn-secondary.btn-sm').trigger('click')
+            const hosts = wrapper.findAll('input[placeholder="请输入 Host（IP 或域名）"]')
+            const ports = wrapper.findAll('input[placeholder="请输入端口"]')
+            const submit = () => wrapper.get('button.btn-emerald[aria-busy]')
+            await hosts[0].setValue('first')
+            await ports[0].setValue('1')
+            await ports[1].setValue('65535')
+            await submit().trigger('click')
+            expect(wrapper.get('[role="alert"]').text()).toContain('第 2 行的上游主机')
+            expect(create).not.toHaveBeenCalled()
+            await hosts[1].setValue(' second ')
+            for (const port of ['', '0', '1.5', '65536']) {
+                await ports[1].setValue(port)
+                await submit().trigger('click')
+                expect(create).not.toHaveBeenCalled()
+                expect(wrapper.get('[role="alert"]').text()).toContain('第 2 行的端口')
+            }
+            await ports[1].setValue('65535')
+            await submit().trigger('click')
+            await flushPromises()
+            expect(create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+                nodes: [{ host: 'first', port: 1, weight: 1 }, { host: 'second', port: 65535, weight: 1 }],
+            }))
+        } finally {
+            wrapper.unmount()
+            vi.restoreAllMocks()
         }
     })
 

@@ -9,6 +9,7 @@ import type {
     ApisixUpstream,
     ApisixUpstreamCreate,
     ApisixUpstreamHashOn,
+    ApisixUpstreamNode,
     ApisixUpstreamPassHost,
     ApisixUpstreamScheme,
     ApisixUpstreamType,
@@ -41,7 +42,11 @@ const HASH_ON_OPTIONS: Array<{ value: ApisixUpstreamHashOn; label: string; keyPl
     { value: 'vars_combinations', label: '变量组合', keyPlaceholder: '请输入 Hash Key（可选）', keyHint: '按多个变量组合取值，例如：remote_addr,uri' }
 ]
 
-const createNode = (): ApisixRouteUpstreamFormNode => ({ host: '', port: '', weight: 1 })
+interface UpstreamRow extends ApisixRouteUpstreamFormNode {
+    isNew?: boolean
+}
+
+const createNode = (): UpstreamRow => ({ host: '', port: '', weight: 1, isNew: true })
 
 const defaultFormData = () => ({
     id: '',
@@ -53,7 +58,7 @@ const defaultFormData = () => ({
     upstream_host: '',
     hash_on: 'vars' as ApisixUpstreamHashOn,
     key: 'remote_addr',
-    nodes: [createNode()] as ApisixRouteUpstreamFormNode[],
+    nodes: [createNode()],
     timeout_connect: '' as string | number,
     timeout_send: '' as string | number,
     timeout_read: '' as string | number
@@ -229,15 +234,31 @@ class UpstreamEditModal extends Vue {
         })
     }
 
-    buildPayload(): ApisixUpstreamCreate | ApisixUpstreamUpdate {
-        const nodes = this.formData.nodes
-            .map(node => ({
-                host: node.host.trim(),
-                port: Number(node.port),
+    get checkedNodes() {
+        // 更新会整体替换节点列表，不能静默过滤尚未填完的行。
+        const nodes: ApisixUpstreamNode[] = []
+        for (const [index, node] of this.formData.nodes.entries()) {
+            const host = node.host.trim()
+            const rawPort = String(node.port ?? '').trim()
+            if (node.isNew && !host && !rawPort && node.weight === 1) {
+                continue
+            }
+            if (!host) {
+                return { error: this.$t('请填写第 {0} 行的上游主机', index + 1) }
+            }
+            const port = Number(rawPort)
+            if (!/^\d+$/.test(rawPort) || port < 1 || port > 65535) {
+                return { error: this.$t('第 {0} 行的端口必须是 1 到 65535 之间的整数', index + 1) }
+            }
+            nodes.push({
+                host, port,
                 weight: Number(node.weight) >= 0 ? Number(node.weight) : 1
-            }))
-            .filter(node => node.host && node.port > 0)
+            })
+        }
+        return { nodes }
+    }
 
+    buildPayload(nodes: ApisixUpstreamNode[]): ApisixUpstreamCreate | ApisixUpstreamUpdate {
         const payload: ApisixUpstreamCreate = {
             name: this.formData.name.trim(),
             desc: this.formData.desc.trim(),
@@ -283,13 +304,16 @@ class UpstreamEditModal extends Vue {
             this.portal.showNotification('error', message)
             return
         }
-        const payload = this.buildPayload()
-        const nodes = Array.isArray(payload.nodes) ? payload.nodes : []
+        const { nodes } = this.checkedNodes
+        if (!nodes) {
+            return
+        }
         if (nodes.length === 0) {
             this.portal.showNotification('error', this.$t('至少需要配置一个有效节点'))
             return
         }
 
+        const payload = this.buildPayload(nodes)
         this.modalLoading = true
         try {
             if (this.isEditMode) {
@@ -309,7 +333,10 @@ export default toNative(UpstreamEditModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="isEditMode ? $t('编辑上游') : $t('创建上游')" :loading="modalLoading" confirm-class="btn-emerald" @confirm="handleConfirm">
+  <BaseModal
+    v-model="isOpen" :title="isEditMode ? $t('编辑上游') : $t('创建上游')" :loading="modalLoading"
+    :confirm-disabled="!!checkedNodes.error" confirm-class="btn-emerald" @confirm="handleConfirm"
+  >
     <div class="space-y-4">
       <div class="form-grid form-grid-md">
         <div>
@@ -428,6 +455,9 @@ export default toNative(UpstreamEditModal)
       </div>
     </div>
 
+    <template v-if="checkedNodes.error" #footer-note>
+      <p class="text-amber-700" role="alert">{{ checkedNodes.error }}</p>
+    </template>
     <template #confirm-text>
       {{ isEditMode ? $t('保存') : $t('新建') }}
     </template>
