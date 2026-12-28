@@ -228,6 +228,7 @@ func ServiceImageUpdate(ctx context.Context, name, content, serviceName, image, 
 
 // ==================== Runtime naming helpers ====================
 
+// DockerComposeProjectName 从容器标签中读取所属的 Compose 项目名，缺失时返回空字符串。
 func DockerComposeProjectName(info container.InspectResponse) string {
 	if info.Config == nil || info.Config.Labels == nil {
 		return ""

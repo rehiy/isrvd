@@ -23,6 +23,7 @@ type Document struct {
 	loaded   bool
 }
 
+// NewDocument 创建绑定到指定存储键的文档视图，不立即读取底层存储。
 func NewDocument(store Store, key string) *Document {
 	return &Document{store: store, key: key}
 }

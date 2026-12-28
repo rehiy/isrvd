@@ -28,6 +28,7 @@ func (m configUpdateMutex) Unlock() {
 	<-m
 }
 
+// LockContext 获取串行边界，上下文取消时立即返回错误且不占用锁。
 func (m configUpdateMutex) LockContext(ctx context.Context) error {
 	select {
 	case <-ctx.Done():

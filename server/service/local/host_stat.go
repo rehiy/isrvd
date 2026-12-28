@@ -69,7 +69,7 @@ func (stat *HostStat) UsagePercentages() (cpu, memory, disk float64) {
 	return
 }
 
-// convertHostStats 转换原始主机快照，不执行系统读取或修改来源数据。
+// ConvertHostStats 转换原始主机快照，不执行系统读取或修改来源数据。
 func ConvertHostStats(raw *HostStats) *HostStat {
 	if raw == nil || raw.System == nil {
 		return nil

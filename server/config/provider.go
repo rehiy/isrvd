@@ -22,6 +22,7 @@ var (
 	watchWG     sync.WaitGroup
 )
 
+// Init 读取集群模式与配置存储地址，初始化配置源并启动变更监听。
 func Init() error {
 	if err := loadClusterEnv(); err != nil {
 		return err

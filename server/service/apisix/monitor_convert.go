@@ -33,11 +33,15 @@ type MonitorConverter struct {
 	maxGap   time.Duration
 }
 
+// NewMonitorConverter creates a converter with the maximum allowed scrape gap.
 func NewMonitorConverter(maxGap time.Duration) *MonitorConverter {
 	return &MonitorConverter{maxGap: maxGap}
 }
+
+// Reset clears the metric baseline.
 func (m *MonitorConverter) Reset() { m.baseline.Reset() }
 
+// Sample converts one Prometheus text scrape into a monitor record and state label.
 func (m *MonitorConverter) Sample(text []byte, now time.Time) (*MonitorRecord, string, error) {
 	families, err := prometheus.DecodeMetrics(text, map[string]string{
 		"process_start_time_seconds": "gauge", "apisix_http_status": "counter", "apisix_bandwidth": "counter",
@@ -165,4 +169,5 @@ func (m *MonitorConverter) Sample(text []byte, now time.Time) (*MonitorRecord, s
 	return &MonitorRecord{Ts: now.Unix(), Epoch: m.baseline.Epoch(), Data: values}, state, nil
 }
 
+// SampleIdentity returns the timestamp and baseline epoch identifying a sample series.
 func (r MonitorRecord) SampleIdentity() (int64, string) { return r.Ts, r.Epoch }

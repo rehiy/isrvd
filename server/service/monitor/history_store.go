@@ -30,6 +30,7 @@ type HistoryStore struct {
 	offsets     historyOffsets
 }
 
+// NewHistoryStore 创建绑定指定目录与文件前缀的历史存储，不立即打开底层文件。
 func NewHistoryStore(dir, prefix string) *HistoryStore {
 	return &HistoryStore{dir: dir, prefix: prefix, gate: make(chan struct{}, 1)}
 }
@@ -49,6 +50,7 @@ func (s *HistoryStore) open() error {
 	return nil
 }
 
+// Append 串行写入一条监控历史记录，写入失败时记录健康状态并节流重试。
 func (s *HistoryStore) Append(ctx context.Context, record any) error {
 	select {
 	case s.gate <- struct{}{}:
@@ -132,18 +134,21 @@ func (s *HistoryStore) reader(ctx context.Context) (*jsonl.Store, error) {
 	return s.store, nil
 }
 
+// Scan 按时间下界扫描历史记录，利用日期偏移索引跳过无关文件。
 func (s *HistoryStore) Scan(ctx context.Context, cutoff int64, filter jsonl.Filter, handle jsonl.LineHandler) error {
 	return s.read(ctx, func(store *jsonl.Store) error {
 		return s.offsets.scan(ctx, store, cutoff, filter, handle)
 	})
 }
 
+// ScanIncremental 基于游标增量扫描新写入的历史行，用于轮询更新。
 func (s *HistoryStore) ScanIncremental(ctx context.Context, cursor *jsonl.Cursor, cutoff int64, filter jsonl.Filter, handle jsonl.LineHandler) error {
 	return s.read(ctx, func(store *jsonl.Store) error {
 		return cursor.ScanSince(ctx, store, cutoff, "ts", filter, handle)
 	})
 }
 
+// State 返回存储健康状态：waiting（未就绪）、ready 或 failed。
 func (s *HistoryStore) State() string {
 	if s == nil {
 		return "waiting"
@@ -159,6 +164,7 @@ func (s *HistoryStore) State() string {
 	return "waiting"
 }
 
+// Close 停止写入并释放底层存储；对 nil 或已关闭的存储安全返回。
 func (s *HistoryStore) Close() {
 	if s == nil {
 		return

@@ -32,6 +32,7 @@ type ApisixMonitor struct {
 	*GatewaySampler[apisix.MonitorRecord]
 }
 
+// NewApisixMonitor 创建 APISIX 指标采集器，限制样本间隔不超过 maxGap。
 func NewApisixMonitor(dir, url string, interval int) *ApisixMonitor {
 	converter := apisix.NewMonitorConverter(time.Duration(max(SampleMaxAge(interval), 60)) * time.Second)
 	return &ApisixMonitor{NewGatewaySampler(dir, apisixPrefix, url, interval, apisix.ScrapeMetrics, converter.Sample, converter.Reset,

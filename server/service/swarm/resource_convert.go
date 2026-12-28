@@ -41,6 +41,7 @@ type ResourceConverter struct {
 	buckets           map[int64]map[string]swarmTaskSample
 }
 
+// NewResourceConverter 基于本节点当前任务容器构建资源转换器，now/since 定义历史时间窗口（秒）。
 func NewResourceConverter(source *LocalTaskSource, now, since int64) *ResourceConverter {
 	c := &ResourceConverter{
 		nodeID: source.NodeID, now: now, since: since, width: max(60, (since+119)/120),
@@ -60,8 +61,10 @@ func NewResourceConverter(source *LocalTaskSource, now, since int64) *ResourceCo
 	return c
 }
 
+// NeedsLatest 判断本节点是否存在运行中的任务，决定是否仍需采集实时样本。
 func (c *ResourceConverter) NeedsLatest() bool { return len(c.running) > 0 }
 
+// LatestSampleAdd 归并一条实时容器样本，仅接受当前运行且任务身份匹配的记录。
 func (c *ResourceConverter) LatestSampleAdd(record svcDocker.ContainerSample) {
 	if record.Data == nil {
 		return
@@ -81,6 +84,7 @@ func (c *ResourceConverter) MayMatchHistory(containerID, swarmNodeID string) boo
 	return c.owners[containerID] != nil
 }
 
+// HistorySampleAdd 将时间窗口内的历史容器样本按时间桶归并到对应服务。
 func (c *ResourceConverter) HistorySampleAdd(record svcDocker.ContainerSample) {
 	if c.since <= 0 || record.Ts < c.now-c.since || record.Ts > c.now || record.Data == nil {
 		return
@@ -99,6 +103,7 @@ func (c *ResourceConverter) HistorySampleAdd(record svcDocker.ContainerSample) {
 	keepSwarmSample(c.buckets[bucket], replica, record)
 }
 
+// Result 输出按服务聚合的最新值与按时间升序排列的历史序列。
 func (c *ResourceConverter) Result() *SwarmResourcesResult {
 	result := &SwarmResourcesResult{NodeID: c.nodeID, Services: []SwarmServiceResources{}}
 	services := make(map[string]*SwarmServiceResources)

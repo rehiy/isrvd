@@ -39,6 +39,7 @@ type HistoryRecord struct {
 	HasSnapshot bool      `json:"hasSnapshot" yaml:"hasSnapshot"`
 }
 
+// HistoryList 列出指定项目（Docker 或 Swarm）的部署历史，不返回快照正文。
 func (s *Service) HistoryList(ctx context.Context, target, name string) ([]HistoryRecord, error) {
 	name, err := s.historyProjectName(ctx, target, name)
 	if err != nil {
@@ -61,6 +62,7 @@ func (s *Service) historyList(ctx context.Context, target, name string) ([]Histo
 	return records, err
 }
 
+// HistoryInspect 读取指定历史记录的快照并还原为项目配置详情。
 func (s *Service) HistoryInspect(ctx context.Context, target, name, id string) (*ConfigDetail, error) {
 	name, err := s.historyProjectName(ctx, target, name)
 	if err != nil {

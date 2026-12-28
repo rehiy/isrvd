@@ -50,6 +50,7 @@ func (s *Service) ContainerFileWrite(ctx context.Context, containerID, filePath,
 	return s.docker.ContainerFileWrite(ctx, containerID, filePath, content)
 }
 
+// ContainerFileCreateOnly 仅在容器内目标文件不存在时写入内容，避免覆盖已有文件。
 func (s *Service) ContainerFileCreateOnly(ctx context.Context, containerID, filePath, content string) error {
 	return s.docker.ContainerFileCreateOnly(ctx, containerID, filePath, content)
 }

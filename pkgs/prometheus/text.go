@@ -15,6 +15,7 @@ type Row struct {
 // Writer 按指标族分组输出指标文本格式（text exposition format）
 type Writer struct{ b strings.Builder }
 
+// Write 按指标族输出 HELP/TYPE 及样本行；rows 为空时不输出。
 func (w *Writer) Write(typ, name, help string, rows ...Row) {
 	if len(rows) == 0 {
 		return
@@ -40,4 +41,5 @@ func (w *Writer) Write(typ, name, help string, rows ...Row) {
 
 var textEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)
 
+// Bytes 返回已累积的指标文本。
 func (w *Writer) Bytes() []byte { return []byte(w.b.String()) }

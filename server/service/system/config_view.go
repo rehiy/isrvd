@@ -102,6 +102,7 @@ type StoredConfigView struct {
 	RunningRevision string      `json:"runningRevision"`
 }
 
+// ConfigStored 返回脱敏后的持久化配置视图及保存/运行版本，用于判断是否需要重载。
 func ConfigStored(ctx context.Context) (*StoredConfigView, error) {
 	saved, running, err := config.StoredAndRunning(ctx)
 	if err != nil || saved == nil {

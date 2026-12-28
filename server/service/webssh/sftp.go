@@ -17,6 +17,7 @@ import (
 // SFTPListResult SFTP 目录列表结果。
 type SFTPListResult = webssh.ListResult
 
+// SFTPList 列出远端目录内容；路径为空或 ~ 时使用工作目录，符号链接附带目标路径。
 func (s *Service) SFTPList(ctx context.Context, hostID, dirPath string) (*SFTPListResult, error) {
 	conn, closeConn, err := s.sftpConnect(ctx, hostID)
 	if err != nil {
@@ -99,6 +100,7 @@ func (s *Service) SFTPUpload(ctx context.Context, hostID, dirPath string, file i
 	})
 }
 
+// SFTPDelete 删除远端文件或目录；recursive 为 true 时递归删除。
 func (s *Service) SFTPDelete(ctx context.Context, hostID, targetPath string, recursive bool) error {
 	return s.withSFTP(ctx, hostID, func(conn *sftp.Client) error {
 		if recursive {
@@ -108,22 +110,27 @@ func (s *Service) SFTPDelete(ctx context.Context, hostID, targetPath string, rec
 	})
 }
 
+// SFTPMkdir 递归创建远端目录。
 func (s *Service) SFTPMkdir(ctx context.Context, hostID, dirPath string) error {
 	return s.withSFTP(ctx, hostID, func(conn *sftp.Client) error { return conn.MkdirAll(dirPath) })
 }
 
+// SFTPRename 重命名或移动远端文件或目录。
 func (s *Service) SFTPRename(ctx context.Context, hostID, oldPath, newPath string) error {
 	return s.withSFTP(ctx, hostID, func(conn *sftp.Client) error { return conn.Rename(oldPath, newPath) })
 }
 
+// SFTPChmod 修改远端文件权限。
 func (s *Service) SFTPChmod(ctx context.Context, hostID, targetPath string, mode os.FileMode) error {
 	return s.withSFTP(ctx, hostID, func(conn *sftp.Client) error { return conn.Chmod(targetPath, mode) })
 }
 
+// SFTPChown 修改远端文件的属主和属组。
 func (s *Service) SFTPChown(ctx context.Context, hostID, targetPath string, uid, gid int) error {
 	return s.withSFTP(ctx, hostID, func(conn *sftp.Client) error { return conn.Chown(targetPath, uid, gid) })
 }
 
+// SFTPRead 读取远端可编辑文本文件；超过大小上限或为二进制内容时返回错误。
 func (s *Service) SFTPRead(ctx context.Context, hostID, filePath string) (string, error) {
 	file, size, err := s.SFTPOpen(ctx, hostID, filePath)
 	if err != nil {
@@ -147,10 +154,12 @@ func (s *Service) SFTPRead(ctx context.Context, hostID, filePath string) (string
 	return buf.String(), nil
 }
 
+// SFTPWrite 写入远端文本文件，覆盖已有内容。
 func (s *Service) SFTPWrite(ctx context.Context, hostID, filePath, content string) error {
 	return s.writeSFTPText(ctx, hostID, filePath, content, false)
 }
 
+// SFTPCreateOnly 仅在远端文件不存在时写入文本内容。
 func (s *Service) SFTPCreateOnly(ctx context.Context, hostID, filePath, content string) error {
 	return s.writeSFTPText(ctx, hostID, filePath, content, true)
 }
@@ -161,6 +170,7 @@ func (s *Service) writeSFTPText(ctx context.Context, hostID, filePath, content s
 	})
 }
 
+// SFTPDirSize 递归累计远端目录中普通文件的总大小，不包含目录与符号链接。
 func (s *Service) SFTPDirSize(ctx context.Context, hostID, dirPath string) (int64, error) {
 	var size int64
 	err := s.withSFTP(ctx, hostID, func(conn *sftp.Client) error {

@@ -25,6 +25,7 @@ type GatewayResult[T gatewaySample] struct {
 	BucketSeconds int64  `json:"bucketSeconds"`
 }
 
+// Result 查询指定时间窗口内的网关监控结果，包含最新样本与聚合历史。
 func (m *GatewaySampler[T]) Result(ctx context.Context, since int64) (*GatewayResult[T], error) {
 	if since < 0 {
 		return nil, errors.New("监控时间窗口无效")

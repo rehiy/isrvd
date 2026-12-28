@@ -51,6 +51,7 @@ func NewGatewaySampler[T gatewaySample](dir, prefix, url string, interval int,
 	return m
 }
 
+// Configured 判断采集器是否配置了有效的指标端点地址。
 func (m *GatewaySampler[T]) Configured() bool {
 	return m != nil && m.url != ""
 }
@@ -72,6 +73,7 @@ func (m *GatewaySampler[T]) Start(ctx context.Context) {
 	}
 }
 
+// Stop 取消采样与清理任务并等待后台协程退出。
 func (m *GatewaySampler[T]) Stop() {
 	m.lifecycleMu.Lock()
 	defer m.lifecycleMu.Unlock()

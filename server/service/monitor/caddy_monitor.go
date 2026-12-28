@@ -32,6 +32,7 @@ type CaddyMonitor struct {
 	*GatewaySampler[caddy.MonitorRecord]
 }
 
+// NewCaddyMonitor 创建 Caddy 指标采集器，限制样本间隔不超过 maxGap。
 func NewCaddyMonitor(dir, url string, interval int) *CaddyMonitor {
 	converter := caddy.NewMonitorConverter(time.Duration(max(SampleMaxAge(interval), 60)) * time.Second)
 	return &CaddyMonitor{NewGatewaySampler(dir, caddyPrefix, url, interval, caddy.ScrapeMetrics, converter.Sample, converter.Reset,

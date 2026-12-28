@@ -81,8 +81,10 @@ func (p *Snapshot) Reset() {
 	p.previous, p.at = nil, time.Time{}
 }
 
+// Epoch returns the baseline epoch used to identify counter series across resets.
 func (p *Snapshot) Epoch() string { return p.epoch }
 
+// HistogramAdd converts a Prometheus histogram into a series, optionally including bucket bounds.
 func HistogramAdd(series map[string]Series, name string, metric *dto.Metric, scale float64, includeBuckets bool) error {
 	if metric.Histogram == nil {
 		return errors.New("指标类型无效")
@@ -110,6 +112,7 @@ func HistogramAdd(series map[string]Series, name string, metric *dto.Metric, sca
 	return SeriesAdd(series, name, metric, values, bounds)
 }
 
+// SeriesAdd validates values and inserts a series keyed by name and sorted labels.
 func SeriesAdd(series map[string]Series, name string, metric *dto.Metric, values, bounds []float64) error {
 	for _, value := range values {
 		if NonNegativeValue(value) == nil {
@@ -134,6 +137,7 @@ func SeriesAdd(series map[string]Series, name string, metric *dto.Metric, values
 	return nil
 }
 
+// Label returns the value of the named label pair, or an empty string when absent.
 func Label(labels []*dto.LabelPair, name string) string {
 	for _, label := range labels {
 		if label.GetName() == name {
@@ -143,6 +147,7 @@ func Label(labels []*dto.LabelPair, name string) string {
 	return ""
 }
 
+// NonNegativeValue returns a pointer to value when it is finite and non-negative.
 func NonNegativeValue(value float64) *float64 {
 	if value < 0 || math.IsNaN(value) || math.IsInf(value, 0) {
 		return nil
@@ -150,6 +155,7 @@ func NonNegativeValue(value float64) *float64 {
 	return &value
 }
 
+// GaugeAdd accumulates value into target when the sum remains finite and non-negative.
 func GaugeAdd(target **float64, value float64) {
 	if NonNegativeValue(value) == nil {
 		return
@@ -160,6 +166,7 @@ func GaugeAdd(target **float64, value float64) {
 	*target = NonNegativeValue(**target + value)
 }
 
+// Quantile95 estimates the 95th percentile from cumulative histogram buckets.
 func Quantile95(bounds []float64, buckets map[float64]float64, count float64) *float64 {
 	rank := count * 0.95
 	lower, previous := 0.0, 0.0
