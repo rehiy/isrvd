@@ -246,30 +246,31 @@ func ProjectEnvRestore(project *types.Project, envContent string) {
 		return
 	}
 
-services:
 	for name, svc := range project.Services {
 		if len(svc.EnvFiles) != 0 {
 			continue
 		}
-		for key := range vars {
-			if svc.Environment[key] == nil {
-				continue services
-			}
-		}
 		remaining := make(types.MappingWithEquals)
+		covered := 0
+		valid := true
 		for key, value := range svc.Environment {
 			if value == nil {
-				continue services
+				valid = false
+				break
 			}
-			if fileValue, ok := vars[key]; ok && *value == fileValue {
-				continue
+			if fileValue, ok := vars[key]; ok {
+				covered++
+				if *value == fileValue {
+					continue
+				}
 			}
 			if strings.Contains(*value, "$") {
-				continue services
+				valid = false
+				break
 			}
 			remaining[key] = value
 		}
-		if len(remaining) == len(svc.Environment) {
+		if !valid || covered != len(vars) || len(remaining) == len(svc.Environment) {
 			continue
 		}
 		svc.Environment = remaining
