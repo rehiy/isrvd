@@ -206,7 +206,6 @@ export default toNative(SwarmOverview)
       <div class="resource-section-heading flex-wrap">
         <span class="row-icon resource-service-icon"><i class="fas fa-circle-nodes" aria-hidden="true"></i></span>
         <h2 class="resource-section-title">{{ $t('Swarm 集群') }}</h2>
-        <span v-if="swarmInfo?.versions?.length" class="badge-xs badge-muted break-all">{{ swarmInfo.versions.join(', ') }}</span>
       </div>
       <div v-if="canMonitor && services.length" class="ml-auto flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
         <div class="tab-group" :aria-label="$t('资源占用前三名')" role="group">
@@ -262,7 +261,7 @@ export default toNative(SwarmOverview)
           </li>
         </ol>
       </section>
-      <dl v-if="swarmInfo.clusterID || createdDate" class="resource-service-summary mt-4 border-t border-slate-200/70 pt-3">
+      <dl v-if="swarmInfo.clusterID || createdDate || swarmInfo.versions?.length" class="resource-service-summary mt-4 border-t border-slate-200/70 pt-3">
         <div v-if="swarmInfo.clusterID">
           <dt class="shrink-0 gap-1 whitespace-nowrap"><i class="fas fa-fingerprint" aria-hidden="true"></i>{{ $t('集群 ID') }}</dt>
           <dd class="min-w-0 shrink truncate font-mono max-sm:text-xs" :title="swarmInfo.clusterID">{{ swarmInfo.clusterID.slice(0, 12) }}</dd>
@@ -270,6 +269,10 @@ export default toNative(SwarmOverview)
         <div v-if="createdDate">
           <dt class="shrink-0 gap-1 whitespace-nowrap"><i class="fas fa-calendar" aria-hidden="true"></i>{{ $t('创建时间') }}</dt>
           <dd class="min-w-0 shrink truncate max-sm:text-xs" :title="createdDate"><time :datetime="swarmInfo.createdAt">{{ createdDate }}</time></dd>
+        </div>
+        <div v-if="swarmInfo.versions?.length">
+          <dt class="shrink-0"><i class="fas fa-code-branch" aria-hidden="true"></i>{{ $t('版本') }}</dt>
+          <dd class="min-w-0 shrink wrap-anywhere text-right">{{ swarmInfo.versions.join(', ') }}</dd>
         </div>
       </dl>
     </template>

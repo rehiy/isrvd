@@ -6,7 +6,7 @@ import { usePortal } from '@/stores'
 import api from '@/service/api'
 import type { DockerInfo } from '@/service/types'
 
-@Component({ emits: ['version'] })
+@Component
 class DockerOverview extends Vue {
     portal = usePortal()
     @Prop({ default: false }) readonly compact!: boolean
@@ -19,7 +19,7 @@ class DockerOverview extends Vue {
         return this.infoRequest !== null
     }
 
-    readonly statCards: { key: Exclude<keyof DockerInfo, 'version'>; label: string; icon: string }[] = [
+    readonly statCards: { key: Exclude<keyof DockerInfo, 'indexServerAddress'>; label: string; icon: string }[] = [
         { key: 'containersRunning', label: '运行中容器', icon: 'fa-play' },
         { key: 'containersStopped', label: '已停止容器', icon: 'fa-stop' },
         { key: 'containersPaused', label: '已暂停容器', icon: 'fa-pause' },
@@ -27,10 +27,11 @@ class DockerOverview extends Vue {
         { key: 'networksTotal', label: '网络', icon: 'fa-network-wired' },
         { key: 'volumesTotal', label: '数据卷', icon: 'fa-database' },
         { key: 'registryMirrors', label: '镜像源', icon: 'fa-gauge-high' },
+        { key: 'version', label: '版本', icon: 'fa-code-branch' },
     ]
 
     get visibleStatCards() {
-        return this.statCards.filter(card => !this.compact || !card.key.startsWith('containers'))
+        return this.statCards.filter(card => (!this.compact || !card.key.startsWith('containers')) && (card.key !== 'version' || this.info?.version))
     }
 
     // ─── 方法 ───
@@ -48,19 +49,17 @@ class DockerOverview extends Vue {
             this.info = payload && Object.keys(payload).length ? { ...payload } : null
         } catch {
             this.info = null
-        } finally {
-            this.$emit('version', this.info?.version ?? '')
         }
     }
 
-    cardValue(key: Exclude<keyof DockerInfo, 'version'>): string | number {
+    cardValue(key: Exclude<keyof DockerInfo, 'indexServerAddress'>): string | number {
         if (!this.info) {
             return 0
         }
         if (key === 'registryMirrors') {
             return this.info.registryMirrors?.length ?? 0
         }
-        return this.info[key] as number
+        return this.info[key] ?? '—'
     }
 
     // ─── 生命周期 ───
@@ -83,7 +82,7 @@ export default toNative(DockerOverview)
     <dl v-else-if="info && compact" class="resource-service-summary">
       <div v-for="card in visibleStatCards" :key="card.key">
         <dt><i :class="['fas', card.icon]" aria-hidden="true"></i>{{ $t(card.label) }}</dt>
-        <dd>{{ cardValue(card.key) }}</dd>
+        <dd :class="{ 'min-w-0 shrink wrap-anywhere text-right': card.key === 'version' }">{{ cardValue(card.key) }}</dd>
       </div>
     </dl>
 

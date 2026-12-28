@@ -8,7 +8,7 @@ import type { CaddyInfo, CaddyMonitorValues } from '@/service/types'
 
 import HttpMonitor from './http-monitor.vue'
 
-@Component({ components: { HttpMonitor }, emits: ['version'] })
+@Component({ components: { HttpMonitor } })
 class CaddyOverview extends Vue {
     portal = usePortal()
     @Prop({ type: Number, required: true }) readonly range!: number
@@ -19,7 +19,12 @@ class CaddyOverview extends Vue {
 
     // ─── 数据属性 ───
     info: CaddyInfo | null = null
+    monitorVersion = ''
     private infoRequest: Promise<void> | null = null
+
+    get version() {
+        return this.portal.hasPerm('GET /api/monitor/caddy') ? this.monitorVersion : ''
+    }
 
     get loading() {
         return this.infoRequest !== null
@@ -79,20 +84,26 @@ export default toNative(CaddyOverview)
       :connection-value="connectionValue"
       :inspect="inspectMonitor"
       :range="range"
-      @version="$emit('version', $event)"
+      @version="monitorVersion = $event"
     />
-    <div v-if="portal.hasPerm('GET /api/caddy/info')" :class="{ 'border-t border-slate-200/70 pt-3': portal.hasPerm('GET /api/monitor/caddy') }" :aria-busy="loading">
+    <div v-if="portal.hasPerm('GET /api/caddy/info') || version" :class="{ 'border-t border-slate-200/70 pt-3': portal.hasPerm('GET /api/monitor/caddy') }" :aria-busy="loading">
       <div v-if="loading" class="flex items-center gap-2 py-1" role="status">
         <div class="spinner-md"></div>
         <span class="text-slate-400 text-sm">{{ $t('加载中...') }}</span>
       </div>
-      <dl v-else-if="info && info.available" class="resource-service-summary">
-        <div v-for="card in statCards" :key="card.key">
-          <dt><i :class="['fas', card.icon]" aria-hidden="true"></i>{{ $t(card.label) }}</dt>
-          <dd>{{ cardValue(card.key) }}</dd>
+      <p v-else-if="portal.hasPerm('GET /api/caddy/info') && !info?.available" class="text-xs text-amber-700" :title="$t('请确认 Caddy admin api 是否正常运行')" role="status">{{ $t('无法获取 Caddy 信息') }}</p>
+      <dl v-if="version || (!loading && portal.hasPerm('GET /api/caddy/info') && info?.available)" class="resource-service-summary">
+        <template v-if="!loading && portal.hasPerm('GET /api/caddy/info') && info?.available">
+          <div v-for="card in statCards" :key="card.key">
+            <dt><i :class="['fas', card.icon]" aria-hidden="true"></i>{{ $t(card.label) }}</dt>
+            <dd>{{ cardValue(card.key) }}</dd>
+          </div>
+        </template>
+        <div v-if="version">
+          <dt class="shrink-0"><i class="fas fa-code-branch" aria-hidden="true"></i>{{ $t('版本') }}</dt>
+          <dd class="min-w-0 shrink wrap-anywhere text-right">{{ version }}</dd>
         </div>
       </dl>
-      <p v-else class="text-xs text-amber-700" :title="$t('请确认 Caddy admin api 是否正常运行')" role="status">{{ $t('无法获取 Caddy 信息') }}</p>
     </div>
   </div>
 </template>

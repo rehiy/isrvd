@@ -8,7 +8,7 @@ import type { ApisixInfo, ApisixMonitorValues } from '@/service/types'
 
 import HttpMonitor from './http-monitor.vue'
 
-@Component({ components: { HttpMonitor }, emits: ['version'] })
+@Component({ components: { HttpMonitor } })
 class ApisixOverview extends Vue {
     portal = usePortal()
     @Prop({ type: Number, required: true }) readonly range!: number
@@ -19,7 +19,12 @@ class ApisixOverview extends Vue {
 
     // ─── 数据属性 ───
     info: Partial<ApisixInfo> | null = null
+    monitorVersion = ''
     private infoRequest: Promise<void> | null = null
+
+    get version() {
+        return this.portal.hasPerm('GET /api/monitor/apisix') ? this.monitorVersion : ''
+    }
 
     get loading() {
         return this.infoRequest !== null
@@ -124,7 +129,7 @@ export default toNative(ApisixOverview)
       :connection-value="connectionValue"
       :inspect="inspectMonitor"
       :range="range"
-      @version="$emit('version', $event)"
+      @version="monitorVersion = $event"
     >
       <template #details="{ reading }">
         <p v-if="'healthyUpstreams' in reading && 'unhealthyUpstreams' in reading" class="text-xs text-slate-500">
@@ -132,18 +137,24 @@ export default toNative(ApisixOverview)
         </p>
       </template>
     </HttpMonitor>
-    <div v-if="visibleStatCards.length" :class="{ 'border-t border-slate-200/70 pt-3': portal.hasPerm('GET /api/monitor/apisix') }" :aria-busy="loading">
+    <div v-if="visibleStatCards.length || version" :class="{ 'border-t border-slate-200/70 pt-3': portal.hasPerm('GET /api/monitor/apisix') }" :aria-busy="loading">
       <div v-if="loading" class="flex items-center gap-2 py-1" role="status">
         <div class="spinner-md"></div>
         <span class="text-slate-400 text-sm">{{ $t('加载中...') }}</span>
       </div>
-      <dl v-else-if="info" class="resource-service-summary">
-        <div v-for="card in visibleStatCards" :key="card.key">
-          <dt><i :class="['fas', card.icon]" aria-hidden="true"></i>{{ $t(card.label) }}</dt>
-          <dd>{{ info[card.key] ?? 0 }}</dd>
+      <p v-else-if="visibleStatCards.length && !info" class="text-xs text-amber-700" :title="$t('请确认 APISIX 服务是否正常运行')" role="status">{{ $t('无法获取 APISIX 信息') }}</p>
+      <dl v-if="version || (!loading && info)" class="resource-service-summary">
+        <template v-if="!loading && info">
+          <div v-for="card in visibleStatCards" :key="card.key">
+            <dt><i :class="['fas', card.icon]" aria-hidden="true"></i>{{ $t(card.label) }}</dt>
+            <dd>{{ info[card.key] ?? 0 }}</dd>
+          </div>
+        </template>
+        <div v-if="version">
+          <dt class="shrink-0"><i class="fas fa-code-branch" aria-hidden="true"></i>{{ $t('版本') }}</dt>
+          <dd class="min-w-0 shrink wrap-anywhere text-right">{{ version }}</dd>
         </div>
       </dl>
-      <p v-else class="text-xs text-amber-700" :title="$t('请确认 APISIX 服务是否正常运行')" role="status">{{ $t('无法获取 APISIX 信息') }}</p>
     </div>
   </div>
 </template>
