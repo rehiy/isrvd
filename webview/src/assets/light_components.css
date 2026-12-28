@@ -887,11 +887,20 @@
   }
 
   .resource-service-summary {
-    @apply grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4;
+    @apply grid grid-cols-2 gap-x-10 gap-y-3 sm:grid-cols-4;
   }
 
   .resource-service-summary > div {
-    @apply flex min-w-0 items-baseline justify-between gap-2;
+    @apply relative flex min-w-0 items-baseline justify-between gap-2;
+  }
+
+  .resource-service-summary > div:not(:nth-child(4n + 1))::before {
+    @apply pointer-events-none absolute -start-5 top-1/2 h-3.5 w-px -translate-y-1/2 bg-slate-300;
+    content: '';
+  }
+
+  .resource-service-summary > div:nth-child(4n + 3)::before {
+    @apply max-sm:hidden;
   }
 
   .resource-service-summary dt {
