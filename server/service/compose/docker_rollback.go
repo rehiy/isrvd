@@ -11,7 +11,6 @@ import (
 	"github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/network"
-	"github.com/docker/docker/client"
 
 	"isrvd/pkgs/compose"
 	"isrvd/pkgs/docker"
@@ -24,8 +23,8 @@ func (s *Service) dockerPreviousContainers(ctx context.Context, current *ConfigD
 		return nil, err
 	}
 	list = slices.DeleteFunc(list, func(info container.InspectResponse) bool {
-		return compose.DockerComposeProjectName(info) != current.ProjectName ||
-			strings.EqualFold(info.Config.Labels[compose.ComposeOneoffLabel], "true")
+		return info.Config != nil && (info.Config.Labels[compose.ComposeProjectLabel] != current.ProjectName ||
+			strings.EqualFold(info.Config.Labels[compose.ComposeOneoffLabel], "true"))
 	})
 	if current.standaloneID != "" {
 		info, err := s.docker.ContainerInspect(ctx, current.standaloneID)
@@ -35,6 +34,9 @@ func (s *Service) dockerPreviousContainers(ctx context.Context, current *ConfigD
 		list = append(list, info)
 	}
 	for _, info := range list {
+		if info.ContainerJSONBase == nil {
+			return nil, fmt.Errorf("容器 inspect 数据不完整")
+		}
 		if info.Config == nil || info.HostConfig == nil || info.State == nil || info.Image == "" {
 			return nil, fmt.Errorf("容器 inspect 数据不完整: %s", info.ID)
 		}

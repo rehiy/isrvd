@@ -315,8 +315,8 @@ func withGeneratedHeader(content string) string {
 	return generatedHeader + content
 }
 
-// inspectComposeConfig 优先读取落盘配置，按需反推运行态，再读取 .env 并组装详情。
-func inspectComposeConfig(installDir, projectName string, forceRuntime bool, runtimeContent func(envFiles []compose.EnvSource) (string, error)) (*ConfigDetail, error) {
+// inspectComposeConfig 优先读取落盘配置，按需用 .env 内容反推运行态配置。
+func inspectComposeConfig(installDir, projectName string, forceRuntime bool, runtimeContent func(envContent string) (string, error)) (*ConfigDetail, error) {
 	path := filepath.Join(installDir, compose.ComposeFileName)
 	fileModTime := composeFileModTime(path)
 	var content string
@@ -334,7 +334,7 @@ func inspectComposeConfig(installDir, projectName string, forceRuntime bool, run
 		return nil, err
 	}
 	if source == "runtime" {
-		content, err = runtimeContent([]compose.EnvSource{{Path: compose.EnvFileName, Content: env.Content}})
+		content, err = runtimeContent(env.Content)
 		if err != nil {
 			return nil, err
 		}

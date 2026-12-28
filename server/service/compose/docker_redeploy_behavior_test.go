@@ -302,4 +302,8 @@ func TestDockerProjectNameBranches(t *testing.T) {
 	if got := svc.dockerProjectName(ctx, "web", root); got != "web" {
 		t.Fatalf("mismatched container name = %q", got)
 	}
+	fake.set("GET", "/containers/web/json", `{"Id":"cid2","Name":"/web","Config":null}`, 0)
+	if got := svc.dockerProjectName(ctx, "web", root); got != "web" {
+		t.Fatalf("missing inspect config = %q", got)
+	}
 }

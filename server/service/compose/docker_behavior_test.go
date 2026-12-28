@@ -421,6 +421,10 @@ func TestDockerPreviousContainersAndRollback(t *testing.T) {
 	if _, err := svc.dockerPreviousContainers(ctx, &ConfigDetail{ProjectName: "demo"}); err == nil || !strings.Contains(err.Error(), "数据不完整") {
 		t.Fatalf("incomplete inspect = %v", err)
 	}
+	fake.set(http.MethodGet, "/containers/c1/json", `{"Id":"c1","Config":null}`, 0)
+	if _, err := svc.dockerPreviousContainers(ctx, &ConfigDetail{ProjectName: "demo"}); err == nil || !strings.Contains(err.Error(), "数据不完整") {
+		t.Fatalf("missing inspect config = %v", err)
+	}
 	fake.failWith(http.MethodGet, "/containers/json", "list failed")
 	if _, err := svc.dockerPreviousContainers(ctx, &ConfigDetail{ProjectName: "demo"}); err == nil {
 		t.Fatal("list error ignored")

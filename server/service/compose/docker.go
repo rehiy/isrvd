@@ -12,7 +12,6 @@ import (
 	"github.com/compose-spec/compose-go/v2/types"
 	"github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/client"
 	"github.com/rehiy/libgo/logman"
 
 	"isrvd/pkgs/compose"
@@ -62,8 +61,8 @@ func (s *Service) DockerInspect(ctx context.Context, name string, forceRuntime b
 
 	projectName := s.dockerProjectName(ctx, name, root)
 	var standaloneID string
-	detail, err := inspectComposeConfig(filepath.Join(root, projectName), projectName, forceRuntime, func(envFiles []compose.EnvSource) (string, error) {
-		if content, ok, err := s.dockerProjectContentFromContainers(ctx, projectName, root, envFiles); ok || err != nil {
+	detail, err := inspectComposeConfig(filepath.Join(root, projectName), projectName, forceRuntime, func(envContent string) (string, error) {
+		if content, ok, err := s.dockerProjectContentFromContainers(ctx, projectName, root, envContent); ok || err != nil {
 			return content, err
 		}
 
@@ -72,11 +71,11 @@ func (s *Service) DockerInspect(ctx context.Context, name string, forceRuntime b
 			return "", fmt.Errorf("compose 文件不存在且读取运行态失败: %w", err)
 		}
 		compose.DockerOverlayAddressesFilter(ctx, s.docker.NetworkInspect, info)
-		content, err := compose.DockerProjectYAMLFromInspect(ctx, info, s.docker.ImageConfig, filepath.Join(root, name), envFiles)
+		content, err := compose.DockerProjectYAMLFromInspect(ctx, info, s.docker.ImageConfig, filepath.Join(root, name), envContent)
 		if err != nil {
 			return "", err
 		}
-		if compose.DockerComposeProjectName(info) == "" {
+		if info.Config.Labels[compose.ComposeProjectLabel] == "" {
 			standaloneID = info.ID
 		}
 		return withGeneratedHeader(content), nil
@@ -248,10 +247,10 @@ func (s *Service) dockerProjectName(ctx context.Context, name, root string) stri
 	if infos, err := s.docker.ContainerListByLabel(ctx, compose.ComposeProjectLabel, name); err == nil && len(infos) > 0 {
 		return name
 	}
-	if info, err := s.docker.ContainerInspect(ctx, name); err == nil {
+	if info, err := s.docker.ContainerInspect(ctx, name); err == nil && info.ContainerJSONBase != nil && info.Config != nil {
 		containerName := strings.TrimPrefix(info.Name, "/")
 		if containerName == name {
-			if projectName := compose.DockerComposeProjectName(info); projectName != "" {
+			if projectName := info.Config.Labels[compose.ComposeProjectLabel]; projectName != "" {
 				if err := compose.ProjectNameValidate(projectName); err == nil {
 					return projectName
 				}
@@ -262,7 +261,7 @@ func (s *Service) dockerProjectName(ctx context.Context, name, root string) stri
 	return name
 }
 
-func (s *Service) dockerProjectContentFromContainers(ctx context.Context, projectName, root string, envFiles []compose.EnvSource) (string, bool, error) {
+func (s *Service) dockerProjectContentFromContainers(ctx context.Context, projectName, root string, envContent string) (string, bool, error) {
 	infos, err := s.docker.ContainerListByLabel(ctx, compose.ComposeProjectLabel, projectName)
 	if err != nil {
 		return "", false, err
@@ -272,7 +271,7 @@ func (s *Service) dockerProjectContentFromContainers(ctx context.Context, projec
 	}
 
 	compose.DockerOverlayAddressesFilter(ctx, s.docker.NetworkInspect, infos...)
-	content, err := compose.DockerProjectYAMLFromInspects(ctx, infos, s.docker.ImageConfig, projectName, filepath.Join(root, projectName), envFiles)
+	content, err := compose.DockerProjectYAMLFromInspects(ctx, infos, s.docker.ImageConfig, projectName, filepath.Join(root, projectName), envContent)
 	if err != nil {
 		return "", true, err
 	}

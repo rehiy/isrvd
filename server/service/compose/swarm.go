@@ -17,7 +17,6 @@ import (
 	"github.com/compose-spec/compose-go/v2/types"
 	"github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types/swarm"
-	"github.com/docker/docker/client"
 	"github.com/rehiy/libgo/logman"
 
 	"isrvd/pkgs/compose"
@@ -79,7 +78,7 @@ func (s *Service) SwarmInspect(ctx context.Context, name string, forceRuntime bo
 	}
 	installDir := filepath.Join(root, projectName)
 	var standaloneID string
-	detail, err := inspectComposeConfig(installDir, projectName, forceRuntime, func(envFiles []compose.EnvSource) (string, error) {
+	detail, err := inspectComposeConfig(installDir, projectName, forceRuntime, func(envContent string) (string, error) {
 		raw, err := s.swarm.ServiceInspectRaw(ctx, name)
 		if err != nil && !errdefs.IsNotFound(err) {
 			return "", fmt.Errorf("compose 文件不存在且读取运行态失败: %w", err)
@@ -114,7 +113,7 @@ func (s *Service) SwarmInspect(ctx context.Context, name string, forceRuntime bo
 			maps.Copy(project.Networks, part.Networks)
 			maps.Copy(project.Volumes, part.Volumes)
 		}
-		compose.ProjectEnvFileRestore(project, envFiles)
+		compose.ProjectEnvRestore(project, envContent)
 		data, err := compose.ProjectToYAML(project)
 		if err != nil {
 			return "", err

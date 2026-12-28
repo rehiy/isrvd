@@ -13,12 +13,12 @@ import (
 
 func TestInspectComposeConfigBranches(t *testing.T) {
 	dir := t.TempDir()
-	if _, err := inspectComposeConfig(dir, "demo", true, func([]compose.EnvSource) (string, error) {
+	if _, err := inspectComposeConfig(dir, "demo", true, func(string) (string, error) {
 		return "", errors.New("runtime failure")
 	}); err == nil || !strings.Contains(err.Error(), "runtime failure") {
 		t.Fatalf("runtime failure = %v", err)
 	}
-	detail, err := inspectComposeConfig(dir, "demo", true, func([]compose.EnvSource) (string, error) {
+	detail, err := inspectComposeConfig(dir, "demo", true, func(string) (string, error) {
 		return "name: demo\n", nil
 	})
 	if err != nil || detail.Source != "runtime" || detail.Content != "name: demo\n" {
@@ -27,7 +27,7 @@ func TestInspectComposeConfigBranches(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, compose.ComposeFileName), 0755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := inspectComposeConfig(dir, "demo", false, func([]compose.EnvSource) (string, error) { return "", nil }); err == nil || !strings.Contains(err.Error(), "读取 compose 文件失败") {
+	if _, err := inspectComposeConfig(dir, "demo", false, func(string) (string, error) { return "", nil }); err == nil || !strings.Contains(err.Error(), "读取 compose 文件失败") {
 		t.Fatalf("directory as compose file = %v", err)
 	}
 	if err := os.Remove(filepath.Join(dir, compose.ComposeFileName)); err != nil {
@@ -117,26 +117,26 @@ func TestResolveRedeployContentBranches(t *testing.T) {
 	}
 }
 
-func TestInspectComposeConfigPassesEnvSources(t *testing.T) {
+func TestInspectComposeConfigPassesEnvContent(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, compose.EnvFileName), []byte("KEY=one\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	var got []compose.EnvSource
-	if _, err := inspectComposeConfig(dir, "demo", true, func(files []compose.EnvSource) (string, error) {
-		got = files
+	var got string
+	if _, err := inspectComposeConfig(dir, "demo", true, func(envContent string) (string, error) {
+		got = envContent
 		return "name: demo\n", nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0].Path != compose.EnvFileName || got[0].Content != "KEY=one\n" {
-		t.Fatalf("env sources = %+v", got)
+	if got != "KEY=one\n" {
+		t.Fatalf("env content = %q", got)
 	}
 
 	if err := os.WriteFile(filepath.Join(dir, compose.ComposeFileName), []byte("name: demo\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := inspectComposeConfig(dir, "demo", false, func([]compose.EnvSource) (string, error) {
+	if _, err := inspectComposeConfig(dir, "demo", false, func(string) (string, error) {
 		t.Fatal("runtime callback invoked for file source")
 		return "", nil
 	}); err != nil {

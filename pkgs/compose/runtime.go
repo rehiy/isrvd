@@ -8,8 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 
-	"github.com/docker/docker/api/types/container"
+	"github.com/compose-spec/compose-go/v2/dotenv"
+	"github.com/compose-spec/compose-go/v2/types"
 
 	"isrvd/pkgs/helper"
 )
@@ -226,14 +228,52 @@ func ServiceImageUpdate(ctx context.Context, name, content, serviceName, image, 
 	return string(data), nil
 }
 
-// ==================== Runtime naming helpers ====================
+// ==================== Runtime env restore ====================
 
-// DockerComposeProjectName 从容器标签中读取所属的 Compose 项目名，缺失时返回空字符串。
-func DockerComposeProjectName(info container.InspectResponse) string {
-	if info.Config == nil || info.Config.Labels == nil {
-		return ""
+// ProjectEnvRestore 将可从项目 .env 读取的运行态环境变量还原为 env_file 引用。
+// 只处理静态 .env 和没有 env_file 的服务；全部键存在且至少一个值相同才还原。
+func ProjectEnvRestore(project *types.Project, envContent string) {
+	if project == nil || envContent == "" {
+		return
 	}
-	return info.Config.Labels[ComposeProjectLabel]
-}
+	// 插值和继承都会查询外部变量，不推断这类文件的运行态来源。
+	dynamic := false
+	vars, err := dotenv.ParseWithLookup(strings.NewReader(envContent), func(string) (string, bool) {
+		dynamic = true
+		return "", true
+	})
+	if err != nil || dynamic || len(vars) == 0 {
+		return
+	}
 
-// ─── 辅助函数 ───
+services:
+	for name, svc := range project.Services {
+		if len(svc.EnvFiles) != 0 {
+			continue
+		}
+		for key := range vars {
+			if svc.Environment[key] == nil {
+				continue services
+			}
+		}
+		remaining := make(types.MappingWithEquals)
+		for key, value := range svc.Environment {
+			if value == nil {
+				continue services
+			}
+			if fileValue, ok := vars[key]; ok && *value == fileValue {
+				continue
+			}
+			if strings.Contains(*value, "$") {
+				continue services
+			}
+			remaining[key] = value
+		}
+		if len(remaining) == len(svc.Environment) {
+			continue
+		}
+		svc.Environment = remaining
+		svc.EnvFiles = []types.EnvFile{{Path: EnvFileName, Required: true}}
+		project.Services[name] = svc
+	}
+}

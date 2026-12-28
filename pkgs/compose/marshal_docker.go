@@ -99,14 +99,14 @@ func DockerOverlayAddressesFilter(ctx context.Context, inspect func(context.Cont
 }
 
 // DockerProjectYAMLFromInspect 将单个 Docker 容器 inspect 结果反推为 compose YAML。
-// envFiles 为项目目录内的 env 文件，其展开的环境变量会还原为 env_file 引用。
-func DockerProjectYAMLFromInspect(ctx context.Context, info container.InspectResponse, resolve DockerImageConfigResolver, containerDir string, envFiles []EnvSource) (string, error) {
+// envContent 是项目 .env 的原始内容，用于还原静态 env_file 引用。
+func DockerProjectYAMLFromInspect(ctx context.Context, info container.InspectResponse, resolve DockerImageConfigResolver, containerDir string, envContent string) (string, error) {
 	imageConfig := DockerImageConfigFromInspect(ctx, info, resolve)
 	project, err := ProjectFromDockerInspect(info, imageConfig, containerDir)
 	if err != nil {
 		return "", err
 	}
-	ProjectEnvFileRestore(project, envFiles)
+	ProjectEnvRestore(project, envContent)
 	data, err := ProjectToYAML(project)
 	if err != nil {
 		return "", err
@@ -115,13 +115,13 @@ func DockerProjectYAMLFromInspect(ctx context.Context, info container.InspectRes
 }
 
 // DockerProjectYAMLFromInspects 将同一 Compose 项目的多个 Docker 容器 inspect 结果反推为 compose YAML。
-func DockerProjectYAMLFromInspects(ctx context.Context, infos []container.InspectResponse, resolve DockerImageConfigResolver, projectName, containerDir string, envFiles []EnvSource) (string, error) {
+func DockerProjectYAMLFromInspects(ctx context.Context, infos []container.InspectResponse, resolve DockerImageConfigResolver, projectName, containerDir string, envContent string) (string, error) {
 	configs := DockerImageConfigMapFromInspects(ctx, infos, resolve)
 	project, err := ProjectFromDockerInspects(infos, configs, projectName, containerDir)
 	if err != nil {
 		return "", err
 	}
-	ProjectEnvFileRestore(project, envFiles)
+	ProjectEnvRestore(project, envContent)
 	data, err := ProjectToYAML(project)
 	if err != nil {
 		return "", err

@@ -6,12 +6,12 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/compose-spec/compose-go/v2/types"
-	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/mount"
 	"github.com/docker/docker/api/types/swarm"
 )
@@ -50,12 +50,6 @@ func TestProjectNameAndPersistenceHelpers(t *testing.T) {
 	}
 	if _, err := ProjectLoad(context.Background(), filepath.Join(dir, "missing"), "demo"); err == nil {
 		t.Fatal("missing compose.yml accepted")
-	}
-	if got := DockerComposeProjectName(container.InspectResponse{}); got != "" {
-		t.Fatalf("empty inspect name = %q", got)
-	}
-	if got := DockerComposeProjectName(container.InspectResponse{Config: &container.Config{Labels: map[string]string{ComposeProjectLabel: "demo"}}}); got != "demo" {
-		t.Fatalf("inspect name = %q", got)
 	}
 }
 
@@ -220,7 +214,7 @@ func TestProjectFromSwarmInspectBranches(t *testing.T) {
 	}
 }
 
-func TestProjectEnvFileRestore(t *testing.T) {
+func TestProjectEnvRestore(t *testing.T) {
 	v := func(s string) *string { return &s }
 	project := &types.Project{Services: types.Services{
 		"web":     {Name: "web", Environment: types.MappingWithEquals{"A": v("1"), "C": v("3"), "B": v("keep")}},
@@ -228,11 +222,7 @@ func TestProjectEnvFileRestore(t *testing.T) {
 		"over":    {Name: "over", Environment: types.MappingWithEquals{"A": v("x"), "C": v("3")}},
 		"multi":   {Name: "multi", Environment: types.MappingWithEquals{"A": v("1"), "C": v("3"), "D": v("4")}, EnvFiles: []types.EnvFile{{Path: "extra.env"}}},
 	}}
-	ProjectEnvFileRestore(project, []EnvSource{
-		{Path: ".env", Content: "A=1\nC=3\n"},
-		{Path: "./extra.env", Content: "D=4\n"},
-		{Path: "empty.env", Content: ""},
-	})
+	ProjectEnvRestore(project, "A=1\nC=3\n")
 	web := project.Services["web"]
 	if len(web.EnvFiles) != 1 || web.EnvFiles[0].Path != ".env" || len(web.Environment) != 1 || web.Environment["B"] == nil {
 		t.Fatalf("web = %+v", web)
@@ -245,11 +235,70 @@ func TestProjectEnvFileRestore(t *testing.T) {
 		t.Fatalf("override = %+v", over)
 	}
 	multi := project.Services["multi"]
-	if len(multi.EnvFiles) != 2 || multi.EnvFiles[0].Path != ".env" || multi.EnvFiles[1].Path != "extra.env" || len(multi.Environment) != 0 {
-		t.Fatalf("multi = %+v", multi)
+	if len(multi.EnvFiles) != 1 || multi.EnvFiles[0].Path != "extra.env" || len(multi.Environment) != 3 {
+		t.Fatalf("existing env_file changed: %+v", multi)
 	}
-	ProjectEnvFileRestore(project, []EnvSource{{Path: ".env", Content: "A=1\nC=3\n"}})
+	ProjectEnvRestore(project, "A=1\nC=3\n")
 	if len(project.Services["web"].EnvFiles) != 1 {
 		t.Fatal("env_file duplicated")
+	}
+}
+
+func TestProjectEnvRestoreRoundTrip(t *testing.T) {
+	v := func(s string) *string { return &s }
+	want := map[string]string{"URL": "http://db.local:5432", "A": "1", "B": "override", "EXTRA": "x", "LITERAL": "$VALUE"}
+	env := "URL=http://db.local:5432\nA=1\nB=file\nLITERAL='$VALUE'\n"
+	project := &types.Project{Name: "demo", Services: types.Services{
+		"web": {Name: "web", Image: "nginx", Environment: types.MappingWithEquals{
+			"URL": v(want["URL"]), "A": v("1"), "B": v("override"), "EXTRA": v("x"), "LITERAL": v("$VALUE"),
+		}},
+	}}
+	ProjectEnvRestore(project, env)
+	data, err := ProjectToYAML(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "env_file") || strings.Contains(string(data), "URL:") {
+		t.Fatalf("yaml = %s", data)
+	}
+	dir := t.TempDir()
+	if err := EnvSave(dir, env); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := ProjectLoadContent(t.Context(), string(data), dir, "demo", nil)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, data)
+	}
+	got := map[string]string{}
+	for key, value := range loaded.Services["web"].Environment {
+		got[key] = *value
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("redeployed env = %v, want %v", got, want)
+	}
+}
+
+func TestProjectEnvRestorePreservesDynamicEnvironment(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		content string
+		extra   *string
+	}{
+		{name: "service interpolation", content: "A=1\nURL=${PORT:-81}\n", extra: new("9090")},
+		{name: "inherited variable", content: "A=1\nPORT\n", extra: new("9090")},
+		{name: "unset environment value", content: "A=1\n"},
+		{name: "literal dollar in environment", content: "A=1\n", extra: new("$PORT")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := types.MappingWithEquals{"A": new("1"), "PORT": tc.extra, "URL": new("81")}
+			project := &types.Project{Services: types.Services{
+				"web": {Name: "web", Environment: env},
+			}}
+			ProjectEnvRestore(project, tc.content)
+			web := project.Services["web"]
+			if len(web.EnvFiles) != 0 || len(web.Environment) != 3 || web.Environment["A"] == nil || *web.Environment["A"] != "1" {
+				t.Fatalf("dynamic environment was rewritten: %+v", web)
+			}
+		})
 	}
 }
