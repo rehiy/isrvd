@@ -189,7 +189,7 @@ func TestCollectCertsAllSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := &caddy.Config{
-		Storage: map[string]any{"root": root},
+		Storage: map[string]any{"module": "file_system", "root": root},
 		Apps: &caddy.AppsConfig{TLS: &caddy.TLSApp{
 			Certificates: &caddy.TLSCerts{
 				LoadFiles: []caddy.TLSLoadFile{{Certificate: certFile, Tags: []string{"tag"}}},
@@ -199,9 +199,9 @@ func TestCollectCertsAllSources(t *testing.T) {
 		}},
 	}
 	s := &Service{}
-	all, complete := s.collectCerts(t.Context(), cfg)
+	all, complete := s.certListFromConfig(t.Context(), cfg)
 	if !complete || len(all) != 4 {
-		t.Fatalf("collectCerts = %+v, complete = %v", all, complete)
+		t.Fatalf("certListFromConfig = %+v, complete = %v", all, complete)
 	}
 	byKey := map[string]CertForm{}
 	for _, form := range all {
@@ -220,22 +220,29 @@ func TestCollectCertsAllSources(t *testing.T) {
 	if cachedForm.Source != CertSourceCached || cachedForm.Subject != "app.example.invalid" || cachedForm.NotAfter == nil {
 		t.Fatalf("cached form = %+v", cachedForm)
 	}
-	alerts := s.certListFromConfig(t.Context(), cfg)
-	if len(alerts) != 4 {
-		t.Fatalf("certListFromConfig = %+v", alerts)
+	for _, storage := range []map[string]any{
+		nil,
+		{"module": "file_system", "root": filepath.Join(root, "missing")},
+		{"module": "redis", "root": root},
+	} {
+		if certs, complete := scanCertCache(t.Context(), storage); len(certs) != 0 || complete {
+			t.Fatalf("scanCertCache for %v = %+v / %v", storage, certs, complete)
+		}
 	}
-
-	cachedBad, badComplete := s.scanCertCache(t.Context(), &caddy.Config{Storage: map[string]any{"root": filepath.Join(root, "missing")}})
-	if len(cachedBad) != 0 || !badComplete {
-		t.Fatalf("missing certs dir = %+v / %v", cachedBad, badComplete)
-	}
-	if empty, complete := s.scanCertCache(t.Context(), &caddy.Config{}); empty != nil || !complete {
-		t.Fatalf("no storage root = %+v / %v", empty, complete)
+	emptyStorage := map[string]any{"module": "file_system", "root": t.TempDir()}
+	if certs, complete := scanCertCache(t.Context(), emptyStorage); len(certs) != 0 || !complete {
+		t.Fatalf("existing empty storage = %+v / %v", certs, complete)
 	}
 	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, complete := s.scanCertCache(canceled, cfg); complete {
+	if _, complete := scanCertCache(canceled, cfg.Storage); complete {
 		t.Fatal("canceled scan reported as complete")
+	}
+	if err := os.WriteFile(filepath.Join(cachedDir, "invalid.crt"), []byte("invalid"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if certs, complete := s.certListFromConfig(t.Context(), cfg); complete || len(certs) != 4 {
+		t.Fatalf("partially readable storage = %+v / %v", certs, complete)
 	}
 }
 
@@ -255,7 +262,7 @@ func TestCertCreateUpdateAndDeleteAllSources(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	certs, err := s.CertList(t.Context())
+	certs, _, err := s.CertList(t.Context())
 	if err != nil || len(certs) != 2 || certs[0].Key != "file-0" || certs[1].Key != "pem-0" {
 		t.Fatalf("certs after create = %+v (%v)", certs, err)
 	}
@@ -283,7 +290,7 @@ func TestCertCreateUpdateAndDeleteAllSources(t *testing.T) {
 	if err := s.CertDelete(t.Context(), "pem-0"); err == nil || !strings.Contains(err.Error(), "证书不存在") {
 		t.Fatalf("missing pem delete = %v", err)
 	}
-	if certs, err := s.CertList(t.Context()); err != nil || len(certs) != 0 {
+	if certs, _, err := s.CertList(t.Context()); err != nil || len(certs) != 0 {
 		t.Fatalf("certs after delete = %+v (%v)", certs, err)
 	}
 }

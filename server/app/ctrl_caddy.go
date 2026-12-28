@@ -413,12 +413,16 @@ func (app *App) caddyBasicAuthConfigUpdate(c *gin.Context) {
 // ─── SSL 证书 CRUD ───
 
 func (app *App) caddyCertList(c *gin.Context) {
-	result, err := app.availability.Load().caddySvc.CertList(c.Request.Context())
+	result, complete, err := app.availability.Load().caddySvc.CertList(c.Request.Context())
 	if err != nil {
 		respondCaddyError(c, err)
 		return
 	}
-	respondSuccess(c, "", result)
+	message := ""
+	if !complete {
+		message = "扫描证书缓存失败"
+	}
+	respondSuccess(c, message, result)
 }
 
 func (app *App) caddyCertCreate(c *gin.Context) {

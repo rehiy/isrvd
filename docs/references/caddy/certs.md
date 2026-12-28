@@ -9,7 +9,7 @@
 isrvd_get "/caddy/certs"
 ```
 
-返回数组，每项字段：
+`payload` 为证书数组。自动签出的证书从 Caddy 显式配置的 `storage.root` 下的 `certificates/` 读取（一体化镜像默认根目录为 `/data/caddy`）。缓存读取不完整时，`message` 会给出提示，`payload` 仍包含可读的证书。
 
 | 字段 | 类型 | 说明 |
 |------|------|------|

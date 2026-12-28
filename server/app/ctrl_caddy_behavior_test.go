@@ -278,7 +278,7 @@ func TestCaddyHandlerSuccessPaths(t *testing.T) {
 		{name: "basic auth snapshot", method: http.MethodGet, target: "/api/caddy/basic-auth?snapshot=true", handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthList }, status: http.StatusOK, message: "revision"},
 		{name: "basic auth list bind", method: http.MethodGet, target: "/api/caddy/basic-auth?snapshot=bad", handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthList }, status: http.StatusBadRequest},
 		{name: "basic auth list missing server", method: http.MethodGet, target: "/api/caddy/basic-auth?server=missing", handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthList }, status: http.StatusNotFound},
-		{name: "cert list", method: http.MethodGet, target: "/api/caddy/certs", handler: func(a *App) gin.HandlerFunc { return a.caddyCertList }, status: http.StatusOK, message: "[]"},
+		{name: "cert list", method: http.MethodGet, target: "/api/caddy/certs", handler: func(a *App) gin.HandlerFunc { return a.caddyCertList }, status: http.StatusOK, message: `"message":"扫描证书缓存失败","payload":[]`},
 		{name: "cert create", method: http.MethodPost, target: "/api/caddy/cert", body: `{"source":"automate","subject":"app.example.invalid"}`, handler: func(a *App) gin.HandlerFunc { return a.caddyCertCreate }, status: http.StatusOK, message: "Caddy SSL 证书创建成功"},
 		{name: "cert create bind", method: http.MethodPost, target: "/api/caddy/cert", body: `[1]`, handler: func(a *App) gin.HandlerFunc { return a.caddyCertCreate }, status: http.StatusBadRequest},
 		{name: "cert create invalid", method: http.MethodPost, target: "/api/caddy/cert", body: `{"source":"unknown"}`, handler: func(a *App) gin.HandlerFunc { return a.caddyCertCreate }, status: http.StatusBadRequest},

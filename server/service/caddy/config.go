@@ -36,7 +36,8 @@ func (s *Service) Info(ctx context.Context) (*Info, error) {
 	if cfg.Apps != nil && cfg.Apps.TLS != nil {
 		info.HasTLS = true
 	}
-	info.Certs = len(s.certListFromConfig(ctx, cfg))
+	certs, _ := s.certListFromConfig(ctx, cfg)
+	info.Certs = len(certs)
 	return info, nil
 }
 

@@ -271,11 +271,11 @@ func TestCaddyServiceCertsAndBasicAuth(t *testing.T) {
 	if err := s.CertCreate(t.Context(), CertForm{Source: CertSourceAutomate, Subject: "app.example.invalid"}); err != nil {
 		t.Fatal(err)
 	}
-	certs, err := s.CertList(t.Context())
+	certs, _, err := s.CertList(t.Context())
 	if err != nil || len(certs) != 1 || certs[0].Source != CertSourceAutomate || certs[0].Subject != "app.example.invalid" {
 		t.Fatalf("CertList = %+v (%v)", certs, err)
 	}
-	if _, available, err := s.CertListForAlerts(t.Context()); err != nil || !available {
+	if _, available, err := s.CertListForAlerts(t.Context()); err != nil || available {
 		t.Fatalf("CertListForAlerts = %v (%v)", available, err)
 	}
 	if err := s.CertUpdate(t.Context(), certs[0].Key, CertForm{Source: CertSourceAutomate, Subject: "new.example.invalid"}); err != nil {
@@ -284,7 +284,7 @@ func TestCaddyServiceCertsAndBasicAuth(t *testing.T) {
 	if err := s.CertDelete(t.Context(), certs[0].Key); err != nil {
 		t.Fatal(err)
 	}
-	if certs, err := s.CertList(t.Context()); err != nil || len(certs) != 0 {
+	if certs, _, err := s.CertList(t.Context()); err != nil || len(certs) != 0 {
 		t.Fatalf("certs after delete = %+v (%v)", certs, err)
 	}
 	if err := s.CertDelete(t.Context(), "automate-99"); err == nil {

@@ -47,19 +47,20 @@ type CertForm struct {
 }
 
 // CertList 列出所有证书（合并四种来源：file / pem / automate / cached）
-func (s *Service) CertList(ctx context.Context) ([]CertForm, error) {
+func (s *Service) CertList(ctx context.Context) ([]CertForm, bool, error) {
 	cfg, err := s.client.ConfigAll(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return s.certListFromConfig(ctx, cfg), ctx.Err()
+	list, complete := s.certListFromConfig(ctx, cfg)
+	return list, complete, ctx.Err()
 }
 
-func (s *Service) certListFromConfig(ctx context.Context, cfg *caddy.Config) []CertForm {
-	all, _ := s.collectCerts(ctx, cfg)
+func (s *Service) certListFromConfig(ctx context.Context, cfg *caddy.Config) ([]CertForm, bool) {
+	all, complete := s.collectCerts(ctx, cfg)
 	return slices.DeleteFunc(all, func(form CertForm) bool {
 		return form.Source == CertSourceCached && form.NotAfter == nil
-	})
+	}), complete
 }
 
 // CertListForAlerts 保留存在但暂时不可解析的证书，并说明缓存扫描是否完整。
@@ -121,8 +122,7 @@ func (s *Service) collectCerts(ctx context.Context, cfg *caddy.Config) ([]CertFo
 		}
 	}
 
-	// 追加运行时证书缓存（忽略扫描错误，不影响主列表）
-	cached, complete := s.scanCertCache(ctx, cfg)
+	cached, complete := scanCertCache(ctx, cfg.Storage)
 	return append(out, cached...), complete
 }
 
@@ -227,36 +227,43 @@ func (s *Service) CertDelete(ctx context.Context, key string) error {
 
 // ─── 证书缓存（运行时已签发证书）───
 
-// scanCertCache 扫描 Caddy storage root 下的证书缓存，返回 cached 类型的 CertForm 列表。
-// 接收已读取的 cfg 避免重复请求。
-//
-// Caddy ACME 证书存储路径：<storage_root>/certificates/<acme_server_host>/<domain>/<domain>.crt
-// 文件格式：PEM，包含私钥 + 证书链（多个 block），与 certify.certToPEM 输出格式一致。
-func (s *Service) scanCertCache(ctx context.Context, cfg *caddy.Config) ([]CertForm, bool) {
-	storageRoot, _ := cfg.Storage["root"].(string)
-	if storageRoot == "" {
-		return nil, true
+// scanCertCache 扫描全局文件存储；扫描不完整时仍返回已发现的条目。
+func scanCertCache(ctx context.Context, storage map[string]any) ([]CertForm, bool) {
+	storageRoot, _ := storage["root"].(string)
+	if storage["module"] != "file_system" || !filepath.IsAbs(storageRoot) || ctx.Err() != nil {
+		return nil, false
 	}
-	certsDir := filepath.Join(storageRoot, "certificates")
+	root, err := os.OpenRoot(storageRoot)
+	if err != nil {
+		return nil, false
+	}
+	defer root.Close()
+	const certsDir = "certificates"
 	var result []CertForm
 	complete := true
-	err := filepath.WalkDir(certsDir, func(path string, d fs.DirEntry, err error) error {
+	err = fs.WalkDir(root.FS(), certsDir, func(path string, d fs.DirEntry, err error) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if err != nil {
-			if path != certsDir || !errors.Is(err, os.ErrNotExist) {
+			if path != certsDir || d != nil || !errors.Is(err, fs.ErrNotExist) {
 				complete = false
 			}
 			return nil
 		}
-		if d.IsDir() || !strings.HasSuffix(path, ".crt") {
+		if (path == certsDir && !d.IsDir()) || d.Type()&fs.ModeSymlink != 0 {
+			complete = false
 			return nil
 		}
-		rel, _ := filepath.Rel(storageRoot, path)
-		key := "cached-" + rel
+		if !d.Type().IsRegular() || !strings.HasSuffix(path, ".crt") {
+			return nil
+		}
+		key := "cached-" + path
 		form := CertForm{Key: key, AlertKey: key, Source: CertSourceCached}
-		fillCertInfo(&form, parseCertFile(path))
+		if data, err := root.ReadFile(path); err == nil {
+			fillCertInfo(&form, certify.PEMParse(data))
+		}
+		complete = complete && form.NotAfter != nil
 		result = append(result, form)
 		return nil
 	})

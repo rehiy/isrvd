@@ -51,6 +51,39 @@ describe('views/caddy', () => {
         expectVueComponents([BasicAuth, Certs, Global, Raw, Routes, Servers])
     })
 
+    it('shows the cache warning without hiding readable certificates or claiming the cache is empty', async () => {
+        const list = vi.mocked(api.caddyCertList)
+        const message = '扫描证书缓存失败'
+        list.mockResolvedValueOnce({ success: true, message, payload: [{ key: 'cached-app', source: 'cached', subject: 'app.example.test' }] })
+            .mockResolvedValueOnce({ success: true, message, payload: [] })
+            .mockResolvedValueOnce({ success: true, payload: [] })
+        const pinia = createPinia()
+        vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(false)
+        const wrapper = mount(Certs, {
+            global: {
+                plugins: [pinia], mocks: { $t: (key: string) => key },
+                stubs: { PageSearch: true, CertDetailModal: true, CertEditModal: true },
+            },
+        })
+        try {
+            const refresh = wrapper.get('button[title="刷新"]')
+            await flushPromises()
+            expect(wrapper.get('[role="status"]').text()).toBe(message)
+            expect(wrapper.text()).toContain('app.example.test')
+            await refresh.trigger('click')
+            await flushPromises()
+            expect(wrapper.get('[role="status"]').text()).toBe(message)
+            expect(wrapper.text()).not.toContain('暂无证书')
+            await refresh.trigger('click')
+            await flushPromises()
+            expect(wrapper.find('[role="status"]').exists()).toBe(false)
+            expect(wrapper.text()).toContain('暂无证书')
+        } finally {
+            wrapper.unmount()
+            vi.restoreAllMocks()
+        }
+    })
+
     it('shows busy feedback for the selected move on desktop and mobile', async () => {
         vi.spyOn(api, 'caddyRouteSnapshot').mockResolvedValue({ success: true, payload: { revision: 'rev', routes: [{ index: 0 }, { index: 1 }] } })
         let finish!: (result: Awaited<ReturnType<typeof api.caddyRouteMove>>) => void
