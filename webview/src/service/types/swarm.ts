@@ -111,6 +111,7 @@ export interface SwarmServiceInfo {
     mode: string
     replicas: number | null
     runningTasks: number
+    networks?: string[]
     ports: SwarmServicePort[]
     createdAt: string
     updatedAt: string

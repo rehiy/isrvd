@@ -1,0 +1,454 @@
+<script lang="ts">
+import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
+
+import { stringColor } from '@/helper/format'
+import { compareGatewayNetworks, suggestGatewayContainer } from '@/helper/upstream-targets'
+import type { UpstreamGateway, UpstreamTarget, UpstreamTargetFilter, UpstreamTargetKind } from '@/helper/upstream-targets'
+
+import Combobox from '@/component/combobox.vue'
+
+interface TargetGroup {
+    key: string
+    label: string
+    icon: string
+    items: Array<{ target: UpstreamTarget; hint?: NetworkHint }>
+}
+
+interface NetworkHint {
+    warning: boolean
+    text: string
+}
+
+interface TargetTab {
+    value: UpstreamTargetFilter
+    label: string
+    count: number
+    nodeId?: string
+}
+
+function targetSource(target: UpstreamTarget): UpstreamTargetFilter {
+    switch (target.kind) {
+        case 'local_container':
+            return 'local'
+        case 'swarm_service':
+            return 'swarm'
+        case 'portmap':
+            return 'portmap'
+        default:
+            return `remote:${target.nodeId}`
+    }
+}
+
+@Component({
+    components: { Combobox },
+    emits: ['update:modelValue', 'update:gatewayKey', 'select-target']
+})
+class UpstreamTargetSelect extends Vue {
+    @Prop({ type: String, default: '' }) readonly modelValue!: string
+    @Prop({ type: String, default: '' }) readonly selectedKey!: string
+    @Prop({ type: Array, default: () => [] }) readonly targets!: UpstreamTarget[]
+    @Prop({ type: String }) readonly gateway?: UpstreamGateway
+    @Prop({ type: String, default: '' }) readonly gatewayKey!: string
+    @Prop({ type: Boolean, default: false }) readonly remoteLoading!: boolean
+    @Prop({ type: String, default: '请输入 Host（IP、容器名或服务名）' }) readonly placeholder!: string
+    @Prop({ type: String, default: '' }) readonly ariaLabel!: string
+    @Prop({ type: Boolean, default: false }) readonly disabled!: boolean
+
+    activeFilter: UpstreamTargetFilter = 'all'
+    activeNetwork = ''
+    showUnreachable = false
+    groupColor = stringColor
+
+    get localContainers() {
+        return this.targets.filter(target => target.kind === 'local_container')
+    }
+
+    get compareNetworks() {
+        return !!this.gateway && this.sourceTargets.some(target => target.kind !== 'portmap')
+    }
+
+    get showGatewaySelect() {
+        return this.compareNetworks && this.localContainers.length > 0
+    }
+
+    get gatewayContainer() {
+        if (this.gatewayKey) {
+            return this.localContainers.find(target => target.key === this.gatewayKey)
+        }
+        return this.gateway && suggestGatewayContainer(this.localContainers, this.gateway)
+    }
+
+    networkHint(target: UpstreamTarget): NetworkHint | undefined {
+        const gateway = this.gatewayContainer
+        if (!gateway || target.kind === 'portmap') {
+            return
+        }
+        const result = compareGatewayNetworks(gateway, target)
+        switch (result.kind) {
+            case 'shared':
+                return { warning: false, text: this.$t('共同网络 {0}', result.names.join(', ')) }
+            case 'system':
+                return { warning: true, text: this.$t('仅共享系统网络 {0}', result.names.join(', ')) }
+            case 'mode':
+                return { warning: true, text: this.$t('网关使用 {0} 网络', result.mode) }
+            case 'unknown':
+                return { warning: true, text: this.$t('网络信息不足') }
+            case 'separate':
+                return { warning: true, text: this.$t('未发现共同网络') }
+        }
+    }
+
+    get selectedHint(): NetworkHint | undefined {
+        const gateway = this.gatewayContainer
+        const host = this.modelValue.trim()
+        if (!this.gateway || !host) {
+            return undefined
+        }
+        const matches = this.targets.filter(t => t.host === host && t.kind !== 'portmap' && (!this.selectedKey || t.key === this.selectedKey))
+        if (!matches.length) {
+            return undefined
+        }
+        const [target] = matches
+        const conflict = this.$t('存在同名目标，请确认网关解析到预期地址')
+        if (matches.length > 1) {
+            return { warning: true, text: conflict }
+        }
+        const hint = this.networkHint(target)
+        if (!gateway || !hint) {
+            return { warning: !!target.conflict, text: target.conflict ? conflict : this.$t('未确认网关网络，请核对名称解析和端口') }
+        }
+        const label = this.gatewayKey ? gateway.host : this.$t('{0}（推测）', gateway.host)
+        const detail = hint.warning ? this.$t('按容器名访问可能失败') : this.$t('未测试连通性')
+        return {
+            warning: hint.warning || !!target.conflict,
+            text: [this.$t('网关') + ' ' + label, hint.text, target.conflict ? conflict : detail].join(' · '),
+        }
+    }
+
+    get sourceTargets(): UpstreamTarget[] {
+        const filter = this.effectiveFilter
+        return filter === 'all' ? this.targets : this.targets.filter(target => targetSource(target) === filter)
+    }
+
+    get networkOptions() {
+        const counts = new Map<string, number>()
+        for (const target of this.sourceTargets) {
+            for (const name of new Set(target.networks)) {
+                if (name) {
+                    counts.set(name, (counts.get(name) ?? 0) + 1)
+                }
+            }
+        }
+        return [...counts].sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b))
+    }
+
+    get effectiveNetwork() {
+        const available = this.activeFilter === this.effectiveFilter && this.networkOptions.some(([name]) => name === this.activeNetwork)
+        return available ? this.activeNetwork : ''
+    }
+
+    get filteredTargets() {
+        const network = this.effectiveNetwork
+        return network ? this.sourceTargets.filter(t => t.networks?.includes(network)) : this.sourceTargets
+    }
+
+    get selectableTargets(): UpstreamTarget[] {
+        return this.filteredTargets.filter(t => t.selectable)
+    }
+
+    get unreachableTargets(): UpstreamTarget[] {
+        return this.filteredTargets.filter(t => !t.selectable)
+    }
+
+    get sourceTabs() {
+        const tabs = new Map<UpstreamTargetFilter, TargetTab>()
+        const names = new Set([this.$t('全部')])
+        const duplicates = new Set<string>()
+        for (const target of this.targets) {
+            const value = targetSource(target)
+            const tab = tabs.get(value)
+            if (tab) {
+                tab.count++
+                continue
+            }
+            let label: string
+            if (value === 'local') {
+                label = this.$t('本机')
+            } else if (value === 'swarm') {
+                label = 'Swarm'
+            } else if (value === 'portmap') {
+                label = this.$t('端口转发')
+            } else {
+                label = target.nodeId === '' ? this.$t('中控') : target.nodeName || target.nodeId || this.$t('其他节点')
+            }
+            if (names.has(label)) {
+                duplicates.add(label)
+            }
+            names.add(label)
+            tabs.set(value, { value, label, count: 1, nodeId: value.startsWith('remote:') ? target.nodeId : undefined })
+        }
+        for (const tab of tabs.values()) {
+            if (tab.nodeId && duplicates.has(tab.label)) {
+                tab.label += ` · ${tab.nodeId}`
+            }
+        }
+        return tabs
+    }
+
+    get visibleTabs(): TargetTab[] {
+        const tabs = this.sourceTabs
+        return tabs.size > 1 ? [{ value: 'all', label: this.$t('全部'), count: 0 }, ...tabs.values()] : []
+    }
+
+    get effectiveFilter(): UpstreamTargetFilter {
+        return this.visibleTabs.some(tab => tab.value === this.activeFilter) ? this.activeFilter : 'all'
+    }
+
+    selectSource(value: UpstreamTargetFilter) {
+        if (value !== this.effectiveFilter) {
+            this.activeFilter = value
+            this.activeNetwork = ''
+        }
+    }
+
+    matchesQuery(target: UpstreamTarget, query: string): boolean {
+        if (!query) {
+            return true
+        }
+        return target.searchText.includes(query)
+    }
+
+    matchingSelectable(query: string): UpstreamTarget[] {
+        return this.selectableTargets.filter(t => this.matchesQuery(t, query))
+    }
+
+    matchingUnreachable(query: string): UpstreamTarget[] {
+        return this.unreachableTargets.filter(t => this.matchesQuery(t, query))
+    }
+
+    iconFor(kind: UpstreamTargetKind): string {
+        if (kind === 'swarm_service') {
+            return 'fa-cubes'
+        }
+        if (kind === 'remote_overlay') {
+            return 'fa-server'
+        }
+        if (kind === 'portmap') {
+            return 'fa-shuffle'
+        }
+        return 'fa-cube'
+    }
+
+    groupedSelectable(query: string): TargetGroup[] {
+        const groups = new Map<string, TargetGroup>()
+        for (const target of this.matchingSelectable(query)) {
+            const key = targetSource(target)
+            let group = groups.get(key)
+            if (!group) {
+                group = {
+                    key,
+                    label: target.kind === 'swarm_service' ? this.$t('Swarm 服务') : this.sourceTabs.get(key)?.label ?? target.nodeId,
+                    icon: this.iconFor(target.kind),
+                    items: [],
+                }
+                groups.set(key, group)
+            }
+            group.items.push({ target, hint: this.networkHint(target) })
+        }
+        return Array.from(groups.values())
+    }
+
+    optionValue(target: UpstreamTarget) {
+        return this.selectedKey && this.selectedKey !== target.key ? null : target.host
+    }
+
+    portHint(target: UpstreamTarget): string {
+        if (target.ports.length === 0) {
+            return ''
+        }
+        if (target.ports.length === 1) {
+            return `:${target.ports[0].port}`
+        }
+        return `:${target.ports[0].port} +${target.ports.length - 1}`
+    }
+
+    handleSelect(target: UpstreamTarget, select: (val: string) => void) {
+        if (this.disabled || !target.selectable) {
+            return
+        }
+        // 先同步 Host，再交付带节点标识的目标，防止手填逻辑覆盖同名容器的端口。
+        select(target.host)
+        this.$emit('select-target', target)
+    }
+
+    isUnreachableExpanded(query: string): boolean {
+        return this.showUnreachable || query.length > 0
+    }
+}
+
+export default toNative(UpstreamTargetSelect)
+</script>
+
+<template>
+  <div class="min-w-0">
+    <Combobox
+      :model-value="modelValue"
+      :placeholder="$t(placeholder)"
+      :aria-label="ariaLabel"
+      :disabled="disabled"
+      show-all-on-open
+      :min-width="340"
+      max-height="420px"
+      @update:model-value="$emit('update:modelValue', $event)"
+    >
+      <template #hint-extra="{ query }">
+        <span class="text-xs text-slate-400">{{ matchingSelectable(query.toLowerCase()).length }} {{ $t('个匹配') }}</span>
+      </template>
+
+      <template #filters>
+        <div v-if="visibleTabs.length || networkOptions.length || showGatewaySelect" class="select-search-header flex-col items-stretch">
+          <div v-if="visibleTabs.length" role="group" :aria-label="$t('节点')" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto" @mousedown.prevent>
+            <button
+              v-for="tab in visibleTabs"
+              :key="tab.value"
+              type="button"
+              class="btn-proto inline-flex max-w-full items-center text-xs px-2 py-1"
+              :class="effectiveFilter === tab.value ? 'btn-proto-active' : 'btn-proto-inactive'"
+              :title="tab.label"
+              :aria-pressed="effectiveFilter === tab.value"
+              @click="selectSource(tab.value)"
+            >
+              <span class="truncate">{{ tab.label }}</span> <span v-if="tab.count" class="ml-1 shrink-0 opacity-75">{{ tab.count }}</span>
+            </button>
+          </div>
+          <div v-if="networkOptions.length || showGatewaySelect" class="flex gap-2 text-xs text-slate-500">
+            <label v-if="networkOptions.length" class="min-w-0 flex-1">
+              <span class="block mb-1">{{ $t('筛选网络') }}</span>
+              <select
+                class="select-sm w-full"
+                :aria-label="$t('网络')"
+                :value="effectiveNetwork"
+                @change="activeNetwork = ($event.target as HTMLSelectElement).value"
+              >
+                <option value="">{{ $t('全部') }}</option>
+                <option v-for="[name, count] in networkOptions" :key="name" :value="name">{{ name }} ({{ count }})</option>
+              </select>
+            </label>
+            <label v-if="showGatewaySelect" class="min-w-0 flex-1">
+              <span class="block mb-1">{{ gatewayContainer && !gatewayKey ? $t('{0}（推测）', $t('对照网关')) : $t('对照网关') }}</span>
+              <select
+                class="select-sm w-full"
+                :aria-label="$t('对照网关')"
+                :title="gatewayContainer?.host"
+                :value="gatewayContainer?.key || 'none'"
+                @change="$emit('update:gatewayKey', ($event.target as HTMLSelectElement).value)"
+              >
+                <option value="none">{{ $t('不指定') }}</option>
+                <option v-for="container in localContainers" :key="container.key" :value="container.key">{{ container.host }}</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </template>
+
+      <template #default="{ query, select, isSelected, optionAttrs }">
+        <div v-for="group in groupedSelectable(query)" :key="group.key" class="select-group" :style="{ '--select-group-color': groupColor(group.key) }">
+          <div class="select-search-header">
+            <i class="fas text-xs select-group-icon" :class="group.icon" aria-hidden="true"></i>
+            <span class="text-xs font-semibold text-slate-600 truncate" :title="group.label">{{ group.label }}</span>
+            <span class="text-xs text-slate-400">{{ group.items.length }}</span>
+          </div>
+          <div class="select-list">
+            <button
+              v-for="{ target, hint } in group.items"
+              :key="target.key"
+              type="button"
+              v-bind="optionAttrs(optionValue(target), target.key)"
+              class="select-item select-item-primary"
+              :disabled="disabled"
+              @click="handleSelect(target, select)"
+            >
+              <div class="row-icon select-item-icon shrink-0">
+                <i class="fas text-xs" :class="iconFor(target.kind)" aria-hidden="true"></i>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-sm font-medium text-slate-700 truncate" :title="target.title">{{ target.title }}</span>
+                  <span v-if="target.kind === 'swarm_service'" class="badge-xs badge-primary shrink-0">Swarm</span>
+                  <span v-if="target.conflict" class="badge-xs badge-warning shrink-0">{{ $t('同名冲突') }}</span>
+                </div>
+                <div class="text-xs text-slate-400 truncate" :title="target.subtitle">
+                  <i v-if="target.state === 'running'" class="fas fa-circle text-[6px] mr-1 text-emerald-500" aria-hidden="true"></i>
+                  <span>{{ target.subtitle }}</span>
+                  <span v-if="target.state && target.networks?.length"> · {{ target.networks.join(', ') }}</span>
+                </div>
+                <div v-if="hint" class="text-xs truncate" :class="hint.warning ? 'text-amber-700' : 'text-teal-700'" :title="hint.text">
+                  <i class="fas mr-1" :class="hint.warning ? 'fa-triangle-exclamation' : 'fa-network-wired'" aria-hidden="true"></i>
+                  {{ hint.text }}
+                </div>
+              </div>
+              <span v-if="target.ports.length" class="shrink-0 font-mono text-xs text-slate-500">{{ portHint(target) }}</span>
+              <i v-if="isSelected(optionValue(target))" class="fas fa-check text-primary-500 text-xs shrink-0" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="matchingUnreachable(query).length > 0" class="select-group">
+          <button
+            type="button"
+            class="select-search-header w-full text-left justify-between hover:bg-slate-100 transition-colors"
+            :aria-expanded="isUnreachableExpanded(query)"
+            @mousedown.prevent
+            @click="showUnreachable = !showUnreachable"
+          >
+            <span class="flex items-center gap-2 text-xs font-medium text-slate-500 min-w-0">
+              <i class="fas fa-circle-info text-xs shrink-0" aria-hidden="true"></i>
+              <span class="truncate">{{ $t('暂不可选的远程容器 ({0})', matchingUnreachable(query).length) }}</span>
+            </span>
+            <i class="fas text-[10px] text-slate-400 shrink-0" :class="isUnreachableExpanded(query) ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i>
+          </button>
+          <div v-if="isUnreachableExpanded(query)" class="select-list">
+            <button
+              v-for="target in matchingUnreachable(query)"
+              :key="target.key"
+              type="button"
+              disabled
+              class="select-item opacity-60 cursor-not-allowed"
+            >
+              <div class="row-icon bg-slate-100 text-slate-400 shrink-0">
+                <i class="fas fa-cube text-xs" aria-hidden="true"></i>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="text-sm font-medium text-slate-500 truncate">{{ target.title }}</div>
+                <div class="text-xs text-slate-400 truncate">{{ target.subtitle }}</div>
+              </div>
+              <span v-if="target.disabledReason" class="badge-xs badge-muted shrink-0">{{ $t(target.disabledReason) }}</span>
+            </button>
+          </div>
+        </div>
+      </template>
+
+      <template #empty="{ query }">
+        <div v-if="matchingSelectable(query.toLowerCase()).length === 0 && matchingUnreachable(query.toLowerCase()).length === 0" class="select-empty">
+          <i class="fas fa-search select-empty-icon" aria-hidden="true"></i>
+          <p class="empty-state-description">{{ selectableTargets.length === 0 ? $t('无可用上游目标') : $t('无匹配上游目标') }}</p>
+        </div>
+      </template>
+
+      <template #footer>
+        <div v-if="selectableTargets.length > 0 || remoteLoading" class="select-footer gap-2">
+          <span class="text-xs text-slate-400">{{ $t('共') }} <strong class="text-slate-700">{{ selectableTargets.length }}</strong> {{ $t('个可选目标') }}</span>
+          <span v-if="remoteLoading" class="text-xs text-slate-400 flex items-center gap-1.5">
+            <i class="fas fa-spinner fa-spin text-[10px]" aria-hidden="true"></i>
+            {{ $t('正在加载其他节点...') }}
+          </span>
+          <span v-else-if="compareNetworks" class="text-xs text-slate-500">{{ gatewayContainer ? $t('仅比对网络，未测试连通性') : $t('未确认网关网络') }}</span>
+        </div>
+      </template>
+    </Combobox>
+    <p v-if="selectedHint" role="status" class="mt-1 text-xs wrap-anywhere" :class="selectedHint.warning ? 'text-amber-700' : 'text-slate-500'">
+      <i class="fas mr-1" :class="selectedHint.warning ? 'fa-triangle-exclamation' : 'fa-circle-info'" aria-hidden="true"></i>
+      {{ selectedHint.text }}
+    </p>
+  </div>
+</template>

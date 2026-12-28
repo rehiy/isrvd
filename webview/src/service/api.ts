@@ -781,8 +781,8 @@ class ApiService {
     }
 
     // 网络管理
-    dockerNetworkList() {
-        return http.get<DockerNetworkInfo[]>('docker/networks')
+    dockerNetworkList(signal?: AbortSignal) {
+        return http.get<DockerNetworkInfo[]>('docker/networks', { signal, timeout: 10_000 })
     }
 
     dockerNetworkInspect(id: string) {
@@ -866,8 +866,8 @@ class ApiService {
     }
 
     // 服务管理
-    swarmServiceList() {
-        return http.get<SwarmServiceInfo[]>('swarm/services')
+    swarmServiceList(signal?: AbortSignal) {
+        return http.get<SwarmServiceInfo[]>('swarm/services', { signal, timeout: 10_000 })
     }
 
     swarmServiceInspect(id: string) {
@@ -1060,6 +1060,18 @@ class ApiService {
     nodeHostInspect(id: string, signal: AbortSignal) {
         return http.get<MonitorHostRecord | null>('monitor/host', {
             baseURL: nodePath(id) + 'api/', params: { since: 0 }, signal, timeout: MONITOR_TIMEOUT, inlineErrors: !!id,
+        })
+    }
+
+    nodeContainerList(id: string, signal?: AbortSignal) {
+        return http.get<DockerContainerInfo[]>('docker/containers', {
+            baseURL: nodePath(id) + 'api/', params: { all: false }, signal, timeout: 5_000, inlineErrors: true,
+        })
+    }
+
+    nodeNetworkList(id: string, signal?: AbortSignal) {
+        return http.get<DockerNetworkInfo[]>('docker/networks', {
+            baseURL: nodePath(id) + 'api/', signal, timeout: 5_000, inlineErrors: true,
         })
     }
 

@@ -4177,6 +4177,62 @@ const messages: Record<string, string> = {
     '复制地址': 'アドレスをコピー',
     // Scrape permission for this endpoint has not been granted
     '未授予此出口的抓取权限': 'このエンドポイントの取得権限が付与されていません',
+    // Enter host (IP, container, or service name)
+    '请输入 Host（IP、容器名或服务名）': 'ホストを入力してください（IP、コンテナ名、またはサービス名）',
+    // Swarm
+    'Swarm': 'Swarm',
+    // Other nodes
+    '其他节点': '他のノード',
+    // Name conflict
+    '同名冲突': '名前が競合',
+    // Filter by network
+    '筛选网络': 'ネットワークで絞り込み',
+    // Reference gateway
+    '对照网关': '比較対象のゲートウェイ',
+    // {0} (inferred)
+    '{0}（推测）': '{0}（推定）',
+    // Shared network(s) · {0}
+    '共同网络 {0}': '共通ネットワーク {0}',
+    // Only system networks shared · {0}
+    '仅共享系统网络 {0}': '共通のシステムネットワークのみ {0}',
+    // Gateway uses the {0} network
+    '网关使用 {0} 网络': 'ゲートウェイは {0} ネットワークを使用しています',
+    // Insufficient network data
+    '网络信息不足': 'ネットワーク情報が不足しています',
+    // No shared network found
+    '未发现共同网络': '共通のネットワークが見つかりません',
+    // Duplicate target name. Check that the gateway resolves it to the intended address.
+    '存在同名目标，请确认网关解析到预期地址': '同名の接続先があります。ゲートウェイで意図したアドレスに解決されるか確認してください',
+    // Gateway network unknown. Check name resolution and port access.
+    '未确认网关网络，请核对名称解析和端口': 'ゲートウェイのネットワークが不明です。名前解決とポートを確認してください',
+    // Access by container name may fail
+    '按容器名访问可能失败': 'コンテナ名で接続できない可能性があります',
+    // Connectivity untested
+    '未测试连通性': '接続は未テストです',
+    // Networks compared only · Connectivity untested
+    '仅比对网络，未测试连通性': 'ネットワークのみ比較。接続は未テストです',
+    // Gateway network unknown
+    '未确认网关网络': 'ゲートウェイのネットワークが不明です',
+    // Unavailable remote targets ({0})
+    '暂不可选的远程容器 ({0})': '現在選択できないリモートコンテナ ({0})',
+    // No shared overlay network
+    '未与当前节点共享 overlay 网络': '現在のノードと共有 overlay ネットワークがありません',
+    // Not on shared network
+    '未加入共享网络': '共有ネットワーク未参加',
+    // No available upstream targets
+    '无可用上游目标': '利用可能なアップストリーム対象がありません',
+    // No matching upstream targets
+    '无匹配上游目标': '一致するアップストリーム対象がありません',
+    // available targets
+    '个可选目标': '件の選択可能な対象',
+    // Loading other nodes...
+    '正在加载其他节点...': '他のノードを読み込み中...',
+    // Select upstream target and port
+    '选择上游目标与端口': 'アップストリーム対象とポートを選択',
+    // Select a local container, Swarm service, shared-network remote container, or port forward to fill the first upstream below, or enter manually
+    '可选择本机容器、Swarm 服务、跨节点共享网络容器或端口转发，选择后自动填充下方第一个上游，也可手动输入': 'ローカルコンテナ、Swarm サービス、共有ネットワーク上のリモートコンテナ、またはポート転送を選択して下の先頭アップストリームを自動入力できます（手動入力も可）',
+    // Select container port or enter host:port
+    '选择容器端口或输入 host:port': 'コンテナポートを選択または host:port を入力',
 }
 
 const language: LanguageModule = {

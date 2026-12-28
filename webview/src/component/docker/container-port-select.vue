@@ -1,9 +1,12 @@
 <script lang="ts">
 import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
 
+import type { UpstreamPortOption } from '@/helper/upstream-targets'
+
 interface PortItem {
     port: string
     proto: string
+    label?: string
 }
 
 @Component({
@@ -12,6 +15,7 @@ interface PortItem {
 class ContainerPortSelect extends Vue {
     @Prop({ type: String, default: '' }) readonly modelValue!: string
     @Prop({ type: Array, default: () => [] }) readonly ports!: string[]
+    @Prop({ type: Array, default: () => [] }) readonly portOptions!: UpstreamPortOption[]
     @Prop({ type: String, default: '80' }) readonly placeholder!: string
     @Prop({ type: Boolean, default: false }) readonly disabled!: boolean
 
@@ -32,6 +36,21 @@ class ContainerPortSelect extends Vue {
     get parsedPorts(): PortItem[] {
         const seen = new Set<string>()
         const result: PortItem[] = []
+        if (this.portOptions.length > 0) {
+            for (const item of this.portOptions) {
+                if (!item.port || !/^\d+$/.test(item.port)) {
+                    continue
+                }
+                const proto = item.proto || 'tcp'
+                const key = item.port + '/' + proto
+                if (seen.has(key)) {
+                    continue
+                }
+                seen.add(key)
+                result.push({ port: item.port, proto, label: item.label })
+            }
+            return result.sort((a, b) => Number(a.port) - Number(b.port) || a.proto.localeCompare(b.proto))
+        }
         for (const raw of this.ports) {
             const item = this.parsePort(raw)
             if (!item) {
@@ -44,7 +63,7 @@ class ContainerPortSelect extends Vue {
             seen.add(key)
             result.push(item)
         }
-        return result.sort((a, b) => Number(a.port) - Number(b.port))
+        return result.sort((a, b) => Number(a.port) - Number(b.port) || a.proto.localeCompare(b.proto))
     }
 }
 
@@ -64,7 +83,7 @@ export default toNative(ContainerPortSelect)
   <select v-else class="input" :value="modelValue" :disabled="disabled" @change="$emit('update:modelValue', ($event.target as HTMLSelectElement).value)">
     <option value="" disabled>{{ $t('选择端口') }}</option>
     <option v-for="item in parsedPorts" :key="item.port + '-' + item.proto" :value="item.port">
-      {{ item.port }} / {{ item.proto }}
+      {{ item.port }} / {{ item.proto }}<template v-if="item.label"> · {{ $t(item.label) }}</template>
     </option>
   </select>
 </template>

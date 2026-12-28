@@ -143,20 +143,28 @@ func TestServiceConstructorsAndAvailability(t *testing.T) {
 func TestServiceListInspectCreateActionAndLogs(t *testing.T) {
 	s, f := newServiceFake(t)
 	ctx := context.Background()
-	f.reply(http.MethodGet, "/services", `[{"ID":"s1","Spec":{"Name":"web","Mode":{"Replicated":{"Replicas":2}},"TaskTemplate":{"ContainerSpec":{"Image":"nginx"}}},"Endpoint":{"Ports":[{"Protocol":"tcp","TargetPort":80,"PublishedPort":8080,"PublishMode":"ingress"}]}}]`)
+	f.reply(http.MethodGet, "/services", `[{"ID":"s1","Spec":{"Name":"web","Mode":{"Replicated":{"Replicas":2}},"TaskTemplate":{"ContainerSpec":{"Image":"nginx"},"Networks":[{"Target":"net-full-id-123456"},{"Target":"net-full-id-123456"}]}},"Endpoint":{"Ports":[{"Protocol":"tcp","TargetPort":80,"PublishedPort":8080,"PublishMode":"ingress"}]}}]`)
+	f.reply(http.MethodGet, "/networks", `[{"ID":"net-full-id-123456","Name":"sdnet","Driver":"overlay"}]`)
 	f.reply(http.MethodGet, "/tasks", `[{"ID":"t1","ServiceID":"s1","Status":{"State":"running"}}]`)
 	list, err := s.ServiceList(ctx)
-	if err != nil || len(list) != 1 || list[0].Name != "web" || list[0].Image != "nginx" || list[0].RunningTasks != 1 || len(list[0].Ports) != 1 {
+	if err != nil || len(list) != 1 || list[0].Name != "web" || list[0].Image != "nginx" || list[0].RunningTasks != 1 || len(list[0].Ports) != 1 || len(list[0].Networks) != 1 || list[0].Networks[0] != "sdnet" {
 		t.Fatalf("ServiceList = %+v, %v", list, err)
 	}
+	// 网络列表不可用时回退原始网络 ID，不影响服务列表查询
+	f.failWith(http.MethodGet, "/networks", "networks failed")
+	fallbackList, err := s.ServiceList(ctx)
+	if err != nil || len(fallbackList) != 1 || len(fallbackList[0].Networks) != 1 || fallbackList[0].Networks[0] != "net-full-id-123456" {
+		t.Fatalf("ServiceList fallback = %+v, %v", fallbackList, err)
+	}
+	f.clear("GET /networks")
 	f.failWith(http.MethodGet, "/services", "services failed")
 	if _, err := s.ServiceList(ctx); err == nil || !strings.Contains(err.Error(), "获取服务列表失败") {
 		t.Fatalf("ServiceList error = %v", err)
 	}
 	f.clear("GET /services")
-	f.reply(http.MethodGet, "/services/s1", `{"ID":"s1","Spec":{"Name":"web","TaskTemplate":{"ContainerSpec":{"Image":"nginx"}}}}`)
+	f.reply(http.MethodGet, "/services/s1", `{"ID":"s1","Spec":{"Name":"web","TaskTemplate":{"ContainerSpec":{"Image":"nginx"}}},"Endpoint":{"VirtualIPs":[{"NetworkID":"net-full-id-123456"}]}}`)
 	detail, err := s.ServiceInspect(ctx, "s1")
-	if err != nil || detail == nil || detail.ID != "s1" || detail.RunningTasks != 1 {
+	if err != nil || detail == nil || detail.ID != "s1" || detail.RunningTasks != 1 || len(detail.Networks) != 1 || detail.Networks[0] != "sdnet" {
 		t.Fatalf("ServiceInspect = %+v, %v", detail, err)
 	}
 	if _, err := s.ServiceInspect(ctx, ""); err == nil {
@@ -346,22 +354,22 @@ func TestServiceRawConversionHelpers(t *testing.T) {
 		}},
 		UpdateStatus: &swarm.UpdateStatus{State: swarm.UpdateStatePaused, Message: "waiting"},
 	}
-	info := serviceInfoFromRaw(raw, 3)
-	if info.ID != "s1" || info.Mode != "replicated" || info.Replicas == nil || *info.Replicas != 4 || info.RunningTasks != 3 || len(info.Ports) != 1 || info.Ports[0].PublishMode != "ingress" {
+	info := serviceInfoFromRaw(raw, 3, nil)
+	if info.ID != "s1" || info.Mode != "replicated" || info.Replicas == nil || *info.Replicas != 4 || info.RunningTasks != 3 || len(info.Ports) != 1 || info.Ports[0].PublishMode != "ingress" || len(info.Networks) != 1 || info.Networks[0] != "frontend" {
 		t.Fatalf("serviceInfoFromRaw = %+v", info)
 	}
 	if info.CreatedAt == "" || info.UpdatedAt == "" {
 		t.Fatal("timestamps were not formatted")
 	}
-	detail := serviceDetailFromRaw(raw, 2)
+	detail := serviceDetailFromRaw(raw, 2, nil)
 	if detail.Name != "web" || detail.Env[0] != "A=1" || detail.Args[0] != "-g" || detail.Labels["app"] != "demo" || len(detail.Mounts) != 1 || !detail.Mounts[0].ReadOnly || detail.Networks[0] != "frontend" || detail.Constraints[0] != "node.role==manager" || detail.UpdateState != "paused" || detail.UpdateMessage != "waiting" {
 		t.Fatalf("serviceDetailFromRaw = %+v", detail)
 	}
 	global := swarm.Service{ID: "s2", Spec: swarm.ServiceSpec{Mode: swarm.ServiceMode{Global: &swarm.GlobalService{}}}}
-	if got := serviceInfoFromRaw(global, 0); got.Mode != "global" || got.Replicas != nil || got.Ports != nil {
+	if got := serviceInfoFromRaw(global, 0, nil); got.Mode != "global" || got.Replicas != nil || got.Ports != nil || got.Networks != nil {
 		t.Fatalf("global service = %+v", got)
 	}
-	if got := serviceDetailFromRaw(global, 0); got.Env != nil || got.Mounts != nil || got.Networks != nil || got.Constraints != nil {
+	if got := serviceDetailFromRaw(global, 0, nil); got.Env != nil || got.Mounts != nil || got.Networks != nil || got.Constraints != nil {
 		t.Fatalf("empty detail = %+v", got)
 	}
 	replicas = 0

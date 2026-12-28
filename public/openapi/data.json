@@ -13063,6 +13063,13 @@
             "description": "服务名称",
             "type": "string"
           },
+          "networks": {
+            "description": "接入的网络名称列表",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "ports": {
             "description": "端口映射列表",
             "items": {

@@ -39,6 +39,7 @@ isrvd_get "/swarm/services"
 | mode | string | `replicated` / `global` |
 | replicas | number \| null | 副本数；global 模式为 `null` |
 | runningTasks | number | 运行中的任务数 |
+| networks | string[] | 接入的网络名称列表，未配置时省略 |
 | ports | object[] \| null | `{protocol, targetPort, publishedPort, publishMode}`；无端口时为 `null` |
 | createdAt | string | 创建时间（RFC3339） |
 | updatedAt | string | 更新时间（RFC3339） |
@@ -49,7 +50,7 @@ isrvd_get "/swarm/services"
 isrvd_get "/swarm/service/<SVC_ID>"
 ```
 
-返回完整 `ServiceDetail`，在列表字段基础上额外包含：`env、args、networks、mounts、labels、constraints`。
+返回完整 `ServiceDetail`，在列表字段基础上额外包含：`env、args、mounts、labels、constraints`。
 
 ## 创建服务
 

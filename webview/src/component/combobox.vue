@@ -16,6 +16,8 @@ class Combobox extends Vue {
     @Prop({ type: String, default: '' }) readonly ariaLabel!: string
     @Prop({ type: Boolean, default: false }) readonly disabled!: boolean
     @Prop({ type: Boolean, default: true }) readonly allowCustom!: boolean
+    @Prop({ type: Boolean, default: false }) readonly showAllOnOpen!: boolean
+    @Prop({ type: Number, default: 0 }) readonly minWidth!: number
     @Prop({ type: String, default: '320px' }) readonly maxHeight!: string
     @Prop({ type: String, default: 'match' }) readonly align!: 'left' | 'right' | 'match' | 'match-right'
     @Prop({ type: Function, default: () => 'bg-slate-100 text-slate-700 border border-slate-200' })
@@ -23,10 +25,12 @@ class Combobox extends Vue {
     @Prop({ type: Function, default: () => false }) readonly tagDisabled!: (val: string) => boolean
     @Setup(useId) readonly optionsId!: string
     @Ref readonly optionsRef!: HTMLDivElement
+    @Ref readonly filtersRef!: HTMLDivElement | undefined
 
     // ─── 数据属性 ───
     dropdownOpen = false
     searchQuery = ''
+    queryEdited = false
     justSelected = false
     activeOptionId = ''
 
@@ -43,6 +47,10 @@ class Combobox extends Vue {
             return ''
         }
         return typeof this.modelValue === 'string' ? this.modelValue : ''
+    }
+
+    get filterQuery(): string {
+        return this.showAllOnOpen && !this.queryEdited ? '' : this.searchQuery.trim()
     }
 
     get effectivePlaceholder(): string {
@@ -76,6 +84,9 @@ class Combobox extends Vue {
     @Watch('dropdownOpen')
     onDropdownOpenChange(open: boolean) {
         this.activeOptionId = ''
+        if (!open) {
+            this.queryEdited = false
+        }
         if (this.multiple) {
             if (!open) {
                 this.searchQuery = ''
@@ -165,6 +176,7 @@ class Combobox extends Vue {
         if (this.disabled) {
             return
         }
+        this.queryEdited = true
         if (!this.multiple) {
             this.$emit('update:modelValue', this.searchQuery)
         }
@@ -200,6 +212,12 @@ class Combobox extends Vue {
             return
         }
         if (event.key === 'Tab') {
+            const firstFilter = this.filtersRef?.querySelector<HTMLElement>('button:enabled, select:enabled')
+            if (this.dropdownOpen && !event.shiftKey && firstFilter) {
+                event.preventDefault()
+                firstFilter.focus({ preventScroll: true })
+                return
+            }
             this.dropdownOpen = false
         } else if (event.key === 'Escape' && this.dropdownOpen) {
             event.preventDefault()
@@ -241,13 +259,18 @@ class Combobox extends Vue {
         input?.focus()
         this.dropdownOpen = true
     }
+
+    closeFilters() {
+        this.focusInput()
+        this.dropdownOpen = false
+    }
 }
 
 export default toNative(Combobox)
 </script>
 
 <template>
-  <Dropdown v-model:open="dropdownOpen" :max-height="maxHeight" :align="align">
+  <Dropdown v-model:open="dropdownOpen" :min-width="minWidth" :max-height="maxHeight" :align="align">
     <template #trigger="{ open }">
       <div
         class="input flex items-center"
@@ -298,24 +321,27 @@ export default toNative(Combobox)
     </template>
 
     <template #search-hint>
-      <div v-if="searchQuery.trim() && allowCustom" class="px-3 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+      <div v-if="filterQuery && allowCustom" class="px-3 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
         <span class="text-xs text-slate-500">
           <template v-if="multiple">{{ $t('按 Enter 添加:') }} </template>
           <template v-else>{{ $t('使用:') }} </template>
-          <code class="bg-slate-200 px-1.5 py-0.5 rounded text-slate-700">{{ searchQuery.trim() }}</code>
+          <code class="bg-slate-200 px-1.5 py-0.5 rounded text-slate-700">{{ filterQuery }}</code>
         </span>
-        <slot name="hint-extra" :query="searchQuery.trim()" />
+        <slot name="hint-extra" :query="filterQuery" />
+      </div>
+      <div v-if="$slots.filters" ref="filtersRef" @keydown.esc.prevent="closeFilters">
+        <slot name="filters" />
       </div>
     </template>
 
     <template #default>
       <div :id="optionsId" ref="optionsRef" class="combobox-options" role="listbox" :aria-label="$t(ariaLabel || searchPlaceholder || placeholder || '搜索选项')" :aria-multiselectable="multiple || undefined">
-        <slot :query="searchQuery.trim().toLowerCase()" :select="select" :selected="selected" :is-selected="isSelected" :option-attrs="optionAttrs" />
+        <slot :query="filterQuery.toLowerCase()" :select="select" :selected="selected" :is-selected="isSelected" :option-attrs="optionAttrs" />
       </div>
     </template>
 
     <template #empty>
-      <slot name="empty" :query="searchQuery.trim()" />
+      <slot name="empty" :query="filterQuery" />
     </template>
 
     <template #footer>

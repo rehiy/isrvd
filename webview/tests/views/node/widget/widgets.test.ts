@@ -2,6 +2,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 
+import { usePortal } from '@/stores'
+
 import api from '@/service/api'
 import NodeActions from '@/views/node/widget/node-actions.vue'
 import NodeCreateModal from '@/views/node/widget/node-create-modal.vue'
@@ -9,7 +11,7 @@ import NodePortmapModal from '@/views/node/widget/node-portmap-modal.vue'
 import PortmapActions from '@/views/node/widget/portmap-actions.vue'
 import { expectVueComponents } from '../../../support/component'
 
-vi.mock('@/service/api', () => ({ default: { nodeCreate: vi.fn() } }))
+vi.mock('@/service/api', () => ({ default: { nodeCreate: vi.fn(), nodeContainerList: vi.fn() } }))
 
 describe('views/node/widget', () => {
     it('exports node actions and modals', () => {
@@ -134,6 +136,37 @@ describe('views/node/widget', () => {
             expect(footer.get('button[type="submit"]').attributes('form')).toBe(form.attributes('id'))
         } finally {
             wrapper.unmount()
+        }
+    })
+
+    it('loads running containers for the selected online node and selects container:port once without double fetching', async () => {
+        const pinia = createPinia()
+        vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(true)
+        const listSpy = vi.mocked(api.nodeContainerList).mockResolvedValue({
+            success: true,
+            payload: [
+                { id: 'c1', name: 'web-b', image: 'nginx', state: 'running', status: 'Up', ports: ['8080:80/tcp'], networks: ['sdnet'], created: 1 },
+            ],
+        })
+        const node = { id: 'node-b-12345', name: '节点 B', status: 'active' as const, hostname: 'host-b', os: 'linux', arch: 'amd64', createdAt: '', online: true, latency: 10, negotiated: true }
+        const wrapper = mount(NodePortmapModal, {
+            global: {
+                plugins: [pinia],
+                mocks: { $t: (key: string) => key },
+                stubs: { Teleport: true },
+            },
+        })
+        try {
+            wrapper.vm.show([node])
+            await flushPromises()
+            expect(listSpy).toHaveBeenCalledTimes(1)
+            expect(listSpy).toHaveBeenCalledWith('node-b-12345', expect.any(AbortSignal))
+            await wrapper.get('input[role="combobox"]').trigger('focus')
+            await wrapper.get('button.select-item-primary').trigger('click')
+            expect(wrapper.get<HTMLInputElement>('input[role="combobox"]').element.value).toBe('web-b:80')
+        } finally {
+            wrapper.unmount()
+            vi.restoreAllMocks()
         }
     })
 })

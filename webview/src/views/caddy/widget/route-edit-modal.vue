@@ -1,18 +1,20 @@
 <script lang="ts">
-import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
+import { Component, Prop, Vue, Watch, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
 import api from '@/service/api'
-import type { CaddyRoute, CaddyRouteSnapshot, CaddyRouteUpsert, DockerContainerInfo } from '@/service/types'
+import type { CaddyRoute, CaddyRouteSnapshot, CaddyRouteUpsert } from '@/service/types'
 
 import { formatHostPort, parseHostPort } from '@/helper/format'
+import { findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
+import type { UpstreamTarget } from '@/helper/upstream-targets'
 
 import CodeEditor from '@/component/code-editor.vue'
 import ContainerPortSelect from '@/component/docker/container-port-select.vue'
-import ContainerSelect from '@/component/docker/container-select.vue'
 import BaseModal from '@/component/modal.vue'
 import ToggleCard from '@/component/toggle-card.vue'
+import UpstreamTargetSelect from '@/component/upstream/upstream-target-select.vue'
 
 import { buildRouteMatch, buildStructuredRoute, caddyNativeRoute, caddyRouteInsertionIndex, caddyRouteJSONError, defaultFormData, readStructuredRoute } from './route-form'
 import type { CaddyHandlerKind, MatchHeader } from './route-form'
@@ -53,7 +55,7 @@ interface RouteServerOption {
 
 @Component({
     expose: ['show'],
-    components: { BaseModal, CodeEditor, ContainerPortSelect, ContainerSelect, ToggleCard },
+    components: { BaseModal, CodeEditor, ContainerPortSelect, ToggleCard, UpstreamTargetSelect },
     emits: ['success']
 })
 class RouteEditModal extends Vue {
@@ -67,11 +69,34 @@ class RouteEditModal extends Vue {
     editingIndex = -1
     editingRevision = ''
     targetServer = 'srv0'
-    containers: DockerContainerInfo[] = []
+    upstreamTargets: UpstreamTarget[] = []
+    gatewayKey = ''
+    remoteTargetsLoading = false
+    selectedTargetKey = ''
     routeSnapshot: CaddyRouteSnapshot | null = null
     positionsLoading = false
     positionsRequestID = 0
     insertPosition: 'recommended' | 'append' | number = 'recommended'
+
+    private targetsAbort: AbortController | null = null
+    private targetVersion = 0
+
+    @Watch('isOpen')
+    onOpenChange(open: boolean) {
+        if (!open) {
+            this.abortTargets()
+        }
+    }
+
+    beforeUnmount() {
+        this.abortTargets()
+    }
+
+    private abortTargets() {
+        this.targetsAbort?.abort()
+        this.targetsAbort = null
+        this.remoteTargetsLoading = false
+    }
 
     get recommendedPosition() {
         if (!this.routeSnapshot || this.formData.kind === 'raw') {
@@ -113,8 +138,10 @@ class RouteEditModal extends Vue {
         return this.$t('在第 {0} 条路由前插入：{1}', route.index + 1, hosts.join(', ') || '*')
     }
 
-    get canLoadDockerContainers() {
-        return this.portal.hasPerm('GET /api/docker/containers')
+    get canLoadUpstreamTargets() {
+        return this.portal.hasPerm('GET /api/docker/containers') ||
+            this.portal.hasPerm('GET /api/swarm/services') ||
+            this.portal.hasPerm('GET /api/node/nodes')
     }
 
     get defaultServerName() {
@@ -193,25 +220,29 @@ class RouteEditModal extends Vue {
         list.splice(idx, 1)
     }
 
-    getPortsByHost(host: string): string[] {
-        return this.containers.find(c => c.name === host.trim())?.ports || []
+    getPortOptions(host: string) {
+        return findTargetPortsByHost(this.upstreamTargets, host, this.selectedTargetKey)
     }
 
     syncSelectedUpstream() {
-        const host = this.formData.upstreamHost.trim()
-        const port = this.formData.upstreamPort.trim()
-        if (!host) {
-            return
-        }
-        const lines = this.formData.upstreams.split('\n').map(t => t.trim()).filter(Boolean)
-        const upstream = formatHostPort(host, port)
-        this.formData.upstreams = [upstream, ...lines.slice(1)].join('\n')
+        // 清空时保留第一行的位置，避免重新选择后覆盖备用上游。
+        const lines = this.formData.upstreams.split('\n')
+        lines[0] = formatHostPort(this.formData.upstreamHost, this.formData.upstreamPort)
+        this.formData.upstreams = lines.join('\n')
+    }
+
+    selectUpstreamTarget(target: UpstreamTarget) {
+        this.selectedTargetKey = target.key
+        this.formData.upstreamHost = target.host
+        this.formData.upstreamPort = target.defaultPort
+        this.syncSelectedUpstream()
     }
 
     setUpstreamHost(host: string) {
+        this.selectedTargetKey = ''
         this.formData.upstreamHost = host
-        const port = (this.getPortsByHost(host)[0] || '').split('/')[0].split(':').pop() || ''
-        if (port) {
+        const port = findTargetPortsByHost(this.upstreamTargets, host)[0]?.port || ''
+        if (port || !host.trim()) {
             this.formData.upstreamPort = port
         }
         this.syncSelectedUpstream()
@@ -223,19 +254,35 @@ class RouteEditModal extends Vue {
     }
 
     syncSelectedFromText() {
-        const first = this.formData.upstreams.split('\n').map(t => t.trim()).filter(Boolean)[0] || ''
+        const first = this.formData.upstreams.split('\n', 1)[0]
         const { host, port } = parseHostPort(first)
+        if (host !== this.formData.upstreamHost) {
+            this.selectedTargetKey = ''
+        }
         this.formData.upstreamHost = host
         this.formData.upstreamPort = port
     }
 
-    async loadContainers() {
-        this.containers = []
-        if (!this.canLoadDockerContainers) {
+    loadTargets() {
+        this.upstreamTargets = []
+        this.gatewayKey = ''
+        this.abortTargets()
+        if (!this.canLoadUpstreamTargets) {
             return
         }
-        const res = await api.dockerContainerList()
-        this.containers = (res.payload || []).filter(c => c.state === 'running')
+        const version = ++this.targetVersion
+        const controller = new AbortController()
+        this.targetsAbort = controller
+        void loadUpstreamTargets({
+            signal: controller.signal,
+            onUpdate: catalog => {
+                if (version !== this.targetVersion || !this.isOpen || controller.signal.aborted) {
+                    return
+                }
+                this.upstreamTargets = catalog.targets
+                this.remoteTargetsLoading = catalog.remoteLoading
+            },
+        })
     }
 
     show(route: CaddyRoute | null, server = '', revision = '') {
@@ -245,12 +292,13 @@ class RouteEditModal extends Vue {
         this.routeSnapshot = null
         this.positionsLoading = false
         this.insertPosition = 'recommended'
+        this.selectedTargetKey = ''
         Object.assign(this.formData, defaultFormData())
         this.matchHeaderList = []
         this.enableMatchHeaders = false
         this.rawJson = ''
         this.rawDirty = false
-        void this.loadContainers()
+        this.loadTargets()
         if (route) {
             this.isEditMode = true
             this.editingIndex = route.index
@@ -450,13 +498,21 @@ export default toNative(RouteEditModal)
 
         <!-- reverse_proxy -->
         <div v-if="formData.kind === 'reverse_proxy'" class="space-y-4">
-          <div v-if="canLoadDockerContainers">
-            <label class="form-label">{{ $t('选择容器与端口') }}</label>
-            <div class="grid grid-cols-[2fr_1fr] gap-2">
-              <ContainerSelect :model-value="formData.upstreamHost" :containers="containers" :placeholder="$t('请输入容器名')" @update:model-value="setUpstreamHost" />
-              <ContainerPortSelect :model-value="formData.upstreamPort" :ports="getPortsByHost(formData.upstreamHost)" :placeholder="$t('请输入端口')" @update:model-value="setUpstreamPort" />
+          <div v-if="canLoadUpstreamTargets">
+            <label class="form-label">{{ $t('选择上游目标与端口') }}</label>
+            <div class="form-grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(9rem,1fr)]">
+              <UpstreamTargetSelect
+                v-model:gateway-key="gatewayKey" gateway="caddy"
+                :model-value="formData.upstreamHost" :targets="upstreamTargets"
+                :selected-key="selectedTargetKey" :remote-loading="remoteTargetsLoading"
+                @update:model-value="setUpstreamHost" @select-target="selectUpstreamTarget"
+              />
+              <label>
+                <span class="form-label sm:sr-only">{{ $t('端口') }}</span>
+                <ContainerPortSelect :model-value="formData.upstreamPort" :port-options="getPortOptions(formData.upstreamHost)" :placeholder="$t('请输入端口')" @update:model-value="setUpstreamPort" />
+              </label>
             </div>
-            <p class="form-help">{{ $t('可输入容器名或 IP 地址，选择后自动填充下方第一个上游，也可手动输入') }}</p>
+            <p class="form-help">{{ $t('可选择本机容器、Swarm 服务、跨节点共享网络容器或端口转发，选择后自动填充下方第一个上游，也可手动输入') }}</p>
           </div>
           <div>
             <label class="block">

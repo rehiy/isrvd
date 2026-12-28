@@ -145,9 +145,10 @@ func (s *Service) NodeServiceList(ctx context.Context, id string) ([]ServiceInfo
 	if err != nil {
 		return nil, fmt.Errorf("获取服务列表失败: %w", err)
 	}
+	netNames := s.serviceNetworkNames(ctx)
 	for _, service := range services {
 		if count := running[service.ID]; count > 0 {
-			result = append(result, serviceInfoFromRaw(service, count))
+			result = append(result, serviceInfoFromRaw(service, count, netNames))
 		}
 	}
 	slices.SortFunc(result, func(a, b ServiceInfo) int { return strings.Compare(a.Name, b.Name) })

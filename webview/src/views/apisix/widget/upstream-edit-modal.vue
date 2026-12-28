@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Component, Ref, toNative, Vue } from 'vue-facing-decorator'
+import { Component, Ref, Watch, toNative, Vue } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -12,15 +12,16 @@ import type {
     ApisixUpstreamPassHost,
     ApisixUpstreamScheme,
     ApisixUpstreamType,
-    ApisixUpstreamUpdate,
-    DockerContainerInfo
+    ApisixUpstreamUpdate
 } from '@/service/types'
 
 import { hasUpstreamTimeout, normalizeUpstreamFormNodes, normalizeUpstreamScheme, normalizeUpstreamType, UPSTREAM_SCHEME_OPTIONS, upstreamAdvancedSummary, upstreamHostError } from '@/helper/apisix'
+import { findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
+import type { UpstreamTarget } from '@/helper/upstream-targets'
 
 import ContainerPortSelect from '@/component/docker/container-port-select.vue'
-import ContainerSelect from '@/component/docker/container-select.vue'
 import BaseModal from '@/component/modal.vue'
+import UpstreamTargetSelect from '@/component/upstream/upstream-target-select.vue'
 
 import TimeoutFields from './timeout-fields.vue'
 import UpstreamHostFields from './upstream-host-fields.vue'
@@ -60,7 +61,7 @@ const defaultFormData = () => ({
 
 @Component({
     expose: ['show'],
-    components: { BaseModal, ContainerPortSelect, ContainerSelect, TimeoutFields, UpstreamHostFields },
+    components: { BaseModal, ContainerPortSelect, TimeoutFields, UpstreamHostFields, UpstreamTargetSelect },
     emits: ['success']
 })
 class UpstreamEditModal extends Vue {
@@ -71,14 +72,39 @@ class UpstreamEditModal extends Vue {
     showAdvanced = false
     @Ref readonly upstreamHostRef!: InstanceType<typeof UpstreamHostFields>
     formData = defaultFormData()
-    containers: DockerContainerInfo[] = []
+    upstreamTargets: UpstreamTarget[] = []
+    gatewayKey = ''
+    remoteTargetsLoading = false
+    selectedTargetKeys: Record<number, string> = {}
+
+    private targetsAbort: AbortController | null = null
+    private targetVersion = 0
 
     readonly upstreamTypeOptions = UPSTREAM_TYPE_OPTIONS
     readonly schemeOptions = UPSTREAM_SCHEME_OPTIONS
     readonly hashOnOptions = HASH_ON_OPTIONS
 
-    get canLoadDockerContainers() {
-        return this.portal.hasPerm('GET /api/docker/containers')
+    get canLoadUpstreamTargets() {
+        return this.portal.hasPerm('GET /api/docker/containers') ||
+            this.portal.hasPerm('GET /api/swarm/services') ||
+            this.portal.hasPerm('GET /api/node/nodes')
+    }
+
+    @Watch('isOpen')
+    onOpenChange(open: boolean) {
+        if (!open) {
+            this.abortTargets()
+        }
+    }
+
+    beforeUnmount() {
+        this.abortTargets()
+    }
+
+    private abortTargets() {
+        this.targetsAbort?.abort()
+        this.targetsAbort = null
+        this.remoteTargetsLoading = false
     }
 
     get selectedHashOnOption() {
@@ -99,6 +125,7 @@ class UpstreamEditModal extends Vue {
             return
         }
         this.showAdvanced = false
+        this.selectedTargetKeys = {}
         if (upstream) {
             const upstreamType = normalizeUpstreamType(upstream.type)
             this.isEditMode = true
@@ -121,13 +148,9 @@ class UpstreamEditModal extends Vue {
             this.isEditMode = false
             this.resetForm()
         }
-        this.modalLoading = true
         this.isOpen = true
-        try {
-            await this.loadContainers()
-        } finally {
-            this.modalLoading = false
-        }
+        this.modalLoading = false
+        this.loadTargets()
     }
 
     addNode() {
@@ -139,10 +162,30 @@ class UpstreamEditModal extends Vue {
             return
         }
         this.formData.nodes.splice(index, 1)
+        const nextKeys: Record<number, string> = {}
+        for (const [k, v] of Object.entries(this.selectedTargetKeys)) {
+            const idx = Number(k)
+            if (idx < index) {
+                nextKeys[idx] = v
+            } else if (idx > index) {
+                nextKeys[idx - 1] = v
+            }
+        }
+        this.selectedTargetKeys = nextKeys
     }
 
-    getPortsByHost(host: string): string[] {
-        return this.containers.find(c => c.name === host.trim())?.ports || []
+    getPortOptions(index: number, host: string) {
+        return findTargetPortsByHost(this.upstreamTargets, host, this.selectedTargetKeys[index])
+    }
+
+    selectTarget(index: number, target: UpstreamTarget) {
+        const node = this.formData.nodes[index]
+        if (!node) {
+            return
+        }
+        this.selectedTargetKeys = { ...this.selectedTargetKeys, [index]: target.key }
+        node.host = target.host
+        node.port = target.defaultPort
     }
 
     updateNode(index: number, field: 'host' | 'port', value: string) {
@@ -150,24 +193,40 @@ class UpstreamEditModal extends Vue {
         if (!node) {
             return
         }
+        if (field === 'host') {
+            const nextKeys = { ...this.selectedTargetKeys }
+            delete nextKeys[index]
+            this.selectedTargetKeys = nextKeys
+        }
         node[field] = value
-        if (field === 'host' && value.trim()) {
-            const port = (this.getPortsByHost(value)[0] || '').split('/')[0].split(':').pop() || ''
-            if (port) {
+        if (field === 'host') {
+            const port = findTargetPortsByHost(this.upstreamTargets, value)[0]?.port || ''
+            if (port || !value.trim()) {
                 node.port = port
             }
         }
     }
 
-    async loadContainers() {
-        this.containers = []
-        if (!this.canLoadDockerContainers) {
+    loadTargets() {
+        this.upstreamTargets = []
+        this.gatewayKey = ''
+        this.abortTargets()
+        if (!this.canLoadUpstreamTargets) {
             return
         }
-        try {
-            const res = await api.dockerContainerList()
-            this.containers = (res.payload || []).filter(c => c.state === 'running')
-        } catch {}
+        const version = ++this.targetVersion
+        const controller = new AbortController()
+        this.targetsAbort = controller
+        void loadUpstreamTargets({
+            signal: controller.signal,
+            onUpdate: catalog => {
+                if (version !== this.targetVersion || !this.isOpen || controller.signal.aborted) {
+                    return
+                }
+                this.upstreamTargets = catalog.targets
+                this.remoteTargetsLoading = catalog.remoteLoading
+            },
+        })
     }
 
     buildPayload(): ApisixUpstreamCreate | ApisixUpstreamUpdate {
@@ -309,17 +368,22 @@ export default toNative(UpstreamEditModal)
           <div v-for="(node, index) in formData.nodes" :key="index" class="grid grid-cols-12 gap-2 p-3 items-start">
             <div class="col-span-12 md:col-span-5">
               <label class="form-label">Host</label>
-              <ContainerSelect v-if="canLoadDockerContainers" :model-value="node.host" :containers="containers" :placeholder="$t('请输入 Host（IP 或容器名）')" @update:model-value="updateNode(index, 'host', $event)" />
+              <UpstreamTargetSelect
+                v-if="canLoadUpstreamTargets" v-model:gateway-key="gatewayKey" gateway="apisix"
+                :model-value="node.host" :targets="upstreamTargets"
+                :selected-key="selectedTargetKeys[index]" :remote-loading="remoteTargetsLoading"
+                @update:model-value="updateNode(index, 'host', $event)" @select-target="selectTarget(index, $event)"
+              />
               <input v-else v-model="node.host" type="text" class="input" :placeholder="$t('请输入 Host（IP 或域名）')" />
               <p class="form-help">{{ $t('例如：127.0.0.1 或 nginx') }}</p>
             </div>
-            <div class="col-span-5 md:col-span-3">
+            <div class="col-span-12 sm:col-span-5 md:col-span-3">
               <label class="form-label">Port</label>
-              <ContainerPortSelect v-if="canLoadDockerContainers" :model-value="String(node.port || '')" :ports="getPortsByHost(node.host)" :placeholder="$t('请输入端口')" @update:model-value="updateNode(index, 'port', $event)" />
+              <ContainerPortSelect v-if="canLoadUpstreamTargets" :model-value="String(node.port || '')" :port-options="getPortOptions(index, node.host)" :placeholder="$t('请输入端口')" @update:model-value="updateNode(index, 'port', $event)" />
               <input v-else v-model="node.port" type="number" min="1" max="65535" class="input" :placeholder="$t('请输入端口')" />
               <p class="form-help">{{ $t('例如：8080') }}</p>
             </div>
-            <div class="col-span-5 md:col-span-3">
+            <div class="col-span-10 sm:col-span-5 md:col-span-3">
               <label class="block">
                 <span class="form-label">{{ $t('权重') }}</span>
                 <input v-model.number="node.weight" type="number" min="0" class="input" />

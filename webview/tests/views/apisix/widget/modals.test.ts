@@ -11,8 +11,11 @@ import CodeEditor from '@/component/code-editor.vue'
 import ConsumerEditModal from '@/views/apisix/widget/consumer-edit-modal.vue'
 import PluginConfigPanel from '@/views/apisix/widget/plugin-config-panel.vue'
 import RouteEditModal from '@/views/apisix/widget/route-edit-modal.vue'
+import UpstreamEditModal from '@/views/apisix/widget/upstream-edit-modal.vue'
 import UpstreamHostFields from '@/views/apisix/widget/upstream-host-fields.vue'
 import WhitelistEditModal from '@/views/apisix/widget/whitelist-edit-modal.vue'
+import { clearUpstreamTargetCache } from '@/helper/upstream-targets'
+import { translate } from '@/locales'
 import { expectVueComponents } from '../../../support/component'
 
 vi.mock('@/service/api', () => ({
@@ -24,7 +27,12 @@ vi.mock('@/service/api', () => ({
         apisixConsumerList: vi.fn(),
         apisixWhitelistCreate: vi.fn(),
         apisixUpstreamList: vi.fn(),
+        apisixUpstreamUpdate: vi.fn(),
         dockerContainerList: vi.fn(),
+        dockerNetworkList: vi.fn(),
+        swarmServiceList: vi.fn(),
+        nodeContainerList: vi.fn(),
+        nodeNetworkList: vi.fn(),
     },
 }))
 
@@ -313,6 +321,171 @@ describe('views/apisix/widget', () => {
             expect(update).toHaveBeenCalledExactlyOnceWith(id, payload)
         } finally {
             wrapper.unmount()
+            vi.restoreAllMocks()
+        }
+    })
+
+    it('compares both APISIX editors with the local APISIX container and matches remote overlays by ID', async () => {
+        clearUpstreamTargetCache()
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.spyOn(portal, 'hasPerm').mockImplementation(perm => !perm.includes('/apisix/'))
+        portal.nodes = [
+            { id: 'peer', name: '节点 B', status: 'active', hostname: 'host-b', os: 'linux', arch: 'amd64', createdAt: '', online: true, latency: 5, negotiated: true },
+        ]
+        const app = { state: 'running', status: 'Up', ports: ['8080:3000/tcp'], created: 1, image: 'app:1' }
+        const overlay = { driver: 'overlay', scope: 'swarm', subnet: '' }
+        vi.mocked(api.dockerContainerList).mockResolvedValue({
+            success: true,
+            payload: [
+                { ...app, id: 'a', name: 'edge', image: 'apache/apisix:3', networks: ['local-a', 'private'] },
+                { ...app, id: 'c', name: 'caddy', image: 'caddy:2', networks: ['local-b'] },
+            ],
+        })
+        vi.mocked(api.dockerNetworkList).mockResolvedValue({
+            success: true,
+            payload: [{ ...overlay, id: 'id-a', name: 'local-a' }, { ...overlay, id: 'id-b', name: 'local-b' }],
+        })
+        vi.mocked(api.nodeNetworkList).mockResolvedValue({
+            success: true,
+            payload: [{ ...overlay, id: 'id-a', name: 'peer-a' }, { ...overlay, id: 'id-b', name: 'peer-b' }],
+        })
+        vi.mocked(api.nodeContainerList).mockResolvedValue({
+            success: true,
+            payload: [
+                { ...app, id: 'x', name: 'api', networks: ['peer-a', 'private'] },
+                { ...app, id: 'y', name: 'web', networks: ['peer-b', 'private'] },
+            ],
+        })
+        vi.mocked(api.swarmServiceList).mockResolvedValue({ success: true, payload: [] })
+        const global = { plugins: [pinia], mocks: { $t: (key: string, ...args: unknown[]) => translate(key, 'zh-Hans', ...args) }, stubs: { Teleport: true, CodeEditor: true } }
+        for (const editor of [RouteEditModal, UpstreamEditModal]) {
+            const wrapper = mount(editor, { global })
+            try {
+                await wrapper.vm.show(null, [])
+                await flushPromises()
+                await wrapper.get('input[role="combobox"]').trigger('focus')
+                await wrapper.get('button[title="节点 B"]').trigger('click')
+                await wrapper.get('select[aria-label="网络"]').setValue('private')
+                const [apiTarget, webTarget] = wrapper.findAll('[role="option"]')
+                expect(apiTarget.text()).toContain('共同网络 local-a')
+                expect(webTarget.text()).toContain('未发现共同网络')
+                await webTarget.trigger('click')
+                expect(wrapper.get('[role="status"]').text()).toContain('按容器名访问可能失败')
+                expect(wrapper.get<HTMLInputElement>('input[role="combobox"]').element.value).toBe('web')
+            } finally {
+                wrapper.unmount()
+            }
+        }
+    })
+
+    it('lets all rows compare against a chosen gateway without changing the saved APISIX upstream', async () => {
+        const pinia = createPinia()
+        vi.spyOn(usePortal(pinia), 'hasPerm').mockImplementation(key => key === 'GET /api/docker/containers')
+        const base = { state: 'running', status: 'Up', ports: ['80/tcp'], created: 1 }
+        vi.mocked(api.dockerContainerList).mockResolvedValue({
+            success: true,
+            payload: [
+                { ...base, id: 'gw1', name: 'edge-a', image: 'apache/apisix:3', networks: ['blue'] },
+                { ...base, id: 'gw2', name: 'edge-b', image: 'apache/apisix:3', networks: ['red'] },
+                { ...base, id: 'web1', name: 'first', image: 'app', networks: ['blue'] },
+                { ...base, id: 'web2', name: 'second', image: 'app', networks: ['red'] },
+            ],
+        })
+        const nodes = [{ host: 'first', port: 80, weight: 1 }, { host: 'second', port: 80, weight: 2 }]
+        const original = { name: 'apps', desc: '', type: 'roundrobin', scheme: 'http', pass_host: 'pass', nodes } as const
+        const update = vi.mocked(api.apisixUpstreamUpdate).mockResolvedValue({ success: true })
+        const wrapper = mount(UpstreamEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string, ...args: unknown[]) => translate(key, 'zh-Hans', ...args) }, stubs: { Teleport: true } },
+        })
+        try {
+            await wrapper.vm.show({ id: '1', ...original })
+            await flushPromises()
+            const messages = () => wrapper.findAll('[role="status"]').map(el => el.text())
+            expect(messages()).toEqual([expect.stringContaining('未确认网关网络'), expect.stringContaining('未确认网关网络')])
+            await wrapper.findAll('input[role="combobox"]')[1].trigger('focus')
+            const reference = wrapper.get('select[aria-label="对照网关"]')
+            await reference.setValue('local:gw1')
+            expect(messages()).toEqual([expect.stringContaining('共同网络 blue'), expect.stringContaining('未发现共同网络')])
+            await reference.setValue('local:gw2')
+            expect(messages()).toEqual([expect.stringContaining('未发现共同网络'), expect.stringContaining('共同网络 red')])
+            await wrapper.get('button.btn-emerald[aria-busy]').trigger('click')
+            await flushPromises()
+            expect(update).toHaveBeenCalledExactlyOnceWith('1', original)
+            await wrapper.vm.show({ id: '1', ...original })
+            await flushPromises()
+            expect(messages()[0]).toContain('未确认网关网络')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('uses the selected node’s port for a same-name host in both APISIX editors', async () => {
+        clearUpstreamTargetCache()
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.spyOn(portal, 'hasPerm').mockReturnValue(true)
+        portal.nodes = [
+            { id: 'node-b-12345', name: '节点 B', status: 'active', hostname: 'host-b', os: 'linux', arch: 'amd64', createdAt: '', online: true, latency: 5, negotiated: true },
+        ]
+        vi.spyOn(api, 'apisixPluginConfigList').mockResolvedValue({ success: true, payload: [] })
+        vi.spyOn(api, 'apisixUpstreamList').mockResolvedValue({ success: true, payload: [] })
+        vi.spyOn(api, 'apisixPluginList').mockResolvedValue({ success: true, payload: {} })
+        vi.spyOn(api, 'dockerContainerList').mockResolvedValue({
+            success: true,
+            payload: [{ id: 'l1', name: 'compose-api', image: 'api:2', state: 'running', status: 'Up', ports: ['9090/tcp'], networks: ['sdnet'], created: 1 }],
+        })
+        vi.spyOn(api, 'dockerNetworkList').mockResolvedValue({
+            success: true,
+            payload: [{ id: 'ov-shared', name: 'sdnet', driver: 'overlay', subnet: '10.0.1.0/24', scope: 'swarm' }],
+        })
+        vi.spyOn(api, 'swarmServiceList').mockResolvedValue({ success: true, payload: [] })
+        vi.spyOn(api, 'nodeContainerList').mockResolvedValue({
+            success: true,
+            payload: [
+                { id: 'r1', name: 'compose-api', image: 'api:1', state: 'running', status: 'Up', ports: ['8080:3000/tcp'], networks: ['sdnet'], created: 1 },
+                { id: 'r2', name: 'standby', image: 'api:1', state: 'running', status: 'Up', ports: [], networks: ['sdnet'], created: 1 },
+            ],
+        })
+        vi.spyOn(api, 'nodeNetworkList').mockResolvedValue({
+            success: true,
+            payload: [{ id: 'ov-shared', name: 'sdnet', driver: 'overlay', subnet: '10.0.1.0/24', scope: 'swarm' }],
+        })
+
+        const routeWrapper = mount(RouteEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true, CodeEditor: true } },
+        })
+        try {
+            await routeWrapper.vm.show(null, [])
+            await flushPromises()
+            await routeWrapper.get('input[role="combobox"]').trigger('focus')
+            await routeWrapper.get('button[title="节点 B"]').trigger('click')
+            await routeWrapper.get('button.select-item-primary').trigger('click')
+            expect(routeWrapper.get<HTMLInputElement>('input[role="combobox"]').element.value).toBe('compose-api')
+            expect(routeWrapper.get<HTMLSelectElement>('select.input').element.value).toBe('3000')
+            await routeWrapper.get('input[role="combobox"]').trigger('focus')
+            await routeWrapper.get('[title="standby"]').trigger('click')
+            expect(routeWrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]').element.value).toBe('')
+        } finally {
+            routeWrapper.unmount()
+        }
+
+        const upstreamWrapper = mount(UpstreamEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true } },
+        })
+        try {
+            await upstreamWrapper.vm.show(null)
+            await flushPromises()
+            await upstreamWrapper.get('input[role="combobox"]').trigger('focus')
+            await upstreamWrapper.get('button[title="节点 B"]').trigger('click')
+            await upstreamWrapper.get('button.select-item-primary').trigger('click')
+            expect(upstreamWrapper.get<HTMLInputElement>('input[role="combobox"]').element.value).toBe('compose-api')
+            const portSelect = upstreamWrapper.findAll<HTMLSelectElement>('select.input').find(s => s.element.value === '3000')
+            expect(portSelect).toBeDefined()
+            await upstreamWrapper.get('input[role="combobox"]').setValue('')
+            expect(upstreamWrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]').element.value).toBe('')
+        } finally {
+            upstreamWrapper.unmount()
             vi.restoreAllMocks()
         }
     })
