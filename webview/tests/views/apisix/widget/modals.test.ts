@@ -426,7 +426,7 @@ describe('views/apisix/widget', () => {
         }
     })
 
-    it('uses the selected node’s port for a same-name host in both APISIX editors', async () => {
+    it('keeps the selected node’s port on Enter for a same-name host in both APISIX editors', async () => {
         clearUpstreamTargetCache()
         const pinia = createPinia()
         const portal = usePortal(pinia)
@@ -464,12 +464,16 @@ describe('views/apisix/widget', () => {
         try {
             await routeWrapper.vm.show(null, [])
             await flushPromises()
-            await routeWrapper.get('input[role="combobox"]').trigger('focus')
+            const routeHost = () => routeWrapper.get<HTMLInputElement>('input[role="combobox"]')
+            await routeHost().trigger('focus')
             await routeWrapper.get('button[title="节点 B"]').trigger('click')
             await routeWrapper.get('button.select-item-primary').trigger('click')
-            expect(routeWrapper.get<HTMLInputElement>('input[role="combobox"]').element.value).toBe('compose-api')
+            expect(routeHost().element.value).toBe('compose-api')
             expect(routeWrapper.get<HTMLSelectElement>('select.input').element.value).toBe('3000')
-            await routeWrapper.get('input[role="combobox"]').trigger('focus')
+            await routeHost().trigger('focus')
+            await routeHost().trigger('keydown', { key: 'Enter' })
+            expect(routeWrapper.get<HTMLSelectElement>('select.input').element.value).toBe('3000')
+            await routeHost().trigger('focus')
             await routeWrapper.get('[title="standby"]').trigger('click')
             expect(routeWrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]').element.value).toBe('')
         } finally {
@@ -482,13 +486,17 @@ describe('views/apisix/widget', () => {
         try {
             await upstreamWrapper.vm.show(null)
             await flushPromises()
-            await upstreamWrapper.get('input[role="combobox"]').trigger('focus')
+            const upstreamHost = () => upstreamWrapper.get<HTMLInputElement>('input[role="combobox"]')
+            await upstreamHost().trigger('focus')
             await upstreamWrapper.get('button[title="节点 B"]').trigger('click')
             await upstreamWrapper.get('button.select-item-primary').trigger('click')
-            expect(upstreamWrapper.get<HTMLInputElement>('input[role="combobox"]').element.value).toBe('compose-api')
-            const portSelect = upstreamWrapper.findAll<HTMLSelectElement>('select.input').find(s => s.element.value === '3000')
-            expect(portSelect).toBeDefined()
-            await upstreamWrapper.get('input[role="combobox"]').setValue('')
+            expect(upstreamHost().element.value).toBe('compose-api')
+            const portSelect = () => upstreamWrapper.findAll<HTMLSelectElement>('select.input').find(s => s.element.value === '3000')
+            expect(portSelect()).toBeDefined()
+            await upstreamHost().trigger('focus')
+            await upstreamHost().trigger('keydown', { key: 'Enter' })
+            expect(portSelect()).toBeDefined()
+            await upstreamHost().setValue('')
             expect(upstreamWrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]').element.value).toBe('')
         } finally {
             upstreamWrapper.unmount()

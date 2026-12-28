@@ -183,7 +183,7 @@ describe('views/caddy/widget', () => {
         }
     })
 
-    it('filters Caddy upstreams by node then network and counts each container once', async () => {
+    it('filters Caddy targets by node and network and retains the selected instance and port on Enter', async () => {
         clearUpstreamTargetCache()
         const pinia = createPinia()
         const portal = usePortal(pinia)
@@ -204,7 +204,7 @@ describe('views/caddy/widget', () => {
         vi.spyOn(api, 'nodeContainerList').mockResolvedValue({
             success: true,
             payload: [
-                { id: 'r1', name: 'caddy-target', image: 'app:1', state: 'running', status: 'Up', ports: ['9000:8081/tcp'], networks: ['sdnet', 'devnet'], created: 1 },
+                { id: 'r1', name: 'caddy-target', image: 'app:1', state: 'running', status: 'Up', ports: ['9000:8081/tcp', '8443/tcp'], networks: ['sdnet', 'devnet'], created: 1 },
                 { id: 'r2', name: 'other-web', image: 'app:1', state: 'running', status: 'Up', ports: ['8082/tcp'], networks: ['sdnet'], created: 1 },
                 { id: 'r3', name: 'isolated', image: 'app:1', state: 'running', status: 'Up', ports: [], networks: ['private'], created: 1 },
             ],
@@ -220,7 +220,8 @@ describe('views/caddy/widget', () => {
         try {
             wrapper.vm.show(null)
             await flushPromises()
-            await wrapper.get('input[role="combobox"]').trigger('focus')
+            const host = wrapper.get('input[role="combobox"]')
+            await host.trigger('focus')
             const list = wrapper.get('[role="listbox"]')
             const buttons = wrapper.get('[role="group"][aria-label="节点"]').findAll('button')
             expect(buttons.map(b => b.text())).toEqual(['全部', '本机 1', '节点 B 3'])
@@ -242,7 +243,15 @@ describe('views/caddy/widget', () => {
             await list.get('[role="option"]').trigger('click')
             const upstreamTextarea = wrapper.get<HTMLTextAreaElement>('textarea[placeholder="请输入上游地址"]')
             expect(upstreamTextarea.element.value).toBe('caddy-target:8081')
-            await wrapper.get('input[role="combobox"]').trigger('focus')
+            const port = wrapper.findAll<HTMLSelectElement>('select.input').find(s => s.element.value === '8081')
+            expect(port).toBeDefined()
+            await port?.setValue('8443')
+            expect(upstreamTextarea.element.value).toBe('caddy-target:8443')
+            await host.trigger('focus')
+            await host.trigger('keydown', { key: 'Enter' })
+            expect(host.attributes('aria-expanded')).toBe('false')
+            expect(upstreamTextarea.element.value).toBe('caddy-target:8443')
+            await host.trigger('focus')
             await wrapper.get('button[title="全部"]').trigger('click')
             const selected = wrapper.findAll('[role="option"][aria-selected="true"]')
             expect(selected).toHaveLength(1)

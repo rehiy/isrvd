@@ -272,11 +272,18 @@ class UpstreamTargetSelect extends Vue {
         return `:${target.ports[0].port} +${target.ports.length - 1}`
     }
 
+    updateHost(host: string) {
+        // 直接按 Enter 也会收到原值。只在 Host 改变时通知表单，保留所选实例和端口。
+        if (host !== this.modelValue) {
+            this.$emit('update:modelValue', host)
+        }
+    }
+
     handleSelect(target: UpstreamTarget, select: (val: string) => void) {
         if (this.disabled || !target.selectable) {
             return
         }
-        // 先同步 Host，再交付带节点标识的目标，防止手填逻辑覆盖同名容器的端口。
+        // 显式选中另一个同名目标时，仍需交付带节点标识的完整实例。
         select(target.host)
         this.$emit('select-target', target)
     }
@@ -299,7 +306,7 @@ export default toNative(UpstreamTargetSelect)
       show-all-on-open
       :min-width="340"
       max-height="420px"
-      @update:model-value="$emit('update:modelValue', $event)"
+      @update:model-value="updateHost"
     >
       <template #hint-extra="{ query }">
         <span class="text-xs text-slate-400">{{ matchingSelectable(query.toLowerCase()).length }} {{ $t('个匹配') }}</span>
