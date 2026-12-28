@@ -73,6 +73,7 @@ class UpstreamEditModal extends Vue {
     @Ref readonly upstreamHostRef!: InstanceType<typeof UpstreamHostFields>
     formData = defaultFormData()
     upstreamTargets: UpstreamTarget[] = []
+    gatewayKey = ''
     remoteTargetsLoading = false
     selectedTargetKeys: Record<number, string> = {}
 
@@ -208,6 +209,7 @@ class UpstreamEditModal extends Vue {
 
     loadTargets() {
         this.upstreamTargets = []
+        this.gatewayKey = ''
         this.abortTargets()
         if (!this.canLoadUpstreamTargets) {
             return
@@ -366,17 +368,22 @@ export default toNative(UpstreamEditModal)
           <div v-for="(node, index) in formData.nodes" :key="index" class="grid grid-cols-12 gap-2 p-3 items-start">
             <div class="col-span-12 md:col-span-5">
               <label class="form-label">Host</label>
-              <UpstreamTargetSelect v-if="canLoadUpstreamTargets" :model-value="node.host" :targets="upstreamTargets" :selected-key="selectedTargetKeys[index]" :remote-loading="remoteTargetsLoading" :placeholder="$t('请输入 Host（IP、容器名或服务名）')" @update:model-value="updateNode(index, 'host', $event)" @select-target="selectTarget(index, $event)" />
+              <UpstreamTargetSelect
+                v-if="canLoadUpstreamTargets" v-model:gateway-key="gatewayKey" gateway="apisix"
+                :model-value="node.host" :targets="upstreamTargets"
+                :selected-key="selectedTargetKeys[index]" :remote-loading="remoteTargetsLoading"
+                @update:model-value="updateNode(index, 'host', $event)" @select-target="selectTarget(index, $event)"
+              />
               <input v-else v-model="node.host" type="text" class="input" :placeholder="$t('请输入 Host（IP 或域名）')" />
               <p class="form-help">{{ $t('例如：127.0.0.1 或 nginx') }}</p>
             </div>
-            <div class="col-span-5 md:col-span-3">
+            <div class="col-span-12 sm:col-span-5 md:col-span-3">
               <label class="form-label">Port</label>
               <ContainerPortSelect v-if="canLoadUpstreamTargets" :model-value="String(node.port || '')" :port-options="getPortOptions(index, node.host)" :placeholder="$t('请输入端口')" @update:model-value="updateNode(index, 'port', $event)" />
               <input v-else v-model="node.port" type="number" min="1" max="65535" class="input" :placeholder="$t('请输入端口')" />
               <p class="form-help">{{ $t('例如：8080') }}</p>
             </div>
-            <div class="col-span-5 md:col-span-3">
+            <div class="col-span-10 sm:col-span-5 md:col-span-3">
               <label class="block">
                 <span class="form-label">{{ $t('权重') }}</span>
                 <input v-model.number="node.weight" type="number" min="0" class="input" />

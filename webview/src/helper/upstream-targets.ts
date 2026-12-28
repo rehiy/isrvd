@@ -58,7 +58,10 @@ export interface UpstreamTarget {
     subtitle: string
     nodeId: string
     nodeName?: string
+    image?: string
     networks?: string[]
+    /** 远端容器所在的共享 Overlay，按网络 ID 匹配后使用网关所在节点的名称。 */
+    sharedOverlayNames?: string[]
     composeProject?: string
     state?: string
     conflict?: boolean
@@ -281,6 +284,7 @@ export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): Upstream
             title: c.name,
             subtitle: subtitleParts.join(' · '),
             nodeId: currentNodeId,
+            image: c.image,
             networks,
             composeProject,
             state: c.state,
@@ -358,13 +362,15 @@ export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): Upstream
                     nodeId: snap.nodeId,
                     nodeName: snap.nodeName,
                     networks,
+                    sharedOverlayNames: matched.map(m => m.localName),
                     composeProject,
                     state: c.state,
                     conflict,
                     searchText,
                 })
             } else {
-                const disabledReason = sharedMap.size === 0 ? '未与当前节点共享 overlay 网络' : '未加入共享网络'
+                const missing = !localNetworks.length || !snap.networks.length || !networks.length
+                const disabledReason = missing ? '网络信息不足' : sharedMap.size === 0 ? '未与当前节点共享 overlay 网络' : '未加入共享网络'
                 const subtitleParts = [snap.nodeName]
                 if (composeProject) {
                     subtitleParts.push(composeProject)
@@ -434,6 +440,37 @@ export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): Upstream
     return targets
 }
 
+export type UpstreamGateway = 'caddy' | 'apisix'
+
+// 镜像名只用于建议比对对象，不能据此认定实际的网关实例。
+export function suggestGatewayContainer(targets: UpstreamTarget[], gateway: UpstreamGateway) {
+    const candidates = targets.filter(target => {
+        const image = target.image?.split('@')[0].split('/').pop()?.split(':')[0]
+        return target.kind === 'local_container' && image === gateway
+    })
+    return candidates.length === 1 ? candidates[0] : undefined
+}
+
+// 只比较已知的网络归属。系统网络不能作为按容器名访问的依据。
+const systemNetworks = new Set(['bridge', 'host', 'none', 'ingress', 'docker_gwbridge'])
+
+export function compareGatewayNetworks(gateway: UpstreamTarget, target: UpstreamTarget) {
+    const names = target.kind === 'remote_overlay' ? target.sharedOverlayNames : target.networks
+    const mode = gateway.networks?.find(name => name === 'host' || name === 'none')
+    if (mode) {
+        return { kind: 'mode', mode } as const
+    }
+    if (!gateway.networks?.length || !names?.length) {
+        return { kind: 'unknown' } as const
+    }
+    const common = gateway.networks.filter(name => names.includes(name)).sort()
+    const custom = common.filter(name => !systemNetworks.has(name))
+    if (custom.length) {
+        return { kind: 'shared', names: custom } as const
+    }
+    return common.length ? { kind: 'system', names: common } as const : { kind: 'separate' } as const
+}
+
 export function findTargetPortsByHost(
     targets: UpstreamTarget[],
     host: string,
@@ -472,6 +509,7 @@ export function clearUpstreamTargetCache() {
 
 async function fetchRemoteSnapshot(
     peer: { id: string; name: string },
+    canNetworks: boolean,
     signal: AbortSignal
 ): Promise<RemoteNodeSnapshot | null> {
     if (signal.aborted) {
@@ -484,13 +522,13 @@ async function fetchRemoteSnapshot(
             nodeId: peer.id,
             nodeName: peer.name,
             containers: cached.containers,
-            networks: cached.networks,
+            networks: canNetworks ? cached.networks : [],
         }
     }
 
     const [containersRes, networksRes] = await Promise.allSettled([
         api.nodeContainerList(peer.id, signal),
-        api.nodeNetworkList(peer.id, signal),
+        canNetworks ? api.nodeNetworkList(peer.id, signal) : Promise.resolve(undefined),
     ])
     if (signal.aborted) {
         return null
@@ -501,7 +539,7 @@ async function fetchRemoteSnapshot(
     const containers = containersRes.value?.payload ?? []
     const networks = networksRes.status === 'fulfilled' ? (networksRes.value?.payload ?? []) : []
     // 网络列表失败时允许短暂展示（不可直连），但不写入缓存以免长时间掩盖共享网络
-    if (networksRes.status === 'fulfilled') {
+    if (canNetworks && networksRes.status === 'fulfilled') {
         remoteSnapshotCache.set(peer.id, {
             expiresAt: Date.now() + CACHE_TTL_MS,
             containers,
@@ -633,7 +671,7 @@ export async function loadUpstreamTargets(options: LoadUpstreamTargetsOptions): 
     })
 
     const snapshots = await mapWithConcurrency(peers, REMOTE_CONCURRENCY, peer =>
-        fetchRemoteSnapshot(peer, signal).catch(() => null)
+        fetchRemoteSnapshot(peer, canNetworks, signal).catch(() => null)
     )
     if (signal.aborted) {
         return

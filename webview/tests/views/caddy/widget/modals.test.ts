@@ -8,6 +8,8 @@ import api from '@/service/api'
 
 import { clearUpstreamTargetCache } from '@/helper/upstream-targets'
 
+import { translate } from '@/locales'
+
 import BasicAuthEditModal from '@/views/caddy/widget/basic-auth-edit-modal.vue'
 import CertDetailModal from '@/views/caddy/widget/cert-detail-modal.vue'
 import RouteEditModal from '@/views/caddy/widget/route-edit-modal.vue'
@@ -107,6 +109,79 @@ describe('views/caddy/widget', () => {
         }
     })
 
+    it('warns about separate Caddy networks without preventing selection or editing the upstream', async () => {
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.spyOn(portal, 'hasPerm').mockImplementation(key => key === 'GET /api/docker/containers')
+        vi.mocked(api.caddyRouteSnapshot).mockResolvedValue({ success: true, payload: { revision: 'r1', routes: [] } })
+        const base = { state: 'running', status: 'Up', ports: ['80/tcp'], created: 1 }
+        vi.mocked(api.dockerContainerList).mockResolvedValue({
+            success: true,
+            payload: [
+                { ...base, id: 'gw', name: 'edge', image: 'registry.local:5000/team/caddy:2', networks: ['admin', 'ovnet'] },
+                { ...base, id: 'app', name: 'web', image: 'app:1', networks: ['private'] },
+                { ...base, id: 'api', name: 'backend', image: 'app:1', networks: ['private', 'ovnet'] },
+            ],
+        })
+        const wrapper = mount(RouteEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string, ...args: unknown[]) => translate(key, 'zh-Hans', ...args) }, stubs: { Teleport: true, CodeEditor: true } },
+        })
+        try {
+            wrapper.vm.show(null)
+            await flushPromises()
+            const host = wrapper.get('input[role="combobox"]')
+            await host.trigger('focus')
+            await wrapper.get('select[aria-label="网络"]').setValue('private')
+            const [web, backend] = wrapper.findAll('[role="option"]')
+            expect(web.text()).toContain('未发现共同网络')
+            expect(backend.text()).toContain('共同网络 ovnet')
+            expect(wrapper.text()).toContain('未测试连通性')
+            await web.trigger('click')
+            expect(wrapper.get<HTMLTextAreaElement>('textarea[placeholder="请输入上游地址"]').element.value).toBe('web:80')
+            expect(wrapper.get('[role="status"]').text()).toContain('edge（推测）')
+            expect(wrapper.get('[role="status"]').text()).toContain('按容器名访问可能失败')
+            await host.trigger('focus')
+            await wrapper.get('[title="backend"]').trigger('click')
+            expect(wrapper.get('[role="status"]').text()).toContain('共同网络 ovnet')
+            expect(wrapper.text()).not.toContain('按容器名访问可能失败')
+            await host.setValue('manual.example.com')
+            expect(wrapper.find('[role="status"]').exists()).toBe(false)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('distinguishes missing network permissions from a confirmed lack of a shared overlay', async () => {
+        clearUpstreamTargetCache()
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.spyOn(portal, 'hasPerm').mockImplementation(key => ['GET /api/docker/containers', 'GET /api/node/nodes'].includes(key))
+        portal.nodes = [
+            { id: 'peer', name: '节点 B', status: 'active', hostname: 'host-b', os: 'linux', arch: 'amd64', createdAt: '', online: true, latency: 5, negotiated: true },
+        ]
+        vi.mocked(api.caddyRouteSnapshot).mockResolvedValue({ success: true, payload: { revision: 'r1', routes: [] } })
+        vi.mocked(api.dockerContainerList).mockResolvedValue({ success: true, payload: [] })
+        vi.mocked(api.nodeContainerList).mockResolvedValue({
+            success: true,
+            payload: [{ id: 'r1', name: 'service', image: 'app:1', state: 'running', status: 'Up', ports: ['80/tcp'], networks: ['shared'], created: 1 }],
+        })
+        const wrapper = mount(RouteEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true, CodeEditor: true } },
+        })
+        try {
+            wrapper.vm.show(null)
+            await flushPromises()
+            await wrapper.get('input[role="combobox"]').setValue('service')
+            const item = wrapper.get('button.select-item:disabled')
+            expect(wrapper.text()).toContain('暂不可选的远程容器')
+            expect(wrapper.text()).not.toContain('不可直连')
+            expect(item.text()).toContain('网络信息不足')
+            expect(item.text()).not.toContain('未与当前节点共享')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('filters Caddy upstreams by node then network and counts each container once', async () => {
         clearUpstreamTargetCache()
         const pinia = createPinia()
@@ -152,17 +227,17 @@ describe('views/caddy/widget', () => {
             const network = wrapper.get<HTMLSelectElement>('select[aria-label="网络"]')
             await network.setValue('sdnet')
             expect(list.findAll('[role="option"]')).toHaveLength(3)
-            expect(list.text()).not.toContain('不可直连')
+            expect(list.text()).not.toContain('暂不可选的远程容器')
             await buttons[2].trigger('click')
             expect(network.element.value).toBe('')
             expect(Array.from(network.element.options, opt => opt.value)).toEqual(['', 'sdnet', 'devnet', 'private'])
             await network.setValue('private')
-            expect(list.text()).toContain('不可直连')
+            expect(list.text()).toContain('暂不可选的远程容器')
             expect(list.findAll('[role="option"]')).toHaveLength(0)
             await network.setValue('devnet')
             expect(list.findAll('[role="option"]')).toHaveLength(1)
             expect(list.text()).not.toContain('other-web')
-            expect(list.text()).not.toContain('不可直连')
+            expect(list.text()).not.toContain('暂不可选的远程容器')
             await list.get('[role="option"]').trigger('click')
             const upstreamTextarea = wrapper.get<HTMLTextAreaElement>('textarea[placeholder="请输入上游地址"]')
             expect(upstreamTextarea.element.value).toBe('caddy-target:8081')

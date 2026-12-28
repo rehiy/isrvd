@@ -6,6 +6,7 @@ import type { UpstreamTarget } from '@/helper/upstream-targets'
 
 import BaseModal from '@/component/modal.vue'
 import UpstreamTargetSelect from '@/component/upstream/upstream-target-select.vue'
+import { translate } from '@/locales'
 import { expectVueComponents } from '../../support/component'
 
 const sampleTargets: UpstreamTarget[] = [
@@ -68,6 +69,59 @@ const sampleTargets: UpstreamTarget[] = [
 describe('component/upstream/upstream-target-select', () => {
     it('exports UpstreamTargetSelect', () => {
         expectVueComponents([UpstreamTargetSelect])
+    })
+
+    it.each([
+        { gateway: ['host'], target: ['ovnet'], note: '网关使用 host 网络' },
+        { gateway: ['bridge'], target: ['bridge'], note: '仅共享系统网络 bridge' },
+        { gateway: ['none'], target: ['none'], note: '网关使用 none 网络' },
+        { gateway: ['ovnet'], target: [], note: '网络信息不足' },
+        { gateway: ['bridge', 'blue'], target: ['bridge', 'blue'], note: '共同网络 blue' },
+    ])('shows "$note" without asserting that a target is reachable', async ({ gateway, target, note }) => {
+        const base = { ...sampleTargets[0], conflict: false }
+        const targets = [
+            { ...base, key: 'local:edge', host: 'edge', title: 'edge', image: 'caddy@sha256:abc', networks: gateway },
+            { ...base, networks: target },
+        ]
+        const wrapper = mount(UpstreamTargetSelect, {
+            props: { modelValue: 'nginx', targets, gateway: 'caddy' },
+            global: { mocks: { $t: (key: string, ...args: unknown[]) => translate(key, 'zh-Hans', ...args) }, stubs: { Teleport: true } },
+        })
+        try {
+            expect(wrapper.get('[role="status"]').text()).toContain(note)
+            await wrapper.get('input[role="combobox"]').trigger('focus')
+            const option = wrapper.findAll('[role="option"]')[1]
+            expect(option.text()).toContain(note)
+            await option.trigger('click')
+            expect(wrapper.emitted('select-target')?.[0][0]).toMatchObject({ host: 'nginx', defaultPort: '80' })
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('keeps name conflicts visible after selection and drops the warning for port forwards', async () => {
+        const gateway = { ...sampleTargets[0], key: 'local:gw', host: 'gateway', image: 'caddy:2', networks: ['shared'], conflict: false }
+        const local = { ...sampleTargets[0], networks: ['shared'] }
+        const remote = { ...sampleTargets[2], host: 'nginx', title: 'nginx', sharedOverlayNames: ['shared'], conflict: true }
+        const forward = { ...sampleTargets[1], key: 'portmap:n2', kind: 'portmap' as const, host: '127.0.0.1' }
+        const wrapper = mount(UpstreamTargetSelect, {
+            props: { modelValue: 'nginx', targets: [gateway, local, remote, forward], gateway: 'caddy' },
+            global: { mocks: { $t: (key: string, ...args: unknown[]) => translate(key, 'zh-Hans', ...args) }, stubs: { Teleport: true } },
+        })
+        try {
+            expect(wrapper.get('[role="status"]').text()).toContain('同名')
+            await wrapper.setProps({ selectedKey: remote.key })
+            expect(wrapper.get('[role="status"]').text()).toContain('同名')
+            expect(wrapper.get('[role="status"]').text()).toContain('共同网络 shared')
+            await wrapper.setProps({ modelValue: forward.host, selectedKey: forward.key })
+            expect(wrapper.find('[role="status"]').exists()).toBe(false)
+            await wrapper.get('input[role="combobox"]').trigger('focus')
+            await wrapper.get('button[title="端口转发"]').trigger('click')
+            expect(wrapper.find('select[aria-label="对照网关"]').exists()).toBe(false)
+            expect(wrapper.text()).not.toContain('仅比对网络')
+        } finally {
+            wrapper.unmount()
+        }
     })
 
     it('hides filter tabs when only a single source exists', async () => {
@@ -196,7 +250,7 @@ describe('component/upstream/upstream-target-select', () => {
             expect(tabs.map(b => b.text())).toEqual(['全部', '本机 1', 'Swarm 1', '节点 B 2', '节点 C 1'])
             expect(wrapper.text()).toContain('同名冲突')
             await tabs[3].trigger('click')
-            expect(wrapper.text()).toContain('不可直连的远程容器 (1)')
+            expect(wrapper.text()).toContain('暂不可选的远程容器 (1)')
             expect(wrapper.text()).not.toContain('isolated-db')
 
             // 展开不可直连容器，确认是 disabled

@@ -70,6 +70,7 @@ class RouteEditModal extends Vue {
     editingRevision = ''
     targetServer = 'srv0'
     upstreamTargets: UpstreamTarget[] = []
+    gatewayKey = ''
     remoteTargetsLoading = false
     selectedTargetKey = ''
     routeSnapshot: CaddyRouteSnapshot | null = null
@@ -264,6 +265,7 @@ class RouteEditModal extends Vue {
 
     loadTargets() {
         this.upstreamTargets = []
+        this.gatewayKey = ''
         this.abortTargets()
         if (!this.canLoadUpstreamTargets) {
             return
@@ -498,9 +500,17 @@ export default toNative(RouteEditModal)
         <div v-if="formData.kind === 'reverse_proxy'" class="space-y-4">
           <div v-if="canLoadUpstreamTargets">
             <label class="form-label">{{ $t('选择上游目标与端口') }}</label>
-            <div class="grid grid-cols-[2fr_1fr] gap-2">
-              <UpstreamTargetSelect :model-value="formData.upstreamHost" :targets="upstreamTargets" :selected-key="selectedTargetKey" :remote-loading="remoteTargetsLoading" :placeholder="$t('请输入 Host（IP、容器名或服务名）')" @update:model-value="setUpstreamHost" @select-target="selectUpstreamTarget" />
-              <ContainerPortSelect :model-value="formData.upstreamPort" :port-options="getPortOptions(formData.upstreamHost)" :placeholder="$t('请输入端口')" @update:model-value="setUpstreamPort" />
+            <div class="form-grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(9rem,1fr)]">
+              <UpstreamTargetSelect
+                v-model:gateway-key="gatewayKey" gateway="caddy"
+                :model-value="formData.upstreamHost" :targets="upstreamTargets"
+                :selected-key="selectedTargetKey" :remote-loading="remoteTargetsLoading"
+                @update:model-value="setUpstreamHost" @select-target="selectUpstreamTarget"
+              />
+              <label>
+                <span class="form-label sm:sr-only">{{ $t('端口') }}</span>
+                <ContainerPortSelect :model-value="formData.upstreamPort" :port-options="getPortOptions(formData.upstreamHost)" :placeholder="$t('请输入端口')" @update:model-value="setUpstreamPort" />
+              </label>
             </div>
             <p class="form-help">{{ $t('可选择本机容器、Swarm 服务、跨节点共享网络容器或端口转发，选择后自动填充下方第一个上游，也可手动输入') }}</p>
           </div>

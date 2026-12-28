@@ -94,6 +94,7 @@ class RouteEditModal extends Vue {
     pluginConfigs: ApisixPluginConfig[] = []
     upstreams: ApisixUpstream[] = []
     upstreamTargets: UpstreamTarget[] = []
+    gatewayKey = ''
     remoteTargetsLoading = false
     selectedTargetKey = ''
     availablePlugins: Record<string, { schema: Record<string, unknown> }> = {}
@@ -286,6 +287,7 @@ class RouteEditModal extends Vue {
         this.upstreams = []
         this.availablePlugins = {}
         this.upstreamTargets = []
+        this.gatewayKey = ''
         this.abortTargets()
 
         const version = ++this.resourceVersion
@@ -503,10 +505,15 @@ export default toNative(RouteEditModal)
 
           <p v-if="formData.upstream_mode === 'nodes' && inlineUpstreamReadOnly" class="detail-value-mono">{{ $t('只读') }} · {{ upstreamSummary }}</p>
           <div v-else-if="formData.upstream_mode === 'nodes'">
-            <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
+            <div class="form-grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(9rem,1fr)]">
               <div class="min-w-0">
                 <label :for="canLoadUpstreamTargets ? undefined : `${sectionId}-host`" class="form-label">{{ $t('主机') }}</label>
-                <UpstreamTargetSelect v-if="canLoadUpstreamTargets" :model-value="formData.upstream_nodes[0]?.host || ''" :targets="upstreamTargets" :selected-key="selectedTargetKey" :remote-loading="remoteTargetsLoading" :aria-label="$t('主机')" :placeholder="$t('请输入 Host（IP、容器名或服务名）')" @update:model-value="updateUpstreamNode(0, 'host', $event)" @select-target="selectUpstreamTarget(0, $event)" />
+                <UpstreamTargetSelect
+                  v-if="canLoadUpstreamTargets" v-model:gateway-key="gatewayKey" gateway="apisix"
+                  :model-value="formData.upstream_nodes[0]?.host || ''" :targets="upstreamTargets"
+                  :selected-key="selectedTargetKey" :remote-loading="remoteTargetsLoading" :aria-label="$t('主机')"
+                  @update:model-value="updateUpstreamNode(0, 'host', $event)" @select-target="selectUpstreamTarget(0, $event)"
+                />
                 <input v-else :id="`${sectionId}-host`" :value="formData.upstream_nodes[0]?.host || ''" type="text" class="input" :placeholder="$t('请输入 Host（IP 或域名）')" @input="updateUpstreamNode(0, 'host', ($event.target as HTMLInputElement).value)" />
               </div>
               <label class="block min-w-0">
