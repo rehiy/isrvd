@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/network"
 	"github.com/docker/docker/client"
@@ -49,7 +50,7 @@ func (s *Service) dockerRemovePrevious(ctx context.Context, previous []container
 			check, cancel := cleanupContext(ctx)
 			_, inspectErr := s.docker.ContainerInspect(check, item.ID)
 			cancel()
-			if client.IsErrNotFound(inspectErr) {
+			if errdefs.IsNotFound(inspectErr) {
 				removed = append(removed, item)
 			} else if inspectErr != nil {
 				err = errors.Join(err, inspectErr)

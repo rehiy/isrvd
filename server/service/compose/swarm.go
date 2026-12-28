@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/compose-spec/compose-go/v2/types"
+	"github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types/swarm"
 	"github.com/docker/docker/client"
 	"github.com/rehiy/libgo/logman"
@@ -46,7 +47,7 @@ func (s *Service) SwarmDeploy(ctx context.Context, req DeployRequest) (*DeployRe
 			}
 			if _, err := s.swarm.ServiceInspectRaw(ctx, svc.Name); err == nil {
 				return nil, fmt.Errorf("服务 %s 已存在，请先移除", svc.Name)
-			} else if !client.IsErrNotFound(err) {
+			} else if !errdefs.IsNotFound(err) {
 				return nil, err
 			}
 		}
@@ -80,7 +81,7 @@ func (s *Service) SwarmInspect(ctx context.Context, name string, forceRuntime bo
 	var standaloneID string
 	detail, err := inspectComposeConfig(installDir, projectName, forceRuntime, func(envFiles []compose.EnvSource) (string, error) {
 		raw, err := s.swarm.ServiceInspectRaw(ctx, name)
-		if err != nil && !client.IsErrNotFound(err) {
+		if err != nil && !errdefs.IsNotFound(err) {
 			return "", fmt.Errorf("compose 文件不存在且读取运行态失败: %w", err)
 		}
 		services := []swarm.Service{}
@@ -198,7 +199,7 @@ func (s *Service) SwarmRedeploy(ctx context.Context, name string, req RedeployRe
 	for _, service := range oldProject.Services {
 		current, inspectErr := s.swarm.ServiceInspectRaw(ctx, service.Name)
 		if inspectErr != nil {
-			if client.IsErrNotFound(inspectErr) {
+			if errdefs.IsNotFound(inspectErr) {
 				continue
 			}
 			return nil, inspectErr
@@ -245,7 +246,7 @@ func (s *Service) swarmProjectName(ctx context.Context, name, root string) (stri
 	}
 	service, err := s.swarm.ServiceInspectRaw(ctx, name)
 	if err != nil {
-		if client.IsErrNotFound(err) {
+		if errdefs.IsNotFound(err) {
 			return name, nil
 		}
 		return "", err
@@ -328,7 +329,7 @@ func (s *Service) swarmServicesReconcile(ctx context.Context, project, original 
 			if err == nil {
 				return nil, fmt.Errorf("服务 %s 已存在，请先移除", spec.Name)
 			}
-			if !client.IsErrNotFound(err) {
+			if !errdefs.IsNotFound(err) {
 				return nil, err
 			}
 		}
@@ -451,7 +452,7 @@ func (s *Service) swarmServicesReconcile(ctx context.Context, project, original 
 			cleanupCtx, cancel := cleanupContext(ctx)
 			_, inspectErr := s.swarm.ServiceInspectRaw(cleanupCtx, previous.ID)
 			cancel()
-			if client.IsErrNotFound(inspectErr) {
+			if errdefs.IsNotFound(inspectErr) {
 				removed = append(removed, previous)
 			}
 			return nil, withRollback(fmt.Errorf("移除服务 %s 失败或状态未知: %w", name, err))

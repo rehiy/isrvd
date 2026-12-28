@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/docker/docker/client"
+	"github.com/containerd/errdefs"
 
 	"isrvd/pkgs/helper"
 )
@@ -536,7 +536,7 @@ func TestSelfContainerScanNotFound(t *testing.T) {
 	}
 
 	f.reply(http.MethodGet, "/containers/json", fakeReply{Status: http.StatusNotFound, Body: `{"message":"list endpoint missing"}`})
-	if err := s.ContainerAction(ctx, "target", "remove"); err == nil || client.IsErrNotFound(err) || !strings.Contains(err.Error(), "list endpoint missing") {
+	if err := s.ContainerAction(ctx, "target", "remove"); err == nil || errdefs.IsNotFound(err) || !strings.Contains(err.Error(), "list endpoint missing") {
 		t.Fatalf("list failure must not report the target as missing: %v", err)
 	}
 	if got := len(f.requests(http.MethodDelete, "/containers/target")); got != 1 {
@@ -544,7 +544,7 @@ func TestSelfContainerScanNotFound(t *testing.T) {
 	}
 
 	f.reply(http.MethodGet, "/containers/target/json", fakeReply{Status: http.StatusNotFound, Body: `{"message":"target gone"}`})
-	if err := s.ContainerAction(ctx, "target", "remove"); !client.IsErrNotFound(err) {
+	if err := s.ContainerAction(ctx, "target", "remove"); !errdefs.IsNotFound(err) {
 		t.Fatalf("target not-found classification was lost: %v", err)
 	}
 }

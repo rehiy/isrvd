@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/compose-spec/compose-go/v2/types"
+	"github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/client"
 	"github.com/rehiy/libgo/logman"
@@ -200,7 +201,7 @@ func (s *Service) dockerCheckNames(ctx context.Context, specs []compose.DockerCr
 		if err == nil {
 			return fmt.Errorf("容器名称 %s 已被占用", spec.Name)
 		}
-		if !client.IsErrNotFound(err) {
+		if !errdefs.IsNotFound(err) {
 			return err
 		}
 	}
@@ -217,7 +218,7 @@ func (s *Service) dockerServicesCreate(ctx context.Context, specs []compose.Dock
 		cleanup, cancel := cleanupContext(ctx)
 		defer cancel()
 		for _, id := range slices.Backward(created) {
-			if err := s.docker.ContainerAction(cleanup, id, "remove"); err != nil && !client.IsErrNotFound(err) {
+			if err := s.docker.ContainerAction(cleanup, id, "remove"); err != nil && !errdefs.IsNotFound(err) {
 				resultErr = errors.Join(resultErr, fmt.Errorf("移除容器 %s 失败: %w", docker.ShortID(id), err))
 			}
 		}

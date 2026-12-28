@@ -13,8 +13,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/client"
 )
 
 // ShortID 返回 ID 的前 12 字符，不足 12 则返回原值
@@ -101,7 +101,7 @@ func (s *DockerService) findSelfContainerID(ctx context.Context, selfMounts map[
 
 	containers, err := s.client.ContainerList(ctx, container.ListOptions{All: true})
 	if err != nil {
-		if client.IsErrNotFound(err) {
+		if errdefs.IsNotFound(err) {
 			// 列表请求的 404 不代表操作目标不存在。
 			return "", fmt.Errorf("获取容器列表失败: %v", err)
 		}
@@ -112,7 +112,7 @@ func (s *DockerService) findSelfContainerID(ctx context.Context, selfMounts map[
 	if len(selfMounts) > 0 {
 		for i, ct := range containers {
 			info, err := s.client.ContainerInspect(ctx, ct.ID)
-			if client.IsErrNotFound(err) {
+			if errdefs.IsNotFound(err) {
 				containers[i].ID = ""
 				continue
 			}

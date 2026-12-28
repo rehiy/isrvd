@@ -9,7 +9,7 @@ import (
 	"slices"
 
 	"github.com/compose-spec/compose-go/v2/types"
-	"github.com/docker/docker/client"
+	"github.com/containerd/errdefs"
 
 	"isrvd/pkgs/compose"
 )
@@ -23,7 +23,7 @@ func (s *Service) ensureNetworks(ctx context.Context, project *types.Project, de
 		if err == nil {
 			continue
 		}
-		if !client.IsErrNotFound(err) || bool(networks[name].External) {
+		if !errdefs.IsNotFound(err) || bool(networks[name].External) {
 			return nil, fmt.Errorf("检查网络 %s 失败: %w", name, err)
 		}
 		missing = append(missing, name)
@@ -47,7 +47,7 @@ func (s *Service) rollbackNetworks(ctx context.Context, ids []string, resultErr 
 	cleanup, cancel := cleanupContext(ctx)
 	defer cancel()
 	for _, id := range ids {
-		if err := s.docker.NetworkAction(cleanup, id, "remove"); err != nil && !client.IsErrNotFound(err) {
+		if err := s.docker.NetworkAction(cleanup, id, "remove"); err != nil && !errdefs.IsNotFound(err) {
 			*resultErr = errors.Join(*resultErr, fmt.Errorf("清理网络 %s 失败: %w", id, err))
 		}
 	}
