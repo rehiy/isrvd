@@ -54,6 +54,7 @@ export interface UpstreamTarget {
     host: string
     defaultPort: string
     ports: UpstreamPortOption[]
+    publishesExternalWebPort?: boolean
     title: string
     subtitle: string
     nodeId: string
@@ -118,22 +119,31 @@ export function parseDockerPort(raw: string): ParsedDockerPort | null {
     return parsed
 }
 
-export function parseContainerPorts(rawPorts: string[] = []): UpstreamPortOption[] {
-    const seen = new Set<string>()
-    const result: UpstreamPortOption[] = []
+export function parseContainerPorts(rawPorts: string[] = []) {
+    const portsByKey = new Map<string, UpstreamPortOption>()
+    let publishesExternalWebPort = false
     for (const raw of rawPorts) {
         const parsed = parseDockerPort(raw)
         if (!parsed) {
             continue
         }
-        const key = `${parsed.privatePort}/${parsed.proto}`
-        if (seen.has(key)) {
+        const { privatePort: port, publicPort, bindIP, proto } = parsed
+        portsByKey.set(`${port}/${proto}`, { port, proto })
+
+        // 仅发布到非回环地址的 80/443 TCP 才视为对外暴露。
+        if (publishesExternalWebPort || proto !== 'tcp') {
             continue
         }
-        seen.add(key)
-        result.push({ port: parsed.privatePort, proto: parsed.proto })
+        if (publicPort !== '80' && publicPort !== '443') {
+            continue
+        }
+        if (bindIP === '::1' || bindIP?.startsWith('127.')) {
+            continue
+        }
+        publishesExternalWebPort = true
     }
-    return result.sort((a, b) => Number(a.port) - Number(b.port) || a.proto.localeCompare(b.proto))
+    const ports = [...portsByKey.values()].sort((a, b) => Number(a.port) - Number(b.port) || a.proto.localeCompare(b.proto))
+    return { ports, publishesExternalWebPort }
 }
 
 export function parseSwarmServicePorts(ports: SwarmServicePort[] = []): UpstreamPortOption[] {
@@ -267,7 +277,7 @@ export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): Upstream
 
     // 1. 本机容器按实例去重，网络仅用于筛选，不改变上游地址。
     for (const c of runningLocal) {
-        const ports = parseContainerPorts(c.ports)
+        const { ports, publishesExternalWebPort } = parseContainerPorts(c.ports)
         const composeProject = c.labels?.[COMPOSE_PROJECT_LABEL] || undefined
         const networks = c.networks || []
         const subtitleParts = [c.state, c.id]
@@ -281,6 +291,7 @@ export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): Upstream
             host: c.name,
             defaultPort: ports[0]?.port || '',
             ports,
+            publishesExternalWebPort,
             title: c.name,
             subtitle: subtitleParts.join(' · '),
             nodeId: currentNodeId,
@@ -343,7 +354,7 @@ export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): Upstream
             const networks = c.networks || []
             const searchText = [c.name, c.id, snap.nodeName, ...networks, ...matched.map(m => m.localName), composeProject].join(' ').toLowerCase()
             if (matched.length > 0) {
-                const ports = parseContainerPorts(c.ports)
+                const { ports } = parseContainerPorts(c.ports)
                 const defaultPort = ports[0]?.port || ''
                 const conflict = matched.some(m => isConflict(m.id, c.name))
                 const subtitleParts = [c.state, c.id]
@@ -442,13 +453,27 @@ export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): Upstream
 
 export type UpstreamGateway = 'caddy' | 'apisix'
 
-// 镜像名只用于建议比对对象，不能据此认定实际的网关实例。
+// 镜像和端口只用于建议比对对象，不能据此认定实际的网关实例。
 export function suggestGatewayContainer(targets: UpstreamTarget[], gateway: UpstreamGateway) {
-    const candidates = targets.filter(target => {
-        const image = target.image?.split('@')[0].split('/').pop()?.split(':')[0]
-        return target.kind === 'local_container' && image === gateway
-    })
-    return candidates.length === 1 ? candidates[0] : undefined
+    let firstMatch: UpstreamTarget | undefined
+    for (const target of targets) {
+        if (target.kind !== 'local_container' || !target.image) {
+            continue
+        }
+        // 取镜像名与 tag（isrvd 一体化镜像用 tag 区分网关），按分隔符拆词后精确匹配。
+        const reference = target.image.split('@', 1)[0]
+        const [name, tag = ''] = reference.slice(reference.lastIndexOf('/') + 1).toLowerCase().split(':')
+        const nameMatches = name.split(/[._-]/).includes(gateway)
+        const isIsrvdVariant = name === 'isrvd' && tag.split(/[._-]/).includes(gateway)
+        if (!nameMatches && !isIsrvdVariant) {
+            continue
+        }
+        if (target.publishesExternalWebPort) {
+            return target
+        }
+        firstMatch ??= target
+    }
+    return firstMatch
 }
 
 // 只比较已知的网络归属。系统网络不能作为按容器名访问的依据。

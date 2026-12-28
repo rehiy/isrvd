@@ -379,15 +379,15 @@ describe('views/apisix/widget', () => {
         }
     })
 
-    it('lets all rows compare against a chosen gateway without changing the saved APISIX upstream', async () => {
+    it('preselects a gateway with a published web port without changing the saved APISIX upstream', async () => {
         const pinia = createPinia()
         vi.spyOn(usePortal(pinia), 'hasPerm').mockImplementation(key => key === 'GET /api/docker/containers')
         const base = { state: 'running', status: 'Up', ports: ['80/tcp'], created: 1 }
         vi.mocked(api.dockerContainerList).mockResolvedValue({
             success: true,
             payload: [
-                { ...base, id: 'gw1', name: 'edge-a', image: 'apache/apisix:3', networks: ['blue'] },
-                { ...base, id: 'gw2', name: 'edge-b', image: 'apache/apisix:3', networks: ['red'] },
+                { ...base, id: 'gw2', name: 'edge-b', image: 'apache/apisix:3', ports: ['9080/tcp'], networks: ['red'] },
+                { ...base, id: 'gw1', name: 'edge-a', image: 'rehiy/isrvd:apisix', ports: ['80:9080/tcp'], networks: ['blue'] },
                 { ...base, id: 'web1', name: 'first', image: 'app', networks: ['blue'] },
                 { ...base, id: 'web2', name: 'second', image: 'app', networks: ['red'] },
             ],
@@ -402,11 +402,13 @@ describe('views/apisix/widget', () => {
             await wrapper.vm.show({ id: '1', ...original })
             await flushPromises()
             const messages = () => wrapper.findAll('[role="status"]').map(el => el.text())
-            expect(messages()).toEqual([expect.stringContaining('未确认网关网络'), expect.stringContaining('未确认网关网络')])
-            await wrapper.findAll('input[role="combobox"]')[1].trigger('focus')
-            const reference = wrapper.get('select[aria-label="对照网关"]')
-            await reference.setValue('local:gw1')
             expect(messages()).toEqual([expect.stringContaining('共同网络 blue'), expect.stringContaining('未发现共同网络')])
+            expect(messages()[0]).toContain('edge-a（推测）')
+            await wrapper.findAll('input[role="combobox"]')[1].trigger('focus')
+            const reference = wrapper.get<HTMLSelectElement>('select[aria-label="对照网关"]')
+            expect(reference.element.value).toBe('local:gw1')
+            await reference.setValue('none')
+            expect(messages()).toEqual([expect.stringContaining('未确认网关网络'), expect.stringContaining('未确认网关网络')])
             await reference.setValue('local:gw2')
             expect(messages()).toEqual([expect.stringContaining('未发现共同网络'), expect.stringContaining('共同网络 red')])
             await wrapper.get('button.btn-emerald[aria-busy]').trigger('click')
@@ -414,7 +416,7 @@ describe('views/apisix/widget', () => {
             expect(update).toHaveBeenCalledExactlyOnceWith('1', original)
             await wrapper.vm.show({ id: '1', ...original })
             await flushPromises()
-            expect(messages()[0]).toContain('未确认网关网络')
+            expect(messages()[0]).toContain('edge-a（推测）')
         } finally {
             wrapper.unmount()
         }

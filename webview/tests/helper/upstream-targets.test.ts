@@ -15,6 +15,7 @@ import {
     parseContainerPorts,
     parseDockerPort,
     parseSwarmServicePorts,
+    suggestGatewayContainer,
 } from '@/helper/upstream-targets'
 
 vi.mock('@/service/api', () => ({
@@ -37,6 +38,15 @@ const makeContainer = (overrides: Partial<DockerContainerInfo> = {}): DockerCont
     networks: ['sdnet'],
     created: 1,
     ...overrides,
+})
+
+const buildLocalTargets = (localContainers: DockerContainerInfo[]) => buildUpstreamTargets({
+    currentNodeId: '',
+    localContainers,
+    localNetworks: [],
+    swarmServices: [],
+    nodes: [],
+    remoteSnapshots: [],
 })
 
 const makeNetwork = (overrides: Partial<DockerNetworkInfo> = {}): DockerNetworkInfo => ({
@@ -80,11 +90,15 @@ describe('helper/upstream-targets', () => {
         expect(parseDockerPort(':::8443:443/tcp')).toEqual({ bindIP: '::', publicPort: '8443', privatePort: '443', proto: 'tcp' })
         expect(parseDockerPort('invalid')).toBeNull()
 
-        expect(parseContainerPorts(['8080:80/tcp', '127.0.0.1:9090:80/tcp', '443/tcp', '53/udp'])).toEqual([
-            { port: '53', proto: 'udp' },
-            { port: '80', proto: 'tcp' },
-            { port: '443', proto: 'tcp' },
-        ])
+        expect(parseContainerPorts(['8080:80/tcp', '127.0.0.1:9090:80/tcp', '443/tcp', '53/udp'])).toEqual({
+            ports: [
+                { port: '53', proto: 'udp' },
+                { port: '80', proto: 'tcp' },
+                { port: '443', proto: 'tcp' },
+            ],
+            publishesExternalWebPort: false,
+        })
+        expect(parseContainerPorts(['127.0.0.1:80:8080/tcp', '192.168.1.10:443:9443/tcp']).publishesExternalWebPort).toBe(true)
 
         expect(parseSwarmServicePorts([
             { protocol: 'TCP', targetPort: 8080, publishedPort: 80, publishMode: 'ingress' },
@@ -94,6 +108,58 @@ describe('helper/upstream-targets', () => {
             { port: '5353', proto: 'udp' },
             { port: '8080', proto: 'tcp' },
         ])
+    })
+
+    describe('gateway suggestion', () => {
+        it('matches local container image names or isrvd variant tags in catalog order', () => {
+            const unrelated = buildLocalTargets([
+                makeContainer({ id: 'name-only', name: 'apisix' }),
+                makeContainer({ id: 'registry-only', image: 'apisix.example/team/app:latest' }),
+                makeContainer({ id: 'tag-only', image: 'team/app:apisix' }),
+                makeContainer({ id: 'partial-word', image: 'team/apisixish:latest' }),
+                makeContainer({ id: 'slim', image: 'rehiy/isrvd:latest' }),
+            ])
+            const [caddy, custom, official] = buildLocalTargets([
+                makeContainer({ id: 'caddy', image: 'registry.local:5000/team/isrvd:caddy-v2@sha256:abc' }),
+                makeContainer({ id: 'custom', image: 'team/custom-apisix-gateway:v3' }),
+                makeContainer({ id: 'official', image: 'apache/apisix:3' }),
+            ])
+            const targets = [...unrelated, caddy, custom, official]
+
+            expect(suggestGatewayContainer(targets, 'apisix')).toBe(custom)
+            expect(suggestGatewayContainer(targets, 'caddy')).toBe(caddy)
+            expect(suggestGatewayContainer(unrelated, 'apisix')).toBeUndefined()
+            expect(suggestGatewayContainer([{ ...caddy, kind: 'remote_overlay' }], 'caddy')).toBeUndefined()
+        })
+
+        it('prefers the first matching image that publishes an external TCP web port', () => {
+            const [app, unmapped, https, http] = buildLocalTargets([
+                makeContainer({ id: 'app', ports: ['80:8080/tcp'] }),
+                makeContainer({ id: 'unmapped', image: 'apache/apisix:3', ports: ['9080/tcp'] }),
+                makeContainer({ id: 'https', image: 'rehiy/isrvd:apisix', ports: ['9443/tcp', '192.168.1.10:443:9443/tcp'] }),
+                makeContainer({ id: 'http', image: 'apache/apisix:3', ports: ['80:9080/tcp'] }),
+            ])
+
+            expect(suggestGatewayContainer([app, unmapped, https, http], 'apisix')).toBe(https)
+            expect(suggestGatewayContainer([app, unmapped, http], 'apisix')).toBe(http)
+            expect(https.ports).toEqual([{ port: '9443', proto: 'tcp' }])
+            expect(https.defaultPort).toBe('9443')
+        })
+
+        it.each([
+            ['declared ports', ['80/tcp', '443/tcp']],
+            ['a nonstandard host port', ['8443:443/tcp']],
+            ['UDP', ['443:9443/udp']],
+            ['IPv4 loopback', ['127.0.0.1:80:9080/tcp']],
+            ['IPv6 loopback', ['::1:443:9443/tcp']],
+        ] as const)('keeps catalog order when the only port evidence is %s', (_reason, ports) => {
+            const [first, next] = buildLocalTargets([
+                makeContainer({ id: 'first', image: 'apache/apisix:3', ports: ['9080/tcp'] }),
+                makeContainer({ id: 'next', image: 'apache/apisix:3', ports: [...ports] }),
+            ])
+
+            expect(suggestGatewayContainer([first, next], 'apisix')).toBe(first)
+        })
     })
 
     it('matches shared overlay networks strictly by driver and network ID', () => {

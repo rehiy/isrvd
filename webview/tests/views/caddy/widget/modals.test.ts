@@ -118,7 +118,7 @@ describe('views/caddy/widget', () => {
         vi.mocked(api.dockerContainerList).mockResolvedValue({
             success: true,
             payload: [
-                { ...base, id: 'gw', name: 'edge', image: 'registry.local:5000/team/caddy:2', networks: ['admin', 'ovnet'] },
+                { ...base, id: 'gw', name: 'edge', image: 'registry.local:5000/team/isrvd:caddy', networks: ['admin', 'ovnet'] },
                 { ...base, id: 'app', name: 'web', image: 'app:1', networks: ['private'] },
                 { ...base, id: 'api', name: 'backend', image: 'app:1', networks: ['private', 'ovnet'] },
             ],
@@ -131,6 +131,7 @@ describe('views/caddy/widget', () => {
             await flushPromises()
             const host = wrapper.get('input[role="combobox"]')
             await host.trigger('focus')
+            expect(wrapper.get<HTMLSelectElement>('select[aria-label="对照网关"]').element.value).toBe('local:gw')
             await wrapper.get('select[aria-label="网络"]').setValue('private')
             const [web, backend] = wrapper.findAll('[role="option"]')
             expect(web.text()).toContain('未发现共同网络')
