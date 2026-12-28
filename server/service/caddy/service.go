@@ -57,7 +57,7 @@ func (s *Service) CheckAvailability(ctx context.Context) bool {
 	return err == nil
 }
 
-// ─── 共享辅助函数 ───
+// ─── 辅助函数 ───
 
 func (s *Service) serverConfig(ctx context.Context, name string) (*caddy.HTTPServer, error) {
 	cfg, err := s.client.ConfigAll(ctx)

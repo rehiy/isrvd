@@ -40,6 +40,8 @@ func IsAgent() bool {
 	return clusterConfig.Mode == ModeAgent
 }
 
+// ─── 辅助函数 ───
+
 func loadClusterEnv() error {
 	cluster := ClusterConfig{
 		Mode:      strings.ToLower(envOrDefault("ISRVD_MODE", ModeServer)),

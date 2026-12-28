@@ -98,6 +98,8 @@ func (s *passkeySessionStore) pop(id string) *passkeySession {
 	return sess
 }
 
+// ─── 辅助函数 ───
+
 // newSessionID 生成随机 session ID（32 位十六进制字符串）
 func newSessionID() string {
 	b := make([]byte, 16)

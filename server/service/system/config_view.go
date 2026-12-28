@@ -114,6 +114,8 @@ func ConfigStored(ctx context.Context) (*StoredConfigView, error) {
 	return &StoredConfigView{Config: view, SavedRevision: saved.Revision(), RunningRevision: running.Revision()}, nil
 }
 
+// ─── 辅助函数 ───
+
 func projectConfig(snapshot *config.Snapshot, agent bool) (*ConfigView, error) {
 	view := ConfigView{
 		Docker:      projectDocker(snapshot.Docker),

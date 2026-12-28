@@ -227,7 +227,7 @@ func headerUsername(snapshot *config.Snapshot, username string) (string, string)
 	return username, ""
 }
 
-// ─── 内部方法 ───
+// ─── 辅助函数 ───
 
 // createJWT 使用指定配置快照构造并签发 JWT。
 func (s *Service) createJWT(snapshot *config.Snapshot, username string, extra jwt.MapClaims) (string, error) {

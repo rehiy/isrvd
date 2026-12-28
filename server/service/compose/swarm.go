@@ -258,7 +258,7 @@ func (s *Service) swarmProjectName(ctx context.Context, name, root string) (stri
 	return name, nil
 }
 
-// ─── 内部方法 ───
+// ─── 辅助函数 ───
 
 // swarmServicesCreate 批量创建 project 中的所有 Swarm 服务，失败时回滚已创建的服务。
 func (s *Service) swarmServicesCreate(ctx context.Context, project *types.Project) (_ []string, resultErr error) {

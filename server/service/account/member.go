@@ -242,7 +242,7 @@ func (s *Service) PasswordChange(ctx context.Context, username string, req Chang
 	return nil
 }
 
-// ─── 内部方法 ───
+// ─── 辅助函数 ───
 
 // memberInfoBuild 从配置构建成员信息（确保权限不为 nil）
 func (s *Service) memberInfoBuild(m *config.MemberConfig) *MemberInfo {

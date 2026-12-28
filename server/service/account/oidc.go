@@ -272,7 +272,7 @@ func (s *Service) consumeOIDCLoginCode(code, browser string) (string, bool) {
 	return stored.Username, true
 }
 
-// ─── 辅助函数 ──────────
+// ─── 辅助函数 ───
 
 // oidcUsername 从 id_token claims 或 UserInfo endpoint 中提取用户名
 func oidcUsername(ctx context.Context, provider *oidc.Provider, tokenSource oauth2.TokenSource, idToken *oidc.IDToken, claimName string) (string, error) {

@@ -266,8 +266,6 @@ func (a *AppsConfig) UnmarshalJSON(data []byte) error {
 
 // ─── 辅助函数 ───
 
-// ----- 内部辅助：unknown fields 透传 -----
-
 // mergeKnownAndExtras 合并已知字段与 extras 输出 JSON 对象
 //
 // 实现技巧：直接在已知 JSON 的末尾 `}` 之前插入 extras 字段，

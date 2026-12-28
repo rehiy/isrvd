@@ -373,7 +373,7 @@ func (app *App) filerFileUnzip(c *gin.Context) {
 	respondSuccess(c, "文件解压成功", nil)
 }
 
-// ─── 内部方法 ───
+// ─── 辅助函数 ───
 
 func bindFilerContent(c *gin.Context, app *App) (string, []byte, bool) {
 	req, ok := bindEditableWrite(c)

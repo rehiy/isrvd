@@ -300,6 +300,8 @@ func (s *Service) serveUDP(pc net.PacketConn, l *portListener) {
 	}
 }
 
+// ─── 辅助函数 ───
+
 // udpPump 为一个来源地址搬运数据：out 队列 → 隧道流，隧道流 → 回写给来源；任一方向结束即回收会话。
 func udpPump(pc net.PacketConn, addr net.Addr, u *udpSession, release func()) {
 	defer release()

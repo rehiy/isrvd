@@ -120,6 +120,8 @@ func (c *ResourceConverter) Result() *SwarmResourcesResult {
 	return result
 }
 
+// ─── 辅助函数 ───
+
 func swarmService(services map[string]*SwarmServiceResources, id string) *SwarmServiceResources {
 	service := services[id]
 	if service == nil {

@@ -60,6 +60,8 @@ func (a *Client) newHandler() http.Handler {
 	return mux
 }
 
+// ─── 辅助函数 ───
+
 func respondProxyUnavailable(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusBadGateway)

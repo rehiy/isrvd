@@ -142,6 +142,8 @@ func Run(ctx context.Context, enc *Encoder, input RunAgentInput, opt RunOptions)
 	return translate(reqCtx, enc, resp.Body, input)
 }
 
+// ─── 辅助函数 ───
+
 // buildChatRequest 将 AG-UI 输入映射为 OpenAI 请求。
 // Context 条目以 system 消息注入，使页面上下文对模型可见。
 func buildChatRequest(input RunAgentInput, model string) ChatRequest {

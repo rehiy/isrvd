@@ -46,6 +46,8 @@ func ServerNormalize(server *ServerConfig) *ServerConfig {
 	return server
 }
 
+// ─── 辅助函数 ───
+
 // normalizeTHA 填充 THA 默认值
 func normalizeTHA(tha *THAConfig) *THAConfig {
 	if tha == nil {

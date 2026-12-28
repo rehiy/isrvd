@@ -225,7 +225,7 @@ func (s *Service) CertDelete(ctx context.Context, key string) error {
 	})
 }
 
-// ─── 证书缓存（运行时已签发证书）───
+// ─── 辅助函数 ───
 
 // scanCertCache 扫描全局文件存储；扫描不完整时仍返回已发现的条目。
 func scanCertCache(ctx context.Context, storage map[string]any) ([]CertForm, bool) {

@@ -117,7 +117,7 @@ func (c *Client) ConfigRaw(ctx context.Context, path string) ([]byte, error) {
 	return c.configRaw(ctx, path)
 }
 
-// ─── 内部方法 ───
+// ─── 辅助函数 ───
 
 func (c *Client) configAll(ctx context.Context) (*Config, error) {
 	raw, err := c.configRaw(ctx, "")

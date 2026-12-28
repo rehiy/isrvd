@@ -156,6 +156,8 @@ func (i *historyOffsets) prune(first string) {
 	}
 }
 
+// ─── 辅助函数 ───
+
 func offsetForTime(offsets []historyOffset, cutoff int64) int64 {
 	first := sort.Search(len(offsets), func(k int) bool { return offsets[k].maxTS >= cutoff })
 	if first == 0 {

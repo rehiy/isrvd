@@ -147,7 +147,7 @@ func LocalEnabled(name string) bool {
 	}
 }
 
-// ─── 内部方法 ───
+// ─── 辅助函数 ───
 
 func (s *Service) find(name string) *source {
 	for i := range s.sources {

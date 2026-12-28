@@ -315,6 +315,8 @@ func (g *generator) buildResponseSchema(r RouteDef, allSchemas map[string]*Schem
 	}
 }
 
+// ─── 辅助函数 ───
+
 // buildFormDataSchema 根据表单字段构建 multipart/form-data schema
 func buildFormDataSchema(fields []ParamDef) map[string]any {
 	props := map[string]any{}

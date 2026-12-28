@@ -363,7 +363,7 @@ func BasicAuthFromHandler(h Handler) (realm string, accounts []BasicAuthAccount,
 	return
 }
 
-// ─── 内部方法 ───
+// ─── 辅助函数 ───
 
 func (d Duration) value() (string, bool) {
 	value := string(d)
