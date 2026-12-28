@@ -496,6 +496,32 @@ export function compareGatewayNetworks(gateway: UpstreamTarget, target: Upstream
     return common.length ? { kind: 'system', names: common } as const : { kind: 'separate' } as const
 }
 
+// 网关按 Host 解析名称。即使两个目标分别在不同网络上，网关也可能同时看到它们。
+export function gatewayNameConflicts(gateway: UpstreamTarget | undefined, targets: UpstreamTarget[]): Set<string> {
+    const conflicts = new Set<string>()
+    if (!gateway) {
+        return conflicts
+    }
+    const firstKey = new Map<string, string>()
+    for (const target of targets) {
+        if (!target.selectable || !target.host || target.kind === 'portmap') {
+            continue
+        }
+        if (compareGatewayNetworks(gateway, target).kind !== 'shared') {
+            continue
+        }
+        const name = target.host.toLowerCase()
+        const first = firstKey.get(name)
+        if (!first) {
+            firstKey.set(name, target.key)
+        } else if (first !== target.key) {
+            conflicts.add(first)
+            conflicts.add(target.key)
+        }
+    }
+    return conflicts
+}
+
 export function findTargetPortsByHost(
     targets: UpstreamTarget[],
     host: string,

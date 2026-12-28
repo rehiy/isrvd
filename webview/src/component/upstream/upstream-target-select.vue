@@ -2,7 +2,7 @@
 import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
 
 import { stringColor } from '@/helper/format'
-import { compareGatewayNetworks, suggestGatewayContainer } from '@/helper/upstream-targets'
+import { compareGatewayNetworks, gatewayNameConflicts, suggestGatewayContainer } from '@/helper/upstream-targets'
 import type { UpstreamGateway, UpstreamTarget, UpstreamTargetFilter, UpstreamTargetKind } from '@/helper/upstream-targets'
 
 import Combobox from '@/component/combobox.vue'
@@ -78,6 +78,14 @@ class UpstreamTargetSelect extends Vue {
         return this.gateway && suggestGatewayContainer(this.localContainers, this.gateway)
     }
 
+    get conflictingKeys() {
+        return gatewayNameConflicts(this.gatewayContainer, this.targets)
+    }
+
+    hasNameConflict(target: UpstreamTarget) {
+        return target.conflict || this.conflictingKeys.has(target.key)
+    }
+
     networkHint(target: UpstreamTarget): NetworkHint | undefined {
         const gateway = this.gatewayContainer
         if (!gateway || target.kind === 'portmap') {
@@ -113,15 +121,16 @@ class UpstreamTargetSelect extends Vue {
         if (matches.length > 1) {
             return { warning: true, text: conflict }
         }
+        const duplicate = this.hasNameConflict(target)
         const hint = this.networkHint(target)
         if (!gateway || !hint) {
-            return { warning: !!target.conflict, text: target.conflict ? conflict : this.$t('未确认网关网络，请核对名称解析和端口') }
+            return { warning: duplicate, text: duplicate ? conflict : this.$t('未确认网关网络，请核对名称解析和端口') }
         }
         const label = this.gatewayKey ? gateway.host : this.$t('{0}（推测）', gateway.host)
         const detail = hint.warning ? this.$t('按容器名访问可能失败') : this.$t('未测试连通性')
         return {
-            warning: hint.warning || !!target.conflict,
-            text: [this.$t('网关') + ' ' + label, hint.text, target.conflict ? conflict : detail].join(' · '),
+            warning: hint.warning || duplicate,
+            text: [this.$t('网关') + ' ' + label, hint.text, duplicate ? conflict : detail].join(' · '),
         }
     }
 
@@ -382,7 +391,7 @@ export default toNative(UpstreamTargetSelect)
                 <div class="flex items-center gap-1.5 min-w-0">
                   <span class="text-sm font-medium text-slate-700 truncate" :title="target.title">{{ target.title }}</span>
                   <span v-if="target.kind === 'swarm_service'" class="badge-xs badge-primary shrink-0">Swarm</span>
-                  <span v-if="target.conflict" class="badge-xs badge-warning shrink-0">{{ $t('同名冲突') }}</span>
+                  <span v-if="hasNameConflict(target)" class="badge-xs badge-warning shrink-0">{{ $t('同名冲突') }}</span>
                 </div>
                 <div class="text-xs text-slate-400 truncate" :title="target.subtitle">
                   <i v-if="target.state === 'running'" class="fas fa-circle text-[6px] mr-1 text-emerald-500" aria-hidden="true"></i>
