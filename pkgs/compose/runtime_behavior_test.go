@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/compose-spec/compose-go/v2/types"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/mount"
 	"github.com/docker/docker/api/types/swarm"
@@ -216,5 +217,39 @@ func TestProjectFromSwarmInspectBranches(t *testing.T) {
 	unnamed.Spec.Name = ""
 	if fromID, err := ProjectFromSwarmInspect(unnamed, ""); err != nil || fromID.Services["svc-id"].Image != "nginx:1" {
 		t.Fatalf("fallback name = %+v, %v", fromID, err)
+	}
+}
+
+func TestProjectEnvFileRestore(t *testing.T) {
+	v := func(s string) *string { return &s }
+	project := &types.Project{Services: types.Services{
+		"web":     {Name: "web", Environment: types.MappingWithEquals{"A": v("1"), "C": v("3"), "B": v("keep")}},
+		"partial": {Name: "partial", Environment: types.MappingWithEquals{"A": v("1")}},
+		"over":    {Name: "over", Environment: types.MappingWithEquals{"A": v("x"), "C": v("3")}},
+		"multi":   {Name: "multi", Environment: types.MappingWithEquals{"A": v("1"), "C": v("3"), "D": v("4")}, EnvFiles: []types.EnvFile{{Path: "extra.env"}}},
+	}}
+	ProjectEnvFileRestore(project, []EnvSource{
+		{Path: ".env", Content: "A=1\nC=3\n"},
+		{Path: "./extra.env", Content: "D=4\n"},
+		{Path: "empty.env", Content: ""},
+	})
+	web := project.Services["web"]
+	if len(web.EnvFiles) != 1 || web.EnvFiles[0].Path != ".env" || len(web.Environment) != 1 || web.Environment["B"] == nil {
+		t.Fatalf("web = %+v", web)
+	}
+	if p := project.Services["partial"]; len(p.EnvFiles) != 0 || p.Environment["A"] == nil {
+		t.Fatalf("partial file must not be attributed: %+v", p)
+	}
+	over := project.Services["over"]
+	if len(over.EnvFiles) != 1 || over.Environment["A"] == nil || *over.Environment["A"] != "x" || over.Environment["C"] != nil {
+		t.Fatalf("override = %+v", over)
+	}
+	multi := project.Services["multi"]
+	if len(multi.EnvFiles) != 2 || multi.EnvFiles[0].Path != ".env" || multi.EnvFiles[1].Path != "extra.env" || len(multi.Environment) != 0 {
+		t.Fatalf("multi = %+v", multi)
+	}
+	ProjectEnvFileRestore(project, []EnvSource{{Path: ".env", Content: "A=1\nC=3\n"}})
+	if len(project.Services["web"].EnvFiles) != 1 {
+		t.Fatal("env_file duplicated")
 	}
 }

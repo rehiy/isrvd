@@ -314,15 +314,15 @@ func TestComposeServiceHelpersAndPreview(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, compose.EnvFileName), []byte("KEY=one\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	detail, err := inspectComposeConfig(dir, "demo", false, func() (string, error) { return "runtime", nil })
+	detail, err := inspectComposeConfig(dir, "demo", false, func([]compose.EnvSource) (string, error) { return "runtime", nil })
 	if err != nil || detail.Content != content || detail.Source != "file" || detail.FileModTime == 0 || detail.EnvContent != "KEY=one\n" || !detail.envExists {
 		t.Fatalf("inspectComposeConfig = %+v, %v", detail, err)
 	}
-	runtimeDetail, err := inspectComposeConfig(dir, "demo", true, func() (string, error) { return "runtime", nil })
+	runtimeDetail, err := inspectComposeConfig(dir, "demo", true, func([]compose.EnvSource) (string, error) { return "runtime", nil })
 	if err != nil || runtimeDetail.Source != "runtime" || runtimeDetail.Content != "runtime" {
 		t.Fatalf("runtime inspect = %+v, %v", runtimeDetail, err)
 	}
-	if _, err := inspectComposeConfig(dir, "demo", true, func() (string, error) { return "", errors.New("runtime failed") }); err == nil {
+	if _, err := inspectComposeConfig(dir, "demo", true, func([]compose.EnvSource) (string, error) { return "", errors.New("runtime failed") }); err == nil {
 		t.Fatal("runtime error ignored")
 	}
 	if composeFileModTime(filepath.Join(dir, "missing")) != 0 || composeFileModTime(dir) != 0 {

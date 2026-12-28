@@ -14,6 +14,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/compose-spec/compose-go/v2/dotenv"
@@ -84,6 +85,70 @@ func ProjectValidateWithoutEnvFiles(ctx context.Context, content string, envCont
 		return nil, fmt.Errorf("compose 项目必须指定非空 name")
 	}
 	return loadProjectWithOptions(ctx, details, "", false, false, skipEnvFiles)
+}
+
+// EnvSource 描述项目目录内的一个 env 文件：Path 为 compose 中引用它的相对路径，Content 为其内容。
+type EnvSource struct {
+	Path    string
+	Content string
+}
+
+// ProjectEnvFileRestore 把运行态反推 Project 中“由 env 文件展开而来”的 environment 条目还原为 env_file 引用。
+// 运行态只有最终环境变量，来源信息已丢失；这里按 env_file 的语义反向归因：
+// 服务环境包含某文件的全部键时，视为该文件被引用，其中值相同的条目移除，值不同的保留为 environment 覆盖。
+func ProjectEnvFileRestore(project *types.Project, sources []EnvSource) {
+	if project == nil {
+		return
+	}
+	type parsed struct {
+		path string
+		vars map[string]string
+	}
+	var files []parsed
+	for _, src := range sources {
+		vars, err := parseEnvContent(src.Content)
+		if err != nil || len(vars) == 0 {
+			continue
+		}
+		files = append(files, parsed{filepath.Clean(src.Path), vars})
+	}
+	for name, svc := range project.Services {
+		var refs []types.EnvFile
+		for _, file := range files {
+			if !envFileApplied(svc.Environment, file.vars) {
+				continue
+			}
+			for key, value := range file.vars {
+				if cur := svc.Environment[key]; cur != nil && *cur == value {
+					delete(svc.Environment, key)
+				}
+			}
+			if !slices.ContainsFunc(svc.EnvFiles, func(f types.EnvFile) bool { return filepath.Clean(f.Path) == file.path }) {
+				refs = append(refs, types.EnvFile{Path: file.path, Required: true})
+			}
+		}
+		if len(refs) == 0 {
+			continue
+		}
+		if len(svc.Environment) == 0 {
+			svc.Environment = nil
+		}
+		svc.EnvFiles = append(refs, svc.EnvFiles...)
+		project.Services[name] = svc
+	}
+}
+
+// envFileApplied 判断 env 文件是否被服务引用：其全部键都出现在服务环境中，且至少有一个值相同。
+func envFileApplied(env types.MappingWithEquals, vars map[string]string) bool {
+	same := false
+	for key, value := range vars {
+		cur, ok := env[key]
+		if !ok || cur == nil {
+			return false
+		}
+		same = same || *cur == value
+	}
+	return same
 }
 
 // HasProjectName 检查顶层 name 是否为非空字符串。

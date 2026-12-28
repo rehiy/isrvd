@@ -257,7 +257,7 @@ func TestDockerInspectNetworkAddresses(t *testing.T) {
 			GlobalIPv6Address: "2001:db8::2",
 		},
 	}}
-	yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", dir)
+	yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestDockerInspectDropsSwarmAssignedAddresses(t *testing.T) {
 					GlobalIPv6Address: "2001:db8::3",
 				},
 			}}
-			yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", t.TempDir())
+			yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", t.TempDir(), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -322,7 +322,7 @@ func TestDockerInspectIgnoresRuntimeInjectedValues(t *testing.T) {
 	info.NetworkSettings = &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
 		"demo_default": {Aliases: []string{"demo-web-1", "web", "abcdef123456", "extra"}},
 	}}
-	yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", t.TempDir())
+	yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -360,7 +360,7 @@ func TestDockerComposeServiceAliasRoundTrip(t *testing.T) {
 	info.NetworkSettings = &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
 		"demo_default": {Aliases: []string{"demo-web-1", "web"}},
 	}}
-	yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", dir)
+	yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -399,7 +399,7 @@ func TestDockerInspectIgnoresEmptyIPAMConfig(t *testing.T) {
 			IPAddress:  "172.18.0.2",
 		},
 	}}
-	yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", t.TempDir())
+	yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -415,7 +415,7 @@ func TestDockerProjectYAMLFromInspects(t *testing.T) {
 	info := inspectFixture(dir)
 	yaml, err := DockerProjectYAMLFromInspect(t.Context(), info, func(context.Context, string) (*v1.DockerOCIImageConfig, error) {
 		return imageConfig(), nil
-	}, dir)
+	}, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -432,7 +432,7 @@ func TestDockerProjectYAMLFromInspects(t *testing.T) {
 		t.Fatalf("generated yaml is not loadable: %v", err)
 	}
 
-	joined, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", dir)
+	joined, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", dir, nil)
 	if err != nil || !strings.Contains(joined, "name: demo") {
 		t.Fatalf("multi-inspect yaml = %s (%v)", joined, err)
 	}

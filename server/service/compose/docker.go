@@ -61,8 +61,8 @@ func (s *Service) DockerInspect(ctx context.Context, name string, forceRuntime b
 
 	projectName := s.dockerProjectName(ctx, name, root)
 	var standaloneID string
-	detail, err := inspectComposeConfig(filepath.Join(root, projectName), projectName, forceRuntime, func() (string, error) {
-		if content, ok, err := s.dockerProjectContentFromContainers(ctx, projectName, root); ok || err != nil {
+	detail, err := inspectComposeConfig(filepath.Join(root, projectName), projectName, forceRuntime, func(envFiles []compose.EnvSource) (string, error) {
+		if content, ok, err := s.dockerProjectContentFromContainers(ctx, projectName, root, envFiles); ok || err != nil {
 			return content, err
 		}
 
@@ -71,7 +71,7 @@ func (s *Service) DockerInspect(ctx context.Context, name string, forceRuntime b
 			return "", fmt.Errorf("compose 文件不存在且读取运行态失败: %w", err)
 		}
 		compose.DockerOverlayAddressesFilter(ctx, s.docker.NetworkInspect, info)
-		content, err := compose.DockerProjectYAMLFromInspect(ctx, info, s.docker.ImageConfig, filepath.Join(root, name))
+		content, err := compose.DockerProjectYAMLFromInspect(ctx, info, s.docker.ImageConfig, filepath.Join(root, name), envFiles)
 		if err != nil {
 			return "", err
 		}
@@ -261,7 +261,7 @@ func (s *Service) dockerProjectName(ctx context.Context, name, root string) stri
 	return name
 }
 
-func (s *Service) dockerProjectContentFromContainers(ctx context.Context, projectName, root string) (string, bool, error) {
+func (s *Service) dockerProjectContentFromContainers(ctx context.Context, projectName, root string, envFiles []compose.EnvSource) (string, bool, error) {
 	infos, err := s.docker.ContainerListByLabel(ctx, compose.ComposeProjectLabel, projectName)
 	if err != nil {
 		return "", false, err
@@ -271,7 +271,7 @@ func (s *Service) dockerProjectContentFromContainers(ctx context.Context, projec
 	}
 
 	compose.DockerOverlayAddressesFilter(ctx, s.docker.NetworkInspect, infos...)
-	content, err := compose.DockerProjectYAMLFromInspects(ctx, infos, s.docker.ImageConfig, projectName, filepath.Join(root, projectName))
+	content, err := compose.DockerProjectYAMLFromInspects(ctx, infos, s.docker.ImageConfig, projectName, filepath.Join(root, projectName), envFiles)
 	if err != nil {
 		return "", true, err
 	}

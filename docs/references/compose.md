@@ -206,7 +206,7 @@ services:
               capabilities: [gpu]
 ```
 
-从运行态反推 `compose.yml` 时，iSrvd 会过滤运行态注入的默认值。bind mount 的 `source` 尽量输出为相对路径；具名卷输出卷名并在顶层 `volumes` 中声明为 `external: true`，匿名卷只保留挂载点（Docker 生成的随机卷名不写入，重建时复用原卷）。反推结果与镜像默认配置做差分，避免重复写入 `CMD`、`ENTRYPOINT`、`ENV`、`LABEL` 等字段；Docker 默认重启策略（`no`）、端口默认的 `protocol: tcp` 与 Swarm 专有的 `mode: ingress`、容器 ID 与服务名之外的注入别名同样不写入。
+从运行态反推 `compose.yml` 时，iSrvd 会过滤运行态注入的默认值。bind mount 的 `source` 尽量输出为相对路径；具名卷输出卷名并在顶层 `volumes` 中声明为 `external: true`，匿名卷只保留挂载点（Docker 生成的随机卷名不写入，重建时复用原卷）。反推结果与镜像默认配置做差分，避免重复写入 `CMD`、`ENTRYPOINT`、`ENV`、`LABEL` 等字段；Docker 默认重启策略（`no`）、端口默认的 `protocol: tcp` 与 Swarm 专有的 `mode: ingress`、容器 ID 与服务名之外的注入别名同样不写入。项目 `.env` 存在时，若服务环境变量包含其全部键且至少一个值相同，则这些同值条目还原为 `env_file: .env`，值不同的保留在 `environment` 中；此为按键值匹配的启发式，含 `${VAR}` 插值的值无法匹配。
 
 反推时保留网络连接和服务别名，按每个网络分别处理地址。
 

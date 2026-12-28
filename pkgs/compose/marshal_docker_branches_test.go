@@ -43,10 +43,10 @@ func TestApplyInspectBindFallbackAndPortSkips(t *testing.T) {
 }
 
 func TestDockerProjectYAMLFailureBranches(t *testing.T) {
-	if _, err := DockerProjectYAMLFromInspect(t.Context(), container.InspectResponse{}, nil, ""); err == nil {
+	if _, err := DockerProjectYAMLFromInspect(t.Context(), container.InspectResponse{}, nil, "", nil); err == nil {
 		t.Fatal("incomplete inspect accepted")
 	}
-	if _, err := DockerProjectYAMLFromInspects(t.Context(), nil, nil, "", ""); err == nil {
+	if _, err := DockerProjectYAMLFromInspects(t.Context(), nil, nil, "", "", nil); err == nil {
 		t.Fatal("empty project name accepted")
 	}
 	if _, err := ProjectFromDockerInspects([]container.InspectResponse{

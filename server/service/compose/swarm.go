@@ -78,7 +78,7 @@ func (s *Service) SwarmInspect(ctx context.Context, name string, forceRuntime bo
 	}
 	installDir := filepath.Join(root, projectName)
 	var standaloneID string
-	detail, err := inspectComposeConfig(installDir, projectName, forceRuntime, func() (string, error) {
+	detail, err := inspectComposeConfig(installDir, projectName, forceRuntime, func(envFiles []compose.EnvSource) (string, error) {
 		raw, err := s.swarm.ServiceInspectRaw(ctx, name)
 		if err != nil && !client.IsErrNotFound(err) {
 			return "", fmt.Errorf("compose 文件不存在且读取运行态失败: %w", err)
@@ -113,6 +113,7 @@ func (s *Service) SwarmInspect(ctx context.Context, name string, forceRuntime bo
 			maps.Copy(project.Networks, part.Networks)
 			maps.Copy(project.Volumes, part.Volumes)
 		}
+		compose.ProjectEnvFileRestore(project, envFiles)
 		data, err := compose.ProjectToYAML(project)
 		if err != nil {
 			return "", err
