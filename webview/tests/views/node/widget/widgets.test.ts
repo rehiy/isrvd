@@ -11,7 +11,7 @@ import NodePortmapModal from '@/views/node/widget/node-portmap-modal.vue'
 import PortmapActions from '@/views/node/widget/portmap-actions.vue'
 import { expectVueComponents } from '../../../support/component'
 
-vi.mock('@/service/api', () => ({ default: { nodeCreate: vi.fn(), nodeContainerList: vi.fn() } }))
+vi.mock('@/service/api', () => ({ default: { nodeCreate: vi.fn(), nodeContainerList: vi.fn(), nodeList: vi.fn(), nodePortMapUpdate: vi.fn() } }))
 
 describe('views/node/widget', () => {
     it('exports node actions and modals', () => {
@@ -139,16 +139,16 @@ describe('views/node/widget', () => {
         }
     })
 
-    it('loads running containers for the selected online node and selects container:port once without double fetching', async () => {
+    it.each([
+        ['18080', '127.0.0.1:18080'],
+        [' web-b:80 ', 'web-b:80'],
+    ])('saves the manually entered target %j as %j without loading containers', async (input, target) => {
         const pinia = createPinia()
-        vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(true)
-        const listSpy = vi.mocked(api.nodeContainerList).mockResolvedValue({
-            success: true,
-            payload: [
-                { id: 'c1', name: 'web-b', image: 'nginx', state: 'running', status: 'Up', ports: ['8080:80/tcp'], networks: ['sdnet'], created: 1 },
-            ],
-        })
-        const node = { id: 'node-b-12345', name: '节点 B', status: 'active' as const, hostname: 'host-b', os: 'linux', arch: 'amd64', createdAt: '', online: true, latency: 10, negotiated: true }
+        const hasPerm = vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(true)
+        const existing = { proto: 'tcp' as const, bind: '127.0.0.1', listen: 20022, target: '127.0.0.1:22' }
+        const node = { id: 'node-b-12345', name: '节点 B', status: 'active' as const, hostname: 'host-b', os: 'linux', arch: 'amd64', createdAt: '', online: true, latency: 10, negotiated: true, portmaps: [existing] }
+        const list = vi.mocked(api.nodeList).mockResolvedValue({ success: true, payload: [node] })
+        const update = vi.mocked(api.nodePortMapUpdate)
         const wrapper = mount(NodePortmapModal, {
             global: {
                 plugins: [pinia],
@@ -158,15 +158,23 @@ describe('views/node/widget', () => {
         })
         try {
             wrapper.vm.show([node])
+            await wrapper.vm.$nextTick()
+            expect(wrapper.find('input[role="combobox"]').exists()).toBe(false)
+            await wrapper.get('#portmap-listen').setValue(20080)
+            await wrapper.get('#portmap-target').setValue(input)
+            await wrapper.get('form').trigger('submit')
             await flushPromises()
-            expect(listSpy).toHaveBeenCalledTimes(1)
-            expect(listSpy).toHaveBeenCalledWith('node-b-12345', expect.any(AbortSignal))
-            await wrapper.get('input[role="combobox"]').trigger('focus')
-            await wrapper.get('button.select-item-primary').trigger('click')
-            expect(wrapper.get<HTMLInputElement>('input[role="combobox"]').element.value).toBe('web-b:80')
+            expect(api.nodeContainerList).not.toHaveBeenCalled()
+            expect(update).toHaveBeenCalledExactlyOnceWith(node.id, {
+                expected_portmaps: [existing],
+                portmaps: [existing, { proto: 'tcp', bind: '127.0.0.1', listen: 20080, target }],
+            })
+            expect(wrapper.emitted('success')).toHaveLength(1)
         } finally {
             wrapper.unmount()
-            vi.restoreAllMocks()
+            hasPerm.mockRestore()
+            list.mockReset()
+            update.mockClear()
         }
     })
 })

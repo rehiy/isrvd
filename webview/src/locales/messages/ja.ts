@@ -4231,8 +4231,6 @@ const messages: Record<string, string> = {
     '选择上游目标与端口': 'アップストリーム対象とポートを選択',
     // Select a local container, Swarm service, shared-network remote container, or port forward to fill the first upstream below, or enter manually
     '可选择本机容器、Swarm 服务、跨节点共享网络容器或端口转发，选择后自动填充下方第一个上游，也可手动输入': 'ローカルコンテナ、Swarm サービス、共有ネットワーク上のリモートコンテナ、またはポート転送を選択して下の先頭アップストリームを自動入力できます（手動入力も可）',
-    // Select container port or enter host:port
-    '选择容器端口或输入 host:port': 'コンテナポートを選択または host:port を入力',
 }
 
 const language: LanguageModule = {

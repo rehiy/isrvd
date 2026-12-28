@@ -2248,7 +2248,6 @@ const messages: Record<string, string> = {
     '正在加载其他节点...': 'Loading other nodes...',
     '选择上游目标与端口': 'Select upstream target and port',
     '可选择本机容器、Swarm 服务、跨节点共享网络容器或端口转发，选择后自动填充下方第一个上游，也可手动输入': 'Select a local container, Swarm service, shared-network remote container, or port forward to fill the first upstream below, or enter manually',
-    '选择容器端口或输入 host:port': 'Select container port or enter host:port',
 }
 
 const language: LanguageModule = {
