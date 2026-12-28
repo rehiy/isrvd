@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -21,15 +22,16 @@ import (
 )
 
 type serviceFake struct {
-	server  *httptest.Server
-	mu      sync.Mutex
-	replies map[string]string
-	fail    map[string]string
+	server   *httptest.Server
+	mu       sync.Mutex
+	replies  map[string]string
+	fail     map[string]string
+	requests map[string]int
 }
 
 func newServiceFake(t *testing.T) (*Service, *serviceFake) {
 	t.Helper()
-	f := &serviceFake{replies: map[string]string{}, fail: map[string]string{}}
+	f := &serviceFake{replies: map[string]string{}, fail: map[string]string{}, requests: map[string]int{}}
 	f.server = httptest.NewServer(http.HandlerFunc(f.serveHTTP))
 	t.Cleanup(f.server.Close)
 	cli, err := client.NewClientWithOpts(
@@ -61,6 +63,12 @@ func (f *serviceFake) clear(key string) {
 	delete(f.fail, key)
 }
 
+func (f *serviceFake) requestCount(method, path string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.requests[method+" "+path]
+}
+
 func (f *serviceFake) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	if strings.HasPrefix(path, "/v1.") {
@@ -74,8 +82,11 @@ func (f *serviceFake) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := r.Method + " " + path
+	f.mu.Lock()
+	f.requests[key]++
 	message, failing := f.fail[key]
 	body, ok := f.replies[key]
+	f.mu.Unlock()
 	if failing {
 		w.WriteHeader(http.StatusInternalServerError)
 		_, _ = io.WriteString(w, `{"message":"`+message+`"}`)
@@ -138,6 +149,34 @@ func TestServiceConstructorsAndAvailability(t *testing.T) {
 	if _, err := service.Info(context.Background()); err == nil || !strings.Contains(err.Error(), "获取 Swarm 信息失败") {
 		t.Fatalf("Info error = %v", err)
 	}
+}
+
+func TestEmptyListsSkipEnrichment(t *testing.T) {
+	t.Run("services", func(t *testing.T) {
+		s, f := newServiceFake(t)
+		f.reply(http.MethodGet, "/services", `[]`)
+		if services, err := s.ServiceList(context.Background()); err != nil || services == nil || len(services) != 0 {
+			t.Fatalf("ServiceList = %+v, %v", services, err)
+		}
+		for _, path := range []string{"/tasks", "/networks"} {
+			if count := f.requestCount(http.MethodGet, path); count != 0 {
+				t.Errorf("GET %s requested %d times", path, count)
+			}
+		}
+	})
+
+	t.Run("tasks", func(t *testing.T) {
+		s, f := newServiceFake(t)
+		f.reply(http.MethodGet, "/tasks", `[]`)
+		if tasks, err := s.TaskList(context.Background(), "s1"); err != nil || tasks == nil || len(tasks) != 0 {
+			t.Fatalf("TaskList = %+v, %v", tasks, err)
+		}
+		for _, path := range []string{"/services", "/nodes"} {
+			if count := f.requestCount(http.MethodGet, path); count != 0 {
+				t.Errorf("GET %s requested %d times", path, count)
+			}
+		}
+	})
 }
 
 func TestServiceListInspectCreateActionAndLogs(t *testing.T) {
@@ -329,6 +368,31 @@ func TestNodeOperationsAndTasks(t *testing.T) {
 	f.failWith(http.MethodGet, "/tasks", "tasks failed")
 	if _, err := s.TaskList(ctx, "s1"); err == nil || !strings.Contains(err.Error(), "获取任务列表失败") {
 		t.Fatalf("TaskList error = %v", err)
+	}
+}
+
+func TestResolveServiceNetworks(t *testing.T) {
+	var service swarm.Service
+	service.Endpoint.VirtualIPs = []swarm.EndpointVirtualIP{{NetworkID: "vip-network"}}
+	service.Spec.TaskTemplate.Networks = []swarm.NetworkAttachmentConfig{
+		{},
+		{Target: "aaaaaaaaaaaa-full"},
+		{Target: "bbbbbbbbbbbb-full"},
+		{Target: "alias"},
+		{Target: "unknown"},
+	}
+	names := map[string]string{
+		"aaaaaaaaaaaa-full": "frontend",
+		"aaaaaaaaaaaa":      "ignored-short-name",
+		"bbbbbbbbbbbb":      "backend",
+		"alias":             "frontend",
+	}
+	if got, want := resolveServiceNetworks(service, names), []string{"frontend", "backend", "unknown"}; !slices.Equal(got, want) {
+		t.Fatalf("service networks = %v, want %v", got, want)
+	}
+	service.Spec.TaskTemplate.Networks = []swarm.NetworkAttachmentConfig{{}}
+	if got, want := resolveServiceNetworks(service, names), []string{"vip-network"}; !slices.Equal(got, want) {
+		t.Fatalf("fallback networks = %v, want %v", got, want)
 	}
 }
 

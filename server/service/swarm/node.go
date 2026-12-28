@@ -72,12 +72,9 @@ type NodeDetail struct {
 
 // NodeInspect 获取节点详情
 func (s *Service) NodeInspect(ctx context.Context, id string) (*NodeDetail, error) {
-	if id == "" {
-		return nil, fmt.Errorf("缺少节点 ID")
-	}
-	node, err := s.svc.NodeInspect(ctx, id)
+	node, err := s.nodeInspectRaw(ctx, id)
 	if err != nil {
-		return nil, fmt.Errorf("获取节点详情失败: %w", err)
+		return nil, err
 	}
 	return nodeDetailFromRaw(node), nil
 }
@@ -120,12 +117,9 @@ func (s *Service) NodeLabelUpdate(ctx context.Context, id string, req NodeLabelU
 
 // NodeServiceList 列出节点上实际运行的服务，runningTasks 仅统计当前节点。
 func (s *Service) NodeServiceList(ctx context.Context, id string) ([]ServiceInfo, error) {
-	if id == "" {
-		return nil, fmt.Errorf("缺少节点 ID")
-	}
-	node, err := s.svc.NodeInspect(ctx, id)
+	node, err := s.nodeInspectRaw(ctx, id)
 	if err != nil {
-		return nil, fmt.Errorf("获取节点详情失败: %w", err)
+		return nil, err
 	}
 	tasks, err := s.svc.NodeTaskList(ctx, node.ID)
 	if err != nil {
@@ -156,6 +150,17 @@ func (s *Service) NodeServiceList(ctx context.Context, id string) ([]ServiceInfo
 }
 
 // ─── 辅助函数 ───
+
+func (s *Service) nodeInspectRaw(ctx context.Context, id string) (swarm.Node, error) {
+	if id == "" {
+		return swarm.Node{}, fmt.Errorf("缺少节点 ID")
+	}
+	node, err := s.svc.NodeInspect(ctx, id)
+	if err != nil {
+		return swarm.Node{}, fmt.Errorf("获取节点详情失败: %w", err)
+	}
+	return node, nil
+}
 
 func nodeInfoFromRaw(node swarm.Node) NodeInfo {
 	return NodeInfo{

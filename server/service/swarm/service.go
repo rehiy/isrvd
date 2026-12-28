@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 	"time"
 
@@ -99,6 +98,9 @@ func (s *Service) ServiceList(ctx context.Context) ([]ServiceInfo, error) {
 	list, err := s.svc.ServiceList(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("获取服务列表失败: %w", err)
+	}
+	if len(list) == 0 {
+		return []ServiceInfo{}, nil
 	}
 	runningMap := s.svc.ServiceRunningTasksMap(ctx)
 	netNames := s.serviceNetworkNames(ctx)
@@ -220,32 +222,33 @@ func (s *Service) serviceNetworkNames(ctx context.Context) map[string]string {
 }
 
 func resolveServiceNetworks(svc swarm.Service, netNames map[string]string) []string {
-	var raw []string
+	var names []string
+	seen := make(map[string]struct{})
+	add := func(target string) {
+		if target == "" {
+			return
+		}
+		name := netNames[target]
+		if name == "" {
+			name = netNames[docker.ShortID(target)]
+		}
+		if name == "" {
+			name = target
+		}
+		if _, ok := seen[name]; !ok {
+			seen[name] = struct{}{}
+			names = append(names, name)
+		}
+	}
 	for _, n := range svc.Spec.TaskTemplate.Networks {
-		if n.Target != "" {
-			raw = append(raw, n.Target)
-		}
+		add(n.Target)
 	}
-	if len(raw) == 0 {
+	if len(names) == 0 {
 		for _, vip := range svc.Endpoint.VirtualIPs {
-			if vip.NetworkID != "" {
-				raw = append(raw, vip.NetworkID)
-			}
+			add(vip.NetworkID)
 		}
 	}
-	var out []string
-	for _, target := range raw {
-		name := target
-		if resolved, ok := netNames[target]; ok && resolved != "" {
-			name = resolved
-		} else if resolved, ok := netNames[docker.ShortID(target)]; ok && resolved != "" {
-			name = resolved
-		}
-		if name != "" && !slices.Contains(out, name) {
-			out = append(out, name)
-		}
-	}
-	return out
+	return names
 }
 
 func serviceInfoFromRaw(svc swarm.Service, runningTasks int, netNames map[string]string) ServiceInfo {
@@ -288,22 +291,24 @@ func serviceDetailFromRaw(svc swarm.Service, runningTasks int, netNames map[stri
 		CreatedAt:    info.CreatedAt,
 		UpdatedAt:    info.UpdatedAt,
 
-		// 内嵌 ServiceSpec
-		Name:     info.Name,
-		Image:    info.Image,
-		Mode:     info.Mode,
-		Replicas: info.Replicas,
-		Networks: info.Networks,
+		ServiceSpec: ServiceSpec{
+			Name:     info.Name,
+			Image:    info.Image,
+			Mode:     info.Mode,
+			Replicas: info.Replicas,
+			Networks: info.Networks,
+			Ports:    info.Ports,
+		},
 	}
 	if svc.UpdateStatus != nil {
 		detail.UpdateState = string(svc.UpdateStatus.State)
 		detail.UpdateMessage = svc.UpdateStatus.Message
 	}
-	if svc.Spec.TaskTemplate.ContainerSpec != nil {
-		detail.Env = svc.Spec.TaskTemplate.ContainerSpec.Env
-		detail.Args = svc.Spec.TaskTemplate.ContainerSpec.Args
+	if container := svc.Spec.TaskTemplate.ContainerSpec; container != nil {
+		detail.Env = container.Env
+		detail.Args = container.Args
 		detail.Labels = svc.Spec.Labels
-		for _, mt := range svc.Spec.TaskTemplate.ContainerSpec.Mounts {
+		for _, mt := range container.Mounts {
 			detail.Mounts = append(detail.Mounts, ServiceMount{
 				Type:     string(mt.Type),
 				Source:   mt.Source,
@@ -312,10 +317,9 @@ func serviceDetailFromRaw(svc swarm.Service, runningTasks int, netNames map[stri
 			})
 		}
 	}
-	if svc.Spec.TaskTemplate.Placement != nil {
-		detail.Constraints = svc.Spec.TaskTemplate.Placement.Constraints
+	if placement := svc.Spec.TaskTemplate.Placement; placement != nil {
+		detail.Constraints = placement.Constraints
 	}
-	detail.Ports = info.Ports
 	return detail
 }
 

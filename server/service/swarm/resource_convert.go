@@ -154,20 +154,19 @@ func sumSwarmSamples(samples map[string]swarmTaskSample) map[string]SwarmResourc
 		if point.CPUSamples != 0 {
 			total.CPUCores += point.CPUCores
 			total.CPUTasks = append(total.CPUTasks, taskID)
+			total.CPUSamples++
 		}
 		if point.MemorySamples != 0 {
 			total.MemoryBytes += point.MemoryBytes
 			total.MemoryTasks = append(total.MemoryTasks, taskID)
+			total.MemorySamples++
 		}
 		total.Ts = max(total.Ts, point.Ts)
 		totals[sample.serviceID] = total
 	}
-	for id, point := range totals {
+	for _, point := range totals {
 		slices.Sort(point.CPUTasks)
 		slices.Sort(point.MemoryTasks)
-		point.CPUSamples = len(point.CPUTasks)
-		point.MemorySamples = len(point.MemoryTasks)
-		totals[id] = point
 	}
 	return totals
 }

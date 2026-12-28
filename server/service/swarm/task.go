@@ -29,6 +29,9 @@ func (s *Service) TaskList(ctx context.Context, serviceID string) ([]Task, error
 	if err != nil {
 		return nil, fmt.Errorf("获取任务列表失败: %w", err)
 	}
+	if len(tasks) == 0 {
+		return []Task{}, nil
+	}
 	services, _ := s.svc.ServiceList(ctx)
 	nodes, _ := s.svc.NodeList(ctx)
 	return tasksFromRaw(tasks, services, nodes), nil

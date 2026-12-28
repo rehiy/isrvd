@@ -61,8 +61,8 @@ func TestSwarmResourceHistoryUsesLatestSamplePerReplica(t *testing.T) {
 	for _, point := range services["service"].History {
 		switch point.Ts {
 		case bucket:
-			if point.CPUCores != 1 || point.MemoryBytes != 280 || !slices.Equal(point.CPUTasks, []string{"task-a", "task-b"}) ||
-				!slices.Equal(point.MemoryTasks, point.CPUTasks) {
+			if point.CPUCores != 1 || point.MemoryBytes != 280 || point.CPUSamples != 2 || point.MemorySamples != 2 ||
+				!slices.Equal(point.CPUTasks, []string{"task-a", "task-b"}) || !slices.Equal(point.MemoryTasks, point.CPUTasks) {
 				t.Fatalf("latest bucket: %+v", point)
 			}
 		case bucket - 60:
