@@ -23,7 +23,7 @@ class CaddyCerts extends Vue {
     @Ref readonly editModalRef!: InstanceType<typeof CertEditModal>
 
     certs: CaddyCert[] = []
-    cacheWarning = ''
+    emptyStateWarning = ''
     loading = false
     searchText = ''
     loadRequestID = 0
@@ -48,7 +48,7 @@ class CaddyCerts extends Vue {
             const { payload, message } = await api.caddyCertList()
             if (requestID === this.loadRequestID) {
                 this.certs = payload || []
-                this.cacheWarning = message || ''
+                this.emptyStateWarning = this.certs.length === 0 ? message || '' : ''
             }
         } finally {
             if (requestID === this.loadRequestID) {
@@ -166,7 +166,6 @@ export default toNative(CaddyCerts)
     <div class="mobile-search">
       <PageSearch v-model="searchText" search-key="caddy-certs" :placeholder="$t('请输入搜索关键词...')" width-class="w-full" focus-color="cyan" />
     </div>
-    <p v-if="!loading && cacheWarning" class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700" role="status">{{ cacheWarning }}</p>
     <div v-if="loading" class="card-body">
       <div class="empty-state"><div class="spinner-lg"></div><p class="text-slate-500">{{ $t('加载中...') }}</p></div>
     </div>
@@ -260,11 +259,11 @@ export default toNative(CaddyCerts)
         </div>
       </div>
     </template>
-    <div v-else-if="!cacheWarning || certs.length" class="card-body">
+    <div v-else class="card-body">
       <div class="empty-state">
-        <div class="empty-state-icon"><i class="fas fa-certificate text-4xl text-slate-300"></i></div>
+        <div class="empty-state-icon"><i class="fas fa-certificate text-4xl text-slate-300" aria-hidden="true"></i></div>
         <p class="empty-state-title">{{ certs.length === 0 ? $t('暂无证书') : $t('未找到匹配证书') }}</p>
-        <p class="empty-state-description">{{ certs.length === 0 ? $t('点击「新建证书」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
+        <p class="empty-state-description" :role="emptyStateWarning ? 'status' : undefined">{{ emptyStateWarning || (certs.length === 0 ? $t('点击「新建证书」开始创建') : $t('尝试更换关键词或清空搜索条件')) }}</p>
       </div>
     </div>
   </div>

@@ -51,7 +51,7 @@ describe('views/caddy', () => {
         expectVueComponents([BasicAuth, Certs, Global, Raw, Routes, Servers])
     })
 
-    it('shows the cache warning without hiding readable certificates or claiming the cache is empty', async () => {
+    it('shows the cache warning as a note only when there are no certificates', async () => {
         const list = vi.mocked(api.caddyCertList)
         const message = '扫描证书缓存失败'
         list.mockResolvedValueOnce({ success: true, message, payload: [{ key: 'cached-app', source: 'cached', subject: 'app.example.test' }] })
@@ -68,16 +68,17 @@ describe('views/caddy', () => {
         try {
             const refresh = wrapper.get('button[title="刷新"]')
             await flushPromises()
-            expect(wrapper.get('[role="status"]').text()).toBe(message)
+            expect(wrapper.find('[role="status"]').exists()).toBe(false)
             expect(wrapper.text()).toContain('app.example.test')
             await refresh.trigger('click')
             await flushPromises()
-            expect(wrapper.get('[role="status"]').text()).toBe(message)
-            expect(wrapper.text()).not.toContain('暂无证书')
+            const emptyState = wrapper.get('.card-body > .empty-state')
+            expect(emptyState.get('.empty-state-title').text()).toBe('暂无证书')
+            expect(emptyState.get('.empty-state-description[role="status"]').text()).toBe(message)
             await refresh.trigger('click')
             await flushPromises()
             expect(wrapper.find('[role="status"]').exists()).toBe(false)
-            expect(wrapper.text()).toContain('暂无证书')
+            expect(wrapper.get('.card-body > .empty-state .empty-state-description').text()).toBe('点击「新建证书」开始创建')
         } finally {
             wrapper.unmount()
             vi.restoreAllMocks()
