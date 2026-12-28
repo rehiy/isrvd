@@ -271,7 +271,7 @@ export default toNative(SwarmOverview)
           <dd class="min-w-0 shrink truncate max-sm:text-xs" :title="createdDate"><time :datetime="swarmInfo.createdAt">{{ createdDate }}</time></dd>
         </div>
         <div v-if="swarmInfo.versions?.length">
-          <dt class="shrink-0"><i class="fas fa-code-branch" aria-hidden="true"></i>{{ $t('版本') }}</dt>
+          <dt class="shrink-0"><i class="fas fa-code-branch" aria-hidden="true"></i>{{ $t('软件版本') }}</dt>
           <dd class="min-w-0 shrink wrap-anywhere text-right">{{ swarmInfo.versions.join(', ') }}</dd>
         </div>
       </dl>

@@ -27,7 +27,7 @@ class DockerOverview extends Vue {
         { key: 'networksTotal', label: '网络', icon: 'fa-network-wired' },
         { key: 'volumesTotal', label: '数据卷', icon: 'fa-database' },
         { key: 'registryMirrors', label: '镜像源', icon: 'fa-gauge-high' },
-        { key: 'version', label: '版本', icon: 'fa-code-branch' },
+        { key: 'version', label: '软件版本', icon: 'fa-code-branch' },
     ]
 
     get visibleStatCards() {

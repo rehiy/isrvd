@@ -1421,6 +1421,8 @@ const messages: Record<string, string> = {
     // Search node name, hostname or OS...
     // Version
     '版本': 'バージョン',
+    // Software Version
+    '软件版本': 'ソフトウェアバージョン',
     // Latency
     '延迟': '遅延',
     // Expired

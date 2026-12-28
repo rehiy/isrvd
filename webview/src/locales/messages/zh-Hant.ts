@@ -829,6 +829,7 @@ const messages: Record<string, string> = {
     'Admin API 连接参数': 'Admin API 連接參數',
     '请输入 Admin URL': '請輸入 Admin URL',
     '版本': '版本',
+    '软件版本': '軟件版本',
     '延迟': '延遲',
     '过期': '過期',
     '按 Enter 添加:': '按 Enter 添加:',

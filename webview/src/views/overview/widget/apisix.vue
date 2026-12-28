@@ -151,7 +151,7 @@ export default toNative(ApisixOverview)
           </div>
         </template>
         <div v-if="version">
-          <dt class="shrink-0"><i class="fas fa-code-branch" aria-hidden="true"></i>{{ $t('版本') }}</dt>
+          <dt class="shrink-0"><i class="fas fa-code-branch" aria-hidden="true"></i>{{ $t('软件版本') }}</dt>
           <dd class="min-w-0 shrink wrap-anywhere text-right">{{ version }}</dd>
         </div>
       </dl>
