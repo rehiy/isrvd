@@ -205,7 +205,7 @@ export default toNative(CopilotChat)
 <template>
   <div class="copilot-chat-host">
     <CopilotChatConfigurationProvider :labels="chatLabels">
-      <CopilotSidebar :default-open="defaultOpen">
+      <CopilotSidebar :default-open="defaultOpen" :width="560">
         <template #message-view="{ messages, isRunning }">
           <MessageList :messages="messages" :is-running="isRunning" />
         </template>

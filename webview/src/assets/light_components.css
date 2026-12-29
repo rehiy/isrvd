@@ -1319,6 +1319,8 @@
     grid-template-columns: auto minmax(0, 1fr) auto !important;
     grid-template-rows: auto !important;
     align-items: center !important;
+    column-gap: 0.25rem !important;
+    padding-inline: 0.5rem !important;
   }
 
   .copilot-chat-host [data-testid='copilot-chat-input-shell'] [data-layout] > :nth-child(1),
@@ -1340,9 +1342,15 @@
   }
 
   .copilot-chat-host [data-testid='copilot-chat-input-shell'] textarea {
-    padding-left: 1.25rem !important;
-    padding-right: 1.25rem !important;
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
   }
+}
+
+/* 输入框外壳已有圆角描边，聚焦时不叠加全局表单的边框与光晕。 */
+.copilot-chat-host [data-testid='copilot-chat-input-shell'] textarea:focus {
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .copilot-message-process .copilot-chat-assistant-markdown {
