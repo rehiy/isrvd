@@ -206,7 +206,8 @@ WebSocket 连接，不通过 harness 调用：
 
 ```bash
 # 使用 wscat 连接（需先获取 token）
-TOKEN=$(isrvd_login "$ISRVD_APIURL" "$ISRVD_USERNAME" "$ISRVD_PASSWORD" | jq -r '.payload.token')
+isrvd_login "$API_ROOT" "$ISRVD_USERNAME" "$ISRVD_PASSWORD"
+TOKEN="$ISRVD_TOKEN"
 wscat -c "ws://<HOST>/api/docker/container/<CONTAINER_ID>/exec?token=$TOKEN&shell=/bin/sh"
 ```
 
@@ -257,7 +258,7 @@ isrvd_post "/docker/container/<ID>/file/write" '{"path":"/tmp/hello.txt","conten
 ### 下载文件
 
 ```bash
-GET /api/docker/container/<ID>/file/download?path=/etc/hosts&token=<JWT>
+isrvd_get "/docker/container/<ID>/file/download?path=/etc/hosts" --raw
 ```
 
 返回原始文件流和文件长度。传输开始前的读取错误返回 JSON，发送部分文件后发生的错误由客户端通过长度不符识别。

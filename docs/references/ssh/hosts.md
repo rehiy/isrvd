@@ -189,7 +189,8 @@ GET /api/ssh/to/<ID>  (WebSocket, 支持 ?token= 查询参数)
 
 ```bash
 # 示例：使用 wscat 连接（需先获取 token）
-TOKEN=$(isrvd_login "$ISRVD_APIURL" "$ISRVD_USERNAME" "$ISRVD_PASSWORD" | jq -r '.payload.token')
+isrvd_login "$API_ROOT" "$ISRVD_USERNAME" "$ISRVD_PASSWORD"
+TOKEN="$ISRVD_TOKEN"
 wscat -c "ws://<HOST>/api/ssh/to/<ID>?token=$TOKEN"
 ```
 

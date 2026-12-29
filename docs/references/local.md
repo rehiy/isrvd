@@ -76,7 +76,7 @@ isrvd_post "/local/process/1234/kill" '{"force": true}'
 ## 权限要求
 
 - 查询（`GET /api/local/processes`）：需要对应路由权限
-- 终止（`POST /api/local/process/:pid/kill`）：需要对应路由权限，且强制记入审计日志
+- 终止（`POST /api/local/process/:pid/kill`）：需要对应路由权限（写操作默认记入审计日志）
 
 ---
 

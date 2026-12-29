@@ -47,7 +47,10 @@ APISIX 与 Caddy 的指标名、标签、单位及计数语义由网关自身定
 使用「API Token」以 Bearer 方式认证（创建方式见 [account.md](system/account.md)）。令牌所属成员需被授予对应路由的权限，例如只授予 `GET /api/metrics/host` 即只能抓取本机监控。
 
 ```bash
-curl -H "Authorization: Bearer $TOKEN" "$API_ROOT/metrics/host"
+isrvd_get "/metrics/apisix" --raw
+isrvd_get "/metrics/caddy" --raw
+isrvd_get "/metrics/host" --raw
+isrvd_get "/metrics/containers" --raw
 ```
 
 抓取配置示例（`scrape_configs` 语法）：

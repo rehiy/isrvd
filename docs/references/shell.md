@@ -12,7 +12,8 @@ Shell 模块提供 Web 终端功能，允许通过浏览器直接访问 isrvd �
 
 ```bash
 # 使用 wscat 连接（需先获取 token）
-TOKEN=$(isrvd_login "$ISRVD_APIURL" "$ISRVD_USERNAME" "$ISRVD_PASSWORD" | jq -r '.payload.token')
+isrvd_login "$API_ROOT" "$ISRVD_USERNAME" "$ISRVD_PASSWORD"
+TOKEN="$ISRVD_TOKEN"
 wscat -c "ws://<HOST>/api/shell?token=$TOKEN"
 
 # 指定 shell（可选，仅支持白名单短名）

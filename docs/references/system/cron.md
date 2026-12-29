@@ -197,6 +197,9 @@ Query 参数：
 ## Shell 示例
 
 ```bash
+# 获取可用脚本类型
+isrvd_get "/cron/types"
+
 # 列出所有任务
 isrvd_get "/cron/jobs"
 
@@ -209,6 +212,9 @@ isrvd_post "/cron/jobs" '{
   "timeout": 300,
   "enabled": true
 }'
+
+# 更新任务
+isrvd_put "/cron/jobs/<JOB_ID>" '{"name": "每日备份", "schedule": "0 3 * * *", "type": "SHELL", "content": "#!/bin/bash\necho ok", "timeout": 300}'
 
 # 立即触发
 isrvd_post "/cron/jobs/<JOB_ID>/run" '{}'

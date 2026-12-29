@@ -2,7 +2,7 @@
 
 ## 路径说明
 
-`path` 一律相对当前成员 `homeDirectory`（成员不存在时为 `rootDirectory/share`），越界（含符号链接逃逸）返回 403"路径越界，拒绝访问"。这些路径只在 isrvd 所在环境有效：isrvd 运行在容器中时，把目录 volume mount 给其它容器不能直接用 filer 路径作为 hostPath，需先通过 `isrvd_get "/docker/container/<ISRVD_ID>"` 的 `mounts` 字段找到宿主机真实路径。
+`path` 一律相对当前成员 `homeDirectory`（成员不存在时为 `rootDirectory/share`），越界（含符号链接逃逸）返回 403"路径越界，拒绝访问"。这些路径只在 isrvd 所在环境有效：isrvd 运行在容器中时，把目录 volume mount 给其它容器不能直接用 filer 路径作为 hostPath，需先通过 `isrvd_get "/docker/container/<ISRVD_ID>"` 的 `volumes` 字段找到宿主机真实路径。
 
 静态文件更新无需重建容器：用 `isrvd_put "/filer/file"` 或 `isrvd_upload` 写入，若 web 容器已正确挂载该目录，写入后立即生效。
 

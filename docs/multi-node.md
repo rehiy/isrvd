@@ -136,7 +136,7 @@ ISRVD_MODE=agent ISRVD_CENTER_URL=https://center.example.com ISRVD_NODE_TOKEN="<
 - 中控允许代理 Header 登录（`center + tha.enabled`）：网关按连接对端 IP 和 `tha.trustedCIDRs` 校验身份头，不采信转发头，可信代理必须覆盖客户端传入的身份头；中控的私有回环服务只接收网关写入的内部身份，外部同名头会先被删除。普通成员仍不能管理节点，用户身份不下发给受管机。
 - 受管机转发 WebSocket 时没有 `Origin`，`agent` 模式放行空 `Origin`；跨站来源已由中控网关按 `allowedOrigins` 校验（未配置时仅允许同源）。
 - 网关转发前剥离 `Authorization`、`Cookie`、`token` 查询参数、THA 身份头与内部网关身份头；受管机侧再换成本机令牌。
-- 节点管理操作、节点上的写操作与 WebSocket 都记入中控审计页面：复用对应业务路由的审计声明（默认审计写操作和 WebSocket，Compose 预览显式跳过，WebSocket 在会话结束时记录，只有实际完成 `101` 握手才记为成功），操作人是中控登录用户，URI 带 `/n/<节点ID>/` 前缀，请求体脱敏。受管机本机审计中同一操作记录为其本地创始人。
+- 节点管理操作、节点上的写操作与 WebSocket 都记入中控审计页面：复用对应业务路由的审计声明（默认审计写操作和 WebSocket，WebSocket 在会话结束时记录，只有实际完成 `101` 握手才记为成功），操作人是中控登录用户，URI 带 `/n/<节点ID>/` 前缀，请求体脱敏。受管机本机审计中同一操作记录为其本地创始人。
 - 审计与 token 认证失败限流统一使用连接对端 IP，不采信 `X-Forwarded-For` 或 `X-Real-IP`；转发到中控内部服务时重新生成来源 IP 头。因此中控上游与受管机本机审计只记录回环或隧道来源，真实客户端 IP 以网关审计为准；部署在反向代理后，审计记录代理 IP，同一代理后的客户端共享限流额度。
 - AI 助手在节点页面下仍作用于中控本机。
 - 配置重载后，`allowedOrigins` 对中控即时生效。部署环境变量、`listenAddr` 和 `rootDirectory` 需重启；中控启动时读取该目录对应的节点表并恢复端口转发监听。

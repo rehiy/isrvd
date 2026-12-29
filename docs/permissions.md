@@ -66,7 +66,7 @@
 | `filer` | `POST /api/filer/unzip` | 文件管理（解压） |
 | `shell` | `GET /api/shell` | Web 终端 |
 | `local` | `GET /api/local/processes` | 本机进程（列出进程） |
-| `local` | `POST /api/local/process/:pid/kill` | 本机进程（终止进程，强制审计） |
+| `local` | `POST /api/local/process/:pid/kill` | 本机进程（终止进程） |
 | `ssh` | `GET /api/ssh/hosts` | SSH 远程管理（列出主机） |
 | `ssh` | `GET /api/ssh/credentials` | SSH 远程管理（列出凭据） |
 | `ssh` | `POST /api/ssh/host` | SSH 远程管理（添加主机） |
