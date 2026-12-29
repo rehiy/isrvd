@@ -92,7 +92,7 @@
   }
 }
 
-/* Copilot 桌面侧栏给 body 注入让位 margin；全站采用覆盖布局，不压缩主内容。 */
+/* 侧栏让位由 app.vue 对主内容区处理，抑制 Copilot 注入的 body margin 以免重复。 */
 @media (min-width: 768px) {
   body {
     margin-inline-end: 0 !important;

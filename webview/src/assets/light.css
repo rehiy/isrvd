@@ -27,6 +27,9 @@
   /* 动画 */
   --animate-fade-in: fadeIn 0.5s ease-out;
   --animate-scale-in: scaleIn 0.2s ease-out;
+
+  /* 右侧面板宽度（AI 助手等）：面板与主内容区让位共用 */
+  --side-panel-width: 560px;
 }
 
 :root {

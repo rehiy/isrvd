@@ -205,13 +205,14 @@ export default toNative(CopilotChat)
 <template>
   <div class="copilot-chat-host">
     <CopilotChatConfigurationProvider :labels="chatLabels">
-      <CopilotSidebar :default-open="defaultOpen" :width="560">
+      <CopilotSidebar :default-open="defaultOpen" :width="'var(--side-panel-width)'">
         <template #message-view="{ messages, isRunning }">
           <MessageList :messages="messages" :is-running="isRunning" />
         </template>
         <template #header="{ title, onClose }">
+          <!-- 与 .page-toolbar 等高（py-3 + 44px 标题区），分隔线对齐 -->
           <header class="flex items-center justify-between px-4 py-3 border-b border-slate-200">
-            <span class="text-sm font-semibold text-slate-700 truncate">{{ title }}</span>
+            <span class="flex min-h-11 items-center truncate text-sm font-semibold text-slate-700">{{ title }}</span>
             <div class="flex items-center gap-1">
               <InspectorButton />
               <button type="button" :title="$t('关闭助手')" :aria-label="$t('关闭助手')" class="btn-icon-sm" @click="onClose">

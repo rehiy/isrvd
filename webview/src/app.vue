@@ -258,7 +258,7 @@ export default toNative(App)
       </header>
 
       <NavigationBar v-model:mobile-open="mobileMenuOpen" v-model:collapsed="sidebarCollapsed" />
-      <main :inert="mobileMenuOpen" class="app-main min-w-0 grow transition-all duration-300 lg:border-l" :class="sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'" @focusin="keepFocusVisible">
+      <main :inert="mobileMenuOpen" class="app-main min-w-0 grow transition-all duration-300 lg:border-l" :class="[sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64', { 'md:mr-[var(--side-panel-width)]': portal.copilot.sidebarOpen }]" @focusin="keepFocusVisible">
         <router-view v-if="portal.permissionsLoaded && !shouldRedirect" v-slot="{ Component, route }">
           <component :is="Component" :key="Object.keys(route.params).length ? route.path : undefined" />
         </router-view>
