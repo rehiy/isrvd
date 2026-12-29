@@ -62,6 +62,20 @@ describe('service', () => {
             expect(adapter.mock.calls[4]?.[0].baseURL).toBe('/panel/api/')
             expect(adapter.mock.calls[5]?.[0].baseURL).toBe('/panel/n/target-node/api/')
 
+            await api.overviewVersion(signal, 'target-node')
+            await api.nodeUpgradeProbe('target-node', signal)
+            await api.overviewUpgrade(signal, 'target-node')
+            await api.dockerContainerCreate({ image: 'example' }, signal, true, 'target-node')
+            await api.overviewCurrentVersion(signal, undefined, 'target-node')
+            for (const [config] of adapter.mock.calls.slice(-5)) {
+                expect(config).toMatchObject({ baseURL: '/panel/n/target-node/api/', signal, inlineErrors: true })
+            }
+            expect(() => api.overviewUpgrade(signal, '..')).toThrow('Invalid upgrade target')
+            await api.overviewUpgrade(signal, '')
+            expect(adapter.mock.lastCall?.[0]).toMatchObject({ baseURL: '/panel/api/', url: 'overview/upgrade' })
+            await api.overviewUpgrade(signal)
+            expect(adapter.mock.lastCall?.[0]).toMatchObject({ baseURL: 'api/' })
+
             const history = { id: 'id', name: 'container', since: 3600 }
             await api.monitorContainerHistory(history)
             expect(adapter.mock.lastCall?.[0]).toMatchObject({ params: history, timeout: 0 })
@@ -69,7 +83,7 @@ describe('service', () => {
             expect(adapter.mock.lastCall?.[0]).toMatchObject({ params: history, signal, timeout: 10_000, inlineErrors: true })
 
             await expect(api.monitorContainerSample('id', AbortSignal.abort())).rejects.toMatchObject({ code: 'ERR_CANCELED' })
-            expect(adapter).toHaveBeenCalledTimes(8)
+            expect(adapter).toHaveBeenCalledTimes(15)
 
             window.history.replaceState(null, '', '/n#/overview')
             await api.nodeHostInspect('target-node', signal)

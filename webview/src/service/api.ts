@@ -1,6 +1,6 @@
 import { isAxiosError, isCancel } from 'axios'
 
-import { nodePath } from '@/helper/node'
+import { nodePath, validNodeID } from '@/helper/node'
 
 import { http, httpBlob, absUrl } from './client'
 import type {
@@ -147,6 +147,17 @@ import type {
 const MONITOR_TIMEOUT = 5_000
 const CONFIG_RELOAD_STATUSES = [502, 503]
 
+// 升级列表逐行显示错误。未指定目标时沿用概览页的当前视角和全局提示。
+function upgradeTarget(nodeId?: string) {
+    if (nodeId === undefined) {
+        return {}
+    }
+    if (nodeId !== '' && !validNodeID(nodeId)) {
+        throw new Error('Invalid upgrade target')
+    }
+    return { baseURL: nodePath(nodeId) + 'api/', inlineErrors: true }
+}
+
 const remoteUploadOptions = (onProgress?: (percent: number) => void) => ({
     headers: { 'Content-Type': 'multipart/form-data' },
     onUploadProgress: onProgress && (({ loaded, total }: { loaded: number; total?: number }) => {
@@ -196,19 +207,23 @@ class ApiService {
             : { timeout: 10_000 })
     }
 
-    overviewVersion() {
-        return http.get<SystemVersionInfo>('overview/version', { timeout: 35_000 })
+    overviewVersion(signal?: AbortSignal, nodeId?: string) {
+        return http.get<SystemVersionInfo>('overview/version', { timeout: 35_000, signal, ...upgradeTarget(nodeId) })
     }
 
-    overviewCurrentVersion(signal: AbortSignal, deadline?: number) {
+    overviewCurrentVersion(signal: AbortSignal, deadline?: number, nodeId?: string) {
         const timeout = deadline === undefined ? 10_000 : Math.min(10_000, Math.max(1, deadline - Date.now()))
-        return http.get<SystemVersionInfo>('overview/version', { params: { current: 1 }, timeout, signal, silentError: deadline === undefined ? undefined : isUpgradeDisconnect })
+        return http.get<SystemVersionInfo>('overview/version', {
+            params: { current: 1 }, timeout, signal, ...upgradeTarget(nodeId),
+            silentError: deadline === undefined ? undefined : isUpgradeDisconnect,
+        })
     }
 
-    overviewUpgrade(signal: AbortSignal) {
+    overviewUpgrade(signal: AbortSignal, nodeId?: string) {
         return http.post('overview/upgrade', {}, {
             timeout: 10_000,
             signal,
+            ...upgradeTarget(nodeId),
             silentError: isUpgradeSubmitDisconnect,
         })
     }
@@ -667,10 +682,11 @@ class ApiService {
         return http.post<void>(`docker/container/${id}/action`, { action })
     }
 
-    dockerContainerCreate(data: DockerContainerCreate, signal: AbortSignal, duringUpgrade = false) {
+    dockerContainerCreate(data: DockerContainerCreate, signal: AbortSignal, duringUpgrade = false, nodeId?: string) {
         return http.post<DockerContainerCreateResult>('docker/container', data, {
             timeout: 120_000,
             signal,
+            ...upgradeTarget(nodeId),
             silentError: duringUpgrade ? isUpgradeSubmitDisconnect : undefined,
         })
     }
@@ -1056,6 +1072,10 @@ class ApiService {
     }
 
     // ==================== Node 节点管理 ====================
+
+    nodeUpgradeProbe(id: string, signal: AbortSignal) {
+        return http.get<BootstrapData>('overview/bootstrap', { ...upgradeTarget(id), signal, timeout: 10_000 })
+    }
 
     nodeHostInspect(id: string, signal: AbortSignal) {
         return http.get<MonitorHostRecord | null>('monitor/host', {
