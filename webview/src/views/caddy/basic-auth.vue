@@ -449,7 +449,7 @@ export default toNative(CaddyBasicAuth)
       <template v-else>
         <p class="text-sm text-red-500">{{ $t('删除最后一个账号将解除此路由的 HTTP Basic 认证，任何人都可能访问受保护的资源。确定继续吗？') }}</p>
         <label class="check-label">
-          <input v-model="deleteAcknowledged" type="checkbox" class="rounded border-slate-300 text-red-500" />
+          <input v-model="deleteAcknowledged" type="checkbox" class="rounded border-slate-300 text-red-500 focus:ring-red-500" />
           <span class="text-sm text-slate-600">{{ $t('我了解这会解除路由认证') }}</span>
         </label>
       </template>

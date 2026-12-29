@@ -309,31 +309,34 @@ export default toNative(MemberEditModal)
         <div class="space-y-2">
           <div v-for="group in routeGroups" :key="group.module" class="rounded-lg border border-slate-200 overflow-hidden">
             <!-- 模块标题行（全选/取消） -->
-            <div
-              class="flex items-center gap-2 px-3 py-2 bg-slate-100 border-b border-slate-200 cursor-pointer select-none hover:bg-slate-200 transition-colors"
-              @click="toggleGroup(group.routes)"
+            <label
+              class="check-label w-full px-3 py-2 bg-slate-100 border-b border-slate-200 transition-colors"
+              :class="bulkRouteKeys(group.routes).length ? 'hover:bg-slate-200' : 'cursor-not-allowed'"
             >
               <input
                 type="checkbox"
                 :checked="isGroupAllChecked(group.routes)"
                 :indeterminate="isGroupPartialChecked(group.routes)"
-                class="w-4 h-4 accent-blue-500 pointer-events-none"
-                readonly
+                :disabled="!bulkRouteKeys(group.routes).length"
+                :aria-label="$t(group.label)"
+                class="w-4 h-4 accent-blue-500 focus:ring-blue-500 shrink-0"
+                @change="toggleGroup(group.routes)"
               />
-              <i :class="[group.icon, 'text-slate-400 w-4 text-center text-xs']"></i>
+              <i :class="[group.icon, 'text-slate-400 w-4 text-center text-xs']" aria-hidden="true"></i>
               <span class="text-xs font-semibold text-slate-700">{{ $t(group.label) }}</span>
               <span class="ml-auto text-xs text-slate-400">
                 {{ group.routes.filter(r => isChecked(r.key)).length }} / {{ group.routes.length }}
               </span>
-            </div>
+            </label>
             <!-- 路由列表 -->
             <div class="divide-y divide-slate-100">
               <label
                 v-for="item in group.routes"
                 :key="item.key"
-                :class="['flex items-center gap-2 px-3 py-1.5', isAuto(item.key) ? 'opacity-60 cursor-not-allowed' : 'hover:bg-slate-50 cursor-pointer']"
+                class="check-label w-full px-3 py-1.5"
+                :class="isAuto(item.key) ? 'opacity-60 cursor-not-allowed' : 'hover:bg-slate-50'"
               >
-                <input type="checkbox" :checked="isChecked(item.key)" :disabled="isAuto(item.key)" class="w-4 h-4 accent-blue-500 flex-shrink-0" @change="togglePerm(item.key)" />
+                <input type="checkbox" :checked="isChecked(item.key)" :disabled="isAuto(item.key)" class="w-4 h-4 accent-blue-500 focus:ring-blue-500 shrink-0" @change="togglePerm(item.key)" />
                 <span :class="['inline-block w-14 text-center text-xs font-mono font-semibold rounded px-1 py-0.5 flex-shrink-0', methodColor[methodOf(item.key)] || 'bg-slate-100 text-slate-600']">
                   {{ methodOf(item.key) }}
                 </span>

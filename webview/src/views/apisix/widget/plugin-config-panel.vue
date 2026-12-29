@@ -248,9 +248,9 @@ export default toNative(PluginConfigPanel)
       <div v-if="importRoutePluginsLoading" class="py-5 text-center text-xs text-slate-400"><i class="fas fa-spinner fa-spin mr-1"></i>{{ $t('加载中...') }}</div>
       <div v-else-if="Object.keys(importRoutePlugins).length > 0" class="p-2 space-y-2">
         <div class="max-h-32 overflow-y-auto space-y-0.5">
-          <label v-for="(_, name) in importRoutePlugins" :key="name" class="check-label text-xs rounded-lg px-2.5 py-1.5 hover:bg-slate-50 transition-colors">
-            <input type="checkbox" :checked="selectedImportPlugins.has(name)" class="rounded border-slate-300 text-indigo-500" @change="toggleImportPlugin(name)" />
-            <span class="text-slate-700">{{ name }}</span>
+          <label v-for="(_, name) in importRoutePlugins" :key="name" class="check-label w-full rounded-lg px-2.5 py-1.5 hover:bg-slate-50 transition-colors">
+            <input type="checkbox" :checked="selectedImportPlugins.has(name)" class="rounded border-slate-300 text-indigo-500 focus:ring-indigo-500" @change="toggleImportPlugin(name)" />
+            <span class="text-xs text-slate-700 wrap-anywhere">{{ name }}</span>
           </label>
         </div>
         <button type="button" class="btn btn-indigo btn-sm w-full" @click="importPluginsFromRoute">{{ $t('导入选中') }} {{ selectedImportPlugins.size }} {{ $t('个插件') }}</button>

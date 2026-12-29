@@ -121,6 +121,9 @@ class ExplorerPanel extends Vue {
     get allVisibleSelected(): boolean {
         return this.filteredFiles.length > 0 && this.filteredFiles.every(f => this.selectedPathSet.has(f.path))
     }
+    get partiallyVisibleSelected(): boolean {
+        return !this.allVisibleSelected && this.filteredFiles.some(f => this.selectedPathSet.has(f.path))
+    }
     get selectedFiles(): FileInfo[] { return this.files.filter(f => this.selectedPathSet.has(f.path)) }
     get selectedCount(): number { return this.selectedPaths.length }
 
@@ -472,7 +475,7 @@ export default toNative(ExplorerPanel)
               <tr class="data-table-heading">
                 <th v-if="canSelect" class="w-12 th">
                   <label class="check-label" :title="$t('选择全部可见文件')">
-                    <input type="checkbox" class="rounded border-slate-300 text-primary-500" :checked="allVisibleSelected" @change="toggleAllVisible()">
+                    <input type="checkbox" class="rounded border-slate-300 text-primary-500 focus:ring-primary-500" :aria-label="$t('选择全部可见文件')" :checked="allVisibleSelected" :indeterminate="partiallyVisibleSelected" @change="toggleAllVisible()" />
                   </label>
                 </th>
                 <th class="th">{{ $t('名称') }}</th>
@@ -486,7 +489,7 @@ export default toNative(ExplorerPanel)
               <tr v-for="file in filteredFiles" :key="file.path" class="data-table-row">
                 <td v-if="canSelect" class="px-4 py-3 w-12">
                   <label class="check-label" :title="$t('选择 {0}', file.name)">
-                    <input type="checkbox" class="rounded border-slate-300 text-primary-500" :aria-label="$t('选择 {0}', file.name)" :checked="isSelected(file)" @change="toggleFileSelection(file)">
+                    <input type="checkbox" class="rounded border-slate-300 text-primary-500 focus:ring-primary-500" :aria-label="$t('选择 {0}', file.name)" :checked="isSelected(file)" @change="toggleFileSelection(file)" />
                   </label>
                 </td>
                 <td class="td-resource">
@@ -561,7 +564,7 @@ export default toNative(ExplorerPanel)
           <div v-for="file in filteredFiles" :key="file.path" class="card-interactive">
             <div class="card-info-row">
               <label v-if="canSelect" class="check-label flex-shrink-0">
-                <input type="checkbox" class="rounded border-slate-300 text-primary-500" :aria-label="$t('选择 {0}', file.name)" :checked="isSelected(file)" @change="toggleFileSelection(file)">
+                <input type="checkbox" class="rounded border-slate-300 text-primary-500 focus:ring-primary-500" :aria-label="$t('选择 {0}', file.name)" :checked="isSelected(file)" @change="toggleFileSelection(file)" />
               </label>
               <div :class="['list-icon', file.isDir ? 'bg-amber-400' : 'bg-blue-400']">
                 <i :class="getFileIcon(file)" class="text-white text-base"></i>
