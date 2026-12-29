@@ -29,6 +29,8 @@ isrvd_get "/apisix/routes"
 
 请求体中的 `id`、`consumers`、`create_time`、`update_time` 会被忽略。
 
+在控制台新建或修改内联上游节点时，主机和端口须同时填写。端口只接受 1 到 65535 之间的十进制整数。选中转发规则后手动修改端口也会校验，填写有误时无法提交。
+
 内联 `upstream` 的 Host 配置（引用 `upstream_id` 时由该上游统一管理）：
 
 | 字段 | 类型 | 说明 |

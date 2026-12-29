@@ -53,6 +53,8 @@ isrvd_get "/caddy/routes?server=srv0&snapshot=true"  # 列表与版本快照
 | `rewrite` | URI 重写 |
 | `headers` | 请求头/响应头操作 |
 
+控制台的反向代理表单会逐行检查普通上游地址（如 `backend:8080`、`[::1]:443`）。端口须为 1 到 65535 之间的十进制整数，填写有误时界面会提示行号并阻止提交。Unix 套接字、动态端口占位符和自定义 JSON 仍交给 Caddy 处理。
+
 ## 查看路由详情
 
 ```bash

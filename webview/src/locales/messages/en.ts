@@ -1083,7 +1083,7 @@ const messages: Record<string, string> = {
     '请选择要引用的上游对象': 'Select the upstream to reference',
     '请填写上游主机和端口': 'Enter the upstream host and port',
     '上游主机和端口需要同时填写': 'Upstream host and port must be filled together',
-    '上游端口必须为数字': 'The upstream port must be a number',
+    '上游端口必须是 1 到 65535 之间的整数': 'Enter an upstream port from 1 to 65535 using whole numbers only.',
     '无节点': 'No nodes',
     '未命名上游': 'Unnamed upstream',
     '描述: {0}': 'Description: {0}',

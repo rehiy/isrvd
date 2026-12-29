@@ -529,7 +529,7 @@ describe('views/apisix/widget', () => {
             expect(wrapper.get('[role="alert"]').text()).toContain('第 2 行的上游主机')
             expect(create).not.toHaveBeenCalled()
             await hosts[1].setValue(' second ')
-            for (const port of ['', '0', '1.5', '65536']) {
+            for (const port of ['', '0', '1.5', '1e3', '65536']) {
                 await ports[1].setValue(port)
                 await submit().trigger('click')
                 expect(create).not.toHaveBeenCalled()
@@ -594,7 +594,11 @@ describe('views/apisix/widget', () => {
         }
     })
 
-    it('does not replace an inline APISIX port when typing an address with one forwarding rule', async () => {
+    it.each([
+        { invalid: '0', valid: 1 },
+        { invalid: '65536', valid: 65535 },
+        { invalid: '1.5', valid: 18888 },
+    ])('keeps the inline APISIX port when typing a forwarding address and rejects $invalid until corrected to $valid', async ({ invalid, valid }) => {
         const pinia = createPinia()
         const portal = usePortal(pinia)
         vi.spyOn(portal, 'hasPerm').mockImplementation(key => ['GET /api/node/nodes', 'GET /api/apisix/route/:id'].includes(key))
@@ -616,13 +620,19 @@ describe('views/apisix/widget', () => {
             await wrapper.vm.show(route, [])
             await flushPromises()
             await wrapper.get('input[role="combobox"]').setValue('127.0.0.1')
-            const port = wrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]')
-            expect(port.element.value).toBe('8888')
-            await port.setValue('18888')
-            await wrapper.get('button.btn-indigo[aria-busy]').trigger('click')
+            const port = () => wrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]')
+            const submit = () => wrapper.get('button.btn-indigo[aria-busy]').trigger('click')
+            expect(port().element.value).toBe('8888')
+            await port().setValue(invalid)
+            await submit()
+            await flushPromises()
+            expect(update).not.toHaveBeenCalled()
+            expect(wrapper.emitted('success')).toBeUndefined()
+            await port().setValue(String(valid))
+            await submit()
             await flushPromises()
             expect(update).toHaveBeenCalledExactlyOnceWith('r1', expect.objectContaining({
-                upstream: expect.objectContaining({ nodes: [{ host: '127.0.0.1', port: 18888, weight: 1 }] }),
+                upstream: expect.objectContaining({ nodes: [{ host: '127.0.0.1', port: valid, weight: 1 }] }),
             }))
         } finally {
             wrapper.unmount()

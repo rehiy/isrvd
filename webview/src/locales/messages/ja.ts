@@ -1926,8 +1926,8 @@ const messages: Record<string, string> = {
     '请填写上游主机和端口': 'アップストリームのホストとポートを入力してください',
     // Upstream host and port must be filled together
     '上游主机和端口需要同时填写': 'アップストリームのホストとポートを同時に入力する必要があります',
-    // The upstream port must be a number
-    '上游端口必须为数字': 'アップストリームポートは数値である必要があります',
+    // Enter an upstream port from 1 to 65535 using whole numbers only.
+    '上游端口必须是 1 到 65535 之间的整数': 'アップストリームのポートは 1 から 65535 までの整数で入力してください。',
     // No nodes
     '无节点': 'ノードなし',
     // Unnamed upstream

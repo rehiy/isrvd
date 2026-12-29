@@ -50,6 +50,11 @@ export function formatHostPort(host: string, port = ''): string {
     return `${literal.includes(':') ? `[${literal}]` : literal}:${service}`
 }
 
+export function isValidPort(value: string): boolean {
+    const port = Number(value)
+    return /^\d+$/.test(value.trim()) && port >= 1 && port <= 65535
+}
+
 export const formatFileSize = (bytes: number): string => {
     if (bytes === 0) {
         return '0 B'

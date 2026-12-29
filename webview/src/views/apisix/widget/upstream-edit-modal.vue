@@ -17,6 +17,7 @@ import type {
 } from '@/service/types'
 
 import { hasUpstreamTimeout, normalizeUpstreamFormNodes, normalizeUpstreamScheme, normalizeUpstreamType, UPSTREAM_SCHEME_OPTIONS, upstreamAdvancedSummary, upstreamHostError } from '@/helper/apisix'
+import { isValidPort } from '@/helper/format'
 import { defaultPortForHost, findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
 import type { UpstreamTarget } from '@/helper/upstream-targets'
 
@@ -227,12 +228,12 @@ class UpstreamEditModal extends Vue {
             if (!host) {
                 return { error: this.$t('请填写第 {0} 行的上游主机', index + 1) }
             }
-            const port = Number(rawPort)
-            if (!/^\d+$/.test(rawPort) || port < 1 || port > 65535) {
+            if (!isValidPort(rawPort)) {
                 return { error: this.$t('第 {0} 行的端口必须是 1 到 65535 之间的整数', index + 1) }
             }
             nodes.push({
-                host, port,
+                host,
+                port: Number(rawPort),
                 weight: Number(node.weight) >= 0 ? Number(node.weight) : 1
             })
         }
@@ -388,7 +389,7 @@ export default toNative(UpstreamEditModal)
             <div class="col-span-12 sm:col-span-5 md:col-span-3">
               <label class="form-label">Port</label>
               <ContainerPortSelect v-if="canLoadUpstreamTargets" v-model="node.port" :port-options="getPortOptions(node)" :placeholder="$t('请输入端口')" />
-              <input v-else v-model="node.port" type="number" min="1" max="65535" class="input" :placeholder="$t('请输入端口')" />
+              <input v-else v-model="node.port" type="text" inputmode="numeric" class="input" :placeholder="$t('请输入端口')" />
               <p class="form-help">{{ $t('例如：8080') }}</p>
             </div>
             <div class="col-span-10 sm:col-span-5 md:col-span-3">
