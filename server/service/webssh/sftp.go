@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"sync"
 
 	"github.com/pkg/sftp"
 	"github.com/rehiy/libgo/webssh"
@@ -35,21 +36,35 @@ func (s *Service) SFTPList(ctx context.Context, hostID, dirPath string) (*SFTPLi
 		return nil, fmt.Errorf("读取目录失败: %w", err)
 	}
 	files := make([]*webssh.FileInfo, 0, len(entries))
+	// 按目录顺序追加，慢链路上的符号链接查询仅占用一个并发名额。
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, 4)
 	for _, entry := range entries {
+		if ctx.Err() != nil {
+			break
+		}
 		file := &webssh.FileInfo{
 			Name: entry.Name(), Size: entry.Size(), Mode: entry.Mode().String(),
 			ModTime: entry.ModTime().Unix(), IsDir: entry.IsDir(), IsLink: entry.Mode()&os.ModeSymlink != 0,
 		}
-		if file.IsLink {
-			name := path.Join(dirPath, file.Name)
-			if target, err := conn.Stat(name); err == nil {
-				file.IsDir = target.IsDir()
-			}
-			file.LinkTarget, _ = conn.ReadLink(name)
-		}
 		files = append(files, file)
+		if file.IsLink {
+			slots <- struct{}{}
+			wg.Go(func() {
+				defer func() { <-slots }()
+				name := path.Join(dirPath, file.Name)
+				if target, err := conn.Stat(name); err == nil {
+					file.IsDir = target.IsDir()
+				}
+				file.LinkTarget, _ = conn.ReadLink(name)
+			})
+		}
 	}
-	return &SFTPListResult{Path: dirPath, Files: files}, ctx.Err()
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return &SFTPListResult{Path: dirPath, Files: files}, nil
 }
 
 // SFTPOpen 打开可取消的远程文件流，调用方负责关闭。
@@ -78,6 +93,11 @@ func (s *Service) SFTPOpen(ctx context.Context, hostID, filePath string) (io.Rea
 type sftpFile struct {
 	io.ReadCloser
 	closeConn func()
+}
+
+// WriteTo 保留底层 SFTP 文件的并发读取能力，响应层仍负责限制写出长度。
+func (f *sftpFile) WriteTo(dst io.Writer) (int64, error) {
+	return io.Copy(dst, f.ReadCloser)
 }
 
 func (f *sftpFile) Close() error {

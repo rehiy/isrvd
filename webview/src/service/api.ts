@@ -675,8 +675,8 @@ class ApiService {
         })
     }
 
-    dockerContainerStats(id: string) {
-        return http.get<DockerContainerStats>(`docker/container/${id}/stats`)
+    dockerContainerStats(id: string, signal?: AbortSignal) {
+        return http.get<DockerContainerStats>(`docker/container/${id}/stats`, { signal, timeout: 10_000 })
     }
 
     // ==================== 容器文件管理 ====================

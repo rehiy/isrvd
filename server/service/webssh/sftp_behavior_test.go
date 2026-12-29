@@ -135,9 +135,13 @@ func TestSFTPFileOperations(t *testing.T) {
 	if err != nil || size != 11 {
 		t.Fatalf("SFTPOpen = %v, %d, %v", file, size, err)
 	}
-	data, _ := io.ReadAll(file)
-	if string(data) != "hello world" {
-		t.Fatalf("SFTPOpen content = %q", data)
+	stream, ok := file.(io.WriterTo)
+	if !ok {
+		t.Fatal("SFTPOpen lost concurrent WriteTo support")
+	}
+	var body strings.Builder
+	if n, err := stream.WriteTo(&body); err != nil || n != size || body.String() != "hello world" {
+		t.Fatalf("SFTPOpen content = %q, %d, %v", body.String(), n, err)
 	}
 	if err := file.Close(); err != nil {
 		t.Fatal(err)

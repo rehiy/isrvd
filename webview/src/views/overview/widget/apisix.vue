@@ -97,7 +97,7 @@ class ApisixOverview extends Vue {
             }
 
             const results = await Promise.allSettled(requests)
-            this.info = results.some(result => result.status === 'rejected') ? null : info
+            this.info = results.every(result => result.status === 'rejected') ? null : info
         } catch {
             this.info = null
         }
@@ -139,7 +139,7 @@ export default toNative(ApisixOverview)
       <dl v-else-if="info" class="resource-service-summary">
         <div v-for="card in visibleStatCards" :key="card.key">
           <dt><i :class="['fas', card.icon]" aria-hidden="true"></i>{{ $t(card.label) }}</dt>
-          <dd>{{ info[card.key] ?? 0 }}</dd>
+          <dd>{{ info[card.key] ?? '—' }}</dd>
         </div>
       </dl>
       <p v-else class="text-xs text-amber-700" :title="$t('请确认 APISIX 服务是否正常运行')" role="status">{{ $t('无法获取 APISIX 信息') }}</p>
