@@ -3,13 +3,21 @@ import { Component, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
+// 类型 → 图标；未登记的类型按成功处理
+const ICONS: Record<string, string> = { error: 'fa-circle-exclamation', warning: 'fa-triangle-exclamation' }
+
 @Component
 class NotificationManager extends Vue {
     portal = usePortal()
 
     // ─── 方法 ───
     notificationIcon(type: string) {
-        return type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'
+        return ICONS[type] ?? 'fa-circle-check'
+    }
+
+    // 错误与警告需要立即播报，其余为状态提示
+    notificationRole(type: string) {
+        return type in ICONS ? 'alert' : 'status'
     }
 }
 
@@ -21,10 +29,13 @@ export default toNative(NotificationManager)
     <div v-if="portal.notifications.length" class="notification-stack">
       <TransitionGroup name="notification">
         <div v-for="item in portal.notifications" :key="item.id" :data-type="item.type" class="notification">
-          <div class="row-icon" aria-hidden="true">
-            <i :class="['fas', notificationIcon(item.type)]"></i>
+          <div class="notification-icon">
+            <div class="row-icon" aria-hidden="true">
+              <i :class="['fas', notificationIcon(item.type)]"></i>
+            </div>
+            <span v-if="item.count > 1" class="notification-count">{{ item.count > 99 ? '99+' : item.count }}</span>
           </div>
-          <span :role="item.type === 'error' ? 'alert' : 'status'" class="notification-message">{{ item.message }}<span v-if="item.count > 1" class="badge-xs notification-count">×{{ item.count }}</span></span>
+          <span :role="notificationRole(item.type)" class="notification-message">{{ item.message }}</span>
           <button type="button" :aria-label="$t('关闭')" class="btn-icon-sm" @click="portal.clearNotification(item.id)">
             <i class="fas fa-times" aria-hidden="true"></i>
           </button>

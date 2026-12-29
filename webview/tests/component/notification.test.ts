@@ -41,11 +41,12 @@ describe('component/notification', () => {
         })
         try {
             expect(wrapper.text()).toContain('请求失败')
-            expect(wrapper.text()).not.toContain('×')
+            expect(wrapper.find('.notification-count').exists()).toBe(false)
 
             ui.showNotification('error', '请求失败')
             await wrapper.vm.$nextTick()
-            expect(wrapper.text()).toContain('请求失败×2')
+            expect(wrapper.text()).toContain('请求失败')
+            expect(wrapper.get('.notification-count').text()).toBe('2')
         } finally {
             wrapper.unmount()
         }
