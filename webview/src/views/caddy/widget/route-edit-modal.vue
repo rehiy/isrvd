@@ -11,7 +11,7 @@ import { findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-ta
 import type { UpstreamTarget } from '@/helper/upstream-targets'
 
 import ContainerPortSelect from '@/component/docker/container-port-select.vue'
-import CodeEditor from '@/component/lazy-code-editor'
+import CodeEditor from '@/component/coder'
 import BaseModal from '@/component/modal.vue'
 import ToggleCard from '@/component/toggle-card.vue'
 import UpstreamTargetSelect from '@/component/upstream/upstream-target-select.vue'

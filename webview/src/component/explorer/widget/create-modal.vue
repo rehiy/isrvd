@@ -2,7 +2,7 @@
 import { useId } from 'vue'
 import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
-import CodeEditor from '@/component/lazy-code-editor'
+import CodeEditor from '@/component/coder'
 import BaseModal from '@/component/modal.vue'
 
 import type { ExplorerAdapter } from '../types'

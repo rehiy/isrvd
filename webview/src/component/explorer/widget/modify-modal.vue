@@ -3,7 +3,7 @@ import { Component, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
-import CodeEditor from '@/component/lazy-code-editor'
+import CodeEditor from '@/component/coder'
 import BaseModal from '@/component/modal.vue'
 
 import type { ExplorerAdapter, FileInfo } from '../types'

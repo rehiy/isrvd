@@ -8,7 +8,7 @@ import type { CronJob, CronJobCreate, CronTypeInfo, DockerContainerInfo, DockerI
 
 import ContainerSelect from '@/component/docker/container-select.vue'
 import ImageSelect from '@/component/docker/image-select.vue'
-import CodeEditor from '@/component/lazy-code-editor'
+import CodeEditor from '@/component/coder'
 import BaseModal from '@/component/modal.vue'
 import ToggleCard from '@/component/toggle-card.vue'
 

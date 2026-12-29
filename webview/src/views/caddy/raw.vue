@@ -7,7 +7,7 @@ import api from '@/service/api'
 
 import { caddyConfigReloadConfirm } from '@/helper/caddy'
 
-import CodeEditor from '@/component/code-editor.vue'
+import CodeEditor from '@/component/coder'
 
 @Component({
     components: { CodeEditor }
