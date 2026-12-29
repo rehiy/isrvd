@@ -6,7 +6,7 @@ import { usePortal } from '@/stores'
 import Dropdown from '@/component/dropdown.vue'
 
 /**
- * 语言切换：头部独立下拉，触发按钮只显示地球图标；登录页不提供入口，按浏览器语言自动识别。
+ * 语言切换：头部与登录页共用的独立下拉，触发按钮只显示地球图标。
  * 语言列表来自 locales/messages 目录，新增语言后自动出现，无需改动。
  */
 @Component({
@@ -36,7 +36,7 @@ export default toNative(LocaleSwitch)
 <template>
   <Dropdown v-model:open="open" placement="bottom" align="right" :close-on-click="true" max-height="320px">
     <template #trigger="{ toggle }">
-      <button type="button" class="btn btn-ghost header-btn" :title="$t('切换语言') + ' · ' + currentLabel" @click="toggle">
+      <button type="button" class="btn btn-ghost header-btn" :title="$t('切换语言') + ' · ' + currentLabel" :aria-label="$t('切换语言') + ' · ' + currentLabel" :aria-expanded="open" @click="toggle">
         <i class="fas fa-globe w-4 text-center" aria-hidden="true"></i>
         <!-- 与其它头部下拉（节点切换、用户菜单）保持一致的下拉指示 -->
         <i class="fas fa-chevron-down header-btn-caret hidden sm:inline" :class="{ 'rotate-180': open }" aria-hidden="true"></i>

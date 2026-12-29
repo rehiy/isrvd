@@ -2,6 +2,10 @@
 
 ## 登录
 
+登录页右上角可切换主题和语言，浏览器会记住选择。窄屏下工具条随页面滚动。启用系统的「减少动态效果」后，登录表单和完整的彩色标识会直接显示。
+
+在登录页空白处按空格可打开「iSrvd 跑酷」，游戏跟随登录页的语言和主题。游戏区域获得焦点时，按空格、↑ 或 W 跳跃，按 ↓ 或 S 下蹲或加速落地，按 Esc 关闭。点击游戏区域也可以跳跃。游戏结束后按空格、回车或点击「再玩一次」即可重玩。最高分只保存在当前浏览器。游戏打开期间焦点留在弹窗内，在登录表单中输入空格不会触发游戏。
+
 ```bash
 isrvd_post "/account/login" '{"username":"<USER>","password":"<PASS>"}'
 ```
@@ -14,7 +18,7 @@ isrvd_post "/account/login" '{"username":"<USER>","password":"<PASS>"}'
 {"username":"<USER>","twoFactorRequired":true}
 ```
 
-随后携带认证器验证码再次登录：
+控制台会自动聚焦验证码输入框。修改用户名或密码会清空验证码并返回密码验证步骤。使用脚本时，携带认证器验证码再次登录：
 
 ```bash
 isrvd_post "/account/login" '{"username":"<USER>","password":"<PASS>","totpCode":"123456"}'

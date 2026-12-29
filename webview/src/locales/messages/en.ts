@@ -316,6 +316,17 @@ const messages: Record<string, string> = {
     '切换语言': 'Switch language',
     '切换主题': 'Switch theme',
 
+    // ─── 登录页跑酷彩蛋 ───
+    'iSrvd 跑酷': 'iSrvd RUN',
+    '速度 {0}×': 'Speed {0}×',
+    '得分 {0}': 'Score {0}',
+    '最高分 {0}': 'Best {0}',
+    '游戏结束': 'Game over',
+    '再玩一次': 'Play again',
+    '空格键': 'Space',
+    '跳跃': 'Jump',
+    '下蹲或快速落地': 'Duck or drop',
+
     // ─── 通用交互 ───
     '确认操作': 'Confirm',
     '确认': 'Confirm',

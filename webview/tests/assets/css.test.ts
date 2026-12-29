@@ -65,5 +65,39 @@ describe('assets', () => {
     it('declares light theme tokens and dark overrides', () => {
         expect(css('light.css')).toContain('--color-primary-500: #0ea5e9')
         expect(css('dark.css')).toContain('--color-primary-500')
+        expect(css('light.css')).toContain('--brand-accent:')
+        expect(css('light.css')).toContain('--shell-ambient:')
+        expect(css('dark.css')).toContain('--brand-accent:')
+        expect(css('dark.css')).toContain('--shell-ambient:')
+        expect(css('light_components.css')).toContain('.app-shell')
+    })
+
+    it('keeps fixed navigation viewport-relative during workspace entry', () => {
+        const styles = css('light_components.css')
+        const workspace = styles.match(/\.app-workspace \{\s*animation: ([^;]+);/)?.[1]
+        expect(workspace).toMatch(/^fadeIn\b/)
+        const fade = css('light.css').match(/@keyframes fadeIn \{([\s\S]*?)\n\}/)?.[1]
+        expect(fade).toBeDefined()
+        expect(fade).not.toMatch(/\b(?:transform|translate|scale)\s*:/)
+    })
+
+    it('releases the login card clip after entry', () => {
+        const styles = css('light_components.css')
+        expect(styles).toContain('@keyframes loginCardUnfold')
+        expect(styles).toContain('@keyframes loginSlotAssemble')
+        expect(styles).toContain('@keyframes loginInputTrace')
+        const unfold = styles.match(/animation: loginCardUnfold ([^;]+);/)?.[1]
+        expect(unfold).toBeDefined()
+        expect(unfold).not.toMatch(/\b(?:both|forwards)\b/)
+    })
+
+    it('leaves room for focus rings and wrapping custom sign-in labels', () => {
+        const styles = css('light_components.css')
+        const frame = styles.match(/\.login-input-frame \{([^}]+)\}/)?.[1]
+        expect(frame).toBeDefined()
+        expect(frame).not.toMatch(/overflow-(?:hidden|clip)/)
+        const button = styles.match(/\.btn\.login-alt-btn \{([^}]+)\}/)?.[1]
+        expect(button).toContain('wrap-anywhere')
+        expect(button).toContain('min-height: var(--form-control-height)')
     })
 })

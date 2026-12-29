@@ -152,7 +152,7 @@ export default toNative(NavigationBar)
     @keydown.esc="mobileOpen && closeMobileSidebar()"
   >
     <!-- Logo 区域 -->
-    <div class="h-16 flex items-center border-b border-slate-200/50" :class="desktopCollapsed ? 'justify-center' : 'px-4'">
+    <div class="app-sidebar-brand h-16 flex items-center" :class="desktopCollapsed ? 'justify-center' : 'px-4'">
       <div class="flex items-center space-x-3 flex-1 min-w-0" :class="desktopCollapsed ? 'justify-center flex-none' : ''">
         <img
           src="@/assets/logo.svg"
@@ -512,7 +512,7 @@ export default toNative(NavigationBar)
     </nav>
 
     <!-- 底部工具条：GitHub 链接 + API 文档 + 折叠按钮 -->
-    <div class="border-t border-slate-200/50 p-3" :class="desktopCollapsed ? 'space-y-1' : 'flex items-center gap-2'">
+    <div class="app-sidebar-footer p-3" :class="desktopCollapsed ? 'space-y-1' : 'flex items-center gap-2'">
       <a
         href="https://github.com/rehiy/isrvd"
         target="_blank"

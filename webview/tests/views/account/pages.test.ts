@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,7 +9,10 @@ import { consumeOIDCReturnTarget } from '@/helper/oidc'
 import { loginWithPasskey, PasskeyLocalError } from '@/helper/webauthn'
 
 import LocaleSwitch from '@/component/locale-switch.vue'
+import LoginRunner from '@/views/account/login-runner.vue'
 import Login from '@/views/account/login.vue'
+
+import { loadLocale, translate } from '@/locales'
 
 vi.mock('@/service/api', () => ({
     default: {
@@ -60,6 +63,40 @@ describe('views/account', () => {
         } finally {
             wrapper.unmount()
             portal.clearAuth()
+        }
+    })
+    it('focuses the TOTP field and discards the previous code when the password changes', async () => {
+        const pinia = createPinia()
+        usePortal(pinia).passwordDisabled = false
+        const login = vi.mocked(api.accountLogin).mockReset()
+        const challenge = { success: true, payload: { username: 'alice', twoFactorRequired: true } }
+        login.mockResolvedValueOnce(challenge).mockResolvedValueOnce(challenge)
+        const wrapper = mount(Login, {
+            attachTo: document.body,
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key } }
+        })
+        try {
+            await wrapper.get('#username').setValue('alice')
+            const password = wrapper.get<HTMLInputElement>('#password')
+            await password.setValue('fixture')
+            password.element.focus()
+            await wrapper.get('form').trigger('submit')
+            await flushPromises()
+            const code = wrapper.get('#totp-code')
+            const submit = wrapper.get<HTMLButtonElement>('button[type="submit"]')
+            expect(document.activeElement).toBe(code.element)
+            expect(wrapper.get('.login-stage').attributes('data-focus')).toBe('totp')
+            expect(submit.element.disabled).toBe(true)
+            await code.setValue('123456')
+            expect(submit.element.disabled).toBe(false)
+            await password.setValue('changed')
+            expect(wrapper.find('#totp-code').exists()).toBe(false)
+            await wrapper.get('form').trigger('submit')
+            await flushPromises()
+            expect(login).toHaveBeenLastCalledWith({ username: 'alice', password: 'changed', totpCode: undefined })
+            expect(wrapper.get<HTMLInputElement>('#totp-code').element.value).toBe('')
+        } finally {
+            wrapper.unmount()
         }
     })
     it('keeps the password form hidden until the server enables it', async () => {
@@ -134,6 +171,118 @@ describe('views/account', () => {
         } finally {
             wrapper.unmount()
             document.documentElement.lang = originalLang
+        }
+    })
+    it('renders rapid-assembly slots, colorful logo dock, autofill attributes, and reactive focus aura', async () => {
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        portal.passwordDisabled = false
+        portal.passkeyEnabled = true
+        const wrapper = mount(Login, {
+            attachTo: document.body,
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key } }
+        })
+        try {
+            const stage = wrapper.get('.login-stage')
+            expect(stage.attributes('data-focus')).toBe('idle')
+            expect(wrapper.find('.login-toolbar button[title="切换主题"]').exists()).toBe(true)
+            expect(wrapper.find('.login-toolbar button[title^="切换语言"]').exists()).toBe(true)
+            expect(wrapper.find('.login-brand-dock svg.login-logo[aria-label="iSrvd"]').exists()).toBe(true)
+            expect(wrapper.findAll('.login-logo-stroke')).toHaveLength(2)
+            expect(wrapper.findAll('.login-logo-glyph')).toHaveLength(6)
+            expect(wrapper.findAll('.login-slot').length).toBeGreaterThanOrEqual(6)
+
+            const username = wrapper.get('#username')
+            const password = wrapper.get('#password')
+            expect(username.attributes('autocomplete')).toBe('username')
+            expect(password.attributes('autocomplete')).toBe('current-password')
+
+            await username.trigger('focus')
+            expect(stage.attributes('data-focus')).toBe('username')
+            await password.trigger('focus')
+            expect(stage.attributes('data-focus')).toBe('password')
+            await username.trigger('blur')
+            expect(stage.attributes('data-focus')).toBe('password')
+            await password.trigger('blur')
+            expect(stage.attributes('data-focus')).toBe('idle')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+    it('isolates runner shortcuts and keeps keyboard focus inside the dialog until Escape', async () => {
+        const pinia = createPinia()
+        usePortal(pinia).passwordDisabled = false
+        const wrapper = mount(Login, {
+            attachTo: document.body,
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key } }
+        })
+        const keydown = (key: string, extra: KeyboardEventInit = {}) => {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra })
+            document.activeElement?.dispatchEvent(event)
+            return event.defaultPrevented
+        }
+        try {
+            const username = wrapper.get<HTMLInputElement>('#username').element
+            username.focus()
+            expect(keydown(' ')).toBe(false)
+            username.blur()
+            expect(keydown(' ', { ctrlKey: true })).toBe(false)
+            expect(keydown(' ')).toBe(true)
+            await vi.dynamicImportSettled()
+            await flushPromises()
+
+            const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="iSrvd 跑酷"]')
+            expect(dialog).toBeTruthy()
+            expect(document.documentElement.classList.contains('modal-open')).toBe(true)
+            expect(wrapper.get('.login-shell').attributes('inert')).toBe('true')
+            expect(wrapper.get('.login-toolbar').attributes('inert')).toBe('true')
+            expect(document.activeElement).toBe(dialog?.querySelector('.login-runner-stage'))
+            expect(keydown('w', { metaKey: true })).toBe(false)
+            expect(keydown('s', { ctrlKey: true })).toBe(false)
+            expect(keydown(' ')).toBe(true)
+            dialog?.querySelector('button')?.focus()
+            expect(keydown(' ')).toBe(false)
+            expect(keydown('Tab', { shiftKey: true })).toBe(true)
+            expect(dialog?.contains(document.activeElement)).toBe(true)
+            username.focus()
+            expect(dialog?.contains(document.activeElement)).toBe(true)
+
+            expect(keydown('Escape')).toBe(true)
+            await flushPromises()
+            expect(document.querySelector('.login-runner-panel')).toBeNull()
+            expect(document.documentElement.classList.contains('modal-open')).toBe(false)
+            expect(wrapper.get('.login-shell').attributes('inert')).not.toBe('true')
+            username.focus()
+            expect(document.activeElement).toBe(username)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+    it.each([
+        ['zh-Hans', 'iSrvd 跑酷', '速度 1.0×', '得分 00000', '最高分 00042', '空格键', '跳跃', '游戏结束', '再玩一次'],
+        ['zh-Hant', 'iSrvd 跑酷', '速度 1.0×', '得分 00000', '最高分 00042', '空白鍵', '跳躍', '遊戲結束', '再玩一次'],
+        ['en', 'iSrvd RUN', 'Speed 1.0×', 'Score 00000', 'Best 00042', 'Space', 'Jump', 'Game over', 'Play again'],
+        ['ja', 'iSrvd ラン', '速度 1.0倍', 'スコア 00000', 'ハイスコア 00042', 'スペース', 'ジャンプ', 'ゲームオーバー', 'もう一度プレイ']
+    ])('localizes runner controls, scores and replay in %s', async (locale, title, speed, score, best, space, jump, over, replay) => {
+        await loadLocale(locale)
+        vi.spyOn(Storage.prototype, 'getItem').mockReturnValue('42')
+        vi.stubGlobal('requestAnimationFrame', () => 0)
+        const wrapper = mount(LoginRunner, {
+            attachTo: document.body,
+            global: { mocks: { $t: (key: string, ...args: unknown[]) => translate(key, locale, ...args) } }
+        })
+        try {
+            await flushPromises()
+            const dialog = document.querySelector('.login-runner-panel')
+            expect(dialog?.getAttribute('aria-label')).toBe(title)
+            for (const label of [speed, score, best, space, jump]) {
+                expect(dialog?.textContent).toContain(label)
+            }
+            await wrapper.setData({ gameOver: true })
+            expect(dialog?.querySelector('[role="status"]')?.textContent).toBe(over)
+            expect(dialog?.querySelector('.login-runner-over button')?.textContent?.trim()).toBe(replay)
+        } finally {
+            wrapper.unmount()
         }
     })
 })
