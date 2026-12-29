@@ -7,7 +7,7 @@ import type { AuditLog } from '@/service/types'
 
 import { formatLocalDateTime } from '@/helper/format'
 
-import CodeEditor from '@/component/code-editor.vue'
+import CodeEditor from '@/component/lazy-code-editor'
 import BaseModal from '@/component/modal.vue'
 import PageSearch from '@/component/page-search.vue'
 

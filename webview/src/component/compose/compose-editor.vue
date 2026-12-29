@@ -1,7 +1,7 @@
 <script lang="ts">
 import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
 
-import CodeEditor from '@/component/code-editor.vue'
+import CodeEditor from '@/component/lazy-code-editor'
 
 @Component({
     components: { CodeEditor },

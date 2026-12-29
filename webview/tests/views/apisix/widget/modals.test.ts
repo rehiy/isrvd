@@ -7,7 +7,6 @@ import { usePortal } from '@/stores'
 import api from '@/service/api'
 import type { ApisixRoute } from '@/service/types'
 
-import CodeEditor from '@/component/code-editor.vue'
 import ConsumerEditModal from '@/views/apisix/widget/consumer-edit-modal.vue'
 import PluginConfigPanel from '@/views/apisix/widget/plugin-config-panel.vue'
 import RouteEditModal from '@/views/apisix/widget/route-edit-modal.vue'
@@ -286,7 +285,10 @@ describe('views/apisix/widget', () => {
         vi.spyOn(api, 'apisixRouteInspect').mockResolvedValue({ success: true, payload: route })
         const update = vi.spyOn(api, 'apisixRouteUpdate').mockResolvedValue({ success: true })
         const wrapper = mount(RouteEditModal, {
-            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true, CodeEditor: true } },
+            global: {
+                plugins: [pinia], mocks: { $t: (key: string) => key },
+                stubs: { Teleport: true, CodeEditor: { name: 'CodeEditor', props: ['modelValue'], template: '<div />' } },
+            },
         })
         try {
             await wrapper.vm.show(route, [])
@@ -301,7 +303,7 @@ describe('views/apisix/widget', () => {
             const description = wrapper.get<HTMLTextAreaElement>('textarea:not(.font-mono)')
             expect(description.isVisible()).toBe(true)
             expect(description.element.value).toBe('Primary API')
-            const editor = wrapper.getComponent(CodeEditor)
+            const editor = wrapper.getComponent({ name: 'CodeEditor' })
             expect(editor.isVisible()).toBe(false)
 
             await plugins.trigger('click')
