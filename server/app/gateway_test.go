@@ -44,8 +44,13 @@ func TestGatewayBootstrapSkipsLocalBusinessProbes(t *testing.T) {
 			accountSvc: accountService, overviewSvc: overview.NewService(),
 		},
 	}
-	var calls int
+	var calls, dockerCalls int
 	app.availability.Store(&availableServices{probes: map[string]func(context.Context) bool{
+		"compose": nil,
+		"docker": func(context.Context) bool {
+			dockerCalls++
+			return dockerCalls == 1
+		},
 		"apisix": func(context.Context) bool {
 			calls++
 			return true
@@ -88,11 +93,17 @@ func TestGatewayBootstrapSkipsLocalBusinessProbes(t *testing.T) {
 	}
 	local := &BootstrapResponse{}
 	app.fillBootstrap(t.Context(), "owner", true, local)
+	if dockerCalls != 1 || !local.Probe.Docker || !local.Probe.Compose {
+		t.Fatalf("expected a shared engine probe, got %+v (%d calls)", local.Probe, dockerCalls)
+	}
 	if calls != 1 || !local.Probe.Apisix || !local.Probe.Node {
 		t.Fatal("local bootstrap lost a business probe or the node capability")
 	}
 	app.options = StartOptions{}
 	app.fillBootstrap(t.Context(), "owner", true, local)
+	if dockerCalls != 2 || local.Probe.Docker || local.Probe.Compose {
+		t.Fatal("Docker and Compose should reflect the latest failed probe")
+	}
 	if local.Probe.Node {
 		t.Fatal("local bootstrap exposes the node capability without center routes")
 	}

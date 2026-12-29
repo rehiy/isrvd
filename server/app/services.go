@@ -125,7 +125,8 @@ func (app *App) startServices(previous *serviceGeneration) {
 	if g.composeSvc, err = compose.NewService(dockerRaw, g.swarmSvc.Raw(), http.DefaultClient); err != nil {
 		logman.Warn("Compose service unavailable", "error", err)
 	} else {
-		available.markReady("compose", g.composeSvc.CheckAvailability)
+		// Compose 使用同一个 Docker 客户端，启动数据复用本轮引擎探活。
+		available.markReady("compose", nil)
 	}
 	cfg := g.cfg
 	g.cronSvc = cron.NewService(app.lifecycleCtx, cfg, dockerRaw, app.cronRuntime)

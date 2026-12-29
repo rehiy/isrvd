@@ -4,6 +4,7 @@ package docker
 import (
 	"context"
 	"fmt"
+	"sync"
 
 	"github.com/rehiy/libgo/logman"
 
@@ -121,18 +122,31 @@ func (s *Service) Info(ctx context.Context) (*DockerInfo, error) {
 		}
 	}
 
-	images, err := s.docker.ImageList(ctx, true)
-	if err != nil {
-		logman.Warn("ImageList failed", "error", err)
-	}
-	volumes, err := s.docker.VolumeList(ctx)
-	if err != nil {
-		logman.Warn("VolumeList failed", "error", err)
-	}
-	networks, err := s.docker.NetworkList(ctx)
-	if err != nil {
-		logman.Warn("NetworkList failed", "error", err)
-	}
+	// 必选项成功后并行读取三个独立的统计项，各自失败只影响自己的计数。
+	var imagesTotal, volumesTotal, networksTotal int64
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		images, err := s.docker.ImageList(ctx, true)
+		if err != nil {
+			logman.Warn("ImageList failed", "error", err)
+		}
+		imagesTotal = int64(len(images))
+	})
+	wg.Go(func() {
+		volumes, err := s.docker.VolumeList(ctx)
+		if err != nil {
+			logman.Warn("VolumeList failed", "error", err)
+		}
+		volumesTotal = int64(len(volumes))
+	})
+	wg.Go(func() {
+		networks, err := s.docker.NetworkList(ctx)
+		if err != nil {
+			logman.Warn("NetworkList failed", "error", err)
+		}
+		networksTotal = int64(len(networks))
+	})
+	wg.Wait()
 
 	var mirrors []string
 	if daemonInfo.RegistryConfig != nil {
@@ -143,9 +157,9 @@ func (s *Service) Info(ctx context.Context) (*DockerInfo, error) {
 		ContainersRunning:  running,
 		ContainersStopped:  stopped,
 		ContainersPaused:   paused,
-		ImagesTotal:        int64(len(images)),
-		VolumesTotal:       int64(len(volumes)),
-		NetworksTotal:      int64(len(networks)),
+		ImagesTotal:        imagesTotal,
+		VolumesTotal:       volumesTotal,
+		NetworksTotal:      networksTotal,
 		RegistryMirrors:    mirrors,
 		IndexServerAddress: daemonInfo.IndexServerAddress,
 	}, nil

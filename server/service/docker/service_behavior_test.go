@@ -88,8 +88,8 @@ func TestDockerServiceConstructionAndInfo(t *testing.T) {
 	}
 	// 非致命的列表失败只记录告警
 	f.errorReply(http.MethodGet, "/images/json", "images failed")
-	if _, err := svc.Info(ctx); err != nil {
-		t.Fatalf("Info with image failure: %v", err)
+	if partial, err := svc.Info(ctx); err != nil || partial.ImagesTotal != 0 || partial.VolumesTotal != 1 || partial.NetworksTotal != 1 {
+		t.Fatalf("Info with image failure: %+v, %v", partial, err)
 	}
 	f.clearError(http.MethodGet, "/images/json")
 	f.errorReply(http.MethodGet, "/containers/json", "containers failed")

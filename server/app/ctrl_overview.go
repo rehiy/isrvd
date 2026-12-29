@@ -81,6 +81,8 @@ func (app *App) fillBootstrap(ctx context.Context, username string, probeLocalSe
 	resp.Probe = &overview.ProbeResponse{}
 	if probeLocalServices {
 		resp.Probe = app.overviewSvc.Probe(ctx, probes)
+		_, composeReady := probes["compose"]
+		resp.Probe.Compose = composeReady && resp.Probe.Docker
 		resp.Probe.ApisixMonitor = app.apisixMonitor != nil && app.apisixMonitor.Configured()
 		resp.Probe.CaddyMonitor = app.caddyMonitor != nil && app.caddyMonitor.Configured()
 	}
