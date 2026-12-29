@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -628,6 +628,56 @@ describe('views/apisix/widget', () => {
             wrapper.unmount()
             update.mockClear()
             vi.restoreAllMocks()
+        }
+    })
+
+    it.each([
+        { filteredRow: 0, expectedTab: '全部', expectedNetwork: '', expectedPort: 8081 },
+        { filteredRow: 1, expectedTab: 'Peer', expectedNetwork: 'ovnet', expectedPort: 8080 },
+    ])('keeps the surviving row’s filters and port after selecting a peer in row $filteredRow and removing row 0', async ({ filteredRow, expectedTab, expectedNetwork, expectedPort }) => {
+        clearUpstreamTargetCache()
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.spyOn(portal, 'hasPerm').mockImplementation(key => key !== 'GET /api/swarm/services')
+        portal.nodes = [
+            { id: 'testworker01', name: 'Peer', status: 'active', hostname: 'peer', os: 'linux', arch: 'amd64', createdAt: '', online: true, latency: 1, negotiated: true },
+        ]
+        const network = { id: 'shared', name: 'ovnet', driver: 'overlay', scope: 'swarm', subnet: '' }
+        const app = { name: 'api-b', image: 'app', state: 'running', status: 'Up', networks: ['ovnet'], created: 1 }
+        vi.mocked(api.dockerNetworkList).mockResolvedValueOnce({ success: true, payload: [network] })
+        vi.mocked(api.nodeNetworkList).mockResolvedValueOnce({ success: true, payload: [network] })
+        vi.mocked(api.dockerContainerList).mockResolvedValueOnce({ success: true, payload: [{ ...app, id: 'local', ports: ['8081/tcp'] }] })
+        vi.mocked(api.nodeContainerList).mockResolvedValueOnce({ success: true, payload: [{ ...app, id: 'remote', ports: ['8080/tcp'] }] })
+        const remaining = { host: 'api-b', port: 8081, weight: 5 }
+        const update = vi.mocked(api.apisixUpstreamUpdate).mockClear().mockResolvedValueOnce({ success: true })
+        // 使用真实 Teleport，避免校验更新时测试桩重建选择器、丢失行内状态。
+        const modal = mount(UpstreamEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key } },
+        })
+        try {
+            await modal.vm.show({ id: 'pool', name: 'Pool', type: 'roundrobin', nodes: [{ host: 'api-a', port: 8080, weight: 1 }, remaining] })
+            await flushPromises()
+            const wrapper = new DOMWrapper(document.body).get('[role="dialog"]')
+            const input = wrapper.findAll('input[role="combobox"]')[filteredRow]
+            await input.trigger('focus')
+            await wrapper.get('button[title="Peer"]').trigger('click')
+            await wrapper.get('select[aria-label="网络"]').setValue('ovnet')
+            await wrapper.get('button.select-item-primary').trigger('click')
+            await wrapper.findAll('button[title="删除节点"]')[0].trigger('click')
+            const host = wrapper.get<HTMLInputElement>('input[role="combobox"]')
+            expect(host.element.value).toBe('api-b')
+            expect(wrapper.get<HTMLSelectElement>('.panel-frame select.input').element.value).toBe(String(expectedPort))
+            await host.trigger('focus')
+            expect(wrapper.get('button[aria-pressed="true"][title]').attributes('title')).toBe(expectedTab)
+            expect(wrapper.get<HTMLSelectElement>('select[aria-label="网络"]').element.value).toBe(expectedNetwork)
+            await host.trigger('keydown', { key: 'Escape' })
+            await wrapper.get('button.btn-emerald[aria-busy]').trigger('click')
+            await flushPromises()
+            expect(update).toHaveBeenCalledExactlyOnceWith('pool', expect.objectContaining({ nodes: [{ ...remaining, port: expectedPort }] }))
+        } finally {
+            modal.unmount()
+            update.mockClear()
+            clearUpstreamTargetCache()
         }
     })
 

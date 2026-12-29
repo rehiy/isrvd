@@ -43,10 +43,17 @@ const HASH_ON_OPTIONS: Array<{ value: ApisixUpstreamHashOn; label: string; keyPl
 ]
 
 interface UpstreamRow extends ApisixRouteUpstreamFormNode {
-    isNew?: boolean
+    readonly rowKey: symbol
+    readonly isNew: boolean
+    selectedTargetKey: string
 }
 
-const createNode = (): UpstreamRow => ({ host: '', port: '', weight: 1, isNew: true })
+const createNode = (node?: ApisixRouteUpstreamFormNode): UpstreamRow => ({
+    ...(node ?? { host: '', port: '', weight: 1 }),
+    rowKey: Symbol(),
+    isNew: !node,
+    selectedTargetKey: ''
+})
 
 const defaultFormData = () => ({
     id: '',
@@ -80,7 +87,6 @@ class UpstreamEditModal extends Vue {
     upstreamTargets: UpstreamTarget[] = []
     gatewayKey = ''
     remoteTargetsLoading = false
-    selectedTargetKeys: Record<number, string> = {}
 
     private targetsAbort: AbortController | null = null
     private targetVersion = 0
@@ -130,7 +136,6 @@ class UpstreamEditModal extends Vue {
             return
         }
         this.showAdvanced = false
-        this.selectedTargetKeys = {}
         if (upstream) {
             const upstreamType = normalizeUpstreamType(upstream.type)
             this.isEditMode = true
@@ -144,7 +149,7 @@ class UpstreamEditModal extends Vue {
                 upstream_host: upstream.upstream_host || '',
                 hash_on: upstream.hash_on || 'vars',
                 key: upstream.key || (upstreamType === 'chash' ? 'remote_addr' : ''),
-                nodes: normalizeUpstreamFormNodes(upstream),
+                nodes: normalizeUpstreamFormNodes(upstream).map(createNode),
                 timeout_connect: upstream.timeout?.connect ?? '',
                 timeout_send: upstream.timeout?.send ?? '',
                 timeout_read: upstream.timeout?.read ?? ''
@@ -167,48 +172,24 @@ class UpstreamEditModal extends Vue {
             return
         }
         this.formData.nodes.splice(index, 1)
-        const nextKeys: Record<number, string> = {}
-        for (const [k, v] of Object.entries(this.selectedTargetKeys)) {
-            const idx = Number(k)
-            if (idx < index) {
-                nextKeys[idx] = v
-            } else if (idx > index) {
-                nextKeys[idx - 1] = v
-            }
-        }
-        this.selectedTargetKeys = nextKeys
     }
 
-    getPortOptions(index: number, host: string) {
-        return findTargetPortsByHost(this.upstreamTargets, host, this.selectedTargetKeys[index])
+    getPortOptions(node: UpstreamRow) {
+        return findTargetPortsByHost(this.upstreamTargets, node.host, node.selectedTargetKey)
     }
 
-    selectTarget(index: number, target: UpstreamTarget) {
-        const node = this.formData.nodes[index]
-        if (!node) {
-            return
-        }
-        this.selectedTargetKeys = { ...this.selectedTargetKeys, [index]: target.key }
+    selectTarget(node: UpstreamRow, target: UpstreamTarget) {
+        node.selectedTargetKey = target.key
         node.host = target.host
         node.port = target.defaultPort
     }
 
-    updateNode(index: number, field: 'host' | 'port', value: string) {
-        const node = this.formData.nodes[index]
-        if (!node) {
-            return
-        }
-        if (field === 'host') {
-            const nextKeys = { ...this.selectedTargetKeys }
-            delete nextKeys[index]
-            this.selectedTargetKeys = nextKeys
-        }
-        node[field] = value
-        if (field === 'host') {
-            const port = defaultPortForHost(this.upstreamTargets, value)
-            if (port || !value.trim()) {
-                node.port = port
-            }
+    updateHost(node: UpstreamRow, host: string) {
+        node.selectedTargetKey = ''
+        node.host = host
+        const port = defaultPortForHost(this.upstreamTargets, host)
+        if (port || !host.trim()) {
+            node.port = port
         }
     }
 
@@ -392,21 +373,21 @@ export default toNative(UpstreamEditModal)
           </button>
         </div>
         <div class="divide-y divide-slate-100">
-          <div v-for="(node, index) in formData.nodes" :key="index" class="grid grid-cols-12 gap-2 p-3 items-start">
+          <div v-for="(node, index) in formData.nodes" :key="node.rowKey" class="grid grid-cols-12 gap-2 p-3 items-start">
             <div class="col-span-12 md:col-span-5">
               <label class="form-label">Host</label>
               <UpstreamTargetSelect
                 v-if="canLoadUpstreamTargets" v-model:gateway-key="gatewayKey" gateway="apisix"
                 :model-value="node.host" :port="String(node.port || '')" :targets="upstreamTargets"
-                :selected-key="selectedTargetKeys[index]" :remote-loading="remoteTargetsLoading"
-                @update:model-value="updateNode(index, 'host', $event)" @select-target="selectTarget(index, $event)"
+                :selected-key="node.selectedTargetKey" :remote-loading="remoteTargetsLoading"
+                @update:model-value="updateHost(node, $event)" @select-target="selectTarget(node, $event)"
               />
               <input v-else v-model="node.host" type="text" class="input" :placeholder="$t('请输入 Host（IP 或域名）')" />
               <p class="form-help">{{ $t('例如：127.0.0.1 或 nginx') }}</p>
             </div>
             <div class="col-span-12 sm:col-span-5 md:col-span-3">
               <label class="form-label">Port</label>
-              <ContainerPortSelect v-if="canLoadUpstreamTargets" :model-value="String(node.port || '')" :port-options="getPortOptions(index, node.host)" :placeholder="$t('请输入端口')" @update:model-value="updateNode(index, 'port', $event)" />
+              <ContainerPortSelect v-if="canLoadUpstreamTargets" v-model="node.port" :port-options="getPortOptions(node)" :placeholder="$t('请输入端口')" />
               <input v-else v-model="node.port" type="number" min="1" max="65535" class="input" :placeholder="$t('请输入端口')" />
               <p class="form-help">{{ $t('例如：8080') }}</p>
             </div>
