@@ -9,11 +9,7 @@ import { absUrl } from '@/service/client'
 import { saveOIDCReturnTarget } from '@/helper/oidc'
 import { loginWithPasskey, PasskeyLocalError } from '@/helper/webauthn'
 
-import LocaleSwitch from '@/component/locale-switch.vue'
-
-@Component({
-    components: { LocaleSwitch }
-})
+@Component
 class Login extends Vue {
     portal = usePortal()
 
@@ -246,10 +242,8 @@ export default toNative(Login)
       </div>
 
       <!-- Footer -->
-      <p class="text-center text-sm text-slate-400 mt-6 flex items-center justify-center gap-2">
-        <span>© 2024 - {{ new Date().getFullYear() }} <a href="https://isrvd.rehiy.com" target="_blank">iSrvd</a>. All rights reserved.</span>
-        <!-- 语言切换：登录页没有顶部菜单入口 -->
-        <LocaleSwitch placement="top" />
+      <p class="text-center text-sm text-slate-400 mt-6">
+        © 2024 - {{ new Date().getFullYear() }} <a href="https://isrvd.rehiy.com" target="_blank">iSrvd</a>. All rights reserved.
       </p>
     </div>
   </div>

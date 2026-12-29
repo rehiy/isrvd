@@ -1,21 +1,18 @@
 <script lang="ts">
-import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
+import { Component, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
 import Dropdown from '@/component/dropdown.vue'
 
 /**
- * 语言切换：头部与登录页共用的独立下拉，触发按钮只显示地球图标。
+ * 语言切换：头部独立下拉，触发按钮只显示地球图标；登录页不提供入口，按浏览器语言自动识别。
  * 语言列表来自 locales/messages 目录，新增语言后自动出现，无需改动。
  */
 @Component({
     components: { Dropdown }
 })
 class LocaleSwitch extends Vue {
-    // 面板展开方向：页脚处向上，头部处向下
-    @Prop({ type: String, default: 'bottom' }) readonly placement!: string
-
     portal = usePortal()
 
     // ─── 数据属性 ───
@@ -35,7 +32,7 @@ export default toNative(LocaleSwitch)
 </script>
 
 <template>
-  <Dropdown v-model:open="open" :placement="placement" align="right" :close-on-click="true" max-height="320px">
+  <Dropdown v-model:open="open" placement="bottom" align="right" :close-on-click="true" max-height="320px">
     <template #trigger="{ toggle }">
       <button type="button" class="btn btn-ghost header-btn" :title="$t('切换语言') + ' · ' + currentLabel" @click="toggle">
         <i class="fas fa-globe w-4 text-center" aria-hidden="true"></i>
