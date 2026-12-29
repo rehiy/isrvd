@@ -42,7 +42,7 @@ export default toNative(ConfigService)
         <span class="form-label">{{ $t('基础目录') }}</span>
         <input :value="config.draft.server.rootDirectory" type="text" class="input" readonly />
       </label>
-      <p class="form-help">{{ $t('基础目录由部署配置指定，修改后需重启服务') }}</p>
+      <p class="form-help">{{ $t('基础目录在控制台中只读，如需更改请修改部署配置并重启服务') }}</p>
     </div>
 
     <div>

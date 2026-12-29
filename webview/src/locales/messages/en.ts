@@ -1979,7 +1979,7 @@ const messages: Record<string, string> = {
     '请输入监听地址': 'Enter the listen address',
     'HTTP 服务监听地址，如 :8080 或 127.0.0.1:8080（重启生效）': 'HTTP listen address, e.g. :8080 or 127.0.0.1:8080 (restart required)',
     '基础目录': 'Base Directory',
-    '基础目录由部署配置指定，修改后需重启服务': 'The base directory is set in the deployment configuration. Restart the service to apply changes',
+    '基础目录在控制台中只读，如需更改请修改部署配置并重启服务': 'The base directory is read-only in the console. To change it, edit the deployment configuration and restart the service',
     '文件上传大小限制（字节）': 'Upload Size Limit (bytes)',
     '请输入文件上传大小限制': 'Enter the upload size limit',
     '单次上传的最大文件大小，默认 104857600（100 MB）': 'Maximum size of a single upload, defaults to 104857600 (100 MB)',

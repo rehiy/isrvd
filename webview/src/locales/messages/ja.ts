@@ -3706,7 +3706,7 @@ const messages: Record<string, string> = {
     '基础目录': 'ベースディレクトリ',
     // Enter the base directory
     // Base directory for member homes and container data, defaults to the current directory (.)
-    '基础目录由部署配置指定，修改后需重启服务': 'ベースディレクトリはデプロイ設定で指定します。変更を適用するにはサービスを再起動してください',
+    '基础目录在控制台中只读，如需更改请修改部署配置并重启服务': 'ベースディレクトリはコンソールでは読み取り専用です。変更するにはデプロイ設定を編集してサービスを再起動してください',
     // Upload Size Limit (bytes)
     '文件上传大小限制（字节）': 'ファイルのアップロード サイズ制限 (バイト)',
     // Enter the upload size limit
