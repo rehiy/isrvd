@@ -49,18 +49,6 @@
   --login-trace-color: linear-gradient(90deg, transparent 0%, rgb(56 189 248 / 60%) 50%, transparent 100%);
   --login-autofill-bg: #1f2b3f;
 
-  --runner-ground: rgb(148 163 184 / 34%);
-  --runner-tick: rgb(148 163 184 / 22%);
-  --runner-dust: rgb(148 163 184 / 45%);
-  --runner-streak: #7dd3fc;
-  --runner-drone: #fb923c;
-  --runner-window: #fed7aa;
-  --runner-rotor: #cbd5e1;
-  --runner-rack: #475569;
-  --runner-led: #38bdf8;
-  --runner-crate: #3b82f6;
-  --runner-stripe: rgb(255 255 255 / 28%);
-  --runner-leg: #94a3b8;
 
   /* 登录后深色工作台表面 */
   --shell-canvas: oklch(19.5% 0.018 260);

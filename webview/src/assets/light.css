@@ -81,22 +81,6 @@
     #f5f7fa;
 }
 
-/* Canvas 在运行时读取这些颜色。保留未被模板直接引用的变量。 */
-@theme static {
-  --runner-ground: rgb(100 116 139 / 28%);
-  --runner-tick: rgb(148 163 184 / 38%);
-  --runner-dust: rgb(100 116 139 / 35%);
-  --runner-streak: #0ea5e9;
-  --runner-drone: #ea580c;
-  --runner-window: #ffedd5;
-  --runner-rotor: #475569;
-  --runner-rack: #334155;
-  --runner-led: #7dd3fc;
-  --runner-crate: #0284c7;
-  --runner-stripe: rgb(255 255 255 / 38%);
-  --runner-leg: #475569;
-}
-
 /* 关键帧动画 */
 @keyframes fadeIn {
   0% { opacity: 0; }

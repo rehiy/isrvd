@@ -1103,17 +1103,17 @@
     opacity: 0.7;
   }
 
-  .login-stage[data-focus="username"] .login-focus-aura {
+  .login-stage:has(#username:focus) .login-focus-aura {
     transform: translate(-52%, -53%) scale(1.04);
     opacity: 0.95;
   }
 
-  .login-stage[data-focus="password"] .login-focus-aura {
+  .login-stage:has(#password:focus) .login-focus-aura {
     transform: translate(-48%, -47%) scale(1.05);
     opacity: 1;
   }
 
-  .login-stage[data-focus="totp"] .login-focus-aura {
+  .login-stage:has(#totp-code:focus) .login-focus-aura {
     transform: translate(-50%, -44%) scale(1.06);
     opacity: 1;
   }
@@ -1162,16 +1162,11 @@
   }
 
   .login-logo {
-    @apply relative z-10 inline-flex h-auto w-30;
+    @apply relative z-10 inline-flex w-30;
   }
 
-  /* 彩色 Logo 静态终态（减少动效时直接呈现完整彩标） */
-  .login-logo-glyph {
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-opacity: 0;
-    fill-opacity: 1;
+  .login-logo svg {
+    @apply h-auto w-full;
   }
 
   /* 输入框快速搭建容器：聚焦柔和着色 + 进场淡雅细线扫过 */
@@ -1230,45 +1225,6 @@
 
   .login-footer-link {
     @apply font-medium text-slate-500 transition-colors hover:text-primary-600;
-  }
-
-  /* 空白处按空格触发的 iSrvd 奔跑彩蛋 */
-  .login-runner-panel {
-    @apply max-w-[44rem] rounded-2xl translucent-surface;
-    --translucent-surface-background: var(--login-card-bg);
-    border: 1px solid var(--login-card-border);
-    box-shadow: var(--login-card-shadow);
-    backdrop-filter: blur(20px);
-  }
-
-  .login-runner-stage {
-    @apply relative cursor-pointer select-none overflow-hidden rounded-xl border border-slate-200/70;
-    background-color: var(--login-input-bg);
-  }
-
-  .login-runner-stage:focus-visible {
-    outline: 2px solid var(--brand-accent);
-    outline-offset: 2px;
-  }
-
-  .login-runner-canvas {
-    @apply block h-auto w-full;
-    aspect-ratio: 680 / 220;
-  }
-
-  .login-runner-over {
-    @apply absolute inset-0 flex flex-col items-center justify-center translucent-surface;
-    --translucent-surface-background: color-mix(in oklab, var(--login-card-bg) 78%, transparent);
-    border-radius: inherit;
-    backdrop-filter: blur(4px);
-  }
-
-  .login-runner-hints {
-    @apply flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600;
-  }
-
-  .login-kbd {
-    @apply inline-block rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-600;
   }
 
   /* 柔和展开 + 快速模块化搭建时序 */
@@ -1330,38 +1286,29 @@
       animation: loginInputTrace 0.46s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--slot-delay, 100ms) + 45ms) both;
     }
 
-    /* iSrvd Logo 线条勾勒 → 色彩填充搭建动画 */
-    .login-logo-stroke {
-      stroke-dasharray: 102;
-      stroke-dashoffset: 102;
+    /* iSrvd Logo 线条勾勒 → 色彩填充；各路径顺序与 logo.svg 一致，静态终态即完整彩标 */
+    .login-logo path {
+      stroke-dasharray: 100;
+      stroke-dashoffset: 100;
+      animation: loginLogoStrokeDraw 260ms cubic-bezier(0.22, 1, 0.36, 1) var(--draw-delay) forwards;
     }
 
-    .login-logo-bar {
-      animation:
-        loginLogoStrokeDraw 190ms cubic-bezier(0.22, 1, 0.36, 1) 55ms forwards,
-        loginLogoCursorBlink 10s linear 1.4s infinite;
-    }
-
-    .login-logo-chevron {
-      animation: loginLogoStrokeDraw 215ms cubic-bezier(0.22, 1, 0.36, 1) 105ms forwards;
-    }
-
-    .login-logo-glyph {
-      stroke-dasharray: 102;
-      stroke-dashoffset: 102;
+    .login-logo path:nth-child(n+3) {
       stroke-opacity: 1;
       fill-opacity: 0;
       animation:
-        loginLogoStrokeDraw 300ms cubic-bezier(0.22, 1, 0.36, 1) var(--glyph-delay) forwards,
-        loginLogoGlyphFill 190ms ease-out calc(var(--glyph-delay) + 160ms) forwards;
+        loginLogoStrokeDraw 300ms cubic-bezier(0.22, 1, 0.36, 1) var(--draw-delay) forwards,
+        loginLogoGlyphFill 190ms ease-out calc(var(--draw-delay) + 160ms) forwards;
     }
 
-    .login-logo-i-dot  { --glyph-delay: 145ms; }
-    .login-logo-i-stem { --glyph-delay: 165ms; }
-    .login-logo-s      { --glyph-delay: 200ms; }
-    .login-logo-r      { --glyph-delay: 235ms; }
-    .login-logo-v      { --glyph-delay: 270ms; }
-    .login-logo-d      { --glyph-delay: 300ms; }
+    .login-logo path:nth-child(1) { --draw-delay: 55ms; }
+    .login-logo path:nth-child(2) { --draw-delay: 105ms; }
+    .login-logo path:nth-child(3) { --draw-delay: 200ms; }
+    .login-logo path:nth-child(4) { --draw-delay: 235ms; }
+    .login-logo path:nth-child(5) { --draw-delay: 270ms; }
+    .login-logo path:nth-child(6) { --draw-delay: 300ms; }
+    .login-logo path:nth-child(7) { --draw-delay: 165ms; }
+    .login-logo path:nth-child(8) { --draw-delay: 145ms; }
   }
 }
 
@@ -1528,9 +1475,4 @@
     fill-opacity: 1;
     stroke-opacity: 0;
   }
-}
-
-@keyframes loginLogoCursorBlink {
-  0%, 10%, 20%, 100% { opacity: 1; }
-  5%, 15% { opacity: 0.15; }
 }

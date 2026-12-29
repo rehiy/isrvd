@@ -41,25 +41,30 @@ interface SpeedLine {
     alpha: number
 }
 
-function runnerPalette(canvas: HTMLCanvasElement) {
-    const style = getComputedStyle(canvas)
-    const color = (name: string) => style.getPropertyValue(`--runner-${name}`).trim()
-    return {
-        ground: color('ground'), tick: color('tick'), dust: color('dust'), streak: color('streak'),
-        drone: color('drone'), window: color('window'), rotor: color('rotor'),
-        rack: color('rack'), led: color('led'), crate: color('crate'), stripe: color('stripe'), leg: color('leg')
-    }
+const LIGHT_PALETTE = {
+    ground: 'rgb(100 116 139 / 28%)', tick: 'rgb(148 163 184 / 38%)', dust: 'rgb(100 116 139 / 35%)', streak: '#0ea5e9',
+    drone: '#ea580c', window: '#ffedd5', rotor: '#475569', rack: '#334155', led: '#7dd3fc',
+    crate: '#0284c7', stripe: 'rgb(255 255 255 / 38%)', leg: '#475569'
+}
+const DARK_PALETTE = {
+    ground: 'rgb(148 163 184 / 34%)', tick: 'rgb(148 163 184 / 22%)', dust: 'rgb(148 163 184 / 45%)', streak: '#7dd3fc',
+    drone: '#fb923c', window: '#fed7aa', rotor: '#cbd5e1', rack: '#475569', led: '#38bdf8',
+    crate: '#3b82f6', stripe: 'rgb(255 255 255 / 28%)', leg: '#94a3b8'
+}
+
+function runnerPalette() {
+    return document.documentElement.classList.contains('dark') ? DARK_PALETTE : LIGHT_PALETTE
 }
 
 @Component({
-    components: { BaseModal },
-    emits: ['close']
+    components: { BaseModal }
 })
 class LoginRunner extends Vue {
     @Ref readonly modalRef!: InstanceType<typeof BaseModal>
     @Ref readonly stageRef!: HTMLDivElement
     @Ref readonly canvasRef!: HTMLCanvasElement
 
+    active = false
     running = false
     gameOver = false
     ducking = false
@@ -67,7 +72,7 @@ class LoginRunner extends Vue {
     highScore = 0
     speedRatio = '1.0'
 
-    private palette!: ReturnType<typeof runnerPalette>
+    private palette = LIGHT_PALETTE
     private themeObserver?: MutationObserver
     private rafId = 0
     private lastTime = 0
@@ -91,20 +96,42 @@ class LoginRunner extends Vue {
         return String(Math.floor(this.highScore)).padStart(5, '0')
     }
 
-    async mounted() {
-        const saved = withLocalStorage(storage => Number(storage.getItem(HI_KEY) || '0'))
-        if (saved && Number.isFinite(saved) && saved > 0) {
-            this.highScore = Math.floor(saved)
-        }
-        this.modalRef.open()
-        await this.$nextTick()
-        if (!this.stageRef) {
+    mounted() {
+        window.addEventListener('keydown', this.onTrigger)
+    }
+
+    unmounted() {
+        window.removeEventListener('keydown', this.onTrigger)
+        this.stop()
+    }
+
+    // 页面空白处按空格打开；表单、IME、组合键和已打开的弹窗不触发。
+    onTrigger(event: KeyboardEvent) {
+        if (this.active || event.defaultPrevented || event.isComposing || event.repeat
+            || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
             return
         }
-        // 仅读取初始调色板和主题变化，避免在每一帧查询 CSS。
-        this.palette = runnerPalette(this.canvasRef)
+        if (event.code !== 'Space' && event.key !== ' ') {
+            return
+        }
+        if (document.activeElement !== document.body || (event.target !== document.body && event.target !== window)) {
+            return
+        }
+        event.preventDefault()
+        void this.open()
+    }
+
+    async open() {
+        const saved = withLocalStorage(storage => Number(storage.getItem(HI_KEY) || '0'))
+        this.highScore = saved && Number.isFinite(saved) && saved > 0 ? Math.floor(saved) : 0
+        this.active = true
+        await this.$nextTick()
+        this.modalRef.open()
+        await this.$nextTick()
+        // 仅在主题变化时更新调色板，避免每一帧查询 DOM。
+        this.palette = runnerPalette()
         this.themeObserver = new MutationObserver(() => {
-            this.palette = runnerPalette(this.canvasRef)
+            this.palette = runnerPalette()
             if (this.gameOver) {
                 this.drawFrame()
             }
@@ -113,9 +140,16 @@ class LoginRunner extends Vue {
         this.startGame(true)
     }
 
-    unmounted() {
+    close() {
+        this.stop()
+        this.active = false
+    }
+
+    private stop() {
         this.themeObserver?.disconnect()
+        this.themeObserver = undefined
         cancelAnimationFrame(this.rafId)
+        this.running = false
     }
 
     startGame(initialJump = false) {
@@ -516,12 +550,12 @@ export default toNative(LoginRunner)
 
 <template>
   <BaseModal
+    v-if="active"
     ref="modalRef"
     :title="$t('iSrvd 跑酷')"
     :show-confirm="false"
-    max-width-class="login-runner-panel"
     body-class="overflow-y-auto p-4 sm:p-5"
-    @cancel="$emit('close')"
+    @cancel="close"
   >
     <template #header-actions>
       <span class="text-xs tabular-nums text-slate-500">{{ $t('速度 {0}×', speedRatio) }}</span>
@@ -533,7 +567,7 @@ export default toNative(LoginRunner)
     </div>
     <div
       ref="stageRef"
-      class="login-runner-stage"
+      class="relative cursor-pointer select-none overflow-hidden rounded-xl border border-slate-200 bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
       tabindex="0"
       role="group"
       :aria-label="$t('iSrvd 跑酷')"
@@ -543,8 +577,8 @@ export default toNative(LoginRunner)
       @blur="ducking = false"
       @click="handleCanvasAction"
     >
-      <canvas ref="canvasRef" class="login-runner-canvas"></canvas>
-      <div v-if="gameOver" class="login-runner-over">
+      <canvas ref="canvasRef" class="block h-auto w-full aspect-[680/220]"></canvas>
+      <div v-if="gameOver" class="absolute inset-0 flex flex-col items-center justify-center rounded-xl translucent-surface">
         <p role="status" class="text-sm font-semibold text-slate-700">{{ $t('游戏结束') }}</p>
         <button type="button" class="btn btn-primary btn-sm mt-2" @click.stop="startGame(true)">
           <i class="fas fa-rotate-right text-xs" aria-hidden="true"></i>
@@ -554,10 +588,10 @@ export default toNative(LoginRunner)
     </div>
 
     <template #footer-note>
-      <div id="runner-controls" class="login-runner-hints">
-        <span><kbd class="login-kbd">{{ $t('空格键') }}</kbd> / <kbd class="login-kbd">↑</kbd> / <kbd class="login-kbd">W</kbd> {{ $t('跳跃') }}</span>
-        <span><kbd class="login-kbd">↓</kbd> / <kbd class="login-kbd">S</kbd> {{ $t('下蹲或快速落地') }}</span>
-        <span><kbd class="login-kbd">Esc</kbd> {{ $t('关闭') }}</span>
+      <div id="runner-controls" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-slate-200 [&_kbd]:bg-slate-50 [&_kbd]:px-1.5 [&_kbd]:py-0.5 [&_kbd]:font-mono [&_kbd]:text-[11px]">
+        <span><kbd>{{ $t('空格键') }}</kbd> / <kbd>↑</kbd> / <kbd>W</kbd> {{ $t('跳跃') }}</span>
+        <span><kbd>↓</kbd> / <kbd>S</kbd> {{ $t('下蹲或快速落地') }}</span>
+        <span><kbd>Esc</kbd> {{ $t('关闭') }}</span>
       </div>
     </template>
     <template #cancel-text>{{ $t('关闭') }}</template>

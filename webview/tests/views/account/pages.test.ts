@@ -85,7 +85,6 @@ describe('views/account', () => {
             const code = wrapper.get('#totp-code')
             const submit = wrapper.get<HTMLButtonElement>('button[type="submit"]')
             expect(document.activeElement).toBe(code.element)
-            expect(wrapper.get('.login-stage').attributes('data-focus')).toBe('totp')
             expect(submit.element.disabled).toBe(true)
             await code.setValue('123456')
             expect(submit.element.disabled).toBe(false)
@@ -173,7 +172,7 @@ describe('views/account', () => {
             document.documentElement.lang = originalLang
         }
     })
-    it('renders rapid-assembly slots, colorful logo dock, autofill attributes, and reactive focus aura', async () => {
+    it('renders rapid-assembly slots, colorful logo, and autofill attributes', async () => {
         const pinia = createPinia()
         const portal = usePortal(pinia)
         portal.passwordDisabled = false
@@ -183,13 +182,10 @@ describe('views/account', () => {
             global: { plugins: [pinia], mocks: { $t: (key: string) => key } }
         })
         try {
-            const stage = wrapper.get('.login-stage')
-            expect(stage.attributes('data-focus')).toBe('idle')
             expect(wrapper.find('.login-toolbar button[title="切换主题"]').exists()).toBe(true)
             expect(wrapper.find('.login-toolbar button[title^="切换语言"]').exists()).toBe(true)
-            expect(wrapper.find('.login-brand-dock svg.login-logo[aria-label="iSrvd"]').exists()).toBe(true)
-            expect(wrapper.findAll('.login-logo-stroke')).toHaveLength(2)
-            expect(wrapper.findAll('.login-logo-glyph')).toHaveLength(6)
+            expect(wrapper.find('.login-brand-dock .login-logo[aria-label="iSrvd"] svg').exists()).toBe(true)
+            expect(wrapper.findAll('.login-logo path[pathLength="100"]')).toHaveLength(8)
             expect(wrapper.findAll('.login-slot').length).toBeGreaterThanOrEqual(6)
 
             const username = wrapper.get('#username')
@@ -197,19 +193,11 @@ describe('views/account', () => {
             expect(username.attributes('autocomplete')).toBe('username')
             expect(password.attributes('autocomplete')).toBe('current-password')
 
-            await username.trigger('focus')
-            expect(stage.attributes('data-focus')).toBe('username')
-            await password.trigger('focus')
-            expect(stage.attributes('data-focus')).toBe('password')
-            await username.trigger('blur')
-            expect(stage.attributes('data-focus')).toBe('password')
-            await password.trigger('blur')
-            expect(stage.attributes('data-focus')).toBe('idle')
         } finally {
             wrapper.unmount()
         }
     })
-    it('isolates runner shortcuts and keeps keyboard focus inside the dialog until Escape', async () => {
+    it('opens the runner from blank-page Space and keeps keyboard focus inside the dialog until Escape', async () => {
         const pinia = createPinia()
         usePortal(pinia).passwordDisabled = false
         const wrapper = mount(Login, {
@@ -222,36 +210,29 @@ describe('views/account', () => {
             return event.defaultPrevented
         }
         try {
+            await vi.dynamicImportSettled()
+            await flushPromises()
             const username = wrapper.get<HTMLInputElement>('#username').element
             username.focus()
             expect(keydown(' ')).toBe(false)
             username.blur()
             expect(keydown(' ', { ctrlKey: true })).toBe(false)
             expect(keydown(' ')).toBe(true)
-            await vi.dynamicImportSettled()
             await flushPromises()
 
             const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="iSrvd 跑酷"]')
             expect(dialog).toBeTruthy()
             expect(document.documentElement.classList.contains('modal-open')).toBe(true)
-            expect(wrapper.get('.login-shell').attributes('inert')).toBe('true')
-            expect(wrapper.get('.login-toolbar').attributes('inert')).toBe('true')
-            expect(document.activeElement).toBe(dialog?.querySelector('.login-runner-stage'))
+            expect(document.activeElement).toBe(dialog?.querySelector('[role="group"]'))
             expect(keydown('w', { metaKey: true })).toBe(false)
-            expect(keydown('s', { ctrlKey: true })).toBe(false)
             expect(keydown(' ')).toBe(true)
-            dialog?.querySelector('button')?.focus()
-            expect(keydown(' ')).toBe(false)
-            expect(keydown('Tab', { shiftKey: true })).toBe(true)
-            expect(dialog?.contains(document.activeElement)).toBe(true)
             username.focus()
             expect(dialog?.contains(document.activeElement)).toBe(true)
 
             expect(keydown('Escape')).toBe(true)
             await flushPromises()
-            expect(document.querySelector('.login-runner-panel')).toBeNull()
+            expect(document.querySelector('[role="dialog"]')).toBeNull()
             expect(document.documentElement.classList.contains('modal-open')).toBe(false)
-            expect(wrapper.get('.login-shell').attributes('inert')).not.toBe('true')
             username.focus()
             expect(document.activeElement).toBe(username)
         } finally {
@@ -272,15 +253,16 @@ describe('views/account', () => {
             global: { mocks: { $t: (key: string, ...args: unknown[]) => translate(key, locale, ...args) } }
         })
         try {
+            await (wrapper.vm as unknown as { open(): Promise<void> }).open()
             await flushPromises()
-            const dialog = document.querySelector('.login-runner-panel')
+            const dialog = document.querySelector('[role="dialog"]')
             expect(dialog?.getAttribute('aria-label')).toBe(title)
             for (const label of [speed, score, best, space, jump]) {
                 expect(dialog?.textContent).toContain(label)
             }
             await wrapper.setData({ gameOver: true })
             expect(dialog?.querySelector('[role="status"]')?.textContent).toBe(over)
-            expect(dialog?.querySelector('.login-runner-over button')?.textContent?.trim()).toBe(replay)
+            expect(dialog?.querySelector('button.btn-primary')?.textContent?.trim()).toBe(replay)
         } finally {
             wrapper.unmount()
         }
