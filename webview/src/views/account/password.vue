@@ -143,7 +143,7 @@ export default toNative(AccountPassword)
 <template>
   <div class="page">
     <div class="page-toolbar">
-      <div class="toolbar-desktop gap-3">
+      <div class="toolbar-desktop">
         <div class="title-group">
           <div class="page-icon bg-blue-500">
             <i class="fas fa-lock text-white"></i>
@@ -153,17 +153,19 @@ export default toNative(AccountPassword)
             <p class="title-subtitle-truncate">{{ $t('更新登录密码，并管理密码登录的二次验证') }}</p>
           </div>
         </div>
-        <button
-          type="button"
-          :disabled="passwordLoading || !passwordForm.newPassword || passwordForm.newPassword !== passwordForm.confirmPassword"
-          :aria-busy="passwordLoading"
-          class="btn btn-blue flex-shrink-0"
-          @click="handleChangePassword"
-        >
-          <i v-if="!passwordLoading" class="fas fa-check"></i>
-          <i v-else class="fas fa-spinner fa-spin"></i>
-          {{ $t('保存') }}
-        </button>
+        <div class="action-group">
+          <button
+            type="button"
+            :disabled="passwordLoading || !passwordForm.newPassword || passwordForm.newPassword !== passwordForm.confirmPassword"
+            :aria-busy="passwordLoading"
+            class="btn btn-blue"
+            @click="handleChangePassword"
+          >
+            <i v-if="!passwordLoading" class="fas fa-check"></i>
+            <i v-else class="fas fa-spinner fa-spin"></i>
+            {{ $t('保存') }}
+          </button>
+        </div>
       </div>
 
       <div class="toolbar-mobile gap-3">
@@ -176,21 +178,23 @@ export default toNative(AccountPassword)
             <p class="title-subtitle-truncate">{{ $t('密码与二次验证') }}</p>
           </div>
         </div>
-        <button
-          type="button"
-          :disabled="passwordLoading || !passwordForm.newPassword || passwordForm.newPassword !== passwordForm.confirmPassword"
-          :aria-busy="passwordLoading"
-          class="btn btn-blue flex-shrink-0"
-          @click="handleChangePassword"
-        >
-          <i v-if="!passwordLoading" class="fas fa-check"></i>
-          <i v-else class="fas fa-spinner fa-spin"></i>
-          {{ $t('保存') }}
-        </button>
+        <div class="action-group-sm">
+          <button
+            type="button"
+            :disabled="passwordLoading || !passwordForm.newPassword || passwordForm.newPassword !== passwordForm.confirmPassword"
+            :aria-busy="passwordLoading"
+            class="btn btn-blue btn-square"
+            :title="$t('保存')"
+            @click="handleChangePassword"
+          >
+            <i v-if="!passwordLoading" class="fas fa-check text-sm"></i>
+            <i v-else class="fas fa-spinner fa-spin text-sm"></i>
+          </button>
+        </div>
       </div>
     </div>
 
-    <div class="card-body space-y-4">
+    <div class="card-body space-y-6">
       <!-- 修改密码 -->
       <section class="max-w-4xl space-y-4">
         <div>
@@ -219,11 +223,11 @@ export default toNative(AccountPassword)
       <!-- 二次验证 -->
       <section v-if="canViewTOTP" class="max-w-4xl space-y-4">
         <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
+          <div class="inline-info">
             <span class="card-icon bg-indigo-100 text-indigo-600"><i class="fas fa-shield-halved"></i></span>
-            <div>
-              <h2 class="config-section-title">{{ $t('二次验证（TOTP）') }}</h2>
-              <p class="text-xs text-slate-400 mt-0.5">{{ $t('仅账号密码登录触发，不影响 Passkey、OIDC 和 API Token') }}</p>
+            <div class="min-w-0">
+              <h2 class="config-section-title truncate">{{ $t('二次验证（TOTP）') }}</h2>
+              <p class="text-xs text-slate-400 mt-0.5 truncate">{{ $t('仅账号密码登录触发，不影响 Passkey、OIDC 和 API Token') }}</p>
             </div>
           </div>
           <span class="badge flex-shrink-0" :class="twoFactorEnabled ? 'badge-success' : 'badge-muted'">
