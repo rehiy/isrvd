@@ -1,8 +1,8 @@
 <script lang="ts">
-import { CopilotChatConfigurationProvider, CopilotSidebar, useCopilotAction, useCopilotReadable, useFrontendTool } from '@copilotkit/vue'
-import type { CopilotChatLabels } from '@copilotkit/vue'
-import { h } from 'vue'
-import { Component, Prop, Setup, Vue, toNative } from 'vue-facing-decorator'
+import { CopilotChatConfigurationProvider, CopilotChatInput, CopilotSidebar, useCopilotAction, useCopilotReadable, useFrontendTool, useKeyboardHeight } from '@copilotkit/vue'
+import type { CopilotChatLabels, CopilotSidebarWelcomeScreenInputSlotProps } from '@copilotkit/vue'
+import { computed, h } from 'vue'
+import { Component, Prop, Ref, Setup, Vue, toNative } from 'vue-facing-decorator'
 import { useRoute } from 'vue-router'
 
 import { usePortal } from '@/stores'
@@ -156,22 +156,66 @@ function useChatTools() {
         render: (props: unknown) => h(ToolProgress, { ...(props as Record<string, unknown>), label: '读取查询结果' }),
     })
 
-    return t
+    return portal
 }
 
 @Component({
-    components: { CopilotChatConfigurationProvider, CopilotSidebar, InspectorButton, MessageList, SidebarBridge },
+    components: { CopilotChatConfigurationProvider, CopilotChatInput, CopilotSidebar, InspectorButton, MessageList, SidebarBridge },
     expose: [],
 })
 class CopilotChat extends Vue {
     @Prop({ type: Boolean, default: false }) readonly defaultOpen!: boolean
-    @Setup(useChatTools) readonly t!: ReturnType<typeof useChatTools>
+    @Setup(useChatTools) readonly portal!: ReturnType<typeof usePortal>
+    // 整个侧栏避让软键盘，避免消息被输入区盖住。
+    @Setup(() => {
+        const { isKeyboardOpen, keyboardHeight } = useKeyboardHeight()
+        return computed(() => isKeyboardOpen.value ? keyboardHeight.value : 0)
+    }) readonly keyboardOffset!: number
+    @Ref readonly host!: HTMLElement
+    draft = ''
+
+    get pageTitle() {
+        const title = this.$route.meta.title
+        return typeof title === 'string' && title ? this.$t(title) : 'iSrvd'
+    }
+
+    get prompts() {
+        return [
+            { icon: 'fa-regular fa-compass', text: '这个页面可以做什么？' },
+            { icon: 'fas fa-chart-line', text: '查看服务器的资源占用', permission: 'GET /api/monitor/host' },
+            { icon: 'fas fa-cubes', text: '检查有没有异常的容器', permission: 'GET /api/docker/containers' },
+        ].filter(item => !item.permission || this.portal.hasPerm(item.permission))
+    }
+
+    async insertPrompt(text: string) {
+        this.draft = this.draft ? `${this.draft}\n${text}` : text
+        await this.$nextTick()
+        this.host.querySelector('textarea')?.focus()
+    }
+
+    // SDK 通过监听器判断操作是否可用，欢迎页即使未启用附件或语音也会提供回调。
+    inputEvents(input: CopilotSidebarWelcomeScreenInputSlotProps) {
+        return {
+            'onUpdate:modelValue': input.onUpdateModelValue,
+            onSubmitMessage: input.onSubmitMessage,
+            onStop: input.canStop ? input.onStop : undefined,
+            onAddFile: input.canAddFile ? input.onAddFile : undefined,
+            ...(input.canTranscribe && {
+                onStartTranscribe: input.onStartTranscribe,
+                onCancelTranscribe: input.onCancelTranscribe,
+                onFinishTranscribe: input.onFinishTranscribe,
+                onFinishTranscribeWithAudio: input.onFinishTranscribeWithAudio,
+            }),
+        }
+    }
 
     // SDK 将 labels 声明为英文字面量，运行时接受本地化字符串。
     get chatLabels(): Partial<CopilotChatLabels> {
-        const { t } = this
+        const { t } = this.portal
         return {
-            chatInputPlaceholder: t('请输入消息...'),
+            chatInputPlaceholder: t('描述问题或任务…'),
+            chatInputToolbarSendButtonLabel: t('发送'),
+            chatInputToolbarStopButtonLabel: t('停止'),
             chatInputToolbarStartTranscribeButtonLabel: t('语音输入'),
             chatInputToolbarCancelTranscribeButtonLabel: t('取消语音输入'),
             chatInputToolbarFinishTranscribeButtonLabel: t('完成语音输入'),
@@ -189,8 +233,9 @@ class CopilotChat extends Vue {
             chatDisclaimerText: t('AI 可能出错，请核实重要信息。'),
             chatToggleOpenLabel: t('打开聊天'),
             chatToggleCloseLabel: t('关闭聊天'),
-            modalHeaderTitle: t('Chat iSrvd'),
-            welcomeMessageText: t('你好，我能帮你做什么？'),
+            chatScrollToBottomLabel: t('回到最新消息'),
+            sidebarLabel: t('AI 助手'),
+            modalHeaderTitle: `iSrvd ${t('AI 助手')}`,
         } as unknown as Partial<CopilotChatLabels>
     }
 
@@ -203,17 +248,64 @@ export default toNative(CopilotChat)
 </script>
 
 <template>
-  <div class="copilot-chat-host">
+  <div
+    ref="host"
+    class="copilot-chat-host"
+    :inert="portal.copilot.sidebarReady && !portal.copilot.sidebarOpen"
+    :style="{ '--keyboard-offset': keyboardOffset + 'px' }"
+  >
     <CopilotChatConfigurationProvider :labels="chatLabels">
-      <CopilotSidebar :default-open="defaultOpen" :width="'var(--side-panel-width)'">
+      <CopilotSidebar :default-open="defaultOpen" :width="'var(--side-panel-width)'" :input-value="draft" @input-change="draft = $event">
+        <template #welcome-message>
+          <section class="w-full max-w-sm shrink-0 py-4">
+            <h2 class="empty-state-title text-2xl font-semibold text-slate-800 mb-6 text-center text-balance tracking-tight">
+              <i class="fas fa-terminal text-primary-600 mr-2 text-xl" aria-hidden="true"></i>
+              {{ $t('想先处理什么？') }}
+            </h2>
+            <ul class="divide-y divide-slate-100">
+              <li v-for="prompt in prompts" :key="prompt.text">
+                <button
+                  type="button"
+                  class="btn btn-ghost w-full h-auto py-3.5 gap-3 text-left font-normal rounded-lg"
+                  @click="insertPrompt($t(prompt.text))"
+                >
+                  <i :class="prompt.icon" class="text-slate-500 w-4" aria-hidden="true"></i>
+                  <span class="flex-1">{{ $t(prompt.text) }}</span>
+                  <i class="fas fa-arrow-up -rotate-45 text-xs text-slate-400" aria-hidden="true"></i>
+                </button>
+              </li>
+            </ul>
+          </section>
+        </template>
+        <template #input="input">
+          <CopilotChatInput
+            :model-value="input.modelValue"
+            :mode="input.inputMode"
+            :is-running="input.isRunning"
+            :tools-menu="input.inputToolsMenu"
+            v-bind="inputEvents(input)"
+            show-disclaimer
+            bottom-anchored
+          >
+            <template v-if="!input.canAddFile && !input.inputToolsMenu.length" #add-menu-button>
+              <span class="inline-info title-subtitle px-2" :title="pageTitle">
+                <i class="far fa-window-maximize" aria-hidden="true"></i>
+                <span class="truncate">{{ pageTitle }}</span>
+              </span>
+            </template>
+          </CopilotChatInput>
+        </template>
         <template #message-view="{ messages, isRunning }">
           <MessageList :messages="messages" :is-running="isRunning" />
         </template>
         <template #header="{ title, onClose }">
           <!-- 与 .page-toolbar 等高（py-3 + 44px 标题区），分隔线对齐 -->
-          <header class="flex items-center justify-between px-4 py-3 border-b border-slate-200">
-            <span class="flex min-h-11 items-center truncate text-sm font-semibold text-slate-700">{{ title }}</span>
-            <div class="flex items-center gap-1">
+          <header class="card-header shrink-0 justify-between border-slate-200">
+            <span class="inline-info min-h-11 text-sm font-semibold text-slate-700">
+              <i class="far fa-message text-slate-500" aria-hidden="true"></i>
+              <span class="truncate">{{ title }}</span>
+            </span>
+            <div class="action-group-sm">
               <InspectorButton />
               <button type="button" :title="$t('关闭助手')" :aria-label="$t('关闭助手')" class="btn-icon-sm" @click="onClose">
                 <i class="fas fa-xmark"></i>

@@ -36,6 +36,63 @@ describe('component/copilot', () => {
         expectVueComponents([ToolCard, Copilot, InspectorButton])
     })
 
+    it('filters starter prompts, preserves the draft and stops a submitted request', async () => {
+        const pinia = createPinia()
+        const router = createRouter({ history: createMemoryHistory(), routes: [
+            { path: '/overview', component: {}, meta: { title: '资源概览' } },
+            { path: '/docker/containers', component: {}, meta: { title: '容器' } },
+        ] })
+        await router.push('/overview')
+        const portal = usePortal(pinia)
+        portal.locale = 'zh-Hans'
+        portal.permissions = ['POST /api/copilot/agui', 'GET /api/docker/containers']
+        const fetch = vi.fn((_url: string, { signal }: RequestInit) => new Promise<Response>((_, reject) => {
+            signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+        }))
+        const agent = new HttpAgent({ url: '/fixture', fetch })
+        const chat = mount({
+            render: () => h(CopilotKitProvider, { selfManagedAgents: { default: agent } }, { default: () => h(Chat, { defaultOpen: true }) })
+        }, {
+            attachTo: document.body,
+            global: { plugins: [pinia, router], mocks: { $t: (key: string) => key } }
+        })
+        try {
+            const prompts = () => chat.findAll('section button')
+            await vi.waitFor(() => expect(prompts()).toHaveLength(1))
+            expect(chat.text()).toContain('资源概览')
+            portal.serviceAvailability.docker = true
+            await router.push('/docker/containers')
+            await flushPromises()
+            expect(prompts().map(button => button.text())).toEqual(['这个页面可以做什么？', '检查有没有异常的容器'])
+            expect(chat.get('[data-testid="copilot-chat-input-shell"]').text()).toContain('容器')
+
+            const input = chat.get('textarea')
+            await input.setValue('只读检查')
+            await prompts()[1].trigger('click')
+            await flushPromises()
+            expect(document.activeElement).toBe(input.element)
+            expect(input.element.value).toBe('只读检查\n检查有没有异常的容器')
+            portal.copilot.toggleSidebar()
+            await flushPromises()
+            portal.copilot.toggleSidebar()
+            await flushPromises()
+            expect(chat.get('textarea').element.value).toBe('只读检查\n检查有没有异常的容器')
+            expect(fetch).not.toHaveBeenCalled()
+
+            const send = () => chat.get<HTMLButtonElement>('[data-testid="copilot-chat-input-send"]')
+            await send().trigger('click')
+            await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+            expect(chat.get('textarea').element.value).toBe('')
+            expect(send().attributes('aria-label')).toBe('停止')
+            await send().trigger('click')
+            await vi.waitFor(() => expect(fetch.mock.calls[0][1].signal?.aborted).toBe(true))
+            await vi.waitFor(() => expect(send().attributes('aria-label')).toBe('发送'))
+            expect(send().element.disabled).toBe(true)
+        } finally {
+            chat.unmount()
+        }
+    })
+
     it.each([
         { path: '/local/shell', target: '/local/shell', name: 'local-shell', permission: 'GET /api/shell', component: Shell },
         { path: '/docker/container/:id/exec', target: '/docker/container/c1/exec', name: 'docker-container-exec', permission: 'GET /api/docker/container/:id/exec', component: ContainerExec },
