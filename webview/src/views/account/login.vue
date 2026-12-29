@@ -1,4 +1,5 @@
 <script lang="ts">
+import { markRaw } from 'vue'
 import { Component, Ref, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
@@ -23,6 +24,8 @@ class Login extends Vue {
     loading = false
     passkeyLoading = false
     oidcLoading = false
+    runner: typeof import('./login-runner.vue')['default'] | null = null
+    runnerLoading = false
     activeField: 'idle' | 'username' | 'password' | 'totp' = 'idle'
     loginForm = {
         username: '',
@@ -118,10 +121,38 @@ class Login extends Vue {
 
     mounted() {
         window.addEventListener('pageshow', this.resetOIDCLoading)
+        window.addEventListener('keydown', this.handleStageKeyDown)
     }
 
     unmounted() {
         window.removeEventListener('pageshow', this.resetOIDCLoading)
+        window.removeEventListener('keydown', this.handleStageKeyDown)
+    }
+
+    async handleStageKeyDown(event: KeyboardEvent) {
+        if (this.runner || this.runnerLoading || this.loginBusy || event.defaultPrevented || event.isComposing || event.repeat
+            || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+            return
+        }
+        if (event.code !== 'Space' && event.key !== ' ') {
+            return
+        }
+        if (document.activeElement !== document.body || (event.target !== document.body && event.target !== window)) {
+            return
+        }
+        event.preventDefault()
+        this.runnerLoading = true
+        try {
+            // 彩蛋按需加载。等待期间如果用户开始登录，不抢走表单焦点。
+            const module = await import('./login-runner.vue')
+            if (this.$el?.isConnected && !this.loginBusy && document.activeElement === document.body) {
+                this.runner = markRaw(module.default)
+            }
+        } catch {
+            this.portal.showNotification('error', this.$t('加载失败，请刷新重试'))
+        } finally {
+            this.runnerLoading = false
+        }
     }
 
     resetOIDCLoading() {
@@ -182,14 +213,14 @@ export default toNative(Login)
     </div>
 
     <!-- 右上角主题与多语言切换 -->
-    <div class="login-toolbar translucent-surface login-slot login-slot-1">
+    <div class="login-toolbar translucent-surface login-slot login-slot-1" :inert="!!runner">
       <ThemeSwitch />
       <div class="login-toolbar-divider" aria-hidden="true"></div>
       <LocaleSwitch />
     </div>
 
     <!-- 登录主面板 -->
-    <main class="login-shell">
+    <main class="login-shell" :inert="!!runner">
       <div class="login-card translucent-surface">
         <!-- 头部：保留全彩 iSrvd Logo，进场由线条依次勾勒搭建 -->
         <div class="login-slot login-slot-1 text-center mb-7">
@@ -423,5 +454,8 @@ export default toNative(Login)
         © 2024 - {{ new Date().getFullYear() }} <a href="https://isrvd.rehiy.com" target="_blank" rel="noopener noreferrer" class="login-footer-link">iSrvd</a>. All rights reserved.
       </p>
     </main>
+
+    <!-- 空白处按空格触发的 iSrvd 奔跑彩蛋 -->
+    <component :is="runner" v-if="runner" @close="runner = null" />
   </div>
 </template>

@@ -206,4 +206,53 @@ describe('views/account', () => {
             wrapper.unmount()
         }
     })
+    it('isolates runner shortcuts and keeps keyboard focus inside the dialog until Escape', async () => {
+        const pinia = createPinia()
+        usePortal(pinia).passwordDisabled = false
+        const wrapper = mount(Login, {
+            attachTo: document.body,
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key } }
+        })
+        const keydown = (key: string, extra: KeyboardEventInit = {}) => {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra })
+            document.activeElement?.dispatchEvent(event)
+            return event.defaultPrevented
+        }
+        try {
+            const username = wrapper.get<HTMLInputElement>('#username').element
+            username.focus()
+            expect(keydown(' ')).toBe(false)
+            username.blur()
+            expect(keydown(' ', { ctrlKey: true })).toBe(false)
+            expect(keydown(' ')).toBe(true)
+            await vi.dynamicImportSettled()
+            await flushPromises()
+
+            const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="iSrvd RUN"]')
+            expect(dialog).toBeTruthy()
+            expect(document.documentElement.classList.contains('modal-open')).toBe(true)
+            expect(wrapper.get('.login-shell').attributes('inert')).toBe('true')
+            expect(wrapper.get('.login-toolbar').attributes('inert')).toBe('true')
+            expect(document.activeElement).toBe(dialog?.querySelector('.login-runner-stage'))
+            expect(keydown('w', { metaKey: true })).toBe(false)
+            expect(keydown('s', { ctrlKey: true })).toBe(false)
+            expect(keydown(' ')).toBe(true)
+            dialog?.querySelector('button')?.focus()
+            expect(keydown(' ')).toBe(false)
+            expect(keydown('Tab', { shiftKey: true })).toBe(true)
+            expect(dialog?.contains(document.activeElement)).toBe(true)
+            username.focus()
+            expect(dialog?.contains(document.activeElement)).toBe(true)
+
+            expect(keydown('Escape')).toBe(true)
+            await flushPromises()
+            expect(document.querySelector('.login-runner-panel')).toBeNull()
+            expect(document.documentElement.classList.contains('modal-open')).toBe(false)
+            expect(wrapper.get('.login-shell').attributes('inert')).not.toBe('true')
+            username.focus()
+            expect(document.activeElement).toBe(username)
+        } finally {
+            wrapper.unmount()
+        }
+    })
 })

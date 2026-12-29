@@ -1232,6 +1232,39 @@
     @apply font-medium text-slate-500 transition-colors hover:text-primary-600;
   }
 
+  /* 空白处按空格触发的 iSrvd 奔跑彩蛋 */
+  .login-runner-panel {
+    @apply max-w-[44rem] rounded-2xl translucent-surface;
+    --translucent-surface-background: var(--login-card-bg);
+    border: 1px solid var(--login-card-border);
+    box-shadow: var(--login-card-shadow);
+    backdrop-filter: blur(20px);
+  }
+
+  .login-runner-stage {
+    @apply relative cursor-pointer select-none overflow-hidden rounded-xl border border-slate-200/70;
+    background-color: var(--login-input-bg);
+  }
+
+  .login-runner-canvas {
+    @apply block h-auto w-full;
+    aspect-ratio: 680 / 220;
+  }
+
+  .login-runner-over {
+    @apply absolute inset-0 flex flex-col items-center justify-center translucent-surface;
+    --translucent-surface-background: color-mix(in oklab, var(--login-card-bg) 78%, transparent);
+    backdrop-filter: blur(4px);
+  }
+
+  .login-runner-hints {
+    @apply flex items-center gap-4 text-[11px] text-slate-500;
+  }
+
+  .login-kbd {
+    @apply inline-block rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-500;
+  }
+
   /* 柔和展开 + 快速模块化搭建时序 */
   .login-slot-1    { --slot-delay: 50ms; }
   .login-slot-2    { --slot-delay: 110ms; }

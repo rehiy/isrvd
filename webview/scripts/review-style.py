@@ -795,6 +795,10 @@ def check_shared_template_classes(filepath, lines, tmpl, tmpl_line0):
             report(filepath, line, 'ERROR', '.login-alt-btn 须与 .btn 一起使用')
         if 'login-input-frame' in classes and {'overflow-hidden', 'overflow-clip'} & classes:
             report(filepath, line, 'ERROR', '.login-input-frame 不得裁切输入框的焦点环')
+        if 'login-runner-stage' in classes:
+            for child in node['children']:
+                if child['tag'] == 'canvas' and 'login-runner-canvas' not in (child['attrs'].get('class') or '').split():
+                    report(filepath, line, 'ERROR', '跑酷画布应使用 .login-runner-canvas 保持宽高比')
         if form and {'grid', 'grid-cols-1'} <= classes and {'gap-3', 'gap-4'} & classes and {'sm:grid-cols-2', 'md:grid-cols-2'} & classes:
             if not filepath.endswith('/cert-detail-modal.vue'):
                 report(filepath, line, 'WARN', '双列表单应使用 .form-grid 及对应断点变体')
