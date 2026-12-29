@@ -305,33 +305,52 @@
   .spinner-lg { @apply size-12 mb-3; }
   .spinner-md { @apply size-8 mr-2; }
 
-  .notification {
-    --notification-accent: var(--color-emerald-700);
-    --notification-tint: var(--color-emerald-50);
-    @apply flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-lg sm:min-w-80;
-    color: var(--notification-accent);
+  /* 全局提示容器：移动端通栏置顶，桌面端靠右；层级高于模态框 */
+  .notification-stack {
+    @apply fixed top-4 left-4 right-4 z-[9999] space-y-3 sm:top-6 sm:left-auto sm:right-6 sm:max-w-lg;
   }
 
+  /* 全局提示卡片（毛玻璃）：白底上模糊不可见，靠淡灰渐变与白边保持质感。
+     --notification-accent / --notification-tint 为类型主色与浅底色，默认成功态 */
+  .notification {
+    --notification-accent: var(--color-emerald-600);
+    --notification-tint: var(--color-emerald-50);
+    @apply flex min-w-0 items-center gap-3 rounded-2xl border border-white/80 bg-linear-to-br from-white/55 to-slate-200/50 p-3 text-sm text-slate-800 shadow-xl ring-1 ring-slate-900/5 backdrop-blur-xl backdrop-saturate-150 sm:min-w-80;
+  }
+
+  /* 失败态：仅替换类型色变量 */
   .notification[data-type="error"] {
-    --notification-accent: var(--color-red-700);
+    --notification-accent: var(--color-red-600);
     --notification-tint: var(--color-red-50);
   }
 
-  .notification .row-icon,
-  .notification .badge-xs {
-    background-color: var(--notification-tint);
+  /* 类型图标块：实色底 + 白色图标 */
+  .notification .row-icon {
+    @apply text-white;
+    background-color: var(--notification-accent);
   }
 
-  .notification .btn-icon-sm {
-    @apply shrink-0;
-    color: inherit;
-    @variant not-disabled:hover {
-      color: inherit;
-      background-color: var(--notification-tint);
-    }
-    @variant focus-visible {
-      outline-color: currentColor;
-    }
+  /* 提示正文：长文本任意位置换行，避免撑破容器 */
+  .notification-message {
+    @apply min-w-0 flex-1 font-medium leading-snug wrap-anywhere;
+  }
+
+  /* 重复提示合并后的 ×N 计数 */
+  .notification-count {
+    @apply ml-1.5;
+    background-color: var(--notification-tint);
+    color: var(--notification-accent);
+  }
+
+  /* 进出场（TransitionGroup name="notification"）：淡入淡出并从右侧滑入；系统偏好减少动效时关闭 */
+  .notification-enter-active,
+  .notification-leave-active {
+    @apply transition duration-300 ease-out motion-reduce:transition-none;
+  }
+
+  .notification-enter-from,
+  .notification-leave-to {
+    @apply opacity-0 translate-x-4;
   }
 
   /* 4. 按钮 */
