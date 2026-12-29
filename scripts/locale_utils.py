@@ -46,7 +46,7 @@ SECTION = compile_pattern(r'^\s*// ─── ')
 LANG_FILES = {
     'en': ['lang_en.go', 'lang_en_service.go'],
     'ja': ['lang_ja.go'],
-    'zh-Hant': ['lang_zh_hant_messages.go'],
+    'zh-Hant': ['lang_zh_hant.go'],
 }
 
 

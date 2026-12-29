@@ -53,7 +53,7 @@ func init() {
         source = subprocess.run(['gofmt'], input=source, encoding='utf-8', capture_output=True, check=True).stdout
     except (OSError, subprocess.CalledProcessError) as error:
         raise ValueError('未找到 gofmt（或生成的 Go 源码有语法错误），请确认已安装 Go') from error
-    return root / 'server/i18n/lang_zh_hant_messages.go', source, len(seen)
+    return root / 'server/i18n/lang_zh_hant.go', source, len(seen)
 
 
 def process_backend(root: Path, path: Path, content: str, check: bool) -> bool:
