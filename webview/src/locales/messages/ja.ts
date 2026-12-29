@@ -196,8 +196,6 @@ const messages: Record<string, string> = {
     '末尾': '最後',
     '推荐：在第 {0} 条路由前插入': '推奨：ルート {0} の前に挿入',
     '在第 {0} 条路由前插入：{1}': 'ルート {0} の前に挿入：{1}',
-    '刷新路由位置': 'ルートの位置を再読み込み',
-    '请刷新路由位置后重试': 'ルートの位置を再読み込みしてから再試行してください',
     '第 {0} 条路由包含覆盖此域名的通配符或兜底规则，建议插入到它之前': 'ルート {0} にはこのホストに一致するワイルドカードまたはフォールバックルールがあります。その前への挿入を推奨します',
     '路由按顺序执行；涉及鉴权、重写或复杂匹配时，请手动选择合适的位置': 'ルートは順番に実行されます。認証、書き換え、複雑なマッチ条件がある場合は、適切な位置を手動で選択してください',
 
@@ -4278,8 +4276,6 @@ const messages: Record<string, string> = {
     '已停止等待': '待機を停止しました',
     // Not started
     '未执行': '未実行',
-    // Nodes update one at a time, with the controller last. Each version is verified before continuing. A failure stops the queue.
-    '逐台更新并核验版本，任一失败时停止。中控最后更新。': '1 台ずつ更新してバージョンを確認し、失敗した時点で停止します。コントローラーは最後に更新します。',
     // Stop waiting
     '停止等待': '待機を停止',
     // Check again
@@ -4290,10 +4286,6 @@ const messages: Record<string, string> = {
     '二进制': 'バイナリ',
     // Select nodes with the same target version for each batch.
     '目标版本不同，请分批更新。': '更新先のバージョンごとに分けて更新してください。',
-    // I confirm that all selected nodes marked Binary run outside containers.
-    '我已确认标为二进制的所选节点均为非容器安装': '選択した「バイナリ」のノードがすべてコンテナ外で実行されていることを確認しました',
-    // {0} selected
-    '已选 {0} 台': '{0} 台を選択中',
     // Updated {0} of {1}
     '已更新 {0} / {1} 台': '{0} / {1} 台を更新済み',
     // Updates restart services. Stopping or leaving this page cancels the queue. Updates already submitted will continue.
