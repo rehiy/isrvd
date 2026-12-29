@@ -72,6 +72,7 @@ const messages: Record<string, string> = {
 const language: LanguageModule = {
     code: 'zh-Hant',
     label: '繁體中文',
+    flag: '🇭🇰',
     short: '繁',
     htmlLang: 'zh-TW',
     tags: ['zh-hant', 'zh-tw', 'zh-hk', 'zh-mo'],
