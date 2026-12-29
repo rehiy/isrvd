@@ -40,7 +40,7 @@ export interface NodeUpdate {
     name: string
 }
 
-// 节点创建请求，备注必填。
+// 节点创建请求（仅包含节点名称）
 export type NodeCreate = NodeUpdate
 
 // token 仅在创建时返回，节点列表不返回。

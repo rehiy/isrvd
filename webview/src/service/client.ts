@@ -72,7 +72,7 @@ export const interceptors = (
     state: { token: string | null; sessionVersion: number },
     actions: { showNotification: (type: NotificationType, message: string) => void; clearAuth: () => void }
 ) => {
-    // 提示文案以中文为 key，其他语言取 locales/<lang>.ts 的译文
+    // 提示文案以中文为 key，其他语言取 locales/messages/<code>.ts 的译文
     const t = (key: string): string => useLocaleStore().t(key)
 
     const requestSessions = new WeakMap<InternalAxiosRequestConfig, number>()
