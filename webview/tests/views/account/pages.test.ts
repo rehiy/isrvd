@@ -9,7 +9,10 @@ import { consumeOIDCReturnTarget } from '@/helper/oidc'
 import { loginWithPasskey, PasskeyLocalError } from '@/helper/webauthn'
 
 import LocaleSwitch from '@/component/locale-switch.vue'
+import LoginRunner from '@/views/account/login-runner.vue'
 import Login from '@/views/account/login.vue'
+
+import { loadLocale, translate } from '@/locales'
 
 vi.mock('@/service/api', () => ({
     default: {
@@ -228,7 +231,7 @@ describe('views/account', () => {
             await vi.dynamicImportSettled()
             await flushPromises()
 
-            const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="iSrvd RUN"]')
+            const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="iSrvd 跑酷"]')
             expect(dialog).toBeTruthy()
             expect(document.documentElement.classList.contains('modal-open')).toBe(true)
             expect(wrapper.get('.login-shell').attributes('inert')).toBe('true')
@@ -251,6 +254,33 @@ describe('views/account', () => {
             expect(wrapper.get('.login-shell').attributes('inert')).not.toBe('true')
             username.focus()
             expect(document.activeElement).toBe(username)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+    it.each([
+        ['zh-Hans', 'iSrvd 跑酷', '速度 1.0×', '得分 00000', '最高分 00042', '空格键', '跳跃', '游戏结束', '再玩一次'],
+        ['zh-Hant', 'iSrvd 跑酷', '速度 1.0×', '得分 00000', '最高分 00042', '空白鍵', '跳躍', '遊戲結束', '再玩一次'],
+        ['en', 'iSrvd RUN', 'Speed 1.0×', 'Score 00000', 'Best 00042', 'Space', 'Jump', 'Game over', 'Play again'],
+        ['ja', 'iSrvd ラン', '速度 1.0倍', 'スコア 00000', 'ハイスコア 00042', 'スペース', 'ジャンプ', 'ゲームオーバー', 'もう一度プレイ']
+    ])('localizes runner controls, scores and replay in %s', async (locale, title, speed, score, best, space, jump, over, replay) => {
+        await loadLocale(locale)
+        vi.spyOn(Storage.prototype, 'getItem').mockReturnValue('42')
+        vi.stubGlobal('requestAnimationFrame', () => 0)
+        const wrapper = mount(LoginRunner, {
+            attachTo: document.body,
+            global: { mocks: { $t: (key: string, ...args: unknown[]) => translate(key, locale, ...args) } }
+        })
+        try {
+            await flushPromises()
+            const dialog = document.querySelector('.login-runner-panel')
+            expect(dialog?.getAttribute('aria-label')).toBe(title)
+            for (const label of [speed, score, best, space, jump]) {
+                expect(dialog?.textContent).toContain(label)
+            }
+            await wrapper.setData({ gameOver: true })
+            expect(dialog?.querySelector('[role="status"]')?.textContent).toBe(over)
+            expect(dialog?.querySelector('.login-runner-over button')?.textContent?.trim()).toBe(replay)
         } finally {
             wrapper.unmount()
         }

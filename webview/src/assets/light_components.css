@@ -1246,6 +1246,11 @@
     background-color: var(--login-input-bg);
   }
 
+  .login-runner-stage:focus-visible {
+    outline: 2px solid var(--brand-accent);
+    outline-offset: 2px;
+  }
+
   .login-runner-canvas {
     @apply block h-auto w-full;
     aspect-ratio: 680 / 220;
@@ -1254,15 +1259,16 @@
   .login-runner-over {
     @apply absolute inset-0 flex flex-col items-center justify-center translucent-surface;
     --translucent-surface-background: color-mix(in oklab, var(--login-card-bg) 78%, transparent);
+    border-radius: inherit;
     backdrop-filter: blur(4px);
   }
 
   .login-runner-hints {
-    @apply flex items-center gap-4 text-[11px] text-slate-500;
+    @apply flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600;
   }
 
   .login-kbd {
-    @apply inline-block rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-500;
+    @apply inline-block rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-600;
   }
 
   /* 柔和展开 + 快速模块化搭建时序 */

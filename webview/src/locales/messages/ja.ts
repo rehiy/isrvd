@@ -419,6 +419,24 @@ const messages: Record<string, string> = {
     // Switch language
     '切换语言': '言語を切り替え',
     '切换主题': 'テーマを切り替え',
+    // iSrvd RUN
+    'iSrvd 跑酷': 'iSrvd ラン',
+    // Speed {0}×
+    '速度 {0}×': '速度 {0}倍',
+    // Score {0}
+    '得分 {0}': 'スコア {0}',
+    // Best {0}
+    '最高分 {0}': 'ハイスコア {0}',
+    // Game over
+    '游戏结束': 'ゲームオーバー',
+    // Play again
+    '再玩一次': 'もう一度プレイ',
+    // Space
+    '空格键': 'スペース',
+    // Jump
+    '跳跃': 'ジャンプ',
+    // Duck or drop
+    '下蹲或快速落地': 'しゃがむ・急降下',
     // Confirm
     '确认操作': '確認',
     // Confirm

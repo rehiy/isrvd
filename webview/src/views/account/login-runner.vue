@@ -517,26 +517,27 @@ export default toNative(LoginRunner)
 <template>
   <BaseModal
     ref="modalRef"
-    title="iSrvd RUN"
+    :title="$t('iSrvd 跑酷')"
     :show-confirm="false"
     max-width-class="login-runner-panel"
     body-class="overflow-y-auto p-4 sm:p-5"
     @cancel="$emit('close')"
   >
     <template #header-actions>
-      <div class="flex items-center gap-2 font-mono text-xs tabular-nums">
-        <span class="text-slate-500">{{ speedRatio }}x</span>
-        <span v-if="highScore > 0" class="text-slate-500">HI {{ formattedHighScore }}</span>
-        <span class="font-semibold text-slate-700">{{ formattedScore }}</span>
-      </div>
+      <span class="text-xs tabular-nums text-slate-500">{{ $t('速度 {0}×', speedRatio) }}</span>
     </template>
 
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm tabular-nums">
+      <span class="font-semibold text-slate-700">{{ $t('得分 {0}', formattedScore) }}</span>
+      <span class="text-slate-500">{{ $t('最高分 {0}', formattedHighScore) }}</span>
+    </div>
     <div
       ref="stageRef"
       class="login-runner-stage"
       tabindex="0"
       role="group"
-      aria-label="iSrvd RUN"
+      :aria-label="$t('iSrvd 跑酷')"
+      aria-describedby="runner-controls"
       @keydown.self="onKeyDown"
       @keyup.self="onKeyUp"
       @blur="ducking = false"
@@ -544,19 +545,19 @@ export default toNative(LoginRunner)
     >
       <canvas ref="canvasRef" class="login-runner-canvas"></canvas>
       <div v-if="gameOver" class="login-runner-over">
-        <p class="font-mono text-sm font-semibold tracking-wider text-slate-700">GAME OVER</p>
+        <p role="status" class="text-sm font-semibold text-slate-700">{{ $t('游戏结束') }}</p>
         <button type="button" class="btn btn-primary btn-sm mt-2" @click.stop="startGame(true)">
           <i class="fas fa-rotate-right text-xs" aria-hidden="true"></i>
-          SPACE
+          {{ $t('再玩一次') }}
         </button>
       </div>
     </div>
 
     <template #footer-note>
-      <div class="login-runner-hints">
-        <span><kbd class="login-kbd">SPACE</kbd> / <kbd class="login-kbd">↑</kbd></span>
-        <span><kbd class="login-kbd">↓</kbd></span>
-        <span><kbd class="login-kbd">ESC</kbd></span>
+      <div id="runner-controls" class="login-runner-hints">
+        <span><kbd class="login-kbd">{{ $t('空格键') }}</kbd> / <kbd class="login-kbd">↑</kbd> / <kbd class="login-kbd">W</kbd> {{ $t('跳跃') }}</span>
+        <span><kbd class="login-kbd">↓</kbd> / <kbd class="login-kbd">S</kbd> {{ $t('下蹲或快速落地') }}</span>
+        <span><kbd class="login-kbd">Esc</kbd> {{ $t('关闭') }}</span>
       </div>
     </template>
     <template #cancel-text>{{ $t('关闭') }}</template>
