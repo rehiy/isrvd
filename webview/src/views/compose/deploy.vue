@@ -45,37 +45,6 @@ class ComposeDeploy extends Vue {
         return this.target === 'swarm' ? this.$t('Swarm 服务') : this.$t('单机容器')
     }
 
-    get canSubmit(): boolean {
-        return !this.loading && !this.deployDisabledReason
-    }
-
-    get deployDisabledReason(): string {
-        if (!this.portal.initialized) {
-            return this.$t('正在加载部署权限…')
-        }
-        if (!this.portal.hasPerm(`POST /api/compose/${this.target}`)) {
-            const { compose, [this.target]: targetAvailable } = this.portal.serviceAvailability
-            return compose && targetAvailable
-                ? this.$t('当前账号没有部署权限')
-                : this.$t('当前部署目标不可用')
-        }
-        if (!this.content.trim()) {
-            return this.$t('请先填写 compose.yml')
-        }
-        try {
-            const doc = yaml.load(this.content) as Record<string, unknown> | null
-            if (!doc || typeof doc.name !== 'string' || !doc.name.trim()) {
-                return this.$t('请在 compose.yml 顶层添加非空的项目名，例如 name: my-app')
-            }
-        } catch (error) {
-            if (error instanceof yaml.YAMLException && error.mark) {
-                return this.$t('compose.yml 第 {0} 行附近有 YAML 语法错误', error.mark.line + 1)
-            }
-            return this.$t('compose.yml 无法解析，请检查 YAML 格式')
-        }
-        return ''
-    }
-
     // ─── 方法 ───
     onMarketplacePick(payload: ComposeMarketplacePick) {
         let composeContent = payload.compose
@@ -120,8 +89,40 @@ class ComposeDeploy extends Vue {
         this.envTouched = true
     }
 
+    // 提交前校验：不通过时弹出提示并返回 false
+    validateDeploy(): boolean {
+        const notify = (type: 'warning' | 'error', message: string) => {
+            this.portal.showNotification(type, message)
+            return false
+        }
+        if (!this.portal.initialized) {
+            return notify('warning', this.$t('正在加载部署权限…'))
+        }
+        if (!this.portal.hasPerm(`POST /api/compose/${this.target}`)) {
+            const { compose, [this.target]: targetAvailable } = this.portal.serviceAvailability
+            return notify('error', compose && targetAvailable
+                ? this.$t('当前账号没有部署权限')
+                : this.$t('当前部署目标不可用'))
+        }
+        if (!this.content.trim()) {
+            return notify('warning', this.$t('请先填写 compose.yml'))
+        }
+        try {
+            const doc = yaml.load(this.content) as Record<string, unknown> | null
+            if (!doc || typeof doc.name !== 'string' || !doc.name.trim()) {
+                return notify('error', this.$t('请在 compose.yml 顶层添加非空的项目名，例如 name: my-app'))
+            }
+        } catch (error) {
+            if (error instanceof yaml.YAMLException && error.mark) {
+                return notify('error', this.$t('compose.yml 第 {0} 行附近有 YAML 语法错误', error.mark.line + 1))
+            }
+            return notify('error', this.$t('compose.yml 无法解析，请检查 YAML 格式'))
+        }
+        return true
+    }
+
     async handleDeploy() {
-        if (!this.canSubmit) {
+        if (this.loading || !this.validateDeploy()) {
             return
         }
 
@@ -194,7 +195,7 @@ export default toNative(ComposeDeploy)
             <button type="button" :disabled="loading" class="btn btn-secondary" @click="resetForm()">
               <i class="fas fa-rotate-left"></i>{{ $t('清空') }}
             </button>
-            <button type="button" :disabled="!canSubmit" :aria-busy="loading" aria-describedby="compose-deploy-status" class="btn btn-amber" @click="handleDeploy()">
+            <button type="button" :disabled="loading" :aria-busy="loading" class="btn btn-amber" @click="handleDeploy()">
               <i v-if="loading" class="fas fa-spinner fa-spin"></i>
               <i v-else class="fas fa-rocket"></i>
               <span>{{ $t('部署') }}</span>
@@ -215,22 +216,12 @@ export default toNative(ComposeDeploy)
             <button type="button" :disabled="loading" class="btn btn-secondary btn-square" :title="$t('清空')" @click="resetForm()">
               <i class="fas fa-rotate-left"></i>
             </button>
-            <button type="button" :disabled="!canSubmit" :aria-busy="loading" aria-describedby="compose-deploy-status" class="btn btn-amber btn-square" :title="$t('部署')" @click="handleDeploy()">
+            <button type="button" :disabled="loading" :aria-busy="loading" class="btn btn-amber btn-square" :title="$t('部署')" @click="handleDeploy()">
               <i v-if="loading" class="fas fa-spinner fa-spin"></i>
               <i v-else class="fas fa-rocket"></i>
             </button>
           </div>
         </div>
-        <p
-          id="compose-deploy-status"
-          role="status"
-          :title="!loading && deployDisabledReason ? deployDisabledReason : undefined"
-          :class="!loading && deployDisabledReason
-            ? 'absolute left-4 right-4 top-full truncate text-left text-xs text-amber-700 md:text-right'
-            : 'sr-only'"
-        >
-          {{ loading ? '' : deployDisabledReason }}
-        </p>
       </div>
 
       <!-- 表单 -->

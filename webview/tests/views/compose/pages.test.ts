@@ -46,63 +46,62 @@ describe('views/compose', () => {
         expectVueComponents([Deploy, Marketplace])
     })
 
-    it.each(['docker', 'swarm'] as const)('shows why %s deployment is disabled and clears the hint after edits', async target => {
+    it.each(['docker', 'swarm'] as const)('validates %s deployment on submit and notifies instead of disabling the button', async target => {
+        const deploy = vi.mocked(target === 'swarm' ? api.composeSwarmDeploy : api.composeDockerDeploy)
+        deploy.mockReset()
+        deploy.mockResolvedValue({ payload: { projectName: 'sample', items: [] } } as never)
         const wrapper = mountDeploy(target)
         try {
+            const portal = wrapper.vm.portal
             const compose = wrapper.get('textarea[aria-label="compose.yml"]')
-            const status = wrapper.get('.page-toolbar [role="status"]')
             const deployButtons = wrapper.findAll<HTMLButtonElement>('.page-toolbar .btn-amber')
             expect(deployButtons).toHaveLength(2)
-            expect(status.text()).toBe('请先填写 compose.yml')
-            for (const button of deployButtons) {
-                expect(button.attributes('aria-describedby')).toBe(status.attributes('id'))
-                expect(button.element.disabled).toBe(true)
+            expect(wrapper.find('.page-toolbar [role="status"]').exists()).toBe(false)
+            expect(deployButtons.every(button => !button.element.disabled)).toBe(true)
+
+            const submit = async (content: string) => {
+                await compose.setValue(content)
+                await deployButtons[0].trigger('click')
+                await flushPromises()
+                return portal.notifications[portal.notifications.length - 1]
             }
 
-            await compose.setValue('version: "3.8"\nservices: {}')
-            expect(status.text()).toContain('name: my-app')
-            expect(deployButtons.every(button => button.element.disabled)).toBe(true)
+            expect(await submit('')).toMatchObject({ type: 'warning', message: '请先填写 compose.yml' })
+            expect(await submit('version: "3.8"\nservices: {}')).toMatchObject({ type: 'error', message: expect.stringContaining('name: my-app') })
+            expect(await submit('name: "  "\nservices: {}')).toMatchObject({ type: 'error', message: expect.stringContaining('name: my-app') })
+            expect(await submit('name: sample\nservices: [}')).toMatchObject({ type: 'error', message: 'compose.yml 第 2 行附近有 YAML 语法错误' })
+            expect(deploy).not.toHaveBeenCalled()
 
-            await compose.setValue('name: "  "\nservices: {}')
-            expect(status.text()).toContain('name: my-app')
-            expect(deployButtons.every(button => button.element.disabled)).toBe(true)
-
-            await compose.setValue('name: sample\nservices: [}')
-            expect(status.text()).toBe('compose.yml 第 2 行附近有 YAML 语法错误')
-            expect(deployButtons.every(button => button.element.disabled)).toBe(true)
-
-            await compose.setValue('name: sample\nservices: {}')
-            expect(status.text()).toBe('')
-            expect(deployButtons.every(button => !button.element.disabled)).toBe(true)
+            await submit('name: sample\nservices: {}')
+            expect(deploy).toHaveBeenCalledTimes(1)
         } finally {
             wrapper.unmount()
         }
     })
 
-    it('reports deployment permission and availability changes with valid YAML', async () => {
+    it('rejects submit with permission and availability problems even when YAML is valid', async () => {
+        vi.mocked(api.composeSwarmDeploy).mockReset()
         const wrapper = mountDeploy('swarm')
         try {
             await wrapper.get('textarea[aria-label="compose.yml"]').setValue('name: sample\nservices: {}')
-            const status = wrapper.get('.page-toolbar [role="status"]')
             const button = wrapper.get<HTMLButtonElement>('.toolbar-desktop .btn-amber')
             const portal = wrapper.vm.portal
+            const submit = async () => {
+                await button.trigger('click')
+                return portal.notifications[portal.notifications.length - 1]
+            }
 
             portal.initialized = false
-            await wrapper.vm.$nextTick()
-            expect(status.text()).toBe('正在加载部署权限…')
-            expect(button.element.disabled).toBe(true)
+            expect(await submit()).toMatchObject({ type: 'warning', message: '正在加载部署权限…' })
 
             portal.initialized = true
             portal.serviceAvailability.swarm = false
-            await wrapper.vm.$nextTick()
-            expect(status.text()).toBe('当前部署目标不可用')
-            expect(button.element.disabled).toBe(true)
+            expect(await submit()).toMatchObject({ type: 'error', message: '当前部署目标不可用' })
 
             portal.serviceAvailability.swarm = true
             portal.permissions = ['POST /api/compose/docker']
-            await wrapper.vm.$nextTick()
-            expect(status.text()).toBe('当前账号没有部署权限')
-            expect(button.element.disabled).toBe(true)
+            expect(await submit()).toMatchObject({ type: 'error', message: '当前账号没有部署权限' })
+            expect(api.composeSwarmDeploy).not.toHaveBeenCalled()
         } finally {
             wrapper.unmount()
         }
