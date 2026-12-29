@@ -482,8 +482,8 @@ const messages: Record<string, string> = {
     'arguments.query 必须是对象。': 'arguments.query はオブジェクトでなければなりません。',
     // This operation must use {0}.
     '该操作必须使用 {0}。': 'この操作は {0} を使用する必要があります。',
-    // Enter a message...
-    '请输入消息...': 'メッセージを入力...',
+    // Ask a question or describe a task…
+    '描述问题或任务…': '質問や依頼を入力…',
     // Voice input
     '语音输入': '音声入力',
     // Cancel voice input
@@ -514,10 +514,16 @@ const messages: Record<string, string> = {
     '打开聊天': 'チャットを開く',
     // Close chat
     '关闭聊天': 'チャットを閉じる',
-    // Chat iSrvd
-    'Chat iSrvd': 'Chat iSrvd',
-    // Hi, how can I help you?
-    '你好，我能帮你做什么？': 'こんにちは。何をお手伝いしましょうか？',
+    // Jump to the latest message
+    '回到最新消息': '最新のメッセージに移動',
+    // Where should we start?
+    '想先处理什么？': '何から始めますか？',
+    // What can I do on this page?
+    '这个页面可以做什么？': 'このページでは何ができますか？',
+    // Check server resource usage
+    '查看服务器的资源占用': 'サーバーのリソース使用状況を確認する',
+    // Check for unhealthy containers
+    '检查有没有异常的容器': '異常のあるコンテナを調べる',
     // Failed to look up the API docs
     '查阅 API 文档失败': 'API ドキュメントの参照に失敗しました',
     // Activity
