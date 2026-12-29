@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/service/api'
 import { localeMeta } from '@/locales'
-import { usePortal } from '@/stores'
+import { useLocaleStore, usePortal } from '@/stores'
 
 vi.mock('@/service/api', () => ({ default: { overviewBootstrap: vi.fn(), nodeList: vi.fn() } }))
 
@@ -16,6 +16,22 @@ describe('stores', () => {
         expect(portal.initialized).toBe(false)
         expect(portal.hasPerm).toBeTypeOf('function')
         expect(portal.hasPerm('docker')).toBe(false)
+    })
+
+    it('keeps only the last language when a lazy import finishes late', async () => {
+        const portal = usePortal()
+        const originalLang = document.documentElement.lang
+        try {
+            const first = portal.setLocale('ja')
+            await portal.setLocale('zh-Hans')
+            await first
+            expect(portal.locale).toBe('zh-Hans')
+            expect(localStorage.getItem('app-locale')).toBe('zh-Hans')
+            expect(document.documentElement.lang).toBe('zh-CN')
+        } finally {
+            localStorage.removeItem('app-locale')
+            document.documentElement.lang = originalLang
+        }
     })
 
     it('keeps a stable store instance', () => {
@@ -96,13 +112,14 @@ describe('stores', () => {
         const originalLang = document.documentElement.lang
         try {
             const portal = usePortal()
+            await useLocaleStore().initLocale()
             await portal.initialize()
             expect(bootstrap).toHaveBeenCalledOnce()
             expect(portal.initialized).toBe(true)
             expect(portal.locale).toBe('ja')
             expect(document.documentElement.lang).toBe(localeMeta('ja').tag)
 
-            portal.setLocale('en')
+            await portal.setLocale('en')
             expect(portal.locale).toBe('en')
             expect(document.documentElement.lang).toBe(localeMeta('en').tag)
         } finally {

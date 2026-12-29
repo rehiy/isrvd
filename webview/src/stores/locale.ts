@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { isLocale, localeMeta, LOCALES, matchLocale, SOURCE, translate, type Locale } from '@/locales'
+import { isLocale, loadLocale, localeMeta, LOCALES, matchLocale, SOURCE, translate, type Locale } from '@/locales'
 
 import { withLocalStorage } from '@/helper/dom'
 
@@ -56,17 +56,34 @@ export const useLocaleStore = defineStore('locale', () => {
 
     // ─── 切换 ───
 
-    function setLocale(next: Locale): void {
+    let generation = 0
+
+    async function setLocale(next: Locale): Promise<boolean> {
         if (!isLocale(next)) {
-            return
+            return false
         }
-        withLocalStorage(storage => storage.setItem(LOCALE_KEY, next))
-        locale.value = next
-        applyLocale(next)
+        const request = ++generation
+        try {
+            await loadLocale(next)
+        } catch {
+            // 旧请求的失败不应打扰已经切换到其他语言的用户。
+            return request !== generation
+        }
+        if (request === generation) {
+            withLocalStorage(storage => storage.setItem(LOCALE_KEY, next))
+            locale.value = next
+            applyLocale(next)
+        }
+        return true
     }
 
-    /** 启动时生效（同步 <html lang>） */
-    function initLocale(): void {
+    /** 在挂载前加载首选语言，失败时仍允许登录，下次启动重试原偏好。 */
+    async function initLocale() {
+        try {
+            await loadLocale(locale.value)
+        } catch {
+            locale.value = SOURCE
+        }
         applyLocale(locale.value)
     }
 

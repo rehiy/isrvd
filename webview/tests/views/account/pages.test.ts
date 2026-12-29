@@ -88,7 +88,7 @@ describe('views/account', () => {
         const portal = usePortal(pinia)
         portal.oidcEnabled = true
         portal.oidcLoginLabel = 'Single sign-on'
-        portal.setLocale('ja')
+        await portal.setLocale('ja')
         const assign = vi.fn()
         const location = new URL('https://app.example.test/panel/n/node-demo-01/#/local/monitor')
         vi.stubGlobal('location', Object.assign(location, { assign }))

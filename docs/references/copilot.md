@@ -7,6 +7,8 @@ Copilot 模块提供两类能力：
 - **接口目录**（`GET /api/copilot/catalog`）：按模块、路径或关键词检索嵌入的官方 OpenAPI，供 Copilot 与脚本按需读取契约
 - **AG-UI 协议对话**（`POST /api/copilot/agui`）：供前端 CopilotKit 使用，以 SSE 事件流返回 AG-UI 事件
 
+有助手权限时，控制台在首次点击「AI 助手」后加载侧栏。收起侧栏会保留当前会话，退出登录后清理。
+
 登录即可查阅 OpenAPI，不依赖 `copilot.baseUrl`，也不受 `server.openapi`（对外 Scalar 文档页）开关影响。
 
 ---

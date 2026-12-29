@@ -1,5 +1,5 @@
 <script lang="ts">
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, markRaw } from 'vue'
 import { Component, Ref, Vue, Watch, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
@@ -21,11 +21,10 @@ import UserMenu from '@/component/user-menu.vue'
 
 import AuthLogin from '@/views/account/login.vue'
 
-const Copilot = defineAsyncComponent(() => import('@/component/copilot/index.vue'))
 const NodeSwitcher = defineAsyncComponent(() => import('@/component/node-switcher.vue'))
 
 @Component({
-    components: { ConfirmModal, NavigationBar, NodeSwitcher, NotificationManager, Copilot, ToolbarLinks, ThemeSwitch, LocaleSwitch, UserMenu, AuthLogin }
+    components: { ConfirmModal, NavigationBar, NodeSwitcher, NotificationManager, ToolbarLinks, ThemeSwitch, LocaleSwitch, UserMenu, AuthLogin }
 })
 class App extends Vue {
     portal = usePortal()
@@ -65,6 +64,42 @@ class App extends Vue {
     get hasCopilot() {
         return !!this.portal.username && this.portal.permissionsLoaded
             && this.portal.hasPerm('POST /api/copilot/agui')
+    }
+
+    assistant: typeof import('@/component/copilot/index.vue')['default'] | null = null
+    loadingAssistant = false
+
+    @Watch('portal.sessionVersion')
+    @Watch('hasCopilot')
+    resetAssistant() {
+        this.assistant = null
+        this.loadingAssistant = false
+    }
+
+    async toggleAssistant() {
+        if (!this.hasCopilot || this.loadingAssistant) {
+            return
+        }
+        if (this.assistant) {
+            this.portal.copilot.toggleSidebar()
+            return
+        }
+        const session = this.portal.sessionVersion
+        this.loadingAssistant = true
+        try {
+            const module = await import('@/component/copilot/index.vue')
+            if (this.hasCopilot && session === this.portal.sessionVersion && !this.mobileMenuOpen) {
+                this.assistant = markRaw(module.default)
+            }
+        } catch {
+            if (this.hasCopilot && session === this.portal.sessionVersion) {
+                this.portal.showNotification('error', this.$t('加载失败，请刷新重试'))
+            }
+        } finally {
+            if (session === this.portal.sessionVersion) {
+                this.loadingAssistant = false
+            }
+        }
     }
 
     get canSwitchNodes() {
@@ -204,14 +239,15 @@ export default toNative(App)
             v-if="hasCopilot"
             type="button"
             :title="$t('AI 助手')"
-            :disabled="!portal.copilot.sidebarReady"
+            :disabled="loadingAssistant || (!!assistant && !portal.copilot.sidebarReady)"
+            :aria-busy="loadingAssistant"
             class="btn btn-ghost px-4 py-2 text-sm gap-2"
             :class="portal.copilot.sidebarOpen
               ? 'text-primary-600 bg-primary-50 hover:bg-primary-100'
               : 'text-slate-600 hover:text-primary-600 hover:bg-primary-50'"
-            @click="portal.copilot.toggleSidebar()"
+            @click="toggleAssistant"
           >
-            <i class="fas fa-wand-magic-sparkles"></i>
+            <i :class="loadingAssistant ? 'fas fa-spinner fa-spin' : 'fas fa-wand-magic-sparkles'"></i>
             <span class="hidden sm:inline">{{ $t('AI 助手') }}</span>
           </button>
           <NodeSwitcher v-if="canSwitchNodes" />
@@ -240,7 +276,7 @@ export default toNative(App)
     <!-- 登录页面 -->
     <AuthLogin v-else />
 
-    <Copilot v-if="hasCopilot" :key="'copilot-' + portal.sessionVersion" />
+    <component :is="assistant" v-if="hasCopilot && assistant" :key="'copilot-' + portal.sessionVersion" />
     <NotificationManager />
     <ConfirmModal />
   </div>
