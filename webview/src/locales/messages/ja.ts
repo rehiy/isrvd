@@ -1633,12 +1633,12 @@ const messages: Record<string, string> = {
     '确认密码': 'パスワード（確認）',
     // Enter the new password again
     '请再次输入新密码': '新しいパスワードを再入力',
-    // After changing the password, issued API Keys become invalid, please recreate them as needed
-    '修改密码后，已签发的 API Key 将自动失效，请按需重新创建': 'パスワードを変更すると、発行済みの API Key は無効になります。必要に応じて再作成してください',
+    // After changing the password, issued API tokens become invalid, please recreate them as needed
+    '修改密码后，已签发的 API 令牌 将自动失效，请按需重新创建': 'パスワードを変更すると、発行済みの API トークンは無効になります。必要に応じて再作成してください',
     // Two-factor auth (TOTP)
     '二次验证（TOTP）': '二段階認証（TOTP）',
     // Only triggered by password sign-in, Passkey, OIDC and API Token are unaffected
-    '仅账号密码登录触发，不影响 Passkey、OIDC 和 API Token': 'パスワードサインイン時のみ動作し、Passkey、OIDC、API Token には影響しません',
+    '仅账号密码登录触发，不影响 Passkey、OIDC 和 API 令牌': 'パスワードサインイン時のみ動作し、Passkey、OIDC、API トークンには影響しません',
     // Cannot scan? Enter the secret manually
     '无法扫码？手动输入密钥': 'スキャンできませんか？シークレットを手動で入力',
     // Copy
@@ -1683,12 +1683,14 @@ const messages: Record<string, string> = {
     '安全策略': 'セキュリティポリシー',
     // Shown only once after creation, copy and save it now
     '创建后仅显示一次，请立即复制保存': '作成後に 1 回だけ表示されます。すぐにコピーして保存してください',
-    // After changing the password, issued API Keys become invalid
-    '修改密码后，已签发的 API Key 自动失效': 'パスワードを変更すると、発行済みの API Key は自動的に無効になります',
+    // After changing the password, issued API tokens become invalid
+    '修改密码后，已签发的 API 令牌 自动失效': 'パスワードを変更すると、発行済みの API トークンは自動的に無効になります',
     // Pick the shortest validity that fits the task
     '按任务选择最短可用有效期': '用途に応じて最短の有効期限を選んでください',
-    // No permission to create API Keys
-    '无权限创建 API Key': 'API Key を作成する権限がありません',
+    // API Tokens
+    'API 令牌': 'API トークン',
+    // No permission to create API tokens
+    '无权限创建 API 令牌': 'API トークンを作成する権限がありません',
     // Edit Member
     '编辑成员': 'メンバーを編集',
     // New Member

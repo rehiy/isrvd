@@ -72,7 +72,7 @@ export default toNative(AccountTokens)
             <i class="fas fa-key text-white"></i>
           </div>
           <div class="min-w-0">
-            <h1 class="title-text">API Key</h1>
+            <h1 class="title-text">{{ $t('API 令牌') }}</h1>
             <p class="title-subtitle-truncate">{{ $t('创建用于自动化调用的账号令牌') }}</p>
           </div>
         </div>
@@ -107,7 +107,7 @@ export default toNative(AccountTokens)
             <i class="fas fa-key text-white"></i>
           </div>
           <div class="min-w-0">
-            <h1 class="title-text">API Key</h1>
+            <h1 class="title-text">{{ $t('API 令牌') }}</h1>
             <p class="title-subtitle-truncate">{{ $t('自动化调用令牌') }}</p>
           </div>
         </div>
@@ -209,7 +209,7 @@ export default toNative(AccountTokens)
               </div>
               <div class="flex items-start gap-2">
                 <i class="fas fa-rotate text-slate-400 mt-0.5"></i>
-                <span>{{ $t('修改密码后，已签发的 API Key 自动失效') }}</span>
+                <span>{{ $t('修改密码后，已签发的 API 令牌 自动失效') }}</span>
               </div>
               <div class="flex items-start gap-2">
                 <i class="fas fa-clock text-slate-400 mt-0.5"></i>
@@ -226,7 +226,7 @@ export default toNative(AccountTokens)
         <div class="empty-state-icon">
           <i class="fas fa-lock text-4xl text-slate-300"></i>
         </div>
-        <p class="empty-state-title">{{ $t('无权限创建 API Key') }}</p>
+        <p class="empty-state-title">{{ $t('无权限创建 API 令牌') }}</p>
         <p class="empty-state-description">{{ $t('请联系管理员调整账号权限') }}</p>
       </div>
     </div>

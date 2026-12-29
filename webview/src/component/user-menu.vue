@@ -58,7 +58,7 @@ export default toNative(UserMenu)
     </router-link>
     <router-link to="/account/apikey" class="dropdown-item" @click="menuOpen = false">
       <i class="fas fa-key"></i>
-      API Key
+      {{ $t('API 令牌') }}
     </router-link>
 
     <!-- 分割线 -->

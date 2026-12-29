@@ -215,7 +215,7 @@ export default toNative(AccountPassword)
             <input v-model="passwordForm.confirmPassword" type="password" class="input" :placeholder="$t('请再次输入新密码')" autocomplete="new-password" />
           </label>
         </div>
-        <p class="text-xs text-slate-400">{{ $t('修改密码后，已签发的 API Key 将自动失效，请按需重新创建') }}</p>
+        <p class="text-xs text-slate-400">{{ $t('修改密码后，已签发的 API 令牌 将自动失效，请按需重新创建') }}</p>
       </section>
 
       <hr v-if="canViewTOTP" class="form-divider max-w-4xl" />
@@ -227,7 +227,7 @@ export default toNative(AccountPassword)
             <span class="card-icon bg-indigo-100 text-indigo-600"><i class="fas fa-shield-halved"></i></span>
             <div class="min-w-0">
               <h2 class="config-section-title truncate">{{ $t('二次验证（TOTP）') }}</h2>
-              <p class="text-xs text-slate-400 mt-0.5 truncate">{{ $t('仅账号密码登录触发，不影响 Passkey、OIDC 和 API Token') }}</p>
+              <p class="text-xs text-slate-400 mt-0.5 truncate">{{ $t('仅账号密码登录触发，不影响 Passkey、OIDC 和 API 令牌') }}</p>
             </div>
           </div>
           <span class="badge flex-shrink-0" :class="twoFactorEnabled ? 'badge-success' : 'badge-muted'">

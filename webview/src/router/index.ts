@@ -353,7 +353,7 @@ const routes: RouteRecordRaw[] = [
     path: '/account/apikey',
     name: 'account-apikey',
     component: () => import('@/views/account/apikey.vue'),
-    meta: { title: 'API Key' }
+    meta: { title: 'API 令牌' }
   },
   {
     path: '/system/config',
