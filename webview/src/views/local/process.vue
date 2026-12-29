@@ -6,7 +6,7 @@ import { usePortal } from '@/stores'
 import api from '@/service/api'
 import type { SystemProcessInfo } from '@/service/types'
 
-import { formatFileSize, formatLocalDateTime, POLL_INTERVAL } from '@/helper/format'
+import { formatFileSize, POLL_INTERVAL } from '@/helper/format'
 
 import PageSearch from '@/component/page-search.vue'
 
@@ -32,6 +32,8 @@ class SystemProcessInfoView extends Vue {
     // 是否展示 GPU 列；一旦检测到占用 GPU 的进程便保持展示，
     // 避免采集抖动（采样失败或进程瞬时释放设备）导致表格列反复显隐
     showGPUColumn = false
+    private readonly desktopQuery = window.matchMedia?.('(min-width: 768px)')
+    desktop = this.desktopQuery?.matches ?? true
     private pollTimer: ReturnType<typeof setInterval> | null = null
 
     // ─── 计算属性 ───
@@ -115,11 +117,18 @@ class SystemProcessInfoView extends Vue {
         return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
     }
 
+    get startTimeFormatter() {
+        return new Intl.DateTimeFormat(this.portal.localeMeta.tag, {
+            year: 'numeric', month: 'numeric', day: 'numeric',
+            hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: false,
+        })
+    }
+
     formatStartTime(ts: number) {
         if (!ts) {
             return '-'
         }
-        return formatLocalDateTime(new Date(ts), { hour12: false })
+        return this.startTimeFormatter.format(ts)
     }
 
     processIndent(depth: number) {
@@ -225,6 +234,10 @@ class SystemProcessInfoView extends Vue {
         this.pollTimer = null
     }
 
+    updateLayout(event: MediaQueryListEvent) {
+        this.desktop = event.matches
+    }
+
     handleVisibilityChange() {
         if (document.hidden) {
             this.stopPoll()
@@ -268,11 +281,13 @@ class SystemProcessInfoView extends Vue {
             return
         }
 
+        this.desktopQuery?.addEventListener('change', this.updateLayout)
         document.addEventListener('visibilitychange', this.handleVisibilityChange)
         this.handleVisibilityChange()
     }
 
     unmounted() {
+        this.desktopQuery?.removeEventListener('change', this.updateLayout)
         document.removeEventListener('visibilitychange', this.handleVisibilityChange)
         this.stopPoll()
     }
@@ -375,7 +390,7 @@ export default toNative(SystemProcessInfoView)
     </div>
 
     <template v-else>
-      <div class="card-table card-table-desktop">
+      <div v-if="desktop" v-memo="[filteredProcesses, showGPUColumn, canKill, portal.locale]" class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
             <tr class="data-table-heading">
@@ -441,7 +456,7 @@ export default toNative(SystemProcessInfoView)
         </table>
       </div>
 
-      <div class="card-list-mobile">
+      <div v-else v-memo="[filteredProcesses, canKill, portal.locale]" class="card-list-mobile">
         <div v-for="row in filteredProcesses" :key="row.process.pid" class="card-interactive">
           <div class="card-info-row process-tree-indent" :style="showParentTree ? { '--process-indent': processIndent(row.depth) } : undefined">
             <i v-if="showParentTree && row.depth" class="fas fa-turn-down text-xs text-slate-300 flex-shrink-0" aria-hidden="true"></i>

@@ -117,10 +117,11 @@ class ExplorerPanel extends Vue {
 
     get can() { return this.adapter.can ?? {} }
     get canSelect(): boolean { return !!(this.showBatchOps && (this.can.remove || this.can.rename)) }
+    private get selectedPathSet() { return new Set(this.selectedPaths) }
     get allVisibleSelected(): boolean {
-        return this.filteredFiles.length > 0 && this.filteredFiles.every(f => this.selectedPaths.includes(f.path))
+        return this.filteredFiles.length > 0 && this.filteredFiles.every(f => this.selectedPathSet.has(f.path))
     }
-    get selectedFiles(): FileInfo[] { return this.files.filter(f => this.selectedPaths.includes(f.path)) }
+    get selectedFiles(): FileInfo[] { return this.files.filter(f => this.selectedPathSet.has(f.path)) }
     get selectedCount(): number { return this.selectedPaths.length }
 
     mounted() {
@@ -200,16 +201,16 @@ class ExplorerPanel extends Vue {
         return openPath === file.path ? file : { ...file, path: openPath }
     }
 
-    isSelected(file: FileInfo) { return this.selectedPaths.includes(file.path) }
+    isSelected(file: FileInfo) { return this.selectedPathSet.has(file.path) }
     toggleFileSelection(file: FileInfo) {
         this.selectedPaths = this.isSelected(file)
             ? this.selectedPaths.filter(p => p !== file.path)
             : [...this.selectedPaths, file.path]
     }
     toggleAllVisible() {
-        const paths = this.filteredFiles.map(f => f.path)
+        const paths = new Set(this.filteredFiles.map(f => f.path))
         this.selectedPaths = this.allVisibleSelected
-            ? this.selectedPaths.filter(p => !paths.includes(p))
+            ? this.selectedPaths.filter(p => !paths.has(p))
             : Array.from(new Set([...this.selectedPaths, ...paths]))
     }
     clearSelection() { this.selectedPaths = [] }

@@ -28,9 +28,18 @@ class Containers extends Vue {
 
     // ─── 数据属性 ───
     containers: DockerContainerInfo[] = []
-    loading = false
-    showAll = false
     searchText = ''
+    showAll = false
+    private loadedAll = false
+    private request: AbortController | null = null
+
+    get loading() {
+        return this.request !== null
+    }
+
+    get loadingList() {
+        return this.loading && (!this.containers.length || this.showAll !== this.loadedAll)
+    }
 
     get filteredContainers() {
         const keyword = this.searchText.trim().toLowerCase()
@@ -63,12 +72,22 @@ class Containers extends Vue {
 
     // ─── 方法 ───
     async loadContainers() {
-        this.loading = true
+        this.request?.abort()
+        const request = new AbortController()
+        this.request = request
+        const all = this.showAll
         try {
-            const res = await api.dockerContainerList(this.showAll)
-            this.containers = res.payload || []
+            const { payload } = await api.dockerContainerList(all, undefined, request.signal)
+            if (!request.signal.aborted) {
+                this.containers = payload ?? []
+                this.loadedAll = all
+            }
         } finally {
-            this.loading = false
+            if (!request.signal.aborted) {
+                // 切换失败时回到已有列表对应的筛选条件。
+                this.showAll = this.loadedAll
+                this.request = null
+            }
         }
     }
 
@@ -131,6 +150,10 @@ class Containers extends Vue {
     mounted() {
         this.loadContainers()
     }
+
+    beforeUnmount() {
+        this.request?.abort()
+    }
 }
 
 export default toNative(Containers)
@@ -162,8 +185,8 @@ export default toNative(Containers)
                 <i class="fas fa-layer-group"></i><span>{{ $t('全部') }}</span>
               </button>
             </div>
-            <button class="btn btn-secondary" @click="loadContainers()">
-              <i class="fas fa-rotate"></i>{{ $t('刷新') }}
+            <button class="btn btn-secondary" :disabled="loading" :aria-busy="loading" @click="loadContainers()">
+              <i class="fas fa-rotate" :class="{ 'fa-spin': loading }"></i>{{ $t('刷新') }}
             </button>
             <button v-if="portal.hasPerm('POST /api/compose/docker')" class="btn btn-emerald" @click="createContainerModal()">
               <i class="fas fa-plus"></i>{{ $t('新建容器') }}
@@ -183,8 +206,8 @@ export default toNative(Containers)
               </div>
             </div>
             <div class="action-group-sm">
-              <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadContainers()">
-                <i class="fas fa-rotate text-sm"></i>
+              <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="loading" :aria-busy="loading" @click="loadContainers()">
+                <i class="fas fa-rotate text-sm" :class="{ 'fa-spin': loading }"></i>
               </button>
               <button v-if="portal.hasPerm('POST /api/compose/docker')" class="btn btn-emerald btn-square" :title="$t('新建容器')" @click="createContainerModal()">
                 <i class="fas fa-plus text-sm"></i>
@@ -205,7 +228,7 @@ export default toNative(Containers)
         <PageSearch v-model="searchText" search-key="docker-containers" :placeholder="$t('搜索容器、镜像或端口...')" width-class="w-full" focus-color="emerald" />
       </div>
       <!-- Loading -->
-      <div v-if="loading" class="card-body">
+      <div v-if="loadingList" class="card-body">
         <div class="empty-state">
           <div class="spinner-lg"></div>
           <p class="text-slate-500">{{ $t('加载中...') }}</p>

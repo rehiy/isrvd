@@ -21,6 +21,8 @@ isrvd_get "/docker/info"
 
 ## 列出容器
 
+控制台快速切换「运行中」和「全部」时只采用最后一次请求的结果。按相同条件刷新时保留已有列表，切换失败时恢复原筛选。
+
 ```bash
 isrvd_get "/docker/containers"
 isrvd_get "/docker/containers?all=true"
