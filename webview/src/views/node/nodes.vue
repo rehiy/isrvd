@@ -234,17 +234,12 @@ export default toNative(NodeManage)
               </td>
               <td class="td-text">{{ node.platform }}</td>
               <td class="td-text">
-                <div class="inline-info">
-                  <span>{{ node.version }}</span>
-                  <button v-if="node.upgradable" type="button" class="btn-icon btn-icon-blue" :title="$t('检查更新')" :aria-label="$t('检查更新') + ' · ' + node.name" @click="upgradeModalRef.show(node.id)">
-                    <i class="fas fa-cloud-arrow-down text-xs" aria-hidden="true"></i>
-                  </button>
-                </div>
+                {{ node.version }}
               </td>
               <td class="td-text">{{ node.latency }}</td>
               <td class="td-text whitespace-nowrap">{{ node.createdAt }}</td>
               <td class="px-4 py-3">
-                <NodeActions v-if="node.managed" :node="node.managed" compact @edit="openEditModal" @success="portal.nodeRefreshAfterWrite()" />
+                <NodeActions v-if="node.managed || node.upgradable" :node="node.managed" :upgradable="node.upgradable" compact @edit="openEditModal" @upgrade="upgradeModalRef.show(node.id)" @success="portal.nodeRefreshAfterWrite()" />
               </td>
             </tr>
             <tr v-if="portal.nodes.length === 0" class="data-table-row">
@@ -274,15 +269,10 @@ export default toNative(NodeManage)
           </div>
           <div v-for="(value, label) in { '系统': node.platform, '版本': node.version, '延迟': node.latency, '创建时间': node.createdAt }" :key="label" class="card-prop-row">
             <span class="prop-label">{{ $t(label) }}</span>
-            <span class="inline-info text-xs text-slate-500">
-              {{ value }}
-              <button v-if="label === '版本' && node.upgradable" type="button" class="btn-icon btn-icon-blue" :title="$t('检查更新')" :aria-label="$t('检查更新') + ' · ' + node.name" @click="upgradeModalRef.show(node.id)">
-                <i class="fas fa-cloud-arrow-down text-xs" aria-hidden="true"></i>
-              </button>
-            </span>
+            <span class="text-xs text-slate-500">{{ value }}</span>
           </div>
 
-          <NodeActions v-if="node.managed" :node="node.managed" @edit="openEditModal" @success="portal.nodeRefreshAfterWrite()" />
+          <NodeActions v-if="node.managed || node.upgradable" :node="node.managed" :upgradable="node.upgradable" @edit="openEditModal" @upgrade="upgradeModalRef.show(node.id)" @success="portal.nodeRefreshAfterWrite()" />
         </div>
         <p v-if="portal.nodes.length === 0" class="px-1 text-xs text-slate-400">{{ $t('点击右上角「接入节点」生成令牌，并在受管机上以 agent 模式启动') }}</p>
       </div>
