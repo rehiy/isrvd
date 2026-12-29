@@ -32,7 +32,6 @@ func (s *DockerService) ImageList(ctx context.Context, all bool) ([]image.Summar
 // 会回收所有未被容器引用的镜像（包括有标签但闲置的）。
 func (s *DockerService) ImagePrune(ctx context.Context, all bool, until string) (image.PruneReport, error) {
 	args := filters.NewArgs()
-	// dangling=true 仅清理悬空层；dangling=false 清理所有未被容器引用的镜像
 	args.Add("dangling", strconv.FormatBool(!all))
 	if until != "" {
 		args.Add("until", until)

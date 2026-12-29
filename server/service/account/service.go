@@ -30,7 +30,7 @@ type Service struct {
 	webAuthn     *webauthn.WebAuthn
 
 	// credIndex: credentialID → username（Discoverable Login 查找）
-	// signCounts: credentialID → signCount（内存维护，不回写配置）
+	// signCounts: credentialID → signCount（内存校验索引；计数与备份状态由 updateCredentialState 持久化到配置）
 	credIndex  map[string]string
 	signCounts map[string]uint32
 
