@@ -9,10 +9,12 @@ import (
 	"runtime"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rehiy/libgo/gpu"
 	"github.com/shirou/gopsutil/v3/process"
+	"golang.org/x/sync/singleflight"
 )
 
 // ErrProtectedProcess 受保护的进程不允许终止
@@ -70,34 +72,55 @@ type ProcessInfo struct {
 	ioCollected    bool     // 本轮是否成功采集 I/O 计数
 }
 
-// ProcessList 采集本机进程列表，按常驻内存降序排列。
+var processScans singleflight.Group
+
+// ProcessList 合并同时到达的只读请求，避免重复遍历和更新同一份速率基线。
+// 只共用进行中的采集，不缓存已完成的结果。调用方不得修改返回的快照。
 func ProcessList(ctx context.Context) ([]*ProcessInfo, error) {
-	procs, err := process.Processes()
+	for ctx.Err() == nil {
+		done := processScans.DoChan("local", func() (any, error) {
+			return collectProcesses(ctx)
+		})
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case result := <-done:
+			if result.Err == nil {
+				return result.Val.([]*ProcessInfo), nil
+			}
+			// 发起者离开页面后，仍在等待的请求可重新发起采集。
+			if !result.Shared || (!errors.Is(result.Err, context.Canceled) && !errors.Is(result.Err, context.DeadlineExceeded)) {
+				return nil, result.Err
+			}
+		}
+	}
+	return nil, ctx.Err()
+}
+
+func collectProcesses(ctx context.Context) ([]*ProcessInfo, error) {
+	procs, err := process.ProcessesWithContext(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	list := make([]*ProcessInfo, 0, len(procs))
-
-	var (
-		mu  sync.Mutex
-		wg  sync.WaitGroup
-		sem = make(chan struct{}, runtime.NumCPU()*4) // 限制并发，避免进程过多时耗尽文件描述符
-	)
-
-	for _, proc := range procs {
+	list := make([]*ProcessInfo, len(procs))
+	var next atomic.Uint64
+	var wg sync.WaitGroup
+	for range min(len(procs), runtime.NumCPU()*4) {
 		wg.Go(func() {
-			sem <- struct{}{}
-			defer func() { <-sem }()
-
-			info := collect(proc)
-			mu.Lock()
-			list = append(list, info)
-			mu.Unlock()
+			for ctx.Err() == nil {
+				i := int(next.Add(1) - 1)
+				if i >= len(procs) {
+					return
+				}
+				list[i] = collect(procs[i])
+			}
 		})
 	}
-
 	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	applyProcessRates(list, time.Now())
 	applyGPUUsage(ctx, list)
 
@@ -121,9 +144,14 @@ func ProcessKill(pid int32, force bool) error {
 	}
 
 	if force {
-		return proc.Kill()
+		err = proc.Kill()
+	} else {
+		err = proc.Terminate()
 	}
-	return proc.Terminate()
+	if err == nil {
+		processScans.Forget("local")
+	}
+	return err
 }
 
 // ─── 辅助函数 ───

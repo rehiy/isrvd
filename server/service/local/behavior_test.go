@@ -238,6 +238,12 @@ func TestProcessRatesAndGPUUsage(t *testing.T) {
 }
 
 func TestProcessListAndKillGuards(t *testing.T) {
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if list, err := ProcessList(canceled); !errors.Is(err, context.Canceled) || list != nil {
+		t.Fatalf("canceled scan returned %d processes, %v", len(list), err)
+	}
+
 	self, err := process.NewProcess(int32(os.Getpid()))
 	if err != nil {
 		t.Fatal(err)
