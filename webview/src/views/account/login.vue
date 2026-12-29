@@ -181,9 +181,9 @@ export default toNative(Login)
       <LocaleSwitch />
     </div>
 
-    <!-- 登录主面板 -->
+    <!-- 登录表单：无卡片，直接融入全屏背景 -->
     <main class="login-shell">
-      <div class="login-card translucent-surface">
+      <div class="login-panel">
         <!-- 头部：全彩 Logo，进场由线条依次勾勒 -->
         <div class="login-slot login-slot-1 text-center mb-7">
           <div class="login-brand-dock">

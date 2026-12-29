@@ -39,10 +39,8 @@
   --login-orb-primary: rgb(56 189 248 / 14%);
   --login-orb-secondary: rgb(148 163 184 / 15%);
   --login-orb-tertiary: rgb(14 165 233 / 10%);
-  --login-card-bg: oklch(24.5% 0.022 260 / 90%);
-  --login-card-border: rgb(148 163 184 / 24%);
-  --login-card-ring: rgb(148 163 184 / 10%);
-  --login-card-shadow: 0 24px 56px -18px rgb(2 6 23 / 52%), 0 4px 16px -4px rgb(2 6 23 / 28%);
+  --login-toolbar-bg: oklch(24.5% 0.022 260 / 90%);
+  --login-toolbar-border: rgb(148 163 184 / 24%);
   --login-input-bg: oklch(21% 0.02 260 / 90%);
   --login-input-focus-bg: oklch(22.5% 0.022 260);
   --login-input-border: rgb(148 163 184 / 28%);

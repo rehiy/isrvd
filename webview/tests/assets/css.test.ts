@@ -81,14 +81,14 @@ describe('assets', () => {
         expect(fade).not.toMatch(/\b(?:transform|translate|scale)\s*:/)
     })
 
-    it('releases the login card clip after entry', () => {
+    it('blends the login form into the full-screen field without a card surface', () => {
         const styles = css('light_components.css')
-        expect(styles).toContain('@keyframes loginCardUnfold')
         expect(styles).toContain('@keyframes loginSlotAssemble')
         expect(styles).toContain('@keyframes loginInputTrace')
-        const unfold = styles.match(/animation: loginCardUnfold ([^;]+);/)?.[1]
-        expect(unfold).toBeDefined()
-        expect(unfold).not.toMatch(/\b(?:both|forwards)\b/)
+        expect(styles).not.toContain('login-card')
+        const panel = styles.match(/\.login-panel \{([^}]+)\}/)?.[1]
+        expect(panel).toBeDefined()
+        expect(panel).not.toMatch(/\b(?:border|box-shadow|backdrop-filter|overflow-hidden)\b/)
     })
 
     it('leaves room for focus rings and wrapping custom sign-in labels', () => {
