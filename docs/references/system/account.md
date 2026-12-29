@@ -2,6 +2,8 @@
 
 ## 登录
 
+登录页右上角可切换主题和语言，浏览器会记住选择。窄屏下工具条随页面滚动。启用系统的「减少动态效果」后，登录表单和完整的彩色标识会直接显示。
+
 ```bash
 isrvd_post "/account/login" '{"username":"<USER>","password":"<PASS>"}'
 ```
@@ -14,7 +16,7 @@ isrvd_post "/account/login" '{"username":"<USER>","password":"<PASS>"}'
 {"username":"<USER>","twoFactorRequired":true}
 ```
 
-随后携带认证器验证码再次登录：
+控制台会自动聚焦验证码输入框。修改用户名或密码会清空验证码并返回密码验证步骤。使用脚本时，携带认证器验证码再次登录：
 
 ```bash
 isrvd_post "/account/login" '{"username":"<USER>","password":"<PASS>","totpCode":"123456"}'

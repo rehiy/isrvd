@@ -787,8 +787,14 @@ def check_shared_template_classes(filepath, lines, tmpl, tmpl_line0):
                 report(filepath, line, 'WARN', f'应使用 {shared}，避免手写等价 Tailwind')
         if attrs.get('style'):
             report(filepath, line, 'ERROR', '静态内联 style 应移到样式表；运行时值才使用 :style')
-        if 'app-header' in classes and 'translucent-surface' not in classes:
-            report(filepath, line, 'ERROR', '工作台顶栏应复用 .translucent-surface')
+        if classes & {'app-header', 'login-toolbar', 'login-card'} and 'translucent-surface' not in classes:
+            report(filepath, line, 'ERROR', '工作台顶栏、登录工具条和登录卡片应复用 .translucent-surface')
+        if 'login-submit-btn' in classes and not {'btn', 'btn-primary'} <= classes:
+            report(filepath, line, 'ERROR', '.login-submit-btn 须与 .btn.btn-primary 一起使用')
+        if 'login-alt-btn' in classes and 'btn' not in classes:
+            report(filepath, line, 'ERROR', '.login-alt-btn 须与 .btn 一起使用')
+        if 'login-input-frame' in classes and {'overflow-hidden', 'overflow-clip'} & classes:
+            report(filepath, line, 'ERROR', '.login-input-frame 不得裁切输入框的焦点环')
         if form and {'grid', 'grid-cols-1'} <= classes and {'gap-3', 'gap-4'} & classes and {'sm:grid-cols-2', 'md:grid-cols-2'} & classes:
             if not filepath.endswith('/cert-detail-modal.vue'):
                 report(filepath, line, 'WARN', '双列表单应使用 .form-grid 及对应断点变体')
