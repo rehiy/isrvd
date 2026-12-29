@@ -259,7 +259,7 @@ function formatValue(value: unknown): string {
           </span>
           <span class="min-w-0 block">
             <span class="item-title-sm">{{ $t(cardTitle) }}</span>
-            <span v-if="target" class="item-subtitle-mono" :title="target">{{ target }}</span>
+            <span v-if="target" class="item-subtitle-mono" :class="{ 'whitespace-normal wrap-anywhere text-slate-600': waitingApproval }" :title="target">{{ target }}</span>
           </span>
         </span>
         <span v-if="badge" class="badge-sm flex-shrink-0" :class="badgeClass">{{ badge }}</span>

@@ -237,6 +237,8 @@ export default toNative(App)
             v-if="hasCopilot"
             type="button"
             :title="$t('AI 助手')"
+            :aria-label="$t('AI 助手')"
+            :aria-expanded="portal.copilot.sidebarOpen"
             :disabled="loadingAssistant || (!!assistant && !portal.copilot.sidebarReady)"
             :aria-busy="loadingAssistant"
             class="btn btn-ghost px-4 py-2 text-sm gap-2"
