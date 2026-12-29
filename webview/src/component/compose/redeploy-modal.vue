@@ -306,6 +306,10 @@ export default toNative(RedeployModal)
         </div>
       </div>
       <p v-if="canReadHistory && historyError" class="text-sm text-red-500" role="alert">{{ $t('部署记录加载失败') }}</p>
+      <div v-if="loadError" class="flex items-center gap-2 text-sm text-red-500" role="alert">
+        <span class="min-w-0 flex-1">{{ loadedContent ? $t('配置加载失败，已保留原内容') : $t('配置加载失败') }}</span>
+        <button type="button" class="btn-icon-sm shrink-0" :disabled="busy" :aria-label="$t('重试加载配置')" :title="$t('重试加载配置')" @click="requestLoad(lastLoad.force, lastLoad.revision)"><i class="fas fa-rotate" aria-hidden="true"></i></button>
+      </div>
     </section>
 
     <section class="space-y-3" :aria-label="$t('配置文件')" :aria-busy="modalLoading">
@@ -340,11 +344,7 @@ export default toNative(RedeployModal)
     </section>
 
     <template #footer-note>
-      <p v-if="loadError" class="text-red-500" role="alert">{{ loadedContent ? $t('配置加载失败，已保留原内容') : $t('配置加载失败') }}</p>
       <p :class="{ 'text-amber-700': loadedRevision }" :title="warning">{{ configWarning }}</p>
-    </template>
-    <template v-if="loadError" #footer-note-action>
-      <button type="button" class="btn-icon-sm shrink-0" :disabled="busy" :aria-label="$t('重试加载配置')" :title="$t('重试加载配置')" @click="requestLoad(lastLoad.force, lastLoad.revision)"><i class="fas fa-rotate" aria-hidden="true"></i></button>
     </template>
     <template #confirm-text>{{ confirmText }}</template>
   </BaseModal>

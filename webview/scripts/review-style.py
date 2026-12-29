@@ -709,14 +709,11 @@ def check_modal_footer_note(filepath, lines, tmpl, tmpl_line0):
     parser = FormTemplateParser()
     parser.feed(tmpl)
     note_slots = {'#footer-note', 'v-slot:footer-note'}
-    action_slots = {'#footer-note-action', 'v-slot:footer-note-action'}
     controls = {'a', 'button', 'input', 'select', 'textarea', 'routerlink', 'router-link'}
 
     def walk(node, in_note=False):
         attrs = node['attrs']
         line = tmpl_line0 + node['line'] - 1
-        if action_slots & attrs.keys():
-            report(filepath, line, 'WARN', '弹窗提示信息位不得放操作；请将 #footer-note-action 中的操作移出提示位')
         if in_note and (node['tag'] in controls or attrs.get('role') in {'button', 'link'}
                         or any(name.split('.')[0] in {'@click', 'v-on:click'} for name in attrs)):
             report(filepath, line, 'WARN', '弹窗 #footer-note 仅用于说明，不得包含可交互操作')

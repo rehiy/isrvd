@@ -272,7 +272,6 @@ export default toNative(BaseModal)
               <div class="modal-footer-note-text">
                 <slot name="footer-note"></slot>
               </div>
-              <slot name="footer-note-action"></slot>
             </div>
             <div class="modal-footer-actions">
               <button type="button" class="btn btn-secondary" :disabled="cancelBlocked" @click="handleCancel">

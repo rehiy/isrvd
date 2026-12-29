@@ -773,10 +773,6 @@
     @apply flex items-center gap-2 cursor-pointer select-none w-fit;
   }
 
-  .check-label > input[type="checkbox"]:focus-visible {
-    @apply ring-2 ring-primary-500;
-  }
-
   /* 8. 徽章与标签 */
 
   .badge         { @apply inline-flex items-center px-3 py-1 rounded-lg text-xs font-medium; }
