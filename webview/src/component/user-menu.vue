@@ -42,8 +42,9 @@ export default toNative(UserMenu)
       </button>
     </template>
 
-    <div class="px-4 py-3 text-sm font-medium text-slate-700 border-b border-slate-100 break-all max-w-64">
-      {{ portal.username || $t('未登录') }}
+    <div class="flex items-center gap-3 px-4 py-3 text-sm font-medium text-slate-700 border-b border-slate-100 break-all max-w-64">
+      <i class="far fa-circle-user"></i>
+      <span class="min-w-0">{{ portal.username || $t('未登录') }}</span>
     </div>
 
     <!-- 账户设置 -->
