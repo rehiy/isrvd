@@ -115,10 +115,8 @@ const messages: Record<string, string> = {
     '标签键不能为空或包含首尾空白': 'ラベルのキーは空にできず、先頭や末尾に空白を含めることもできません',
     '标签键重复，请使用不同的键': 'ラベルのキーが重複しています。別のキーを使用してください',
     '修改或删除标签可能触发服务重新调度，请确认服务的调度约束': 'ラベルの変更や削除により、サービスが再スケジュールされる可能性があります。サービスの配置制約を確認してください',
-    '暂无节点标签，添加地域或存储标签供多个服务共用。': 'ノードのラベルがありません。複数のサービスで共有できる地域やストレージのラベルを追加してください。',
     '标签值可留空。': 'ラベルの値は空欄のままにできます。',
     '保存后将清空节点标签': '保存すると、ノードのラベルがすべて削除されます',
-    '多个服务可以共用节点标签，例如 region=guangzhou。': '複数のサービスでノードのラベルを共有できます。例：region=guangzhou。',
     '暂无节点标签': 'ノードのラベルがありません',
     '使用此配置更新': 'この設定で更新',
     '提交更新': '更新を送信',
@@ -187,8 +185,6 @@ const messages: Record<string, string> = {
     '路由视图': 'ルートの表示形式',
     '执行顺序': '実行順序',
     '按域名分组': 'ホスト別に表示',
-    '同一服务内按序号执行；搜索时不能调整顺序。': '同じサーバー内では番号順に実行されます。順序を変更するには検索を解除してください。',
-    '分组仅用于浏览，序号表示实际执行顺序。': 'グループ化は表示用です。番号は実際の実行順序を示します。',
     '上移': '上に移動',
     '下移': '下に移動',
     '插入位置': '挿入位置',
@@ -369,7 +365,6 @@ const messages: Record<string, string> = {
     // Gateway
     '网关容器': 'ゲートウェイ',
     // Alerts
-    '监控告警': '監視とアラート',
     // Integrations
     '扩展集成': '連携',
     // Ports, directories, upload, CORS and JWT
@@ -379,7 +374,6 @@ const messages: Record<string, string> = {
     // APISIX, Caddy and Docker connection options
     'APISIX、Caddy 与 Docker 连接参数': 'APISIX、Caddy、Docker の接続設定',
     // Interval, webhook channels, thresholds and app faults
-    '采集间隔、Webhook 通道、资源阈值与应用故障': '収集間隔、Webhook チャネル、リソース閾値、アプリ障害',
     // AI assistant, marketplace and navigation links
     'AI 助手、应用市场与导航链接': 'AI アシスタント、マーケット、ナビゲーションリンク',
     // Welcome back
@@ -591,7 +585,6 @@ const messages: Record<string, string> = {
     // Querying resource
     '正在查询资源': 'リソースを照会しています',
     // Applying change
-    '正在执行变更': '変更を適用しています',
     // Operation cancelled
     '操作已取消': '操作はキャンセルされました',
     // Operation completed
@@ -718,7 +711,6 @@ const messages: Record<string, string> = {
     // Related containers are rebuilt from the Compose project after updating, old containers are stopped and deleted
     '更新配置后将会按 Compose 项目重建关联容器，旧容器将被停止并删除': '設定を更新すると Compose プロジェクトに従って関連コンテナが再作成され、古いコンテナは停止して削除されます',
     // Project: {0}
-    '项目：{0}': 'プロジェクト：{0}',
     // Add
     '添加': '追加する',
     // Add Authentication Account
@@ -746,7 +738,6 @@ const messages: Record<string, string> = {
     // Enter the private key PEM content
     '请输入私钥 PEM 内容': '秘密鍵の PEM を入力',
     // Enter the port (optional)
-    '请输入端口（可选）': 'ポートを入力（省略可）',
     // Enter the certificate PEM content
     '请输入证书 PEM 内容': '証明書の PEM を入力',
     // Read Timeout
@@ -758,7 +749,6 @@ const messages: Record<string, string> = {
     // Connect Timeout
     '连接超时': '接続タイムアウト',
     // Select Container and Port
-    '选择容器与端口': 'コンテナとポートを選択',
     // Failed to load the config
     '配置加载失败': '設定の読み込みに失敗しました',
     // Failed to load the config, the previous content is kept
@@ -993,7 +983,6 @@ const messages: Record<string, string> = {
     // Failed
     '失败': '失敗',
     // Enter timeout (optional)
-    '请输入超时时间（可选）': 'タイムアウトを入力（省略可）',
     // 0 or empty means no limit
     '0 或留空表示不限制': '0 または空欄は無制限',
     // Enter or select an image name
@@ -1136,17 +1125,12 @@ const messages: Record<string, string> = {
     // Edit Route
     '编辑路由': 'ルートを編集',
     // Enter Host (optional)
-    '请输入 Host（可选）': 'Host を入力（省略可）',
     // Enter Host (IP or container name)
-    '请输入 Host（IP 或容器名）': 'Host を入力（IP またはコンテナ名）',
     // Enter Host (IP or domain)
     '请输入 Host（IP 或域名）': 'Host を入力（IP またはドメイン）',
     // Enter connect timeout (optional)
-    '请输入连接超时（可选）': '接続タイムアウトを入力（省略可）',
     // Enter send timeout (optional)
-    '请输入发送超时（可选）': '送信タイムアウトを入力（省略可）',
     // Enter read timeout (optional)
-    '请输入读取超时（可选）': '読み取りタイムアウトを入力（省略可）',
     // Leave empty or 0 to use the APISIX default timeout (seconds)
     '留空或 0 表示使用 APISIX 默认超时（单位：秒）': '空欄または 0 の場合は APISIX の既定タイムアウト（秒）を使用します',
     // Route timeout override (seconds)
@@ -1210,7 +1194,6 @@ const messages: Record<string, string> = {
     // Format
     '格式': '形式',
     // Enter tags (optional)
-    '请输入标签（可选）': 'タグを入力（省略可）',
     // Separate multiple tags with commas, e.g. example,prod
     '多个标签用逗号分隔，例如：example,prod': '複数のタグはカンマ区切りで入力します（例: example,prod）',
     // Service created
@@ -1218,7 +1201,6 @@ const messages: Record<string, string> = {
     // Listen Address
     '监听地址': 'リッスンアドレス',
     // e.g. 30s
-    '例如 30s': '例: 30s',
     // Write Timeout
     '写入超时': '書き込みタイムアウト',
     // Overwrite
@@ -1364,7 +1346,6 @@ const messages: Record<string, string> = {
     // Usage
     '使用率': '使用率',
     // Service Status Overview
-    '服务状态总览': 'サービス状態の概要',
     // Total Routes
     '路由总数': 'ルート総数',
     // Search credential name or username...
@@ -1486,7 +1467,6 @@ const messages: Record<string, string> = {
     '请输入新密码（至少 {0} 位）': '新しいパスワードを入力（{0} 文字以上）',
     '选择全部可见文件': '表示中のファイルをすべて選択',
     // Calculating...
-    '计算中...': '計算中...',
     // Calculate size
     '计算大小': 'サイズを計算',
     // Open Directory
@@ -1524,9 +1504,7 @@ const messages: Record<string, string> = {
     // Rename / Move {0} items
     '重命名 / 移动 {0} 项': '名前の変更 / 移動（{0} 件）',
     // Target directory, e.g. /backup/
-    '目标目录，如：/backup/': '移動先ディレクトリ（例: /backup/）',
     // e.g. new.txt, /backup/new.txt, /backup/
-    '如：new.txt、/backup/new.txt、/backup/': '例: new.txt、/backup/new.txt、/backup/',
     // ending with
     '以': '末尾が',
     //  → move into that directory keeping the name; otherwise → full target path (single file only)
@@ -1546,7 +1524,6 @@ const messages: Record<string, string> = {
     // If the target directory is empty, files are extracted into the current directory
     '目标目录留空时，文件将解压到当前目录': '移動先を空にすると、現在のディレクトリに展開されます',
     // Enter a directory name, e.g. output
-    '请输入目录名，如：output': 'ディレクトリ名を入力（例: output）',
     // Only a directory name is allowed, without / or other path separators
     '只能输入目录名，不允许包含 / 等路径分隔符': 'ディレクトリ名のみ入力できます。/ などの区切り文字は使えません',
     // "{0}" is already in the upload queue
@@ -1554,12 +1531,10 @@ const messages: Record<string, string> = {
     // Upload failed, leftover files have been cleaned up
     '上传失败': 'アップロードに失敗しました',
     '服务器写入中': 'サーバーでファイルに書き込み中',
-    '无法创建目录 {0}': 'ディレクトリ {0} を作成できませんでした',
     // Upload failed, incomplete files may remain
     // Uploaded ({0} files)
     '上传成功（{0} 个文件）': '{0} 件のファイルをアップロードしました',
     // {0} succeeded, {1} failed{2}
-    '{0} 个成功，{1} 个失败': '{0} 件成功、{1} 件失敗',
     // Upload Queue
     '上传队列': 'アップロード待ち',
     // Confirm Compress
@@ -1727,9 +1702,7 @@ const messages: Record<string, string> = {
     // The username cannot be changed
     '用户名不可修改': 'ユーザー名は変更できません',
     // Enter the home directory (optional)
-    '请输入家目录（可选）': 'ホームディレクトリを入力（省略可）',
     // Enter a member description (optional)
-    '请输入成员描述（可选）': 'メンバーの説明を入力（省略可）',
     // Describes the member purpose, up to 64 characters
     '用于标识成员用途，最长 64 字符': 'メンバーの用途を示すメモ（最大 64 文字）',
     // Route Permissions
@@ -1837,7 +1810,6 @@ const messages: Record<string, string> = {
     // New Authorized User
     '新建授权用户': '新しい許可されたユーザーを作成する',
     // Create a consumer and add it to the current route access control
-    '新建 Consumer 并加入当前路由访问授权': '新しいコンシューマを作成し、現在のルーティング アクセス許可を追加します。',
     // Enter the consumer username
     '请输入 Consumer 用户名': '一般ユーザーのユーザー名を入力してください',
     // Enter the API Key
@@ -1853,7 +1825,6 @@ const messages: Record<string, string> = {
     // Enter the consumer name
     '请输入消费者名称': '消費者名を入力してください',
     // Enter a consumer description (optional)
-    '请输入消费者描述（可选）': '顧客の説明を入力してください (オプション)',
     // At least one plugin must be configured
     '至少需要配置一个插件': '少なくとも 1 つのプラグインを構成する必要があります',
     // Edit Plugin Config
@@ -1865,7 +1836,6 @@ const messages: Record<string, string> = {
     // The ID is generated by the create API and cannot be changed when editing
     'ID 由创建接口自动生成，编辑时不能修改': 'ID は作成インターフェイスによって自動的に生成され、編集中に変更することはできません',
     // Enter a plugin config description (optional)
-    '请输入插件配置描述（可选）': 'プラグイン構成の説明を入力してください (オプション)',
     // Plugin {0} already exists
     '插件 {0} 已存在': 'プラグイン {0} はすでに存在します',
     // Select the route to import from first
@@ -1897,7 +1867,6 @@ const messages: Record<string, string> = {
     // Inline upstream node
     '内联上游节点': 'インラインのアップストリームノード',
     // Configure backend service addresses directly for this route
-    '为当前路由直接配置后端服务地址列表': 'このルートにバックエンドサービスのアドレスを直接設定します',
     // Reference an existing upstream
     '引用已有上游': '既存のアップストリームを参照',
     // Reuse an existing upstream for centralized management
@@ -1967,9 +1936,7 @@ const messages: Record<string, string> = {
     // When multiple routes match, higher values take precedence. The default is 0
     '多个路由同时匹配时，数值越大越优先，默认为 0': '複数のルートが一致する場合は、値が大きいほど優先されます。既定値は 0 です',
     // Enter the priority (optional)
-    '请输入优先级（可选）': '優先順位を入力してください (オプション)',
     // Enter a route description (optional)
-    '请输入路由描述（可选）': 'ルートの説明を入力してください (オプション)',
     // Enter a URI (wildcards supported)
     '请输入 URI（支持通配符）': 'URI を入力してください (ワイルドカードをサポート)',
     // e.g. /api/v1/* or /api/v2/*
@@ -1983,7 +1950,6 @@ const messages: Record<string, string> = {
     // Upstream Config
     '上游配置': 'アップストリーム構成',
     // Enter a single upstream directly, reference an existing one, or configure none
-    '支持直接输入单个上游、引用已有上游或暂不配置上游': '単一のアップストリームを直接入力すること、既存のアップストリームを参照すること、またはアップストリームをまだ構成していないことをサポートします。',
     // e.g. Host 127.0.0.1 or nginx, Port 8080
     '例如：Host 填写 127.0.0.1 或 nginx，Port 填写 8080': '例: ホストに 127.0.0.1 または nginx を入力し、ポートに 8080 を入力します。',
     // Direct input submits a single upstream node; for load balancing across nodes, create it in "Upstreams" first and reference it
@@ -1995,7 +1961,6 @@ const messages: Record<string, string> = {
     // Select an existing upstream
     '请选择已有上游': '既存のアップストリームを選択してください',
     // Saving only submits matching rules, status and plugin config, without inline nodes or referenced upstreams.
-    '当前保存只会提交路由匹配规则、状态和插件配置，不会附带内联节点，也不会引用已有上游。': '現在の保存では、ルート一致ルール、ステータス、およびプラグイン設定のみが送信されます。これにはインライン ノードは含まれず、既存のアップストリームは参照されません。',
     // Reference Plugin Config
     '引用插件配置': 'リファレンスプラグイン設定',
     // Select an existing plugin config object, merged with the standalone plugin config
@@ -2011,17 +1976,14 @@ const messages: Record<string, string> = {
     // SNI Domains
     'SNI 域名': 'SNI ドメイン名',
     // Enter SNI (one per line)
-    '请输入 SNI（每行一个）': 'SNI を入力してください (1 行に 1 つ)',
     // Certificate Content
     '证书内容': '証明書の内容',
     // Enter the certificate content in PEM format
-    '请输入 PEM 格式证书内容': 'PEM 形式の証明書の内容を入力してください',
     // PEM certificate starting with -----BEGIN CERTIFICATE-----. Leave empty when editing to keep the current certificate
     'PEM 格式证书，以 -----BEGIN CERTIFICATE----- 开头。编辑时留空表示不修改当前证书': '-----BEGIN CERTIFICATE----- で始まる PEM 形式の証明書。現在の証明書を変更しないように編集する場合は空白のままにします',
     // Private Key Content
     '私钥内容': '秘密鍵の内容',
     // Enter the private key content in PEM format
-    '请输入 PEM 格式私钥内容': '秘密キーの内容を PEM 形式で入力してください',
     // PEM private key starting with -----BEGIN PRIVATE KEY-----. Leave empty when editing to keep the current key
     'PEM 格式私钥，以 -----BEGIN PRIVATE KEY----- 开头。编辑时留空表示不修改当前私钥': '-----BEGIN PRIVATE KEY----- で始まる PEM 形式の秘密キー。現在の秘密キーを変更しないように編集する場合は空白のままにします',
     // Enabled, the certificate is in effect
@@ -2041,7 +2003,6 @@ const messages: Record<string, string> = {
     // Upstream Protocol
     '回源协议': '原点回帰契約',
     // Enter an upstream description (optional)
-    '请输入上游描述（可选）': 'アップストリームの説明を入力してください (オプション)',
     // Node Config
     '节点配置': 'ノード構成',
     // Fill in the backend address and weight
@@ -2083,7 +2044,6 @@ const messages: Record<string, string> = {
     // Query Parameter Name
     '查询参数名称': 'クエリパラメータ名',
     // e.g. token (optional)
-    '例如：token（可选）': '例: トークン (オプション)',
     // Leave empty to disable reading the key from query parameters
     '留空表示不启用 Query 参数取 key': 'クエリパラメータキーを無効にするには、空白のままにします',
     // Hide Credentials
@@ -2216,9 +2176,7 @@ const messages: Record<string, string> = {
     // Maximum time to wait for existing connections on reload/shutdown
     '重载/关闭时等待现有连接结束的最长时间': 'リロード/クローズ時に既存の接続が終了するまで待機する最大時間',
     // After saving it goes through
-    '保存后通过': '保存後にパスする',
     // The whole running Caddy config is replaced atomically and takes effect immediately.
-    '整体原子替换 Caddy 运行配置，立即生效。': 'Caddy 実行構成の完全なアトミック置換は、すぐに有効になります。',
     // Edit Authentication Config
     '编辑认证配置': '認証構成の編集',
     // Add Authentication Config
@@ -2292,11 +2250,9 @@ const messages: Record<string, string> = {
     // Private Key Path
     '私钥路径': '秘密鍵のパス',
     // Enter the private key path
-    '请输入私钥路径': '秘密キーのパスを入力してください',
     // Absolute path of the private key file, e.g. /etc/caddy/key.pem
     '私钥文件绝对路径，例如：/etc/caddy/key.pem': '秘密キー ファイルの絶対パス (例: /etc/caddy/key.pem)',
     // Enter the certificate format (optional)
-    '请输入证书格式（可选）': '証明書の形式を入力してください (オプション)',
     // Certificate format, leave empty for the default PEM
     '证书格式，留空使用默认 PEM': '証明書の形式。デフォルトの PEM を使用する場合は空白のままにします',
     // Certificate PEM
@@ -2326,7 +2282,6 @@ const messages: Record<string, string> = {
     // e.g. srv0
     '例如 srv0': 'たとえば、srv0',
     // The name cannot be changed after creation and is kept as is.
-    '名称创建后不可修改，并会原样保留。': '名前は作成後に変更できず、そのまま保持されます。',
     // One address per line, e.g. :80, :443 or 127.0.0.1:8080
     '每行一个地址，例如 :80、:443 或 127.0.0.1:8080': ':80、:443、または 127.0.0.1:8080 など、1 行に 1 つのアドレス',
     // Service Protocols
@@ -2342,7 +2297,6 @@ const messages: Record<string, string> = {
     // Idle Timeout
     '空闲超时': 'アイドルタイムアウト',
     // e.g. 5m
-    '例如 5m': '例えば5m',
     // Max Header Bytes
     '最大请求头字节数': 'リクエストヘッダーの最大バイト数',
     // 0 means the default value is used
@@ -2364,13 +2318,10 @@ const messages: Record<string, string> = {
     // Invalid JSON
     'JSON 格式错误': 'JSON形式エラー',
     // The handle field cannot be empty
-    'handle 字段不能为空': 'ハンドルフィールドを空にすることはできません',
     // Complete the handler config
     '请完善处理器配置': 'プロセッサーの構成を完了してください',
     // Failed to parse JSON
-    'JSON 解析失败': 'JSONの解析に失敗しました',
     // The handler cannot be empty
-    '处理器不能为空': 'プロセッサーを空にすることはできません',
     // The service of a route cannot be changed
     '路由所属服务不可修改': 'ルートが属するサービスは変更できません',
     // Select the service the new route belongs to
@@ -2380,11 +2331,9 @@ const messages: Record<string, string> = {
     // One per line, empty matches all, e.g. example.com or *.example.com
     '每行一个，留空匹配所有，例如：example.com 或 *.example.com': '1 行に 1 つ、すべてに一致させるには空白のままにします (例: example.com または *.example.com)',
     // Enter Path (optional)
-    '请输入 Path（可选）': 'パスを入力してください (オプション)',
     // One per line, * wildcard supported, e.g. /api/* or /static/*
     '每行一个，支持 * 通配符，例如：/api/* 或 /static/*': '1 行に 1 つ、* ワイルドカードをサポートします。例: /api/* または /static/*',
     // Enter Method (optional)
-    '请输入 Method（可选）': '方法を入力してください (オプション)',
     // Space separated, empty matches all, e.g. GET POST
     '空格分隔，留空匹配所有，例如：GET POST': 'スペースで区切って、すべてに一致させるには空白のままにします。例: GET POST',
     // Any
@@ -2394,17 +2343,13 @@ const messages: Record<string, string> = {
     // Only forwards requests with the given headers, empty matches all
     '仅转发包含指定请求头的请求，留空匹配所有': '指定されたリクエストヘッダーを含むリクエストのみを転送し、空のままにするとすべてに一致します',
     // Value (empty matches if present)
-    '值（留空表示存在即匹配）': '値 (存在する場合は空白のままにして一致させます)',
     // Add Header Match
     '添加匹配请求头': '一致するリクエストヘッダーを追加',
     // Enter a container name (optional)
-    '请输入容器名（可选）': 'コンテナ名を入力してください (オプション)',
     // Enter a container name or IP; the first upstream below is filled automatically, manual input is also allowed
-    '可输入容器名或 IP 地址，选择后自动填充下方第一个上游，也可手动输入': 'コンテナ名または IP アドレスを入力できます。選択後に下の最初のアップストリームが自動的に入力されるか、手動で入力できます',
     // Upstream Address
     '上游地址': 'アップストリームアドレス',
     // Enter upstream addresses (one per line)
-    '请输入上游地址（每行一个）': 'アップストリームアドレスを入力してください (1 行に 1 つ)',
     // One host:port per line, multiple upstreams are polled, e.g. backend1:8080
     '每行一个 host:port，多个上游自动轮询，例如：backend1:8080': '1 行に 1 つのホスト:ポート、複数のアップストリームが自動的にポーリングされます (例: backend1:8080)',
     // Response Header Timeout
@@ -2416,7 +2361,6 @@ const messages: Record<string, string> = {
     // FastCGI Document Root
     'FastCGI 文档根目录': 'FastCGI ドキュメントのルート ディレクトリ',
     // Enter the FastCGI root directory (optional)
-    '请输入 FastCGI 根目录（可选）': 'FastCGI ルート ディレクトリを入力してください (オプション)',
     // Settings
     '设置': '設定',
     // , leave empty to omit root, e.g. /var/www/html
@@ -2432,7 +2376,6 @@ const messages: Record<string, string> = {
     // Replace URI
     'URI 整体替换': 'URI全体の置換',
     // e.g. /backend/{http.request.uri.path.1}
-    '如 /backend/{http.request.uri.path.1}': '/backend/{http.request.uri.path.1} など',
     // Fully replaces the URI forwarded upstream, leave empty to keep unchanged
     '完整替换转发给上游的 URI，留空不修改': 'アップストリームに転送された URI を完全に置き換え、空白のままにして変更しないでください。',
     // Trim Path Prefix/Suffix
@@ -2440,21 +2383,17 @@ const messages: Record<string, string> = {
     // Strip prefix
     '去掉前缀': 'プレフィックスを削除する',
     // e.g. /api
-    '如 /api': '/api など',
     // Strip suffix
     '去掉后缀': 'サフィックスを削除する',
     // e.g. .php
-    '如 .php': '.phpなど',
     // Substring Replace
     '子串查找替换': '部分文字列の検索と置換',
     // Find
     '查找': '探す',
     // e.g. /old
-    '如 /old': '/old など',
     // Replace with
     '替换为': 'と置き換えます',
     // e.g. /new
-    '如 /new': '/new など',
     // Root Directory
     '根目录': 'ルートディレクトリ',
     // Enter the root directory
@@ -2512,7 +2451,6 @@ const messages: Record<string, string> = {
     // Route JSON
     '路由 JSON': 'ルートJSON',
     // Edit the full Caddy route JSON directly, the match field is optional
-    '直接编辑完整的 Caddy 路由 JSON，match 字段可选': '完全な Caddy ルーティング JSON を直接編集します。一致フィールドはオプションです。',
     // Configure header operations
     '配置请求头/响应头操作': 'リクエストヘッダー/レスポンスヘッダーの動作を設定する',
     // Chained middleware executed before the handler, placeholders such as
@@ -2522,7 +2460,6 @@ const messages: Record<string, string> = {
     // Enter the request header name
     '请输入请求头名称': 'リクエストヘッダー名を入力してください',
     // Enter the request header value (placeholders supported)
-    '请输入请求头值（支持占位符）': 'リクエストヘッダー値を入力してください (プレースホルダーをサポート)',
     // Add Request Header Operation
     '添加请求头操作': 'リクエストヘッダー追加オペレーション',
     // e.g. field X-Frame-Options, value SAMEORIGIN
@@ -2568,7 +2505,6 @@ const messages: Record<string, string> = {
     // The private key is not returned; leave empty when editing to keep it
     '响应不返回私钥；编辑时留空表示保持原值': '応答では秘密キーは返されません。編集時に空白のままにすると、元の値が保持されることになります',
     // Failed to stage the template, please retry
-    '暂存模板失败，请重试': '一時テンプレートが失敗しました。もう一度お試しください。',
     // Selecting an app jumps to the deploy page with the template filled in
     '选择应用后将自动跳转到部署页并回填模板': 'アプリケーションを選択すると、自動的に展開ページにジャンプし、テンプレートをバックフィルします。',
     // Select to jump to the deploy page
@@ -2633,7 +2569,6 @@ const messages: Record<string, string> = {
     // Uncommitted changes
     '未提交修改': 'コミットされていない変更',
     // Retry loading deploy records
-    '重试加载部署记录': 'デプロイメントレコードのロードを再試行します',
     // Refresh Deploy Records
     '刷新部署记录': '導入記録を更新する',
     // Current Config
@@ -2651,7 +2586,6 @@ const messages: Record<string, string> = {
     // Back to Editing
     '返回编辑': '編集に戻る',
     // Loaded config → draft
-    '已读取配置 → 待提交配置': '読み込み済みの構成 → 下書き',
     // Compares loaded text, not live configuration or deployment results
     '对比已读取的文本，不代表实时配置或部署结果': '読み込み済みのテキストを比較します。現在の実際の構成やデプロイ結果を示すものではありません',
     // File diff
@@ -2673,7 +2607,6 @@ const messages: Record<string, string> = {
     // Current changes are not committed, switching config discards them.
     '当前修改尚未提交，切换配置将丢弃这些修改。': '現在の変更はコミットされていないため、構成を切り替えるとこれらの変更は破棄されます。',
     // Keep Editing
-    '保留编辑': '編集内容を保持する',
     // Discard Changes and Switch
     '放弃修改并切换': '変更を破棄して切り替える',
     // Switch config
@@ -2735,17 +2668,14 @@ const messages: Record<string, string> = {
     // e.g. daily backup
     '例如：每日备份': '例: 毎日のバックアップ',
     // Enter a description (optional)
-    '请输入描述（可选）': '説明を入力してください (オプション)',
     // Format reference
     '格式参考': 'フォーマットリファレンス',
     // Enter the schedule (cron expression)
-    '请输入执行计划（cron 表达式）': '実行計画 (cron 式) を入力してください',
     // Standard cron expression, e.g. 0 2 * * * for 2 AM daily
     '标准 cron 表达式，例如：每天 2 点可填 0 2 * * *': '標準の cron 式、例: 0 2 * * * は毎日 2 時に入力できます',
     // Script Type
     '脚本类型': 'スクリプトの種類',
     // Enter the working directory (optional)
-    '请输入工作目录（可选）': '作業ディレクトリを入力してください (オプション)',
     // Leave empty to use the current directory
     '留空则使用当前目录': '現在のディレクトリを使用する場合は空白のままにします',
     // Image Name
@@ -2759,7 +2689,6 @@ const messages: Record<string, string> = {
     // One /host:/container[:ro] per line
     '每行 /host:/container[:ro]': '各行 /host:/container[:ro]',
     // Enter mount config (optional)
-    '请输入挂载配置（可选）': 'マウント構成を入力してください (オプション)',
     // e.g. /data/files:/data:ro
     '例如：/data/files:/data:ro': '例:/data/files:/data:ro',
     // Target Container
@@ -3025,7 +2954,6 @@ const messages: Record<string, string> = {
     '进程信息': 'プロセス情報',
     '线程（含主线程）': 'スレッド（メインスレッドを含む）',
     // / limit
-    '/ 限制': '/制限',
     // No process info
     '暂无进程信息': 'プロセス情報はまだありません',
     // The container is not running, metrics cannot be collected
@@ -3257,7 +3185,6 @@ const messages: Record<string, string> = {
     // Namespace
     '命名空间': '名前空間',
     // Enter the namespace (optional)
-    '请输入命名空间（可选）': '名前空間を入力してください (オプション)',
     // Volume created
     '数据卷创建成功': 'データボリュームが正常に作成されました',
     // New Volume
@@ -3337,21 +3264,14 @@ const messages: Record<string, string> = {
     // Upload
     '上行': '送信',
     // Network Interfaces
-    '网络接口': 'ネットワークインターフェース',
     // Total received:
-    '累计收:': '受信合計：',
     // Total sent:
-    '累计发:': '送信合計：',
     // Disk I/O
     '硬盘 I/O': 'ハードディスクI/O',
     // Total
-    '总计': '合計',
     // , used
-    '，已用': '、使用中',
     // Total read:
-    '累计读:': '読み取り合計：',
     // Total written:
-    '累计写:': '書き込み合計：',
     // Memory
     '显存': 'ビデオメモリ',
     // GPU
@@ -3396,7 +3316,6 @@ const messages: Record<string, string> = {
     // No module to view
     '暂无可查看的模块': '現在表示するモジュールはありません',
     // This account has no module permissions
-    '当前账号未分配任何模块权限': '現在のアカウントにはモジュール権限が割り当てられていません',
     // Enabled Routes
     '启用路由': 'ルーティングを有効にする',
     // Disabled Routes
@@ -3426,7 +3345,6 @@ const messages: Record<string, string> = {
     // {0} physical / {1} logical
     '{0} 物理 / {1} 逻辑': '{0} 物理 / {1} 論理',
     // System time ({0})
-    '系统时间（{0}）': 'システム時刻 ({0})',
     // Uptime
     '运行时间': '走行時間',
     // Version
@@ -3612,7 +3530,6 @@ const messages: Record<string, string> = {
     // Enter the manager address
     '请输入 Manager 地址': 'マネージャーのアドレスを入力してください',
     // Leave empty to use a placeholder, fill it in to get a ready-to-use command
-    '留空则使用占位符，填写后命令可直接使用': '空白のままにすると、プレースホルダーが使用されます。入力後、コマンドを直接使用できます。',
     // {0} Join Command
     '{0} 加入命令': '{0} の参加コマンド',
     // Copied
@@ -3646,23 +3563,19 @@ const messages: Record<string, string> = {
     // Node
     '运行节点': '実行中のノード',
     // Enter port mappings (optional)
-    '请输入端口映射（可选）': 'ポートマッピングを入力してください (オプション)',
     // One per line, format: host:container/protocol, e.g. 8080:80/tcp
     '每行一条，格式：宿主端口:容器端口/协议，例如：8080:80/tcp': '1 行に 1 つ、形式: ホスト ポート:コンテナ ポート/プロトコル、例: 8080:80/tcp',
     // Directory Mounts
     '目录挂载': 'ディレクトリマウント',
     // Enter directory mounts (optional)
-    '请输入目录挂载（可选）': 'マウントするディレクトリを入力してください (オプション)',
     // One per line, format: host-path:container-path, e.g. /data:/app/data
     '每行一条，格式：宿主路径:容器路径，例如：/data:/app/data': '1 行に 1 つ、形式: ホスト パス:コンテナ パス、例: /data:/app/data',
     // Enter environment variables (optional)
-    '请输入环境变量（可选）': '環境変数を入力してください (オプション)',
     // One per line, format: KEY=value, e.g. APP_ENV=production
     '每行一条，格式：KEY=value，例如：APP_ENV=production': '1 行に 1 つ、形式: KEY=value、例: APP_ENV=production',
     // Replicas
     '副本数': 'レプリカ数',
     // Enter startup parameters (optional)
-    '请输入启动参数（可选）': '起動パラメータを入力してください (オプション)',
     // Scale Service
     '服务扩缩容': 'サービスの拡大と縮小',
     // Target Replicas
@@ -3670,13 +3583,9 @@ const messages: Record<string, string> = {
     // Currently running replicas:
     '当前运行中副本：': '現在稼働中のレプリカ数：',
     // The old service is deleted and recreated after updating, it is briefly unavailable
-    '更新配置后将会删除旧服务并重新创建，期间服务短暂不可用': '構成の更新後、古いサービスは削除されて再作成され、その間サービスは一時的に利用できなくなります。',
     // Skips compose.yml, re-derive Compose from the running service state
-    '跳过 compose.yml，按当前服务运行态重新反推 Compose': 'compose.yml をスキップし、現在のサービスの実行状態に応じて Compose を再推論します。',
     // Swarm service config updated, service rebuilt
-    'Swarm 服务配置更新成功，已重建服务': 'Swarm サービス構成が正常に更新され、サービスが再構築されました。',
     // Config reloaded
-    '配置已重载': '設定がリロードされました',
     // Manage server, auth, gateway and container options by group
     '按分组管理服务器、认证、网关与容器参数': 'サーバー、認証、ゲートウェイ、コンテナのパラメータをグループごとに管理',
     // Server, Auth, Gateway and Container
@@ -3795,7 +3704,6 @@ const messages: Record<string, string> = {
     // Add Link
     '添加链接': 'リンクを追加',
     // Go template variables are supported; use {{.Title | json}} in JSON fields to handle quotes and newlines safely.
-    '支持 Go 模板变量；在 JSON 字段中使用 {{.Title | json}} 可安全处理引号和换行。': 'Go テンプレート変数のサポート。 {{.タイトル | を使用してJSON フィールドの json}} は引用符と改行を安全に処理します。',
     // <event type>
     '<事件类型>': '<イベントの種類>',
     // <alert level>
@@ -4071,7 +3979,6 @@ const messages: Record<string, string> = {
     // Connect and Manage Hosts
     '接入并管理受管机': '管理対象マシンへのアクセスと管理',
     // No managed node yet
-    '暂无受管节点': '管理対象ノードはまだありません',
     '当前节点：{0}': '現在のノード：{0}',
     // Node renamed
     '节点已重命名': 'ノードの名前が変更されました',
@@ -4161,11 +4068,9 @@ const messages: Record<string, string> = {
     'Prometheus 指标出口': 'Prometheus メトリクスエンドポイント',
     '保存后生效': '保存後に反映',
     '立即生效': '即時反映',
-    '指标导出': 'メトリクス出力',
     '告警通知': 'アラートと通知',
     '监控采集与指标出口': '監視データの収集とメトリクスエンドポイント',
     '通知通道、资源阈值与应用故障告警': '通知チャネル・リソースしきい値・アプリケーション障害アラート',
-    '本机与容器开关保存后生效；网关开关立即生效。关闭出口不停止采集，开启出口不会自动开启采集。': 'ホストとコンテナのスイッチは保存後に反映され、ゲートウェイのスイッチは即時反映されます。エンドポイントを無効にしても収集は停止せず、有効にしても収集は自動で開始されません。',
     // Metrics off
     '指标未开启': 'メトリクス無効',
     // Scrapable
