@@ -12,9 +12,6 @@ import '@fortawesome/fontawesome-free/css/all.min.css'
 // 导入 Tailwind CSS 样式
 import './assets/style.css'
 
-// CopilotKit 侧栏自带样式（自包含，不依赖其他 CSS）
-import '@copilotkit/vue/styles.css'
-
 // 创建并挂载应用
 const app = createApp(App)
 const pinia = createPinia()
@@ -46,6 +43,8 @@ setRouterGuard(portal.hasPerm, () => !!portal.username && portal.permissionsLoad
 app.use(router)
 
 // 模板内统一用 $t('中文原文') 取文案，切换语言时自动重渲染
-app.config.globalProperties.$t = useLocaleStore().t
+const locale = useLocaleStore()
+app.config.globalProperties.$t = locale.t
 
-app.mount('#app')
+// 常规登录与 OIDC 回调共用首次语言加载。
+void locale.initLocale().then(() => app.mount('#app'))

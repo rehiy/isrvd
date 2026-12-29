@@ -707,7 +707,7 @@ Explorer（文件管理器）与 SFTP（SSH 文件传输）是两个功能相似
 ## 1.19 国际化（以中文为 key）
 
 - 中文（简体，`zh-Hans`）是源语言，也是文案的 key：模板与代码里直接写中文，各语言译文登记在 `locales/messages/<code>.ts`（中文原文 → 译文）
-- **新增语言只需新建 `locales/messages/<code>.ts`**，默认导出 `LanguageModule`（`code` / `label` / `short` / `htmlLang` / `tags` / `messages`）：`locales/index.ts` 用 `import.meta.glob` 自动发现，切换入口、`Accept-Language`、`?lang=`、浏览器语言匹配都随之生效，不需要改其他代码；后端同时要新建 `server/i18n/lang_<code>.go`（见根 `AGENTS.md`）
+- **新增语言只需新建 `locales/messages/<code>.ts`**，默认导出 `LanguageModule`（`code` / `label` / `short` / `htmlLang` / `tags` / `messages`）：`locales/index.ts` 用 `import.meta.glob` 自动发现，保留文件末尾的 `const language: LanguageModule = ...` 声明，构建时提取语言元信息，词典正文按需加载。切换入口、`Accept-Language`、`?lang=`、浏览器语言匹配都随之生效，不需要改其他代码；后端同时要新建 `server/i18n/lang_<code>.go`（见根 `AGENTS.md`）
 - 语言代码用 BCP 47（`zh-Hant`、`en`、`ja`），前端直接把它作为 `Accept-Language` / `?lang=` 的取值，后端按同一套标签解析
 - 首次访问按浏览器语言选择（`matchLocale`，逐级去掉末尾子标签匹配），用户主动切换后才写入 localStorage（`app-locale`）并从此固定
 - 前端检查、导入、繁体生成和依赖均在 `webview/scripts/`，不导入或调用根目录后端工具，不提供 `--go` / `--target` 跨端参数；`locales/messages/zh-Hant.ts` 由 `webview/scripts/gen-zh-hant.py` 生成，不要手工编辑，术语与上下文规则维护在本地 `locale_utils.py` 的 TERMS / RULES；在 `webview` 目录创建并激活虚拟环境（`python3 -m venv .venv`、`source .venv/bin/activate`），执行 `python3 -m pip install -r scripts/requirements.txt`；前端生成和校验不需要 Go / `gofmt`，改前端规则或英文词典后执行 `npm run locales:gen`

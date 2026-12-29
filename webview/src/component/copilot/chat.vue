@@ -2,7 +2,7 @@
 import { CopilotChatConfigurationProvider, CopilotSidebar, useCopilotAction, useCopilotReadable, useFrontendTool } from '@copilotkit/vue'
 import type { CopilotChatLabels } from '@copilotkit/vue'
 import { h } from 'vue'
-import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
+import { Component, Prop, Setup, Vue, toNative } from 'vue-facing-decorator'
 import { useRoute } from 'vue-router'
 
 import { usePortal } from '@/stores'
@@ -164,6 +164,7 @@ function useChatTools() {
     expose: [],
 })
 class CopilotChat extends Vue {
+    @Prop({ type: Boolean, default: false }) readonly defaultOpen!: boolean
     @Setup(useChatTools) readonly t!: ReturnType<typeof useChatTools>
 
     // SDK 将 labels 声明为英文字面量，运行时接受本地化字符串。
@@ -204,7 +205,7 @@ export default toNative(CopilotChat)
 <template>
   <div class="copilot-chat-host">
     <CopilotChatConfigurationProvider :labels="chatLabels">
-      <CopilotSidebar :default-open="false">
+      <CopilotSidebar :default-open="defaultOpen">
         <template #message-view="{ messages, isRunning }">
           <MessageList :messages="messages" :is-running="isRunning" />
         </template>

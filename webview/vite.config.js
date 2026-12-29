@@ -8,6 +8,24 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   base: './',
   plugins: [vue(), tailwindcss(), {
+    // 语言名称和浏览器标签仍与词典在同一个文件中，入口只加载 language 声明。
+    name: 'locale-metadata',
+    enforce: 'pre',
+    load(id) {
+      const suffix = '?locale-meta'
+      if (!id.endsWith(suffix) || !id.includes('/src/locales/messages/')) {
+        return null
+      }
+      const file = id.slice(0, -suffix.length)
+      this.addWatchFile(file)
+      const source = readFileSync(file, 'utf8')
+      const start = source.search(/^const language:\s*LanguageModule\s*=/m)
+      if (start === -1) {
+        this.error('缺少语言元信息声明 ' + file)
+      }
+      return 'const messages = {}\n' + source.slice(start)
+    }
+  }, {
     name: 'icon-metadata',
     enforce: 'pre',
     load(id) {

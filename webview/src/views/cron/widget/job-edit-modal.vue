@@ -6,9 +6,9 @@ import { usePortal } from '@/stores'
 import api from '@/service/api'
 import type { CronJob, CronJobCreate, CronTypeInfo, DockerContainerInfo, DockerImageInfo } from '@/service/types'
 
-import CodeEditor from '@/component/code-editor.vue'
 import ContainerSelect from '@/component/docker/container-select.vue'
 import ImageSelect from '@/component/docker/image-select.vue'
+import CodeEditor from '@/component/lazy-code-editor'
 import BaseModal from '@/component/modal.vue'
 import ToggleCard from '@/component/toggle-card.vue'
 

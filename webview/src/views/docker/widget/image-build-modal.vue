@@ -5,7 +5,7 @@ import { usePortal } from '@/stores'
 
 import api from '@/service/api'
 
-import CodeEditor from '@/component/code-editor.vue'
+import CodeEditor from '@/component/lazy-code-editor'
 import BaseModal from '@/component/modal.vue'
 
 @Component({

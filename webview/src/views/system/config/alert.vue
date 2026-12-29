@@ -5,7 +5,7 @@ import { useConfigStore, usePortal } from '@/stores'
 
 import type { WebhookConfig } from '@/service/types'
 
-import CodeEditor from '@/component/code-editor.vue'
+import CodeEditor from '@/component/lazy-code-editor'
 import ToggleCard from '@/component/toggle-card.vue'
 
 interface WebhookTemplatePreset {

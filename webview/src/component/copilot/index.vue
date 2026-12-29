@@ -1,4 +1,5 @@
 <script lang="ts">
+import '@copilotkit/vue/styles.css'
 import { HttpAgent } from '@ag-ui/client'
 import { CopilotKitProvider } from '@copilotkit/vue'
 import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
@@ -37,6 +38,6 @@ export default toNative(CopilotRoot)
 
 <template>
   <CopilotKitProvider :self-managed-agents="agents" :headers="requestHeaders()" :on-error="onError">
-    <Chat />
+    <Chat default-open />
   </CopilotKitProvider>
 </template>

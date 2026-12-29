@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 
-import { translate } from '@/locales'
+import { loadLocale, translate } from '@/locales'
 import api from '@/service/api'
 import { usePortal } from '@/stores'
 import Docker from '@/views/overview/widget/docker.vue'
@@ -42,6 +42,7 @@ describe('views/overview/widget', () => {
         ['ja', '一時コンテナは最新のイメージを取得して再起動し、アップグレード中にサービスは一時的に中断されます'],
     ])('renders the Docker upgrade footer without trailing punctuation in %s', async (locale, note) => {
         const pinia = createPinia()
+        await loadLocale(locale)
         const permissions = vi.spyOn(usePortal(pinia), 'hasPerm').mockImplementation(route =>
             route === 'GET /api/overview/version' || route === 'POST /api/docker/container'
         )

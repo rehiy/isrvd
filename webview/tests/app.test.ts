@@ -16,6 +16,12 @@ vi.mock('@/service/api', () => ({
     }
 }))
 
+const loadAssistant = vi.hoisted(() => vi.fn())
+vi.mock('@/component/copilot/index.vue', () => {
+    loadAssistant()
+    return { default: { template: '<div data-assistant />' } }
+})
+
 const nodePath = '/n/node-demo-01/'
 const nodeHash = '#/local/monitor'
 const session = { username: 'alice', token: 'jwt-token' }
@@ -80,6 +86,27 @@ it('closes the Copilot sidebar before opening mobile navigation', async () => {
     expect(toggle).toHaveBeenCalledOnce()
     expect(portal.copilot.sidebarOpen).toBe(false)
     expect(button.attributes('aria-expanded')).toBe('true')
+})
+
+it('loads the assistant on first use and drops it when the session changes', async () => {
+    const { wrapper, portal } = mountApp()
+    portal.setAuth({ authMode: 'jwt', ...session })
+    portal.permissionsLoaded = true
+    vi.spyOn(portal, 'hasPerm').mockReturnValue(true)
+    await flushPromises()
+    expect(loadAssistant).not.toHaveBeenCalled()
+    const button = wrapper.get('button[title="AI 助手"]')
+    await button.trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('[data-assistant]').exists()).toBe(true))
+    expect(loadAssistant).toHaveBeenCalledOnce()
+    const toggle = vi.fn()
+    portal.copilot.bindSidebar({ isOpen: true, toggle })
+    await wrapper.vm.$nextTick()
+    await button.trigger('click')
+    expect(toggle).toHaveBeenCalledOnce()
+    portal.clearAuth()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-assistant]').exists()).toBe(false)
 })
 
 describe('App OIDC callback return target', () => {

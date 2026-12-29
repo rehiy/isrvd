@@ -46,7 +46,6 @@ export const usePortalStore = defineStore('portal', () => {
 
     async function initialize() {
         initTheme()
-        localeStore.initLocale()
         authStore.restoreToken()
         await loadBootstrap(true)
     }

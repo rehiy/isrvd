@@ -29,7 +29,8 @@ export interface LocaleMeta {
 const SOURCE_META: LocaleMeta = { code: SOURCE, label: '简体中文', flag: '🇨🇳', short: '简', tag: 'zh-CN' }
 
 // 自动发现 messages/ 下的全部语言文件
-const modules = import.meta.glob<{ default: LanguageModule }>('./messages/*.ts', { eager: true })
+const modules = import.meta.glob<{ default: LanguageModule }>('./messages/*.ts', { eager: true, query: '?locale-meta' })
+const loaders = import.meta.glob<{ default: LanguageModule }>('./messages/*.ts')
 
 const localeOrder = new Map<Locale, number>([
     ['zh-Hant', 0],
@@ -50,9 +51,18 @@ export const LOCALES: LocaleMeta[] = [
 ]
 
 /** 语言词典：code → 中文原文 → 译文 */
-const dictionaries = new Map<Locale, Record<string, string>>(
-    Object.values(modules).map(m => [m.default.code, m.default.messages])
-)
+const dictionaries = new Map<Locale, Record<string, string>>()
+
+export async function loadLocale(code: Locale): Promise<void> {
+    if (code === SOURCE || dictionaries.has(code)) {
+        return
+    }
+    const path = Object.keys(modules).find(key => modules[key].default.code === code)
+    if (path) {
+        const { default: language } = await loaders[path]()
+        dictionaries.set(code, language.messages)
+    }
+}
 
 /** 浏览器语言标签 → 语言代码，用于首次访问时按浏览器语言选择 */
 const tagIndex = new Map<string, Locale>([

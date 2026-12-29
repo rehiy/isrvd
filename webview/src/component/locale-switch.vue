@@ -22,9 +22,11 @@ class LocaleSwitch extends Vue {
     get currentLabel() { return this.portal.localeMeta.label }
 
     // ─── 方法 ───
-    select(code: string) {
-        this.portal.setLocale(code)
+    async select(code: string) {
         this.open = false
+        if (!await this.portal.setLocale(code)) {
+            this.portal.showNotification('error', this.$t('加载失败，请刷新重试'))
+        }
     }
 }
 
