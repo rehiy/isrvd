@@ -7,20 +7,22 @@ import api from '@/service/api'
 import type { NodeInfo, SystemInfo } from '@/service/types'
 
 import { formatTime } from '@/helper/format'
-import { nodeMissingFeatures, nodeStatus } from '@/helper/node'
+import { NODE_LIST_PERM, nodeMissingFeatures, nodeStatus } from '@/helper/node'
 
 import PageSearch from '@/component/page-search.vue'
 
 import NodeActions from './widget/node-actions.vue'
 import NodeCreateModal from './widget/node-create-modal.vue'
 import NodeEditModal from './widget/node-edit-modal.vue'
+import NodeUpgradeModal from './widget/node-upgrade-modal.vue'
 
 @Component({
-    components: { PageSearch, NodeActions, NodeCreateModal, NodeEditModal }
+    components: { PageSearch, NodeActions, NodeCreateModal, NodeEditModal, NodeUpgradeModal }
 })
 class NodeManage extends Vue {
     portal = usePortal()
     @Ref readonly editModalRef!: InstanceType<typeof NodeEditModal>
+    @Ref readonly upgradeModalRef!: InstanceType<typeof NodeUpgradeModal>
     @Ref readonly createModalRef!: InstanceType<typeof NodeCreateModal>
 
     // ─── 数据属性 ───
@@ -31,6 +33,13 @@ class NodeManage extends Vue {
     private lifetime = new AbortController()
 
     // ─── 计算属性 ───
+    get canUpgrade() {
+        return this.portal.initialized && !this.portal.currentNodeId && this.portal.hasPerm(NODE_LIST_PERM)
+            && this.portal.hasPerm('GET /api/overview/version')
+            && (this.portal.hasRouteGrant('POST /api/overview/upgrade')
+                || (this.portal.hasRouteGrant('GET /api/docker/containers') && this.portal.hasRouteGrant('POST /api/docker/container')))
+    }
+
     get filteredNodes() {
         const keyword = this.searchText.trim().toLowerCase()
         const system = this.centerSystem
@@ -52,6 +61,7 @@ class NodeManage extends Vue {
             const createdAt = managed?.createdAt
             return [{
                 id, name, hostname, managed, statusLabel, statusClass: status.cls,
+                upgradable: this.canUpgrade && node.status === 'active' && node.online,
                 platform: [os, arch].filter(Boolean).join(' / ') || '-',
                 version: agentVersion || '-',
                 latency: managed?.online ? `${managed.latency} ms` : '-',
@@ -121,6 +131,9 @@ export default toNative(NodeManage)
         </div>
         <div class="action-group">
           <PageSearch v-model="searchText" search-key="node" :placeholder="$t('搜索节点、主机名或系统...')" focus-color="orange" type-to-search />
+          <button v-if="canUpgrade" class="btn btn-secondary" @click="upgradeModalRef.show()">
+            <i class="fas fa-cloud-arrow-down" aria-hidden="true"></i>{{ $t('节点更新') }}
+          </button>
           <button class="btn btn-secondary" :disabled="portal.nodesFetching" :aria-busy="portal.nodesFetching" @click="portal.nodeLoad()">
             <i :class="portal.nodesFetching ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('刷新') }}
           </button>
@@ -141,6 +154,9 @@ export default toNative(NodeManage)
           </div>
         </div>
         <div class="action-group-sm">
+          <button v-if="canUpgrade" class="btn btn-secondary btn-square" :title="$t('节点更新')" :aria-label="$t('节点更新')" @click="upgradeModalRef.show()">
+            <i class="fas fa-cloud-arrow-down text-sm" aria-hidden="true"></i>
+          </button>
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="portal.nodesFetching" :aria-busy="portal.nodesFetching" @click="portal.nodeLoad()">
             <i :class="['fas text-sm', portal.nodesFetching ? 'fa-spinner fa-spin' : 'fa-rotate']" aria-hidden="true"></i>
           </button>
@@ -217,7 +233,14 @@ export default toNative(NodeManage)
                 <i v-if="node.featureHint" class="fas fa-triangle-exclamation text-amber-500 text-xs ml-1.5" :title="node.featureHint"></i>
               </td>
               <td class="td-text">{{ node.platform }}</td>
-              <td class="td-text">{{ node.version }}</td>
+              <td class="td-text">
+                <div class="inline-info">
+                  <span>{{ node.version }}</span>
+                  <button v-if="node.upgradable" type="button" class="btn-icon btn-icon-blue" :title="$t('检查更新')" :aria-label="$t('检查更新') + ' · ' + node.name" @click="upgradeModalRef.show(node.id)">
+                    <i class="fas fa-cloud-arrow-down text-xs" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </td>
               <td class="td-text">{{ node.latency }}</td>
               <td class="td-text whitespace-nowrap">{{ node.createdAt }}</td>
               <td class="px-4 py-3">
@@ -251,7 +274,12 @@ export default toNative(NodeManage)
           </div>
           <div v-for="(value, label) in { '系统': node.platform, '版本': node.version, '延迟': node.latency, '创建时间': node.createdAt }" :key="label" class="card-prop-row">
             <span class="prop-label">{{ $t(label) }}</span>
-            <span class="text-xs text-slate-500">{{ value }}</span>
+            <span class="inline-info text-xs text-slate-500">
+              {{ value }}
+              <button v-if="label === '版本' && node.upgradable" type="button" class="btn-icon btn-icon-blue" :title="$t('检查更新')" :aria-label="$t('检查更新') + ' · ' + node.name" @click="upgradeModalRef.show(node.id)">
+                <i class="fas fa-cloud-arrow-down text-xs" aria-hidden="true"></i>
+              </button>
+            </span>
           </div>
 
           <NodeActions v-if="node.managed" :node="node.managed" @edit="openEditModal" @success="portal.nodeRefreshAfterWrite()" />
@@ -261,6 +289,7 @@ export default toNative(NodeManage)
     </template>
   </div>
 
+  <NodeUpgradeModal v-if="canUpgrade" ref="upgradeModalRef" @success="loadCenterInfo" />
   <NodeCreateModal ref="createModalRef" @success="portal.nodeRefreshAfterWrite()" />
   <NodeEditModal ref="editModalRef" @success="portal.nodeRefreshAfterWrite()" />
 </template>

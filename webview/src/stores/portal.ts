@@ -100,6 +100,11 @@ export const usePortalStore = defineStore('portal', () => {
         return systemStore.hasPerm(module, authStore.founder, authStore.permissions)
     }
 
+    // 受管机的模块可用性由目标机自己报告，不能用中控 Docker 的探活结果过滤远端路由。
+    function hasRouteGrant(route: string): boolean {
+        return authStore.permissionsLoaded && (authStore.founder || authStore.permissions.includes(route))
+    }
+
     // ─── 注册 Axios 拦截器 ───
 
     interceptors(authStore, {
@@ -150,6 +155,7 @@ export const usePortalStore = defineStore('portal', () => {
         maxEditSize: systemRefs.maxEditSize,
         // System Store 方法
         hasPerm,
+        hasRouteGrant,
 
         // Node Store 状态（响应式，仅中控模式有数据）；currentNodeId 取自页面路径，整页切换节点，不会变化
         currentNodeId: nodeLocation().id,

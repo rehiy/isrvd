@@ -87,6 +87,17 @@ docker run -d --name isrvd-agent --network sdnet \
 
 **数据位置**：中控的节点表存于 `node-list.yml`，与计划任务等业务数据一样位于 `rootDirectory`，使用 etcd 时随配置同步。受管机的 token 由环境变量提供，不写入主配置。
 
+## 在中控检查和更新节点
+
+进入中控的「集中管控 → 节点管理」。点击版本旁的更新图标只检查这一台，点击工具栏「节点更新」打开更新列表。检查只读，列表默认不勾选。待接入和已吊销的节点不参加检查，离线节点和无需更新的节点不能选中。单机和节点概览原有的升级操作仍只作用于当前机器。
+
+1. 先选一台受管机试更新，或勾选多台目标版本相同的受管机。「全选可更新的受管机」不包含中控。需要一起更新时，单独勾选中控。
+2. 核对机器、部署方式与目标版本。Docker 可用时按目标机的自身容器标记识别，使用该机的临时 docker-updater 容器，跳过 Swarm 管理的自身容器。更新器沿用官方镜像并挂载该机的 Docker socket，同一目标容器使用固定更新器名称，避免重复启动。若 Docker 不可用或未识别出自身容器，仅在确认确为二进制安装后才勾选确认项。容器列表查询失败时不切换到二进制升级。
+3. 点击「更新所选节点」。浏览器在提交前会再次检查每台的版本和部署方式，按列表顺序逐台更新。每台通过原节点路径重新读到目标版本后才继续，中控始终最后执行。中控重启时隧道会短暂断开，完成后刷新页面。
+4. 保持本页打开。提交遇网络中断不会重发，单台提交后最多等待 5 分钟核验。失败、版本不符或超时会停止后续操作。停止等待、离开或刷新页面不会撤销已提交的操作，也不会在后台更新后续机器。请先核实实际版本与服务日志，再重新检查。各机器独立升级，已完成的机器不会联动回滚。
+
+沿用节点列表、查询版本、二进制升级及 Docker 列表和创建容器的现有路由授权与审计，详见[节点更新权限](references/node/nodes.md#节点更新)。更新列表不会为普通成员增加权限，也不会在离线节点重连时自动补发更新。
+
 ## 本地调试
 
 `./develop.sh` 默认以 `ISRVD_MODE=center` 启动后端，可直接调试节点管理；`.local.yml` 仅保存业务配置。前端开发服务器（`3000`）同时代理 `/api/`、`/openapi/` 和 `/n/`。
@@ -171,4 +182,4 @@ ISRVD_MODE=agent ISRVD_CENTER_URL=https://center.example.com ISRVD_NODE_TOKEN="<
 - `server/config/cluster.go` 读取并校验部署环境变量，是运行模式常量 `ModeServer`、`ModeCenter`、`ModeAgent` 的唯一来源。端口转发规则按节点保存，由 `server/cluster/node/portmap.go` 校验。
 - `server/cmd/server/main.go` 根据模式启动单机应用，或调用 `server/cluster/` 的 `RunCenter`（`center.go`）、`RunAgent`（`agent.go`）。中控装配节点服务和告警，向 `server/app` 提供节点权限元数据；本机不注册节点 API。网关匹配规范路由键，再调用本机实例的认证、启动数据和审计入口；账户身份头规则仍在 `server/service/account/gateway.go`。公网网关意外停止时，中控结束本机服务并返回错误。
 - `server/cluster/gateway/`：`gateway.go` 装配与路由，`permission.go` 声明节点管理路由及账户权限目录，`node.go` 处理节点管理和 WebSocket 接入，`proxy.go` 节点视角的请求分流与转发（转发前剥离用户凭据），`bootstrap.go` 节点视角的启动数据聚合，`middleware.go` 复用认证/权限/审计，并通过 `Options` 注入的 `TrustIdentity`、`CredentialHeaders` 清理与重建身份头、剥离凭据头，`response.go` 统一 JSON 输出。
-- 前端（`webview/src/`）：`views/node/nodes.vue`（节点管理）、`views/node/portmaps.vue`（端口转发）、`views/node/widget/`（`node-actions`、`node-create-modal`、`node-edit-modal`、`portmap-actions`、`node-portmap-modal`）、`helper/node.ts`、`helper/portmap.ts`、`component/node-switcher.vue`、`stores/node.ts`（节点列表的唯一来源，含并发合并的 `load` 与共享轮询 `poll`，切换器、节点管理与端口转发页共用）。后端按节点整体替换规则，`portmapPatch` 在每次增删改前先读取最新规则列表，避免覆盖他人修改。
+- 前端（`webview/src/`）：`views/node/nodes.vue`（节点管理）、`views/node/portmaps.vue`（端口转发）、`views/node/widget/`（`node-actions`、`node-create-modal`、`node-edit-modal`、`node-upgrade-modal`、`portmap-actions`、`node-portmap-modal`）、`helper/node.ts`、`helper/upgrade.ts`、`helper/portmap.ts`、`component/node-switcher.vue`、`stores/node.ts`（节点列表的唯一来源，含并发合并的 `load` 与共享轮询 `poll`，切换器、节点管理与端口转发页共用）。后端按节点整体替换规则，`portmapPatch` 在每次增删改前先读取最新规则列表，避免覆盖他人修改。

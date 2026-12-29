@@ -24,6 +24,35 @@ describe('views/node', () => {
         expectVueComponents([Nodes, Portmaps])
     })
 
+    it('requires version and update grants and keeps remote Docker independent from local availability', async () => {
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        portal.initialized = true
+        portal.permissionsLoaded = true
+        portal.serviceAvailability.node = true
+        portal.permissions = ['GET /api/node/nodes', 'GET /api/overview/version']
+        const wrapper = mount(Nodes, {
+            global: {
+                plugins: [pinia], mocks: { $t: (key: string) => key },
+                stubs: { NodeActions: true, NodeCreateModal: true, NodeEditModal: true, NodeUpgradeModal: true },
+            },
+        })
+        try {
+            await flushPromises()
+            expect(wrapper.find('node-upgrade-modal-stub').exists()).toBe(false)
+            portal.permissions.push('GET /api/docker/containers', 'POST /api/docker/container')
+            await wrapper.vm.$nextTick()
+            expect(portal.hasPerm('POST /api/docker/container')).toBe(false)
+            expect(wrapper.find('node-upgrade-modal-stub').exists()).toBe(true)
+            expect(wrapper.findAll('button[title="检查更新"]')).toHaveLength(2)
+            portal.permissions = ['GET /api/node/nodes', 'POST /api/overview/upgrade']
+            await wrapper.vm.$nextTick()
+            expect(wrapper.find('node-upgrade-modal-stub').exists()).toBe(false)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it.each([true, false])('shows a read-only controller when metadata permission is %s', async allowed => {
         vi.clearAllMocks()
         const pinia = createPinia()

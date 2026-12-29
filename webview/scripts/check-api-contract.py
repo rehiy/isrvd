@@ -19,7 +19,7 @@ from locale_utils import compile_pattern
 
 ROOT = Path(__file__).resolve().parents[2]
 REQUEST_PATTERN = compile_pattern(r'''(?<![A-Za-z0-9_])(?:http|httpBlob)\.(get|post|put|patch|delete)\s*(?:<[^\(\n]*>)?\s*\(\s*(['"`])([^'"`]+)\2''')
-PERMISSION_PATTERN = compile_pattern(r'''(?<![A-Za-z0-9_])hasPerm\s*\(\s*(['"])(GET|POST|PUT|PATCH|DELETE)\s+/api/([^'"\r\n]+)\1''')
+PERMISSION_PATTERN = compile_pattern(r'''(?<![A-Za-z0-9_])(?:hasPerm|hasRouteGrant)\s*\(\s*(['"])(GET|POST|PUT|PATCH|DELETE)\s+/api/([^'"\r\n]+)\1''')
 NODE_ROUTE_PATTERN = compile_pattern(r'\{\s*http\.Method(Get|Post|Put|Patch|Delete)\s*,\s*"([^"]+)"\s*,')
 COPILOT_ROUTE_PATTERN = compile_pattern(r'\{\s*Method:\s*"(GET|POST|PUT|PATCH|DELETE)",\s*Path:\s*"([^"]+)",\s*Handler:\s*app\.copilotAGUI(?![A-Za-z0-9_])')
 

@@ -11,6 +11,21 @@
 
 ## 节点管理
 
+### 节点更新
+
+中控「节点管理」的版本列和更新列表复用现有接口。需要 `GET /api/node/nodes`、`GET /api/overview/version` 和至少一种更新方式的权限。目标 Docker 可用时还要有 `GET /api/docker/containers` 权限来识别自身容器。Docker 更新需要 `POST /api/docker/container`，二进制更新需要 `POST /api/overview/upgrade`。中控未启用 Docker 不影响对受管机 Docker 的判断。
+
+通过中控本机或指定受管机的 API 基址查询版本和部署方式。受管机的请求由中控转发到 `/n/<节点ID>/api/` 对应的隧道，鉴权使用相同的规范路由键。
+
+```bash
+isrvd_get "/overview/version"
+isrvd_get "/overview/bootstrap"
+isrvd_get "/docker/containers?all=false"
+isrvd_get "/overview/version?current=1"
+```
+
+执行步骤与停止条件见[在中控检查和更新节点](../../multi-node.md#在中控检查和更新节点)。二进制和 Docker 的单机更新方式见[升级程序](../overview.md#升级程序)。
+
 ### 查询节点列表
 
 ```bash
