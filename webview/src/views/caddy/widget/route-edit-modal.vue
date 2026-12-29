@@ -1,4 +1,5 @@
 <script lang="ts">
+import { isAxiosError } from 'axios'
 import { Component, Prop, Vue, Watch, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
@@ -106,14 +107,13 @@ class RouteEditModal extends Vue {
         return route ? caddyRouteInsertionIndex(route, this.routeSnapshot.routes) : undefined
     }
 
-    get selectedPosition() {
-        if (typeof this.insertPosition === 'number') {
-            return this.insertPosition
+    get routePlacement() {
+        if (this.positionsLoading || !this.routeSnapshot?.revision) {
+            return undefined
         }
-        if (this.insertPosition === 'recommended' && this.recommendedPosition !== undefined) {
-            return this.recommendedPosition
-        }
-        return this.routeSnapshot?.routes.length ?? 0
+        const recommended = this.insertPosition === 'recommended' ? this.recommendedPosition : undefined
+        const index = typeof this.insertPosition === 'number' ? this.insertPosition : recommended ?? this.routeSnapshot.routes.length
+        return { index, revision: this.routeSnapshot.revision }
     }
 
     async loadRoutePositions() {
@@ -288,10 +288,6 @@ class RouteEditModal extends Vue {
     show(route: CaddyRoute | null, server = '', revision = '') {
         this.targetServer = server || this.defaultServerName
         this.editingRevision = revision
-        this.positionsRequestID++
-        this.routeSnapshot = null
-        this.positionsLoading = false
-        this.insertPosition = 'recommended'
         this.selectedTargetKey = ''
         Object.assign(this.formData, defaultFormData())
         this.matchHeaderList = []
@@ -300,6 +296,9 @@ class RouteEditModal extends Vue {
         this.rawDirty = false
         this.loadTargets()
         if (route) {
+            this.positionsRequestID++
+            this.routeSnapshot = null
+            this.positionsLoading = false
             this.isEditMode = true
             this.editingIndex = route.index
             const nativeRoute = caddyNativeRoute(route)
@@ -354,8 +353,8 @@ class RouteEditModal extends Vue {
     }
 
     async handleConfirm() {
-        const revision = this.routeSnapshot?.revision
-        if (this.modalLoading || (!this.isEditMode && (this.positionsLoading || !revision))) {
+        const { isEditMode, routePlacement } = this
+        if (this.modalLoading || (!isEditMode && !routePlacement)) {
             return
         }
         const payload = this.buildPayload()
@@ -365,17 +364,21 @@ class RouteEditModal extends Vue {
 
         this.modalLoading = true
         try {
-            if (this.isEditMode) {
+            if (isEditMode) {
                 await api.caddyRouteUpdate(this.editingIndex, payload, this.targetServer, this.editingRevision)
                 this.portal.showNotification('success', this.$t('路由更新成功'))
-            } else if (revision) {
-                await api.caddyRouteCreate(payload, this.targetServer, {
-                    index: this.selectedPosition, revision
-                })
+            } else {
+                await api.caddyRouteCreate(payload, this.targetServer, routePlacement)
                 this.portal.showNotification('success', this.$t('路由创建成功'))
             }
             this.isOpen = false
             this.$emit('success')
+        } catch (error) {
+            if (!isEditMode && isAxiosError(error) && error.response?.status === 409) {
+                await this.loadRoutePositions()
+                return
+            }
+            throw error
         } finally {
             this.modalLoading = false
         }
@@ -386,7 +389,7 @@ export default toNative(RouteEditModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="isEditMode ? $t('编辑路由') : $t('新建路由')" :loading="modalLoading" :confirm-disabled="!isEditMode && (positionsLoading || !routeSnapshot?.revision)" confirm-class="btn-indigo" @confirm="handleConfirm">
+  <BaseModal v-model="isOpen" :title="isEditMode ? $t('编辑路由') : $t('新建路由')" :loading="modalLoading" :confirm-disabled="!isEditMode && !routePlacement" confirm-class="btn-indigo" @confirm="handleConfirm">
     <div class="space-y-6">
       <div class="space-y-4">
         <div>
@@ -400,18 +403,20 @@ export default toNative(RouteEditModal)
         </div>
 
         <div v-if="!isEditMode">
-          <label class="form-label">{{ $t('插入位置') }}</label>
-          <div class="flex items-center gap-2">
-            <select v-model="insertPosition" class="input" :disabled="positionsLoading || !routeSnapshot || modalLoading">
+          <label class="block">
+            <span class="form-label">{{ $t('插入位置') }}</span>
+            <select v-model="insertPosition" class="input" :disabled="!routePlacement || modalLoading">
               <option value="recommended">{{ recommendedPosition === undefined ? $t('末尾（默认）') : $t('推荐：在第 {0} 条路由前插入', recommendedPosition + 1) }}</option>
               <option v-if="recommendedPosition !== undefined" value="append">{{ $t('末尾') }}</option>
               <option v-for="route in routeSnapshot?.routes || []" :key="route.index" :value="route.index">{{ positionLabel(route) }}</option>
             </select>
-            <button type="button" class="btn btn-secondary" :disabled="positionsLoading || modalLoading" :title="$t('刷新路由位置')" @click="loadRoutePositions"><i class="fas fa-rotate"></i></button>
-          </div>
+          </label>
           <p v-if="positionsLoading" class="form-help">{{ $t('加载中...') }}</p>
-          <p v-else-if="!routeSnapshot" class="text-xs text-amber-600 mt-1">{{ $t('请刷新路由位置后重试') }}</p>
-          <p v-else-if="recommendedPosition !== undefined" class="text-xs mt-1" :class="selectedPosition > recommendedPosition ? 'text-amber-600' : 'text-slate-500'">{{ $t('第 {0} 条路由包含覆盖此域名的通配符或兜底规则，建议插入到它之前', recommendedPosition + 1) }}</p>
+          <div v-else-if="!routePlacement" class="flex flex-wrap items-center gap-2 mt-1">
+            <p class="text-xs text-amber-600">{{ $t('加载失败') }}</p>
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="modalLoading" @click="loadRoutePositions">{{ $t('重试') }}</button>
+          </div>
+          <p v-else-if="recommendedPosition !== undefined" class="text-xs mt-1" :class="routePlacement.index > recommendedPosition ? 'text-amber-600' : 'text-slate-500'">{{ $t('第 {0} 条路由包含覆盖此域名的通配符或兜底规则，建议插入到它之前', recommendedPosition + 1) }}</p>
           <p v-else class="form-help">{{ $t('路由按顺序执行；涉及鉴权、重写或复杂匹配时，请手动选择合适的位置') }}</p>
         </div>
       </div>

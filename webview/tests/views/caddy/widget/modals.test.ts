@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { AxiosError } from 'axios'
 import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -20,6 +21,7 @@ vi.mock('@/service/api', () => ({
     default: {
         caddyBasicAuthUserCreate: vi.fn(),
         caddyBasicAuthSnapshot: vi.fn(),
+        caddyRouteCreate: vi.fn(),
         caddyRouteSnapshot: vi.fn(),
         dockerContainerList: vi.fn(),
         dockerNetworkList: vi.fn(),
@@ -63,6 +65,74 @@ describe('views/caddy/widget', () => {
                 username: 'alice', password: 'password', revision: 'r1', realm: undefined, forwardHeader: 'X-Remote-User',
             }, 'srv1')
             expect(notify).toHaveBeenCalledWith('success', mode === 'setup' ? '认证配置成功' : '账号 "{0}" 添加成功')
+            expect(wrapper.emitted('success')).toHaveLength(1)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('automatically loads route positions and only offers retry after a failed load', async () => {
+        const snapshot = vi.mocked(api.caddyRouteSnapshot).mockReset()
+            .mockResolvedValueOnce({ success: false })
+            .mockResolvedValue({ success: true, payload: { revision: 'r1', routes: [] } })
+        const wrapper = mount(RouteEditModal, {
+            props: { servers: [{ id: 'srv0', name: 'srv0' }, { id: 'srv1', name: 'srv1' }] },
+            global: { plugins: [createPinia()], mocks: { $t: (key: string) => key }, stubs: { Teleport: true, CodeEditor: true } },
+        })
+        try {
+            wrapper.vm.show(null, 'srv0')
+            await flushPromises()
+            const position = () => wrapper.findAll<HTMLSelectElement>('select')[1]
+            const submit = () => wrapper.get<HTMLButtonElement>('.modal-footer-actions .btn-indigo')
+            const retry = () => wrapper.find('button.btn-secondary.btn-sm')
+            expect(snapshot).toHaveBeenCalledExactlyOnceWith('srv0')
+            expect(position().element.disabled).toBe(true)
+            expect(submit().element.disabled).toBe(true)
+            expect(retry().text()).toBe('重试')
+            await retry().trigger('click')
+            await flushPromises()
+            expect(snapshot.mock.calls).toEqual([['srv0'], ['srv0']])
+            expect(position().element.disabled).toBe(false)
+            expect(submit().element.disabled).toBe(false)
+            expect(position().element.closest('label')?.parentElement?.querySelector('button')).toBeNull()
+            await wrapper.get('select').setValue('srv1')
+            await flushPromises()
+            expect(snapshot.mock.calls).toEqual([['srv0'], ['srv0'], ['srv1']])
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('reloads conflicting route positions without clearing the form or resubmitting', async () => {
+        const snapshot = vi.mocked(api.caddyRouteSnapshot).mockReset()
+            .mockResolvedValueOnce({ success: true, payload: { revision: 'r1', routes: [{ index: 0 }] } })
+            .mockResolvedValueOnce({ success: true, payload: { revision: 'r2', routes: [{ index: 0 }, { index: 1 }] } })
+        const create = vi.mocked(api.caddyRouteCreate).mockReset()
+            .mockRejectedValueOnce(Object.assign(new AxiosError(), { response: { status: 409 } }))
+            .mockResolvedValueOnce({ success: true })
+        const wrapper = mount(RouteEditModal, {
+            global: { plugins: [createPinia()], mocks: { $t: (key: string) => key }, stubs: { Teleport: true, CodeEditor: true } },
+        })
+        try {
+            wrapper.vm.show(null, 'srv0')
+            await flushPromises()
+            const position = () => wrapper.findAll<HTMLSelectElement>('select')[1]
+            const upstream = () => wrapper.get<HTMLTextAreaElement>('textarea[placeholder="请输入上游地址"]')
+            const submit = () => wrapper.get('.modal-footer-actions .btn-indigo')
+            await position().setValue('0')
+            await upstream().setValue('backend:8080')
+            await submit().trigger('click')
+            await flushPromises()
+            expect(create).toHaveBeenCalledExactlyOnceWith(expect.any(Object), 'srv0', { index: 0, revision: 'r1' })
+            expect(snapshot.mock.calls).toEqual([['srv0'], ['srv0']])
+            expect(position().element.value).toBe('recommended')
+            expect(Array.from(position().element.options, option => option.value)).toContain('1')
+            expect(upstream().element.value).toBe('backend:8080')
+            expect(wrapper.emitted('success')).toBeUndefined()
+            await position().setValue('1')
+            await submit().trigger('click')
+            await flushPromises()
+            expect(create).toHaveBeenNthCalledWith(2, expect.any(Object), 'srv0', { index: 1, revision: 'r2' })
             expect(wrapper.emitted('success')).toHaveLength(1)
         } finally {
             wrapper.unmount()
