@@ -34,7 +34,6 @@ class NodeUpgradeModal extends Vue {
     checking = false
     running = false
     finished = false
-    binaryConfirmed = false
     rows: UpgradeRow[] = []
     singleID: string | undefined = undefined
     private request: AbortController | null = null
@@ -59,13 +58,8 @@ class NodeUpgradeModal extends Vue {
         return new Set(this.selected.map(row => row.plan?.latest)).size > 1
     }
 
-    get needsConfirmation() {
-        return this.selected.some(row => !row.plan?.container)
-    }
-
     get canStart() {
         return !this.checking && !this.running && !this.finished && !!this.selected.length && !this.mixedVersions
-            && (!this.needsConfirmation || this.binaryConfirmed)
     }
 
     get completed() {
@@ -91,7 +85,6 @@ class NodeUpgradeModal extends Vue {
         for (const row of this.agents) {
             row.selected = selected
         }
-        this.binaryConfirmed = false
     }
 
     // 行入口只检查这一台，工具栏入口不预选任何机器。中控独立勾选，始终排在最后。
@@ -106,7 +99,6 @@ class NodeUpgradeModal extends Vue {
         this.open = true
         this.checking = true
         this.finished = false
-        this.binaryConfirmed = false
         this.rows = []
         try {
             await this.portal.nodeLoad(true)
@@ -225,11 +217,11 @@ export default toNative(NodeUpgradeModal)
   <BaseModal
     v-model="open" :title="$t('节点更新')"
     :confirm-loading="running" :confirm-disabled="!canStart" :show-confirm="!finished" confirm-class="btn-primary"
-    max-width-class="max-w-2xl" @confirm="start" @cancel="stop"
+    @confirm="start" @cancel="stop"
   >
     <template #header-actions>
       <button v-if="running" type="button" class="btn btn-secondary btn-sm" @click="stop">{{ $t('停止等待') }}</button>
-      <button v-else-if="!centerUpdated" type="button" class="btn btn-secondary btn-square" :title="$t('重新检查')" :aria-label="$t('重新检查')" :disabled="checking" @click="show(singleID)">
+      <button v-else-if="!centerUpdated" type="button" class="btn-icon-sm" :title="$t('重新检查')" :aria-label="$t('重新检查')" :disabled="checking" :aria-busy="checking" @click="show(singleID)">
         <i :class="['fas fa-rotate', { 'fa-spin': checking }]" aria-hidden="true"></i>
       </button>
     </template>
@@ -238,18 +230,17 @@ export default toNative(NodeUpgradeModal)
       <p>{{ $t(checking ? '正在检查' : '检查失败') }}</p>
     </div>
     <div v-else class="space-y-3">
-      <p v-if="!single" class="text-sm text-slate-600">{{ $t('逐台更新并核验版本，任一失败时停止。中控最后更新。') }}</p>
-      <label v-if="!single && !running && !finished" class="check-label text-sm text-slate-600">
-        <input type="checkbox" :checked="allAgentsSelected" :disabled="checking || !agents.length" @change="selectAgents">
-        {{ $t('全选可更新的受管机') }}
+      <label v-if="!single && !running && !finished" class="check-label" :class="{ 'cursor-not-allowed': checking || !agents.length }">
+        <input type="checkbox" class="rounded border-slate-300 text-primary-500 focus:ring-primary-500" :checked="allAgentsSelected" :disabled="checking || !agents.length" @change="selectAgents" />
+        <span class="text-sm text-slate-600">{{ $t('全选可更新的受管机') }}</span>
       </label>
       <ol class="space-y-2" :aria-busy="checking">
         <li v-for="row in rows" :key="row.id">
           <label
-            class="flex items-center gap-3 rounded-xl border px-3 py-2"
-            :class="[row.selected ? 'border-primary-500 bg-primary-50' : 'border-slate-200', !running && !finished && row.status === 'ready' ? 'cursor-pointer' : '']"
+            class="check-label w-full rounded-xl border px-3 py-2"
+            :class="[row.selected ? 'border-primary-500 bg-primary-50' : 'border-slate-200', { 'cursor-not-allowed': running || finished || row.status !== 'ready' }]"
           >
-            <input v-model="row.selected" type="checkbox" :aria-label="row.name" :disabled="running || finished || row.status !== 'ready'" @change="binaryConfirmed = false">
+            <input v-model="row.selected" type="checkbox" class="rounded border-slate-300 text-primary-500 focus:ring-primary-500" :aria-label="row.name" :disabled="running || finished || row.status !== 'ready'" />
             <span class="min-w-0 flex-1">
               <span class="flex min-w-0 flex-wrap items-baseline gap-x-2">
                 <span class="item-title-sm" :title="row.name">{{ row.name }}</span>
@@ -271,18 +262,13 @@ export default toNative(NodeUpgradeModal)
           </label>
         </li>
       </ol>
+      <p v-if="running || finished" class="text-sm text-slate-600" role="status">{{ $t('已更新 {0} / {1} 台', completed, selected.length) }}</p>
       <p v-if="mixedVersions" class="text-sm text-amber-700" role="alert">{{ $t('目标版本不同，请分批更新。') }}</p>
-      <label v-if="!running && !finished && needsConfirmation" class="check-label text-sm text-slate-700">
-        <input v-model="binaryConfirmed" type="checkbox">
-        {{ $t('我已确认标为二进制的所选节点均为非容器安装') }}
-      </label>
+      <p v-if="finished && completed !== selected.length" class="text-sm text-amber-700">{{ $t('队列已停止，请核实当前版本后重新检查。') }}</p>
+      <button v-if="centerUpdated" class="btn btn-primary btn-sm" type="button" @click="reload">{{ $t('刷新页面') }}</button>
     </div>
-    <template #footer-note>
-      <p v-if="!running && !finished && selected.length" role="status">{{ $t('已选 {0} 台', selected.length) }}</p>
-      <p v-if="running || finished" role="status">{{ $t('已更新 {0} / {1} 台', completed, selected.length) }}</p>
-      <p v-if="!finished" class="text-amber-700">{{ $t('更新会重启服务。停止等待或离开页面将中止队列，已提交的更新仍会继续。') }}</p>
-      <p v-else-if="completed !== selected.length" class="text-amber-700">{{ $t('队列已停止，请核实当前版本后重新检查。') }}</p>
-      <button v-if="centerUpdated" class="btn btn-primary btn-sm mt-2" type="button" @click="reload">{{ $t('刷新页面') }}</button>
+    <template v-if="!finished" #footer-note>
+      <p class="text-amber-700">{{ $t('更新会重启服务。停止等待或离开页面将中止队列，已提交的更新仍会继续。') }}</p>
     </template>
     <template #cancel-text>{{ $t(finished ? '关闭' : '取消') }}</template>
     <template #confirm-text>{{ $t('更新所选节点') }}</template>

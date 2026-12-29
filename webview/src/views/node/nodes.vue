@@ -131,11 +131,11 @@ export default toNative(NodeManage)
         </div>
         <div class="action-group">
           <PageSearch v-model="searchText" search-key="node" :placeholder="$t('搜索节点、主机名或系统...')" focus-color="orange" type-to-search />
-          <button v-if="canUpgrade" class="btn btn-secondary" @click="upgradeModalRef.show()">
-            <i class="fas fa-cloud-arrow-down" aria-hidden="true"></i>{{ $t('节点更新') }}
-          </button>
           <button class="btn btn-secondary" :disabled="portal.nodesFetching" :aria-busy="portal.nodesFetching" @click="portal.nodeLoad()">
             <i :class="portal.nodesFetching ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('刷新') }}
+          </button>
+          <button v-if="canUpgrade" class="btn btn-secondary" @click="upgradeModalRef.show()">
+            <i class="fas fa-cloud-arrow-down" aria-hidden="true"></i>{{ $t('节点更新') }}
           </button>
           <button v-if="portal.hasPerm('POST /api/node')" class="btn btn-orange" @click="openCreateModal">
             <i class="fas fa-plus"></i>{{ $t('接入节点') }}
@@ -154,11 +154,11 @@ export default toNative(NodeManage)
           </div>
         </div>
         <div class="action-group-sm">
-          <button v-if="canUpgrade" class="btn btn-secondary btn-square" :title="$t('节点更新')" :aria-label="$t('节点更新')" @click="upgradeModalRef.show()">
-            <i class="fas fa-cloud-arrow-down text-sm" aria-hidden="true"></i>
-          </button>
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="portal.nodesFetching" :aria-busy="portal.nodesFetching" @click="portal.nodeLoad()">
             <i :class="['fas text-sm', portal.nodesFetching ? 'fa-spinner fa-spin' : 'fa-rotate']" aria-hidden="true"></i>
+          </button>
+          <button v-if="canUpgrade" class="btn btn-secondary btn-square" :title="$t('节点更新')" :aria-label="$t('节点更新')" @click="upgradeModalRef.show()">
+            <i class="fas fa-cloud-arrow-down text-sm" aria-hidden="true"></i>
           </button>
           <button v-if="portal.hasPerm('POST /api/node')" class="btn btn-orange btn-square" :title="$t('接入节点')" @click="openCreateModal">
             <i class="fas fa-plus text-sm"></i>

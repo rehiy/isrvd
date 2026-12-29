@@ -40,11 +40,15 @@ describe('views/node', () => {
         try {
             await flushPromises()
             expect(wrapper.find('node-upgrade-modal-stub').exists()).toBe(false)
-            portal.permissions.push('GET /api/docker/containers', 'POST /api/docker/container')
+            portal.permissions.push('GET /api/docker/containers', 'POST /api/docker/container', 'POST /api/node')
             await wrapper.vm.$nextTick()
             expect(portal.hasPerm('POST /api/docker/container')).toBe(false)
             expect(wrapper.find('node-upgrade-modal-stub').exists()).toBe(true)
-            expect(wrapper.findAll('button[title="检查更新"]')).toHaveLength(2)
+            const desktop = wrapper.get('.toolbar-desktop .action-group')
+            const mobile = wrapper.get('.toolbar-mobile .action-group-sm')
+            const desktopOrder = desktop.findAll('input, button').map(control => control.element.tagName === 'INPUT' ? '搜索' : control.text())
+            expect(desktopOrder).toEqual(['搜索', '刷新', '节点更新', '接入节点'])
+            expect(mobile.findAll('button').map(button => button.attributes('title'))).toEqual(['刷新', '节点更新', '接入节点'])
             portal.permissions = ['GET /api/node/nodes', 'POST /api/overview/upgrade']
             await wrapper.vm.$nextTick()
             expect(wrapper.find('node-upgrade-modal-stub').exists()).toBe(false)

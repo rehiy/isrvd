@@ -18,6 +18,7 @@ const agents = [node('one'), node('two'), node('three'), node('four')]
 const targets = [...agents.map(agent => agent.id), '']
 const offline = node('offline', 'active', false)
 const version = { current: '1.0.0', latest: '1.1.0', release: '', hasUpdate: true, updaterImage: '' }
+const selectAllCheckbox = '.modal-card .space-y-3 > .check-label input'
 
 beforeEach(() => {
     vi.useFakeTimers()
@@ -51,16 +52,31 @@ async function open(id?: string) {
     await flushPromises()
     const submit = () => wrapper.get<HTMLButtonElement>('.modal-footer-actions .btn-primary')
     const select = async () => {
-        await wrapper.get('.check-label input').setValue(true)
+        await wrapper.get(selectAllCheckbox).setValue(true)
         expect(wrapper.findAll('li input:checked')).toHaveLength(4)
         const center = wrapper.get<HTMLInputElement>('li input[aria-label="中控"]')
         expect(center.element.checked).toBe(false)
         await center.setValue(true)
-        expect(submit().element.disabled).toBe(true)
-        await wrapper.findAll('.check-label input')[1].setValue(true)
     }
     return { wrapper, submit, portal, select }
 }
+
+it('enables update after selection without a count or an extra confirmation checkbox', async () => {
+    const { wrapper, submit, select } = await open()
+    expect(submit().element.disabled).toBe(true)
+    await select()
+    expect(submit().element.disabled).toBe(false)
+    expect(wrapper.find('ol + [role="status"]').exists()).toBe(false)
+    expect(api.overviewUpgrade).not.toHaveBeenCalled()
+    expect(wrapper.get('.modal-footer-note').text()).toBe('更新会重启服务。停止等待或离开页面将中止队列，已提交的更新仍会继续。')
+    expect(wrapper.get('button[aria-label="重新检查"]').classes()).toContain('btn-icon-sm')
+    const checkboxes = wrapper.findAll('input[type="checkbox"]')
+    expect(checkboxes).toHaveLength(7)
+    for (const checkbox of checkboxes) {
+        expect(checkbox.element.closest('label.check-label')).not.toBeNull()
+        expect(checkbox.classes()).toEqual(expect.arrayContaining(['rounded', 'border-slate-300', 'text-primary-500', 'focus:ring-primary-500']))
+    }
+})
 
 it('checks active online nodes only and waits for each target before updating the controller', async () => {
     const { wrapper, submit, select } = await open()
@@ -75,6 +91,8 @@ it('checks active online nodes only and waits for each target before updating th
     await submit().trigger('click')
     await flushPromises()
     expect(api.overviewUpgrade).toHaveBeenCalledOnce()
+    expect(wrapper.get('ol + [role="status"]').text()).toBe('已更新 0 / 5 台')
+    expect(wrapper.get('.modal-footer-note').text()).not.toContain('已更新')
     for (const [index, id] of targets.entries()) {
         expect(vi.mocked(api.overviewUpgrade).mock.calls[index][1]).toBe(id)
         expect(api.overviewCurrentVersion).toHaveBeenCalledTimes(index)
@@ -82,8 +100,9 @@ it('checks active online nodes only and waits for each target before updating th
         expect(vi.mocked(api.overviewCurrentVersion).mock.calls[index][2]).toBe(id)
     }
     expect(api.overviewUpgrade).toHaveBeenCalledTimes(5)
-    expect(wrapper.text()).toContain('已更新 5 / 5 台')
-    expect(wrapper.text()).toContain('刷新页面')
+    expect(wrapper.get('ol + [role="status"]').text()).toBe('已更新 5 / 5 台')
+    expect(wrapper.get('.modal-card .btn-primary.btn-sm').text()).toBe('刷新页面')
+    expect(wrapper.find('.modal-footer-note').exists()).toBe(false)
 })
 
 it('leaves later agents and the controller untouched after a failure', async () => {
@@ -96,7 +115,9 @@ it('leaves later agents and the controller untouched after a failure', async () 
     await submit().trigger('click')
     await vi.advanceTimersByTimeAsync(30000)
     expect(vi.mocked(api.overviewUpgrade).mock.calls.map(call => call[1])).toEqual(targets.slice(0, 2))
-    expect(wrapper.text()).toContain('已更新 1 / 5 台')
+    expect(wrapper.get('ol + [role="status"]').text()).toBe('已更新 1 / 5 台')
+    expect(wrapper.text()).toContain('队列已停止，请核实当前版本后重新检查。')
+    expect(wrapper.find('.modal-footer-note').exists()).toBe(false)
     expect(wrapper.text()).toContain('更新失败')
     expect(wrapper.text()).toContain('HTTP 503 · 服务正在重载')
     expect(wrapper.get('li:last-child').text()).toContain('未执行')
@@ -125,8 +146,11 @@ it.each(['', agents[1].id])('checks only the row requested, including the empty 
     expect(api.overviewVersion).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal), id)
     expect(wrapper.findAll('li')).toHaveLength(1)
     expect(wrapper.findAll('li input:checked')).toHaveLength(1)
-    expect(submit().element.disabled).toBe(true)
+    expect(submit().element.disabled).toBe(false)
     expect(api.overviewUpgrade).not.toHaveBeenCalled()
+    await submit().trigger('click')
+    await flushPromises()
+    expect(api.overviewUpgrade).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal), id)
 })
 
 it('rejects a mixed release selection and does not include a node already up to date', async () => {
@@ -135,8 +159,7 @@ it('rejects a mixed release selection and does not include a node already up to 
         .mockResolvedValueOnce({ success: true, payload: { ...version, hasUpdate: false, current: 'v1.1.0' } })
     const { wrapper, submit } = await open()
     expect(wrapper.get<HTMLInputElement>('li input[aria-label="two"]').element.disabled).toBe(true)
-    await wrapper.get('.check-label input').setValue(true)
-    await wrapper.findAll('.check-label input')[1].setValue(true)
+    await wrapper.get(selectAllCheckbox).setValue(true)
     expect(wrapper.get('[role="alert"]').text()).toContain('目标版本不同')
     expect(submit().element.disabled).toBe(true)
     expect(api.overviewUpgrade).not.toHaveBeenCalled()
