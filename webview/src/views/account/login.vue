@@ -183,147 +183,140 @@ export default toNative(Login)
 
     <!-- 登录表单：无卡片，直接融入全屏背景 -->
     <main class="login-shell">
-      <div class="login-panel">
-        <!-- 头部：全彩 Logo，进场由线条依次勾勒 -->
-        <div class="login-slot login-slot-1 text-center mb-7">
-          <div class="login-brand-dock">
-            <div class="login-logo" role="img" aria-label="iSrvd" v-html="logoSvg"></div>
-          </div>
-          <h1 class="text-2xl font-bold tracking-tight text-slate-800 mb-1.5">{{ $t('欢迎回来') }}</h1>
-          <p class="text-sm text-slate-500">{{ $t('登录到 iSrvd 管理面板') }}</p>
-        </div>
-
-        <div class="grid grid-cols-1 gap-5">
-          <form v-if="passwordLogin" class="space-y-4" @submit.prevent="handleLogin">
-            <div class="login-slot login-slot-2">
-              <label for="username" class="form-label">
-                {{ $t('用户名') }}
-              </label>
-              <div class="login-input-frame">
-                <div class="login-input-icon">
-                  <i class="fas fa-user" aria-hidden="true"></i>
-                </div>
-                <input
-                  id="username"
-                  v-model="loginForm.username"
-                  name="username"
-                  type="text"
-                  autocomplete="username"
-                  autocapitalize="off"
-                  autocorrect="off"
-                  :spellcheck="false"
-                  enterkeyhint="next"
-                  required
-                  class="input pl-11"
-                  :placeholder="$t('请输入用户名')"
-                  @input="resetTwoFactor"
-                >
-              </div>
-            </div>
-
-            <div class="login-slot login-slot-3">
-              <label for="password" class="form-label">
-                {{ $t('密码') }}
-              </label>
-              <div class="login-input-frame">
-                <div class="login-input-icon">
-                  <i class="fas fa-lock" aria-hidden="true"></i>
-                </div>
-                <input
-                  id="password"
-                  v-model="loginForm.password"
-                  name="password"
-                  type="password"
-                  autocomplete="current-password"
-                  :enterkeyhint="twoFactorRequired ? 'next' : 'done'"
-                  required
-                  class="input pl-11"
-                  :placeholder="$t('请输入密码')"
-                  @input="resetTwoFactor"
-                >
-              </div>
-            </div>
-
-            <div v-if="twoFactorRequired" class="login-slot login-slot-totp">
-              <label for="totp-code" class="form-label">
-                {{ $t('二次验证码') }}
-              </label>
-              <div class="login-input-frame">
-                <div class="login-input-icon">
-                  <i class="fas fa-shield-halved" aria-hidden="true"></i>
-                </div>
-                <input
-                  id="totp-code"
-                  ref="totpInput"
-                  v-model="totpForm.code"
-                  name="totp-code"
-                  type="text"
-                  inputmode="numeric"
-                  autocomplete="one-time-code"
-                  aria-describedby="totp-help"
-                  enterkeyhint="done"
-                  required
-                  class="input pl-11"
-                  :placeholder="$t('请输入 6 位验证码')"
-                >
-              </div>
-              <p id="totp-help" class="form-help">{{ $t('该账户已启用 TOTP 二次验证，请输入认证器 App 中的动态验证码') }}</p>
-            </div>
-
-            <div class="login-slot login-slot-4 pt-2">
-              <button
-                type="submit"
-                :disabled="loginBusy || (twoFactorRequired && !totpForm.code)"
-                :aria-busy="loading"
-                class="btn btn-primary login-submit-btn w-full"
-              >
-                <i v-if="loading" class="fas fa-spinner fa-spin mr-1.5" aria-hidden="true"></i>
-                <i v-else class="fas fa-sign-in-alt mr-1.5" aria-hidden="true"></i>
-                {{ twoFactorRequired ? $t('验证并登录') : $t('登录') }}
-              </button>
-            </div>
-          </form>
-
-          <template v-if="thirdPartyLogin">
-            <hr v-if="passwordLogin" class="form-divider login-slot login-slot-5" />
-            <div class="login-slot login-slot-5 space-y-3">
-              <button
-                v-if="portal.passkeyEnabled"
-                type="button"
-                class="btn btn-emerald login-alt-btn w-full"
-                :disabled="loginBusy"
-                :aria-busy="passkeyLoading"
-                @click="handlePasskeyLogin"
-              >
-                <i v-if="passkeyLoading" class="fas fa-spinner fa-spin mr-1.5" aria-hidden="true"></i>
-                <i v-else class="fas fa-fingerprint mr-1.5" aria-hidden="true"></i>
-                {{ $t('使用 Passkey 登录') }}
-              </button>
-              <button
-                v-if="portal.oidcEnabled"
-                type="button"
-                class="btn btn-indigo login-alt-btn w-full"
-                :disabled="loginBusy"
-                :aria-busy="oidcLoading"
-                @click="handleOIDCLogin"
-              >
-                <i :class="oidcLoading ? 'fas fa-spinner fa-spin mr-1.5' : 'fas fa-id-badge mr-1.5'" aria-hidden="true"></i>
-                <span class="min-w-0 wrap-anywhere">{{ portal.oidcLoginLabel || $t('使用 OIDC 登录') }}</span>
-              </button>
-            </div>
-          </template>
-
-          <div v-if="loginNotice" class="login-slot login-slot-2 login-notice" role="status">
-            <i class="fas fa-lock mr-2" aria-hidden="true"></i>{{ $t(loginNotice) }}
-          </div>
-        </div>
+      <!-- 头部：全彩 Logo，进场由线条依次勾勒 -->
+      <div class="login-slot login-slot-1 text-center mb-2">
+        <div class="login-logo" role="img" aria-label="iSrvd" v-html="logoSvg"></div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-800 mb-1.5">{{ $t('欢迎回来') }}</h1>
+        <p class="text-sm text-slate-500">{{ $t('登录到 iSrvd 管理面板') }}</p>
       </div>
 
-      <!-- Footer -->
-      <p class="login-slot login-slot-6 login-footer">
-        © 2024 - {{ new Date().getFullYear() }} <a href="https://isrvd.rehiy.com" target="_blank" rel="noopener noreferrer" class="login-footer-link">iSrvd</a>. All rights reserved.
-      </p>
+      <form v-if="passwordLogin" class="space-y-4" @submit.prevent="handleLogin">
+        <div class="login-slot login-slot-2">
+          <label for="username" class="form-label">
+            {{ $t('用户名') }}
+          </label>
+          <div class="login-input-frame">
+            <div class="login-input-icon">
+              <i class="fas fa-user" aria-hidden="true"></i>
+            </div>
+            <input
+              id="username"
+              v-model="loginForm.username"
+              name="username"
+              type="text"
+              autocomplete="username"
+              autocapitalize="off"
+              autocorrect="off"
+              :spellcheck="false"
+              enterkeyhint="next"
+              required
+              class="input pl-11"
+              :placeholder="$t('请输入用户名')"
+              @input="resetTwoFactor"
+            >
+          </div>
+        </div>
+
+        <div class="login-slot login-slot-3">
+          <label for="password" class="form-label">
+            {{ $t('密码') }}
+          </label>
+          <div class="login-input-frame">
+            <div class="login-input-icon">
+              <i class="fas fa-lock" aria-hidden="true"></i>
+            </div>
+            <input
+              id="password"
+              v-model="loginForm.password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              :enterkeyhint="twoFactorRequired ? 'next' : 'done'"
+              required
+              class="input pl-11"
+              :placeholder="$t('请输入密码')"
+              @input="resetTwoFactor"
+            >
+          </div>
+        </div>
+
+        <div v-if="twoFactorRequired" class="login-slot login-slot-totp">
+          <label for="totp-code" class="form-label">
+            {{ $t('二次验证码') }}
+          </label>
+          <div class="login-input-frame">
+            <div class="login-input-icon">
+              <i class="fas fa-shield-halved" aria-hidden="true"></i>
+            </div>
+            <input
+              id="totp-code"
+              ref="totpInput"
+              v-model="totpForm.code"
+              name="totp-code"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              aria-describedby="totp-help"
+              enterkeyhint="done"
+              required
+              class="input pl-11"
+              :placeholder="$t('请输入 6 位验证码')"
+            >
+          </div>
+          <p id="totp-help" class="form-help">{{ $t('该账户已启用 TOTP 二次验证，请输入认证器 App 中的动态验证码') }}</p>
+        </div>
+
+        <div class="login-slot login-slot-4 pt-2">
+          <button
+            type="submit"
+            :disabled="loginBusy || (twoFactorRequired && !totpForm.code)"
+            :aria-busy="loading"
+            class="btn btn-primary login-submit-btn w-full"
+          >
+            <i v-if="loading" class="fas fa-spinner fa-spin mr-1.5" aria-hidden="true"></i>
+            <i v-else class="fas fa-sign-in-alt mr-1.5" aria-hidden="true"></i>
+            {{ twoFactorRequired ? $t('验证并登录') : $t('登录') }}
+          </button>
+        </div>
+      </form>
+
+      <template v-if="thirdPartyLogin">
+        <hr v-if="passwordLogin" class="form-divider login-slot login-slot-5" />
+        <div class="login-slot login-slot-5 space-y-3">
+          <button
+            v-if="portal.passkeyEnabled"
+            type="button"
+            class="btn btn-emerald login-alt-btn w-full"
+            :disabled="loginBusy"
+            :aria-busy="passkeyLoading"
+            @click="handlePasskeyLogin"
+          >
+            <i v-if="passkeyLoading" class="fas fa-spinner fa-spin mr-1.5" aria-hidden="true"></i>
+            <i v-else class="fas fa-fingerprint mr-1.5" aria-hidden="true"></i>
+            {{ $t('使用 Passkey 登录') }}
+          </button>
+          <button
+            v-if="portal.oidcEnabled"
+            type="button"
+            class="btn btn-indigo login-alt-btn w-full"
+            :disabled="loginBusy"
+            :aria-busy="oidcLoading"
+            @click="handleOIDCLogin"
+          >
+            <i :class="oidcLoading ? 'fas fa-spinner fa-spin mr-1.5' : 'fas fa-id-badge mr-1.5'" aria-hidden="true"></i>
+            <span class="min-w-0 wrap-anywhere">{{ portal.oidcLoginLabel || $t('使用 OIDC 登录') }}</span>
+          </button>
+        </div>
+      </template>
+
+      <div v-if="loginNotice" class="login-slot login-slot-2 login-notice" role="status">
+        <i class="fas fa-lock mr-2" aria-hidden="true"></i>{{ $t(loginNotice) }}
+      </div>
     </main>
+
+    <footer class="login-slot login-slot-6 login-footer">
+      © 2024 - {{ new Date().getFullYear() }} <a href="https://isrvd.rehiy.com" target="_blank" rel="noopener noreferrer" class="login-footer-link">iSrvd</a>. All rights reserved.
+    </footer>
 
     <!-- 空白处按空格触发的 iSrvd 奔跑彩蛋（独立分包） -->
     <LoginRunner />

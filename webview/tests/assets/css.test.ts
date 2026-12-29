@@ -86,7 +86,7 @@ describe('assets', () => {
         expect(styles).toContain('@keyframes loginSlotAssemble')
         expect(styles).toContain('@keyframes loginInputTrace')
         expect(styles).not.toContain('login-card')
-        const panel = styles.match(/\.login-panel \{([^}]+)\}/)?.[1]
+        const panel = styles.match(/\.login-shell \{([^}]+)\}/)?.[1]
         expect(panel).toBeDefined()
         expect(panel).not.toMatch(/\b(?:border|box-shadow|backdrop-filter|overflow-hidden)\b/)
     })

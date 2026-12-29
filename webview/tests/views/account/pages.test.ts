@@ -184,7 +184,7 @@ describe('views/account', () => {
         try {
             expect(wrapper.find('.login-toolbar button[title="切换主题"]').exists()).toBe(true)
             expect(wrapper.find('.login-toolbar button[title^="切换语言"]').exists()).toBe(true)
-            expect(wrapper.find('.login-brand-dock .login-logo[aria-label="iSrvd"] svg').exists()).toBe(true)
+            expect(wrapper.find('.login-logo[aria-label="iSrvd"] svg').exists()).toBe(true)
             expect(wrapper.findAll('.login-logo path[pathLength="100"]')).toHaveLength(8)
             expect(wrapper.findAll('.login-slot').length).toBeGreaterThanOrEqual(6)
 

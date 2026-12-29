@@ -1127,8 +1127,9 @@
     mask-image: radial-gradient(ellipse 58% 52% at 50% 48%, transparent 22%, #000 86%);
   }
 
+  /* 表单在视口内略偏上居中（视觉中心），页脚固定在视口底部 */
   .login-shell {
-    @apply relative z-10 my-auto w-full max-w-[26rem];
+    @apply relative z-10 flex w-full max-w-[26rem] flex-1 flex-col justify-center gap-5 pb-12;
   }
 
   /* 窄屏时工具条占一行并随内容滚动，避免遮住验证码和登录方式。 */
@@ -1144,17 +1145,8 @@
     @apply mx-0.5 h-4 w-px bg-slate-200;
   }
 
-  /* 无卡片：表单直接融入全屏背景，仅靠留白与对齐分组 */
-  .login-panel {
-    @apply relative px-2 py-8 sm:py-10;
-  }
-
-  .login-brand-dock {
-    @apply relative mx-auto mb-4 inline-flex items-center justify-center py-1;
-  }
-
   .login-logo {
-    @apply relative z-10 inline-flex w-30;
+    @apply mx-auto mb-4 w-36;
   }
 
   .login-logo svg {
@@ -1174,23 +1166,23 @@
     color: var(--brand-accent);
   }
 
-  .login-panel .login-input-frame .input {
+  .login-shell .login-input-frame .input {
     background-color: var(--login-input-bg);
     border-color: var(--login-input-border);
   }
 
-  .login-panel .login-input-frame .input:focus {
+  .login-shell .login-input-frame .input:focus {
     background-color: var(--login-input-focus-bg);
     border-color: var(--color-primary-400);
   }
 
-  .login-panel .login-input-frame .input:is(:-webkit-autofill, :autofill) {
+  .login-shell .login-input-frame .input:is(:-webkit-autofill, :autofill) {
     box-shadow: 0 0 0 1000px var(--login-autofill-bg) inset;
     -webkit-text-fill-color: var(--color-slate-800);
   }
 
   /* 登录页操作按钮：克制纯色主按钮，与工作台主色调完全一致 */
-  .login-panel .btn.login-submit-btn {
+  .login-shell .btn.login-submit-btn {
     @apply rounded-xl font-semibold transition-all duration-200;
     height: var(--form-control-height);
     background-color: var(--brand-cta-bg);
@@ -1198,11 +1190,11 @@
     box-shadow: var(--brand-cta-shadow);
   }
 
-  .login-panel .btn.login-submit-btn:not(:disabled):hover {
+  .login-shell .btn.login-submit-btn:not(:disabled):hover {
     background-color: var(--brand-cta-hover-bg);
   }
 
-  .login-panel .btn.login-alt-btn {
+  .login-shell .btn.login-alt-btn {
     @apply h-auto min-w-0 rounded-xl py-2.5 font-medium whitespace-normal wrap-anywhere transition-colors duration-200;
     min-height: var(--form-control-height);
   }
@@ -1212,11 +1204,11 @@
   }
 
   .login-footer {
-    @apply mt-6 text-center text-xs text-slate-400;
+    @apply relative z-10 pt-4 pb-2 text-center text-xs text-slate-500;
   }
 
   .login-footer-link {
-    @apply font-medium text-slate-500 transition-colors hover:text-primary-600;
+    @apply font-medium text-slate-600 transition-colors hover:text-primary-600;
   }
 
   /* 柔和展开 + 快速模块化搭建时序 */
@@ -1237,7 +1229,7 @@
       @apply transition-transform duration-300;
     }
 
-    .login-brand-dock:hover .login-logo {
+    .login-logo:hover {
       transform: scale(1.025);
     }
 
@@ -1368,7 +1360,7 @@
 }
 
 @media (forced-colors: active) {
-  .login-panel .btn.login-submit-btn {
+  .login-shell .btn.login-submit-btn {
     border: 1px solid ButtonText;
   }
 }
