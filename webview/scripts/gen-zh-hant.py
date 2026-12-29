@@ -74,7 +74,7 @@ const language: LanguageModule = {
     label: '繁體中文',
     flag: '🇭🇰',
     short: '繁',
-    htmlLang: 'zh-TW',
+    htmlLang: 'zh-Hant',
     tags: ['zh-hant', 'zh-tw', 'zh-hk', 'zh-mo'],
     messages
 }
