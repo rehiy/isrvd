@@ -76,7 +76,7 @@ export default toNative(NodeSwitcher)
       >
         <i class="fas fa-sitemap"></i>
         <span class="hidden sm:inline max-w-40 truncate">{{ label }}</span>
-        <i class="fas fa-chevron-down text-xs text-slate-400 hidden sm:inline transition-transform duration-200" :class="{ 'rotate-180': menuOpen }"></i>
+        <i class="fas fa-chevron-down header-btn-caret hidden sm:inline" :class="{ 'rotate-180': menuOpen }"></i>
       </button>
     </template>
 

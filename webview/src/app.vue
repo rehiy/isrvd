@@ -16,6 +16,7 @@ import LocaleSwitch from '@/component/locale-switch.vue'
 import NavigationBar from '@/component/navigation.vue'
 import NotificationManager from '@/component/notification.vue'
 import ToolbarLinks from '@/component/toolbar-links.vue'
+import ThemeSwitch from '@/component/theme-switch.vue'
 import UserMenu from '@/component/user-menu.vue'
 
 import AuthLogin from '@/views/account/login.vue'
@@ -24,7 +25,7 @@ const Copilot = defineAsyncComponent(() => import('@/component/copilot/index.vue
 const NodeSwitcher = defineAsyncComponent(() => import('@/component/node-switcher.vue'))
 
 @Component({
-    components: { ConfirmModal, NavigationBar, NodeSwitcher, NotificationManager, Copilot, ToolbarLinks, LocaleSwitch, UserMenu, AuthLogin }
+    components: { ConfirmModal, NavigationBar, NodeSwitcher, NotificationManager, Copilot, ToolbarLinks, ThemeSwitch, LocaleSwitch, UserMenu, AuthLogin }
 })
 class App extends Vue {
     portal = usePortal()
@@ -215,7 +216,8 @@ export default toNative(App)
           </button>
           <NodeSwitcher v-if="canSwitchNodes" />
           <div class="hidden sm:block w-px h-5 bg-slate-200 mx-1"></div>
-          <!-- 语言切换：头部独立下拉，所有认证模式统一 -->
+          <!-- 主题与语言切换：头部独立入口，所有认证模式统一 -->
+          <ThemeSwitch />
           <LocaleSwitch />
           <UserMenu />
         </div>

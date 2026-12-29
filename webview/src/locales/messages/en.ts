@@ -200,8 +200,6 @@ const messages: Record<string, string> = {
     '未登录': 'Not signed in',
     '账号安全': 'Account Security',
     '退出': 'Sign out',
-    '当前：': 'Current: ',
-    '，点击切换': ', click to switch',
     '浅色模式': 'Light mode',
     '深色模式': 'Dark mode',
     '跟随系统': 'Follow system',
@@ -316,6 +314,7 @@ const messages: Record<string, string> = {
     '语言': 'Language',
     '切换语言': 'Switch language',
 
+    '切换主题': 'Switch theme',
     // ─── 通用交互 ───
     '确认操作': 'Confirm',
     '确认': 'Confirm',

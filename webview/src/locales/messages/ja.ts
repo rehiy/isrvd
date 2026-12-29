@@ -212,9 +212,6 @@ const messages: Record<string, string> = {
     // Sign out
     '退出': 'ログアウト',
     // Current:
-    '当前：': '現在：',
-    // , click to switch
-    '，点击切换': '（クリックで切り替え）',
     // Light mode
     '浅色模式': 'ライトモード',
     // Dark mode
@@ -421,6 +418,7 @@ const messages: Record<string, string> = {
     // Switch language
     '切换语言': '言語を切り替え',
     // Confirm
+    '切换主题': 'テーマを切り替え',
     '确认操作': '確認',
     // Confirm
     '确认': '確認',

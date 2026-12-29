@@ -408,6 +408,16 @@
     @apply bg-transparent text-slate-700 not-disabled:hover:bg-slate-100;
   }
 
+  /* 头部工具按钮：与 btn btn-ghost 搭配，统一内边距、字号与悬停主色 */
+  .header-btn {
+    @apply px-2 py-2 text-sm gap-2 text-slate-600 hover:text-primary-600 not-disabled:hover:bg-primary-50;
+  }
+
+  /* 头部下拉指示箭头，展开时由调用处追加 rotate-180 */
+  .header-btn-caret {
+    @apply text-xs text-slate-400 transition-transform duration-200;
+  }
+
   /* 图标按钮：正方形 padding，用于表格及卡片行级操作 */
   .btn-icon {
     @apply inline-flex items-center justify-center p-2 rounded-lg not-disabled:hover:bg-slate-100 transition-colors;

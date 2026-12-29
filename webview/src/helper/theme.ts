@@ -4,7 +4,8 @@ export type ThemeMode = 'light' | 'dark' | 'system'
 
 const THEME_KEY = 'app-theme'
 let temporaryMode: ThemeMode | undefined
-const THEME_ORDER: ThemeMode[] = ['system', 'light', 'dark']
+/** 选项展示顺序 */
+export const THEME_MODES: ThemeMode[] = ['light', 'dark', 'system']
 
 export const THEME_META: Record<ThemeMode, { icon: string; label: string }> = {
     light: { icon: 'fas fa-sun', label: '浅色模式' },
@@ -36,7 +37,7 @@ export const initTheme = (): void => {
 }
 
 /** 设置主题：light/dark 持久化，system 清除存储以恢复跟随系统 */
-const setThemeMode = (mode: ThemeMode): void => {
+export const setThemeMode = (mode: ThemeMode): void => {
     const saved = withLocalStorage(storage => {
         if (mode === 'system') {
             storage.removeItem(THEME_KEY)
@@ -47,11 +48,4 @@ const setThemeMode = (mode: ThemeMode): void => {
     })
     temporaryMode = saved ? undefined : mode
     applyTheme(mode)
-}
-
-/** 在 system → light → dark → system 三态间循环切换 */
-export const cycleTheme = (): ThemeMode => {
-    const next = THEME_ORDER[(THEME_ORDER.indexOf(getThemeMode()) + 1) % THEME_ORDER.length]
-    setThemeMode(next)
-    return next
 }

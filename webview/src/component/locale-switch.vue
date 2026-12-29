@@ -37,10 +37,10 @@ export default toNative(LocaleSwitch)
 <template>
   <Dropdown v-model:open="open" :placement="placement" align="right" :close-on-click="true" max-height="320px">
     <template #trigger="{ toggle }">
-      <button type="button" class="btn btn-ghost !px-2" :title="$t('切换语言') + ' · ' + currentLabel" @click="toggle">
-        <i class="fas fa-globe"></i>
+      <button type="button" class="btn btn-ghost header-btn" :title="$t('切换语言') + ' · ' + currentLabel" @click="toggle">
+        <i class="fas fa-globe w-4 text-center" aria-hidden="true"></i>
         <!-- 与其它头部下拉（节点切换、用户菜单）保持一致的下拉指示 -->
-        <i class="fas fa-chevron-down text-xs text-slate-400 transition-transform duration-200" :class="{ 'rotate-180': open }"></i>
+        <i class="fas fa-chevron-down header-btn-caret hidden sm:inline" :class="{ 'rotate-180': open }" aria-hidden="true"></i>
       </button>
     </template>
 
