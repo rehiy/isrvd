@@ -337,6 +337,7 @@ const messages: Record<string, string> = {
     'GitHub 仓库': 'GitHub',
     // Quick links
     '快捷链接': 'クイックリンク',
+    '收藏': 'お気に入り',
     // No quick links
     '无快捷链接': 'クイックリンクはありません',
     // Enter the upstream Host to use
@@ -417,8 +418,8 @@ const messages: Record<string, string> = {
     '语言': '言語',
     // Switch language
     '切换语言': '言語を切り替え',
-    // Confirm
     '切换主题': 'テーマを切り替え',
+    // Confirm
     '确认操作': '確認',
     // Confirm
     '确认': '確認',

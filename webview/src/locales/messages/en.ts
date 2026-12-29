@@ -267,6 +267,7 @@ const messages: Record<string, string> = {
     'API 文档': 'API Docs',
     'GitHub 仓库': 'GitHub',
     '快捷链接': 'Quick links',
+    '收藏': 'Favorites',
     '无快捷链接': 'No quick links',
 
     // ─── APISIX 高级回源配置 ───
@@ -313,8 +314,8 @@ const messages: Record<string, string> = {
     '当前使用 Header 认证，请通过上游认证网关访问': 'Header authentication is enabled, please access through the upstream authentication gateway',
     '语言': 'Language',
     '切换语言': 'Switch language',
-
     '切换主题': 'Switch theme',
+
     // ─── 通用交互 ───
     '确认操作': 'Confirm',
     '确认': 'Confirm',

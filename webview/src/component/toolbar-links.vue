@@ -30,8 +30,10 @@ export default toNative(ToolbarLinks)
   <div class="flex md:hidden items-center ml-auto mr-2">
     <Dropdown v-model:open="menuOpen" placement="bottom" align="right" :close-on-click="true" max-height="320px">
       <template #trigger="{ toggle }">
-        <button class="btn-icon btn-icon-slate" :title="$t('快捷链接')" @click="toggle">
-          <i class="fas fa-star"></i>
+        <button type="button" class="btn btn-ghost header-btn" :title="$t('快捷链接')" :aria-label="$t('快捷链接')" :aria-expanded="menuOpen" @click="toggle">
+          <i class="fas fa-star w-4 text-center" aria-hidden="true"></i>
+          <span class="hidden sm:inline">{{ $t('收藏') }}</span>
+          <i class="fas fa-chevron-down header-btn-caret" :class="{ 'rotate-180': menuOpen }" aria-hidden="true"></i>
         </button>
       </template>
 
