@@ -4230,6 +4230,62 @@ const messages: Record<string, string> = {
     '选择上游目标与端口': 'アップストリーム対象とポートを選択',
     // Select a local container, Swarm service, shared-network remote container, or port forward to fill the first upstream below, or enter manually
     '可选择本机容器、Swarm 服务、跨节点共享网络容器或端口转发，选择后自动填充下方第一个上游，也可手动输入': 'ローカルコンテナ、Swarm サービス、共有ネットワーク上のリモートコンテナ、またはポート転送を選択して下の先頭アップストリームを自動入力できます（手動入力も可）',
+    // Node updates
+    '节点更新': 'ノードの更新',
+    // Check for updates
+    '检查更新': '更新を確認',
+    // Checking
+    '正在检查': '確認中',
+    // Up to date
+    '已是最新版': '最新版です',
+    // Missing permissions
+    '缺少升级权限': '更新権限がありません',
+    // Automatic update unavailable
+    '无法自动更新': '自動更新できません',
+    // Update available
+    '可更新': '更新可能',
+    // Queued
+    '等待更新': '更新待ち',
+    // Waiting for restart and version check
+    '等待重启并核验版本': '再起動とバージョン確認を待機中',
+    // Updated
+    '更新成功': '更新済み',
+    // Version or deployment changed
+    '版本或部署已变化': 'バージョンまたは配置が変わりました',
+    // Update failed
+    '更新失败': '更新失敗',
+    // Verification timed out
+    '核验超时': '確認タイムアウト',
+    // Stopped waiting
+    '已停止等待': '待機を停止しました',
+    // Not started
+    '未执行': '未実行',
+    // Nodes update one at a time, with the controller last. Each version is verified before continuing. A failure stops the queue.
+    '逐台更新并核验版本，任一失败时停止。中控最后更新。': '1 台ずつ更新してバージョンを確認し、失敗した時点で停止します。コントローラーは最後に更新します。',
+    // Stop waiting
+    '停止等待': '待機を停止',
+    // Check again
+    '重新检查': '再確認',
+    // Select all eligible agents
+    '全选可更新的受管机': '更新可能な管理対象ノードをすべて選択',
+    // Binary
+    '二进制': 'バイナリ',
+    // Select nodes with the same target version for each batch.
+    '目标版本不同，请分批更新。': '更新先のバージョンごとに分けて更新してください。',
+    // I confirm that all selected nodes marked Binary run outside containers.
+    '我已确认标为二进制的所选节点均为非容器安装': '選択した「バイナリ」のノードがすべてコンテナ外で実行されていることを確認しました',
+    // {0} selected
+    '已选 {0} 台': '{0} 台を選択中',
+    // Updated {0} of {1}
+    '已更新 {0} / {1} 台': '{0} / {1} 台を更新済み',
+    // Updates restart services. Stopping or leaving this page cancels the queue. Updates already submitted will continue.
+    '更新会重启服务。停止等待或离开页面将中止队列，已提交的更新仍会继续。': '更新時にサービスが再起動します。待機を停止するかページを離れるとキューは停止しますが、送信済みの更新は続行されます。',
+    // Queue stopped. Verify the running versions before checking again.
+    '队列已停止，请核实当前版本后重新检查。': 'キューが停止しました。現在のバージョンを確認してから再確認してください。',
+    // Reload page
+    '刷新页面': 'ページを再読み込み',
+    // Update selected nodes
+    '更新所选节点': '選択したノードを更新',
 }
 
 const language: LanguageModule = {

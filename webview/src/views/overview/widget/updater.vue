@@ -6,7 +6,9 @@ import { usePortal } from '@/stores'
 
 import api, { isUpgradeDisconnect, isUpgradeSubmitDisconnect } from '@/service/api'
 import type { APIResponse } from '@/service/client'
-import type { DockerContainerCreate, DockerContainerInfo, SystemVersionInfo } from '@/service/types'
+import type { DockerContainerInfo, SystemVersionInfo } from '@/service/types'
+
+import { updaterSpec } from '@/helper/upgrade'
 
 import BaseModal from '@/component/modal.vue'
 import ToggleCard from '@/component/toggle-card.vue'
@@ -78,15 +80,7 @@ class SystemUpdater extends Vue {
             return
         }
 
-        const spec: DockerContainerCreate = {
-            image: this.version?.updaterImage || 'rehiy/docker-updater:latest',
-            name: `auto-update-${Date.now()}`,
-            autoRemove: this.updaterAutoRemove,
-            volumes: [
-                { type: 'bind', hostPath: '/var/run/docker.sock', containerPath: '/var/run/docker.sock', readOnly: false },
-            ],
-            cmd: [containerName],
-        }
+        const spec = updaterSpec(containerName, this.version?.updaterImage, this.updaterAutoRemove)
         await this.startUpgrade(signal => {
             return api.dockerContainerCreate(spec, signal, true)
         })
