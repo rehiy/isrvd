@@ -364,7 +364,7 @@ export default toNative(UpstreamTargetSelect)
               :key="target.key"
               type="button"
               v-bind="optionAttrs(optionValue(target), target.key)"
-              class="select-item select-item-primary"
+              class="select-item select-item-primary relative"
               :disabled="disabled"
               @click="handleSelect(target, select)"
             >
@@ -384,7 +384,9 @@ export default toNative(UpstreamTargetSelect)
                 </div>
               </div>
               <span v-if="target.ports.length" class="shrink-0 font-mono text-xs text-slate-500">{{ portHint(target) }}</span>
-              <i v-if="isSelected(optionValue(target))" class="fas fa-check text-primary-500 text-xs shrink-0" aria-hidden="true"></i>
+              <span v-if="isSelected(optionValue(target))" class="pointer-events-none absolute -top-px -right-px h-6 w-6 rounded-tr-lg bg-primary-500 [clip-path:polygon(0_0,100%_0,100%_100%)]" aria-hidden="true">
+                <i class="fas fa-check absolute top-[3px] right-[3px] text-[9px] leading-none text-white"></i>
+              </span>
             </button>
           </div>
         </div>
