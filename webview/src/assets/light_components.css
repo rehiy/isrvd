@@ -6,9 +6,11 @@
     @apply min-w-0;
   }
 
-  /* 页面工具栏：固定在全局 header 下方 */
+  /* 页面工具栏：固定在全局 header 下方，延续入口光谱毛玻璃质感 */
   .page-toolbar {
-    @apply sticky top-16 z-30 bg-slate-50/80 backdrop-blur-xl border-b border-slate-200/70 px-4 py-3;
+    @apply sticky top-16 z-30 backdrop-blur-xl border-b px-4 py-3;
+    background-color: var(--toolbar-surface-background, rgb(248 250 252 / 82%));
+    border-color: var(--shell-border-color, rgb(226 232 240 / 70%));
   }
 
   .page-viewport,
@@ -78,6 +80,7 @@
   /* 内容卡片 */
   .card {
     @apply rounded-xl shadow-soft border border-slate-200/60 overflow-hidden;
+    background-color: var(--card-surface, var(--color-white));
   }
 
   /* 列表中的交互式卡片：悬停阴影 */
@@ -524,7 +527,14 @@
   }
 
   .nav-link-active {
-    @apply bg-blue-50 text-blue-700 hover:bg-blue-100;
+    background-color: var(--nav-active-bg);
+    color: var(--nav-active-text, var(--color-primary-700));
+    box-shadow: inset 0 0 0 1px var(--nav-active-ring, rgb(14 165 233 / 18%));
+  }
+
+  .nav-link-active:hover {
+    background-color: var(--nav-active-hover-bg);
+    color: var(--nav-active-text, var(--color-primary-700));
   }
 
   .breadcrumb-btn {
@@ -805,7 +815,8 @@
   .overview-stat-grid { @apply grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4; }
 
   .resource-page {
-    @apply min-h-[calc(100dvh-4rem)] bg-slate-50;
+    @apply min-h-[calc(100dvh-4rem)];
+    background: var(--resource-page-bg, var(--color-slate-50));
   }
 
   .resource-panel {
@@ -988,6 +999,55 @@
 
   .copilot-tool-line {
     @apply flex items-start gap-1.5 text-xs leading-relaxed text-slate-600;
+  }
+
+  /* 11. 启动页、工作台与登录入口 */
+
+  .app-shell {
+    @apply relative min-h-dvh;
+    background-color: var(--shell-canvas, var(--color-white));
+  }
+
+  .app-shell::before {
+    content: '';
+    @apply pointer-events-none fixed inset-0 z-0;
+    background: var(--shell-ambient, none);
+  }
+
+  .app-boot-screen {
+    @apply relative z-10 flex min-h-dvh items-center justify-center;
+    background:
+      radial-gradient(38rem 22rem at 50% 35%, var(--login-orb-primary, rgb(14 165 233 / 10%)), transparent 72%),
+      var(--login-canvas, var(--shell-canvas));
+  }
+
+  .app-workspace {
+    @apply relative z-10;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* 顶栏和侧栏依赖视口定位，祖先不能使用 transform。 */
+    .app-workspace {
+      animation: fadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
+  .app-header {
+    border-bottom: 1px solid var(--shell-border-color, rgb(203 213 225 / 55%));
+  }
+
+  .app-sidebar-brand {
+    @apply relative;
+    border-bottom: 1px solid var(--shell-border-color, rgb(203 213 225 / 55%));
+  }
+
+  .app-sidebar-footer {
+    border-top: 1px solid var(--shell-border-color, rgb(203 213 225 / 55%));
+  }
+
+  .app-main {
+    background-color: var(--shell-main-bg, var(--color-white));
+    border-color: var(--shell-border-color, rgb(203 213 225 / 55%));
   }
 }
 

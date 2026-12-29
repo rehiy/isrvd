@@ -5,13 +5,23 @@
     <meta charset="UTF-8" />
     <title>iSrvd</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- 在首帧绘制前确定配色，应用入口再由 helper/theme.ts 接管系统主题变化。 -->
+    <script>
+        (() => {
+            let mode
+            try {
+                mode = localStorage.getItem('app-theme')
+            } catch {}
+            const dark = mode === 'dark' || (mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+            document.documentElement.classList.toggle('dark', dark)
+        })()
+    </script>
 </head>
 
 <body>
     <div id="app">
-        <div class="app-wait">
-            <i class="fas fa-spinner fa-spin fa-3x mb-3"></i>
-            <div class="text-xl opacity-80">加载中...</div>
+        <div class="app-wait app-boot-screen" aria-busy="true">
+            <div class="spinner size-12 motion-reduce:animate-none"></div>
         </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

@@ -207,22 +207,20 @@ export default toNative(App)
 </script>
 
 <template>
-  <div class="bg-white">
+  <div class="app-shell">
     <!-- 加载状态 -->
-    <div v-if="!portal.initialized && !portal.permissionsLoaded && !retrying" class="flex items-center justify-center min-h-dvh">
-      <div class="flex flex-col items-center gap-4">
-        <div class="w-12 h-12 spinner"></div>
-        <span class="text-slate-500 text-sm">{{ $t('加载中...') }}</span>
-      </div>
+    <div v-if="!portal.initialized && !portal.permissionsLoaded && !retrying" class="app-boot-screen" role="status">
+      <div class="spinner size-12 motion-reduce:animate-none"></div>
+      <span class="absolute top-1/2 mt-10 text-sm text-slate-500">{{ $t('加载中...') }}</span>
     </div>
 
     <!-- 主内容 -->
-    <div v-else-if="portal.username" :key="portal.sessionVersion" class="flex min-h-dvh flex-col pt-16">
+    <div v-else-if="portal.username" :key="portal.sessionVersion" class="app-workspace flex min-h-dvh flex-col pt-16">
       <!-- 移动端顶部菜单栏 -->
       <header
         ref="headerRef"
         :inert="mobileMenuOpen"
-        class="fixed top-0 left-0 right-0 h-16 translucent-surface backdrop-blur-xl border-b border-slate-200/50 z-30 flex items-center justify-between px-4 transition-all duration-300"
+        class="app-header fixed top-0 left-0 right-0 h-16 translucent-surface backdrop-blur-xl z-30 flex items-center justify-between px-4 transition-all duration-300"
         :class="sidebarCollapsed ? 'lg:left-16' : 'lg:left-64'"
       >
         <!-- 移动端菜单切换按钮 -->
@@ -260,7 +258,7 @@ export default toNative(App)
       </header>
 
       <NavigationBar v-model:mobile-open="mobileMenuOpen" v-model:collapsed="sidebarCollapsed" />
-      <main :inert="mobileMenuOpen" class="min-w-0 grow transition-all duration-300 lg:border-l lg:border-slate-200/50" :class="sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'" @focusin="keepFocusVisible">
+      <main :inert="mobileMenuOpen" class="app-main min-w-0 grow transition-all duration-300 lg:border-l" :class="sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'" @focusin="keepFocusVisible">
         <router-view v-if="portal.permissionsLoaded && !shouldRedirect" v-slot="{ Component, route }">
           <component :is="Component" :key="Object.keys(route.params).length ? route.path : undefined" />
         </router-view>

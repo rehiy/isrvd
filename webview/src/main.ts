@@ -5,12 +5,16 @@ import App from '@/app.vue'
 import router, { setRouterGuard } from '@/router'
 import { isHandledRequestError } from '@/service/client'
 import { useLocaleStore, usePortal } from '@/stores'
+import { initTheme } from '@/helper/theme'
 
 // 导入全局样式
 import '@fortawesome/fontawesome-free/css/all.min.css'
 
 // 导入 Tailwind CSS 样式
 import './assets/style.css'
+
+// OIDC 回调成功时会跳过 portal.initialize，主题监听统一在入口注册。
+initTheme()
 
 // 创建并挂载应用
 const app = createApp(App)

@@ -5,7 +5,6 @@ import api from '@/service/api'
 import { interceptors } from '@/service/client'
 
 import { nodeLocation } from '@/helper/node'
-import { initTheme } from '@/helper/theme'
 
 import { useAuthStore } from './auth'
 import { useConfigStore } from './config'
@@ -45,7 +44,6 @@ export const usePortalStore = defineStore('portal', () => {
     let bootstrapRequest = 0
 
     async function initialize() {
-        initTheme()
         authStore.restoreToken()
         await loadBootstrap(true)
     }

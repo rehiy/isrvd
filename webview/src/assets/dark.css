@@ -1,30 +1,68 @@
-/* 深色主题变量 */
+/* 深色主题变量：舒适的深石墨灰层次，避免过黑发闷 */
 .dark {
   color-scheme: dark;
 
   /* slate 灰色系 */
-  --color-slate-50:  oklch(13% 0.02 264);
-  --color-slate-100: oklch(18% 0.025 264);
-  --color-slate-200: oklch(27% 0.04 264);
-  --color-slate-300: oklch(37% 0.04 264);
-  --color-slate-400: oklch(50% 0.04 264);
-  --color-slate-500: oklch(60% 0.04 264);
-  --color-slate-600: oklch(72% 0.03 264);
-  --color-slate-700: oklch(82% 0.02 264);
-  --color-slate-800: oklch(90% 0.01 264);
-  --color-slate-900: oklch(96% 0.005 264);
-  --color-slate-950: oklch(98% 0.003 264);
+  --color-slate-50:  oklch(19.5% 0.018 260);
+  --color-slate-100: oklch(25.5% 0.022 260);
+  --color-slate-200: oklch(33% 0.026 260);
+  --color-slate-300: oklch(42% 0.028 260);
+  --color-slate-400: oklch(56% 0.026 260);
+  --color-slate-500: oklch(66% 0.024 260);
+  --color-slate-600: oklch(76% 0.02 260);
+  --color-slate-700: oklch(84% 0.016 260);
+  --color-slate-800: oklch(91% 0.01 260);
+  --color-slate-900: oklch(96% 0.005 260);
+  --color-slate-950: oklch(98% 0.003 260);
 
-  /* white → 卡片色（比 slate-100 稍暗，与页面底色拉开层次）*/
-  --color-white: oklch(16% 0.025 264);
+  /* white → 卡片色（与页面底色清晰拉开层次） */
+  --color-white: oklch(23.5% 0.02 260);
   --solid-button-text: #0f172a;
   --solid-button-hover-tint: #fff;
 
   /* 半透明面板与遮罩 */
-  --translucent-surface-background: rgb(16 23 42 / 82%);
-  --navigation-drawer-background: rgb(16 23 42 / 95%);
-  --navigation-backdrop-background: rgb(0 0 0 / 50%);
-  --modal-backdrop-background: rgb(10 14 36 / 75%);
+  --translucent-surface-background: rgb(25 32 45 / 86%);
+  --navigation-drawer-background: rgb(24 31 44 / 96%);
+  --navigation-backdrop-background: rgb(0 0 0 / 48%);
+  --modal-backdrop-background: rgb(12 17 28 / 72%);
+
+  /* 深色低调石墨灰-天蓝融合舞台 */
+  --brand-accent: #38bdf8;
+  --brand-accent-soft: rgb(56 189 248 / 14%);
+  --brand-cta-bg: #38bdf8;
+  --brand-cta-hover-bg: #7dd3fc;
+  --brand-cta-text: #0f172a;
+  --brand-cta-shadow: 0 2px 6px rgb(2 6 23 / 28%), 0 8px 20px -8px rgb(56 189 248 / 26%);
+
+  --login-canvas: oklch(19.5% 0.018 260);
+  --login-grid-line: rgb(148 163 184 / 7.5%);
+  --login-orb-primary: rgb(56 189 248 / 14%);
+  --login-orb-secondary: rgb(148 163 184 / 15%);
+  --login-orb-tertiary: rgb(14 165 233 / 10%);
+  --login-card-bg: oklch(24.5% 0.022 260 / 90%);
+  --login-card-border: rgb(148 163 184 / 24%);
+  --login-card-ring: rgb(148 163 184 / 10%);
+  --login-card-shadow: 0 24px 56px -18px rgb(2 6 23 / 52%), 0 4px 16px -4px rgb(2 6 23 / 28%);
+  --login-input-bg: oklch(21% 0.02 260 / 90%);
+  --login-input-focus-bg: oklch(22.5% 0.022 260);
+  --login-input-border: rgb(148 163 184 / 28%);
+  --login-trace-color: linear-gradient(90deg, transparent 0%, rgb(56 189 248 / 60%) 50%, transparent 100%);
+  --login-autofill-bg: #1f2b3f;
+
+  /* 登录后深色工作台表面 */
+  --shell-canvas: oklch(19.5% 0.018 260);
+  --shell-main-bg: oklch(21.5% 0.02 260);
+  --shell-ambient: radial-gradient(48rem 24rem at 50% -10%, rgb(56 189 248 / 6.5%), transparent 72%);
+  --toolbar-surface-background: rgb(26 33 46 / 86%);
+  --shell-border-color: rgb(148 163 184 / 20%);
+  --card-surface: oklch(24% 0.022 260);
+  --nav-active-bg: rgb(56 189 248 / 14%);
+  --nav-active-hover-bg: rgb(56 189 248 / 20%);
+  --nav-active-text: #7dd3fc;
+  --nav-active-ring: rgb(56 189 248 / 26%);
+  --resource-page-bg:
+    radial-gradient(52rem 24rem at 50% -8%, rgb(56 189 248 / 6%), transparent 72%),
+    oklch(19.8% 0.018 260);
 
   /* 主色调 */
   --color-primary-50:  rgba(14, 165, 233, 0.10);

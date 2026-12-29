@@ -38,6 +38,49 @@
   --layer-modal: 1300;
 }
 
+@theme {
+  /* 入口与工作台共享的低调冷灰-浅蓝配色（让彩色 Logo 成为唯一视觉焦点） */
+  --brand-accent: #0284c7;
+  --brand-accent-soft: rgb(14 165 233 / 10%);
+  --brand-cta-bg: #0369a1;
+  --brand-cta-hover-bg: #075985;
+  --brand-cta-text: #fff;
+  --brand-cta-shadow: 0 1px 2px rgb(15 23 42 / 8%), 0 6px 16px -6px rgb(3 105 161 / 24%);
+
+  /* 登录入口：克制柔雾融合舞台与磨砂白卡片 */
+  --login-canvas: #f5f7fa;
+  --login-grid-line: rgb(15 23 42 / 3.2%);
+  --login-orb-primary: rgb(14 165 233 / 11%);
+  --login-orb-secondary: rgb(148 163 184 / 16%);
+  --login-orb-tertiary: rgb(56 189 248 / 7%);
+  --login-card-bg: rgb(255 255 255 / 88%);
+  --login-card-border: rgb(226 232 240 / 90%);
+  --login-card-ring: rgb(15 23 42 / 4%);
+  --login-card-shadow: 0 20px 48px -20px rgb(15 23 42 / 10%), 0 4px 14px -4px rgb(15 23 42 / 5%);
+  --login-input-bg: rgb(248 250 252 / 75%);
+  --login-input-focus-bg: #fff;
+  --login-input-border: rgb(203 213 225 / 85%);
+  --login-trace-color: linear-gradient(90deg, transparent 0%, rgb(14 165 233 / 55%) 50%, transparent 100%);
+  --login-autofill-bg: #f0f9ff;
+
+  /* 登录后工作台：与登录入口一致的冷灰底色与清透表面 */
+  --shell-canvas: #f5f7fa;
+  --shell-main-bg: #fcfdfe;
+  --shell-ambient: radial-gradient(48rem 22rem at 50% -10%, rgb(14 165 233 / 4.5%), transparent 72%);
+  --translucent-surface-background: rgb(248 250 252 / 84%);
+  --navigation-drawer-background: rgb(250 251 253 / 96%);
+  --toolbar-surface-background: rgb(246 248 251 / 86%);
+  --shell-border-color: rgb(203 213 225 / 55%);
+  --card-surface: #fff;
+  --nav-active-bg: rgb(14 165 233 / 9%);
+  --nav-active-hover-bg: rgb(14 165 233 / 14%);
+  --nav-active-text: #0369a1;
+  --nav-active-ring: rgb(14 165 233 / 18%);
+  --resource-page-bg:
+    radial-gradient(52rem 24rem at 50% -8%, rgb(14 165 233 / 4%), transparent 72%),
+    #f5f7fa;
+}
+
 /* 关键帧动画 */
 @keyframes fadeIn {
   0% { opacity: 0; }

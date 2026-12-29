@@ -65,5 +65,19 @@ describe('assets', () => {
     it('declares light theme tokens and dark overrides', () => {
         expect(css('light.css')).toContain('--color-primary-500: #0ea5e9')
         expect(css('dark.css')).toContain('--color-primary-500')
+        expect(css('light.css')).toContain('--brand-accent:')
+        expect(css('light.css')).toContain('--shell-ambient:')
+        expect(css('dark.css')).toContain('--brand-accent:')
+        expect(css('dark.css')).toContain('--shell-ambient:')
+        expect(css('light_components.css')).toContain('.app-shell')
+    })
+
+    it('keeps fixed navigation viewport-relative during workspace entry', () => {
+        const styles = css('light_components.css')
+        const workspace = styles.match(/\.app-workspace \{\s*animation: ([^;]+);/)?.[1]
+        expect(workspace).toMatch(/^fadeIn\b/)
+        const fade = css('light.css').match(/@keyframes fadeIn \{([\s\S]*?)\n\}/)?.[1]
+        expect(fade).toBeDefined()
+        expect(fade).not.toMatch(/\b(?:transform|translate|scale)\s*:/)
     })
 })
