@@ -74,19 +74,6 @@ class MonitorPage extends Vue {
         return !signal.aborted && !!res.payload && this.dispatchData(res.payload)
     }
 
-    private async loadHistory(signal: AbortSignal) {
-        try {
-            const res = await api.monitorHostInspect({ since: this.selectedRange }, signal)
-            if (!signal.aborted && Array.isArray(res.payload)) {
-                for (const record of res.payload) {
-                    this.dispatchData(record)
-                }
-            }
-        } catch {
-            // 历史请求失败时仍尝试读取实时数据。
-        }
-    }
-
     clearAllData() {
         this.lastDispatchedTs = 0
         this.cpuMemRef?.clearData()
@@ -132,7 +119,7 @@ class MonitorPage extends Vue {
         if (document.hidden) {
             this.stopRequests()
         } else if (this.selectedRange === 300 || this.loading) {
-            void this.refresh(false)
+            void this.refresh(this.loading)
         }
     }
 
@@ -147,36 +134,75 @@ class MonitorPage extends Vue {
 
     private async refresh(reset: boolean) {
         this.stopRequests()
-        if (reset) {
-            this.clearAllData()
-            this.ready = false
-        }
-        this.loading = !this.ready
+        this.loading = true
         if (document.hidden) {
             return
         }
         const request = new AbortController()
         this.request = request
-        await this.loadHistory(request.signal)
-        if (request.signal.aborted) {
+        const { signal } = request
+        let latest: MonitorHostRecord | null = null
+        let historyShown = false
+
+        // 旧图保留至新数据到达。若实时点先到，随后按时间顺序重放历史，再补回实时点。
+        const history = api.monitorHostInspect({ since: this.selectedRange }, signal).then(({ payload }) => {
+            if (signal.aborted || !payload?.length) {
+                return
+            }
+            if (reset) {
+                this.clearAllData()
+            }
+            for (const record of payload) {
+                if (!latest || record.ts < latest.ts) {
+                    this.dispatchData(record)
+                }
+            }
+            if (latest) {
+                this.dispatchData(latest)
+            }
+            historyShown = true
+            this.showCharts()
+        })
+        const realtime = api.monitorHostInspect({ since: 0 }, signal).then(({ payload }) => {
+            if (signal.aborted || !payload?.data) {
+                return
+            }
+            latest = payload
+            // 恢复可见时先补齐原图的缺口，避免提前推进时间戳丢弃历史。
+            if (!reset && !historyShown && this.ready) {
+                return
+            }
+            if (reset && !historyShown) {
+                this.clearAllData()
+            }
+            if (this.dispatchData(payload)) {
+                this.showCharts()
+            }
+        })
+
+        await Promise.allSettled([history, realtime])
+        if (signal.aborted) {
             return
         }
-        try {
-            await this.fetchRealtime(request.signal)
-        } catch {
-            // 实时请求失败时保留已加载的数据。
-        }
-        if (request.signal.aborted) {
-            return
+        if (!historyShown) {
+            if (!reset && latest && this.dispatchData(latest)) {
+                this.showCharts()
+            } else if (reset && !latest) {
+                this.clearAllData()
+                this.ready = false
+            }
         }
         this.request = null
-        this.ready = this.lastDispatchedTs > 0
         this.loading = false
-        if (this.ready) {
-            this.updateCharts()
-        }
         if (this.selectedRange === 300) {
             this.pollTimer = setInterval(() => this.poll(), POLL_INTERVAL)
+        }
+    }
+
+    private showCharts() {
+        this.ready = this.lastDispatchedTs > 0
+        if (this.ready) {
+            this.updateCharts()
         }
     }
 
@@ -221,6 +247,7 @@ export default toNative(MonitorPage)
               :aria-pressed="selectedRange === range.value"
               @click="switchTimeRange(range.value)"
             >
+              <i v-if="loading && ready && selectedRange === range.value" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
               {{ $t(range.label) }}
             </button>
           </div>
@@ -248,12 +275,13 @@ export default toNative(MonitorPage)
           :aria-pressed="selectedRange === range.value"
           @click="switchTimeRange(range.value)"
         >
+          <i v-if="loading && ready && selectedRange === range.value" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
           {{ $t(range.label) }}
         </button>
       </div>
     </div>
 
-    <div v-if="loading" class="card-body">
+    <div v-if="loading && !ready" class="card-body">
       <div class="empty-state">
         <div class="spinner-lg"></div>
         <p class="text-slate-500">{{ $t('加载中...') }}</p>
@@ -271,7 +299,7 @@ export default toNative(MonitorPage)
     </div>
 
     <!-- 图表组件用 v-show 保持挂载，避免切换时销毁重建 -->
-    <div v-show="!loading && ready" class="card-body space-y-4">
+    <div v-show="ready" :aria-busy="loading" class="card-body space-y-4">
       <SystemCpuMem ref="cpuMemRef" :range-seconds="selectedRange" />
       <SystemGpu ref="gpuRef" :range-seconds="selectedRange" />
       <SystemDisk ref="diskRef" :range-seconds="selectedRange" />

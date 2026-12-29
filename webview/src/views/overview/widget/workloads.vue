@@ -35,7 +35,9 @@ class WorkloadsOverview extends Vue {
     private clockTimer: ReturnType<typeof setInterval> | null = null
     private readonly lifetime = new AbortController()
     private listRequest: Promise<void> | null = null
-    private detailsRequest: AbortController | null = null
+    private healthRequest: AbortController | null = null
+    private sampleRequest: AbortController | null = null
+    private pendingReadings = new Map<string, ContainerReading>()
 
     get loading() {
         return this.listRequest !== null
@@ -51,6 +53,10 @@ class WorkloadsOverview extends Vue {
 
     get runningContainers() {
         return (this.containers ?? []).filter(container => container.state === 'running')
+    }
+
+    get runningIDs() {
+        return new Set(this.runningContainers.map(container => container.id))
     }
 
     get sampledContainers() {
@@ -145,27 +151,63 @@ class WorkloadsOverview extends Vue {
         }
     }
 
-    async loadReadings(signal: AbortSignal) {
+    private stopSampling() {
+        this.sampleRequest?.abort()
+        this.sampleRequest = null
+        this.pendingReadings.clear()
+        this.sampling = false
+    }
+
+    async loadReadings() {
         const containers = this.runningContainers
         if (!this.canMonitor || !containers.length) {
+            this.stopSampling()
             this.readings.clear()
             return
         }
+        for (const id of this.readings.keys()) {
+            if (!this.runningIDs.has(id)) {
+                this.readings.delete(id)
+            }
+        }
+        // 逐个实时查询可能跨越多个列表刷新周期，不要让队尾容器一直排不到。
+        if (this.sampleRequest || document.hidden) {
+            return
+        }
+        this.sampleRequest = new AbortController()
+        const { signal } = this.sampleRequest
         this.sampling = true
         try {
-            const readings = await this.loadSnapshotReadings(containers, signal)
-                ?? await this.loadLiveReadings(containers, signal)
-            if (!signal.aborted) {
-                this.readings = readings
+            const snapshot = await this.loadSnapshotReadings(containers, signal)
+            if (signal.aborted) {
+                return
+            }
+            if (snapshot) {
+                this.readings = snapshot
                 this.clock = performance.now()
+            } else {
+                await this.loadLiveReadings(containers, signal)
             }
         } catch {
             // 保留尚未过期的已有样本，等待下次刷新。
         } finally {
             if (!signal.aborted) {
+                this.flushReadings()
+                this.sampleRequest = null
                 this.sampling = false
             }
         }
+    }
+
+    // 批量更新排行，避免每个响应都触发重新排序和趋势图查询。
+    private flushReadings() {
+        this.clock = performance.now()
+        for (const [id, reading] of this.pendingReadings) {
+            if (this.runningIDs.has(id)) {
+                this.readings.set(id, reading)
+            }
+        }
+        this.pendingReadings.clear()
     }
 
     private async loadSnapshotReadings(containers: DockerContainerInfo[], signal: AbortSignal) {
@@ -208,19 +250,21 @@ class WorkloadsOverview extends Vue {
     }
 
     private async loadLiveReadings(containers: DockerContainerInfo[], signal: AbortSignal) {
-        const readings = new Map<string, ContainerReading>()
         if (!this.portal.hasPerm('GET /api/monitor/container')) {
-            return readings
+            return
         }
         let index = 0
         await Promise.all(Array.from({ length: Math.min(4, containers.length) }, async () => {
             while (!signal.aborted && !document.hidden && index < containers.length) {
                 const container = containers[index++]
+                if (!this.runningIDs.has(container.id)) {
+                    continue
+                }
                 try {
                     const { payload } = await api.monitorContainerSample(container.id, signal)
                     if (!signal.aborted && payload?.data && Number.isFinite(payload.ts)) {
                         const statsID = 'id' in payload.data ? payload.data.id : undefined
-                        readings.set(container.id, {
+                        this.pendingReadings.set(container.id, {
                             expiresAt: performance.now() + 90_000, ts: payload.ts, historyID: statsID || container.id,
                             ...containerResourceValues(payload)
                         })
@@ -232,7 +276,6 @@ class WorkloadsOverview extends Vue {
                 }
             }
         }))
-        return readings
     }
 
     load() {
@@ -253,16 +296,15 @@ class WorkloadsOverview extends Vue {
             this.containers = payload
             this.failed = false
             this.$emit('self-container', payload.find(container => container.isSelf) ?? null)
-            this.detailsRequest?.abort()
-            this.detailsRequest = new AbortController()
-            this.sampling = false
-            void this.loadHealth(this.detailsRequest.signal)
-            void this.loadReadings(this.detailsRequest.signal)
+            this.healthRequest?.abort()
+            this.healthRequest = new AbortController()
+            void this.loadHealth(this.healthRequest.signal)
+            void this.loadReadings()
         } catch {
             if (!signal.aborted) {
-                this.detailsRequest?.abort()
+                this.healthRequest?.abort()
                 this.healthLoading = false
-                this.sampling = false
+                this.stopSampling()
                 this.failed = true
                 this.readings.clear()
                 this.unhealthyIDs = null
@@ -273,7 +315,9 @@ class WorkloadsOverview extends Vue {
 
     handleVisibilityChange() {
         this.clock = performance.now()
-        if (!document.hidden) {
+        if (document.hidden) {
+            this.stopSampling()
+        } else {
             this.load()
         }
     }
@@ -282,12 +326,17 @@ class WorkloadsOverview extends Vue {
         this.load()
         document.addEventListener('visibilitychange', this.handleVisibilityChange)
         this.timer = setInterval(this.handleVisibilityChange, POLL_INTERVAL * 6)
-        this.clockTimer = setInterval(() => { this.clock = performance.now() }, POLL_INTERVAL)
+        this.clockTimer = setInterval(() => {
+            if (!document.hidden) {
+                this.flushReadings()
+            }
+        }, POLL_INTERVAL)
     }
 
     unmounted() {
         this.lifetime.abort()
-        this.detailsRequest?.abort()
+        this.healthRequest?.abort()
+        this.stopSampling()
         document.removeEventListener('visibilitychange', this.handleVisibilityChange)
         if (this.timer) {
             clearInterval(this.timer)

@@ -43,6 +43,7 @@ class ContainerStats extends Vue {
 
     // ─── 私有属性（非响应式） ───
     private statsTimer: ReturnType<typeof setInterval> | null = null
+    private requests = new AbortController()
     private destroyed = false
     private generation = 0
     private statsInFlight = false
@@ -100,20 +101,17 @@ class ContainerStats extends Vue {
         }
     }
 
-    async loadHistory(generation = this.generation) {
+    private async loadHistory() {
         if (!this.portal.hasPerm('GET /api/monitor/container')) {
-            return
+            return []
         }
         try {
-            const res = await api.monitorContainerHistory({ id: this.containerId, name: this.container?.name, since: 3600 })
-            if (this.destroyed || generation !== this.generation) {
-                return
-            }
-            for (const record of [...res.payload || []].sort((a, b) => a.ts - b.ts)) {
-                this.pushPoint(containerHistoryValues(record), record.ts * 1000, record.container_id || record.data.id || this.containerId)
-            }
+            const res = await api.monitorContainerHistory({ id: this.containerId, name: this.container?.name, since: 3600 }, {
+                signal: this.requests.signal, timeout: 10_000,
+            })
+            return res.payload ?? []
         } catch {
-            /* ignore */
+            return []
         }
     }
 
@@ -127,7 +125,7 @@ class ContainerStats extends Vue {
                 await this.recoverContainer(generation)
                 return
             }
-            const res = await api.dockerContainerStats(this.containerId)
+            const res = await api.dockerContainerStats(this.containerId, this.requests.signal)
             if (this.destroyed || generation !== this.generation || !res.payload) {
                 return
             }
@@ -339,6 +337,8 @@ class ContainerStats extends Vue {
         if (this.destroyed) {
             return
         }
+        this.requests.abort()
+        this.requests = new AbortController()
         const generation = ++this.generation
         this.stopStatsTimer()
         this.destroyCharts()
@@ -400,11 +400,24 @@ class ContainerStats extends Vue {
         this.container = ct
         this.monitoredName = ct.name
         if (ct.state === 'running') {
-            await this.loadHistory(generation)
+            const [history] = await Promise.all([this.loadHistory(), this.loadStats(generation, false)])
             if (this.destroyed || generation !== this.generation) {
                 return
             }
-            await this.loadStats(generation, false)
+            // 实时结果先行展示。合并历史时重建差分基线，同秒优先使用实时值。
+            if (history.length) {
+                this.clearHistory()
+                const latest = this.statsData
+                for (const record of [...history].sort((a, b) => a.ts - b.ts)) {
+                    if (!latest || record.ts < latest.ts) {
+                        this.pushPoint(containerHistoryValues(record), record.ts * 1000, record.container_id || record.data.id || this.containerId)
+                    }
+                }
+                if (latest) {
+                    this.pushPoint(latest, latest.ts * 1000)
+                    this.renderCharts()
+                }
+            }
         }
         if (!this.destroyed && generation === this.generation) {
             this.statsLoading = false
@@ -422,6 +435,7 @@ class ContainerStats extends Vue {
 
     unmounted() {
         this.destroyed = true
+        this.requests.abort()
         this.stopStatsTimer()
         this.destroyCharts()
         this.clearHistory()

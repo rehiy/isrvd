@@ -77,7 +77,10 @@ class WorkloadTrend extends Vue {
     @Watch('container')
     updateSample() {
         const latest = trendPoint(this.container)
-        this.samples.set(latest.ts, latest)
+        const previous = this.samples.get(latest.ts)
+        if (!previous || previous.cpu !== latest.cpu || previous.memory !== latest.memory) {
+            this.samples.set(latest.ts, latest)
+        }
         const cutoff = latest.ts - this.range
         for (const ts of this.samples.keys()) {
             if (ts < cutoff) {
