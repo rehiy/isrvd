@@ -127,7 +127,8 @@ describe('views/account', () => {
             expect(usePortal().locale).toBe('en')
             await wrapper.get('button').trigger('click')
             const item = wrapper.get('.dropdown-item-active')
-            expect(item.element.firstElementChild?.textContent).toBe('English')
+            const spans = item.findAll('span')
+            expect(spans.map(span => span.text())).toEqual(['🇺🇸', 'English'])
             expect(item.element.lastElementChild?.matches('.fa-check.ml-auto')).toBe(true)
             expect(wrapper.findAll('.dropdown-item .fa-check')).toHaveLength(1)
         } finally {

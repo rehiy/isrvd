@@ -20,12 +20,13 @@ export const SOURCE: Locale = 'zh-Hans'
 export interface LocaleMeta {
     code: Locale
     label: string
+    flag: string
     short: string
     /** 写入 <html lang> 的 BCP 47 标签 */
     tag: string
 }
 
-const SOURCE_META: LocaleMeta = { code: SOURCE, label: '简体中文', short: '简', tag: 'zh-CN' }
+const SOURCE_META: LocaleMeta = { code: SOURCE, label: '简体中文', flag: '🇨🇳', short: '简', tag: 'zh-CN' }
 
 // 自动发现 messages/ 下的全部语言文件
 const modules = import.meta.glob<{ default: LanguageModule }>('./messages/*.ts', { eager: true })
@@ -45,7 +46,7 @@ export const LOCALES: LocaleMeta[] = [
             (localeOrder.get(a.code) ?? localeOrder.size) - (localeOrder.get(b.code) ?? localeOrder.size)
             || a.code.localeCompare(b.code)
         )
-        .map(m => ({ code: m.code, label: m.label, short: m.short, tag: m.htmlLang ?? m.code }))
+        .map(m => ({ code: m.code, label: m.label, flag: m.flag ?? '', short: m.short, tag: m.htmlLang ?? m.code }))
 ]
 
 /** 语言词典：code → 中文原文 → 译文 */

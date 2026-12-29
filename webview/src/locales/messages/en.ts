@@ -2253,6 +2253,7 @@ const messages: Record<string, string> = {
 const language: LanguageModule = {
     code: 'en',
     label: 'English',
+    flag: '🇺🇸',
     short: 'EN',
     htmlLang: 'en-US',
     tags: ['en'],

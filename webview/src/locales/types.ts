@@ -4,6 +4,8 @@ export interface LanguageModule {
     code: string
     /** 切换入口里以该语言自己的名称呈现，不参与翻译 */
     label: string
+    /** 切换入口里显示在名称前的国旗 emoji；可省略 */
+    flag?: string
     /** 登录页等空间紧张处的简称 */
     short: string
     /** 写入 <html lang> 的标签，如 'en-US'；缺省取 code */

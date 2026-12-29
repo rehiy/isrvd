@@ -4235,6 +4235,7 @@ const messages: Record<string, string> = {
 const language: LanguageModule = {
     code: 'ja',
     label: '日本語',
+    flag: '🇯🇵',
     short: 'JA',
     htmlLang: 'ja-JP',
     tags: ['ja'],
