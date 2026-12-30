@@ -27,10 +27,8 @@ class OptionMultiSelect extends Vue {
         return this.modelValue
     }
 
-    set selection(value: string | string[]) {
-        if (!this.disabled && Array.isArray(value)) {
-            this.$emit('update:modelValue', value)
-        }
+    set selection(value: string[]) {
+        this.$emit('update:modelValue', value)
     }
 
     get selectionSummary() {
@@ -74,7 +72,7 @@ export default toNative(OptionMultiSelect)
 
 <template>
   <Combobox
-    :model-value="modelValue"
+    v-model="selection"
     multiple
     :selection-summary="compact ? selectionSummary : undefined"
     :min-width="compact ? 192 : 0"
@@ -84,7 +82,6 @@ export default toNative(OptionMultiSelect)
     :placeholder="placeholder"
     :search-placeholder="searchPlaceholder"
     :tag-disabled="isOptionDisabled"
-    @update:model-value="selection = $event"
   >
     <template #tag="{ value }">{{ labelFor(value) }}</template>
 

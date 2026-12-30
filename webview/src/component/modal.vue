@@ -71,12 +71,6 @@ class BaseModal extends Vue {
         return this.refreshLabel || this.$t('刷新')
     }
 
-    handleRefresh() {
-        if (this.showRefresh && !this.refreshBlocked) {
-            this.$emit('refresh')
-        }
-    }
-
     // ─── 监听器 ───
     @Watch('modelValue')
     onModelValueChange(val: boolean) {
@@ -282,7 +276,7 @@ export default toNative(BaseModal)
               <slot name="header-actions"></slot>
               <button
                 v-if="showRefresh" type="button" class="btn-icon-sm"
-                :title="refreshText" :aria-label="refreshText" :aria-busy="refreshLoading" :disabled="refreshBlocked" @click="handleRefresh"
+                :title="refreshText" :aria-label="refreshText" :aria-busy="refreshLoading" :disabled="refreshBlocked" @click="$emit('refresh')"
               >
                 <i class="fas fa-rotate text-sm" :class="{ 'fa-spin': refreshLoading }" aria-hidden="true"></i>
               </button>

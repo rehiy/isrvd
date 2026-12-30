@@ -12,7 +12,6 @@ const confirmTones: Record<string, { background: string; foreground: string; but
     red: { background: 'bg-red-100', foreground: 'text-red-700', button: 'btn-danger' },
     slate: { background: 'bg-slate-100', foreground: 'text-slate-700', button: 'btn-secondary' }
 }
-const fallbackTone = { ...confirmTones.blue, button: 'btn-primary' }
 
 @Component({
     components: { BaseModal }
@@ -28,8 +27,7 @@ class ConfirmModal extends Vue {
     }
 
     get tone() {
-        const { iconColor } = this.portal.confirm
-        return Object.prototype.hasOwnProperty.call(confirmTones, iconColor) ? confirmTones[iconColor] : fallbackTone
+        return confirmTones[this.portal.confirm.iconColor] || confirmTones.blue
     }
 }
 

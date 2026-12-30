@@ -112,9 +112,6 @@ class IconSelect extends Vue {
     }
 
     selectIcon(icon: FaIcon) {
-        if (this.disabled) {
-            return
-        }
         this.$emit('update:modelValue', icon.name)
         this.isOpen = false
     }
