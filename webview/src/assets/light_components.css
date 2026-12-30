@@ -208,23 +208,23 @@
     @apply rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700 break-words;
   }
 
-  /* 模态框卡片，包含移动端动态视口高度限制 */
+  /* 模态框卡片统一宽度，并限制移动端动态视口高度 */
   .modal-card {
-    @apply bg-white rounded-xl shadow-2xl border border-slate-200;
+    @apply w-full max-w-3xl flex flex-col overflow-hidden bg-white rounded-xl shadow-2xl border border-slate-200;
     max-height: calc(100vh - 2rem);
     max-height: calc(100dvh - 2rem);
   }
 
   .modal-footer {
-    @apply flex flex-wrap items-center justify-end gap-3 px-4 py-4 sm:px-6 border-t border-slate-200/50 bg-slate-50/50 flex-shrink-0;
+    @apply flex flex-wrap items-center justify-end gap-3 p-4 sm:px-6 border-t border-slate-200/50 bg-slate-50/50 shrink-0;
   }
 
   .modal-footer-note {
-    @apply grow basis-48 min-w-0 flex flex-wrap items-center gap-2 text-left text-sm text-slate-600;
+    @apply grow basis-48 min-w-0 flex items-baseline gap-2 text-left text-sm;
   }
 
   .modal-footer-note-text {
-    @apply grow basis-32 min-w-0 whitespace-normal wrap-anywhere;
+    @apply flex-1 min-w-0 whitespace-normal wrap-anywhere;
   }
 
   .modal-footer-actions {

@@ -28,8 +28,8 @@ class BaseModal extends Vue {
     @Prop({ type: Boolean, default: false }) readonly showRefresh!: boolean
     @Prop({ type: Boolean, default: false }) readonly refreshLoading!: boolean
     @Prop({ type: String, default: '' }) readonly refreshLabel!: string
-    @Prop({ type: String, default: 'max-w-3xl' }) readonly maxWidthClass!: string
     @Prop({ type: String, default: 'px-4 py-6 sm:px-6 overflow-y-auto' }) readonly bodyClass!: string
+    @Prop({ type: String, default: 'info' }) readonly footerNoteTone!: 'info' | 'warning' | 'danger'
 
     // ─── Refs ───
     @Ref readonly modalRef!: HTMLDivElement
@@ -42,6 +42,14 @@ class BaseModal extends Vue {
     private layerAcquired = false
     private activeDialog: HTMLDivElement | null = null
     private previousFocus: HTMLElement | null = null
+
+    get footerNoteStyle() {
+        switch (this.footerNoteTone) {
+            case 'danger': return { icon: 'fa-triangle-exclamation', color: 'text-red-600' }
+            case 'warning': return { icon: 'fa-triangle-exclamation', color: 'text-amber-700' }
+            default: return { icon: 'fa-circle-info', color: 'text-slate-600' }
+        }
+    }
 
     get confirmBusy() {
         return this.confirmLoading ?? this.loading
@@ -263,7 +271,7 @@ export default toNative(BaseModal)
         @mousedown="handleBackdropMouseDown"
         @click="handleBackdropClick"
       >
-        <div ref="dialogRef" tabindex="-1" class="w-full modal-card motion-safe:animate-scale-in flex flex-col overflow-hidden" :class="maxWidthClass" role="dialog" aria-modal="true" :aria-label="title || undefined" :aria-busy="loading">
+        <div ref="dialogRef" tabindex="-1" class="modal-card motion-safe:animate-scale-in" role="dialog" aria-modal="true" :aria-label="title || undefined" :aria-busy="loading">
           <!-- Header -->
           <header class="flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200/50 px-4 py-1.5 sm:px-6">
             <div class="min-w-0 flex-1">
@@ -291,7 +299,8 @@ export default toNative(BaseModal)
 
           <!-- Footer -->
           <div class="modal-footer">
-            <div v-if="$slots['footer-note']" class="modal-footer-note" :inert="loading">
+            <div v-if="$slots['footer-note']" class="modal-footer-note" :class="footerNoteStyle.color" :inert="loading">
+              <i class="fas w-4 shrink-0 text-center" :class="footerNoteStyle.icon" aria-hidden="true"></i>
               <div class="modal-footer-note-text">
                 <slot name="footer-note"></slot>
               </div>

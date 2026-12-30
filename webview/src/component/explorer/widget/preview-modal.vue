@@ -72,7 +72,6 @@ export default toNative(PreviewModal)
     v-model="isOpen"
     :title="$t('预览: ') + filename"
     :show-confirm="false"
-    max-width-class="max-w-6xl"
     :body-class="previewType === 'pdf' ? 'flex flex-col p-0 overflow-hidden' : undefined"
     @cancel="close"
   >

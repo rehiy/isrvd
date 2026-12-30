@@ -25,11 +25,16 @@ describe('assets', () => {
         expect(styles).toMatch(/\.editor-page \.editor-file > div:first-child \{\s*@apply flex flex-1 flex-col min-h-min;/)
     })
 
+    it('gives every modal a shared full-width card with a desktop cap', () => {
+        const card = css('light_components.css').match(/\.modal-card \{([^}]+)\}/)?.[1]
+        expect(card).toContain('w-full max-w-3xl')
+    })
+
     it('wraps footer warnings and actions without truncating either', () => {
         const styles = css('light_components.css')
         expect(styles.match(/\.modal-footer \{([^}]+)\}/)?.[1]).toContain('flex flex-wrap items-center justify-end')
         const note = styles.match(/\.modal-footer-note \{([^}]+)\}/)?.[1]
-        expect(note).toContain('grow basis-48 min-w-0 flex flex-wrap')
+        expect(note).toContain('grow basis-48 min-w-0 flex items-baseline')
         expect(note).not.toContain('line-clamp')
         const text = styles.match(/\.modal-footer-note-text \{([^}]+)\}/)?.[1]
         expect(text).toContain('whitespace-normal wrap-anywhere')

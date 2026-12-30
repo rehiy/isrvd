@@ -588,7 +588,7 @@ export default toNative(LoginRunner)
     </div>
 
     <template #footer-note>
-      <div id="runner-controls" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-slate-200 [&_kbd]:bg-slate-50 [&_kbd]:px-1.5 [&_kbd]:py-0.5 [&_kbd]:font-mono [&_kbd]:text-[11px]">
+      <div id="runner-controls" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-slate-200 [&_kbd]:bg-slate-50 [&_kbd]:px-1.5 [&_kbd]:py-0.5 [&_kbd]:font-mono [&_kbd]:text-[11px]">
         <span><kbd>{{ $t('空格键') }}</kbd> / <kbd>↑</kbd> / <kbd>W</kbd> {{ $t('跳跃') }}</span>
         <span><kbd>↓</kbd> / <kbd>S</kbd> {{ $t('下蹲或快速落地') }}</span>
         <span><kbd>Esc</kbd> {{ $t('关闭') }}</span>

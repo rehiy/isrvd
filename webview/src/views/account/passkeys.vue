@@ -335,7 +335,7 @@ export default toNative(AccountPasskeys)
         </div>
       </div>
       <template #footer-note>
-        <p>{{ $t('请确保您的设备支持 Passkey（如 Touch ID、Face ID 或安全密钥）') }}</p>
+        {{ $t('请确保您的设备支持 Passkey（如 Touch ID、Face ID 或安全密钥）') }}
       </template>
       <template #confirm-text>
         {{ $t('绑定') }}

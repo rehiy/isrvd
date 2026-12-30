@@ -51,9 +51,11 @@ it('mounts only the active process layout and keeps filtering across the breakpo
     }
 })
 
-it('warns before both process termination actions without changing their colors', async () => {
+it('warns before either process termination and closes the confirmation once on cancel', async () => {
     const pinia = createPinia()
-    vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(true)
+    const portal = usePortal(pinia)
+    vi.spyOn(portal, 'hasPerm').mockReturnValue(true)
+    const closeConfirm = vi.spyOn(portal, 'closeConfirm')
     vi.mocked(api.localProcessList).mockResolvedValue({ success: true, payload: { processes: [parent] } })
     const global = { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { PageSearch: true, Teleport: true } }
     const page = mount(ProcessPage, { global })
@@ -65,9 +67,14 @@ it('warns before both process termination actions without changing their colors'
             await flushPromises()
             const note = confirm.get('.modal-footer-note')
             expect(note.text()).toContain('此操作不可恢复')
+            expect(note.classes()).toContain('text-red-600')
             expect(note.findAll('i.fa-triangle-exclamation')).toHaveLength(1)
             expect(confirm.find(`button.${confirmClass}`).exists()).toBe(true)
         }
+        await confirm.get('.modal-footer-actions .btn-secondary').trigger('click')
+        expect(portal.confirm.show).toBe(false)
+        expect(closeConfirm).toHaveBeenCalledOnce()
+        expect(confirm.find('[role="dialog"]').exists()).toBe(false)
     } finally {
         confirm.unmount()
         page.unmount()

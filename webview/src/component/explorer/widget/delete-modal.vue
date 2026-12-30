@@ -57,7 +57,7 @@ export default toNative(DeleteModal)
     :title="$t('确认删除')"
     :loading="modalLoading"
     confirm-class="btn-danger"
-    max-width-class="max-w-lg"
+    footer-note-tone="danger"
     :confirm-disabled="files.length === 0"
     @confirm="handleConfirm"
   >
@@ -71,8 +71,7 @@ export default toNative(DeleteModal)
     </div>
     <p v-if="files.length > 1" class="detail-value-mono mt-4">{{ previewText }}</p>
     <template #footer-note>
-      <p class="text-red-600">
-        <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>
+      <p>
         <span v-if="hasDir">{{ $t('包含目录，目录及其内容将被删除；') }}</span>
         {{ $t('此操作不可恢复') }}
       </p>

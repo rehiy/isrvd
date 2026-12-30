@@ -234,6 +234,7 @@ export default toNative(SystemUpdater)
       :confirm-disabled="!updaterContainer.trim()"
       :confirm-form="formId"
       confirm-class="btn-primary"
+      footer-note-tone="warning"
     >
       <form :id="formId" class="space-y-4" @submit.prevent="handleDeployUpdater">
         <div>
@@ -254,7 +255,7 @@ export default toNative(SystemUpdater)
       </form>
 
       <template #footer-note>
-        <p class="text-amber-700">
+        <p>
           {{ $t('将通过') }} <code class="font-mono text-xs">{{ version?.updaterImage || 'rehiy/docker-updater:latest' }}</code>
           {{ $t('临时容器拉取最新镜像并重启，升级期间服务会短暂中断') }}
         </p>

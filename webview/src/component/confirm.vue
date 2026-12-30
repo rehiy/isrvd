@@ -42,8 +42,7 @@ export default toNative(ConfirmModal)
     :title="$t(portal.confirm.title)"
     :loading="portal.confirm.loading"
     :confirm-class="portal.confirm.danger ? 'btn-danger' : tone.button"
-    max-width-class="max-w-lg"
-    @cancel="portal.closeConfirm"
+    footer-note-tone="danger"
     @confirm="portal.handleConfirm"
     @update:model-value="!$event && portal.closeConfirm()"
   >
@@ -57,10 +56,7 @@ export default toNative(ConfirmModal)
     </div>
 
     <template v-if="portal.confirm.showIrreversibleWarning" #footer-note>
-      <p class="text-red-600">
-        <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>
-        {{ $t('此操作不可恢复') }}
-      </p>
+      {{ $t('此操作不可恢复') }}
     </template>
     <template #confirm-text>
       {{ $t(portal.confirm.confirmText) }}

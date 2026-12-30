@@ -127,8 +127,7 @@ describe('views/node/widget', () => {
             const note = footer.get('.modal-footer-note-text')
             const form = wrapper.get('form')
             const warning = '转发的连接不经过 isrvd 认证'
-            expect(note.findAll('p')).toHaveLength(1)
-            expect(note.get('p').text()).toContain(warning)
+            expect(note.text()).toBe(`${warning}，鉴权由目标应用负责；请勿转发无认证的服务`)
             expect(note.find('.modal-warning').exists()).toBe(false)
             expect(form.text()).not.toContain(warning)
             expect(form.findAll('button').map(button => button.text())).toEqual(['TCP', 'UDP'])

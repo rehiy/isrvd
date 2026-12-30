@@ -451,7 +451,7 @@ export default toNative(RouteEditModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="isEditMode ? $t('编辑路由') : $t('新建路由')" :loading="modalLoading" confirm-class="btn-indigo" @confirm="handleConfirm">
+  <BaseModal v-model="isOpen" :title="isEditMode ? $t('编辑路由') : $t('新建路由')" :loading="modalLoading" confirm-class="btn-indigo" footer-note-tone="warning" @confirm="handleConfirm">
     <div class="space-y-6">
       <div class="space-y-4">
         <label class="block">
@@ -588,7 +588,7 @@ export default toNative(RouteEditModal)
     </div>
 
     <template v-if="routeValidationMessage" #footer-note>
-      <p class="text-amber-700">{{ routeValidationMessage }}</p>
+      {{ routeValidationMessage }}
     </template>
     <template #confirm-text>
       {{ isEditMode ? $t('保存') : $t('新建') }}

@@ -328,7 +328,7 @@ webview/src/
 
 > `space-y-6` 仅用于表单分组（section）间距，**禁止**用于 `card-body` 内容区（详情页等）。
 
-- 页面级表单容器 `max-w-4xl space-y-4`（左对齐限宽，不居中）；弹窗内**禁止**重复写 `max-w-*`，宽度由 `BaseModal` 的 `maxWidthClass` 控制（默认 `max-w-3xl`，需要更宽时只改该 prop）
+- 页面级表单容器 `max-w-4xl space-y-4`（左对齐限宽，不居中）。弹窗宽度见 1.11.2
 - 编辑器/双栏内容（如 Compose 部署的 yml + .env）不设限宽，占满 `card-body`
 - CodeMirror 统一包裹在 `.panel-frame` 内，实际 `.cm-editor` 默认高度 `15rem`，内容区独立滚动；需要特殊高度时使用 `<Codemirror :style="{ height: '...' }">`，禁止在组件包装层用 `h-*` / `min-h-*` / `max-h-*`（包装层为 `display: contents`，高度不生效）。保留全页、预览和日志的专用尺寸；脚本示例放入编辑器 `placeholder`，不预填实际内容
 - label：`block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1`，input 通用 `.input`，help `text-xs text-slate-400 mt-1`
@@ -396,9 +396,16 @@ webview/src/
 
 `BaseModal` footer 的提示信息位（`#footer-note`，`.modal-footer-note`）**仅用于非交互的说明**，如前置条件、填写规则、注意事项或操作前的风险说明（例如「此操作不可恢复」）。没有说明时不传该插槽。
 
+- **提示必须带图标**：`BaseModal` 为每个 `#footer-note` 自动渲染语义图标。普通说明用默认的 `info`，注意事项用 `footer-note-tone="warning"`，不可恢复等高风险提示用 `footer-note-tone="danger"`。插槽只传文案，不手写图标或重复设置提示颜色。
 - **不放操作**：禁止放按钮、可点击链接、重试、复制等操作。确认、取消等弹窗级操作使用现有 footer 操作区；重试、复制等上下文操作放在弹窗主体的对应内容旁。
 - **不放结果或执行状态**：成功、失败、校验错误、执行进度、生成的数据等不得放在提示信息位，即使以纯文本展示也不例外。字段校验反馈放在对应字段旁，过程与结果放在弹窗主体，短暂反馈复用现有通知机制。请求失败仍按 1.14.1 统一提示，不重复弹通知。
 - **评审时按内容用途检查**：如果内容告诉用户「操作执行得怎样」「执行后得到了什么」，或提供可触发的动作，就不属于说明；不得仅通过去掉图标、颜色或按钮样式来规避这条规则。
+
+#### 1.11.2 弹窗尺寸与标题栏（强制）
+
+- 确认、表单、预览和编辑器弹窗统一复用 `BaseModal`，外框使用 `.modal-card`：桌面宽度上限为 `max-w-3xl`（标准字号下 768px），窄屏占满两侧各 16px 留白之间的空间。不得按业务场景覆盖宽度
+- 不在调用方覆写标题栏高度。标准字号下共享标题栏为 64px，标题区与右侧操作垂直居中；没有副标题时，主标题最多两行；有副标题时各占一行，溢出截断，完整文字保留在 `title` 属性中。长正文由内容区滚动，不挤压标题栏
+- 刷新与关闭统一使用标题栏右侧的 `.btn-icon-sm`（32×32）和 `text-sm`（14px）图标，提供本地化提示与无障碍名称。需要刷新时使用 `show-refresh`、`refresh-loading` 和 `@refresh`，不在页面自造刷新按钮；只读刷新时显示转圈并防重，仍允许关闭。提交或执行中的关闭限制沿用组件及业务规则，不借刷新状态控制
 
 ### 1.12 概览 Widget 统计卡片（强制）
 
@@ -519,7 +526,7 @@ try { await api.xxx() } catch { /* ... */ }
 | `.section-title` | 详情页信息分组标题 | `text-sm font-semibold text-slate-700 mb-3 pb-2 border-b border-slate-200` |
 | `.section-title-table` | 后面紧跟表格时（去掉 margin，横线充当表格顶边框） | `mb-0` |
 | `.option-card` / `.option-card-inactive` / `.option-card-disabled` / `.option-card-icon` | 单选模式/来源选择卡片 | `text-left rounded-xl border p-3 transition-colors`、`w-8 h-8 rounded-lg flex items-center justify-center` |
-| `.modal-card` | 模态框卡片容器 | `bg-white rounded-xl shadow-2xl border border-slate-200` |
+| `.modal-card` | 统一宽度与纵向布局的模态框卡片容器 | `w-full max-w-3xl flex flex-col overflow-hidden bg-white rounded-xl shadow-2xl border border-slate-200` |
 
 **2. 图标容器**
 
@@ -663,7 +670,7 @@ try { await api.xxx() } catch { /* ... */ }
 
 #### 样式自检脚本
 
-`webview/scripts/review-style.py` 是本文件样式规范的辅助检查脚本：扫描 `webview/src/**/*.vue`，并校验路由中显式引用的 Vue 页面文件；`ERROR` 会返回非零，`WARN` 需要人工处理。脚本会对 `#footer-note` 内可识别的交互控件给出警告；提示文案是否属于结果或执行状态、是否已有可复用样式、是否有事前审批记录，均须由评审人核对。新增 CSS 组件类或强制规范时需同步更新该脚本。
+`webview/scripts/review-style.py` 是本文件样式规范的辅助检查脚本：扫描 `webview/src/**/*.vue`，并校验路由中显式引用的 Vue 页面文件；`ERROR` 会返回非零，`WARN` 需要人工处理。脚本会对 `#footer-note` 内可识别的交互控件给出警告，并拒绝手写图标；提示文案是否属于结果或执行状态、是否已有可复用样式、是否有事前审批记录，均须由评审人核对。新增 CSS 组件类或强制规范时需同步更新该脚本。
 
 ---
 

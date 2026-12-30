@@ -150,7 +150,7 @@ export default toNative(NodeLabelModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('编辑节点标签')" :loading="modalLoading" :confirm-disabled="confirmDisabled" :confirm-form="formId" confirm-class="btn-blue">
+  <BaseModal v-model="isOpen" :title="$t('编辑节点标签')" :loading="modalLoading" :confirm-disabled="confirmDisabled" :confirm-form="formId" confirm-class="btn-blue" footer-note-tone="warning">
     <template #confirm-text>{{ $t('保存') }}</template>
     <div v-if="!loaded" class="empty-state">
       <div class="spinner-lg"></div>
@@ -182,9 +182,7 @@ export default toNative(NodeLabelModal)
       <button type="button" class="btn-add-row" @click="addLabel"><i class="fas fa-plus"></i>{{ $t('添加标签') }}</button>
     </form>
     <template v-if="loaded" #footer-note>
-      <p class="text-amber-700" aria-live="polite">
-        <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>{{ $t('修改或删除标签可能触发服务重新调度，请确认服务的调度约束') }}
-      </p>
+      <p aria-live="polite">{{ $t('修改或删除标签可能触发服务重新调度，请确认服务的调度约束') }}</p>
       <p v-if="!conflicted && rows.length === 0 && hasChanges">{{ $t('保存后将清空节点标签') }}</p>
     </template>
   </BaseModal>

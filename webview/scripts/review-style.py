@@ -703,8 +703,10 @@ class FormTemplateParser(HTMLParser):
                 break
 
 
-def check_modal_footer_note(filepath, lines, tmpl, tmpl_line0):
-    if 'footer-note' not in tmpl:
+def check_modal_usage(filepath, lines, tmpl, tmpl_line0):
+    width_attrs = {'max-width-class', 'maxwidthclass'}
+    normalized = tmpl.lower()
+    if not any(name in normalized for name in ('footer-note', *width_attrs)):
         return
     parser = FormTemplateParser()
     parser.feed(tmpl)
@@ -714,9 +716,13 @@ def check_modal_footer_note(filepath, lines, tmpl, tmpl_line0):
     def walk(node, in_note=False):
         attrs = node['attrs']
         line = tmpl_line0 + node['line'] - 1
+        if node['tag'] in {'basemodal', 'base-modal'} and any(name.split(':')[-1] in width_attrs for name in attrs):
+            report(filepath, line, 'ERROR', 'BaseModal 宽度由 .modal-card 统一控制，请移除宽度覆盖')
         if in_note and (node['tag'] in controls or attrs.get('role') in {'button', 'link'}
                         or any(name.split('.')[0] in {'@click', 'v-on:click'} for name in attrs)):
             report(filepath, line, 'WARN', '弹窗 #footer-note 仅用于说明，不得包含可交互操作')
+        if in_note and node['tag'] in {'i', 'svg'}:
+            report(filepath, line, 'ERROR', '弹窗 #footer-note 的图标由 BaseModal 统一渲染，请使用 footer-note-tone')
         for child in node['children']:
             walk(child, in_note or bool(note_slots & attrs.keys()))
 
@@ -869,7 +875,7 @@ CHECKS = [
     check_dark_utility,
     check_shared_template_classes,
     check_overview_stat_grid,
-    check_modal_footer_note,
+    check_modal_usage,
     check_form_help_layout,
     check_form_label_hints,
     check_code_editor_height,

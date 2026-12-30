@@ -106,7 +106,7 @@ export default toNative(NodePortMapModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="editing ? $t('编辑转发') : $t('添加转发')" :loading="modalLoading" :confirm-disabled="invalid" :confirm-form="formId" confirm-class="btn-orange">
+  <BaseModal v-model="isOpen" :title="editing ? $t('编辑转发') : $t('添加转发')" :loading="modalLoading" :confirm-disabled="invalid" :confirm-form="formId" confirm-class="btn-orange" footer-note-tone="warning">
     <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <div>
         <label class="block">
@@ -155,9 +155,7 @@ export default toNative(NodePortMapModal)
     </form>
 
     <template #footer-note>
-      <p class="text-amber-700">
-        <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>{{ $t('转发的连接不经过 isrvd 认证，鉴权由目标应用负责；请勿转发无认证的服务') }}
-      </p>
+      {{ $t('转发的连接不经过 isrvd 认证，鉴权由目标应用负责；请勿转发无认证的服务') }}
     </template>
     <template #confirm-text>{{ editing ? $t('保存') : $t('添加') }}</template>
   </BaseModal>

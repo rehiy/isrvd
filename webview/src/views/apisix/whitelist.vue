@@ -341,7 +341,7 @@ export default toNative(Whitelist)
     </div>
 
     <template #footer-note>
-      <p>{{ $t('提交后会先创建 Consumer 并配置 key-auth，再加入路由访问授权') }}</p>
+      {{ $t('提交后会先创建 Consumer 并配置 key-auth，再加入路由访问授权') }}
     </template>
     <template #confirm-text>
       {{ $t('创建并加入') }}

@@ -288,7 +288,7 @@ export default toNative(RedeployModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="title" :loading="busy" :confirm-loading="submitting" :confirm-disabled="!canSubmit" max-width-class="max-w-6xl" body-class="px-4 py-4 sm:px-6 overflow-y-auto space-y-4" confirm-class="btn-blue" @confirm="handleConfirm">
+  <BaseModal v-model="isOpen" :title="title" :loading="busy" :confirm-loading="submitting" :confirm-disabled="!canSubmit" body-class="px-4 py-4 sm:px-6 overflow-y-auto space-y-4" confirm-class="btn-blue" :footer-note-tone="loadedRevision ? 'warning' : 'info'" @confirm="handleConfirm">
     <section class="space-y-2" :aria-label="$t('配置版本')">
       <h2 class="text-sm font-semibold text-slate-700">{{ $t('配置版本') }}</h2>
       <div class="compose-version-toolbar">
@@ -346,7 +346,7 @@ export default toNative(RedeployModal)
     </section>
 
     <template #footer-note>
-      <p :class="{ 'text-amber-700': loadedRevision }" :title="warning">{{ configWarning }}</p>
+      <p :title="warning">{{ configWarning }}</p>
     </template>
     <template #confirm-text>{{ confirmText }}</template>
   </BaseModal>

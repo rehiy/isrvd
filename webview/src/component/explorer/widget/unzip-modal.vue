@@ -50,7 +50,6 @@ export default toNative(UnzipModal)
     v-model="isOpen"
     :title="$t('解压确认')"
     :loading="modalLoading"
-    max-width-class="max-w-lg"
     :confirm-disabled="!file"
     :confirm-form="formId"
   >

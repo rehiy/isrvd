@@ -45,7 +45,6 @@ export default toNative(ZipModal)
     v-model="isOpen"
     :title="$t('压缩确认')"
     :loading="modalLoading"
-    max-width-class="max-w-lg"
     :confirm-disabled="!file"
     @confirm="handleConfirm"
   >
@@ -58,7 +57,7 @@ export default toNative(ZipModal)
       </p>
     </div>
     <template v-if="file" #footer-note>
-      <p>{{ $t('压缩后的文件将保存在当前目录') }}</p>
+      {{ $t('压缩后的文件将保存在当前目录') }}
     </template>
     <template #confirm-text>{{ $t('压缩') }}</template>
   </BaseModal>

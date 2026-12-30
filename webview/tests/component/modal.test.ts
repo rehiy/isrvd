@@ -22,12 +22,13 @@ function layerOf(wrapper: ReturnType<typeof mountModal>) {
 
 describe('component/modal', () => {
     it('renders notes before the actions and labels the sole footer action Cancel', async () => {
-        const modal = mountModal({ 'footer-note': '<p>注意事项</p>' })
+        const modal = mountModal({ 'footer-note': '注意事项' })
         try {
             await modal.setProps({ modelValue: true, showConfirm: false })
             const footer = modal.get('.modal-footer')
             const note = footer.get('.modal-footer-note')
             expect(note.text()).toBe('注意事项')
+            expect(note.get('i.fa-circle-info').attributes('aria-hidden')).toBe('true')
             expect(note.attributes('tabindex')).toBeUndefined()
             expect(note.element.nextElementSibling).toBe(footer.get('.modal-footer-actions').element)
             const actions = footer.findAll('button')
@@ -38,6 +39,19 @@ describe('component/modal', () => {
             await actions[0].trigger('click')
             expect(modal.emitted('cancel')).toEqual([[]])
             expect(modal.emitted('update:modelValue')).toEqual([[false]])
+        } finally {
+            modal.unmount()
+        }
+    })
+
+    it.each([['warning', 'text-amber-700'], ['danger', 'text-red-600']] as const)('renders a warning icon for the %s note', async (footerNoteTone, color) => {
+        const modal = mountModal({ 'footer-note': '<p>操作风险</p>' })
+        try {
+            await modal.setProps({ modelValue: true, footerNoteTone })
+            const note = modal.get('.modal-footer-note')
+            expect(note.classes()).toContain(color)
+            expect(note.findAll('i')).toHaveLength(1)
+            expect(note.get('i.fa-triangle-exclamation').attributes('aria-hidden')).toBe('true')
         } finally {
             modal.unmount()
         }

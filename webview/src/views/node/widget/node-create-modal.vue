@@ -170,7 +170,7 @@ export default toNative(NodeCreateModal)
     </form>
 
     <template v-if="token" #footer-note>
-      <p>{{ $t('token 仅在创建时显示，请妥善保存；长期有效，仅允许一个客户端在线') }}</p>
+      {{ $t('token 仅在创建时显示，请妥善保存；长期有效，仅允许一个客户端在线') }}
     </template>
     <template #confirm-text>{{ $t('生成令牌') }}</template>
   </BaseModal>
