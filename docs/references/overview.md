@@ -26,16 +26,24 @@ isrvd_get "/overview/bootstrap"
 isrvd_get "/overview/version"
 ```
 
-获取当前版本及最新版本信息，需要 `GET /api/overview/version` 路由权限（`AccessPerm`，创始人不受限）。`hasUpdate` 直接使用 libgo 检查结果：仅升级服务器提供可用包且没有业务错误时为 `true`，不再自行比较版本号。
+获取当前版本及最新版本信息，需要 `GET /api/overview/version` 路由权限（`AccessPerm`，创始人不受限）。检查由目标机器发起，不需要 GitHub 或 CNB 账户。
 
-升级轮询使用 `/overview/version?current=1`，仅读取当前运行版本，不触发远端版本检查或镜像源探测；响应结构不变，其他字段返回零值。
+1. 中国大陆优先查询 [CNB](https://cnb.cool/rehiy/isrvd/-/releases/latest)，其他地区或国家代码探测失败时优先查询 [GitHub](https://github.com/rehiy/isrvd/releases/latest)。用 `HEAD` 读取公开发布页跳转到的稳定版标签 `vX.Y.Z`，按数字逐段比较。版本相同即结束检查。
+2. 发现更高版本时，先确认该标签下存在本机平台的 `isrvd-<os>-<arch>.tar.gz`。请求失败、跳转或标签异常、版本落后于本机、附件不可用时改查另一平台。两个平台都不可用时再请求原升级服务 `https://isrvd.rehiy.com/update/`。每个来源最多等待 6 秒。
+3. 成功结果缓存 5 分钟。全部来源失败时不使用过期的下载地址，节点更新页显示「检查失败」。可在目标机器的服务日志中查找 `version check failed`。
+
+升级轮询仅读取当前运行版本，不触发远端版本检查或镜像源探测。响应结构不变，其他字段返回零值。
+
+```bash
+isrvd_get "/overview/version?current=1"
+```
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | `current` | string | 当前运行版本 |
 | `latest` | string | 远端最新版本（5 分钟缓存） |
-| `release` | string | 最新版 Release URL |
-| `hasUpdate` | boolean | 是否有可用更新 |
+| `release` | string | 本次采用的发布页 URL，无地址时省略 |
+| `hasUpdate` | boolean | 版本高于本机且有可用安装包时为 `true` |
 | `updaterImage` | string | 推荐的 docker-updater 镜像，按国家代码自动选择（6 小时缓存）：探测到 `country_code=CN` 时返回 `docker.cnb.cool/rehiy/docker-updater:latest`，否则返回 `rehiy/docker-updater:latest`。探测失败时回退为默认镜像 |
 
 ---
@@ -195,7 +203,7 @@ isrvd_post "/overview/upgrade"
 
 需要 `POST /api/overview/upgrade` 权限。提交后立即返回 HTTP 200（`payload` 为空），仅表示已受理；后台检查、下载、校验并替换二进制，成功后约500ms重启。重复提交不会启动第二次升级，失败详情记录在升级日志中，不提供任务ID或状态查询。
 
-服务端提供 `checksum` 时校验解压后二进制的 SHA256；超时或取消会清理临时文件。
+二进制升级沿用检查时缓存的固定版本地址，缓存过期后重新检查。官方直链下载或解包失败时只重试另一平台的同一标签、同一架构包。解压时检查 gzip 完整性，解压总量上限为 512 MiB。原升级服务提供 `checksum` 时校验解压后二进制的 SHA256，此时只使用指定包。超时或取消会清理临时文件。
 
 二进制和容器升级通过 `GET /api/overview/version?current=1` 的运行版本变化确认完成，最多等待 5 分钟；提交遇网络中断不重发，返回业务 `503` 时立即结束等待。
 
