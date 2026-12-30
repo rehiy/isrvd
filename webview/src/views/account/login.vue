@@ -1,6 +1,6 @@
 <script lang="ts">
 import { defineAsyncComponent } from 'vue'
-import { Component, Ref, Vue, toNative } from 'vue-facing-decorator'
+import { Component, Ref, Vue, Watch, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -27,6 +27,7 @@ class Login extends Vue {
     loading = false
     passkeyLoading = false
     oidcLoading = false
+    passwordVisible = false
     loginForm = {
         username: '',
         password: ''
@@ -63,10 +64,18 @@ class Login extends Vue {
     }
 
     // ─── 方法 ───
+    @Watch('totpForm.code')
+    async onTOTPCodeChange(code: string) {
+        if (this.twoFactorRequired && this.passwordLogin && this.loginForm.username && this.loginForm.password && /^\d{6}$/.test(code)) {
+            await this.handleLogin()
+        }
+    }
+
     async handleLogin() {
         if (this.loginBusy) {
             return
         }
+        this.passwordVisible = false
         this.loading = true
         try {
             const { payload } = await api.accountLogin({
@@ -221,7 +230,7 @@ export default toNative(Login)
           <label for="password" class="form-label">
             {{ $t('密码') }}
           </label>
-          <div class="login-input-frame">
+          <div class="login-input-frame flex items-center gap-1">
             <div class="login-input-icon">
               <i class="fas fa-lock" aria-hidden="true"></i>
             </div>
@@ -229,14 +238,26 @@ export default toNative(Login)
               id="password"
               v-model="loginForm.password"
               name="password"
-              type="password"
+              :type="passwordVisible ? 'text' : 'password'"
               autocomplete="current-password"
+              autocapitalize="off"
+              autocorrect="off"
+              :spellcheck="false"
               :enterkeyhint="twoFactorRequired ? 'next' : 'done'"
               required
-              class="input pl-11"
+              class="input min-w-0 pl-11"
               :placeholder="$t('请输入密码')"
               @input="resetTwoFactor"
             >
+            <button
+              type="button"
+              class="btn-icon btn-icon-slate size-11 shrink-0"
+              :aria-label="$t('显示密码')"
+              :aria-pressed="passwordVisible"
+              @click="passwordVisible = !passwordVisible"
+            >
+              <i class="fas" :class="passwordVisible ? 'fa-eye-slash' : 'fa-eye'" aria-hidden="true"></i>
+            </button>
           </div>
         </div>
 

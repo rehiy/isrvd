@@ -125,14 +125,26 @@ describe('views/account', () => {
         portal.passwordDisabled = false
         const refresh = vi.spyOn(portal, 'refresh').mockResolvedValue(true)
         const push = vi.fn()
-        vi.mocked(api.accountLogin).mockResolvedValueOnce({ success: true, payload: { username: 'admin', token: 'fixture' } })
+        const login = vi.mocked(api.accountLogin).mockReset()
+        login.mockResolvedValueOnce({ success: true, payload: { username: 'admin', token: 'fixture' } })
         const wrapper = mount(Login, {
             global: { plugins: [pinia], mocks: { $t: (key: string) => key, $router: { push } } }
         })
         try {
             await wrapper.get('#username').setValue('admin')
-            await wrapper.get('#password').setValue(password)
+            const input = wrapper.get<HTMLInputElement>('#password')
+            const toggle = wrapper.get<HTMLButtonElement>('button[aria-label="显示密码"]')
+            await input.setValue(password)
+            expect(input.element.type).toBe('password')
+            expect(toggle.element.type).toBe('button')
+            await toggle.trigger('click')
+            expect(input.element.type).toBe('text')
+            await toggle.trigger('click')
+            expect(input.element.type).toBe('password')
+            await toggle.trigger('click')
             await wrapper.get('form').trigger('submit')
+            expect(input.element.type).toBe('password')
+            expect(login).toHaveBeenCalledExactlyOnceWith({ username: 'admin', password, totpCode: undefined })
             expect(refresh).toHaveBeenCalledOnce()
             if (shouldRedirect) {
                 expect(push).toHaveBeenCalledExactlyOnceWith('/account/password')
@@ -144,15 +156,21 @@ describe('views/account', () => {
             portal.clearAuth()
         }
     })
-    it('focuses the TOTP field and discards the previous code when the password changes', async () => {
+    it('focuses the TOTP field, submits valid-length codes once and resets when the password changes', async () => {
         const pinia = createPinia()
         usePortal(pinia).passwordDisabled = false
         const login = vi.mocked(api.accountLogin).mockReset()
         const challenge = { success: true, payload: { username: 'alice', twoFactorRequired: true } }
-        login.mockResolvedValueOnce(challenge).mockResolvedValueOnce(challenge)
+        const errorHandler = vi.fn()
+        let rejectAttempt!: (error: Error) => void
+        const attempt = new Promise<never>((_, reject) => {
+            rejectAttempt = reject
+        })
+        login.mockResolvedValueOnce(challenge).mockReturnValueOnce(attempt)
+            .mockResolvedValueOnce({ success: false }).mockResolvedValueOnce(challenge)
         const wrapper = mount(Login, {
             attachTo: document.body,
-            global: { plugins: [pinia], mocks: { $t: (key: string) => key } }
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, config: { errorHandler } }
         })
         try {
             await wrapper.get('#username').setValue('alice')
@@ -165,8 +183,22 @@ describe('views/account', () => {
             const submit = wrapper.get<HTMLButtonElement>('button[type="submit"]')
             expect(document.activeElement).toBe(code.element)
             expect(submit.element.disabled).toBe(true)
-            await code.setValue('123456')
+            await code.setValue('01234')
             expect(submit.element.disabled).toBe(false)
+            await code.setValue('01234x')
+            expect(login).toHaveBeenCalledTimes(1)
+
+            await code.setValue('012345')
+            expect(login).toHaveBeenNthCalledWith(2, { username: 'alice', password: 'fixture', totpCode: '012345' })
+            await wrapper.get('form').trigger('submit')
+            expect(login).toHaveBeenCalledTimes(2)
+            rejectAttempt(new Error('Invalid TOTP code'))
+            await flushPromises()
+            expect(errorHandler).toHaveBeenCalledOnce()
+            expect(login).toHaveBeenCalledTimes(2)
+            await code.setValue('012346')
+            expect(login).toHaveBeenNthCalledWith(3, { username: 'alice', password: 'fixture', totpCode: '012346' })
+
             await password.setValue('changed')
             expect(wrapper.find('#totp-code').exists()).toBe(false)
             await wrapper.get('form').trigger('submit')
