@@ -1,4 +1,5 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 
 import api from '@/service/api'
@@ -7,7 +8,7 @@ import JobEditModal from '@/views/cron/widget/job-edit-modal.vue'
 import JobLogsModal from '@/views/cron/widget/job-logs-modal.vue'
 import { expectVueComponents } from '../../../support/component'
 
-vi.mock('@/service/api', () => ({ default: { cronJobLogs: vi.fn() } }))
+vi.mock('@/service/api', () => ({ default: { cronJobLogs: vi.fn(), cronJobUpdate: vi.fn() } }))
 
 const job: CronJob = {
     id: 'first', name: 'First job', schedule: '* * * * *', type: 'SHELL', content: '', workDir: '',
@@ -17,6 +18,35 @@ const job: CronJob = {
 describe('views/cron/widget', () => {
     it('exports job edit and log modals', () => {
         expectVueComponents([JobEditModal, JobLogsModal])
+    })
+
+    it('saves a cleared timeout as zero and rejects invalid values', async () => {
+        const update = vi.mocked(api.cronJobUpdate).mockResolvedValueOnce({ success: true })
+        const wrapper = mount(JobEditModal, {
+            attachTo: document.body,
+            global: { plugins: [createPinia()], mocks: { $t: (key: string) => key }, stubs: { CodeEditor: true } }
+        })
+        try {
+            wrapper.vm.show({ ...job, content: 'echo ok', timeout: 60 })
+            await flushPromises()
+            const dialog = new DOMWrapper(document.body).get('[role="dialog"]')
+            const timeout = dialog.get<HTMLInputElement>('input[type="number"]')
+            const confirm = dialog.get<HTMLButtonElement>('button[type="submit"]').element
+            expect(timeout.element.value).toBe('60')
+            for (const value of ['-1', '1.5']) {
+                await timeout.setValue(value)
+                confirm.click()
+            }
+            expect(update).not.toHaveBeenCalled()
+
+            await timeout.setValue('')
+            confirm.click()
+            await flushPromises()
+            expect(update).toHaveBeenCalledExactlyOnceWith(job.id, expect.objectContaining({ timeout: 0 }))
+            expect(wrapper.emitted('success')).toHaveLength(1)
+        } finally {
+            wrapper.unmount()
+        }
     })
 
     it('cancels an in-flight refresh on close without overwriting a reopened log list', async () => {

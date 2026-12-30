@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Component, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -12,7 +13,9 @@ import ImageSelect from '@/component/docker/image-select.vue'
 import BaseModal from '@/component/modal.vue'
 import ToggleCard from '@/component/toggle-card.vue'
 
-const defaultFormData = (type = 'SHELL'): CronJobCreate => ({
+type CronJobDraft = Omit<CronJobCreate, 'timeout'> & { timeout: number | '' }
+
+const defaultFormData = (type = 'SHELL'): CronJobDraft => ({
     name: '',
     schedule: '',
     type: type as CronJobCreate['type'],
@@ -33,6 +36,7 @@ const defaultFormData = (type = 'SHELL'): CronJobCreate => ({
 })
 class JobEditModal extends Vue {
     portal = usePortal()
+    @Setup(useId) readonly formId!: string
 
     isOpen = false
     modalLoading = false
@@ -117,13 +121,15 @@ class JobEditModal extends Vue {
             this.portal.showNotification('error', this.$t('DOCKER 容器类型请填写目标容器名'))
             return
         }
+        const { timeout } = this.formData
+        const payload: CronJobCreate = { ...this.formData, timeout: timeout === '' ? 0 : timeout }
         this.modalLoading = true
         try {
             if (this.isEditMode) {
-                await api.cronJobUpdate(this.jobID, this.formData)
+                await api.cronJobUpdate(this.jobID, payload)
                 this.portal.showNotification('success', this.$t('任务已更新'))
             } else {
-                await api.cronJobCreate(this.formData)
+                await api.cronJobCreate(payload)
                 this.portal.showNotification('success', this.$t('任务已创建'))
             }
             this.isOpen = false
@@ -138,10 +144,10 @@ export default toNative(JobEditModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="isEditMode ? $t('编辑计划任务') : $t('新建计划任务')" :loading="modalLoading" @confirm="handleConfirm">
+  <BaseModal v-model="isOpen" :title="isEditMode ? $t('编辑计划任务') : $t('新建计划任务')" :loading="modalLoading" :confirm-form="formId">
     <template #confirm-text>{{ isEditMode ? $t('保存') : $t('新建') }}</template>
 
-    <div class="space-y-4">
+    <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <div>
         <label class="block">
           <span class="form-label">{{ $t('任务名称') }} <span class="text-red-500">*</span></span>
@@ -177,9 +183,32 @@ export default toNative(JobEditModal)
         </div>
       </div>
 
-      <!-- 宿主机类型：工作目录 + 超时 -->
-      <div v-if="!isDockerType" class="form-grid form-grid-md">
+      <!-- DOCKER_TMP：镜像选择 + 额外挂载 -->
+      <template v-if="formData.type === 'DOCKER_TMP'">
         <div>
+          <label class="form-label">{{ $t('镜像名') }} <span class="text-red-500">*</span></label>
+          <ImageSelect v-if="canLoadDockerImages" v-model="formData.image" :images="images" :placeholder="$t('请输入或选择镜像名')" />
+          <input v-else v-model="formData.image" type="text" class="input" :placeholder="$t('请输入镜像名')" />
+          <p class="form-help">{{ $t('例如：python:3.12-slim、nginx:alpine') }}</p>
+        </div>
+        <div>
+          <label class="block">
+            <span class="form-label">{{ $t('额外挂载') }}</span>
+            <textarea v-model="formData.volumes" rows="2" class="input font-mono resize-none" />
+          </label>
+          <p class="form-help">{{ $t('可选') }} · {{ $t('每行 /host:/container[:ro]，例如：/data/files:/data:ro') }}</p>
+        </div>
+      </template>
+
+      <!-- DOCKER_CTR：容器选择 -->
+      <div v-if="formData.type === 'DOCKER_CTR'">
+        <label class="form-label">{{ $t('目标容器') }} <span class="text-red-500">*</span></label>
+        <ContainerSelect v-if="canLoadDockerContainers" v-model="formData.container" :containers="containers" :placeholder="$t('请输入或选择容器名')" />
+        <input v-else v-model="formData.container" type="text" class="input" :placeholder="$t('请输入容器名')" />
+      </div>
+
+      <div :class="{ 'form-grid form-grid-md': !isDockerType }">
+        <div v-if="!isDockerType">
           <label class="block">
             <span class="form-label">{{ $t('工作目录') }}</span>
             <input v-model="formData.workDir" type="text" class="input font-mono" />
@@ -195,52 +224,12 @@ export default toNative(JobEditModal)
         </div>
       </div>
 
-      <!-- DOCKER_TMP：镜像选择 + 额外挂载 + 超时 -->
-      <template v-if="formData.type === 'DOCKER_TMP'">
-        <div>
-          <label class="form-label">{{ $t('镜像名') }} <span class="text-red-500">*</span></label>
-          <ImageSelect v-if="canLoadDockerImages" v-model="formData.image" :images="images" :placeholder="$t('请输入或选择镜像名')" />
-          <input v-else v-model="formData.image" type="text" class="input" :placeholder="$t('请输入镜像名')" />
-          <p class="form-help">{{ $t('例如：python:3.12-slim、nginx:alpine') }}</p>
-        </div>
-        <div>
-          <label class="block">
-            <span class="form-label">{{ $t('额外挂载') }}</span>
-            <textarea v-model="formData.volumes" rows="2" class="input font-mono resize-none" />
-          </label>
-          <p class="form-help">{{ $t('可选') }} · {{ $t('每行 /host:/container[:ro]，例如：/data/files:/data:ro') }}</p>
-        </div>
-        <div>
-          <label class="block">
-            <span class="form-label">{{ $t('超时时间（秒）') }}</span>
-            <input v-model.number="formData.timeout" type="number" min="0" class="input" />
-          </label>
-          <p class="form-help">{{ $t('0 或留空表示不限制') }}</p>
-        </div>
-      </template>
-
-      <!-- DOCKER_CTR：容器选择 + 超时 -->
-      <template v-if="formData.type === 'DOCKER_CTR'">
-        <div>
-          <label class="form-label">{{ $t('目标容器') }} <span class="text-red-500">*</span></label>
-          <ContainerSelect v-if="canLoadDockerContainers" v-model="formData.container" :containers="containers" :placeholder="$t('请输入或选择容器名')" />
-          <input v-else v-model="formData.container" type="text" class="input" :placeholder="$t('请输入容器名')" />
-        </div>
-        <div>
-          <label class="block">
-            <span class="form-label">{{ $t('超时时间（秒）') }}</span>
-            <input v-model.number="formData.timeout" type="number" min="0" class="input" />
-          </label>
-          <p class="form-help">{{ $t('0 或留空表示不限制') }}</p>
-        </div>
-      </template>
-
       <div>
         <label class="form-label">{{ $t('脚本内容') }} <span class="text-red-500">*</span></label>
         <CodeEditor v-model="formData.content" :label="$t('脚本内容')" :disabled="modalLoading" :placeholder="'#!/bin/bash\necho &quot;hello&quot;'" />
       </div>
 
       <ToggleCard v-model="formData.enabled" :label="$t('状态')" :desc="$t('启用后任务将按计划执行')" />
-    </div>
+    </form>
   </BaseModal>
 </template>
