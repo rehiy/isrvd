@@ -43,6 +43,26 @@ describe('component/modal', () => {
         }
     })
 
+    it('fits long titles and subtitles within the shared header layout', async () => {
+        const modal = mountModal()
+        const title = '很长的标题'.repeat(20)
+        const subtitle = 'POST /api/' + 'segment/'.repeat(20)
+        try {
+            await modal.setProps({ modelValue: true, title })
+            const header = modal.get('header')
+            expect(header.classes()).toEqual(expect.arrayContaining(['min-h-16', 'items-center', 'shrink-0']))
+            expect(header.get('h1').classes()).toContain('line-clamp-2')
+            expect(header.get('h1').attributes('title')).toBe(title)
+
+            await modal.setProps({ subtitle })
+            expect(modal.get('header h1').classes()).not.toContain('line-clamp-2')
+            expect(modal.get('header .item-subtitle').attributes('title')).toBe(subtitle)
+            expect(modal.find('header button[aria-label="关闭"]').exists()).toBe(true)
+        } finally {
+            modal.unmount()
+        }
+    })
+
     it('shares the header icon style and allows closing during a read-only refresh', async () => {
         const modal = mountModal()
         try {

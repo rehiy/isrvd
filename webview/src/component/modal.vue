@@ -265,9 +265,9 @@ export default toNative(BaseModal)
       >
         <div ref="dialogRef" tabindex="-1" class="w-full modal-card motion-safe:animate-scale-in flex flex-col overflow-hidden" :class="maxWidthClass" role="dialog" aria-modal="true" :aria-label="title || undefined" :aria-busy="loading">
           <!-- Header -->
-          <div class="flex items-start justify-between gap-3 px-4 py-4 sm:px-6 border-b border-slate-200/50 flex-shrink-0">
-            <div class="min-w-0 flex-1 self-center">
-              <h1 class="title-text line-clamp-2 whitespace-normal wrap-anywhere" :title="title">{{ title }}</h1>
+          <header class="flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200/50 px-4 py-1.5 sm:px-6">
+            <div class="min-w-0 flex-1">
+              <h1 class="title-text leading-6" :class="{ 'line-clamp-2 whitespace-normal wrap-anywhere': !subtitle }" :title="title">{{ title }}</h1>
               <p v-if="subtitle" class="item-subtitle" :title="subtitle">{{ subtitle }}</p>
             </div>
             <div class="action-group">
@@ -282,7 +282,7 @@ export default toNative(BaseModal)
                 <i class="fas fa-times text-sm" aria-hidden="true"></i>
               </button>
             </div>
-          </div>
+          </header>
 
           <!-- Body -->
           <div :class="['relative flex-1 min-h-0', bodyClass]" :inert="loading">
