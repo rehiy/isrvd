@@ -24,7 +24,6 @@ export type UpstreamTargetFilter = 'all' | 'local' | 'swarm' | `remote:${string}
 export interface UpstreamPortOption {
     port: string
     proto: string
-    label?: string
     forwardName?: string
 }
 
