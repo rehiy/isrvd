@@ -17,7 +17,7 @@ import { useUIStore } from './ui'
 /**
  * Portal Store - 统一入口
  *
- * 组合 auth、system、ui、node 四个子 store，提供统一的访问接口。
+ * 组合 auth、system、ui、node、locale、copilot 等子 store，提供统一的访问接口。
  * 主要职责：
  * 1. 调用 /overview/bootstrap，将数据分发到 auth/system store
  * 2. 注册 axios 拦截器

@@ -6,7 +6,7 @@ import { usePortal } from '@/stores'
 import Dropdown from '@/component/dropdown.vue'
 
 /**
- * 语言切换：头部与登录页共用的独立下拉，触发按钮只显示地球图标。
+ * 语言切换：头部与登录页共用的独立下拉，触发按钮显示地球图标与下拉指示（sm 及以上显示箭头）。
  * 语言列表来自 locales/messages 目录，新增语言后自动出现，无需改动。
  */
 @Component({

@@ -207,7 +207,7 @@ export interface CaddyGlobal {
 export type CaddyCertSource = 'file' | 'pem' | 'automate' | 'cached'
 
 export interface CaddyCert {
-    key?: string             // 复合主键 <source>-<index>，仅响应使用（cached 无此字段）
+    key?: string             // 复合主键：file/pem/automate 为 <source>-<index>，cached 为 cached-<相对路径>；仅响应使用，请求中被忽略
     source: CaddyCertSource
     subject?: string         // 证书域名：automate/cached 为目标域名，file/pem 从证书 CN 解析
     certificate?: string     // file：证书文件路径；pem：证书 PEM 文本

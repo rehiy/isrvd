@@ -62,7 +62,7 @@ export const http = axiosInstance as unknown as HttpClient
 
 export const httpBlob = axiosBlobInstance as unknown as HttpBlobClient
 
-// 拦截器已向用户弹出提示的请求错误。页面无需再 catch，全局兜底（main.ts）据此静默，其余错误照常抛出。
+// 拦截器已处理的请求错误（含已弹提示与 inlineErrors/silentError 静默错误），全局兜底（main.ts）据此静默，其余错误照常抛出。
 const notifiedErrors = new WeakSet<object>()
 
 export const isHandledRequestError = (error: unknown): boolean =>

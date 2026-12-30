@@ -2,10 +2,10 @@
  * 统一文件管理抽象层
  *
  * 使用方式：
- *   - 本地文件管理：import { createFilerAdapter } from './adapters/filer'
- *   - SSH 文件管理：import { createSftpAdapter } from './adapters/sftp'
+ *   - 本地文件管理：适配器定义在 views/local/explorer.vue
+ *   - SSH 文件管理：适配器定义在 views/ssh/widget/sftp-panel.vue
  *
- * 两种适配器都实现 ExplorerAdapter 接口，ExplorerPanel 只依赖该接口。
+ * 两种适配器都实现 ExplorerAdapter 接口，由调用方构造后传给 ExplorerPanel。
  */
 
 // ─── 统一文件信息类型 ───────────────────────────────────────────────────────────
@@ -130,7 +130,7 @@ export interface ExplorerAdapter {
      */
     previewUrl?(path: string, token: string, inline?: boolean): string
 
-    // ─── 权限检查（可选，不实现时默认返回 true） ────────────────────────────────
+    // ─── 权限检查（可选；未提供时面板按全部无权限处理，见 panel.vue 的 get can()） ────────────────────────────────
 
     /** 是否有权限执行某操作 */
     can?: {

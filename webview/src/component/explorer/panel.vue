@@ -10,12 +10,12 @@
  *   showBatchOps  是否启用多选/批量删除/移动（默认 false）
  *   showMobileView 是否显示移动端卡片视图（默认 false）
  *
- * 用法：
+ * 用法（适配器由调用方按 ExplorerAdapter 接口构造后传入）：
  *   // 本地文件管理（完整页面）
- *   <ExplorerPanel :adapter="createFilerAdapter()" :sticky-toolbar="true" :show-search="true" :show-batch-ops="true" :show-mobile-view="true" />
+ *   <ExplorerPanel :adapter="adapter" :sticky-toolbar="true" :show-search="true" :show-batch-ops="true" :show-mobile-view="true" />
  *
  *   // SSH SFTP 侧边栏（嵌入式面板）
- *   <ExplorerPanel :adapter="createSftpAdapter(hostId)" :show-batch-ops="true" :show-mobile-view="true" />
+ *   <ExplorerPanel :adapter="adapter" :show-batch-ops="true" :show-mobile-view="true" show-search />
  */
 import { Component, Prop, Ref, Vue, toNative } from 'vue-facing-decorator'
 

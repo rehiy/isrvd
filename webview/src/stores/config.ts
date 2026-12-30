@@ -87,7 +87,7 @@ function splitList(text: string): string[] {
  * 系统配置草稿 Store
  *
  * 由父布局统一加载一次，各配置分组子页共享同一份草稿；
- * 保存时一次提交全部分区，因此分组切换不会丢失改动。
+ * 保存时一次提交所有有改动的分区（中控视角跳过仅中控可配分区），因此分组切换不会丢失改动。
  */
 export const useConfigStore = defineStore('config', () => {
     const draft = ref<AllConfig>(defaultConfig())

@@ -24,7 +24,6 @@ export interface UploadDirNode {
     children: UploadNode[]
     expanded: boolean
     cancelled: boolean   // 是否已被用户取消
-    // 聚合进度（只读计算，由组件自行计算）
 }
 
 export type UploadNode = UploadFileNode | UploadDirNode

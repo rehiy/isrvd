@@ -200,7 +200,7 @@ export default toNative(Registries)
               </tr>
             </thead>
             <tbody class="data-table-body">
-              <!-- Docker Hub 行（始终显示） -->
+              <!-- Docker Hub 行（无关键词或搜索命中时显示） -->
               <tr v-if="showDockerHub" class="data-table-row">
                 <td class="td-resource">
                   <div class="inline-info">
