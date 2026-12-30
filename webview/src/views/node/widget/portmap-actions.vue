@@ -50,10 +50,10 @@ export default toNative(PortMapActions)
 
 <template>
   <div v-if="canUpdate" :class="compact ? 'table-actions' : 'card-actions'">
-    <button class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="$emit('edit', item)">
+    <button class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="$emit('edit', item)">
       <i class="fas fa-pen text-xs"></i><span v-if="!compact" class="text-xs ml-1">{{ $t('编辑') }}</span>
     </button>
-    <button class="btn-icon btn-icon-red" :title="$t('删除')" @click="remove">
+    <button class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="remove">
       <i class="fas fa-trash text-xs"></i><span v-if="!compact" class="text-xs ml-1">{{ $t('删除') }}</span>
     </button>
   </div>

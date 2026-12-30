@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { usePortal } from '@/stores'
 
+import api from '@/service/api'
 import type { DockerContainerInfo } from '@/service/types'
 import { COMPOSE_PROJECT_LABEL, COMPOSE_SERVICE_LABEL } from '@/service/types/docker'
 
@@ -18,9 +19,52 @@ import Volumes from '@/views/docker/volumes.vue'
 import ServiceLogs from '@/views/swarm/service-logs.vue'
 import { expectVueComponents } from '../../support/component'
 
+vi.mock('@/service/api', () => {
+    const emptyResponse = () => Promise.resolve({})
+    return { default: {
+        dockerNetworkList: vi.fn(emptyResponse),
+        dockerTerminalContainer: emptyResponse,
+        dockerContainerInspect: emptyResponse,
+        dockerContainerList: emptyResponse,
+        dockerImageList: emptyResponse,
+        dockerInfo: emptyResponse,
+        dockerRegistryList: emptyResponse,
+        dockerVolumeList: emptyResponse,
+    } }
+})
+
 describe('views/docker', () => {
     it('exports docker resource pages', () => {
         expectVueComponents([ContainerExec, Container, Containers, Images, Networks, Registries, Volumes])
+    })
+
+    it('keeps built-in Docker networks protected in both layouts', async () => {
+        const pinia = createPinia()
+        vi.spyOn(usePortal(pinia), 'hasPerm').mockImplementation(permission => permission === 'POST /api/docker/network/:id/action')
+        const expected = [
+            ['bridge', '默认桥接网络不可删除'], ['host', '主机网络不可删除'], ['none', '空网络不可删除'], ['custom', '删除'],
+        ]
+        vi.mocked(api.dockerNetworkList).mockResolvedValueOnce({
+            success: true,
+            payload: expected.map(([name]) => ({ id: name, name, driver: 'bridge', subnet: '', scope: 'local' })),
+        })
+        const wrapper = mount(Networks, {
+            global: {
+                plugins: [pinia],
+                mocks: { $t: (key: string, name?: string) => name ? key.replace('{0}', name) : key },
+                stubs: { RouterLink: true, PageSearch: true, NetworkCreateModal: true },
+            },
+        })
+        try {
+            await flushPromises()
+            for (const layout of ['.table-actions', '.card-actions']) {
+                const buttons = wrapper.findAll<HTMLButtonElement>(`${layout} button`)
+                expect(buttons.map(button => button.attributes('title'))).toEqual(expected.map(([, title]) => title))
+                expect(buttons.map(button => button.element.disabled)).toEqual([true, true, true, false])
+            }
+        } finally {
+            wrapper.unmount()
+        }
     })
 
     it.each([true, false])('places Compose metadata beside the image with detail permission=%s', async canRead => {

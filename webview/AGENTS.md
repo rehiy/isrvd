@@ -294,6 +294,7 @@ webview/src/
 | --- | --- | --- |
 | 创建/启动/激活 | `emerald` | `fa-plus` / `fa-play` |
 | 编辑/重启 | `blue` | `fa-pen` / `fa-rotate` |
+| 重命名（含可同时移动的单项入口）/批量移动 | `blue` | `fa-pen-to-square` / `fa-file-export` |
 | 停止/排空/告警 | `amber` | `fa-stop` / `fa-arrow-down` |
 | 删除/移除 | `red` | `fa-trash` / `fa-xmark` |
 | 详情/日志/暂停 | `slate` | `fa-circle-info` / `fa-file-lines` / `fa-pause` |
@@ -302,6 +303,8 @@ webview/src/
 | 禁用/只读 | 行级按钮由原生 `disabled` 统一呈现灰色和禁用光标，不手写状态类 | — |
 
 > 编辑按钮颜色跟随资源主色：APISIX 路由 `indigo`、消费者 `violet`、SSL `cyan`、上游 `emerald`、插件配置 `rose`；Caddy 路由 `indigo`、证书 `cyan`；其他模块通常使用 `blue`，但可按资源主色保持一致。
+
+同一用户意图跨页面沿用同一图标；共用弹窗或接口但意图不同的动作不要强行统一。修改图标时在实际桌面操作列和移动端卡片中对照相邻按钮，确认在正常显示尺寸下能靠轮廓区分，不能只靠颜色或悬停提示；有明确对象的动作不要用通用箭头代替。
 
 **移动端操作按钮区（强制）**：
 

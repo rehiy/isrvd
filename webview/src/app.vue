@@ -267,7 +267,7 @@ export default toNative(App)
         <div v-else-if="!portal.permissionsLoaded" class="empty-state">
           <p class="text-slate-500">{{ $t('加载失败') }}</p>
           <button type="button" class="btn btn-secondary" :aria-busy="retrying" :disabled="retrying" @click="retryBootstrap">
-            <i v-if="retrying" class="fas fa-spinner fa-spin" aria-hidden="true"></i>{{ $t('重试') }}
+            <i :class="retrying ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('重试') }}
           </button>
         </div>
       </main>

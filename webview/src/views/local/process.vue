@@ -263,10 +263,11 @@ class SystemProcessInfoView extends Vue {
         this.portal.showConfirm({
             title: force ? this.$t('强制终止进程') : this.$t('终止进程'),
             message: this.$t(question, proc.name, proc.pid, tip),
-            icon: 'fa-skull-crossbones',
-            iconColor: 'red',
+            icon: force ? 'fa-skull-crossbones' : 'fa-stop',
+            iconColor: force ? 'red' : 'amber',
             confirmText: this.$t('确认{0}', force ? this.$t('强制终止') : this.$t('终止')),
-            danger: true,
+            danger: force,
+            showIrreversibleWarning: true,
             onConfirm: async () => {
                 await api.localProcessKill(proc.pid, force)
                 this.portal.showNotification('success', this.$t('已发送终止信号'))
@@ -443,10 +444,10 @@ export default toNative(SystemProcessInfoView)
               <td class="td-text">{{ formatStartTime(row.process.createTime) }}</td>
               <td v-if="canKill" class="px-4 py-3">
                 <div class="table-actions">
-                  <button class="btn-icon btn-icon-amber" :title="$t('终止进程')" @click="openKill(row.process)">
+                  <button class="btn-icon btn-icon-amber" :title="$t('终止进程')" :aria-label="$t('终止进程')" @click="openKill(row.process)">
                     <i class="fas fa-stop text-xs"></i>
                   </button>
-                  <button class="btn-icon btn-icon-red" :title="$t('强制终止')" @click="openKill(row.process, true)">
+                  <button class="btn-icon btn-icon-red" :title="$t('强制终止')" :aria-label="$t('强制终止')" @click="openKill(row.process, true)">
                     <i class="fas fa-skull-crossbones text-xs"></i>
                   </button>
                 </div>

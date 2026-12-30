@@ -414,7 +414,7 @@ export default toNative(RouteEditModal)
           <p v-if="positionsLoading" class="form-help">{{ $t('加载中...') }}</p>
           <div v-else-if="!routePlacement" class="flex flex-wrap items-center gap-2 mt-1">
             <p class="text-xs text-amber-600">{{ $t('加载失败') }}</p>
-            <button type="button" class="btn btn-secondary btn-sm" :disabled="modalLoading" @click="loadRoutePositions">{{ $t('重试') }}</button>
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="modalLoading" @click="loadRoutePositions"><i class="fas fa-rotate" aria-hidden="true"></i>{{ $t('重试') }}</button>
           </div>
           <p v-else-if="recommendedPosition !== undefined" class="text-xs mt-1" :class="routePlacement.index > recommendedPosition ? 'text-amber-600' : 'text-slate-500'">{{ $t('第 {0} 条路由包含覆盖此域名的通配符或兜底规则，建议插入到它之前', recommendedPosition + 1) }}</p>
           <p v-else class="form-help">{{ $t('路由按顺序执行；涉及鉴权、重写或复杂匹配时，请手动选择合适的位置') }}</p>

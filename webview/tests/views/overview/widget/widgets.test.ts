@@ -13,7 +13,7 @@ import * as swarmHistory from '@/views/overview/widget/swarm-history'
 import { expectVueComponents } from '../../../support/component'
 import { trendCardProps } from '../../../support/fixtures'
 
-vi.mock('@/service/api', () => ({ default: { overviewVersion: vi.fn() } }))
+vi.mock('@/service/api', () => ({ default: { overviewVersion: vi.fn(), overviewUpgrade: vi.fn() } }))
 
 vi.mock('@/helper/chart', async importOriginal => ({
     ...await importOriginal<typeof import('@/helper/chart')>(),
@@ -62,6 +62,41 @@ describe('views/overview/widget', () => {
             expect(footer.get('code').text()).toBe(updaterImage)
             expect(footer.text()).toBe(`${translate('将通过', locale)} ${updaterImage} ${note}`)
         } finally {
+            wrapper.unmount()
+            permissions.mockRestore()
+        }
+    })
+
+    it('runs the binary upgrade from the shared button and shows its busy state', async () => {
+        const pinia = createPinia()
+        const permissions = vi.spyOn(usePortal(pinia), 'hasPerm').mockImplementation(route =>
+            route === 'GET /api/overview/version' || route === 'POST /api/overview/upgrade'
+        )
+        vi.mocked(api.overviewVersion).mockResolvedValueOnce({
+            success: true,
+            payload: { current: '1.0.0', latest: '2.0.0', hasUpdate: true, release: '', updaterImage: '' },
+        })
+        let finishUpgrade = () => {}
+        const upgrade = vi.mocked(api.overviewUpgrade).mockImplementationOnce(() => new Promise(resolve => {
+            finishUpgrade = () => resolve({ success: false })
+        }))
+        const wrapper = mount(Updater, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true } },
+        })
+        try {
+            await flushPromises()
+            const button = wrapper.get<HTMLButtonElement>('button[title="下载最新版本并重启"]')
+            expect(button.find('.fa-circle-up').exists()).toBe(true)
+            await button.trigger('click')
+            expect(upgrade).toHaveBeenCalledOnce()
+            expect(button.element.disabled).toBe(true)
+            expect(button.attributes('aria-busy')).toBe('true')
+            expect(button.find('.fa-spinner').exists()).toBe(true)
+            finishUpgrade()
+            await flushPromises()
+            expect(button.element.disabled).toBe(false)
+        } finally {
+            finishUpgrade()
             wrapper.unmount()
             permissions.mockRestore()
         }

@@ -99,7 +99,7 @@ class Services extends Vue {
         this.portal.showConfirm({
             title: this.$t('强制重部署'),
             message: this.$t('重新拉取并部署服务 <strong class="text-slate-900">{0}</strong>，正在运行的副本会滚动更新。', svc.name),
-            icon: 'fa-arrows-rotate',
+            icon: 'fa-rotate',
             iconColor: 'blue',
             confirmText: this.$t('确认重部署'),
             onConfirm: async () => {
@@ -227,12 +227,12 @@ export default toNative(Services)
                 <td class="td-text">{{ svc.updatedAt?.slice(0, 16).replace('T', ' ') }}</td>
                 <td class="px-4 py-3">
                   <div class="table-actions">
-                    <button v-if="portal.hasPerm('GET /api/swarm/service/:id')" class="btn-icon btn-icon-slate" :title="$t('详情')" @click="$router.push({ name: 'swarm-service', params: { id: svc.id } })"><i class="fas fa-circle-info text-xs"></i></button>
-                    <button v-if="portal.hasPerm('GET /api/swarm/service/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('日志')" @click="$router.push({ name: 'swarm-service-logs', params: { id: svc.id } })"><i class="fas fa-file-lines text-xs"></i></button>
-                    <button v-if="svc.mode === 'replicated' && portal.hasPerm('POST /api/swarm/service/:id/action')" class="btn-icon btn-icon-indigo" :title="$t('扩缩容')" @click="openScaleModal(svc)"><i class="fas fa-up-right-and-down-left-from-center text-xs"></i></button>
-                    <button v-if="portal.hasPerm('POST /api/swarm/service/:id/action')" class="btn-icon btn-icon-blue" :title="$t('强制重部署')" @click="handleRedeploy(svc)"><i class="fas fa-arrows-rotate text-xs"></i></button>
-                    <button v-if="portal.hasPerm('GET /api/compose/swarm/:name') && portal.hasPerm('PUT /api/compose/swarm/:name')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(svc)"><i class="fas fa-pen text-xs"></i></button>
-                    <button v-if="portal.hasPerm('POST /api/swarm/service/:id/action')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleServiceRemove(svc)"><i class="fas fa-trash text-xs"></i></button>
+                    <button v-if="portal.hasPerm('GET /api/swarm/service/:id')" class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="$router.push({ name: 'swarm-service', params: { id: svc.id } })"><i class="fas fa-circle-info text-xs"></i></button>
+                    <button v-if="portal.hasPerm('GET /api/swarm/service/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('日志')" :aria-label="$t('日志')" @click="$router.push({ name: 'swarm-service-logs', params: { id: svc.id } })"><i class="fas fa-file-lines text-xs"></i></button>
+                    <button v-if="svc.mode === 'replicated' && portal.hasPerm('POST /api/swarm/service/:id/action')" class="btn-icon btn-icon-indigo" :title="$t('扩缩容')" :aria-label="$t('扩缩容')" @click="openScaleModal(svc)"><i class="fas fa-up-right-and-down-left-from-center text-xs"></i></button>
+                    <button v-if="portal.hasPerm('POST /api/swarm/service/:id/action')" class="btn-icon btn-icon-blue" :title="$t('强制重部署')" :aria-label="$t('强制重部署')" @click="handleRedeploy(svc)"><i class="fas fa-rotate text-xs"></i></button>
+                    <button v-if="portal.hasPerm('GET /api/compose/swarm/:name') && portal.hasPerm('PUT /api/compose/swarm/:name')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(svc)"><i class="fas fa-pen text-xs"></i></button>
+                    <button v-if="portal.hasPerm('POST /api/swarm/service/:id/action')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="handleServiceRemove(svc)"><i class="fas fa-trash text-xs"></i></button>
                   </div>
                 </td>
               </tr>
@@ -298,7 +298,7 @@ export default toNative(Services)
                 <i class="fas fa-up-right-and-down-left-from-center text-xs"></i><span class="text-xs ml-1">{{ $t('扩缩容') }}</span>
               </button>
               <button v-if="portal.hasPerm('POST /api/swarm/service/:id/action')" class="btn-icon btn-icon-blue" :title="$t('强制重部署')" @click="handleRedeploy(svc)">
-                <i class="fas fa-arrows-rotate text-xs"></i><span class="text-xs ml-1">{{ $t('重部署') }}</span>
+                <i class="fas fa-rotate text-xs"></i><span class="text-xs ml-1">{{ $t('强制重部署') }}</span>
               </button>
               <button v-if="portal.hasPerm('GET /api/compose/swarm/:name') && portal.hasPerm('PUT /api/compose/swarm/:name')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(svc)">
                 <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>

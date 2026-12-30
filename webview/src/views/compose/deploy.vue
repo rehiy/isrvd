@@ -195,9 +195,9 @@ export default toNative(ComposeDeploy)
             <button type="button" :disabled="loading" class="btn btn-secondary" @click="resetForm()">
               <i class="fas fa-rotate-left"></i>{{ $t('清空') }}
             </button>
-            <button type="button" :disabled="loading" :aria-busy="loading" class="btn btn-amber" @click="handleDeploy()">
+            <button type="button" :disabled="loading" :aria-busy="loading" class="btn btn-emerald" @click="handleDeploy()">
               <i v-if="loading" class="fas fa-spinner fa-spin"></i>
-              <i v-else class="fas fa-rocket"></i>
+              <i v-else class="fas fa-plus" aria-hidden="true"></i>
               <span>{{ $t('部署') }}</span>
             </button>
           </div>
@@ -216,9 +216,9 @@ export default toNative(ComposeDeploy)
             <button type="button" :disabled="loading" class="btn btn-secondary btn-square" :title="$t('清空')" @click="resetForm()">
               <i class="fas fa-rotate-left"></i>
             </button>
-            <button type="button" :disabled="loading" :aria-busy="loading" class="btn btn-amber btn-square" :title="$t('部署')" @click="handleDeploy()">
+            <button type="button" :disabled="loading" :aria-busy="loading" class="btn btn-emerald btn-square" :title="$t('部署')" @click="handleDeploy()">
               <i v-if="loading" class="fas fa-spinner fa-spin"></i>
-              <i v-else class="fas fa-rocket"></i>
+              <i v-else class="fas fa-plus" aria-hidden="true"></i>
             </button>
           </div>
         </div>

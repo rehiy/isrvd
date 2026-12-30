@@ -21,6 +21,7 @@ export interface ConfirmOptions {
     iconColor?: string
     confirmText?: string
     danger?: boolean
+    showIrreversibleWarning?: boolean
     onConfirm?: (() => void | Promise<void>) | null
 }
 
@@ -36,6 +37,7 @@ export const useUIStore = defineStore('ui', () => {
         iconColor: 'blue',
         confirmText: '确认',
         danger: false,
+        showIrreversibleWarning: false,
         loading: false,
         onConfirm: null as (() => void | Promise<void>) | null
     })
@@ -79,6 +81,7 @@ export const useUIStore = defineStore('ui', () => {
             iconColor: options.iconColor || 'blue',
             confirmText: options.confirmText || '确认',
             danger: options.danger || false,
+            showIrreversibleWarning: options.danger || options.showIrreversibleWarning || false,
             loading: false,
             onConfirm: options.onConfirm || null
         })

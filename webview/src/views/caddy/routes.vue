@@ -313,7 +313,7 @@ export default toNative(CaddyRoutes)
             <option value="order">{{ $t('执行顺序') }}</option>
             <option value="host">{{ $t('按域名分组') }}</option>
           </select>
-          <button class="btn btn-secondary" :disabled="loading || moving" @click="loadRoutes()"><i class="fas fa-rotate"></i>{{ $t('刷新') }}</button>
+          <button class="btn btn-secondary" :disabled="loading || moving" :aria-busy="loading" @click="loadRoutes()"><i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('刷新') }}</button>
           <button v-if="portal.hasPerm('POST /api/caddy/route')" class="btn btn-indigo" :disabled="loading || moving" @click="openCreateModal()"><i class="fas fa-plus"></i>{{ $t('新建路由') }}</button>
         </div>
       </div>
@@ -327,8 +327,8 @@ export default toNative(CaddyRoutes)
           </div>
         </div>
         <div class="action-group-sm">
-          <button class="btn btn-secondary btn-square" :disabled="loading || moving" :title="$t('刷新')" @click="loadRoutes()">
-            <i class="fas fa-rotate text-sm"></i>
+          <button class="btn btn-secondary btn-square" :disabled="loading || moving" :aria-busy="loading" :title="$t('刷新')" @click="loadRoutes()">
+            <i class="fas text-sm" :class="loading ? 'fa-spinner fa-spin' : 'fa-rotate'" aria-hidden="true"></i>
           </button>
           <button v-if="portal.hasPerm('POST /api/caddy/route')" class="btn btn-indigo btn-square" :disabled="loading || moving" :title="$t('新建路由')" @click="openCreateModal()">
             <i class="fas fa-plus text-sm"></i>
@@ -401,11 +401,11 @@ export default toNative(CaddyRoutes)
                 <td class="px-4 py-3">
                   <div class="table-actions">
                     <template v-if="viewMode === 'order' && portal.hasPerm('PUT /api/caddy/route/:index/position')">
-                      <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, -1)" :aria-busy="isMovingRoute(row.route, -1)" :title="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas text-xs" :class="isMovingRoute(row.route, -1) ? 'fa-spinner fa-spin' : 'fa-arrow-up'" aria-hidden="true"></i></button>
-                      <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, 1)" :aria-busy="isMovingRoute(row.route, 1)" :title="$t('下移')" @click="moveRoute(row.route, 1)"><i class="fas text-xs" :class="isMovingRoute(row.route, 1) ? 'fa-spinner fa-spin' : 'fa-arrow-down'" aria-hidden="true"></i></button>
+                      <button class="btn-icon btn-icon-slate" :disabled="!canMove(row.route, -1)" :aria-busy="isMovingRoute(row.route, -1)" :title="$t('上移')" :aria-label="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas text-xs" :class="isMovingRoute(row.route, -1) ? 'fa-spinner fa-spin' : 'fa-arrow-up'" aria-hidden="true"></i></button>
+                      <button class="btn-icon btn-icon-slate" :disabled="!canMove(row.route, 1)" :aria-busy="isMovingRoute(row.route, 1)" :title="$t('下移')" :aria-label="$t('下移')" @click="moveRoute(row.route, 1)"><i class="fas text-xs" :class="isMovingRoute(row.route, 1) ? 'fa-spinner fa-spin' : 'fa-arrow-down'" aria-hidden="true"></i></button>
                     </template>
-                    <button v-if="portal.hasPerm('PUT /api/caddy/route/:index')" class="btn-icon btn-icon-indigo" :disabled="moving" :title="$t('编辑')" @click="openEditModal(row.route)"><i class="fas fa-pen text-xs"></i></button>
-                    <button v-if="portal.hasPerm('DELETE /api/caddy/route/:index')" class="btn-icon btn-icon-red" :disabled="moving" :title="$t('删除')" @click="deleteRoute(row.route)"><i class="fas fa-trash text-xs"></i></button>
+                    <button v-if="portal.hasPerm('PUT /api/caddy/route/:index')" class="btn-icon btn-icon-indigo" :disabled="moving" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(row.route)"><i class="fas fa-pen text-xs"></i></button>
+                    <button v-if="portal.hasPerm('DELETE /api/caddy/route/:index')" class="btn-icon btn-icon-red" :disabled="moving" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteRoute(row.route)"><i class="fas fa-trash text-xs"></i></button>
                   </div>
                 </td>
               </tr>
@@ -458,8 +458,8 @@ export default toNative(CaddyRoutes)
 
             <div class="card-actions">
               <template v-if="viewMode === 'order' && portal.hasPerm('PUT /api/caddy/route/:index/position')">
-                <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, -1)" :aria-busy="isMovingRoute(row.route, -1)" :title="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas text-xs" :class="isMovingRoute(row.route, -1) ? 'fa-spinner fa-spin' : 'fa-arrow-up'" aria-hidden="true"></i><span class="text-xs ml-1">{{ $t('上移') }}</span></button>
-                <button class="btn-icon btn-icon-indigo" :disabled="!canMove(row.route, 1)" :aria-busy="isMovingRoute(row.route, 1)" :title="$t('下移')" @click="moveRoute(row.route, 1)"><i class="fas text-xs" :class="isMovingRoute(row.route, 1) ? 'fa-spinner fa-spin' : 'fa-arrow-down'" aria-hidden="true"></i><span class="text-xs ml-1">{{ $t('下移') }}</span></button>
+                <button class="btn-icon btn-icon-slate" :disabled="!canMove(row.route, -1)" :aria-busy="isMovingRoute(row.route, -1)" :title="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas text-xs" :class="isMovingRoute(row.route, -1) ? 'fa-spinner fa-spin' : 'fa-arrow-up'" aria-hidden="true"></i><span class="text-xs ml-1">{{ $t('上移') }}</span></button>
+                <button class="btn-icon btn-icon-slate" :disabled="!canMove(row.route, 1)" :aria-busy="isMovingRoute(row.route, 1)" :title="$t('下移')" @click="moveRoute(row.route, 1)"><i class="fas text-xs" :class="isMovingRoute(row.route, 1) ? 'fa-spinner fa-spin' : 'fa-arrow-down'" aria-hidden="true"></i><span class="text-xs ml-1">{{ $t('下移') }}</span></button>
               </template>
               <button v-if="portal.hasPerm('PUT /api/caddy/route/:index')" class="btn-icon btn-icon-indigo" :disabled="moving" :title="$t('编辑')" @click="openEditModal(row.route)">
                 <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>

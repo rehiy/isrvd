@@ -71,6 +71,8 @@ class ConfigLayout extends Vue {
             this.portal.showConfirm({
                 title: this.$t('放弃修改并重新加载'),
                 message: this.$t('当前修改尚未保存，重新加载将丢弃这些修改。'),
+                icon: 'fa-rotate',
+                iconColor: 'amber',
                 confirmText: this.$t('重新加载'),
                 danger: true,
                 onConfirm: () => this.config.load()
@@ -137,7 +139,7 @@ export default toNative(ConfigLayout)
           </button>
           <button v-if="canUpdate" type="submit" form="config-form" class="btn btn-indigo whitespace-nowrap" :disabled="!canSave" :aria-busy="config.saving">
             <i v-if="config.saving" class="fas fa-spinner fa-spin"></i>
-            <i v-else class="fas fa-save"></i>
+            <i v-else class="fas fa-floppy-disk"></i>
             <span>{{ $t('保存') }}</span>
           </button>
         </div>
@@ -159,7 +161,7 @@ export default toNative(ConfigLayout)
           </button>
           <button v-if="canUpdate" type="submit" form="config-form" class="btn btn-indigo btn-square" :title="$t('保存')" :disabled="!canSave" :aria-busy="config.saving">
             <i v-if="config.saving" class="fas fa-spinner fa-spin text-sm"></i>
-            <i v-else class="fas fa-save text-sm"></i>
+            <i v-else class="fas fa-floppy-disk text-sm"></i>
           </button>
         </div>
       </div>

@@ -110,7 +110,7 @@ export default toNative(Members)
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
           <button v-if="portal.hasPerm('POST /api/account/member')" type="button" class="btn btn-blue" @click="openCreateMember">
-            <i class="fas fa-plus"></i>{{ $t('新建用户') }}
+            <i class="fas fa-user-plus"></i>{{ $t('新建用户') }}
           </button>
         </div>
       </div>
@@ -130,7 +130,7 @@ export default toNative(Members)
             <i class="fas fa-rotate text-sm"></i>
           </button>
           <button v-if="portal.hasPerm('POST /api/account/member')" type="button" class="btn btn-blue btn-square" :title="$t('新建用户')" @click="openCreateMember">
-            <i class="fas fa-plus text-sm"></i>
+            <i class="fas fa-user-plus text-sm"></i>
           </button>
         </div>
       </div>
@@ -152,7 +152,7 @@ export default toNative(Members)
       <div class="empty-state" role="status">
         <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
         <p class="empty-state-title mb-2">{{ $t('加载失败') }}</p>
-        <button type="button" class="btn btn-secondary" @click="loadMembers">{{ $t('重试') }}</button>
+        <button type="button" class="btn btn-secondary" @click="loadMembers"><i class="fas fa-rotate" aria-hidden="true"></i>{{ $t('重试') }}</button>
       </div>
     </div>
 
@@ -202,10 +202,10 @@ export default toNative(Members)
               </td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="!m.founder && portal.hasPerm('PUT /api/account/member/:username')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditMember(m)">
+                  <button v-if="!m.founder && portal.hasPerm('PUT /api/account/member/:username')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditMember(m)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
-                  <button v-if="!m.founder && portal.hasPerm('DELETE /api/account/member/:username')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleDeleteMember(m)">
+                  <button v-if="!m.founder && portal.hasPerm('DELETE /api/account/member/:username')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="handleDeleteMember(m)">
                     <i class="fas fa-trash text-xs"></i>
                   </button>
                 </div>

@@ -205,9 +205,9 @@ export default toNative(CaddyCerts)
               </td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button class="btn-icon btn-icon-slate" :title="$t('详情')" @click="openDetailModal(cert)"><i class="fas fa-circle-info text-xs"></i></button>
-                  <button v-if="cert.source !== 'cached' && portal.hasPerm('PUT /api/caddy/cert/:key')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" @click="openEditModal(cert)"><i class="fas fa-pen text-xs"></i></button>
-                  <button v-if="cert.source !== 'cached' && portal.hasPerm('DELETE /api/caddy/cert/:key')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="deleteCert(cert)"><i class="fas fa-trash text-xs"></i></button>
+                  <button class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="openDetailModal(cert)"><i class="fas fa-circle-info text-xs"></i></button>
+                  <button v-if="cert.source !== 'cached' && portal.hasPerm('PUT /api/caddy/cert/:key')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(cert)"><i class="fas fa-pen text-xs"></i></button>
+                  <button v-if="cert.source !== 'cached' && portal.hasPerm('DELETE /api/caddy/cert/:key')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteCert(cert)"><i class="fas fa-trash text-xs"></i></button>
                   <span v-if="cert.source === 'cached'" class="text-xs text-slate-400 pr-1">{{ $t('只读') }}</span>
                 </div>
               </td>

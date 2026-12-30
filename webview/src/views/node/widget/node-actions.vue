@@ -54,16 +54,16 @@ export default toNative(NodeActions)
 
 <template>
   <div :class="compact ? 'table-actions' : 'card-actions'">
-    <button v-if="upgradable" type="button" class="btn-icon btn-icon-blue" :title="$t('检查更新')" @click="$emit('upgrade')">
-      <i class="fas fa-cloud-arrow-down text-xs"></i><span v-if="!compact" class="text-xs ml-1">{{ $t('检查更新') }}</span>
+    <button v-if="upgradable" type="button" class="btn-icon btn-icon-slate" :title="$t('检查更新')" :aria-label="$t('检查更新')" @click="$emit('upgrade')">
+      <i class="fas fa-circle-up text-xs"></i><span v-if="!compact" class="text-xs ml-1">{{ $t('检查更新') }}</span>
     </button>
-    <button v-if="node && portal.hasPerm('PUT /api/node/:id')" class="btn-icon btn-icon-blue" :title="$t('重命名')" @click="$emit('edit', node)">
-      <i class="fas fa-pen text-xs"></i><span v-if="!compact" class="text-xs ml-1">{{ $t('重命名') }}</span>
+    <button v-if="node && portal.hasPerm('PUT /api/node/:id')" class="btn-icon btn-icon-blue" :title="$t('重命名')" :aria-label="$t('重命名')" @click="$emit('edit', node)">
+      <i class="fas fa-pen-to-square text-xs" aria-hidden="true"></i><span v-if="!compact" class="text-xs ml-1">{{ $t('重命名') }}</span>
     </button>
-    <button v-if="node && node.status !== 'revoked' && portal.hasPerm('POST /api/node/:id/revoke')" class="btn-icon btn-icon-amber" :title="$t('吊销')" @click="revoke">
+    <button v-if="node && node.status !== 'revoked' && portal.hasPerm('POST /api/node/:id/revoke')" class="btn-icon btn-icon-amber" :title="$t('吊销')" :aria-label="$t('吊销')" @click="revoke">
       <i class="fas fa-ban text-xs"></i><span v-if="!compact" class="text-xs ml-1">{{ $t('吊销') }}</span>
     </button>
-    <button v-if="node && portal.hasPerm('DELETE /api/node/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="remove">
+    <button v-if="node && portal.hasPerm('DELETE /api/node/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="remove">
       <i class="fas fa-trash text-xs"></i><span v-if="!compact" class="text-xs ml-1">{{ $t('删除') }}</span>
     </button>
   </div>

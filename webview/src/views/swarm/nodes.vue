@@ -88,14 +88,20 @@ class Nodes extends Vue {
         }
     }
 
-    handleNodeAction(node: SwarmNodeInfo, action: string) {
-        const labels: Record<string, string> = { drain: this.$t('排空'), active: this.$t('激活'), pause: this.$t('暂停'), remove: this.$t('移除') }
-        const label = labels[action] || action
+    handleNodeAction(node: SwarmNodeInfo, action: 'drain' | 'active' | 'pause' | 'remove') {
+        const actions = {
+            drain: { label: '排空', icon: 'fa-arrow-down', color: 'amber' },
+            active: { label: '激活', icon: 'fa-play', color: 'emerald' },
+            pause: { label: '暂停', icon: 'fa-pause', color: 'slate' },
+            remove: { label: '移除', icon: 'fa-trash', color: 'red' }
+        }
+        const { label: actionLabel, icon, color } = actions[action]
+        const label = this.$t(actionLabel)
         this.portal.showConfirm({
             title: this.$t('{0}节点', label),
             message: this.$t('确定要{0}节点 <strong class="text-slate-900">{1}</strong> 吗？', label, node.hostname),
-            icon: action === 'remove' ? 'fa-trash' : 'fa-server',
-            iconColor: action === 'remove' ? 'red' : 'amber',
+            icon,
+            iconColor: color,
             confirmText: this.$t('确认{0}', label),
             danger: action === 'remove',
             onConfirm: async () => {
@@ -260,12 +266,12 @@ export default toNative(Nodes)
                 <td class="px-4 py-3 text-xs text-slate-500">{{ n.engineVersion || '-' }}</td>
                 <td class="px-4 py-3">
                   <div class="table-actions">
-                    <button v-if="portal.hasPerm('GET /api/swarm/node/:id')" class="btn-icon btn-icon-slate" :title="$t('查看详情')" @click="$router.push(`/swarm/node/${n.id}`)"><i class="fas fa-circle-info text-xs"></i></button>
+                    <button v-if="portal.hasPerm('GET /api/swarm/node/:id')" class="btn-icon btn-icon-slate" :title="$t('查看详情')" :aria-label="$t('查看详情')" @click="$router.push(`/swarm/node/${n.id}`)"><i class="fas fa-circle-info text-xs"></i></button>
                     <button v-if="canEditLabels" type="button" class="btn-icon btn-icon-blue" :title="$t('编辑标签')" :aria-label="$t('编辑标签')" @click="handleLabelEdit(n)"><i class="fas fa-pen text-xs"></i></button>
-                    <button v-if="n.availability !== 'active' && portal.hasPerm('POST /api/swarm/node/:id/action')" class="btn-icon btn-icon-emerald" :title="$t('激活')" @click="handleNodeAction(n, 'active')"><i class="fas fa-play text-xs"></i></button>
-                    <button v-if="n.availability !== 'drain' && portal.hasPerm('POST /api/swarm/node/:id/action')" class="btn-icon btn-icon-amber" :title="$t('排空')" @click="handleNodeAction(n, 'drain')"><i class="fas fa-arrow-down text-xs"></i></button>
-                    <button v-if="n.availability !== 'pause' && portal.hasPerm('POST /api/swarm/node/:id/action')" class="btn-icon btn-icon-slate" :title="$t('暂停')" @click="handleNodeAction(n, 'pause')"><i class="fas fa-pause text-xs"></i></button>
-                    <button v-if="portal.hasPerm('POST /api/swarm/node/:id/action')" :disabled="n.leader" class="btn-icon btn-icon-red" :title="n.leader ? $t('不能移除 Leader 节点') : $t('移除')" @click="n.leader ? null : handleNodeAction(n, 'remove')"><i class="fas fa-trash text-xs"></i></button>
+                    <button v-if="n.availability !== 'active' && portal.hasPerm('POST /api/swarm/node/:id/action')" class="btn-icon btn-icon-emerald" :title="$t('激活')" :aria-label="$t('激活')" @click="handleNodeAction(n, 'active')"><i class="fas fa-play text-xs"></i></button>
+                    <button v-if="n.availability !== 'drain' && portal.hasPerm('POST /api/swarm/node/:id/action')" class="btn-icon btn-icon-amber" :title="$t('排空')" :aria-label="$t('排空')" @click="handleNodeAction(n, 'drain')"><i class="fas fa-arrow-down text-xs"></i></button>
+                    <button v-if="n.availability !== 'pause' && portal.hasPerm('POST /api/swarm/node/:id/action')" class="btn-icon btn-icon-slate" :title="$t('暂停')" :aria-label="$t('暂停')" @click="handleNodeAction(n, 'pause')"><i class="fas fa-pause text-xs"></i></button>
+                    <button v-if="portal.hasPerm('POST /api/swarm/node/:id/action')" :disabled="n.leader" class="btn-icon btn-icon-red" :title="n.leader ? $t('不能移除 Leader 节点') : $t('移除')" :aria-label="n.leader ? $t('不能移除 Leader 节点') : $t('移除')" @click="n.leader ? null : handleNodeAction(n, 'remove')"><i class="fas fa-trash text-xs"></i></button>
                   </div>
                 </td>
               </tr>

@@ -91,6 +91,30 @@ describe('views/system', () => {
         }
     })
 
+    it('keeps the request body preview as the details button text in both layouts', async () => {
+        const body = '{"name":"demo"}'
+        vi.mocked(api.systemAuditLogList).mockResolvedValueOnce({
+            success: true,
+            payload: [{ username: 'preview', uri: '/api/example', timestamp: '2026-01-01T00:00:00Z', method: 'POST', body, ip: '', statusCode: 200, success: true, duration: 1 }],
+        })
+        const wrapper = mount(AuditLogs, {
+            global: { mocks: { $t: (key: string) => key }, stubs: { BaseModal: true, Teleport: true } },
+        })
+        try {
+            await flushPromises()
+            for (const layout of ['.data-table-body', '.card-list-mobile']) {
+                const button = wrapper.get(`${layout} button[title="查看详情"]`)
+                expect(button.text()).toBe(body)
+                expect(button.attributes('aria-label')).toBeUndefined()
+                expect(button.element.firstElementChild?.matches('.fa-circle-info[aria-hidden="true"]')).toBe(true)
+            }
+            await wrapper.get('.card-list-mobile button[title="查看详情"]').trigger('click')
+            expect(wrapper.get('base-modal-stub').attributes('subtitle')).toBe('POST /api/example')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('enables the save buttons only when there are unsaved changes and no request is running', async () => {
         const pinia = createPinia()
         vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(true)

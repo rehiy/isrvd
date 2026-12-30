@@ -328,7 +328,7 @@ export default toNative(CaddyBasicAuth)
                     <button
                       v-if="canDelete"
                       type="button"
-                      class="btn-tag-remove"
+                      class="btn-tag-remove text-red-700 disabled:text-slate-300"
                       :disabled="deleteLoading"
                       :title="$t('删除账号「{0}」', user.username)"
                       :aria-label="$t('删除账号「{0}」', user.username)"
@@ -346,6 +346,7 @@ export default toNative(CaddyBasicAuth)
                     v-if="portal.hasPerm('PUT /api/caddy/basic-auth/:index/config')"
                     class="btn-icon btn-icon-blue"
                     :title="$t('编辑配置')"
+                    :aria-label="$t('编辑配置')"
                     @click="openEditModal(route)"
                   >
                     <i class="fas fa-pen text-xs"></i>
@@ -354,6 +355,7 @@ export default toNative(CaddyBasicAuth)
                     v-if="portal.hasPerm('POST /api/caddy/basic-auth/:index/users')"
                     class="btn-icon btn-icon-emerald"
                     :title="$t('添加账号')"
+                    :aria-label="$t('添加账号')"
                     @click="openAddUserModal(route)"
                   >
                     <i class="fas fa-user-plus text-xs"></i>
@@ -396,7 +398,7 @@ export default toNative(CaddyBasicAuth)
                 <button
                   v-if="canDelete"
                   type="button"
-                  class="btn-tag-remove shrink-0"
+                  class="btn-tag-remove shrink-0 text-red-700 disabled:text-slate-300"
                   :disabled="deleteLoading"
                   :title="$t('删除账号「{0}」', user.username)"
                   :aria-label="$t('删除账号「{0}」', user.username)"
@@ -445,9 +447,9 @@ export default toNative(CaddyBasicAuth)
   >
     <div v-if="pendingDelete" class="space-y-4">
       <p class="text-sm text-slate-600">{{ getRouteName(pendingDelete.route) }}</p>
-      <p v-if="deleteStage === 1" class="text-sm text-slate-700">{{ $t('确定删除账号「{0}」吗？', pendingDelete.username) }}</p>
+      <p v-if="deleteStage === 1" class="text-sm text-slate-700"><i class="fas fa-trash mr-1 text-red-600" aria-hidden="true"></i>{{ $t('确定删除账号「{0}」吗？', pendingDelete.username) }}</p>
       <template v-else>
-        <p class="text-sm text-red-500">{{ $t('删除最后一个账号将解除此路由的 HTTP Basic 认证，任何人都可能访问受保护的资源。确定继续吗？') }}</p>
+        <p class="text-sm text-red-500"><i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>{{ $t('删除最后一个账号将解除此路由的 HTTP Basic 认证，任何人都可能访问受保护的资源。确定继续吗？') }}</p>
         <label class="check-label">
           <input v-model="deleteAcknowledged" type="checkbox" class="rounded border-slate-300 text-red-500 focus:ring-red-500" />
           <span class="text-sm text-slate-600">{{ $t('我了解这会解除路由认证') }}</span>

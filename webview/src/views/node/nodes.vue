@@ -135,7 +135,7 @@ export default toNative(NodeManage)
             <i :class="portal.nodesFetching ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('刷新') }}
           </button>
           <button v-if="canUpgrade" class="btn btn-secondary" @click="upgradeModalRef.show()">
-            <i class="fas fa-cloud-arrow-down" aria-hidden="true"></i>{{ $t('节点更新') }}
+            <i class="fas fa-circle-up" aria-hidden="true"></i>{{ $t('节点更新') }}
           </button>
           <button v-if="portal.hasPerm('POST /api/node')" class="btn btn-orange" @click="openCreateModal">
             <i class="fas fa-plus"></i>{{ $t('接入节点') }}
@@ -158,7 +158,7 @@ export default toNative(NodeManage)
             <i :class="['fas text-sm', portal.nodesFetching ? 'fa-spinner fa-spin' : 'fa-rotate']" aria-hidden="true"></i>
           </button>
           <button v-if="canUpgrade" class="btn btn-secondary btn-square" :title="$t('节点更新')" :aria-label="$t('节点更新')" @click="upgradeModalRef.show()">
-            <i class="fas fa-cloud-arrow-down text-sm" aria-hidden="true"></i>
+            <i class="fas fa-circle-up text-sm" aria-hidden="true"></i>
           </button>
           <button v-if="portal.hasPerm('POST /api/node')" class="btn btn-orange btn-square" :title="$t('接入节点')" @click="openCreateModal">
             <i class="fas fa-plus text-sm"></i>

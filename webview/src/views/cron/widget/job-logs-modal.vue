@@ -81,7 +81,7 @@ export default toNative(JobLogsModal)
 
 <template>
   <BaseModal
-    v-model="isOpen" :title="$t('执行历史')" :subtitle="job?.name" :show-confirm="false"
+    v-model="isOpen" :title="$t('执行日志')" :subtitle="job?.name" :show-confirm="false"
     show-refresh :refresh-loading="loading" @refresh="loadLogs" @cancel="cancelLoad"
   >
     <div v-if="loading" class="empty-state">

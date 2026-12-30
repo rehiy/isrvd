@@ -251,14 +251,16 @@ export default toNative(Whitelist)
                     v-if="portal.hasPerm('POST /api/apisix/whitelist')"
                     class="btn-icon btn-icon-blue"
                     :title="$t('编辑授权')"
+                    :aria-label="$t('编辑授权')"
                     @click="openEditModal(route)"
                   >
                     <i class="fas fa-pen text-xs"></i>
                   </button>
                   <button
                     v-if="portal.hasPerm('POST /api/apisix/whitelist/user')"
-                    class="btn-icon btn-icon-amber"
+                    class="btn-icon btn-icon-emerald"
                     :title="$t('新建用户')"
+                    :aria-label="$t('新建用户')"
                     @click="openAddUserModal(route)"
                   >
                     <i class="fas fa-user-plus text-xs"></i>
@@ -302,7 +304,7 @@ export default toNative(Whitelist)
             <button v-if="portal.hasPerm('POST /api/apisix/whitelist')" class="btn-icon btn-icon-blue" :title="$t('编辑授权')" @click="openEditModal(route)">
               <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑授权') }}</span>
             </button>
-            <button v-if="portal.hasPerm('POST /api/apisix/whitelist/user')" class="btn-icon btn-icon-amber" :title="$t('新建用户')" @click="openAddUserModal(route)">
+            <button v-if="portal.hasPerm('POST /api/apisix/whitelist/user')" class="btn-icon btn-icon-emerald" :title="$t('新建用户')" @click="openAddUserModal(route)">
               <i class="fas fa-user-plus text-xs"></i><span class="text-xs ml-1">{{ $t('新建用户') }}</span>
             </button>
           </div>
@@ -313,7 +315,7 @@ export default toNative(Whitelist)
 
   <WhitelistEditModal ref="editModalRef" @success="loadWhitelist" />
 
-  <BaseModal v-model="addUser.open" :title="$t('新建授权用户')" :loading="addUser.loading" confirm-class="btn-amber" @confirm="handleAddUser">
+  <BaseModal v-model="addUser.open" :title="$t('新建授权用户')" :loading="addUser.loading" confirm-class="btn-emerald" @confirm="handleAddUser">
     <div class="space-y-4 p-1">
       <div v-if="addUser.route">
         <label class="form-label">{{ $t('路由') }}</label>

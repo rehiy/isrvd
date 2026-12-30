@@ -206,10 +206,10 @@ export default toNative(SSLs)
               <td class="td-text whitespace-nowrap">{{ formatTs(ssl.update_time || ssl.create_time) }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('PUT /api/apisix/ssl/:id')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" @click="openEditModal(ssl)">
+                  <button v-if="portal.hasPerm('PUT /api/apisix/ssl/:id')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(ssl)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
-                  <button v-if="portal.hasPerm('DELETE /api/apisix/ssl/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="deleteSSL(ssl)">
+                  <button v-if="portal.hasPerm('DELETE /api/apisix/ssl/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteSSL(ssl)">
                     <i class="fas fa-trash text-xs"></i>
                   </button>
                 </div>

@@ -66,7 +66,7 @@ class Containers extends Vue {
         stop: { icon: 'fa-stop', iconColor: 'amber', title: '停止容器', confirmText: '停止' },
         restart: { icon: 'fa-rotate', iconColor: 'blue', title: '重启容器', confirmText: '重启' },
         remove: { icon: 'fa-trash', iconColor: 'red', title: '删除容器', confirmText: '删除', danger: true },
-        pause: { icon: 'fa-pause', iconColor: 'amber', title: '暂停容器', confirmText: '暂停' },
+        pause: { icon: 'fa-pause', iconColor: 'slate', title: '暂停容器', confirmText: '暂停' },
         unpause: { icon: 'fa-play', iconColor: 'emerald', title: '恢复容器', confirmText: '恢复' }
     }
 
@@ -89,6 +89,14 @@ class Containers extends Vue {
                 this.request = null
             }
         }
+    }
+
+    startOrResumeAction(container: DockerContainerInfo) {
+        return container.state === 'paused' ? 'unpause' : 'start'
+    }
+
+    startOrResumeLabel(container: DockerContainerInfo) {
+        return this.$t(this.actionConfigs[this.startOrResumeAction(container)].confirmText)
     }
 
     handleContainerAction(container: DockerContainerInfo, action: string) {
@@ -288,31 +296,31 @@ export default toNative(Containers)
                 <td class="td-text whitespace-nowrap">{{ formatTime(new Date(ct.created * 1000).toISOString()) }}</td>
                 <td class="px-4 py-3">
                   <div class="table-actions">
-                    <button v-if="portal.hasPerm('GET /api/docker/container/:id')" class="btn-icon btn-icon-slate" :title="$t('详情')" @click="$router.push({ path: '/docker/container/' + ct.id })">
+                    <button v-if="portal.hasPerm('GET /api/docker/container/:id')" class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="$router.push({ path: '/docker/container/' + ct.id })">
                       <i class="fas fa-circle-info text-xs"></i>
                     </button>
-                    <button v-if="portal.hasPerm('GET /api/docker/container/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('日志')" @click="$router.push({ path: '/docker/container/' + ct.id + '/logs' })">
+                    <button v-if="portal.hasPerm('GET /api/docker/container/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('日志')" :aria-label="$t('日志')" @click="$router.push({ path: '/docker/container/' + ct.id + '/logs' })">
                       <i class="fas fa-file-lines text-xs"></i>
                     </button>
-                    <button v-if="ct.state === 'running' && portal.hasPerm('GET /api/docker/container/:id/stats')" class="btn-icon btn-icon-indigo" :title="$t('性能')" @click="$router.push({ path: '/docker/container/' + ct.id + '/stats', query: { name: ct.name } })">
+                    <button v-if="ct.state === 'running' && portal.hasPerm('GET /api/docker/container/:id/stats')" class="btn-icon btn-icon-indigo" :title="$t('性能')" :aria-label="$t('性能')" @click="$router.push({ path: '/docker/container/' + ct.id + '/stats', query: { name: ct.name } })">
                       <i class="fas fa-chart-line text-xs"></i>
                     </button>
-                    <button v-if="ct.state === 'running' && portal.hasPerm('GET /api/docker/container/:id/exec')" class="btn-icon btn-icon-teal" :title="$t('登录终端')" @click="$router.push({ path: '/docker/container/' + ct.id + '/exec' })">
+                    <button v-if="ct.state === 'running' && portal.hasPerm('GET /api/docker/container/:id/exec')" class="btn-icon btn-icon-teal" :title="$t('终端')" :aria-label="$t('终端')" @click="$router.push({ path: '/docker/container/' + ct.id + '/exec' })">
                       <i class="fas fa-terminal text-xs"></i>
                     </button>
-                    <button v-if="ct.state !== 'running' && portal.hasPerm('POST /api/docker/container/:id/action')" class="btn-icon btn-icon-emerald" :title="$t('启动')" @click="handleContainerAction(ct, 'start')">
+                    <button v-if="ct.state !== 'running' && portal.hasPerm('POST /api/docker/container/:id/action')" class="btn-icon btn-icon-emerald" :disabled="ct.state === 'paused' && loading" :title="startOrResumeLabel(ct)" :aria-label="startOrResumeLabel(ct)" @click="handleContainerAction(ct, startOrResumeAction(ct))">
                       <i class="fas fa-play text-xs"></i>
                     </button>
-                    <button v-if="!ct.isSelf && ct.state === 'running' && portal.hasPerm('POST /api/docker/container/:id/action')" class="btn-icon btn-icon-blue" :title="$t('重启')" @click="handleContainerAction(ct, 'restart')">
+                    <button v-if="!ct.isSelf && ct.state === 'running' && portal.hasPerm('POST /api/docker/container/:id/action')" class="btn-icon btn-icon-blue" :title="$t('重启')" :aria-label="$t('重启')" @click="handleContainerAction(ct, 'restart')">
                       <i class="fas fa-rotate text-xs"></i>
                     </button>
-                    <button v-if="!ct.isSelf && ct.state === 'running' && portal.hasPerm('POST /api/docker/container/:id/action')" class="btn-icon btn-icon-amber" :title="$t('停止')" @click="handleContainerAction(ct, 'stop')">
+                    <button v-if="!ct.isSelf && ct.state === 'running' && portal.hasPerm('POST /api/docker/container/:id/action')" class="btn-icon btn-icon-amber" :title="$t('停止')" :aria-label="$t('停止')" @click="handleContainerAction(ct, 'stop')">
                       <i class="fas fa-stop text-xs"></i>
                     </button>
-                    <button v-if="!ct.isSelf && portal.hasPerm('GET /api/compose/docker/:name') && portal.hasPerm('PUT /api/compose/docker/:name')" :disabled="ct.isSwarm" class="btn-icon btn-icon-blue" :title="composeEditTitle(ct)" @click="!ct.isSwarm && containerEditModalRef?.show(ct)">
+                    <button v-if="!ct.isSelf && portal.hasPerm('GET /api/compose/docker/:name') && portal.hasPerm('PUT /api/compose/docker/:name')" :disabled="ct.isSwarm" class="btn-icon btn-icon-blue" :title="composeEditTitle(ct)" :aria-label="composeEditTitle(ct)" @click="!ct.isSwarm && containerEditModalRef?.show(ct)">
                       <i class="fas fa-pen text-xs"></i>
                     </button>
-                    <button v-if="!ct.isSelf && portal.hasPerm('POST /api/docker/container/:id/action')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleContainerAction(ct, 'remove')">
+                    <button v-if="!ct.isSelf && portal.hasPerm('POST /api/docker/container/:id/action')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="handleContainerAction(ct, 'remove')">
                       <i class="fas fa-trash text-xs"></i>
                     </button>
                   </div>
@@ -372,8 +380,8 @@ export default toNative(Containers)
               <button v-if="ct.state === 'running' && portal.hasPerm('GET /api/docker/container/:id/exec')" class="btn-icon btn-icon-teal" :title="$t('终端')" @click="$router.push({ path: '/docker/container/' + ct.id + '/exec' })">
                 <i class="fas fa-terminal text-xs"></i><span class="text-xs ml-1">{{ $t('终端') }}</span>
               </button>
-              <button v-if="ct.state !== 'running' && portal.hasPerm('POST /api/docker/container/:id/action')" class="btn-icon btn-icon-emerald" :title="$t('启动')" @click="handleContainerAction(ct, 'start')">
-                <i class="fas fa-play text-xs"></i><span class="text-xs ml-1">{{ $t('启动') }}</span>
+              <button v-if="ct.state !== 'running' && portal.hasPerm('POST /api/docker/container/:id/action')" class="btn-icon btn-icon-emerald" :disabled="ct.state === 'paused' && loading" :title="startOrResumeLabel(ct)" @click="handleContainerAction(ct, startOrResumeAction(ct))">
+                <i class="fas fa-play text-xs"></i><span class="text-xs ml-1">{{ startOrResumeLabel(ct) }}</span>
               </button>
               <button v-if="!ct.isSelf && ct.state === 'running' && portal.hasPerm('POST /api/docker/container/:id/action')" class="btn-icon btn-icon-blue" :title="$t('重启')" @click="handleContainerAction(ct, 'restart')">
                 <i class="fas fa-rotate text-xs"></i><span class="text-xs ml-1">{{ $t('重启') }}</span>

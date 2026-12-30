@@ -221,7 +221,7 @@ export default toNative(AccountPasskeys)
         <div class="empty-state" role="status">
           <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
           <p class="empty-state-title mb-2">{{ $t('加载失败') }}</p>
-          <button type="button" class="btn btn-secondary" @click="loadPasskeyCredentials">{{ $t('重试') }}</button>
+          <button type="button" class="btn btn-secondary" @click="loadPasskeyCredentials"><i class="fas fa-rotate" aria-hidden="true"></i>{{ $t('重试') }}</button>
         </div>
       </div>
       <div v-else-if="filteredCredentials.length === 0" class="card-body">
@@ -258,7 +258,7 @@ export default toNative(AccountPasskeys)
                 <td v-if="canRename || canDelete" class="px-4 py-3">
                   <div class="table-actions">
                     <button v-if="canRename" type="button" class="btn-icon btn-icon-blue" :title="$t('重命名')" :aria-label="$t('重命名')" @click="startRename(cred)">
-                      <i class="fas fa-pen text-xs"></i>
+                      <i class="fas fa-pen-to-square text-xs" aria-hidden="true"></i>
                     </button>
                     <button v-if="canDelete" type="button" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="handleDeletePasskey(cred.idBase64)">
                       <i class="fas fa-trash text-xs"></i>
@@ -282,7 +282,7 @@ export default toNative(AccountPasskeys)
             </div>
             <div v-if="canRename || canDelete" class="card-actions">
               <button v-if="canRename" type="button" class="btn-icon btn-icon-blue" @click="startRename(cred)">
-                <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('重命名') }}</span>
+                <i class="fas fa-pen-to-square text-xs" aria-hidden="true"></i><span class="text-xs ml-1">{{ $t('重命名') }}</span>
               </button>
               <button v-if="canDelete" type="button" class="btn-icon btn-icon-red" @click="handleDeletePasskey(cred.idBase64)">
                 <i class="fas fa-trash text-xs"></i><span class="text-xs ml-1">{{ $t('删除') }}</span>

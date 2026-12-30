@@ -319,11 +319,11 @@ export default toNative(Routes)
                 <td class="px-4 py-3"><span :class="getRouteUpstreamTagClass(row.route)" :title="getRouteUpstreamTitle(row.route)" class="code-chip">{{ getRouteUpstreamLabel(row.route) }}</span></td>
                 <td class="px-4 py-3">
                   <div class="table-actions">
-                    <button v-if="portal.hasPerm('PATCH /api/apisix/route/:id/status')" :class="['btn-icon', row.route.status === 1 ? 'btn-icon-amber' : 'btn-icon-emerald']" :title="row.route.status === 1 ? $t('禁用') : $t('启用')" @click="toggleStatus(row.route)">
-                      <i :class="row.route.status === 1 ? 'fas fa-ban' : 'fas fa-play'" class="text-xs"></i>
+                    <button v-if="portal.hasPerm('PATCH /api/apisix/route/:id/status')" :class="['btn-icon', row.route.status === 1 ? 'btn-icon-amber' : 'btn-icon-emerald']" :title="row.route.status === 1 ? $t('禁用') : $t('启用')" :aria-label="row.route.status === 1 ? $t('禁用') : $t('启用')" @click="toggleStatus(row.route)">
+                      <i :class="row.route.status === 1 ? 'fas fa-toggle-off' : 'fas fa-toggle-on'" class="text-xs"></i>
                     </button>
-                    <button v-if="canEditRoute" class="btn-icon btn-icon-indigo" :title="$t('编辑')" @click="openEditModal(row.route)"><i class="fas fa-pen text-xs"></i></button>
-                    <button v-if="portal.hasPerm('DELETE /api/apisix/route/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="deleteRoute(row.route)"><i class="fas fa-trash text-xs"></i></button>
+                    <button v-if="canEditRoute" class="btn-icon btn-icon-indigo" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(row.route)"><i class="fas fa-pen text-xs"></i></button>
+                    <button v-if="portal.hasPerm('DELETE /api/apisix/route/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteRoute(row.route)"><i class="fas fa-trash text-xs"></i></button>
                   </div>
                 </td>
               </tr>
@@ -379,7 +379,7 @@ export default toNative(Routes)
             <!-- 底部：操作按钮 -->
             <div class="card-actions">
               <button v-if="portal.hasPerm('PATCH /api/apisix/route/:id/status')" :class="['btn-icon', row.route.status === 1 ? 'btn-icon-amber' : 'btn-icon-emerald']" :title="row.route.status === 1 ? $t('禁用') : $t('启用')" @click="toggleStatus(row.route)">
-                <i :class="row.route.status === 1 ? 'fas fa-ban' : 'fas fa-play'" class="text-xs"></i><span class="text-xs ml-1">{{ row.route.status === 1 ? $t('禁用') : $t('启用') }}</span>
+                <i :class="row.route.status === 1 ? 'fas fa-toggle-off' : 'fas fa-toggle-on'" class="text-xs"></i><span class="text-xs ml-1">{{ row.route.status === 1 ? $t('禁用') : $t('启用') }}</span>
               </button>
               <button v-if="canEditRoute" class="btn-icon btn-icon-indigo" :title="$t('编辑')" @click="openEditModal(row.route)">
                 <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>

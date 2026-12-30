@@ -71,7 +71,7 @@ class UploadNodeItem extends Vue {
                         cancelled > 0 ? h('span', { class: 'text-slate-300 ml-1.5' }, t('{0} 已取消', cancelled)) : null,
                     ]),
                     depth === 0 && !allFinished ? actionBtn(t('取消上传'), 'fa-xmark', 'cancel') : null,
-                    depth === 0 && hasFailed ? actionBtn(t('重试失败项'), 'fa-rotate-right', 'retry') : null,
+                    depth === 0 && hasFailed ? actionBtn(t('重试失败项'), 'fa-rotate', 'retry') : null,
                     depth === 0 && hasCancelled ? actionBtn(t('清理已取消'), 'fa-broom', 'clearCancelled') : null,
                 ]),
                 dir.expanded
@@ -125,7 +125,7 @@ class UploadNodeItem extends Vue {
                         }, file.error ? file.error : t('已取消')),
                 ]),
                 depth === 0 && !file.done && !file.cancelled ? actionBtn(t('取消上传'), 'fa-xmark', 'cancel') : null,
-                depth === 0 && file.error ? actionBtn(t('重试'), 'fa-rotate-right', 'retry') : null,
+                depth === 0 && file.error ? actionBtn(t('重试'), 'fa-rotate', 'retry') : null,
                 depth === 0 && file.cancelled ? actionBtn(t('清理'), 'fa-broom', 'clearCancelled') : null,
             ])
         }

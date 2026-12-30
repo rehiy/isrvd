@@ -581,7 +581,7 @@ export default toNative(LoginRunner)
       <div v-if="gameOver" class="absolute inset-0 flex flex-col items-center justify-center rounded-xl translucent-surface">
         <p role="status" class="text-sm font-semibold text-slate-700">{{ $t('游戏结束') }}</p>
         <button type="button" class="btn btn-primary btn-sm mt-2" @click.stop="startGame(true)">
-          <i class="fas fa-rotate-right text-xs" aria-hidden="true"></i>
+          <i class="fas fa-rotate text-xs" aria-hidden="true"></i>
           {{ $t('再玩一次') }}
         </button>
       </div>

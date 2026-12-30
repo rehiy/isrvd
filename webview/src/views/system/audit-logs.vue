@@ -260,8 +260,9 @@ export default toNative(AuditLogs)
               </td>
               <!-- Body -->
               <td class="px-4 py-3 max-w-[200px]">
-                <button v-if="log.body" class="text-left w-full group" @click="showDetail(log)">
-                  <code class="text-xs text-slate-600 font-mono truncate block group-hover:text-primary-600 transition-colors">{{ formatBody(log.body) }}</code>
+                <button v-if="log.body" type="button" class="btn-icon btn-icon-slate max-w-full gap-1.5 text-left" :title="$t('查看详情')" @click="showDetail(log)">
+                  <i class="fas fa-circle-info text-xs shrink-0" aria-hidden="true"></i>
+                  <code class="text-xs font-mono truncate">{{ formatBody(log.body) }}</code>
                 </button>
                 <span v-else class="text-xs text-slate-300">-</span>
               </td>
@@ -309,9 +310,9 @@ export default toNative(AuditLogs)
           <!-- Body -->
           <div v-if="log.body" class="card-prop-row">
             <span class="prop-label">Body</span>
-            <button class="flex items-center gap-1 min-w-0" @click="showDetail(log)">
-              <code class="text-xs text-slate-600 font-mono truncate">{{ formatBody(log.body) }}</code>
-              <i class="fas fa-arrow-up-right-from-square text-xs text-primary-500 flex-shrink-0"></i>
+            <button type="button" class="btn-icon btn-icon-slate min-w-0 gap-1.5 text-left" :title="$t('查看详情')" @click="showDetail(log)">
+              <i class="fas fa-circle-info text-xs shrink-0" aria-hidden="true"></i>
+              <code class="text-xs font-mono truncate">{{ formatBody(log.body) }}</code>
             </button>
           </div>
 

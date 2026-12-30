@@ -44,7 +44,7 @@ export default toNative(ServiceScaleModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('服务扩缩容')" :loading="modalLoading" confirm-class="btn-emerald" @confirm="handleConfirm">
+  <BaseModal v-model="isOpen" :title="$t('服务扩缩容')" :loading="modalLoading" confirm-class="btn-indigo" @confirm="handleConfirm">
     <div v-if="service" class="space-y-4">
       <div>
         <label class="form-label">{{ $t('服务') }}</label>

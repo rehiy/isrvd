@@ -51,7 +51,7 @@ export default toNative(ZipModal)
   >
     <div v-if="file" class="text-center">
       <div class="empty-state-icon bg-amber-100 mx-auto">
-        <i class="fas fa-file-archive text-3xl text-amber-500" aria-hidden="true"></i>
+        <i class="fas fa-file-zipper text-3xl text-amber-500" aria-hidden="true"></i>
       </div>
       <p class="text-lg text-slate-700 break-words">
         {{ $t('确定要压缩') }} <strong class="text-slate-900">{{ file.name }}</strong> {{ $t('吗？') }}

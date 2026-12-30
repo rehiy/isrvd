@@ -77,7 +77,7 @@ class CaddyRaw extends Vue {
             title: this.$t('提交完整配置'),
             message: this.$t('将整体替换 Caddy 当前运行配置，请确认编辑内容无误。'),
             icon: 'fa-cloud-arrow-up',
-            iconColor: 'slate',
+            iconColor: 'blue',
             confirmText: this.$t('确认提交'),
             onConfirm: async () => {
                 if (!this.canSave) {

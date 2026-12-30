@@ -57,7 +57,7 @@ export default toNative(UnzipModal)
     <div v-if="file" class="space-y-4">
       <div class="text-center">
         <div class="empty-state-icon bg-amber-100 mx-auto">
-          <i class="fas fa-expand-arrows-alt text-3xl text-amber-500" aria-hidden="true"></i>
+          <i class="fas fa-box-open text-3xl text-amber-500" aria-hidden="true"></i>
         </div>
         <p class="text-lg text-slate-700 break-words">
           {{ $t('确定要解压') }} <strong class="text-slate-900">{{ file.name }}</strong> {{ $t('吗？') }}

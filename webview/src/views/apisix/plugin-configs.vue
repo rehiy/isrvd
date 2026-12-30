@@ -194,10 +194,10 @@ export default toNative(PluginConfigs)
               <td class="td-text whitespace-nowrap">{{ formatTs(config.create_time) }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('PUT /api/apisix/plugin-config/:id')" class="btn-icon btn-icon-rose" :title="$t('编辑')" @click="openEditModal(config)">
+                  <button v-if="portal.hasPerm('PUT /api/apisix/plugin-config/:id')" class="btn-icon btn-icon-rose" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(config)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
-                  <button v-if="portal.hasPerm('DELETE /api/apisix/plugin-config/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="deleteConfig(config)">
+                  <button v-if="portal.hasPerm('DELETE /api/apisix/plugin-config/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteConfig(config)">
                     <i class="fas fa-trash text-xs"></i>
                   </button>
                 </div>

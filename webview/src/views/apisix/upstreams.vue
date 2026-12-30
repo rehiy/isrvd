@@ -219,10 +219,10 @@ export default toNative(Upstreams)
               <td class="td-text whitespace-nowrap">{{ formatTs(upstream.create_time) }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('PUT /api/apisix/upstream/:id')" class="btn-icon btn-icon-emerald" :title="$t('编辑')" @click="openEditModal(upstream)">
+                  <button v-if="portal.hasPerm('PUT /api/apisix/upstream/:id')" class="btn-icon btn-icon-emerald" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(upstream)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
-                  <button v-if="portal.hasPerm('DELETE /api/apisix/upstream/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="deleteUpstream(upstream)">
+                  <button v-if="portal.hasPerm('DELETE /api/apisix/upstream/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteUpstream(upstream)">
                     <i class="fas fa-trash text-xs"></i>
                   </button>
                 </div>

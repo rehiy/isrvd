@@ -318,7 +318,7 @@ export default toNative(Images)
       <div class="empty-state" role="status">
         <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
         <p class="empty-state-title mb-2">{{ $t('加载失败') }}</p>
-        <button type="button" class="btn btn-secondary" @click="loadImages">{{ $t('重试') }}</button>
+        <button type="button" class="btn btn-secondary" @click="loadImages"><i class="fas fa-rotate" aria-hidden="true"></i>{{ $t('重试') }}</button>
       </div>
     </div>
 
@@ -370,19 +370,19 @@ export default toNative(Images)
               <td class="td-text whitespace-nowrap">{{ formatTime(new Date(img.created * 1000).toISOString()) }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('GET /api/docker/image/:id')" class="btn-icon btn-icon-slate" :title="$t('查看详情')" @click="$router.push('/docker/image/' + img.id)">
+                  <button v-if="portal.hasPerm('GET /api/docker/image/:id')" class="btn-icon btn-icon-slate" :title="$t('查看详情')" :aria-label="$t('查看详情')" @click="$router.push('/docker/image/' + img.id)">
                     <i class="fas fa-circle-info text-xs"></i>
                   </button>
-                  <button v-if="portal.hasPerm('POST /api/docker/image/:id/tag')" class="btn-icon btn-icon-blue" :title="$t('打标签')" @click="tagModalRef?.show(img)">
+                  <button v-if="portal.hasPerm('POST /api/docker/image/:id/tag')" class="btn-icon btn-icon-blue" :title="$t('打标签')" :aria-label="$t('打标签')" @click="tagModalRef?.show(img)">
                     <i class="fas fa-tag text-xs"></i>
                   </button>
-                  <button v-if="portal.hasPerm('POST /api/docker/image/pull')" class="btn-icon btn-icon-blue" :title="$t('拉取（更新）')" @click="pullImage(img)">
+                  <button v-if="portal.hasPerm('POST /api/docker/image/pull')" class="btn-icon btn-icon-blue" :title="$t('拉取（更新）')" :aria-label="$t('拉取（更新）')" @click="pullImage(img)">
                     <i class="fas fa-download text-xs"></i>
                   </button>
-                  <button v-if="portal.hasPerm('POST /api/docker/image/push')" :disabled="registries.length === 0" class="btn-icon btn-icon-indigo" :title="registries.length === 0 ? $t('暂无可用私有仓库') : $t('推送到仓库')" @click="openPush(img)">
+                  <button v-if="portal.hasPerm('POST /api/docker/image/push')" :disabled="registries.length === 0" class="btn-icon btn-icon-blue" :title="registries.length === 0 ? $t('暂无可用私有仓库') : $t('推送到仓库')" :aria-label="registries.length === 0 ? $t('暂无可用私有仓库') : $t('推送到仓库')" @click="openPush(img)">
                     <i class="fas fa-upload text-xs"></i>
                   </button>
-                  <button v-if="portal.hasPerm('POST /api/docker/image/:id/action')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleImageAction(img, 'remove')">
+                  <button v-if="portal.hasPerm('POST /api/docker/image/:id/action')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="handleImageAction(img, 'remove')">
                     <i class="fas fa-trash text-xs"></i>
                   </button>
                 </div>
@@ -437,7 +437,7 @@ export default toNative(Images)
             <button v-if="portal.hasPerm('POST /api/docker/image/pull')" class="btn-icon btn-icon-blue" :title="$t('拉取（更新）')" @click="pullImage(img)">
               <i class="fas fa-download text-xs"></i><span class="text-xs ml-1">{{ $t('拉取') }}</span>
             </button>
-            <button v-if="portal.hasPerm('POST /api/docker/image/push')" :disabled="registries.length === 0" class="btn-icon btn-icon-indigo" :title="registries.length === 0 ? $t('暂无可用私有仓库') : $t('推送到仓库')" @click="openPush(img)">
+            <button v-if="portal.hasPerm('POST /api/docker/image/push')" :disabled="registries.length === 0" class="btn-icon btn-icon-blue" :title="registries.length === 0 ? $t('暂无可用私有仓库') : $t('推送到仓库')" @click="openPush(img)">
               <i class="fas fa-upload text-xs"></i><span class="text-xs ml-1">{{ $t('推送') }}</span>
             </button>
             <button v-if="portal.hasPerm('POST /api/docker/image/:id/action')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleImageAction(img, 'remove')">

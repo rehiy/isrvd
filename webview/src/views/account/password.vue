@@ -166,7 +166,7 @@ export default toNative(AccountPassword)
         class="btn btn-indigo shrink-0 whitespace-nowrap max-md:w-9 max-md:px-0"
         :title="$t('保存')"
       >
-        <i :class="passwordLoading ? 'fas fa-spinner fa-spin' : 'fas fa-save'" aria-hidden="true"></i>
+        <i :class="passwordLoading ? 'fas fa-spinner fa-spin' : 'fas fa-floppy-disk'" aria-hidden="true"></i>
         <span class="max-md:sr-only">{{ $t('保存') }}</span>
       </button>
     </div>
@@ -232,7 +232,7 @@ export default toNative(AccountPassword)
                     class="input font-mono flex-1 min-w-0"
                     :placeholder="$t('请输入 App 中的 6 位验证码')"
                   />
-                  <button type="button" class="btn btn-indigo shrink-0" :disabled="twoFactorLoading || !totpSetup.code" :aria-busy="twoFactorLoading" @click="handleTOTPEnable">
+                  <button type="button" class="btn btn-emerald shrink-0" :disabled="twoFactorLoading || !totpSetup.code" :aria-busy="twoFactorLoading" @click="handleTOTPEnable">
                     <i :class="twoFactorLoading ? 'fas fa-spinner fa-spin' : 'fas fa-check'" aria-hidden="true"></i>
                     {{ $t('绑定') }}
                   </button>
@@ -253,7 +253,7 @@ export default toNative(AccountPassword)
                 class="input font-mono flex-1 min-w-0"
                 :placeholder="$t('请输入认证器中的 6 位验证码')"
               />
-              <button type="button" class="btn btn-danger shrink-0" :disabled="twoFactorLoading || !totpDisableCode" :aria-busy="twoFactorLoading" @click="handleTOTPDisable">
+              <button type="button" class="btn btn-amber shrink-0" :disabled="twoFactorLoading || !totpDisableCode" :aria-busy="twoFactorLoading" @click="handleTOTPDisable">
                 <i :class="twoFactorLoading ? 'fas fa-spinner fa-spin' : 'fas fa-ban'" aria-hidden="true"></i>
                 {{ $t('禁用') }}
               </button>

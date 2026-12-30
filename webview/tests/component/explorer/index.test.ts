@@ -59,6 +59,40 @@ describe('component/explorer', () => {
         }
     })
 
+    it('uses the same action icons in desktop and mobile layouts', async () => {
+        const files = ['docs', 'a.txt', 'b.zip'].map((name, index) => ({
+            name, path: '/' + name, size: 10, mode: '-rw-r--r--', modeOctal: '644', modTime: '', isDir: index === 0,
+        }))
+        const adapter = {
+            ...stubAdapter as unknown as ExplorerAdapter,
+            can: { mkdir: true, createFile: true, rename: true, zip: true, unzip: true, readFile: true, writeFile: true },
+            list: async () => ({ path: '/', files }),
+        }
+        const wrapper = mount(Panel, {
+            props: { adapter, showMobileView: true, showBatchOps: true },
+            global: { plugins: [createPinia()], mocks: { $t: (key: string) => key }, stubs: { Teleport: true } },
+        })
+        try {
+            await flushPromises()
+            expect(wrapper.findAll('button .fa-folder-plus')).toHaveLength(2)
+            expect(wrapper.findAll('button .fa-file-circle-plus')).toHaveLength(2)
+            for (const layout of ['.table-actions', '.card-actions']) {
+                for (const [label, icon] of [['编辑', 'fa-pen'], ['压缩', 'fa-file-zipper'], ['解压', 'fa-box-open'], ['重命名 / 移动', 'fa-pen-to-square']]) {
+                    const action = wrapper.findAll(`${layout} button`).find(button => button.attributes('title') === label || button.text() === label)
+                    expect(action?.find(`.${icon}`).exists(), `${layout}: ${label}`).toBe(true)
+                }
+            }
+            await wrapper.get('thead input').setValue(true)
+            const batchMove = wrapper.findAll('button').filter(button => button.text().startsWith('移动 ') || button.attributes('title') === '移动 {0} 项')
+            expect(batchMove).toHaveLength(2)
+            for (const button of batchMove) {
+                expect(button.find('.fa-file-export').exists()).toBe(true)
+            }
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('exports the shared panel', () => {
         expectVueComponent(Panel, 'panel.vue', { adapter: stubAdapter })
     })

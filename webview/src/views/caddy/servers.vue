@@ -231,11 +231,12 @@ export default toNative(CaddyServers)
                     :disabled="Boolean(editingServer)"
                     :aria-busy="editingServer === serverID(server)"
                     :title="$t('编辑')"
+                    :aria-label="$t('编辑')"
                     @click="openEditModal(server)"
                   >
                     <i :class="['fas text-xs', editingServer === serverID(server) ? 'fa-spinner fa-spin' : 'fa-pen']"></i>
                   </button>
-                  <button v-if="canDeleteServer(server) && canDeleteServers" class="btn-icon btn-icon-red" :title="$t('删除')" @click="deleteServer(server)">
+                  <button v-if="canDeleteServer(server) && canDeleteServers" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteServer(server)">
                     <i class="fas fa-trash text-xs"></i>
                   </button>
                   <span v-else-if="canDeleteServers" :title="deleteDisabledTitle(server)">

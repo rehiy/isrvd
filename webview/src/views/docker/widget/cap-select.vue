@@ -215,7 +215,7 @@ export default toNative(CapSelect)
           class="btn btn-ghost btn-sm"
           @click="clearAll"
         >
-          <i class="fas fa-trash-alt"></i>{{ $t('清空') }}
+          <i class="fas fa-xmark"></i>{{ $t('清空') }}
         </button>
       </div>
     </template>

@@ -54,7 +54,7 @@ describe('views/compose', () => {
         try {
             const portal = wrapper.vm.portal
             const compose = wrapper.get('textarea[aria-label="compose.yml"]')
-            const deployButtons = wrapper.findAll<HTMLButtonElement>('.page-toolbar .btn-amber')
+            const deployButtons = wrapper.findAll<HTMLButtonElement>('.page-toolbar button[aria-busy]')
             expect(deployButtons).toHaveLength(2)
             expect(wrapper.find('.page-toolbar [role="status"]').exists()).toBe(false)
             expect(deployButtons.every(button => !button.element.disabled)).toBe(true)
@@ -84,7 +84,7 @@ describe('views/compose', () => {
         const wrapper = mountDeploy('swarm')
         try {
             await wrapper.get('textarea[aria-label="compose.yml"]').setValue('name: sample\nservices: {}')
-            const button = wrapper.get<HTMLButtonElement>('.toolbar-desktop .btn-amber')
+            const button = wrapper.get<HTMLButtonElement>('.toolbar-desktop button[aria-busy]')
             const portal = wrapper.vm.portal
             const submit = async () => {
                 await button.trigger('click')
@@ -216,13 +216,13 @@ describe('views/compose', () => {
                 await wrapper.get('textarea[aria-label=".env"]').setValue('MODE=staging')
                 await wrapper.get('textarea[aria-label=".env"]').setValue('')
             }
-            const confirm = wrapper.get<HTMLButtonElement>('.toolbar-desktop button.btn-amber')
+            const confirm = wrapper.get<HTMLButtonElement>('.toolbar-desktop button[aria-busy]')
             expect(confirm.element.disabled).toBe(false)
             confirm.element.click()
             confirm.element.click()
             await flushPromises()
             expect(deploy).toHaveBeenCalledExactlyOnceWith({ content: 'name: sample\nservices: {}', envContent: editEnv ? '' : undefined, initURL: undefined, initFile: undefined })
-            const busyConfirm = wrapper.get<HTMLButtonElement>('.toolbar-desktop button.btn-amber')
+            const busyConfirm = wrapper.get<HTMLButtonElement>('.toolbar-desktop button[aria-busy]')
             expect(busyConfirm.text()).toBe('部署')
             expect(busyConfirm.attributes('aria-busy')).toBe('true')
             expect(busyConfirm.find('.fa-spinner').exists()).toBe(true)

@@ -5,6 +5,15 @@ import { usePortal } from '@/stores'
 
 import BaseModal from '@/component/modal.vue'
 
+const confirmTones: Record<string, { background: string; foreground: string; button: string }> = {
+    blue: { background: 'bg-blue-100', foreground: 'text-blue-700', button: 'btn-blue' },
+    emerald: { background: 'bg-emerald-100', foreground: 'text-emerald-700', button: 'btn-emerald' },
+    amber: { background: 'bg-amber-100', foreground: 'text-amber-700', button: 'btn-amber' },
+    red: { background: 'bg-red-100', foreground: 'text-red-700', button: 'btn-danger' },
+    slate: { background: 'bg-slate-100', foreground: 'text-slate-700', button: 'btn-secondary' }
+}
+const fallbackTone = { ...confirmTones.blue, button: 'btn-primary' }
+
 @Component({
     components: { BaseModal }
 })
@@ -18,15 +27,9 @@ class ConfirmModal extends Vue {
             .map((text, index) => ({ text, strong: index % 2 === 1 }))
     }
 
-    get iconColorClass() {
-        const colors: Record<string, string> = {
-            blue: 'bg-blue-100 text-blue-500',
-            emerald: 'bg-emerald-100 text-emerald-500',
-            amber: 'bg-amber-100 text-amber-500',
-            red: 'bg-red-100 text-red-500',
-            slate: 'bg-slate-100 text-slate-500'
-        }
-        return colors[this.portal.confirm.iconColor] || colors.blue
+    get tone() {
+        const { iconColor } = this.portal.confirm
+        return Object.prototype.hasOwnProperty.call(confirmTones, iconColor) ? confirmTones[iconColor] : fallbackTone
     }
 }
 
@@ -38,22 +41,22 @@ export default toNative(ConfirmModal)
     :model-value="portal.confirm.show"
     :title="$t(portal.confirm.title)"
     :loading="portal.confirm.loading"
-    :confirm-class="portal.confirm.danger ? 'btn-danger' : 'btn-primary'"
+    :confirm-class="portal.confirm.danger ? 'btn-danger' : tone.button"
     max-width-class="max-w-lg"
     @cancel="portal.closeConfirm"
     @confirm="portal.handleConfirm"
     @update:model-value="!$event && portal.closeConfirm()"
   >
     <div class="text-center">
-      <div class="empty-state-icon mx-auto" :class="iconColorClass.split(' ')[0]">
-        <i class="fas text-3xl" :class="[portal.confirm.icon, iconColorClass.split(' ')[1]]"></i>
+      <div class="empty-state-icon mx-auto" :class="tone.background">
+        <i class="fas text-3xl" :class="[portal.confirm.icon, tone.foreground]" aria-hidden="true"></i>
       </div>
       <p class="text-lg text-slate-700 break-words">
         <template v-for="(part, index) in messageParts" :key="index"><strong v-if="part.strong" class="text-slate-900">{{ part.text }}</strong><template v-else>{{ part.text }}</template></template>
       </p>
     </div>
 
-    <template v-if="portal.confirm.danger" #footer-note>
+    <template v-if="portal.confirm.showIrreversibleWarning" #footer-note>
       <p class="text-red-600">
         <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>
         {{ $t('此操作不可恢复') }}

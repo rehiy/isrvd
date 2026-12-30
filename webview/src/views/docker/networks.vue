@@ -70,18 +70,18 @@ class Networks extends Vue {
         this.$router.push('/docker/network/' + net.id)
     }
 
-    canDeleteNetwork(net: DockerNetworkInfo) {
-        const undeletableNames = ['bridge', 'host', 'none']
-        return !undeletableNames.includes(net.name)
+    protectedNetworkName(net: DockerNetworkInfo) {
+        switch (net.name) {
+            case 'bridge': return this.$t('默认桥接网络')
+            case 'host': return this.$t('主机网络')
+            case 'none': return this.$t('空网络')
+            default: return undefined
+        }
     }
 
-    getDeleteDisabledReason(net: DockerNetworkInfo) {
-        const networkNames: Record<string, string> = {
-            bridge: this.$t('默认桥接网络'),
-            host: this.$t('主机网络'),
-            none: this.$t('空网络')
-        }
-        return this.$t('{0}不可删除', networkNames[net.name] || '系统网络')
+    deleteNetworkTitle(net: DockerNetworkInfo) {
+        const name = this.protectedNetworkName(net)
+        return name === undefined ? this.$t('删除') : this.$t('{0}不可删除', name)
     }
 
     // ─── 生命周期 ───
@@ -195,13 +195,10 @@ export default toNative(Networks)
               <td class="td-text">{{ net.scope }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('GET /api/docker/network/:id')" class="btn-icon btn-icon-slate" :title="$t('详情')" @click="viewNetworkDetail(net)">
+                  <button v-if="portal.hasPerm('GET /api/docker/network/:id')" class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="viewNetworkDetail(net)">
                     <i class="fas fa-circle-info text-xs"></i>
                   </button>
-                  <button v-if="canDeleteNetwork(net) && portal.hasPerm('POST /api/docker/network/:id/action')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleNetworkAction(net, 'remove')">
-                    <i class="fas fa-trash text-xs"></i>
-                  </button>
-                  <button v-else disabled class="btn-icon btn-icon-red" :title="getDeleteDisabledReason(net)">
+                  <button v-if="portal.hasPerm('POST /api/docker/network/:id/action')" :disabled="protectedNetworkName(net) !== undefined" class="btn-icon btn-icon-red" :title="deleteNetworkTitle(net)" :aria-label="deleteNetworkTitle(net)" @click="handleNetworkAction(net, 'remove')">
                     <i class="fas fa-trash text-xs"></i>
                   </button>
                 </div>
@@ -246,10 +243,7 @@ export default toNative(Networks)
             <button v-if="portal.hasPerm('GET /api/docker/network/:id')" class="btn-icon btn-icon-slate" :title="$t('详情')" @click="viewNetworkDetail(net)">
               <i class="fas fa-circle-info text-xs"></i><span class="text-xs ml-1">{{ $t('详情') }}</span>
             </button>
-            <button v-if="canDeleteNetwork(net) && portal.hasPerm('POST /api/docker/network/:id/action')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleNetworkAction(net, 'remove')">
-              <i class="fas fa-trash text-xs"></i><span class="text-xs ml-1">{{ $t('删除') }}</span>
-            </button>
-            <button v-else disabled class="btn-icon btn-icon-red" :title="getDeleteDisabledReason(net)">
+            <button v-if="portal.hasPerm('POST /api/docker/network/:id/action')" :disabled="protectedNetworkName(net) !== undefined" class="btn-icon btn-icon-red" :title="deleteNetworkTitle(net)" @click="handleNetworkAction(net, 'remove')">
               <i class="fas fa-trash text-xs"></i><span class="text-xs ml-1">{{ $t('删除') }}</span>
             </button>
           </div>

@@ -180,10 +180,10 @@ export default toNative(Volumes)
               <td class="td-text whitespace-nowrap">{{ formatTime(vol.createdAt) }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('GET /api/docker/volume/:name')" class="btn-icon btn-icon-slate" :title="$t('详情')" @click="viewVolumeDetail(vol)">
+                  <button v-if="portal.hasPerm('GET /api/docker/volume/:name')" class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="viewVolumeDetail(vol)">
                     <i class="fas fa-circle-info text-xs"></i>
                   </button>
-                  <button v-if="portal.hasPerm('POST /api/docker/volume/:name/action')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleVolumeAction(vol, 'remove')">
+                  <button v-if="portal.hasPerm('POST /api/docker/volume/:name/action')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="handleVolumeAction(vol, 'remove')">
                     <i class="fas fa-trash text-xs"></i>
                   </button>
                 </div>

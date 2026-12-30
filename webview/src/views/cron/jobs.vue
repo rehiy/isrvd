@@ -271,26 +271,25 @@ export default toNative(CronJobs)
                 <span class="badge-sm font-mono bg-slate-100 text-slate-700">{{ job.type }}</span>
               </td>
               <td class="px-4 py-3 whitespace-nowrap">
-                <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" :title="job.enabled ? $t('点击禁用') : $t('点击启用')" type="button" class="btn btn-ghost btn-sm" :class="runtimeStatusClass(job)" :disabled="togglingJobs.has(job.id)" :aria-busy="togglingJobs.has(job.id)" @click="toggleEnabled(job)">
-                  <i v-if="togglingJobs.has(job.id)" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
-                  {{ runtimeStatusText(job) }}
-                </button>
-                <span v-else class="text-xs" :class="runtimeStatusClass(job)">{{ runtimeStatusText(job) }}</span>
+                <span class="text-xs" :class="runtimeStatusClass(job)">{{ runtimeStatusText(job) }}</span>
               </td>
               <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">{{ formatTime(job.nextRun) }}</td>
               <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">{{ formatTime(job.lastRun) }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('POST /api/cron/jobs/:id/run') && canOperateJob(job)" class="btn-icon btn-icon-emerald" :title="$t('立即执行')" :disabled="runningJobs.has(job.id)" :aria-busy="runningJobs.has(job.id)" @click="runNow(job)">
+                  <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" type="button" class="btn-icon" :class="job.enabled ? 'btn-icon-amber' : 'btn-icon-emerald'" :title="job.enabled ? $t('禁用') : $t('启用')" :aria-label="job.enabled ? $t('禁用') : $t('启用')" :disabled="togglingJobs.has(job.id)" :aria-busy="togglingJobs.has(job.id)" @click="toggleEnabled(job)">
+                    <i class="fas text-xs" :class="togglingJobs.has(job.id) ? 'fa-spinner fa-spin' : (job.enabled ? 'fa-toggle-off' : 'fa-toggle-on')" aria-hidden="true"></i>
+                  </button>
+                  <button v-if="portal.hasPerm('POST /api/cron/jobs/:id/run') && canOperateJob(job)" class="btn-icon btn-icon-emerald" :title="$t('立即执行')" :aria-label="$t('立即执行')" :disabled="runningJobs.has(job.id)" :aria-busy="runningJobs.has(job.id)" @click="runNow(job)">
                     <i :class="runningJobs.has(job.id) ? 'fas fa-spinner fa-spin text-xs' : 'fas fa-play text-xs'"></i>
                   </button>
-                  <button v-if="portal.hasPerm('GET /api/cron/jobs/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('执行日志')" @click="openLogs(job)">
+                  <button v-if="portal.hasPerm('GET /api/cron/jobs/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('执行日志')" :aria-label="$t('执行日志')" @click="openLogs(job)">
                     <i class="fas fa-file-lines text-xs" aria-hidden="true"></i>
                   </button>
-                  <button v-if="portal.hasPerm('PUT /api/cron/jobs/:id') && canOperateJob(job)" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(job)">
+                  <button v-if="portal.hasPerm('PUT /api/cron/jobs/:id') && canOperateJob(job)" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(job)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
-                  <button v-if="portal.hasPerm('DELETE /api/cron/jobs/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="openDelete(job)">
+                  <button v-if="portal.hasPerm('DELETE /api/cron/jobs/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="openDelete(job)">
                     <i class="fas fa-trash text-xs"></i>
                   </button>
                 </div>
@@ -312,11 +311,7 @@ export default toNative(CronJobs)
                 <span class="item-subtitle-mono">{{ job.id }}</span>
               </div>
             </div>
-            <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" :title="job.enabled ? $t('点击禁用') : $t('点击启用')" type="button" class="btn btn-ghost btn-sm shrink-0" :class="runtimeStatusClass(job)" :disabled="togglingJobs.has(job.id)" :aria-busy="togglingJobs.has(job.id)" @click="toggleEnabled(job)">
-              <i v-if="togglingJobs.has(job.id)" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
-              {{ runtimeStatusText(job) }}
-            </button>
-            <span v-else class="text-xs font-medium flex-shrink-0" :class="runtimeStatusClass(job)">{{ runtimeStatusText(job) }}</span>
+            <span class="text-xs flex-shrink-0" :class="runtimeStatusClass(job)">{{ runtimeStatusText(job) }}</span>
           </div>
 
           <div class="text-xs">
@@ -343,10 +338,13 @@ export default toNative(CronJobs)
           </div>
 
           <div class="card-actions justify-end mt-3">
-            <button v-if="portal.hasPerm('POST /api/cron/jobs/:id/run') && canOperateJob(job)" class="btn-icon btn-icon-emerald" :title="$t('立即执行')" :disabled="runningJobs.has(job.id)" :aria-busy="runningJobs.has(job.id)" @click="runNow(job)"><i :class="runningJobs.has(job.id) ? 'fas fa-spinner fa-spin text-xs' : 'fas fa-play text-xs'"></i></button>
-            <button v-if="portal.hasPerm('GET /api/cron/jobs/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('执行日志')" @click="openLogs(job)"><i class="fas fa-file-lines text-xs" aria-hidden="true"></i></button>
-            <button v-if="portal.hasPerm('PUT /api/cron/jobs/:id') && canOperateJob(job)" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(job)"><i class="fas fa-pen text-xs"></i></button>
-            <button v-if="portal.hasPerm('DELETE /api/cron/jobs/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="openDelete(job)"><i class="fas fa-trash text-xs"></i></button>
+            <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" type="button" class="btn-icon" :class="job.enabled ? 'btn-icon-amber' : 'btn-icon-emerald'" :title="job.enabled ? $t('禁用') : $t('启用')" :aria-label="job.enabled ? $t('禁用') : $t('启用')" :disabled="togglingJobs.has(job.id)" :aria-busy="togglingJobs.has(job.id)" @click="toggleEnabled(job)">
+              <i class="fas text-xs" :class="togglingJobs.has(job.id) ? 'fa-spinner fa-spin' : (job.enabled ? 'fa-toggle-off' : 'fa-toggle-on')" aria-hidden="true"></i>
+            </button>
+            <button v-if="portal.hasPerm('POST /api/cron/jobs/:id/run') && canOperateJob(job)" class="btn-icon btn-icon-emerald" :title="$t('立即执行')" :aria-label="$t('立即执行')" :disabled="runningJobs.has(job.id)" :aria-busy="runningJobs.has(job.id)" @click="runNow(job)"><i :class="runningJobs.has(job.id) ? 'fas fa-spinner fa-spin text-xs' : 'fas fa-play text-xs'"></i></button>
+            <button v-if="portal.hasPerm('GET /api/cron/jobs/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('执行日志')" :aria-label="$t('执行日志')" @click="openLogs(job)"><i class="fas fa-file-lines text-xs" aria-hidden="true"></i></button>
+            <button v-if="portal.hasPerm('PUT /api/cron/jobs/:id') && canOperateJob(job)" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(job)"><i class="fas fa-pen text-xs"></i></button>
+            <button v-if="portal.hasPerm('DELETE /api/cron/jobs/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="openDelete(job)"><i class="fas fa-trash text-xs"></i></button>
           </div>
         </div>
       </div>

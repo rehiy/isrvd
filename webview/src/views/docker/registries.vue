@@ -174,7 +174,7 @@ export default toNative(Registries)
         <div class="empty-state" role="status">
           <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
           <p class="empty-state-title mb-2">{{ $t('加载失败') }}</p>
-          <button type="button" class="btn btn-secondary" @click="loadRegistries">{{ $t('重试') }}</button>
+          <button type="button" class="btn btn-secondary" @click="loadRegistries"><i class="fas fa-rotate" aria-hidden="true"></i>{{ $t('重试') }}</button>
         </div>
       </div>
 
@@ -252,10 +252,10 @@ export default toNative(Registries)
                 </td>
                 <td class="px-4 py-3">
                   <div class="table-actions">
-                    <button v-if="portal.hasPerm('PUT /api/docker/registry')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(reg)">
+                    <button v-if="portal.hasPerm('PUT /api/docker/registry')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(reg)">
                       <i class="fas fa-pen text-xs"></i>
                     </button>
-                    <button v-if="portal.hasPerm('DELETE /api/docker/registry')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleDelete(reg)">
+                    <button v-if="portal.hasPerm('DELETE /api/docker/registry')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="handleDelete(reg)">
                       <i class="fas fa-trash text-xs"></i>
                     </button>
                   </div>

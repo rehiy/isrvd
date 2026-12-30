@@ -41,7 +41,7 @@ export default toNative(MkdirRow)
       autofocus
     >
     <button type="submit" class="btn btn-primary" :disabled="loading || !name.trim()" :aria-busy="loading">
-      <i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-check'" aria-hidden="true"></i><span>{{ $t('新建') }}</span>
+      <i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-folder-plus'" aria-hidden="true"></i><span>{{ $t('新建') }}</span>
     </button>
     <button type="button" class="btn btn-secondary" :disabled="loading" @click="handleCancel">
       <i class="fas fa-xmark" aria-hidden="true"></i><span>{{ $t('取消') }}</span>

@@ -87,7 +87,7 @@ export default toNative(ConfigIntegrations)
             <div class="flex items-center justify-between">
               <span class="config-section-title">{{ $t('链接') }} {{ index + 1 }}</span>
               <button type="button" class="btn-icon btn-icon-red" :title="$t('删除链接')" @click="removeLink(index)">
-                <i class="fas fa-trash-can text-xs"></i>
+                <i class="fas fa-trash text-xs"></i>
               </button>
             </div>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">

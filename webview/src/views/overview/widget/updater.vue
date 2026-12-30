@@ -59,8 +59,12 @@ class SystemUpdater extends Vue {
         return this.selfContainer?.name ?? ''
     }
 
+    get upgradeBusy() {
+        return this.deploying || this.upgrading
+    }
+
     openUpdaterModal() {
-        if (this.deploying || this.upgrading) {
+        if (this.upgradeBusy) {
             return
         }
         this.updaterContainer = this.selfContainerName
@@ -70,7 +74,7 @@ class SystemUpdater extends Vue {
 
     // Docker 容器升级：部署临时 docker-updater 容器
     async handleDeployUpdater() {
-        if (this.deploying || this.upgrading) {
+        if (this.upgradeBusy) {
             return
         }
 
@@ -91,7 +95,7 @@ class SystemUpdater extends Vue {
     }
 
     async startUpgrade(submit: (signal: AbortSignal) => Promise<APIResponse>) {
-        if (this.deploying || this.upgrading || !this.version?.current) {
+        if (this.upgradeBusy || !this.version?.current) {
             return
         }
         const oldVersion = this.version.current
@@ -204,32 +208,20 @@ export default toNative(SystemUpdater)
           class="btn btn-secondary w-full xs:w-auto"
           :title="$t('查看更新日志')"
         >
-          <i class="fas fa-file-alt"></i>
+          <i class="fas fa-file-lines"></i>
           <span>{{ $t('更新日志') }}</span>
         </a>
-        <!-- Docker 容器升级（仅 Docker 环境） -->
         <button
-          v-if="selfContainer && portal.hasPerm('POST /api/docker/container')"
-          class="btn btn-emerald w-full xs:w-auto"
-          :title="$t('升级当前容器')"
-          :disabled="deploying || upgrading"
-          :aria-busy="deploying || upgrading"
-          @click="openUpdaterModal"
+          v-if="portal.hasPerm(selfContainer ? 'POST /api/docker/container' : 'POST /api/overview/upgrade')"
+          class="btn w-full xs:w-auto"
+          :class="selfContainer ? 'btn-emerald' : 'btn-primary'"
+          :title="selfContainer ? $t('升级当前容器') : $t('下载最新版本并重启')"
+          :disabled="upgradeBusy"
+          :aria-busy="upgradeBusy"
+          @click="selfContainer ? openUpdaterModal() : handleBinaryUpgrade()"
         >
-          <i class="fas fa-rotate-right" :class="{ 'fa-spin': deploying || upgrading }"></i>
-          <span>{{ $t('升级容器') }}</span>
-        </button>
-        <!-- 二进制原地升级 -->
-        <button
-          v-if="!selfContainer && portal.hasPerm('POST /api/overview/upgrade')"
-          class="btn btn-primary w-full xs:w-auto"
-          :title="$t('下载最新版本并重启')"
-          :disabled="deploying || upgrading"
-          :aria-busy="deploying || upgrading"
-          @click="handleBinaryUpgrade"
-        >
-          <i class="fas fa-rotate-right" :class="{ 'fa-spin': deploying || upgrading }"></i>
-          <span>{{ $t('升级二进制') }}</span>
+          <i class="fas" :class="upgradeBusy ? 'fa-spinner fa-spin' : 'fa-circle-up'" aria-hidden="true"></i>
+          <span>{{ selfContainer ? $t('升级容器') : $t('升级二进制') }}</span>
         </button>
       </div>
     </div>
@@ -238,7 +230,7 @@ export default toNative(SystemUpdater)
     <BaseModal
       v-model="updaterModalOpen"
       :title="$t('升级当前 Docker 容器')"
-      :loading="deploying || upgrading"
+      :loading="upgradeBusy"
       :confirm-disabled="!updaterContainer.trim()"
       :confirm-form="formId"
       confirm-class="btn-primary"

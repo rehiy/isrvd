@@ -373,10 +373,10 @@ export default toNative(ExplorerPanel)
           </button>
           <template v-if="selectedCount === 0">
             <button v-if="can.mkdir" class="btn btn-secondary" @click="startMkdir()">
-              <i class="fas fa-folder"></i><span>{{ $t('新建目录') }}</span>
+              <i class="fas fa-folder-plus"></i><span>{{ $t('新建目录') }}</span>
             </button>
             <button v-if="can.createFile" class="btn btn-secondary" @click="startCreate()">
-              <i class="fas fa-file"></i><span>{{ $t('新建文件') }}</span>
+              <i class="fas fa-file-circle-plus"></i><span>{{ $t('新建文件') }}</span>
             </button>
             <button v-if="can.upload" class="btn btn-teal" @click="triggerUpload()">
               <i class="fas fa-upload"></i><span>{{ $t('上传文件') }}</span>
@@ -384,7 +384,7 @@ export default toNative(ExplorerPanel)
           </template>
           <template v-if="showBatchOps && selectedCount > 0">
             <button v-if="can.rename" class="btn btn-blue" @click="startBatchMove()">
-              <i class="fas fa-folder-plus"></i><span>{{ $t('移动') }} {{ selectedCount }} {{ $t('项') }}</span>
+              <i class="fas fa-file-export" aria-hidden="true"></i><span>{{ $t('移动') }} {{ selectedCount }} {{ $t('项') }}</span>
             </button>
             <button v-if="can.remove" class="btn btn-danger" @click="startBatchDelete()">
               <i class="fas fa-trash"></i><span>{{ $t('删除') }} {{ selectedCount }} {{ $t('项') }}</span>
@@ -399,10 +399,10 @@ export default toNative(ExplorerPanel)
           </button>
           <template v-if="selectedCount === 0">
             <button v-if="can.mkdir" class="btn btn-secondary btn-square" :title="$t('新建目录')" @click="startMkdir()">
-              <i class="fas fa-folder text-sm"></i>
+              <i class="fas fa-folder-plus text-sm"></i>
             </button>
             <button v-if="can.createFile" class="btn btn-secondary btn-square" :title="$t('新建文件')" @click="startCreate()">
-              <i class="fas fa-file text-sm"></i>
+              <i class="fas fa-file-circle-plus text-sm"></i>
             </button>
             <button v-if="can.upload" class="btn btn-teal btn-square" :title="$t('上传文件')" @click="triggerUpload()">
               <i class="fas fa-upload text-sm"></i>
@@ -410,7 +410,7 @@ export default toNative(ExplorerPanel)
           </template>
           <template v-if="showBatchOps && selectedCount > 0">
             <button v-if="can.rename" class="btn btn-blue btn-square" :title="$t('移动 {0} 项', selectedCount)" @click="startBatchMove()">
-              <i class="fas fa-folder-plus text-sm"></i>
+              <i class="fas fa-file-export text-sm" aria-hidden="true"></i>
             </button>
             <button v-if="can.remove" class="btn btn-danger btn-square" :title="$t('删除 {0} 项', selectedCount)" @click="startBatchDelete()">
               <i class="fas fa-trash text-sm"></i>
@@ -522,34 +522,34 @@ export default toNative(ExplorerPanel)
                 <td class="px-4 py-3">
                   <div class="table-actions">
                     <template v-if="file.isDir">
-                      <button v-if="can.list" class="btn-icon btn-icon-slate" :title="$t('进入目录')" @click="navigate(fileOpenPath(file))">
+                      <button v-if="can.list" class="btn-icon btn-icon-slate" :title="$t('进入目录')" :aria-label="$t('进入目录')" @click="navigate(fileOpenPath(file))">
                         <i class="fas fa-folder-open text-xs"></i>
                       </button>
-                      <button v-if="can.zip" class="btn-icon btn-icon-amber" :title="$t('压缩')" @click="startZip(file)">
+                      <button v-if="can.zip" class="btn-icon btn-icon-amber" :title="$t('压缩')" :aria-label="$t('压缩')" @click="startZip(file)">
                         <i class="fas fa-file-zipper text-xs"></i>
                       </button>
                     </template>
                     <template v-else>
-                      <button v-if="can.download" class="btn-icon btn-icon-slate" :title="$t('下载')" :disabled="!!downloadingFile" :aria-busy="downloadingFile === file.name" @click="download(file)">
+                      <button v-if="can.download" class="btn-icon btn-icon-slate" :title="$t('下载')" :aria-label="$t('下载')" :disabled="!!downloadingFile" :aria-busy="downloadingFile === file.name" @click="download(file)">
                         <i class="fas text-xs" :class="downloadingFile === file.name ? 'fa-spinner fa-spin' : 'fa-download'"></i>
                       </button>
-                      <button v-if="can.preview && isPreviewableFile(file.name)" class="btn-icon btn-icon-slate" :title="$t('预览')" @click="startPreview(file)">
+                      <button v-if="can.preview && isPreviewableFile(file.name)" class="btn-icon btn-icon-slate" :title="$t('预览')" :aria-label="$t('预览')" @click="startPreview(file)">
                         <i class="fas fa-eye text-xs"></i>
                       </button>
-                      <button v-if="can.unzip && file.name.endsWith('.zip')" class="btn-icon btn-icon-amber" :title="$t('解压')" @click="startUnzip(file)">
-                        <i class="fas fa-file-zipper text-xs"></i>
+                      <button v-if="can.unzip && file.name.endsWith('.zip')" class="btn-icon btn-icon-amber" :title="$t('解压')" :aria-label="$t('解压')" @click="startUnzip(file)">
+                        <i class="fas fa-box-open text-xs"></i>
                       </button>
-                      <button v-if="can.readFile && can.writeFile && isEditableFile(file.name, file.size, portal.maxEditSize)" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="startModify(file)">
-                        <i class="fas fa-file-pen text-xs"></i>
+                      <button v-if="can.readFile && can.writeFile && isEditableFile(file.name, file.size, portal.maxEditSize)" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="startModify(file)">
+                        <i class="fas fa-pen text-xs"></i>
                       </button>
                     </template>
-                    <button v-if="can.rename" class="btn-icon btn-icon-blue" :title="$t('重命名 / 移动')" @click="startRename(file)">
-                      <i class="fas fa-file-export text-xs"></i>
+                    <button v-if="can.rename" class="btn-icon btn-icon-blue" :title="$t('重命名 / 移动')" :aria-label="$t('重命名 / 移动')" @click="startRename(file)">
+                      <i class="fas fa-pen-to-square text-xs" aria-hidden="true"></i>
                     </button>
-                    <button v-if="can.chmod" class="btn-icon btn-icon-slate" :title="$t('权限')" @click="startChmod(file)">
+                    <button v-if="can.chmod" class="btn-icon btn-icon-slate" :title="$t('权限')" :aria-label="$t('权限')" @click="startChmod(file)">
                       <i class="fas fa-key text-xs"></i>
                     </button>
-                    <button v-if="can.remove" class="btn-icon btn-icon-red" :title="$t('删除')" @click="startDelete(file)">
+                    <button v-if="can.remove" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="startDelete(file)">
                       <i class="fas fa-trash text-xs"></i>
                     </button>
                   </div>
@@ -601,10 +601,10 @@ export default toNative(ExplorerPanel)
               <template v-else>
                 <button v-if="can.download" class="btn-icon btn-icon-slate" :title="$t('下载')" :disabled="!!downloadingFile" :aria-busy="downloadingFile === file.name" @click="download(file)"><i class="fas text-xs" :class="downloadingFile === file.name ? 'fa-spinner fa-spin' : 'fa-download'"></i><span class="text-xs ml-1">{{ $t('下载') }}</span></button>
                 <button v-if="can.preview && isPreviewableFile(file.name)" class="btn-icon btn-icon-slate" @click="startPreview(file)"><i class="fas fa-eye text-xs"></i><span class="text-xs ml-1">{{ $t('预览') }}</span></button>
-                <button v-if="can.unzip && file.name.endsWith('.zip')" class="btn-icon btn-icon-amber" @click="startUnzip(file)"><i class="fas fa-file-zipper text-xs"></i><span class="text-xs ml-1">{{ $t('解压') }}</span></button>
-                <button v-if="can.readFile && can.writeFile && isEditableFile(file.name, file.size, portal.maxEditSize)" class="btn-icon btn-icon-blue" @click="startModify(file)"><i class="fas fa-file-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span></button>
+                <button v-if="can.unzip && file.name.endsWith('.zip')" class="btn-icon btn-icon-amber" @click="startUnzip(file)"><i class="fas fa-box-open text-xs"></i><span class="text-xs ml-1">{{ $t('解压') }}</span></button>
+                <button v-if="can.readFile && can.writeFile && isEditableFile(file.name, file.size, portal.maxEditSize)" class="btn-icon btn-icon-blue" @click="startModify(file)"><i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span></button>
               </template>
-              <button v-if="can.rename" class="btn-icon btn-icon-blue" @click="startRename(file)"><i class="fas fa-file-export text-xs"></i><span class="text-xs ml-1">{{ $t('移动') }}</span></button>
+              <button v-if="can.rename" class="btn-icon btn-icon-blue" @click="startRename(file)"><i class="fas fa-pen-to-square text-xs" aria-hidden="true"></i><span class="text-xs ml-1">{{ $t('重命名 / 移动') }}</span></button>
               <button v-if="can.chmod" class="btn-icon btn-icon-slate" @click="startChmod(file)"><i class="fas fa-key text-xs"></i><span class="text-xs ml-1">{{ $t('权限') }}</span></button>
               <button v-if="can.remove" class="btn-icon btn-icon-red" @click="startDelete(file)"><i class="fas fa-trash text-xs"></i><span class="text-xs ml-1">{{ $t('删除') }}</span></button>
             </div>

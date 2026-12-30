@@ -229,10 +229,10 @@ export default toNative(Consumers)
               </td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('PUT /api/apisix/consumer/:username')" class="btn-icon btn-icon-violet" :title="$t('编辑')" @click="openEditModal(consumer)">
+                  <button v-if="portal.hasPerm('PUT /api/apisix/consumer/:username')" class="btn-icon btn-icon-violet" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(consumer)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
-                  <button v-if="portal.hasPerm('DELETE /api/apisix/consumer/:username')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="deleteConsumer(consumer)">
+                  <button v-if="portal.hasPerm('DELETE /api/apisix/consumer/:username')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteConsumer(consumer)">
                     <i class="fas fa-trash text-xs"></i>
                   </button>
                 </div>

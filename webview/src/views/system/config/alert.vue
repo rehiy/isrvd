@@ -157,7 +157,7 @@ export default toNative(ConfigAlert)
             <div class="flex items-center justify-between">
               <span class="config-section-title">{{ $t('通道') }} {{ index + 1 }}</span>
               <button type="button" class="btn-icon btn-icon-red" :title="$t('删除通道')" @click="removeWebhook(index)">
-                <i class="fas fa-trash-can text-xs"></i>
+                <i class="fas fa-trash text-xs"></i>
               </button>
             </div>
             <div>
@@ -259,7 +259,7 @@ export default toNative(ConfigAlert)
             <div class="flex items-center justify-between">
               <span class="config-section-title">{{ $t('规则') }} {{ index + 1 }}</span>
               <button type="button" class="btn-icon btn-icon-red" :title="$t('删除规则')" @click="removeRule(index)">
-                <i class="fas fa-trash-can text-xs"></i>
+                <i class="fas fa-trash text-xs"></i>
               </button>
             </div>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">

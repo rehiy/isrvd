@@ -4,19 +4,21 @@ import { expect, it, vi } from 'vitest'
 
 import { usePortal } from '@/stores'
 import api from '@/service/api'
+import ConfirmModal from '@/component/confirm.vue'
 import ProcessPage from '@/views/local/process.vue'
 
 vi.mock('@/service/api', () => ({ default: { localProcessList: vi.fn() } }))
+
+const parent = {
+    name: 'parent', pid: 1, ppid: 0, username: 'root', status: 'running',
+    cpuMillis: 0, memoryRss: 4096, memoryPercent: 1, createTime: 1700000000000,
+}
 
 it('mounts only the active process layout and keeps filtering across the breakpoint', async () => {
     const media = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }
     vi.stubGlobal('matchMedia', () => media)
     const pinia = createPinia()
     vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(true)
-    const parent = {
-        name: 'parent', pid: 1, ppid: 0, username: 'root', status: 'running',
-        cpuMillis: 0, memoryRss: 4096, memoryPercent: 1, createTime: 1700000000000,
-    }
     const processes = [parent, { ...parent, pid: 2, ppid: 1, name: 'child' }]
     vi.mocked(api.localProcessList).mockResolvedValue({ success: true, payload: { processes } })
     const wrapper = mount(ProcessPage, {
@@ -46,5 +48,28 @@ it('mounts only the active process layout and keeps filtering across the breakpo
     } finally {
         wrapper.unmount()
         expect(media.removeEventListener).toHaveBeenCalledWith('change', media.addEventListener.mock.calls[0][1])
+    }
+})
+
+it('warns before both process termination actions without changing their colors', async () => {
+    const pinia = createPinia()
+    vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(true)
+    vi.mocked(api.localProcessList).mockResolvedValue({ success: true, payload: { processes: [parent] } })
+    const global = { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { PageSearch: true, Teleport: true } }
+    const page = mount(ProcessPage, { global })
+    const confirm = mount(ConfirmModal, { global })
+    try {
+        await flushPromises()
+        for (const [force, confirmClass] of [[false, 'btn-amber'], [true, 'btn-danger']] as const) {
+            page.vm.openKill(parent, force)
+            await flushPromises()
+            const note = confirm.get('.modal-footer-note')
+            expect(note.text()).toContain('此操作不可恢复')
+            expect(note.findAll('i.fa-triangle-exclamation')).toHaveLength(1)
+            expect(confirm.find(`button.${confirmClass}`).exists()).toBe(true)
+        }
+    } finally {
+        confirm.unmount()
+        page.unmount()
     }
 })

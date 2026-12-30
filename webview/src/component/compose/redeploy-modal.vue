@@ -244,6 +244,8 @@ class RedeployModal extends Vue {
             this.portal.showConfirm({
                 title: this.$t('放弃修改并切换'),
                 message: this.$t('当前修改尚未提交，切换配置将丢弃这些修改。'),
+                icon: force ? 'fa-rotate' : 'fa-right-left',
+                iconColor: 'amber',
                 confirmText: this.$t('切换配置'),
                 danger: true,
                 onConfirm: () => this.loadCompose(force, revision)
@@ -286,7 +288,7 @@ export default toNative(RedeployModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="title" :loading="busy" :confirm-loading="submitting" :confirm-disabled="!canSubmit" max-width-class="max-w-6xl" body-class="px-4 py-4 sm:px-6 overflow-y-auto space-y-4" confirm-class="btn-emerald" @confirm="handleConfirm">
+  <BaseModal v-model="isOpen" :title="title" :loading="busy" :confirm-loading="submitting" :confirm-disabled="!canSubmit" max-width-class="max-w-6xl" body-class="px-4 py-4 sm:px-6 overflow-y-auto space-y-4" confirm-class="btn-blue" @confirm="handleConfirm">
     <section class="space-y-2" :aria-label="$t('配置版本')">
       <h2 class="text-sm font-semibold text-slate-700">{{ $t('配置版本') }}</h2>
       <div class="compose-version-toolbar">
@@ -298,7 +300,7 @@ export default toNative(RedeployModal)
         <p v-else class="text-sm font-semibold text-slate-700 flex-1 min-w-0" :title="configDetails">{{ currentConfigLabel }}</p>
         <div class="action-group flex-wrap">
           <button v-if="canReadHistory" type="button" class="btn btn-secondary btn-square" :disabled="busy || historyLoading" :aria-busy="historyLoading" :aria-label="$t('刷新部署记录')" :title="$t('刷新部署记录')" @click="loadHistory">
-            <i :class="historyLoading ? 'fas fa-spinner fa-spin' : 'fas fa-clock-rotate-left'" aria-hidden="true"></i>
+            <i :class="historyLoading ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>
           </button>
           <button type="button" class="btn btn-secondary" :disabled="busy" :aria-busy="refreshing" :title="refreshTitle" @click="requestLoad(true)">
             <i :class="refreshing ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('从运行态读取') }}
