@@ -20,6 +20,11 @@ class AccountPassword extends Vue {
     totpSetup = { secret: '', qrcode: '', code: '' }
     totpDisableCode = ''
 
+    get canSavePassword() {
+        const { newPassword, confirmPassword } = this.passwordForm
+        return !this.passwordLoading && !!newPassword && newPassword === confirmPassword
+    }
+
     // ─── 权限 ───
     get canViewTOTP() { return this.portal.hasPerm('GET /api/account/2fa/status') }
     get canEnableTOTP() {
@@ -142,149 +147,120 @@ export default toNative(AccountPassword)
 
 <template>
   <div class="page">
-    <div class="page-toolbar">
-      <div class="toolbar-desktop">
-        <div class="title-group">
-          <div class="page-icon bg-blue-500">
-            <i class="fas fa-lock text-white"></i>
-          </div>
-          <div class="min-w-0">
-            <h1 class="title-text">{{ $t('账号安全') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('更新登录密码，并管理密码登录的二次验证') }}</p>
-          </div>
+    <div class="page-toolbar flex items-center justify-between gap-3">
+      <div class="title-group">
+        <div class="page-icon bg-indigo-500">
+          <i class="fas fa-lock text-white" aria-hidden="true"></i>
         </div>
-        <div class="action-group">
-          <button
-            type="button"
-            :disabled="passwordLoading || !passwordForm.newPassword || passwordForm.newPassword !== passwordForm.confirmPassword"
-            :aria-busy="passwordLoading"
-            class="btn btn-blue"
-            @click="handleChangePassword"
-          >
-            <i v-if="!passwordLoading" class="fas fa-check"></i>
-            <i v-else class="fas fa-spinner fa-spin"></i>
-            {{ $t('保存') }}
-          </button>
+        <div class="min-w-0">
+          <h1 class="title-text">{{ $t('账号安全') }}</h1>
+          <p class="title-subtitle hidden md:flex">{{ $t('更新登录密码，并管理密码登录的二次验证') }}</p>
+          <p class="title-subtitle-truncate block md:hidden">{{ $t('密码与二次验证') }}</p>
         </div>
       </div>
-
-      <div class="toolbar-mobile gap-3">
-        <div class="title-group flex-1">
-          <div class="page-icon bg-blue-500 flex-shrink-0">
-            <i class="fas fa-lock text-white"></i>
-          </div>
-          <div class="min-w-0">
-            <h1 class="title-text">{{ $t('账号安全') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('密码与二次验证') }}</p>
-          </div>
-        </div>
-        <div class="action-group-sm">
-          <button
-            type="button"
-            :disabled="passwordLoading || !passwordForm.newPassword || passwordForm.newPassword !== passwordForm.confirmPassword"
-            :aria-busy="passwordLoading"
-            class="btn btn-blue btn-square"
-            :title="$t('保存')"
-            @click="handleChangePassword"
-          >
-            <i v-if="!passwordLoading" class="fas fa-check text-sm"></i>
-            <i v-else class="fas fa-spinner fa-spin text-sm"></i>
-          </button>
-        </div>
-      </div>
+      <button
+        type="submit"
+        form="account-password-form"
+        :disabled="!canSavePassword"
+        :aria-busy="passwordLoading"
+        class="btn btn-indigo shrink-0 whitespace-nowrap max-md:w-9 max-md:px-0"
+        :title="$t('保存')"
+      >
+        <i :class="passwordLoading ? 'fas fa-spinner fa-spin' : 'fas fa-save'" aria-hidden="true"></i>
+        <span class="max-md:sr-only">{{ $t('保存') }}</span>
+      </button>
     </div>
 
-    <div class="card-body space-y-6">
-      <!-- 修改密码 -->
-      <section class="max-w-4xl space-y-4">
-        <div>
+    <div class="card-body">
+      <div class="max-w-4xl space-y-6">
+        <form id="account-password-form" class="space-y-4" @submit.prevent="handleChangePassword">
+          <div class="config-section-heading">
+            <h2 class="config-section-title">{{ $t('密码') }}</h2>
+            <p class="config-section-description">{{ $t('输入原密码并设置新的登录密码') }}</p>
+          </div>
           <label class="block">
             <span class="form-label">{{ $t('原密码') }}</span>
             <input v-model="passwordForm.oldPassword" type="password" class="input" :placeholder="$t('请输入原密码')" autocomplete="current-password" />
           </label>
-        </div>
-        <div>
           <label class="block">
             <span class="form-label">{{ $t('新密码') }}</span>
             <input v-model="passwordForm.newPassword" type="password" class="input" :placeholder="$t('请输入新密码（至少 {0} 位）', portal.passwordMinLength)" autocomplete="new-password" />
           </label>
-        </div>
-        <div>
           <label class="block">
             <span class="form-label">{{ $t('确认密码') }}</span>
             <input v-model="passwordForm.confirmPassword" type="password" class="input" :placeholder="$t('请再次输入新密码')" autocomplete="new-password" />
           </label>
-        </div>
-        <p class="text-xs text-slate-400">{{ $t('修改密码后，已签发的 API 令牌 将自动失效，请按需重新创建') }}</p>
-      </section>
+          <p class="form-help">{{ $t('修改密码后，已签发的 API 令牌 将自动失效，请按需重新创建') }}</p>
+        </form>
 
-      <hr v-if="canViewTOTP" class="form-divider max-w-4xl" />
-
-      <!-- 二次验证 -->
-      <section v-if="canViewTOTP" class="max-w-4xl space-y-4">
-        <div class="flex items-center justify-between gap-3">
-          <div class="inline-info">
-            <span class="card-icon bg-indigo-100 text-indigo-600"><i class="fas fa-shield-halved"></i></span>
+        <section v-if="canViewTOTP" class="space-y-4">
+          <div class="config-section-heading flex flex-wrap items-center justify-between gap-2">
             <div class="min-w-0">
-              <h2 class="config-section-title truncate">{{ $t('二次验证（TOTP）') }}</h2>
-              <p class="text-xs text-slate-400 mt-0.5 truncate">{{ $t('仅账号密码登录触发，不影响 Passkey、OIDC 和 API 令牌') }}</p>
+              <h2 class="config-section-title">{{ $t('二次验证（TOTP）') }}</h2>
+              <p class="config-section-description">{{ $t('仅账号密码登录触发，不影响 Passkey、OIDC 和 API 令牌') }}</p>
             </div>
+            <span class="badge-sm" :class="twoFactorEnabled ? 'badge-success' : 'badge-muted'">
+              {{ twoFactorEnabled ? $t('已启用') : $t('未启用') }}
+            </span>
           </div>
-          <span class="badge flex-shrink-0" :class="twoFactorEnabled ? 'badge-success' : 'badge-muted'">
-            {{ twoFactorEnabled ? $t('已启用') : $t('未启用') }}
-          </span>
-        </div>
 
-        <!-- 未启用：绑定入口 -->
-        <div v-if="!twoFactorEnabled && canEnableTOTP" class="flex flex-col sm:flex-row gap-4 items-start">
-          <img v-if="totpSetup.qrcode" :src="totpSetup.qrcode" alt="TOTP QR Code" class="w-40 h-40 rounded-lg border border-slate-200 flex-shrink-0" />
-          <div v-else class="w-40 h-40 rounded-lg border border-slate-200 flex-shrink-0 flex items-center justify-center bg-slate-50">
-            <i class="fas fa-spinner fa-spin text-slate-400 text-2xl"></i>
-          </div>
-          <div class="flex-1 min-w-0 space-y-3">
-            <div>
-              <label class="form-label">{{ $t('无法扫码？手动输入密钥') }}</label>
-              <div class="flex gap-2">
-                <input class="input font-mono flex-1 min-w-0" readonly :value="totpSetup.secret" />
-                <button type="button" class="btn btn-secondary flex-shrink-0" @click="copyTOTPSecret">
-                  <i class="fas fa-copy"></i>
-                  {{ $t('复制') }}
-                </button>
+          <div v-if="!twoFactorEnabled && canEnableTOTP" class="flex flex-col sm:flex-row gap-4 items-start">
+            <img v-if="totpSetup.qrcode" :src="totpSetup.qrcode" alt="TOTP QR Code" class="w-40 h-40 rounded-lg border border-slate-200 shrink-0" />
+            <div v-else class="w-40 h-40 rounded-lg border border-slate-200 shrink-0 flex items-center justify-center bg-slate-50">
+              <i class="fas fa-spinner fa-spin text-slate-400 text-2xl" aria-hidden="true"></i>
+            </div>
+            <div class="w-full min-w-0 space-y-4 sm:flex-1">
+              <div>
+                <label for="account-totp-secret" class="form-label">{{ $t('无法扫码？手动输入密钥') }}</label>
+                <div class="flex gap-2">
+                  <input id="account-totp-secret" class="input font-mono flex-1 min-w-0" readonly :value="totpSetup.secret" />
+                  <button type="button" class="btn btn-secondary shrink-0" @click="copyTOTPSecret">
+                    <i class="fas fa-copy" aria-hidden="true"></i>
+                    {{ $t('复制') }}
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label for="account-totp-enable-code" class="form-label">{{ $t('验证码') }}</label>
+                <div class="flex gap-2">
+                  <input
+                    id="account-totp-enable-code"
+                    v-model="totpSetup.code"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                    class="input font-mono flex-1 min-w-0"
+                    :placeholder="$t('请输入 App 中的 6 位验证码')"
+                  />
+                  <button type="button" class="btn btn-indigo shrink-0" :disabled="twoFactorLoading || !totpSetup.code" :aria-busy="twoFactorLoading" @click="handleTOTPEnable">
+                    <i :class="twoFactorLoading ? 'fas fa-spinner fa-spin' : 'fas fa-check'" aria-hidden="true"></i>
+                    {{ $t('绑定') }}
+                  </button>
+                </div>
               </div>
             </div>
-            <div>
-              <label class="form-label">{{ $t('验证码') }}</label>
-              <div class="flex gap-2">
-                <input v-model="totpSetup.code" type="text" inputmode="numeric" autocomplete="one-time-code" class="input flex-1 font-mono" :placeholder="$t('请输入 App 中的 6 位验证码')" />
-                <button type="button" class="btn btn-indigo flex-shrink-0" :disabled="twoFactorLoading || !totpSetup.code" :aria-busy="twoFactorLoading" @click="handleTOTPEnable">
-                  <i v-if="twoFactorLoading" class="fas fa-spinner fa-spin"></i>
-                  <i v-else class="fas fa-check"></i> {{ $t('绑定') }}
-                </button>
-              </div>
+          </div>
+
+          <div v-else-if="twoFactorEnabled && canDisableTOTP">
+            <label for="account-totp-disable-code" class="form-label">{{ $t('输入当前验证码以禁用') }}</label>
+            <div class="flex gap-2">
+              <input
+                id="account-totp-disable-code"
+                v-model="totpDisableCode"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                class="input font-mono flex-1 min-w-0"
+                :placeholder="$t('请输入认证器中的 6 位验证码')"
+              />
+              <button type="button" class="btn btn-danger shrink-0" :disabled="twoFactorLoading || !totpDisableCode" :aria-busy="twoFactorLoading" @click="handleTOTPDisable">
+                <i :class="twoFactorLoading ? 'fas fa-spinner fa-spin' : 'fas fa-ban'" aria-hidden="true"></i>
+                {{ $t('禁用') }}
+              </button>
             </div>
           </div>
-        </div>
-
-        <!-- 已启用：禁用入口 -->
-        <div v-else-if="twoFactorEnabled && canDisableTOTP" class="space-y-2">
-          <label class="form-label">{{ $t('输入当前验证码以禁用') }}</label>
-          <div class="flex gap-2">
-            <input
-              v-model="totpDisableCode"
-              type="text"
-              inputmode="numeric"
-              autocomplete="one-time-code"
-              class="input flex-1 font-mono"
-              :placeholder="$t('请输入认证器中的 6 位验证码')"
-            />
-            <button type="button" class="btn btn-danger flex-shrink-0" :disabled="twoFactorLoading || !totpDisableCode" :aria-busy="twoFactorLoading" @click="handleTOTPDisable">
-              <i v-if="twoFactorLoading" class="fas fa-spinner fa-spin"></i>
-              <i v-else class="fas fa-ban"></i>
-              {{ $t('禁用') }}
-            </button>
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
   </div>
 </template>

@@ -1632,6 +1632,7 @@ const messages: Record<string, string> = {
     '密码与二次验证': 'パスワードと二段階認証',
     // Change
     '修改': '変更',
+    '输入原密码并设置新的登录密码': '現在のパスワードを入力し、新しいログインパスワードを設定します',
     // Current Password
     '原密码': '現在のパスワード',
     // Enter the current password
@@ -1678,18 +1679,16 @@ const messages: Record<string, string> = {
     '创建用于自动化调用的账号令牌': '自動化のためのアカウントトークンを作成します',
     // Automation Token
     '自动化调用令牌': '自動化トークン',
+    '为自动化任务设置令牌名称和有效期': '自動化タスクに使うトークンの名前と有効期限を設定します',
     // Token Name
     '令牌名称': 'トークン名',
     // Generated Result
     '生成结果': '生成結果',
-    // The token is shown only once after creation
-    '令牌只在创建后显示一次': 'トークンは作成後に 1 回だけ表示されます',
-    // Enter a name and click create, the generated token appears here
-    '填写名称后点击创建，生成的令牌会显示在这里': '名前を入力して作成をクリックすると、生成されたトークンがここに表示されます',
     // How to call
     '调用方式': '呼び出し方法',
-    // Security Policy
-    '安全策略': 'セキュリティポリシー',
+    '在 Authorization 请求头中传入令牌': 'Authorization ヘッダーでトークンを送信します',
+    '请替换示例中的服务地址和令牌；查询版本需要相应的接口权限': '例のサーバー URL とトークンを実際の値に置き換えてください。バージョンの取得には対象の API を呼び出す権限が必要です',
+    '妥善保存令牌，不要将其写入代码或日志': 'トークンは安全に保管し、ソースコードやログに記載しないでください',
     // Shown only once after creation, copy and save it now
     '创建后仅显示一次，请立即复制保存': '作成後に 1 回だけ表示されます。すぐにコピーして保存してください',
     // After changing the password, issued API tokens become invalid

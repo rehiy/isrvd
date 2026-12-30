@@ -5,12 +5,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { usePortal } from '@/stores'
 
 import api from '@/service/api'
+import * as dom from '@/helper/dom'
 import { consumeOIDCReturnTarget } from '@/helper/oidc'
 import { loginWithPasskey, PasskeyLocalError } from '@/helper/webauthn'
 
 import LocaleSwitch from '@/component/locale-switch.vue'
+import AccountTokens from '@/views/account/apikey.vue'
 import LoginRunner from '@/views/account/login-runner.vue'
 import Login from '@/views/account/login.vue'
+import AccountPassword from '@/views/account/password.vue'
 
 import { loadLocale, translate } from '@/locales'
 
@@ -18,13 +21,89 @@ vi.mock('@/service/api', () => ({
     default: {
         accountLogin: vi.fn(),
         accountPasskeyLoginBegin: vi.fn(),
-        accountPasskeyLoginFinish: vi.fn()
+        accountPasskeyLoginFinish: vi.fn(),
+        accountPasswordChange: vi.fn(),
+        accountTwoFactorStatus: vi.fn(),
+        accountTOTPDisable: vi.fn(),
+        accountTokenCreate: vi.fn()
     }
 }))
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('views/account', () => {
+    it('submits the password form from the toolbar without submitting the TOTP controls', async () => {
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        portal.permissions = ['GET /api/account/2fa/status', 'POST /api/account/2fa/totp/disable']
+        vi.mocked(api.accountTwoFactorStatus).mockResolvedValue({ success: true, payload: { enabled: true } })
+        vi.mocked(api.accountPasswordChange).mockResolvedValueOnce({ success: true })
+        const wrapper = mount(AccountPassword, {
+            attachTo: document.body,
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key } }
+        })
+        try {
+            await flushPromises()
+            const save = wrapper.get<HTMLButtonElement>('button[form="account-password-form"]').element
+            const [oldPassword, newPassword, confirmPassword] = wrapper.findAll('input[type="password"]')
+            expect(save.disabled).toBe(true)
+            expect(wrapper.get('label[for="account-totp-disable-code"]').text()).toBe('输入当前验证码以禁用')
+            await wrapper.get('#account-totp-disable-code').setValue('123456')
+            await oldPassword.setValue('old-fixture')
+            await newPassword.setValue('new-fixture')
+            expect(save.disabled).toBe(true)
+            await confirmPassword.setValue('new-fixture')
+            expect(save.disabled).toBe(false)
+            save.click()
+            await flushPromises()
+            expect(api.accountPasswordChange).toHaveBeenCalledExactlyOnceWith({ oldPassword: 'old-fixture', newPassword: 'new-fixture' })
+            expect(api.accountTOTPDisable).not.toHaveBeenCalled()
+            expect(save.disabled).toBe(true)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+    it('keeps token generation permission-gated and supports copying and dismissing the result', async () => {
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.mocked(api.accountTokenCreate).mockResolvedValueOnce({ success: true, payload: { name: 'automation', token: 'fixture-token' } })
+        const copy = vi.spyOn(dom, 'copyToClipboard').mockResolvedValue(true)
+        const wrapper = mount(AccountTokens, {
+            attachTo: document.body,
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key } }
+        })
+        try {
+            expect(wrapper.find('#apikey-form').exists()).toBe(false)
+            expect(wrapper.find('.page-toolbar button').exists()).toBe(false)
+            expect(wrapper.text()).toContain('无权限创建 API 令牌')
+            portal.permissions = ['POST /api/account/token']
+            await wrapper.vm.$nextTick()
+            expect(wrapper.findAll('h2').map(title => title.text())).toEqual(['生成令牌', '调用方式'])
+            const tokenSection = wrapper.get('section:has(#apikey-form)')
+            expect(tokenSection.text()).toContain('创建后仅显示一次，请立即复制保存')
+            const generate = () => wrapper.get<HTMLButtonElement>('button[form="apikey-form"]').element
+            expect(generate().disabled).toBe(true)
+            await wrapper.get('#apikey-form input').setValue(' automation ')
+            await wrapper.get('#apikey-form select').setValue('3600')
+            generate().click()
+            await flushPromises()
+            expect(api.accountTokenCreate).toHaveBeenCalledExactlyOnceWith({ name: 'automation', expiresIn: 3600 })
+            expect(tokenSection.get('code').text()).toBe('fixture-token')
+            const example = wrapper.get('pre code').text()
+            expect(example).toMatch(/^curl \\\n/)
+            expect(example).toContain('Authorization: Bearer YOUR_API_TOKEN')
+            expect(example).toContain('/api/overview/version?current=1')
+            expect(example).not.toContain('fixture-token')
+            await wrapper.get('.page-toolbar button[type="button"]').trigger('click')
+            expect(copy).toHaveBeenCalledExactlyOnceWith('fixture-token')
+            await tokenSection.get('button[aria-label="关闭"]').trigger('click')
+            expect(tokenSection.find('code').exists()).toBe(false)
+            expect(generate().disabled).toBe(true)
+        } finally {
+            wrapper.unmount()
+            copy.mockRestore()
+        }
+    })
     it('distinguishes a browser credential refusal from an already-notified request error', async () => {
         setActivePinia(createPinia())
         vi.stubGlobal('PublicKeyCredential', class {})
