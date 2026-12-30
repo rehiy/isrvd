@@ -221,7 +221,7 @@ func volumeDetail(volInfo volume.Volume, containers []container.Summary) *Volume
 			}
 		}
 	}
-	// UsageData 仅在带 size 参数查询时返回，可能为 nil；缺省以 -1 表示未知
+	// Docker 未返回 UsageData 时 size/refCount 可能为 nil，缺省以 -1 表示未知
 	size, refCount := int64(-1), int64(-1)
 	if volInfo.UsageData != nil {
 		size = volInfo.UsageData.Size

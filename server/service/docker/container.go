@@ -88,11 +88,11 @@ type ContainerSpec struct {
 	Name       string            `json:"name" binding:"required"`  // 容器名称
 	Cmd        []string          `json:"cmd"`                      // 容器启动命令
 	Env        []string          `json:"env"`                      // 环境变量列表（格式：KEY=VALUE）
-	Ports      map[string]string `json:"ports"`                    // 端口映射（格式：容器端口:主机端口）
+	Ports      map[string]string `json:"ports"`                    // 端口映射：键为主机端口（可含 hostIP 与 /proto），值为容器端口
 	Volumes    []VolumeMapping   `json:"volumes"`                  // 挂载卷列表
 	Network    string            `json:"network"`                  // 网络模式
 	Restart    string            `json:"restart"`                  // 重启策略（no/on-failure/always/unless-stopped）
-	Memory     int64             `json:"memory"`                   // 内存限制（字节）
+	Memory     int64             `json:"memory"`                   // 内存限制（MiB）
 	CPUs       float64           `json:"cpus"`                     // CPU 核数限制
 	Workdir    string            `json:"workdir"`                  // 工作目录
 	User       string            `json:"user"`                     // 运行用户
@@ -216,7 +216,7 @@ func (s *Service) ContainerAction(ctx context.Context, req ActionRequest) error 
 // ContainerLogsRequest 表示容器日志查询参数。
 type ContainerLogsRequest struct {
 	ID   string `json:"id" binding:"required"` // 容器 ID
-	Tail string `json:"tail"`                  // 返回末尾行数（如 "100"，空表示全部）
+	Tail string `json:"tail"`                  // 返回末尾行数（如 "100" 或 "all"；留空默认 "100"）
 }
 
 // ContainerLogsResult 容器日志结果，保持前端稳定响应结构。

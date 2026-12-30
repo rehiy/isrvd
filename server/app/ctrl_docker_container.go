@@ -94,5 +94,3 @@ func (app *App) dockerContainerExec(c *gin.Context) {
 		app.dockerSvc.ContainerExec(c.Request.Context(), conn, containerID, shell)
 	})
 }
-
-// ─── 镜像 ───

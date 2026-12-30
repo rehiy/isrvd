@@ -75,5 +75,3 @@ func (app *App) dockerVolumeInspect(c *gin.Context) {
 	result, err := app.dockerSvc.VolumeInspect(c.Request.Context(), name)
 	respondResultMsg(c, "获取数据卷详情成功", result, err)
 }
-
-// ─── 镜像仓库 ───
