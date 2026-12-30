@@ -115,10 +115,10 @@ webview/src/
 ### 1.6 页面容器、卡片与标题栏
 
 - 列表/详情页最外层统一使用 `.page`，页面内部独立内容块才使用 `.card`
-- 标题栏统一使用 `.page-toolbar` 类（定义于 `light_components.css`），固定在全局 header 下方；容器不写 `flex/justify-between`
-- 内嵌面板使用 `.page-toolbar-static` 取消吸顶
-- 分组式页面（如系统配置）：分组切换入口统一放侧边栏折叠子菜单，页面内不重复提供目录/标签导航；内容区使用单栏布局，表单按页面级限宽展示
-- 必须提供桌面 `hidden md:flex` 与移动布局；移动端可用 `flex md:hidden`，也可用 `block md:hidden` 外层 + 内部 `flex items-center justify-between`
+- 标题栏统一使用 `.page-toolbar`（定义于 `light_components.css`），固定在全局 header 下方；内嵌面板使用 `.page-toolbar-static` 取消吸顶
+- 分组式页面（如系统配置）：分组切换入口统一放侧边栏折叠子菜单，页面内不重复提供目录/标签导航；账号安全、API 令牌等设置型页面复用系统配置的左对齐限宽单栏与表单分组样式
+- 桌面与移动端结构相同时共用一套标题与操作标记，允许直接在 `.page-toolbar` 上使用 `flex items-center justify-between`。桌面显示按钮文字，移动端可用方形图标按钮，文字用 `max-md:sr-only` 保留可访问名称
+- 仅在布局结构确实不同时独立渲染桌面 `.toolbar-desktop` 和移动 `.toolbar-mobile`（或 `block md:hidden` 外层加内部标题行），外层 `.page-toolbar` 不再加布局类；两端共享状态与动作
 - 详情页右侧仅保留刷新等功能按钮，**不添加返回按钮**
 - 嵌套路由页面（如 `/system/config/*`）：父布局负责 `.page`、`.page-toolbar`、权限/加载/失败态与保存动作，子页面只输出 `max-w-4xl` 表单片段，不得重复编写 `.page`/`.page-toolbar`；子页文件名与分组 id 一致
 
@@ -328,7 +328,9 @@ webview/src/
 
 > `space-y-6` 仅用于表单分组（section）间距，**禁止**用于 `card-body` 内容区（详情页等）。
 
-- 页面级表单容器 `max-w-4xl space-y-4`（左对齐限宽，不居中）。弹窗宽度见 1.11.2
+- 页面级表单使用 `max-w-4xl` 左对齐限宽；分组之间用 `space-y-6`，组内字段用 `space-y-4`。弹窗宽度见 1.11.2
+- 每个设置小节用 `.config-section-heading`、`.config-section-title` 和 `.config-section-description`，附简短说明。小节说明和表单帮助文案不加句末标点，各语言一致；句内标点和代码示例保持原样。标题准确反映配置范围，同一流程的表单、结果与安全提示放在同组；标题旁的状态徽章垂直居中，窄屏允许换行
+- API 调用示例用占位地址与令牌，不代入真实凭据；优先演示无外部依赖的只读请求，注明所需权限；长命令在代码块内独立横向滚动
 - 编辑器/双栏内容（如 Compose 部署的 yml + .env）不设限宽，占满 `card-body`
 - CodeMirror 统一包裹在 `.panel-frame` 内，实际 `.cm-editor` 默认高度 `15rem`，内容区独立滚动；需要特殊高度时使用 `<Codemirror :style="{ height: '...' }">`，禁止在组件包装层用 `h-*` / `min-h-*` / `max-h-*`（包装层为 `display: contents`，高度不生效）。保留全页、预览和日志的专用尺寸；脚本示例放入编辑器 `placeholder`，不预填实际内容
 - label：`block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1`，input 通用 `.input`，help `text-xs text-slate-400 mt-1`
