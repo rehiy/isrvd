@@ -2,7 +2,6 @@ package overview
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -15,13 +14,9 @@ import (
 	"isrvd/server/config"
 )
 
-// 本文件是升级源与版本展示：升级服务地址、站点类型（国内/海外）、最新版本缓存。
-// 不依赖 upgrade.go；升级的执行见 upgrade.go。
+// 本文件管理站点类型、版本展示与缓存。发布源查询见 release.go，升级执行见 upgrade.go。
 
 const (
-	// upgradeServer 升级服务；area=cn 时它会优先下发国内镜像的升级包
-	upgradeServer = "https://isrvd.rehiy.com/update/"
-
 	// countryCodeURL 国家代码探测服务，与 scripts 下的安装脚本保持一致
 	countryCodeURL = "https://ipip.rehi.org/country_code"
 
@@ -42,7 +37,7 @@ type VersionInfo struct {
 
 var (
 	versionCacheMu sync.Mutex
-	cachedVersion  VersionInfo
+	cachedVersion  upgrade.UpdateInfo
 	cacheTime      time.Time
 	cacheDuration  = 5 * time.Minute
 )
@@ -54,14 +49,23 @@ var (
 	countryCacheDuration = 6 * time.Hour
 )
 
-// CheckVersion 从升级服务器检测最新版本，带缓存
+// CheckVersion 返回本机版本和当前平台可用的发布信息。
 func (s *Service) CheckVersion(ctx context.Context) *VersionInfo {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	info := fetchLatestVersion(ctx)
-	info.Current = config.Version
-	info.UpdaterImage = updaterImageGlobal
-	if inChina(ctx) {
+	china := inChina(ctx)
+	release, err := latestUpdate(ctx, china)
+	if err != nil && ctx.Err() == nil {
+		logman.Warn("version check failed", "error", err)
+	}
+	info := VersionInfo{
+		Current:      config.Version,
+		Latest:       release.Version,
+		Release:      release.Release,
+		HasUpdate:    err == nil && release.Package != "",
+		UpdaterImage: updaterImageGlobal,
+	}
+	if china {
 		info.UpdaterImage = updaterImageCN
 	}
 	return &info
@@ -69,29 +73,20 @@ func (s *Service) CheckVersion(ctx context.Context) *VersionInfo {
 
 // ─── 辅助函数 ───
 
-// fetchLatestVersion 复用 libgo 的检查结果，缓存版本信息及是否有可用升级包。
-func fetchLatestVersion(ctx context.Context) VersionInfo {
+// latestUpdate 缓存已核对的版本和固定标签下载地址。过期后重新查询，查询失败不复用旧下载地址。
+func latestUpdate(ctx context.Context, china bool) (upgrade.UpdateInfo, error) {
 	versionCacheMu.Lock()
 	defer versionCacheMu.Unlock()
 
-	if cachedVersion.Latest != "" && time.Since(cacheTime) < cacheDuration {
-		return cachedVersion
+	if cachedVersion.Version != "" && time.Since(cacheTime) < cacheDuration {
+		return cachedVersion, nil
 	}
-
-	u := upgrade.NewUpdaterContext(ctx, upgradeServer, config.Version)
-	info, err := u.Check()
-	if ctx.Err() != nil {
-		return cachedVersion
+	info, err := lookupUpdate(ctx, china)
+	if err != nil {
+		return upgrade.UpdateInfo{}, err
 	}
-	if err != nil && !errors.Is(err, upgrade.ErrNoUpdate) {
-		logman.Warn("version check failed", "error", err)
-	}
-	if info != nil && info.Version != "" {
-		cachedVersion = VersionInfo{Latest: info.Version, Release: info.Release, HasUpdate: err == nil}
-		cacheTime = time.Now()
-	}
-
-	return cachedVersion
+	cachedVersion, cacheTime = info, time.Now()
+	return info, nil
 }
 
 // inChina 由本机出口 IP 的国家代码判定是否位于中国大陆，带内存缓存。

@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rehiy/libgo/upgrade"
+
 	"isrvd/server/config"
 )
 
@@ -38,6 +40,9 @@ func (f *overviewTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	switch {
 	case req.URL.String() == countryCodeURL:
 		status, body = http.StatusOK, []byte(f.country)
+	case req.Method == http.MethodHead:
+		// 这些用例验证原升级服务和下载处理。直连发布源另有独立测试。
+		status = http.StatusForbidden
 	case strings.Contains(req.URL.String(), "isrvd.rehiy.com/update/"):
 		f.checks++
 		status, body = http.StatusOK, []byte(f.checkBody)
@@ -57,6 +62,8 @@ func (f *overviewTransport) RoundTrip(req *http.Request) (*http.Response, error)
 
 func installOverviewTransport(t *testing.T, country, checkBody string, status int, pkg []byte) *overviewTransport {
 	t.Helper()
+	resetOverviewCaches()
+	t.Cleanup(resetOverviewCaches)
 	f := &overviewTransport{country: country, checkBody: checkBody, pkgStatus: status, pkgBody: pkg}
 	previous := http.DefaultTransport
 	http.DefaultTransport = f
@@ -66,7 +73,7 @@ func installOverviewTransport(t *testing.T, country, checkBody string, status in
 
 func resetOverviewCaches() {
 	versionCacheMu.Lock()
-	cachedVersion, cacheTime = VersionInfo{}, time.Time{}
+	cachedVersion, cacheTime = upgrade.UpdateInfo{}, time.Time{}
 	versionCacheMu.Unlock()
 	countryCacheMu.Lock()
 	cachedChina, countryCacheTime = false, time.Time{}
@@ -108,8 +115,6 @@ func testTarGZ(t *testing.T, entries map[string]string, dirEntries ...string) []
 }
 
 func TestCheckVersionAndChinaCache(t *testing.T) {
-	resetOverviewCaches()
-	t.Cleanup(resetOverviewCaches)
 	f := installOverviewTransport(t, "US", updateCheckBody("https://pkg.example.invalid/bundle.tar.gz"), http.StatusOK, nil)
 	info := NewService().CheckVersion(context.Background())
 	if info.Current != config.Version || info.Latest != "9.9.9" || !info.HasUpdate || info.Release != "https://example.invalid/release" || info.UpdaterImage != updaterImageGlobal {
@@ -132,8 +137,8 @@ func TestCheckVersionAndChinaCache(t *testing.T) {
 	}
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if got := fetchLatestVersion(cancelled); got.Latest != "9.9.9" {
-		t.Fatalf("fetchLatestVersion with canceled context = %+v", got)
+	if got := NewService().CheckVersion(cancelled); got.Latest != "9.9.9" {
+		t.Fatalf("CheckVersion with canceled context = %+v", got)
 	}
 	resetOverviewCaches()
 	if inChina(cancelled) {
@@ -153,14 +158,14 @@ func TestCheckVersionAndChinaCache(t *testing.T) {
 	f.mu.Lock()
 	f.checkBody = `{"version":"8.8.8"}`
 	f.mu.Unlock()
-	if got := fetchLatestVersion(context.Background()); got.Latest != "8.8.8" || got.HasUpdate {
+	if got := NewService().CheckVersion(t.Context()); got.Latest != "8.8.8" || got.HasUpdate {
 		t.Fatalf("no-update check = %+v", got)
 	}
 	resetOverviewCaches()
 	f.mu.Lock()
 	f.checkBody = `not-json`
 	f.mu.Unlock()
-	if got := fetchLatestVersion(context.Background()); got.Latest != "" {
+	if got := NewService().CheckVersion(t.Context()); got.Latest != "" {
 		t.Fatalf("invalid check response = %+v", got)
 	}
 }
