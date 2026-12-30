@@ -33,8 +33,42 @@ describe('component/modal', () => {
             const actions = footer.findAll('button')
             expect(actions).toHaveLength(1)
             expect(actions[0].text()).toBe('取消')
-            expect(modal.get('button[aria-label="取消"]').find('.fa-times').exists()).toBe(true)
+            expect(modal.get('button[aria-label="关闭"]').find('.fa-times').exists()).toBe(true)
+            expect(modal.find('button[aria-label="刷新"]').exists()).toBe(false)
             await actions[0].trigger('click')
+            expect(modal.emitted('cancel')).toEqual([[]])
+            expect(modal.emitted('update:modelValue')).toEqual([[false]])
+        } finally {
+            modal.unmount()
+        }
+    })
+
+    it('shares the header icon style and allows closing during a read-only refresh', async () => {
+        const modal = mountModal()
+        try {
+            await modal.setProps({ modelValue: true, showRefresh: true })
+            const refresh = () => modal.get<HTMLButtonElement>('button[aria-label="刷新"]')
+            const close = () => modal.get<HTMLButtonElement>('button[aria-label="关闭"]')
+            expect(refresh().classes()).toEqual(close().classes())
+            expect(refresh().get('i').classes()).toContain('text-sm')
+            expect(close().get('i').classes()).toContain('text-sm')
+            expect(refresh().attributes('title')).toBe('刷新')
+            expect(close().attributes('title')).toBe('关闭')
+            await refresh().trigger('click')
+            expect(modal.emitted('refresh')).toEqual([[]])
+
+            await modal.setProps({ confirmLoading: true })
+            expect(refresh().element.disabled).toBe(true)
+            expect(close().element.disabled).toBe(true)
+
+            await modal.setProps({ confirmLoading: false, refreshLoading: true })
+            expect(refresh().element.disabled).toBe(true)
+            expect(refresh().attributes('aria-busy')).toBe('true')
+            expect(refresh().find('.fa-spin').exists()).toBe(true)
+            await refresh().trigger('click')
+            expect(modal.emitted('refresh')).toEqual([[]])
+            expect(close().element.disabled).toBe(false)
+            await close().trigger('click')
             expect(modal.emitted('cancel')).toEqual([[]])
             expect(modal.emitted('update:modelValue')).toEqual([[false]])
         } finally {

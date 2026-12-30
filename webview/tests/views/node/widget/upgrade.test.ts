@@ -109,6 +109,8 @@ it('checks active online nodes only and waits for each target before updating th
     await submit().trigger('click')
     await flushPromises()
     expect(api.overviewUpgrade).toHaveBeenCalledOnce()
+    expect(wrapper.find('button[aria-label="重新检查"]').exists()).toBe(false)
+    expect(wrapper.get<HTMLButtonElement>('button[aria-label="关闭"]').element.disabled).toBe(true)
     expect(wrapper.get('.panel-frame + [role="status"]').text()).toBe('已更新 0 / 5 台')
     expect(wrapper.get('.modal-footer-note').text()).not.toContain('已更新')
     for (const [index, id] of targets.entries()) {

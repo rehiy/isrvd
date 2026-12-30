@@ -1,8 +1,6 @@
 <script lang="ts">
 import { Component, Vue, toNative } from 'vue-facing-decorator'
 
-import { usePortal } from '@/stores'
-
 import api from '@/service/api'
 import type { CronJob, CronJobLog } from '@/service/types'
 
@@ -15,12 +13,14 @@ import BaseModal from '@/component/modal.vue'
     components: { BaseModal }
 })
 class JobLogsModal extends Vue {
-    portal = usePortal()
-
     isOpen = false
-    loading = false
     job: CronJob | null = null
     logs: CronJobLog[] = []
+    private request: AbortController | null = null
+
+    get loading() {
+        return this.request !== null
+    }
 
     get successCount() {
         return this.logs.filter(item => item.success).length
@@ -31,6 +31,7 @@ class JobLogsModal extends Vue {
     }
 
     async show(job: CronJob) {
+        this.cancelLoad()
         this.job = job
         this.logs = []
         this.isOpen = true
@@ -38,16 +39,34 @@ class JobLogsModal extends Vue {
     }
 
     async loadLogs() {
-        if (!this.job) {
+        if (!this.job || this.loading) {
             return
         }
-        this.loading = true
+        const controller = new AbortController()
+        this.request = controller
         try {
-            const res = await api.cronJobLogs(this.job.id, 50)
-            this.logs = res.payload?.logs || []
+            const res = await api.cronJobLogs(this.job.id, 50, controller.signal)
+            if (!controller.signal.aborted) {
+                this.logs = res.payload?.logs || []
+            }
+        } catch (error) {
+            if (!controller.signal.aborted) {
+                throw error
+            }
         } finally {
-            this.loading = false
+            if (this.request === controller) {
+                this.request = null
+            }
         }
+    }
+
+    cancelLoad() {
+        this.request?.abort()
+        this.request = null
+    }
+
+    beforeUnmount() {
+        this.cancelLoad()
     }
 
     formatTime = formatLocalTime
@@ -61,13 +80,10 @@ export default toNative(JobLogsModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('执行历史')" :subtitle="job?.name" :show-confirm="false">
-    <template #header-actions>
-      <button class="btn-icon-sm" :disabled="loading" :title="$t('刷新')" @click="loadLogs">
-        <i class="fas fa-rotate text-sm" :class="{ 'fa-spin': loading }"></i>
-      </button>
-    </template>
-
+  <BaseModal
+    v-model="isOpen" :title="$t('执行历史')" :subtitle="job?.name" :show-confirm="false"
+    show-refresh :refresh-loading="loading" @refresh="loadLogs" @cancel="cancelLoad"
+  >
     <div v-if="loading" class="empty-state">
       <div class="spinner-lg"></div>
       <p class="text-sm text-slate-500">{{ $t('加载中...') }}</p>

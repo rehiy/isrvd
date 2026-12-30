@@ -217,13 +217,11 @@ export default toNative(NodeUpgradeModal)
   <BaseModal
     v-model="open" :title="$t('节点更新')"
     :confirm-loading="running" :confirm-disabled="!canStart" :show-confirm="!finished" confirm-class="btn-primary"
-    @confirm="start" @cancel="stop"
+    :show-refresh="!running && !centerUpdated" :refresh-loading="checking" :refresh-label="$t('重新检查')"
+    @confirm="start" @cancel="stop" @refresh="show(singleID)"
   >
     <template #header-actions>
       <button v-if="running" type="button" class="btn btn-secondary btn-sm" @click="stop">{{ $t('停止等待') }}</button>
-      <button v-else-if="!centerUpdated" type="button" class="btn-icon-sm" :title="$t('重新检查')" :aria-label="$t('重新检查')" :disabled="checking" :aria-busy="checking" @click="show(singleID)">
-        <i :class="['fas fa-rotate', { 'fa-spin': checking }]" aria-hidden="true"></i>
-      </button>
     </template>
     <div v-if="!rows.length" class="empty-state" role="status">
       <span v-if="checking" class="spinner-md"></span>

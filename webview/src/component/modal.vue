@@ -12,7 +12,7 @@ function topDialog() {
 
 @Component({
     expose: ['open', 'close'],
-    emits: ['update:modelValue', 'confirm', 'cancel']
+    emits: ['update:modelValue', 'confirm', 'cancel', 'refresh']
 })
 class BaseModal extends Vue {
     @Prop({ type: Boolean, default: false }) readonly modelValue!: boolean
@@ -25,6 +25,9 @@ class BaseModal extends Vue {
     @Prop({ type: Boolean, default: false }) readonly allowCloseWhileLoading!: boolean
     @Prop({ type: String, default: 'btn-primary' }) readonly confirmClass!: string
     @Prop({ type: Boolean, default: true }) readonly showConfirm!: boolean
+    @Prop({ type: Boolean, default: false }) readonly showRefresh!: boolean
+    @Prop({ type: Boolean, default: false }) readonly refreshLoading!: boolean
+    @Prop({ type: String, default: '' }) readonly refreshLabel!: string
     @Prop({ type: String, default: 'max-w-3xl' }) readonly maxWidthClass!: string
     @Prop({ type: String, default: 'px-4 py-6 sm:px-6 overflow-y-auto' }) readonly bodyClass!: string
 
@@ -50,6 +53,20 @@ class BaseModal extends Vue {
 
     get cancelBlocked() {
         return this.confirmBusy && !this.allowCloseWhileLoading
+    }
+
+    get refreshBlocked() {
+        return this.refreshLoading || this.loading || this.confirmBusy
+    }
+
+    get refreshText() {
+        return this.refreshLabel || this.$t('刷新')
+    }
+
+    handleRefresh() {
+        if (this.showRefresh && !this.refreshBlocked) {
+            this.$emit('refresh')
+        }
     }
 
     // ─── 监听器 ───
@@ -255,8 +272,14 @@ export default toNative(BaseModal)
             </div>
             <div class="action-group">
               <slot name="header-actions"></slot>
-              <button type="button" class="btn-icon-sm" :aria-label="$t('取消')" :disabled="cancelBlocked" @click="handleCancel">
-                <i class="fas fa-times" aria-hidden="true"></i>
+              <button
+                v-if="showRefresh" type="button" class="btn-icon-sm"
+                :title="refreshText" :aria-label="refreshText" :aria-busy="refreshLoading" :disabled="refreshBlocked" @click="handleRefresh"
+              >
+                <i class="fas fa-rotate text-sm" :class="{ 'fa-spin': refreshLoading }" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="btn-icon-sm" :title="$t('关闭')" :aria-label="$t('关闭')" :disabled="cancelBlocked" @click="handleCancel">
+                <i class="fas fa-times text-sm" aria-hidden="true"></i>
               </button>
             </div>
           </div>

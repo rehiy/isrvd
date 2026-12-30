@@ -120,7 +120,7 @@ describe('component/compose', () => {
             expect(busyConfirm.element.disabled).toBe(true)
             expect(busyConfirm.attributes('aria-busy')).toBe('true')
             expect(busyConfirm.find('.fa-spinner').exists()).toBe(true)
-            expect(wrapper.get<HTMLButtonElement>('button[aria-label="取消"]').element.disabled).toBe(true)
+            expect(wrapper.get<HTMLButtonElement>('button[aria-label="关闭"]').element.disabled).toBe(true)
             finish({ success: true })
             await flushPromises()
             expect(wrapper.emitted('success')).toHaveLength(1)

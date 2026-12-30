@@ -140,7 +140,7 @@ describe('views/apisix/widget', () => {
             expect(wrapper.text()).not.toContain('从路由导入')
             await wrapper.get('button.option-card:nth-child(2)').trigger('click')
             expect(wrapper.text()).toContain('First upstream')
-            await wrapper.get('button[aria-label="取消"]').trigger('click')
+            await wrapper.get('button[aria-label="关闭"]').trigger('click')
             await flushPromises()
 
             await wrapper.vm.show(null, [route])

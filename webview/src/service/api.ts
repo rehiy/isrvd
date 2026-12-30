@@ -1027,8 +1027,8 @@ class ApiService {
         return http.patch<void>(`cron/jobs/${id}`, { enabled })
     }
 
-    cronJobLogs(id: string, limit = 50) {
-        return http.get<CronJobLogList>(`cron/jobs/${id}/logs`, { params: { limit } })
+    cronJobLogs(id: string, limit = 50, signal?: AbortSignal) {
+        return http.get<CronJobLogList>(`cron/jobs/${id}/logs`, { params: { limit }, signal })
     }
 
     // ==================== SSH 凭据管理 ====================
