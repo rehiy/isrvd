@@ -169,7 +169,7 @@ export default toNative(AuditLogs)
         <div class="action-group max-w-full flex-wrap">
           <PageSearch v-model="searchText" search-key="system-audit-logs" :placeholder="$t('搜索用户、URI 或 IP...')" focus-color="rose" type-to-search />
           <div class="w-36 max-w-full min-w-0">
-            <OptionMultiSelect v-model="selectedFilters" :options="filterOptions" placeholder="所有用户" aria-label="用户" tone="rose" toolbar />
+            <OptionMultiSelect v-model="selectedFilters" :options="filterOptions" placeholder="所有用户" aria-label="用户" compact />
           </div>
           <button class="btn btn-secondary" :disabled="loading" :aria-busy="loading" @click="loadLogs()">
             <i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('刷新') }}
@@ -196,7 +196,7 @@ export default toNative(AuditLogs)
       <div class="mobile-search inline-info -mx-4 -mb-3 border-b-0">
         <PageSearch v-model="searchText" class="min-w-0 flex-1" search-key="system-audit-logs" :placeholder="$t('搜索用户、URI 或 IP...')" width-class="w-full" focus-color="rose" />
         <div class="w-28 shrink-0">
-          <OptionMultiSelect v-model="selectedFilters" :options="filterOptions" placeholder="所有用户" aria-label="用户" tone="rose" toolbar />
+          <OptionMultiSelect v-model="selectedFilters" :options="filterOptions" placeholder="所有用户" aria-label="用户" compact />
         </div>
       </div>
     </div>

@@ -192,11 +192,10 @@ export default toNative(ServerEditModal)
         <OptionMultiSelect
           v-model="formData.protocols"
           :options="protocolOptions"
-          tone="rose"
-          :aria-label="$t('服务协议')"
-          :placeholder="$t('请选择服务协议')"
-          :search-placeholder="$t('搜索协议')"
-          :empty-text="$t('未找到匹配协议')"
+          aria-label="服务协议"
+          placeholder="请选择服务协议"
+          search-placeholder="搜索协议"
+          empty-text="未找到匹配协议"
         />
         <p class="form-help">{{ $t('支持多选；未选择时使用 Caddy 默认协议。H2 与 H2C 依赖 H1') }}</p>
       </div>

@@ -133,7 +133,7 @@ webview/src/
 - 移动端 toolbar 内有多行内容（如标题行 + tab 行）时，行间距用 `mb-3`；移动端 tab 行用 `mt-3`
 - 桌面端 toolbar 左侧标题区：`flex items-center gap-3`（图标 + 标题文字块）
 
-**列表页顶部工具栏顺序**：桌面端从左到右按 **搜索 → 刷新 → 其他动作 → 新增动作** 排列。新增、创建、接入等主操作放在最右侧；节点更新、导入等其他动作放在刷新和新增动作之间。某类操作不存在或因权限隐藏时，直接省略，不改变其余操作的相对顺序。移动端搜索框可单独成行，按钮区仍按 **刷新 → 其他动作 → 新增动作** 排列。
+**列表页顶部工具栏顺序**：桌面端从左到右按 **搜索 → 筛选 → 刷新 → 其他动作 → 新增动作** 排列。新增、创建、接入等主操作放在最右侧；节点更新、导入等其他动作放在刷新和新增动作之间。某类操作不存在或因权限隐藏时，直接省略，不改变其余操作的相对顺序。移动端搜索与筛选可单独成行，按钮区仍按 **刷新 → 其他动作 → 新增动作** 排列。
 
 **图标样式（强制）**：
 
@@ -176,6 +176,7 @@ webview/src/
 - 每个列表页只允许一个 `PageSearch` 设置 `type-to-search`（通常为桌面搜索框）；移动端搜索框复用同一个 `search-key`，但不设置 `type-to-search`
 - `search-key` 使用稳定唯一值（建议与路由名一致，如 `docker-images`、`apisix-routes`、`system-audit-logs`）
 - 过滤逻辑保留在页面内，不下沉到 `PageSearch`；组件只负责输入 UI、`v-model` 和键盘直达绑定
+- 需要单行呈现的多选筛选复用 `<OptionMultiSelect compact>`：触发器只显示默认提示、单项名称或选中数量，不铺开标签；搜索、勾选和清空在下拉面板内完成，键盘打开后聚焦搜索，`Escape` 关闭并恢复触发器焦点。桌面和移动端绑定同一筛选状态；选项标识与展示文字分开，用户名等业务数据不翻译
 
 **移动端卡片顶部结构（强制）**：
 
@@ -389,6 +390,8 @@ webview/src/
 
   使用场景：多选列表（插件、权限矩阵）或无描述的简单开关。`{color}` 与页面/资源主色一致。
 
+- 整行点选样式复用 `.select-list`、`.select-item`、`.select-item-primary` 和 `.select-item-corner`；原生 checkbox 放在整行 `<label>` 内，使用 `sr-only` 隐藏外观，保留禁用和键盘操作。`data-selected` 驱动选中外观，`:focus-within` 显示整行焦点，不依赖 `:has()`。可见的「全选」框与权限列表统一为 16×16；全选范围与被禁用选项的可选规则由调用方决定
+
 #### 1.11.1 弹窗 footer 提示信息位（强制）
 
 `BaseModal` footer 的提示信息位（`#footer-note`，`.modal-footer-note`）**仅用于非交互的说明**，如前置条件、填写规则、注意事项或操作前的风险说明（例如「此操作不可恢复」）。没有说明时不传该插槽。
@@ -596,7 +599,7 @@ try { await api.xxx() } catch { /* ... */ }
 | `select.input` | select 表单尺寸（配合 `.input` 使用） | `pr-10 rounded-xl`，固定高度 46px |
 | `.select-sm` | 小尺寸 select（toolbar 内使用，固定 `h-9`） | `h-9 px-3 pr-8 rounded-md text-xs` |
 | `.select-search-header` | 下拉选择器粘性搜索头部 | `px-3 py-2 bg-slate-50 border-b border-slate-100 flex items-center gap-2 sticky top-0 z-10` |
-| `.select-list` | 下拉选择器选项列表容器 | `px-2 py-1.5 grid grid-cols-1 gap-0.5 bg-white` |
+| `.select-list` | 下拉选择器选项列表容器 | `px-2 py-1.5 grid grid-cols-1 gap-1.5 bg-white` |
 | `.select-footer` | 下拉选择器底部工具栏 | `px-3 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between` |
 | `.page-search-input` | 页面搜索框的固定尺寸和焦点基础样式 | `h-9 pl-8 pr-3 text-xs border border-slate-200 rounded-lg` |
 | `.mobile-search` | 移动端搜索栏容器（桌面端隐藏） | `md:hidden px-4 py-2 border-b border-slate-100` |
@@ -637,7 +640,7 @@ try { await api.xxx() } catch { /* ... */ }
 - **移动端搜索**：使用 `.mobile-search` 类，禁止手写 `md:hidden px-4 py-2 border-b ...`
 - **表格骨架**：使用 `.data-table`、`.data-table-heading`、`.data-table-body`、`.data-table-row`，默认资源信息列用 `.td-resource`；表头单元格仍用 `.th` / `.th-sm` / `.th-right`。仅桌面显示的表格外层用 `.card-table.card-table-desktop`，对应移动端卡片列表用 `.card-list-mobile`。
 - **标题与空状态**：副标题用 `.title-subtitle`，需单行截断时用 `.title-subtitle-truncate`；空状态用 `.empty-state-title` / `.empty-state-description`。移动卡片属性用 `.prop-label`，与换行值顶部对齐时用 `.prop-label-start`。
-- **双列表单**：使用 `.form-grid` 配 `.form-grid-sm` 或 `.form-grid-md`；紧凑场景允许 `gap-3`。分组选项用 `.select-group` / `.select-item`，默认主色选中效果用 `.select-item-primary`，由 `aria-selected` 驱动。
+- **双列表单**：使用 `.form-grid` 配 `.form-grid-sm` 或 `.form-grid-md`；紧凑场景允许 `gap-3`。分组选项用 `.select-group` / `.select-item`，默认主色选中效果用 `.select-item-primary`；列表框选项用 `aria-selected`，原生 checkbox 行用 `data-selected`（见 1.11）。
 - **卡片操作栏（移动端）**：使用 `.card-actions`，`gap-1.5` 不得用 `gap-1`
 - **单选模式/来源卡片**：使用 `.option-card` + `.option-card-inactive` / `.option-card-disabled` + `.option-card-icon`
 - **Tab 切换**：使用 `.tab-group` + `.tab-btn`，整体高度 36px

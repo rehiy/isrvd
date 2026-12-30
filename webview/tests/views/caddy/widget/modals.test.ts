@@ -36,6 +36,28 @@ describe('views/caddy/widget', () => {
         expectVueComponents([BasicAuthEditModal, CertDetailModal, RouteEditModal, ServerEditModal])
     })
 
+    it('keeps the protocol picker in tag mode with shared selection rows', async () => {
+        const wrapper = mount(ServerEditModal, {
+            global: { plugins: [createPinia()], mocks: { $t: (key: string) => key }, stubs: { Teleport: true } },
+        })
+        try {
+            wrapper.vm.show(null)
+            await flushPromises()
+            const search = wrapper.get('[role="combobox"]')
+            await search.trigger('focus')
+            const first = wrapper.get<HTMLLabelElement>('.select-item[role="option"]')
+            expect(first.text()).toBe('H1')
+            first.element.click()
+            await flushPromises()
+            expect(wrapper.get('.select-item[role="option"]').attributes('aria-selected')).toBe('true')
+            expect(wrapper.get('.btn-tag-remove').element.parentElement?.textContent?.trim()).toBe('H1')
+            await wrapper.get('.btn-tag-remove').trigger('click')
+            expect(wrapper.get('.select-item[role="option"]').attributes('aria-selected')).toBe('false')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it.each(['setup', 'addUser'] as const)('submits the correct user creation payload in %s mode', async mode => {
         const pinia = createPinia()
         const portal = usePortal(pinia)

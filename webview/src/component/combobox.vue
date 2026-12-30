@@ -28,8 +28,8 @@ class Combobox extends Vue {
     @Ref readonly optionsRef!: HTMLDivElement
     @Ref readonly filtersRef!: HTMLDivElement | undefined
     @Ref readonly inputRef!: HTMLInputElement | undefined
-    @Ref readonly toolbarTrigger!: HTMLButtonElement | undefined
-    @Ref readonly toolbarFooter!: HTMLDivElement | undefined
+    @Ref readonly compactTrigger!: HTMLButtonElement | undefined
+    @Ref readonly compactFooter!: HTMLDivElement | undefined
 
     // ─── 数据属性 ───
     dropdownOpen = false
@@ -53,7 +53,7 @@ class Combobox extends Vue {
         return typeof this.modelValue === 'string' ? this.modelValue : ''
     }
 
-    get toolbar() {
+    get compact() {
         return this.selectionSummary !== undefined
     }
 
@@ -65,7 +65,7 @@ class Combobox extends Vue {
         return this.filterQuery.toLowerCase()
     }
 
-    get toolbarSearchLabel() {
+    get compactSearchLabel() {
         return this.$t(this.searchPlaceholder || '搜索选项')
     }
 
@@ -190,13 +190,19 @@ class Combobox extends Vue {
         this.$emit('update:modelValue', this.selected.filter(x => x !== value))
     }
 
-    clearAll() {
+    async clearAll() {
         if (!this.multiple || this.disabled) {
             return
         }
         const next = this.selected.filter(value => this.tagDisabled(value))
         if (next.length !== this.selected.length) {
             this.$emit('update:modelValue', next)
+            if (this.compact) {
+                await this.$nextTick()
+                if (this.dropdownOpen) {
+                    this.focusInput()
+                }
+            }
         }
     }
 
@@ -240,14 +246,16 @@ class Combobox extends Vue {
             return
         }
         if (event.key === 'Tab') {
-            const nextControl = (this.filtersRef ?? this.toolbarFooter)?.querySelector<HTMLElement>('button:enabled, select:enabled')
+            const selector = 'button:enabled, select:enabled'
+            const nextControl = this.filtersRef?.querySelector<HTMLElement>(selector)
+                ?? this.compactFooter?.querySelector<HTMLElement>(selector)
             if (this.dropdownOpen && !event.shiftKey && nextControl) {
                 event.preventDefault()
                 nextControl.focus({ preventScroll: true })
                 return
             }
             this.closeDropdown()
-            if (this.toolbar && event.shiftKey) {
+            if (this.compact && event.shiftKey) {
                 event.preventDefault()
             }
         } else if (event.key === 'Escape' && this.dropdownOpen) {
@@ -282,7 +290,7 @@ class Combobox extends Vue {
         }
     }
 
-    async openToolbar() {
+    async openCompact() {
         this.dropdownOpen = true
         await this.$nextTick()
         if (this.dropdownOpen) {
@@ -294,13 +302,13 @@ class Combobox extends Vue {
         if (this.disabled) {
             return
         }
-        this.inputRef?.focus({ preventScroll: this.toolbar })
+        this.inputRef?.focus({ preventScroll: this.compact })
         this.dropdownOpen = true
     }
 
     closeDropdown() {
         this.dropdownOpen = false
-        this.toolbarTrigger?.focus({ preventScroll: true })
+        this.compactTrigger?.focus({ preventScroll: true })
     }
 
     handleFooterKeydown(event: KeyboardEvent) {
@@ -333,8 +341,8 @@ export default toNative(Combobox)
   <Dropdown v-model:open="dropdownOpen" :min-width="minWidth" :max-height="maxHeight" :align="align">
     <template #trigger="{ open }">
       <button
-        v-if="toolbar"
-        ref="toolbarTrigger"
+        v-if="compact"
+        ref="compactTrigger"
         type="button"
         class="select-sm w-full text-left"
         :disabled="disabled"
@@ -342,8 +350,8 @@ export default toNative(Combobox)
         aria-haspopup="listbox"
         :aria-expanded="open"
         :aria-controls="open ? optionsId : undefined"
-        @click="open ? dropdownOpen = false : openToolbar()"
-        @keydown.down.prevent="openToolbar()"
+        @click="open ? dropdownOpen = false : openCompact()"
+        @keydown.down.prevent="openCompact()"
       >
         {{ selectionSummary }}
       </button>
@@ -377,16 +385,10 @@ export default toNative(Combobox)
         <input
           ref="inputRef"
           v-model="searchQuery"
-          type="text"
-          role="combobox"
+          v-bind="inputAttrs"
           class="flex-1 min-w-[80px] border-0 outline-none bg-transparent text-sm text-slate-700 placeholder:text-slate-400 p-0 focus:ring-0 focus:border-0 focus:shadow-none"
           :placeholder="$t(effectivePlaceholder)"
-          :disabled="disabled"
-          :aria-label="$t(ariaLabel || searchPlaceholder || placeholder || $t('搜索选项'))"
-          :aria-expanded="dropdownOpen"
-          :aria-controls="dropdownOpen ? optionsId : undefined"
-          :aria-activedescendant="activeOptionId || undefined"
-          aria-autocomplete="list"
+          :aria-label="$t(ariaLabel || searchPlaceholder || placeholder || '搜索选项')"
           @focus="dropdownOpen = true"
           @input="handleInput"
           @keydown="handleKeydown"
@@ -397,19 +399,14 @@ export default toNative(Combobox)
     </template>
 
     <template #search-hint>
-      <div v-if="toolbar" class="select-search-header">
+      <div v-if="compact" class="select-search-header">
         <input
           ref="inputRef"
           v-model="searchQuery"
-          type="text"
-          role="combobox"
+          v-bind="inputAttrs"
           class="page-search-input w-full pl-3"
-          :placeholder="$t(searchPlaceholder || '搜索选项')"
-          :aria-label="$t(searchPlaceholder || '搜索选项')"
-          :aria-expanded="dropdownOpen"
-          :aria-controls="optionsId"
-          :aria-activedescendant="activeOptionId || undefined"
-          aria-autocomplete="list"
+          :placeholder="compactSearchLabel"
+          :aria-label="compactSearchLabel"
           @input="handleInput"
           @keydown="handleKeydown"
         />
@@ -429,7 +426,7 @@ export default toNative(Combobox)
 
     <template #default>
       <div :id="optionsId" ref="optionsRef" class="combobox-options" role="listbox" :aria-label="$t(ariaLabel || searchPlaceholder || placeholder || '搜索选项')" :aria-multiselectable="multiple || undefined">
-        <slot :query="filterQuery.toLowerCase()" :select="select" :selected="selected" :is-selected="isSelected" :option-attrs="optionAttrs" />
+        <slot :query="optionQuery" :select="select" :selected="selected" :is-selected="isSelected" :option-attrs="optionAttrs" />
       </div>
     </template>
 
@@ -438,7 +435,10 @@ export default toNative(Combobox)
     </template>
 
     <template #footer>
-      <slot name="footer" :selected="selected" :clear-all="clearAll" />
+      <div v-if="compact && $slots.footer" ref="compactFooter" @keydown="handleFooterKeydown">
+        <slot name="footer" :selected="selected" :clear-all="clearAll" />
+      </div>
+      <slot v-else name="footer" :selected="selected" :clear-all="clearAll" />
     </template>
   </Dropdown>
 </template>

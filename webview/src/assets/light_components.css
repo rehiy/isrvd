@@ -700,20 +700,23 @@
 
   /* 下拉选择器选项列表容器 */
   .select-list {
-    @apply px-2 py-1.5 grid grid-cols-1 gap-0.5 bg-white;
+    @apply px-2 py-1.5 grid grid-cols-1 gap-1.5 bg-white;
   }
 
   .select-group { @apply border-b border-slate-100 last:border-0; }
 
   .select-item {
     @apply flex w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition-all duration-150;
-    @apply disabled:cursor-not-allowed disabled:opacity-50;
+    @apply disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50;
   }
 
-  .select-item[aria-selected="false"] { @apply hover:bg-slate-50; }
+  .select-item[aria-selected="false"]:not(:disabled, [aria-disabled="true"]) { @apply hover:bg-slate-50; }
   .select-item-primary[aria-selected="true"],
   .select-item-primary[data-selected="true"] { @apply border-primary-200 bg-primary-50; }
-  .select-item[data-selected]:focus-within { @apply outline-2 -outline-offset-2 outline-primary-600; }
+  .select-item[data-selected]:focus-within,
+  .combobox-options [data-active] {
+    @apply outline-1 -outline-offset-1 outline-primary-600;
+  }
 
   .select-item-corner {
     @apply pointer-events-none absolute -top-px -right-px h-6 w-6 rounded-tr-lg bg-primary-500;
@@ -728,11 +731,6 @@
 
   .select-empty { @apply py-8 text-center; }
   .select-empty-icon { @apply mb-2 text-2xl text-slate-300; }
-
-  .combobox-options [data-active] {
-    outline: 2px solid var(--color-primary-600);
-    outline-offset: -2px;
-  }
 
   /* 下拉选择器底部工具栏 */
   .select-footer {
