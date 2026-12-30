@@ -5,7 +5,8 @@ import { Component, Setup, Vue, toNative } from 'vue-facing-decorator'
 import { usePortal } from '@/stores'
 
 import api from '@/service/api'
-import type { SSHHostInfo, SSHHostUpsert, SSHCredentialInfo } from '@/service/types'
+import { isHandledRequestError } from '@/service/client'
+import type { SSHCredentialInfo, SSHHostInfo, SSHHostUpsert } from '@/service/types'
 
 import BaseModal from '@/component/modal.vue'
 
@@ -24,7 +25,9 @@ class HostEditModal extends Vue {
     editId = ''
     formData: SSHHostUpsert = { name: '', addr: '', user: '', password: '', privateKey: '', description: '', credentialId: '' }
     credentials: SSHCredentialInfo[] = []
+    savedCredential: Pick<SSHCredentialInfo, 'id' | 'name'> | null = null
     credentialsLoading = false
+    credentialsFailed = false
 
     // ─── 计算属性 ───
     get isEdit() {
@@ -35,35 +38,41 @@ class HostEditModal extends Vue {
         return this.isEdit ? this.$t('编辑 SSH 主机') : this.$t('添加 SSH 主机')
     }
 
+    get selectedCredential() {
+        return this.credentials.find(c => c.id === this.formData.credentialId)
+    }
+
     // ─── 方法 ───
     async loadCredentials() {
-        if (this.credentials.length > 0) {
+        const canUseCache = !this.credentialsFailed && this.credentials.length > 0
+            && (!this.savedCredential || this.selectedCredential)
+        if (this.credentialsLoading || canUseCache) {
             return
-        } // 已加载过
+        }
         this.credentialsLoading = true
         try {
             const res = await api.sshCredentialList()
-            this.credentials = res.payload || []
+            this.credentials = res.payload ?? []
+            this.credentialsFailed = false
+        } catch (error) {
+            if (!isHandledRequestError(error)) {
+                throw error
+            }
+            this.credentialsFailed = true
         } finally {
             this.credentialsLoading = false
         }
     }
 
     onCredentialChange() {
-        const cred = this.credentials.find(c => c.id === this.formData.credentialId)
-        if (cred) {
-            this.formData.user = cred.user
-            this.formData.password = ''
-            this.formData.privateKey = ''
-        } else {
-            this.formData.user = ''
-        }
+        this.formData.user = ''
+        this.formData.password = ''
+        this.formData.privateKey = ''
     }
 
     show(host: SSHHostInfo | null = null) {
         this.editId = ''
         this.formData = { name: '', addr: '', user: '', password: '', privateKey: '', description: '', credentialId: '' }
-        this.loadCredentials()
 
         if (host) {
             this.editId = host.id
@@ -71,12 +80,13 @@ class HostEditModal extends Vue {
             this.formData.addr = host.addr
             this.formData.description = host.description || ''
             this.formData.credentialId = host.credentialId || ''
-            this.formData.user = host.user || ''
-            this.formData.password = ''
-            this.formData.privateKey = ''
+            this.formData.user = host.credentialId ? '' : host.user || ''
         }
-        
+        this.savedCredential = host?.credentialId
+            ? { id: host.credentialId, name: host.credentialName || host.credentialId }
+            : null
         this.isOpen = true
+        void this.loadCredentials()
     }
 
     async handleConfirm() {
@@ -86,7 +96,7 @@ class HostEditModal extends Vue {
         if (!this.formData.credentialId && !this.formData.user?.trim()) {
             return
         }
-        
+
         this.modalLoading = true
         try {
             const submitData: SSHHostUpsert = {
@@ -94,7 +104,7 @@ class HostEditModal extends Vue {
                 addr: this.formData.addr,
                 description: this.formData.description,
             }
-            
+
             if (this.formData.credentialId) {
                 submitData.credentialId = this.formData.credentialId
             } else {
@@ -102,7 +112,7 @@ class HostEditModal extends Vue {
                 submitData.password = this.formData.password
                 submitData.privateKey = this.formData.privateKey
             }
-            
+
             if (this.isEdit) {
                 await api.sshHostUpdate(this.editId, submitData)
                 this.portal.showNotification('success', this.$t('主机更新成功'))
@@ -154,16 +164,23 @@ export default toNative(HostEditModal)
             <span class="form-label">{{ $t('选择凭据') }}</span>
             <select v-model="formData.credentialId" class="input" :disabled="credentialsLoading" @change="onCredentialChange">
               <option value="">{{ credentialsLoading ? $t('加载中...') : $t('手动输入') }}</option>
+              <option v-if="savedCredential && savedCredential.id === formData.credentialId && !selectedCredential" :value="savedCredential.id" disabled>
+                {{ savedCredential.name }}
+              </option>
               <option v-for="cred in credentials" :key="cred.id" :value="cred.id">
                 {{ cred.name }} ({{ cred.user }})
               </option>
             </select>
           </label>
+          <div v-if="!credentialsLoading && credentialsFailed" class="flex flex-wrap items-center gap-2 mt-2">
+            <p class="form-help" role="status">{{ $t('加载失败') }}</p>
+            <button type="button" class="btn btn-secondary btn-sm" @click="loadCredentials">{{ $t('重试') }}</button>
+          </div>
         </div>
-        <div v-if="formData.credentialId">
+        <div v-if="selectedCredential?.user">
           <label class="block">
             <span class="form-label">{{ $t('用户名') }}</span>
-            <input :value="credentials.find(c => c.id === formData.credentialId)?.user || ''" type="text" class="input bg-slate-50" disabled />
+            <input :value="selectedCredential.user" type="text" class="input bg-slate-50" disabled />
           </label>
           <p class="form-help">{{ $t('使用凭据中保存的用户名') }}</p>
         </div>
