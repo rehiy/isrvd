@@ -10,7 +10,7 @@
 | create_time | number | 创建时间（只读，Unix 秒；创建接口响应中为 0） |
 | update_time | number | 更新时间（只读，Unix 秒；创建接口响应中为 0） |
 
-> 列表与创建响应中，认证插件的敏感字段（`key`、`username`、`password`、`secret`、`public_key`、`key_id`、`secret_key`）会脱敏（长度 ≤ 2 整体替换为 `******`，3–10 位保留首尾各 1 位）；更新时原样回传脱敏值（含 `******`）即保留原值。
+> 列表与创建响应中，认证插件的敏感字段（`key`、`username`、`password`、`secret`、`public_key`、`key_id`、`secret_key`）会脱敏（按 Unicode 字符数：长度 > 10 保留前 5 位 + `******` + 后 3 位；3–10 位保留首尾各 1 位；≤ 2 位整体替换为 `******`）；更新时原样回传脱敏值（含 `******`）即保留原值。
 
 ## 列出消费者
 

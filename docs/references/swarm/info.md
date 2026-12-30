@@ -98,6 +98,7 @@ isrvd_get "/swarm/node/NODE_ID/services"
 | mode | string | `replicated` / `global` |
 | replicas | number \| null | 服务在整个集群的期望副本数；global 为 `null` |
 | runningTasks | number | **当前节点**实际运行的任务数，不是集群总数 |
+| networks | string[] | 接入的网络名称列表，未配置时省略 |
 | ports | object[] \| null | 服务端口配置 `{protocol, targetPort, publishedPort, publishMode}`；无端口为 `null` |
 | createdAt | string | 服务创建时间（RFC3339） |
 | updatedAt | string | 服务更新时间（RFC3339） |

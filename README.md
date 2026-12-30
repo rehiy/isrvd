@@ -305,7 +305,7 @@ Permissions are controlled per route at a fine granularity. The default `AccessP
 >
 > Centralized-management node APIs are served by the center gateway. In center mode, `/api/node/...` permissions are listed by `/account/routes` and can be granted to members. Requests forwarded through `/n/<nodeID>/api/...` require the corresponding business route permission; grants apply to all nodes. The gateway strips the caller's credentials and identity headers before tunneling, and the agent re-signs each request with its own founder JWT. WebSocket forwarding checks `Origin` against same-origin and `allowedOrigins`.
 
-The full permission list is in [docs/permissions.md](docs/permissions.md).
+Key permission points are described in [docs/permissions.md](docs/permissions.md); the complete list of registered routes is available from `GET /api/account/routes`.
 
 ## GPU Monitoring
 

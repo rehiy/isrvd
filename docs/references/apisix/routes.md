@@ -19,6 +19,7 @@ isrvd_get "/apisix/routes"
 | priority | number | 优先级（越大越优先） |
 | enable_websocket | boolean | WebSocket 代理 |
 | plugin_config_id | string | 插件配置 ID |
+| service_id | string | 所属 Service ID（只读，编辑时原样保留） |
 | upstream_id | string | 上游 ID |
 | upstream | object | 内联上游 |
 | plugins | object | 插件配置 |
@@ -79,7 +80,7 @@ isrvd_post "/apisix/route" '{
 isrvd_put "/apisix/route/<ROUTE_ID>" '{"name":"<NAME>","uri":"<URI>","status":1,"upstream":{"type":"roundrobin","nodes":{"<HOST>:<PORT>":1}}}'
 ```
 
-更新先读取路由，再调用 APISIX `PUT /routes/<ID>`。上表字段为全量替换：未传字段会被移除（含 `plugins`、`status`）；上表之外的 APISIX 路由字段（`methods`、`remote_addrs`、`vars`、`labels`、`service_id` 等）原样保留，不会因编辑路由而丢失访问限制。路由不存在时返回 500。仅校验 `name` 必填，不校验 `uri`/`uris`。
+更新先读取路由，再调用 APISIX `PUT /routes/<ID>`。上表字段为全量替换：未传字段会被移除（含 `plugins`、`status`）；上表之外的 APISIX 路由字段（`methods`、`remote_addrs`、`vars`、`labels` 等）原样保留，不会因编辑路由而丢失访问限制。路由不存在时返回 500。仅校验 `name` 必填，不校验 `uri`/`uris`。
 
 ## 启用/禁用路由
 

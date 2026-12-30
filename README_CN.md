@@ -305,7 +305,7 @@ ISRVD_CONFIG="etcd://127.0.0.1:2379/isrvd/config?fallback=/data/isrvd.yml" ./isr
 >
 > 集中管理的节点接口由中控网关提供。中控模式下，节点管理权限列入 `/account/routes`，可在成员管理中分配；`/n/<节点ID>/api/...` 转发请求检查对应的业务路由权限，授权对所有节点生效。网关在隧道转发前会剥离调用方的凭据与身份头，受管机再用本机创始人令牌重新签发；WebSocket 转发会按同源规则和 `allowedOrigins` 校验 `Origin`。
 
-权限点完整清单见 [docs/permissions.md](docs/permissions.md)。
+主要权限点说明见 [docs/permissions.md](docs/permissions.md)；完整已注册路由清单可通过 `GET /api/account/routes` 获取。
 
 ## GPU 监控
 
