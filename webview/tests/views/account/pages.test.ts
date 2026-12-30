@@ -125,14 +125,26 @@ describe('views/account', () => {
         portal.passwordDisabled = false
         const refresh = vi.spyOn(portal, 'refresh').mockResolvedValue(true)
         const push = vi.fn()
-        vi.mocked(api.accountLogin).mockResolvedValueOnce({ success: true, payload: { username: 'admin', token: 'fixture' } })
+        const login = vi.mocked(api.accountLogin).mockReset()
+        login.mockResolvedValueOnce({ success: true, payload: { username: 'admin', token: 'fixture' } })
         const wrapper = mount(Login, {
             global: { plugins: [pinia], mocks: { $t: (key: string) => key, $router: { push } } }
         })
         try {
             await wrapper.get('#username').setValue('admin')
-            await wrapper.get('#password').setValue(password)
+            const input = wrapper.get<HTMLInputElement>('#password')
+            const toggle = wrapper.get<HTMLButtonElement>('button[aria-label="显示密码"]')
+            await input.setValue(password)
+            expect(input.element.type).toBe('password')
+            expect(toggle.element.type).toBe('button')
+            await toggle.trigger('click')
+            expect(input.element.type).toBe('text')
+            await toggle.trigger('click')
+            expect(input.element.type).toBe('password')
+            await toggle.trigger('click')
             await wrapper.get('form').trigger('submit')
+            expect(input.element.type).toBe('password')
+            expect(login).toHaveBeenCalledExactlyOnceWith({ username: 'admin', password, totpCode: undefined })
             expect(refresh).toHaveBeenCalledOnce()
             if (shouldRedirect) {
                 expect(push).toHaveBeenCalledExactlyOnceWith('/account/password')

@@ -299,6 +299,7 @@ const messages: Record<string, string> = {
     '密码': 'Password',
     '请输入用户名': 'Enter your username',
     '请输入密码': 'Enter your password',
+    '显示密码': 'Show password',
     '二次验证码': 'Two-factor code',
     '请输入 6 位验证码': 'Enter the 6-digit code',
     '该账户已启用 TOTP 二次验证，请输入认证器 App 中的动态验证码': 'TOTP two-factor auth is enabled for this account, enter the code from your authenticator app',

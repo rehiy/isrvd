@@ -391,6 +391,8 @@ const messages: Record<string, string> = {
     '请输入用户名': 'ユーザー名を入力',
     // Enter your password
     '请输入密码': 'パスワードを入力',
+    // Show password
+    '显示密码': 'パスワードを表示',
     // Two-factor code
     '二次验证码': '二段階認証コード',
     // Enter the 6-digit code
