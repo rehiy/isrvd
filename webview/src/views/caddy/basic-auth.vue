@@ -77,12 +77,11 @@ class CaddyBasicAuth extends Vue {
 
     async load() {
         const requestID = ++this.loadRequestID
-        const selection = this.selectedServer
         this.loadingRoutes = true
         this.routes = []
         try {
             const routes = (await api.caddyBasicAuthList(this.selectedServerName)).payload || []
-            if (requestID === this.loadRequestID && selection === this.selectedServer) {
+            if (requestID === this.loadRequestID) {
                 this.routes = routes
             }
         } finally {
