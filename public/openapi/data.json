@@ -10636,7 +10636,7 @@
             "type": "string"
           },
           "signCount": {
-            "description": "初始签名计数（仅存储初始值，运行时由内存维护）",
+            "description": "已持久化的签名计数（登录时由 updateCredentialState 回写，内存索引用于克隆检测）",
             "type": "integer"
           }
         },
@@ -11238,7 +11238,7 @@
             "type": "object"
           },
           "memory": {
-            "description": "内存限制（字节）",
+            "description": "内存限制（MiB）",
             "type": "integer"
           },
           "name": {
@@ -11250,7 +11250,7 @@
             "type": "string"
           },
           "ports": {
-            "description": "端口映射（格式：容器端口:主机端口）",
+            "description": "端口映射：键为主机端口（可含 hostIP 与 /proto），值为容器端口",
             "type": "object"
           },
           "privileged": {
