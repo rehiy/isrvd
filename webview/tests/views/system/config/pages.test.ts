@@ -17,6 +17,25 @@ describe('views/system/config', () => {
         expectVueComponents([Alert, Auth, Gateway, Integrations, Metrics, Service])
     })
 
+    it.each([
+        ['', ['基础服务', 'JWT 令牌', '高级开关']],
+        ['node-1', ['基础服务', '高级开关']],
+    ])('shows the service sections available for node %s', (nodeId, headings) => {
+        const pinia = createPinia()
+        usePortal(pinia).currentNodeId = nodeId
+        const wrapper = mount(Service, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key } },
+        })
+        try {
+            expect(wrapper.findAll('h2').map(title => title.text())).toEqual(headings)
+            const advanced = wrapper.get('section:last-child').text()
+            expect(advanced).toContain('Debug 模式')
+            expect(advanced.includes('API 文档')).toBe(!nodeId)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('shows a translated local error when copying the metrics URL fails', async () => {
         const pinia = createPinia()
         const portal = usePortal(pinia)

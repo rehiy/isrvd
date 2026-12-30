@@ -367,8 +367,11 @@ const messages: Record<string, string> = {
     // Alerts
     // Integrations
     '扩展集成': '連携',
-    // Ports, directories, upload, CORS and JWT
-    '端口、目录、上传、跨域与 JWT': 'ポート、ディレクトリ、アップロード、CORS、JWT',
+    '页面标题、监听地址、目录、上传与跨域': 'ページタイトル、リッスンアドレス、ディレクトリ、アップロード、CORS',
+    'JWT 令牌': 'JWT トークン',
+    '令牌签名密钥与登录令牌有效期': 'トークンの署名キーとログイントークンの有効期間',
+    '高级开关': '詳細オプション',
+    '按需启用开发与调试功能': '必要に応じて開発・デバッグ機能を有効にします',
     // Password, Passkey, OIDC and proxy header login
     '密码、Passkey、OIDC 与代理 Header 登录': 'パスワード、Passkey、OIDC、プロキシヘッダー認証',
     // APISIX, Caddy and Docker connection options
@@ -3652,15 +3655,11 @@ const messages: Record<string, string> = {
     // e.g. https://example.com, https://*.example.com; the * wildcard is supported; empty means no restriction
     '示例：https://example.com、https://*.example.com；支持通配符 *；留空则不限制': '例：https://example.com、https://*.example.com。ワイルドカード * に対応しています。空欄の場合は制限しません',
     // JWT Signing Key
-    'JWT 认证密钥': 'JWT認証キー',
-    // Used to sign login tokens, all users must sign in again after changing it
-    '用于签名登录令牌，修改后所有用户需要重新登录': 'ログイン トークンに署名するために使用されます。変更後は、すべてのユーザーが再度ログインする必要があります',
-    // JWT Validity (seconds)
-    'JWT 有效期（秒）': 'JWTの有効期間(秒)',
-    // Enter the JWT validity
-    '请输入 JWT 有效期': 'JWTの有効期間を入力してください',
-    // Validity of the login token, defaults to 86400 (24 hours)
-    '登录令牌的有效期，默认 86400（24 小时）': 'ログイントークンの有効期間、デフォルトは86400（24時間）',
+    'JWT 签名密钥': 'JWT 署名キー',
+    '登录令牌和 API 令牌共用此密钥，修改后已签发的令牌将失效': 'ログイントークンと API トークンでこのキーを共有します。変更すると発行済みのトークンは無効になります',
+    '登录令牌有效期（秒）': 'ログイントークンの有効期間（秒）',
+    '请输入登录令牌有效期': 'ログイントークンの有効期間を入力してください',
+    '默认 86400 秒（24 小时）；API 令牌有效期在创建时单独设置': '既定値は 86400 秒（24 時間）です。API トークンの有効期間は作成時に個別に設定します',
     // Serves the /openapi/ docs page (contains all API structures, keep it off in production)
     '开启后对外提供 /openapi/ 接口文档页（含全部接口结构，建议生产环境关闭）': '開いた後、/openapi/ インターフェイス ドキュメント ページが外部に提供されます (すべてのインターフェイス構造を含むため、運用環境では閉じることをお勧めします)',
     // Debug Mode
