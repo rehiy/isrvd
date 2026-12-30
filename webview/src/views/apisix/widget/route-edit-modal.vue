@@ -29,7 +29,8 @@ import {
     upstreamAdvancedSummary,
     upstreamHostError
 } from '@/helper/apisix'
-import { findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
+import { isValidPort } from '@/helper/format'
+import { defaultPortForHost, findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
 import type { UpstreamTarget } from '@/helper/upstream-targets'
 
 import ContainerPortSelect from '@/component/docker/container-port-select.vue'
@@ -163,15 +164,15 @@ class RouteEditModal extends Vue {
 
         const node = this.formData.upstream_nodes[0] || this.createUpstreamNode()
         const hasHost = !!node.host.trim()
-        const hasPort = !!String(node.port).trim()
+        const hasPort = !!node.port.trim()
         if (!hasHost && !hasPort) {
             return this.$t('请填写上游主机和端口')
         }
         if (hasHost !== hasPort) {
             return this.$t('上游主机和端口需要同时填写')
         }
-        if (hasPort && !/^\d+$/.test(String(node.port).trim())) {
-            return this.$t('上游端口必须为数字')
+        if (!isValidPort(node.port)) {
+            return this.$t('上游端口必须是 1 到 65535 之间的整数')
         }
 
         return ''
@@ -271,7 +272,7 @@ class RouteEditModal extends Vue {
         }
         node[field] = value
         if (field === 'host') {
-            const port = findTargetPortsByHost(this.upstreamTargets, value)[0]?.port || ''
+            const port = defaultPortForHost(this.upstreamTargets, value)
             if (port || !value.trim()) {
                 node.port = port
             }
@@ -510,7 +511,7 @@ export default toNative(RouteEditModal)
                 <label :for="canLoadUpstreamTargets ? undefined : `${sectionId}-host`" class="form-label">{{ $t('主机') }}</label>
                 <UpstreamTargetSelect
                   v-if="canLoadUpstreamTargets" v-model:gateway-key="gatewayKey" gateway="apisix"
-                  :model-value="formData.upstream_nodes[0]?.host || ''" :targets="upstreamTargets"
+                  :model-value="formData.upstream_nodes[0]?.host || ''" :port="formData.upstream_nodes[0]?.port || ''" :targets="upstreamTargets"
                   :selected-key="selectedTargetKey" :remote-loading="remoteTargetsLoading" :aria-label="$t('主机')"
                   @update:model-value="updateUpstreamNode(0, 'host', $event)" @select-target="selectUpstreamTarget(0, $event)"
                 />
@@ -519,7 +520,7 @@ export default toNative(RouteEditModal)
               <label class="block min-w-0">
                 <span class="form-label">{{ $t('端口') }}</span>
                 <ContainerPortSelect v-if="canLoadUpstreamTargets" :model-value="formData.upstream_nodes[0]?.port || ''" :port-options="getPortOptions(formData.upstream_nodes[0]?.host || '')" :placeholder="$t('请输入端口')" @update:model-value="updateUpstreamNode(0, 'port', $event)" />
-                <input v-else :value="formData.upstream_nodes[0]?.port || ''" type="text" class="input" :placeholder="$t('请输入端口')" @input="updateUpstreamNode(0, 'port', ($event.target as HTMLInputElement).value)" />
+                <input v-else :value="formData.upstream_nodes[0]?.port || ''" type="text" inputmode="numeric" class="input" :placeholder="$t('请输入端口')" @input="updateUpstreamNode(0, 'port', ($event.target as HTMLInputElement).value)" />
               </label>
             </div>
             <p class="form-help">{{ $t('例如：Host 填写 127.0.0.1 或 nginx，Port 填写 8080') }}；{{ $t('直接输入模式仅提交一个上游节点；如需多节点负载均衡，请先在「上游管理」中创建后再引用') }}</p>

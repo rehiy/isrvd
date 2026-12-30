@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -26,6 +26,7 @@ vi.mock('@/service/api', () => ({
         apisixConsumerList: vi.fn(),
         apisixWhitelistCreate: vi.fn(),
         apisixUpstreamList: vi.fn(),
+        apisixUpstreamCreate: vi.fn(),
         apisixUpstreamUpdate: vi.fn(),
         dockerContainerList: vi.fn(),
         dockerNetworkList: vi.fn(),
@@ -428,7 +429,271 @@ describe('views/apisix/widget', () => {
         }
     })
 
-    it('uses the selected node’s port for a same-name host in both APISIX editors', async () => {
+    it('blocks an incomplete replacement row and preserves the other APISIX upstream and weights', async () => {
+        const pinia = createPinia()
+        vi.spyOn(usePortal(pinia), 'hasPerm').mockImplementation(key => key === 'GET /api/docker/containers')
+        vi.mocked(api.dockerContainerList).mockResolvedValue({
+            success: true,
+            payload: [{ id: 'job', name: 'no-ports', image: 'app', state: 'running', status: 'Up', ports: [], created: 1 }],
+        })
+        const update = vi.mocked(api.apisixUpstreamUpdate).mockClear().mockResolvedValue({ success: true })
+        const wrapper = mount(UpstreamEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string, ...args: unknown[]) => translate(key, 'zh-Hans', ...args) }, stubs: { Teleport: true } },
+        })
+        try {
+            const first = { host: 'old', port: 7070, weight: 1 }
+            await wrapper.vm.show({
+                id: 'up-1', name: 'pool', type: 'roundrobin',
+                nodes: [first, { host: 'second', port: 5050, weight: 9 }],
+            })
+            await flushPromises()
+            await wrapper.findAll('input[role="combobox"]')[1].trigger('focus')
+            await wrapper.get('[role="option"]').trigger('click')
+            const rows = wrapper.findAll<HTMLInputElement>('input[role="combobox"]')
+            expect(rows.map(row => row.element.value)).toEqual(['old', 'no-ports'])
+            const ports = wrapper.findAll<HTMLInputElement>('input[placeholder="请输入端口"]')
+            expect(ports[1].element.value).toBe('')
+            const submit = () => wrapper.get<HTMLButtonElement>('button.btn-emerald[aria-busy]')
+            expect(submit().element.disabled).toBe(true)
+            await submit().trigger('click')
+            await flushPromises()
+            expect(update).not.toHaveBeenCalled()
+            expect(wrapper.emitted('success')).toBeUndefined()
+            expect(wrapper.get('[role="alert"]').text()).toContain('第 2 行的端口')
+            await ports[1].setValue('6060')
+            expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+            expect(submit().element.disabled).toBe(false)
+            await submit().trigger('click')
+            await flushPromises()
+            expect(update).toHaveBeenCalledExactlyOnceWith('up-1', expect.objectContaining({
+                nodes: [first, { host: 'no-ports', port: 6060, weight: 9 }],
+            }))
+        } finally {
+            wrapper.unmount()
+            update.mockClear()
+            vi.restoreAllMocks()
+        }
+    })
+
+    it('requires explicit removal of a cleared existing APISIX node and skips a blank new row', async () => {
+        const pinia = createPinia()
+        vi.spyOn(usePortal(pinia), 'hasPerm').mockImplementation(key => key === 'GET /api/docker/containers')
+        vi.mocked(api.dockerContainerList).mockResolvedValue({ success: true, payload: [] })
+        const update = vi.mocked(api.apisixUpstreamUpdate).mockClear().mockResolvedValue({ success: true })
+        const wrapper = mount(UpstreamEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string, ...args: unknown[]) => translate(key, 'zh-Hans', ...args) }, stubs: { Teleport: true } },
+        })
+        try {
+            const first = { host: 'first', port: 80, weight: 0 }
+            await wrapper.vm.show({
+                id: 'pool', name: 'pool', type: 'roundrobin',
+                nodes: [first, { host: 'second', port: 90, weight: 1 }],
+            })
+            await flushPromises()
+            await wrapper.get('button.btn-secondary.btn-sm').trigger('click')
+            await wrapper.findAll('input[role="combobox"]')[1].setValue('')
+            const submit = () => wrapper.get('button.btn-emerald[aria-busy]')
+            await submit().trigger('click')
+            await flushPromises()
+            expect(update).not.toHaveBeenCalled()
+            expect(wrapper.get('[role="alert"]').text()).toContain('第 2 行')
+            await wrapper.findAll('button[title="删除节点"]')[1].trigger('click')
+            expect(wrapper.findAll('input[role="combobox"]')).toHaveLength(2)
+            expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+            await submit().trigger('click')
+            await flushPromises()
+            expect(update).toHaveBeenCalledExactlyOnceWith('pool', expect.objectContaining({ nodes: [first] }))
+        } finally {
+            wrapper.unmount()
+            update.mockClear()
+            vi.restoreAllMocks()
+        }
+    })
+
+    it('validates every manually entered APISIX row before creating an upstream', async () => {
+        const pinia = createPinia()
+        vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(false)
+        const create = vi.mocked(api.apisixUpstreamCreate).mockResolvedValue({ success: true })
+        const wrapper = mount(UpstreamEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string, ...args: unknown[]) => translate(key, 'zh-Hans', ...args) }, stubs: { Teleport: true } },
+        })
+        try {
+            await wrapper.vm.show(null)
+            await wrapper.get('input[placeholder="请输入上游名称"]').setValue('pool')
+            await wrapper.get('button.btn-secondary.btn-sm').trigger('click')
+            const hosts = wrapper.findAll('input[placeholder="请输入 Host（IP 或域名）"]')
+            const ports = wrapper.findAll('input[placeholder="请输入端口"]')
+            const submit = () => wrapper.get('button.btn-emerald[aria-busy]')
+            await hosts[0].setValue('first')
+            await ports[0].setValue('1')
+            await ports[1].setValue('65535')
+            await submit().trigger('click')
+            expect(wrapper.get('[role="alert"]').text()).toContain('第 2 行的上游主机')
+            expect(create).not.toHaveBeenCalled()
+            await hosts[1].setValue(' second ')
+            for (const port of ['', '0', '1.5', '1e3', '65536']) {
+                await ports[1].setValue(port)
+                await submit().trigger('click')
+                expect(create).not.toHaveBeenCalled()
+                expect(wrapper.get('[role="alert"]').text()).toContain('第 2 行的端口')
+            }
+            await ports[1].setValue('65535')
+            await submit().trigger('click')
+            await flushPromises()
+            expect(create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+                nodes: [{ host: 'first', port: 1, weight: 1 }, { host: 'second', port: 65535, weight: 1 }],
+            }))
+        } finally {
+            wrapper.unmount()
+            vi.restoreAllMocks()
+        }
+    })
+
+    it('reopens a second loopback forward and lets each APISIX row keep or type its own port', async () => {
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.spyOn(portal, 'hasPerm').mockImplementation(key => key === 'GET /api/node/nodes')
+        portal.nodes = [{
+            id: 'node-b-12345', name: '节点 B', status: 'active', hostname: 'host-b', os: 'linux', arch: 'amd64',
+            createdAt: '', online: true, latency: 5, negotiated: true,
+            portmaps: [
+                { proto: 'tcp', bind: '127.0.0.1', listen: 18080, target: 'web:80' },
+                { proto: 'tcp', bind: '127.0.0.1', listen: 18081, target: 'api:8080' },
+            ],
+        }]
+        const update = vi.mocked(api.apisixUpstreamUpdate).mockClear().mockResolvedValue({ success: true })
+        const wrapper = mount(UpstreamEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true } },
+        })
+        try {
+            const first = { host: '127.0.0.1', port: 18081, weight: 5 }
+            await wrapper.vm.show({
+                id: 'pool', name: 'pool', type: 'roundrobin',
+                nodes: [first, { host: '127.0.0.1', port: 18080, weight: 2 }],
+            })
+            await flushPromises()
+            const ports = () => wrapper.findAll<HTMLInputElement>('input[placeholder="请输入端口"]')
+            expect(ports().map(p => p.element.value)).toEqual(['18081', '18080'])
+            const hosts = () => wrapper.findAll('input[role="combobox"]')
+            await hosts()[0].trigger('focus')
+            const selected = () => wrapper.findAll('[role="option"][aria-selected="true"]')
+            expect(selected()).toHaveLength(1)
+            expect(selected()[0].text()).toContain('18081')
+            await hosts()[0].trigger('keydown', { key: 'Enter' })
+            await ports()[1].setValue('18888')
+            await hosts()[1].trigger('focus')
+            expect(selected()).toHaveLength(0)
+            await hosts()[1].trigger('keydown', { key: 'Enter' })
+            await wrapper.get('button.btn-emerald[aria-busy]').trigger('click')
+            await flushPromises()
+            expect(update).toHaveBeenCalledExactlyOnceWith('pool', expect.objectContaining({
+                nodes: [first, { host: '127.0.0.1', port: 18888, weight: 2 }],
+            }))
+        } finally {
+            wrapper.unmount()
+            update.mockClear()
+            vi.restoreAllMocks()
+        }
+    })
+
+    it.each([
+        { invalid: '0', valid: 1 },
+        { invalid: '65536', valid: 65535 },
+        { invalid: '1.5', valid: 18888 },
+    ])('keeps the inline APISIX port when typing a forwarding address and rejects $invalid until corrected to $valid', async ({ invalid, valid }) => {
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.spyOn(portal, 'hasPerm').mockImplementation(key => ['GET /api/node/nodes', 'GET /api/apisix/route/:id'].includes(key))
+        portal.nodes = [{
+            id: 'node-b-12345', name: '节点 B', status: 'active', hostname: 'host-b', os: 'linux', arch: 'amd64',
+            createdAt: '', online: true, latency: 5, negotiated: true,
+            portmaps: [{ proto: 'tcp', bind: '127.0.0.1', listen: 20022, target: '127.0.0.1:22' }],
+        }]
+        const route: ApisixRoute = {
+            id: 'r1', name: 'proxy', uri: '/web', status: 1, priority: 0, enable_websocket: false,
+            upstream: { type: 'roundrobin', nodes: { 'old:8888': 1 } },
+        }
+        vi.mocked(api.apisixRouteInspect).mockResolvedValue({ success: true, payload: route })
+        const update = vi.mocked(api.apisixRouteUpdate).mockClear().mockResolvedValue({ success: true })
+        const wrapper = mount(RouteEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true, CodeEditor: true } },
+        })
+        try {
+            await wrapper.vm.show(route, [])
+            await flushPromises()
+            await wrapper.get('input[role="combobox"]').setValue('127.0.0.1')
+            const port = () => wrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]')
+            const submit = () => wrapper.get('button.btn-indigo[aria-busy]').trigger('click')
+            expect(port().element.value).toBe('8888')
+            await port().setValue(invalid)
+            await submit()
+            await flushPromises()
+            expect(update).not.toHaveBeenCalled()
+            expect(wrapper.emitted('success')).toBeUndefined()
+            await port().setValue(String(valid))
+            await submit()
+            await flushPromises()
+            expect(update).toHaveBeenCalledExactlyOnceWith('r1', expect.objectContaining({
+                upstream: expect.objectContaining({ nodes: [{ host: '127.0.0.1', port: valid, weight: 1 }] }),
+            }))
+        } finally {
+            wrapper.unmount()
+            update.mockClear()
+            vi.restoreAllMocks()
+        }
+    })
+
+    it.each([
+        { filteredRow: 0, expectedTab: '全部', expectedNetwork: '', expectedPort: 8081 },
+        { filteredRow: 1, expectedTab: 'Peer', expectedNetwork: 'ovnet', expectedPort: 8080 },
+    ])('keeps the surviving row’s filters and port after selecting a peer in row $filteredRow and removing row 0', async ({ filteredRow, expectedTab, expectedNetwork, expectedPort }) => {
+        clearUpstreamTargetCache()
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.spyOn(portal, 'hasPerm').mockImplementation(key => key !== 'GET /api/swarm/services')
+        portal.nodes = [
+            { id: 'testworker01', name: 'Peer', status: 'active', hostname: 'peer', os: 'linux', arch: 'amd64', createdAt: '', online: true, latency: 1, negotiated: true },
+        ]
+        const network = { id: 'shared', name: 'ovnet', driver: 'overlay', scope: 'swarm', subnet: '' }
+        const app = { name: 'api-b', image: 'app', state: 'running', status: 'Up', networks: ['ovnet'], created: 1 }
+        vi.mocked(api.dockerNetworkList).mockResolvedValueOnce({ success: true, payload: [network] })
+        vi.mocked(api.nodeNetworkList).mockResolvedValueOnce({ success: true, payload: [network] })
+        vi.mocked(api.dockerContainerList).mockResolvedValueOnce({ success: true, payload: [{ ...app, id: 'local', ports: ['8081/tcp'] }] })
+        vi.mocked(api.nodeContainerList).mockResolvedValueOnce({ success: true, payload: [{ ...app, id: 'remote', ports: ['8080/tcp'] }] })
+        const remaining = { host: 'api-b', port: 8081, weight: 5 }
+        const update = vi.mocked(api.apisixUpstreamUpdate).mockClear().mockResolvedValueOnce({ success: true })
+        // 使用真实 Teleport，避免校验更新时测试桩重建选择器、丢失行内状态。
+        const modal = mount(UpstreamEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key } },
+        })
+        try {
+            await modal.vm.show({ id: 'pool', name: 'Pool', type: 'roundrobin', nodes: [{ host: 'api-a', port: 8080, weight: 1 }, remaining] })
+            await flushPromises()
+            const wrapper = new DOMWrapper(document.body).get('[role="dialog"]')
+            const input = wrapper.findAll('input[role="combobox"]')[filteredRow]
+            await input.trigger('focus')
+            await wrapper.get('button[title="Peer"]').trigger('click')
+            await wrapper.get('select[aria-label="网络"]').setValue('ovnet')
+            await wrapper.get('button.select-item-primary').trigger('click')
+            await wrapper.findAll('button[title="删除节点"]')[0].trigger('click')
+            const host = wrapper.get<HTMLInputElement>('input[role="combobox"]')
+            expect(host.element.value).toBe('api-b')
+            expect(wrapper.get<HTMLSelectElement>('.panel-frame select.input').element.value).toBe(String(expectedPort))
+            await host.trigger('focus')
+            expect(wrapper.get('button[aria-pressed="true"][title]').attributes('title')).toBe(expectedTab)
+            expect(wrapper.get<HTMLSelectElement>('select[aria-label="网络"]').element.value).toBe(expectedNetwork)
+            await host.trigger('keydown', { key: 'Escape' })
+            await wrapper.get('button.btn-emerald[aria-busy]').trigger('click')
+            await flushPromises()
+            expect(update).toHaveBeenCalledExactlyOnceWith('pool', expect.objectContaining({ nodes: [{ ...remaining, port: expectedPort }] }))
+        } finally {
+            modal.unmount()
+            update.mockClear()
+            clearUpstreamTargetCache()
+        }
+    })
+
+    it('keeps the selected node’s port on Enter for a same-name host in both APISIX editors', async () => {
         clearUpstreamTargetCache()
         const pinia = createPinia()
         const portal = usePortal(pinia)
@@ -466,12 +731,16 @@ describe('views/apisix/widget', () => {
         try {
             await routeWrapper.vm.show(null, [])
             await flushPromises()
-            await routeWrapper.get('input[role="combobox"]').trigger('focus')
+            const routeHost = () => routeWrapper.get<HTMLInputElement>('input[role="combobox"]')
+            await routeHost().trigger('focus')
             await routeWrapper.get('button[title="节点 B"]').trigger('click')
             await routeWrapper.get('button.select-item-primary').trigger('click')
-            expect(routeWrapper.get<HTMLInputElement>('input[role="combobox"]').element.value).toBe('compose-api')
+            expect(routeHost().element.value).toBe('compose-api')
             expect(routeWrapper.get<HTMLSelectElement>('select.input').element.value).toBe('3000')
-            await routeWrapper.get('input[role="combobox"]').trigger('focus')
+            await routeHost().trigger('focus')
+            await routeHost().trigger('keydown', { key: 'Enter' })
+            expect(routeWrapper.get<HTMLSelectElement>('select.input').element.value).toBe('3000')
+            await routeHost().trigger('focus')
             await routeWrapper.get('[title="standby"]').trigger('click')
             expect(routeWrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]').element.value).toBe('')
         } finally {
@@ -484,13 +753,17 @@ describe('views/apisix/widget', () => {
         try {
             await upstreamWrapper.vm.show(null)
             await flushPromises()
-            await upstreamWrapper.get('input[role="combobox"]').trigger('focus')
+            const upstreamHost = () => upstreamWrapper.get<HTMLInputElement>('input[role="combobox"]')
+            await upstreamHost().trigger('focus')
             await upstreamWrapper.get('button[title="节点 B"]').trigger('click')
             await upstreamWrapper.get('button.select-item-primary').trigger('click')
-            expect(upstreamWrapper.get<HTMLInputElement>('input[role="combobox"]').element.value).toBe('compose-api')
-            const portSelect = upstreamWrapper.findAll<HTMLSelectElement>('select.input').find(s => s.element.value === '3000')
-            expect(portSelect).toBeDefined()
-            await upstreamWrapper.get('input[role="combobox"]').setValue('')
+            expect(upstreamHost().element.value).toBe('compose-api')
+            const portSelect = () => upstreamWrapper.findAll<HTMLSelectElement>('select.input').find(s => s.element.value === '3000')
+            expect(portSelect()).toBeDefined()
+            await upstreamHost().trigger('focus')
+            await upstreamHost().trigger('keydown', { key: 'Enter' })
+            expect(portSelect()).toBeDefined()
+            await upstreamHost().setValue('')
             expect(upstreamWrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]').element.value).toBe('')
         } finally {
             upstreamWrapper.unmount()

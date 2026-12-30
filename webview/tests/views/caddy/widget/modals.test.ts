@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { AxiosError } from 'axios'
 import { createPinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import { usePortal } from '@/stores'
 
@@ -23,6 +23,7 @@ vi.mock('@/service/api', () => ({
         caddyBasicAuthSnapshot: vi.fn(),
         caddyRouteCreate: vi.fn(),
         caddyRouteSnapshot: vi.fn(),
+        caddyRouteUpdate: vi.fn(),
         dockerContainerList: vi.fn(),
         dockerNetworkList: vi.fn(),
         swarmServiceList: vi.fn(),
@@ -275,7 +276,99 @@ describe('views/caddy/widget', () => {
         }
     })
 
-    it('filters Caddy upstreams by node then network and counts each container once', async () => {
+    it('keeps a manual Caddy port until a specific forward is picked and validates subsequent port edits', async () => {
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.spyOn(portal, 'hasPerm').mockImplementation(key => key === 'GET /api/node/nodes')
+        portal.nodes = [{
+            id: 'node-b-12345', name: '节点 B', status: 'active', hostname: 'host-b', os: 'linux', arch: 'amd64',
+            createdAt: '', online: true, latency: 5, negotiated: true,
+            portmaps: [
+                { proto: 'tcp', bind: '127.0.0.1', listen: 18081, target: 'api:8080' },
+                { proto: 'tcp', bind: '127.0.0.1', listen: 18080, target: 'web:80' },
+                { proto: 'udp', bind: '127.0.0.1', listen: 10053, target: 'dns:53' },
+                { proto: 'tcp', bind: '::1', listen: 18082, target: 'v6:80' },
+            ],
+        }]
+        const create = vi.mocked(api.caddyRouteCreate).mockResolvedValue({ success: true, payload: { index: 0 } })
+        vi.mocked(api.caddyRouteSnapshot).mockResolvedValue({ success: true, payload: { revision: 'r1', routes: [] } })
+        const wrapper = mount(RouteEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true, CodeEditor: true } },
+        })
+        try {
+            wrapper.vm.show(null)
+            await flushPromises()
+            const text = wrapper.get<HTMLTextAreaElement>('textarea[placeholder="请输入上游地址"]')
+            const host = () => wrapper.get('input[role="combobox"]')
+            const port = () => wrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]')
+            await text.setValue('old:8888\nbackup:9000')
+            await host().setValue('127.0.0.1')
+            expect(text.element.value).toBe('127.0.0.1:8888\nbackup:9000')
+            expect(wrapper.findAll('datalist option').map(o => o.attributes('value'))).toEqual(['18080', '18081'])
+            const web = wrapper.findAll('[role="option"]').find(o => o.text().includes('18080'))
+            assert(web)
+            await web.trigger('click')
+            expect(port().element.value).toBe('18080')
+            await port().setValue('18081')
+            expect(text.element.value).toBe('127.0.0.1:18081\nbackup:9000')
+            await host().trigger('focus')
+            const selected = wrapper.findAll('[role="option"][aria-selected="true"]')
+            expect(selected).toHaveLength(1)
+            expect(selected[0].text()).toContain('18081')
+            await host().trigger('keydown', { key: 'Escape' })
+            await text.setValue('[::1]:18082\nbackup:9000')
+            expect(port().element.value).toBe('18082')
+            const submit = () => wrapper.get('button.btn-indigo[aria-busy]').trigger('click')
+            for (const value of ['0', '65536', '1.5', '']) {
+                await port().setValue(value)
+                await submit()
+                await flushPromises()
+                expect(create).not.toHaveBeenCalled()
+            }
+            await port().setValue('65535')
+            expect(wrapper.get<HTMLTextAreaElement>('textarea[placeholder="请输入上游地址"]').element.value).toBe('[::1]:65535\nbackup:9000')
+            await submit()
+            await flushPromises()
+            expect(create).toHaveBeenCalledExactlyOnceWith({
+                handle: [{ handler: 'reverse_proxy', upstreams: [{ dial: '[::1]:65535' }, { dial: 'backup:9000' }] }],
+            }, 'srv0', { index: 0, revision: 'r1' })
+        } finally {
+            wrapper.unmount()
+            vi.restoreAllMocks()
+        }
+    })
+
+    it('validates backup ports without rewriting Caddy dial placeholders or Unix sockets', async () => {
+        const pinia = createPinia()
+        vi.spyOn(usePortal(pinia), 'hasPerm').mockImplementation(key => key === 'GET /api/docker/containers')
+        vi.mocked(api.dockerContainerList).mockResolvedValue({ success: true, payload: [] })
+        const update = vi.mocked(api.caddyRouteUpdate).mockResolvedValue({ success: true })
+        const dials = ['backend:{http.vars.port}', 'unix//run/app.sock', 'tcp6/[::1]:1']
+        const handle = [{ handler: 'reverse_proxy', upstreams: dials.map(dial => ({ dial })) }]
+        const wrapper = mount(RouteEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string, ...args: unknown[]) => translate(key, 'zh-Hans', ...args) }, stubs: { Teleport: true, CodeEditor: true } },
+        })
+        try {
+            wrapper.vm.show({ index: 2, handle }, 'srv1', 'r2')
+            await flushPromises()
+            expect(wrapper.get<HTMLInputElement>('input[placeholder="请输入端口"]').element.value).toBe('{http.vars.port}')
+            const addresses = wrapper.get('textarea[placeholder="请输入上游地址"]')
+            const submit = () => wrapper.get('button.btn-indigo[aria-busy]').trigger('click')
+            await addresses.setValue([...dials.slice(0, 2), 'tcp6/[::1]:65536'].join('\n'))
+            expect(wrapper.get('[role="alert"]').text()).toContain('第 3 行')
+            await submit()
+            expect(update).not.toHaveBeenCalled()
+            await addresses.setValue(dials.join('\n'))
+            expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+            await submit()
+            await flushPromises()
+            expect(update).toHaveBeenCalledExactlyOnceWith(2, { handle }, 'srv1', 'r2')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('filters Caddy targets by node and network and retains the selected instance and port on Enter', async () => {
         clearUpstreamTargetCache()
         const pinia = createPinia()
         const portal = usePortal(pinia)
@@ -296,7 +389,7 @@ describe('views/caddy/widget', () => {
         vi.spyOn(api, 'nodeContainerList').mockResolvedValue({
             success: true,
             payload: [
-                { id: 'r1', name: 'caddy-target', image: 'app:1', state: 'running', status: 'Up', ports: ['9000:8081/tcp'], networks: ['sdnet', 'devnet'], created: 1 },
+                { id: 'r1', name: 'caddy-target', image: 'app:1', state: 'running', status: 'Up', ports: ['9000:8081/tcp', '8443/tcp'], networks: ['sdnet', 'devnet'], created: 1 },
                 { id: 'r2', name: 'other-web', image: 'app:1', state: 'running', status: 'Up', ports: ['8082/tcp'], networks: ['sdnet'], created: 1 },
                 { id: 'r3', name: 'isolated', image: 'app:1', state: 'running', status: 'Up', ports: [], networks: ['private'], created: 1 },
             ],
@@ -312,7 +405,8 @@ describe('views/caddy/widget', () => {
         try {
             wrapper.vm.show(null)
             await flushPromises()
-            await wrapper.get('input[role="combobox"]').trigger('focus')
+            const host = wrapper.get('input[role="combobox"]')
+            await host.trigger('focus')
             const list = wrapper.get('[role="listbox"]')
             const buttons = wrapper.get('[role="group"][aria-label="节点"]').findAll('button')
             expect(buttons.map(b => b.text())).toEqual(['全部', '本机 1', '节点 B 3'])
@@ -334,7 +428,15 @@ describe('views/caddy/widget', () => {
             await list.get('[role="option"]').trigger('click')
             const upstreamTextarea = wrapper.get<HTMLTextAreaElement>('textarea[placeholder="请输入上游地址"]')
             expect(upstreamTextarea.element.value).toBe('caddy-target:8081')
-            await wrapper.get('input[role="combobox"]').trigger('focus')
+            const port = wrapper.findAll<HTMLSelectElement>('select.input').find(s => s.element.value === '8081')
+            expect(port).toBeDefined()
+            await port?.setValue('8443')
+            expect(upstreamTextarea.element.value).toBe('caddy-target:8443')
+            await host.trigger('focus')
+            await host.trigger('keydown', { key: 'Enter' })
+            expect(host.attributes('aria-expanded')).toBe('false')
+            expect(upstreamTextarea.element.value).toBe('caddy-target:8443')
+            await host.trigger('focus')
             await wrapper.get('button[title="全部"]').trigger('click')
             const selected = wrapper.findAll('[role="option"][aria-selected="true"]')
             expect(selected).toHaveLength(1)

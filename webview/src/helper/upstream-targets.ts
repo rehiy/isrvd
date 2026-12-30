@@ -25,6 +25,7 @@ export interface UpstreamPortOption {
     port: string
     proto: string
     label?: string
+    forwardName?: string
 }
 
 export interface ParsedDockerPort {
@@ -437,7 +438,7 @@ export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): Upstream
                     selectable: true,
                     host,
                     defaultPort: port,
-                    ports: [{ port, proto: 'tcp' }],
+                    ports: [{ port, proto: 'tcp', forwardName: title }],
                     title,
                     subtitle,
                     nodeId: node.id,
@@ -496,23 +497,55 @@ export function compareGatewayNetworks(gateway: UpstreamTarget, target: Upstream
     return common.length ? { kind: 'system', names: common } as const : { kind: 'separate' } as const
 }
 
+// 网关按 Host 解析名称。即使两个目标分别在不同网络上，网关也可能同时看到它们。
+export function gatewayNameConflicts(gateway: UpstreamTarget | undefined, targets: UpstreamTarget[]): Set<string> {
+    const conflicts = new Set<string>()
+    if (!gateway) {
+        return conflicts
+    }
+    const firstKey = new Map<string, string>()
+    for (const target of targets) {
+        if (!target.selectable || !target.host || target.kind === 'portmap') {
+            continue
+        }
+        if (compareGatewayNetworks(gateway, target).kind !== 'shared') {
+            continue
+        }
+        const name = target.host.toLowerCase()
+        const first = firstKey.get(name)
+        if (!first) {
+            firstKey.set(name, target.key)
+        } else if (first !== target.key) {
+            conflicts.add(first)
+            conflicts.add(target.key)
+        }
+    }
+    return conflicts
+}
+
 export function findTargetPortsByHost(
     targets: UpstreamTarget[],
     host: string,
     selectedKey?: string
 ): UpstreamPortOption[] {
-    if (selectedKey) {
-        const exact = targets.find(t => t.key === selectedKey && t.selectable)
-        if (exact && exact.host === host.trim()) {
-            return exact.ports
-        }
-    }
     const trimmed = host.trim()
     if (!trimmed) {
         return []
     }
-    const match = targets.find(t => t.selectable && t.host === trimmed)
-    return match?.ports || []
+    const matches = targets.filter(t => t.selectable && t.host === trimmed)
+    const selected = matches.find(t => t.key === selectedKey)
+    if (selected && selected.kind !== 'portmap') {
+        return selected.ports
+    }
+    // 多条转发可共用一个监听地址。即使已选中某条，也保留同地址的其他端口供改选。
+    const forwarded = matches.filter(t => t.kind === 'portmap').flatMap(t => t.ports)
+    return forwarded.length ? forwarded : matches[0]?.ports ?? []
+}
+
+export function defaultPortForHost(targets: UpstreamTarget[], host: string): string {
+    // 手填监听地址不能确定转发规则。转发端口只在明确选择某一条规则时回填。
+    const trimmed = host.trim()
+    return targets.find(t => t.selectable && t.kind !== 'portmap' && t.host === trimmed)?.defaultPort ?? ''
 }
 
 // ─── 远程快照缓存与渐进式加载 ───

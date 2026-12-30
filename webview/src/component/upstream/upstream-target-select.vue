@@ -2,7 +2,7 @@
 import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
 
 import { stringColor } from '@/helper/format'
-import { compareGatewayNetworks, suggestGatewayContainer } from '@/helper/upstream-targets'
+import { compareGatewayNetworks, gatewayNameConflicts, suggestGatewayContainer } from '@/helper/upstream-targets'
 import type { UpstreamGateway, UpstreamTarget, UpstreamTargetFilter, UpstreamTargetKind } from '@/helper/upstream-targets'
 
 import Combobox from '@/component/combobox.vue'
@@ -45,6 +45,7 @@ function targetSource(target: UpstreamTarget): UpstreamTargetFilter {
 })
 class UpstreamTargetSelect extends Vue {
     @Prop({ type: String, default: '' }) readonly modelValue!: string
+    @Prop({ type: String, default: '' }) readonly port!: string
     @Prop({ type: String, default: '' }) readonly selectedKey!: string
     @Prop({ type: Array, default: () => [] }) readonly targets!: UpstreamTarget[]
     @Prop({ type: String }) readonly gateway?: UpstreamGateway
@@ -78,6 +79,14 @@ class UpstreamTargetSelect extends Vue {
         return this.gateway && suggestGatewayContainer(this.localContainers, this.gateway)
     }
 
+    get conflictingKeys() {
+        return gatewayNameConflicts(this.gatewayContainer, this.targets)
+    }
+
+    hasNameConflict(target: UpstreamTarget) {
+        return target.conflict || this.conflictingKeys.has(target.key)
+    }
+
     networkHint(target: UpstreamTarget): NetworkHint | undefined {
         const gateway = this.gatewayContainer
         if (!gateway || target.kind === 'portmap') {
@@ -104,7 +113,7 @@ class UpstreamTargetSelect extends Vue {
         if (!this.gateway || !host) {
             return undefined
         }
-        const matches = this.targets.filter(t => t.host === host && t.kind !== 'portmap' && (!this.selectedKey || t.key === this.selectedKey))
+        const matches = this.targets.filter(t => t.host === host && t.kind !== 'portmap' && (!this.activeTargetKey || t.key === this.activeTargetKey))
         if (!matches.length) {
             return undefined
         }
@@ -113,15 +122,16 @@ class UpstreamTargetSelect extends Vue {
         if (matches.length > 1) {
             return { warning: true, text: conflict }
         }
+        const duplicate = this.hasNameConflict(target)
         const hint = this.networkHint(target)
         if (!gateway || !hint) {
-            return { warning: !!target.conflict, text: target.conflict ? conflict : this.$t('未确认网关网络，请核对名称解析和端口') }
+            return { warning: duplicate, text: duplicate ? conflict : this.$t('未确认网关网络，请核对名称解析和端口') }
         }
         const label = this.gatewayKey ? gateway.host : this.$t('{0}（推测）', gateway.host)
         const detail = hint.warning ? this.$t('按容器名访问可能失败') : this.$t('未测试连通性')
         return {
-            warning: hint.warning || !!target.conflict,
-            text: [this.$t('网关') + ' ' + label, hint.text, target.conflict ? conflict : detail].join(' · '),
+            warning: hint.warning || duplicate,
+            text: [this.$t('网关') + ' ' + label, hint.text, duplicate ? conflict : detail].join(' · '),
         }
     }
 
@@ -258,8 +268,22 @@ class UpstreamTargetSelect extends Vue {
         return Array.from(groups.values())
     }
 
+    get activeTargetKey() {
+        const host = this.modelValue.trim()
+        const port = this.port.trim()
+        const selected = this.targets.find(t => t.key === this.selectedKey && t.host === host)
+        if (selected && (selected.kind !== 'portmap' || selected.defaultPort === port)) {
+            return selected.key
+        }
+        const rules = this.targets.filter(t => t.kind === 'portmap' && t.host === host && t.defaultPort === port)
+        return rules.length === 1 ? rules[0].key : ''
+    }
+
     optionValue(target: UpstreamTarget) {
-        return this.selectedKey && this.selectedKey !== target.key ? null : target.host
+        if (this.activeTargetKey) {
+            return this.activeTargetKey === target.key ? target.host : null
+        }
+        return target.kind === 'portmap' ? null : target.host
     }
 
     portHint(target: UpstreamTarget): string {
@@ -272,11 +296,18 @@ class UpstreamTargetSelect extends Vue {
         return `:${target.ports[0].port} +${target.ports.length - 1}`
     }
 
+    updateHost(host: string) {
+        // 直接按 Enter 也会收到原值。只在 Host 改变时通知表单，保留所选实例和端口。
+        if (host !== this.modelValue) {
+            this.$emit('update:modelValue', host)
+        }
+    }
+
     handleSelect(target: UpstreamTarget, select: (val: string) => void) {
         if (this.disabled || !target.selectable) {
             return
         }
-        // 先同步 Host，再交付带节点标识的目标，防止手填逻辑覆盖同名容器的端口。
+        // 显式选中另一个同名目标时，仍需交付带节点标识的完整实例。
         select(target.host)
         this.$emit('select-target', target)
     }
@@ -299,7 +330,7 @@ export default toNative(UpstreamTargetSelect)
       show-all-on-open
       :min-width="340"
       max-height="420px"
-      @update:model-value="$emit('update:modelValue', $event)"
+      @update:model-value="updateHost"
     >
       <template #hint-extra="{ query }">
         <span class="text-xs text-slate-400">{{ matchingSelectable(query.toLowerCase()).length }} {{ $t('个匹配') }}</span>
@@ -375,7 +406,7 @@ export default toNative(UpstreamTargetSelect)
                 <div class="flex items-center gap-1.5 min-w-0">
                   <span class="text-sm font-medium text-slate-700 truncate" :title="target.title">{{ target.title }}</span>
                   <span v-if="target.kind === 'swarm_service'" class="badge-xs badge-primary shrink-0">Swarm</span>
-                  <span v-if="target.conflict" class="badge-xs badge-warning shrink-0">{{ $t('同名冲突') }}</span>
+                  <span v-if="hasNameConflict(target)" class="badge-xs badge-warning shrink-0">{{ $t('同名冲突') }}</span>
                 </div>
                 <div class="text-xs text-slate-400 truncate" :title="target.subtitle">
                   <i v-if="target.state === 'running'" class="fas fa-circle text-[6px] mr-1 text-emerald-500" aria-hidden="true"></i>

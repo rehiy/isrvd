@@ -124,6 +124,35 @@ describe('component/upstream/upstream-target-select', () => {
         }
     })
 
+    it('warns for names visible on separate gateway networks even after filtering or selecting a target', async () => {
+        const local = { ...sampleTargets[0], title: 'api', host: 'api', conflict: false, networks: ['blue'] }
+        const remote = { ...sampleTargets[2], title: 'api', host: 'api', networks: ['peer-green', 'private'], sharedOverlayNames: ['green'] }
+        const gateway = { ...local, key: 'local:gw', host: 'edge', title: 'edge', image: 'caddy:2', networks: ['blue', 'green'] }
+        const single = { ...gateway, key: 'local:single', host: 'other', title: 'other', image: 'custom', networks: ['green'] }
+        const wrapper = mount(UpstreamTargetSelect, {
+            props: { targets: [gateway, single, local, remote], gateway: 'caddy' },
+            global: { mocks: { $t: (key: string, ...args: unknown[]) => translate(key, 'zh-Hans', ...args) }, stubs: { Teleport: true } },
+        })
+        try {
+            await wrapper.get('input[role="combobox"]').trigger('focus')
+            const conflicts = () => wrapper.findAll('[role="option"]').filter(row => row.text().includes('同名冲突'))
+            expect(conflicts()).toHaveLength(2)
+            await wrapper.get('button[title="节点 B"]').trigger('click')
+            await wrapper.get('select[aria-label="网络"]').setValue('private')
+            expect(conflicts()).toHaveLength(1)
+            await wrapper.get('[role="option"]').trigger('click')
+            await wrapper.setProps({ modelValue: remote.host, selectedKey: remote.key })
+            expect(wrapper.get('[role="status"]').text()).toContain('存在同名目标')
+            expect(wrapper.get('[role="status"]').text()).toContain('共同网络 green')
+            await wrapper.setProps({ gatewayKey: single.key })
+            expect(wrapper.get('[role="status"]').text()).not.toContain('同名')
+            await wrapper.get('input[role="combobox"]').trigger('focus')
+            expect(conflicts()).toHaveLength(0)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('hides filter tabs when only a single source exists', async () => {
         const wrapper = mount(UpstreamTargetSelect, {
             props: { modelValue: '', targets: [sampleTargets[0]] },

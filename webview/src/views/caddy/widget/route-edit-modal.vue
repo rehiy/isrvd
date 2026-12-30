@@ -7,8 +7,8 @@ import { usePortal } from '@/stores'
 import api from '@/service/api'
 import type { CaddyRoute, CaddyRouteSnapshot, CaddyRouteUpsert } from '@/service/types'
 
-import { formatHostPort, parseHostPort } from '@/helper/format'
-import { findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
+import { formatHostPort, isValidPort, parseHostPort } from '@/helper/format'
+import { defaultPortForHost, findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
 import type { UpstreamTarget } from '@/helper/upstream-targets'
 
 import CodeEditor from '@/component/coder'
@@ -241,7 +241,7 @@ class RouteEditModal extends Vue {
     setUpstreamHost(host: string) {
         this.selectedTargetKey = ''
         this.formData.upstreamHost = host
-        const port = findTargetPortsByHost(this.upstreamTargets, host)[0]?.port || ''
+        const port = defaultPortForHost(this.upstreamTargets, host)
         if (port || !host.trim()) {
             this.formData.upstreamPort = port
         }
@@ -261,6 +261,28 @@ class RouteEditModal extends Vue {
         }
         this.formData.upstreamHost = host
         this.formData.upstreamPort = port
+    }
+
+    get upstreamPortError() {
+        if (this.formData.kind !== 'reverse_proxy') {
+            return ''
+        }
+        // 选择器只同步第一行，保存前还需检查手填的备用地址。
+        for (const [index, line] of this.formData.upstreams.split('\n').entries()) {
+            const dial = line.trim()
+            if (!dial) {
+                continue
+            }
+            const { host, port } = parseHostPort(dial.replace(/^tcp[46]?\//, ''))
+            // Unix 套接字等网络地址和动态占位符保留 Caddy 原生语义。
+            if (host.includes('/') || /\{[^{}]+\}/.test(port || host)) {
+                continue
+            }
+            if (!isValidPort(port)) {
+                return this.$t('第 {0} 行的端口必须是 1 到 65535 之间的整数', index + 1)
+            }
+        }
+        return ''
     }
 
     loadTargets() {
@@ -345,6 +367,10 @@ class RouteEditModal extends Vue {
             return parsed as CaddyRouteUpsert
         }
 
+        if (this.upstreamPortError) {
+            this.portal.showNotification('error', this.upstreamPortError)
+            return null
+        }
         const route = this.buildStructuredRoute()
         if (!route) {
             this.portal.showNotification('error', this.$t('请完善处理器配置'))
@@ -508,7 +534,7 @@ export default toNative(RouteEditModal)
             <div class="form-grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(9rem,1fr)]">
               <UpstreamTargetSelect
                 v-model:gateway-key="gatewayKey" gateway="caddy"
-                :model-value="formData.upstreamHost" :targets="upstreamTargets"
+                :model-value="formData.upstreamHost" :port="formData.upstreamPort" :targets="upstreamTargets"
                 :selected-key="selectedTargetKey" :remote-loading="remoteTargetsLoading"
                 @update:model-value="setUpstreamHost" @select-target="selectUpstreamTarget"
               />
@@ -525,6 +551,7 @@ export default toNative(RouteEditModal)
               <textarea v-model="formData.upstreams" rows="3" class="input font-mono text-sm" :placeholder="$t('请输入上游地址')" @input="syncSelectedFromText"></textarea>
             </label>
             <p class="form-help">{{ $t('每行一个 host:port，多个上游自动轮询，例如：backend1:8080') }}</p>
+            <p v-if="upstreamPortError" class="text-sm text-amber-700" role="alert">{{ upstreamPortError }}</p>
           </div>
           <div v-if="!formData.fastcgi">
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">

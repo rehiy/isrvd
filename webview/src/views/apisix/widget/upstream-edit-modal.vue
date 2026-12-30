@@ -9,6 +9,7 @@ import type {
     ApisixUpstream,
     ApisixUpstreamCreate,
     ApisixUpstreamHashOn,
+    ApisixUpstreamNode,
     ApisixUpstreamPassHost,
     ApisixUpstreamScheme,
     ApisixUpstreamType,
@@ -16,7 +17,8 @@ import type {
 } from '@/service/types'
 
 import { hasUpstreamTimeout, normalizeUpstreamFormNodes, normalizeUpstreamScheme, normalizeUpstreamType, UPSTREAM_SCHEME_OPTIONS, upstreamAdvancedSummary, upstreamHostError } from '@/helper/apisix'
-import { findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
+import { isValidPort } from '@/helper/format'
+import { defaultPortForHost, findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
 import type { UpstreamTarget } from '@/helper/upstream-targets'
 
 import ContainerPortSelect from '@/component/docker/container-port-select.vue'
@@ -41,7 +43,18 @@ const HASH_ON_OPTIONS: Array<{ value: ApisixUpstreamHashOn; label: string; keyPl
     { value: 'vars_combinations', label: '变量组合', keyPlaceholder: '请输入 Hash Key（可选）', keyHint: '按多个变量组合取值，例如：remote_addr,uri' }
 ]
 
-const createNode = (): ApisixRouteUpstreamFormNode => ({ host: '', port: '', weight: 1 })
+interface UpstreamRow extends ApisixRouteUpstreamFormNode {
+    readonly rowKey: symbol
+    readonly isNew: boolean
+    selectedTargetKey: string
+}
+
+const createNode = (node?: ApisixRouteUpstreamFormNode): UpstreamRow => ({
+    ...(node ?? { host: '', port: '', weight: 1 }),
+    rowKey: Symbol(),
+    isNew: !node,
+    selectedTargetKey: ''
+})
 
 const defaultFormData = () => ({
     id: '',
@@ -53,7 +66,7 @@ const defaultFormData = () => ({
     upstream_host: '',
     hash_on: 'vars' as ApisixUpstreamHashOn,
     key: 'remote_addr',
-    nodes: [createNode()] as ApisixRouteUpstreamFormNode[],
+    nodes: [createNode()],
     timeout_connect: '' as string | number,
     timeout_send: '' as string | number,
     timeout_read: '' as string | number
@@ -75,7 +88,6 @@ class UpstreamEditModal extends Vue {
     upstreamTargets: UpstreamTarget[] = []
     gatewayKey = ''
     remoteTargetsLoading = false
-    selectedTargetKeys: Record<number, string> = {}
 
     private targetsAbort: AbortController | null = null
     private targetVersion = 0
@@ -125,7 +137,6 @@ class UpstreamEditModal extends Vue {
             return
         }
         this.showAdvanced = false
-        this.selectedTargetKeys = {}
         if (upstream) {
             const upstreamType = normalizeUpstreamType(upstream.type)
             this.isEditMode = true
@@ -139,7 +150,7 @@ class UpstreamEditModal extends Vue {
                 upstream_host: upstream.upstream_host || '',
                 hash_on: upstream.hash_on || 'vars',
                 key: upstream.key || (upstreamType === 'chash' ? 'remote_addr' : ''),
-                nodes: normalizeUpstreamFormNodes(upstream),
+                nodes: normalizeUpstreamFormNodes(upstream).map(createNode),
                 timeout_connect: upstream.timeout?.connect ?? '',
                 timeout_send: upstream.timeout?.send ?? '',
                 timeout_read: upstream.timeout?.read ?? ''
@@ -162,48 +173,24 @@ class UpstreamEditModal extends Vue {
             return
         }
         this.formData.nodes.splice(index, 1)
-        const nextKeys: Record<number, string> = {}
-        for (const [k, v] of Object.entries(this.selectedTargetKeys)) {
-            const idx = Number(k)
-            if (idx < index) {
-                nextKeys[idx] = v
-            } else if (idx > index) {
-                nextKeys[idx - 1] = v
-            }
-        }
-        this.selectedTargetKeys = nextKeys
     }
 
-    getPortOptions(index: number, host: string) {
-        return findTargetPortsByHost(this.upstreamTargets, host, this.selectedTargetKeys[index])
+    getPortOptions(node: UpstreamRow) {
+        return findTargetPortsByHost(this.upstreamTargets, node.host, node.selectedTargetKey)
     }
 
-    selectTarget(index: number, target: UpstreamTarget) {
-        const node = this.formData.nodes[index]
-        if (!node) {
-            return
-        }
-        this.selectedTargetKeys = { ...this.selectedTargetKeys, [index]: target.key }
+    selectTarget(node: UpstreamRow, target: UpstreamTarget) {
+        node.selectedTargetKey = target.key
         node.host = target.host
         node.port = target.defaultPort
     }
 
-    updateNode(index: number, field: 'host' | 'port', value: string) {
-        const node = this.formData.nodes[index]
-        if (!node) {
-            return
-        }
-        if (field === 'host') {
-            const nextKeys = { ...this.selectedTargetKeys }
-            delete nextKeys[index]
-            this.selectedTargetKeys = nextKeys
-        }
-        node[field] = value
-        if (field === 'host') {
-            const port = findTargetPortsByHost(this.upstreamTargets, value)[0]?.port || ''
-            if (port || !value.trim()) {
-                node.port = port
-            }
+    updateHost(node: UpstreamRow, host: string) {
+        node.selectedTargetKey = ''
+        node.host = host
+        const port = defaultPortForHost(this.upstreamTargets, host)
+        if (port || !host.trim()) {
+            node.port = port
         }
     }
 
@@ -229,15 +216,31 @@ class UpstreamEditModal extends Vue {
         })
     }
 
-    buildPayload(): ApisixUpstreamCreate | ApisixUpstreamUpdate {
-        const nodes = this.formData.nodes
-            .map(node => ({
-                host: node.host.trim(),
-                port: Number(node.port),
+    get checkedNodes() {
+        // 更新会整体替换节点列表，不能静默过滤尚未填完的行。
+        const nodes: ApisixUpstreamNode[] = []
+        for (const [index, node] of this.formData.nodes.entries()) {
+            const host = node.host.trim()
+            const rawPort = String(node.port ?? '').trim()
+            if (node.isNew && !host && !rawPort && node.weight === 1) {
+                continue
+            }
+            if (!host) {
+                return { error: this.$t('请填写第 {0} 行的上游主机', index + 1) }
+            }
+            if (!isValidPort(rawPort)) {
+                return { error: this.$t('第 {0} 行的端口必须是 1 到 65535 之间的整数', index + 1) }
+            }
+            nodes.push({
+                host,
+                port: Number(rawPort),
                 weight: Number(node.weight) >= 0 ? Number(node.weight) : 1
-            }))
-            .filter(node => node.host && node.port > 0)
+            })
+        }
+        return { nodes }
+    }
 
+    buildPayload(nodes: ApisixUpstreamNode[]): ApisixUpstreamCreate | ApisixUpstreamUpdate {
         const payload: ApisixUpstreamCreate = {
             name: this.formData.name.trim(),
             desc: this.formData.desc.trim(),
@@ -283,13 +286,16 @@ class UpstreamEditModal extends Vue {
             this.portal.showNotification('error', message)
             return
         }
-        const payload = this.buildPayload()
-        const nodes = Array.isArray(payload.nodes) ? payload.nodes : []
+        const { nodes } = this.checkedNodes
+        if (!nodes) {
+            return
+        }
         if (nodes.length === 0) {
             this.portal.showNotification('error', this.$t('至少需要配置一个有效节点'))
             return
         }
 
+        const payload = this.buildPayload(nodes)
         this.modalLoading = true
         try {
             if (this.isEditMode) {
@@ -309,7 +315,10 @@ export default toNative(UpstreamEditModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="isEditMode ? $t('编辑上游') : $t('创建上游')" :loading="modalLoading" confirm-class="btn-emerald" @confirm="handleConfirm">
+  <BaseModal
+    v-model="isOpen" :title="isEditMode ? $t('编辑上游') : $t('创建上游')" :loading="modalLoading"
+    :confirm-disabled="!!checkedNodes.error" confirm-class="btn-emerald" @confirm="handleConfirm"
+  >
     <div class="space-y-4">
       <div class="form-grid form-grid-md">
         <div>
@@ -365,22 +374,22 @@ export default toNative(UpstreamEditModal)
           </button>
         </div>
         <div class="divide-y divide-slate-100">
-          <div v-for="(node, index) in formData.nodes" :key="index" class="grid grid-cols-12 gap-2 p-3 items-start">
+          <div v-for="(node, index) in formData.nodes" :key="node.rowKey" class="grid grid-cols-12 gap-2 p-3 items-start">
             <div class="col-span-12 md:col-span-5">
               <label class="form-label">Host</label>
               <UpstreamTargetSelect
                 v-if="canLoadUpstreamTargets" v-model:gateway-key="gatewayKey" gateway="apisix"
-                :model-value="node.host" :targets="upstreamTargets"
-                :selected-key="selectedTargetKeys[index]" :remote-loading="remoteTargetsLoading"
-                @update:model-value="updateNode(index, 'host', $event)" @select-target="selectTarget(index, $event)"
+                :model-value="node.host" :port="String(node.port || '')" :targets="upstreamTargets"
+                :selected-key="node.selectedTargetKey" :remote-loading="remoteTargetsLoading"
+                @update:model-value="updateHost(node, $event)" @select-target="selectTarget(node, $event)"
               />
               <input v-else v-model="node.host" type="text" class="input" :placeholder="$t('请输入 Host（IP 或域名）')" />
               <p class="form-help">{{ $t('例如：127.0.0.1 或 nginx') }}</p>
             </div>
             <div class="col-span-12 sm:col-span-5 md:col-span-3">
               <label class="form-label">Port</label>
-              <ContainerPortSelect v-if="canLoadUpstreamTargets" :model-value="String(node.port || '')" :port-options="getPortOptions(index, node.host)" :placeholder="$t('请输入端口')" @update:model-value="updateNode(index, 'port', $event)" />
-              <input v-else v-model="node.port" type="number" min="1" max="65535" class="input" :placeholder="$t('请输入端口')" />
+              <ContainerPortSelect v-if="canLoadUpstreamTargets" v-model="node.port" :port-options="getPortOptions(node)" :placeholder="$t('请输入端口')" />
+              <input v-else v-model="node.port" type="text" inputmode="numeric" class="input" :placeholder="$t('请输入端口')" />
               <p class="form-help">{{ $t('例如：8080') }}</p>
             </div>
             <div class="col-span-10 sm:col-span-5 md:col-span-3">
@@ -428,6 +437,9 @@ export default toNative(UpstreamEditModal)
       </div>
     </div>
 
+    <template v-if="checkedNodes.error" #footer-note>
+      <p class="text-amber-700" role="alert">{{ checkedNodes.error }}</p>
+    </template>
     <template #confirm-text>
       {{ isEditMode ? $t('保存') : $t('新建') }}
     </template>

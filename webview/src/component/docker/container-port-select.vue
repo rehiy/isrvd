@@ -1,13 +1,8 @@
 <script lang="ts">
-import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
+import { useId } from 'vue'
+import { Component, Prop, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import type { UpstreamPortOption } from '@/helper/upstream-targets'
-
-interface PortItem {
-    port: string
-    proto: string
-    label?: string
-}
 
 @Component({
     emits: ['update:modelValue']
@@ -18,8 +13,13 @@ class ContainerPortSelect extends Vue {
     @Prop({ type: Array, default: () => [] }) readonly portOptions!: UpstreamPortOption[]
     @Prop({ type: String, default: '80' }) readonly placeholder!: string
     @Prop({ type: Boolean, default: false }) readonly disabled!: boolean
+    @Setup(useId) readonly listId!: string
 
-    parsePort(raw: string): PortItem | null {
+    get showSuggestions() {
+        return this.portOptions.some(item => item.forwardName !== undefined)
+    }
+
+    parsePort(raw: string): UpstreamPortOption | null {
         const [body, proto = 'tcp'] = raw.split('/')
         if (!body) {
             return null
@@ -33,9 +33,9 @@ class ContainerPortSelect extends Vue {
         return { port, proto }
     }
 
-    get parsedPorts(): PortItem[] {
+    get parsedPorts(): UpstreamPortOption[] {
         const seen = new Set<string>()
-        const result: PortItem[] = []
+        const result: UpstreamPortOption[] = []
         if (this.portOptions.length > 0) {
             for (const item of this.portOptions) {
                 if (!item.port || !/^\d+$/.test(item.port)) {
@@ -47,7 +47,7 @@ class ContainerPortSelect extends Vue {
                     continue
                 }
                 seen.add(key)
-                result.push({ port: item.port, proto, label: item.label })
+                result.push({ ...item, proto })
             }
             return result.sort((a, b) => Number(a.port) - Number(b.port) || a.proto.localeCompare(b.proto))
         }
@@ -72,8 +72,10 @@ export default toNative(ContainerPortSelect)
 
 <template>
   <input
-    v-if="parsedPorts.length === 0"
+    v-if="showSuggestions || parsedPorts.length === 0"
     type="text"
+    inputmode="numeric"
+    :list="showSuggestions ? listId : undefined"
     class="input"
     :value="modelValue"
     :placeholder="placeholder"
@@ -86,4 +88,7 @@ export default toNative(ContainerPortSelect)
       {{ item.port }} / {{ item.proto }}<template v-if="item.label"> · {{ $t(item.label) }}</template>
     </option>
   </select>
+  <datalist v-if="showSuggestions" :id="listId">
+    <option v-for="item in parsedPorts" :key="item.port" :value="item.port" :label="item.forwardName" />
+  </datalist>
 </template>
