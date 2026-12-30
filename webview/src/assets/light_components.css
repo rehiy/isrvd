@@ -660,7 +660,8 @@
   }
 
   /* select 公共基础：自定义箭头、边框交互、禁用状态 */
-  select {
+  select,
+  .select-sm {
     @apply bg-white border border-slate-200 text-slate-700 appearance-none truncate;
     @apply hover:border-slate-300 focus:outline-none focus:border-slate-400;
     @apply disabled:opacity-50 disabled:cursor-not-allowed;

@@ -1,16 +1,94 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 
+import api from '@/service/api'
 import { useConfigStore, usePortal } from '@/stores'
 
 import AuditLogs from '@/views/system/audit-logs.vue'
 import Config from '@/views/system/config.vue'
 import { expectVueComponents } from '../../support/component'
 
+vi.mock('@/service/api', () => ({
+    default: { systemAuditLogList: vi.fn().mockResolvedValue({ success: true, payload: [] }) },
+}))
+
 describe('views/system', () => {
     it('exports system pages', () => {
         expectVueComponents([AuditLogs, Config])
+    })
+
+    it('combines user selections, AI assistant exclusion, and keyword search in the audit log', async () => {
+        const requests = [
+            { username: 'alice', uri: '/api/first' },
+            { username: 'alice', uri: '/api/copilot/agui?view=log' },
+            { username: 'bob', uri: '/api/second' },
+            { username: 'bob', uri: '/api/copilot/agui' },
+            { username: 'hide-ai-assistant', uri: '/api/copilot/agui-other' },
+        ]
+        vi.mocked(api.systemAuditLogList).mockResolvedValueOnce({
+            success: true,
+            payload: requests.map(request => ({
+                ...request, timestamp: '2026-01-01T00:00:00Z', method: 'POST', body: '',
+                ip: '', statusCode: 200, success: true, duration: 1
+            })),
+        })
+        const wrapper = mount(AuditLogs, {
+            attachTo: document.body,
+            global: { mocks: { $t: (key: string, count?: number) => key.replace('{0}', String(count)) }, stubs: { BaseModal: true, Teleport: true } },
+        })
+        try {
+            await flushPromises()
+            const uris = () => wrapper.findAll('.data-table-body code').map(cell => cell.text())
+            expect(uris()).toEqual(requests.map(request => request.uri))
+
+            const desktop = wrapper.get('.toolbar-desktop')
+            const desktopTrigger = desktop.get('button.select-sm')
+            expect(desktopTrigger.text()).toBe('所有用户')
+            expect(desktop.find('[role="combobox"]').exists()).toBe(false)
+            await desktopTrigger.trigger('click')
+            const desktopFilter = desktop.get('[role="combobox"]')
+            expect(document.activeElement).toBe(desktopFilter.element)
+            await desktopFilter.setValue('alice')
+            expect(desktop.findAll('[role="option"]').map(item => item.text())).toEqual(['alice'])
+            await desktopFilter.setValue('')
+            const option = (text: string) => {
+                const match = desktop.findAll('[role="option"]').find(item => item.text() === text)
+                if (!match) {
+                    throw new Error(`Missing audit filter option: ${text}`)
+                }
+                return match.get('input')
+            }
+            await option('不看 AI 助手').setValue(true)
+            expect(uris()).toEqual(['/api/first', '/api/second', '/api/copilot/agui-other'])
+            expect(desktopTrigger.text()).toBe('不看 AI 助手')
+
+            await option('alice').setValue(true)
+            expect(uris()).toEqual(['/api/first'])
+            await option('bob').setValue(true)
+            expect(uris()).toEqual(['/api/first', '/api/second'])
+            expect(desktopTrigger.text()).toBe('选中的 3 项')
+            expect(desktop.find('.btn-tag-remove').exists()).toBe(false)
+
+            const search = desktop.get('[data-page-search]')
+            await search.setValue('second')
+            expect(uris()).toEqual(['/api/second'])
+            await search.setValue('')
+
+            await desktopFilter.trigger('keydown', { key: 'Escape' })
+            expect(desktopTrigger.attributes('aria-expanded')).toBe('false')
+            expect(document.activeElement).toBe(desktopTrigger.element)
+            const mobile = wrapper.get('.mobile-search')
+            const mobileTrigger = mobile.get('button.select-sm')
+            expect(mobileTrigger.text()).toBe('选中的 3 项')
+            await mobileTrigger.trigger('click')
+            expect(mobile.get('.select-footer').text()).toContain('3')
+            await mobile.get('button[aria-label="清空已选项"]').trigger('click')
+            expect(mobileTrigger.text()).toBe('所有用户')
+            expect(uris()).toEqual(requests.map(request => request.uri))
+        } finally {
+            wrapper.unmount()
+        }
     })
 
     it('enables the save buttons only when there are unsaved changes and no request is running', async () => {

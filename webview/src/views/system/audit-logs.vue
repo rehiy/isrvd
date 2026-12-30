@@ -9,18 +9,21 @@ import { formatLocalDateTime } from '@/helper/format'
 
 import CodeEditor from '@/component/coder'
 import BaseModal from '@/component/modal.vue'
+import OptionMultiSelect from '@/component/option-multi-select.vue'
 import PageSearch from '@/component/page-search.vue'
 
+const hideAGUIFilter = 'hide-ai-assistant'
+const userFilterPrefix = 'user:'
+
 @Component({
-    components: { BaseModal, PageSearch, CodeEditor }
+    components: { BaseModal, CodeEditor, OptionMultiSelect, PageSearch }
 })
 class AuditLogs extends Vue {
     // ─── 数据属性 ───
     logs: AuditLog[] = []
     loading = false
-    selectedUsername = ''
+    selectedFilters: string[] = []
     searchText = ''
-    hideAGUIRequests = false
 
     // ─── 详情 Modal ───
     detailOpen = false
@@ -47,13 +50,20 @@ class AuditLogs extends Vue {
         }
     }
 
+    get selectedUsernames() {
+        return new Set(this.selectedFilters
+            .filter(value => value.startsWith(userFilterPrefix))
+            .map(value => value.slice(userFilterPrefix.length)))
+    }
+
     get filteredLogs() {
         let list = this.logs
-        if (this.hideAGUIRequests) {
+        if (this.selectedFilters.includes(hideAGUIFilter)) {
             list = list.filter(log => !/^\/api\/copilot\/agui(?:\?|$)/.test(log.uri))
         }
-        if (this.selectedUsername) {
-            list = list.filter(log => log.username === this.selectedUsername)
+        const usernames = this.selectedUsernames
+        if (usernames.size > 0) {
+            list = list.filter(log => usernames.has(log.username))
         }
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -69,8 +79,12 @@ class AuditLogs extends Vue {
         )
     }
 
-    get uniqueUsernames() {
-        return Array.from(new Set(this.logs.map(log => log.username))).sort()
+    get filterOptions() {
+        const usernames = new Set([...this.selectedUsernames, ...this.logs.map(log => log.username)])
+        return [
+            { value: hideAGUIFilter, label: this.$t('不看 AI 助手') },
+            ...Array.from(usernames).sort().map(username => ({ value: userFilterPrefix + username, label: username }))
+        ]
     }
 
     // ─── 方法 ───
@@ -154,13 +168,9 @@ export default toNative(AuditLogs)
         </div>
         <div class="action-group max-w-full flex-wrap">
           <PageSearch v-model="searchText" search-key="system-audit-logs" :placeholder="$t('搜索用户、URI 或 IP...')" focus-color="rose" type-to-search />
-          <select v-model="selectedUsername" :aria-label="$t('用户')" class="select-sm min-w-[140px]">
-            <option value="">{{ $t('所有用户') }}</option>
-            <option v-for="username in uniqueUsernames" :key="username" :value="username">{{ username }}</option>
-          </select>
-          <button class="btn" :class="hideAGUIRequests ? 'btn-rose' : 'btn-secondary'" :aria-pressed="hideAGUIRequests" @click="hideAGUIRequests = !hideAGUIRequests">
-            <i class="fas fa-eye-slash"></i>{{ hideAGUIRequests ? $t('已屏蔽 AI 助手') : $t('不看 AI 助手') }}
-          </button>
+          <div class="w-36 max-w-full min-w-0">
+            <OptionMultiSelect v-model="selectedFilters" :options="filterOptions" placeholder="所有用户" aria-label="用户" tone="rose" toolbar />
+          </div>
           <button class="btn btn-secondary" :disabled="loading" :aria-busy="loading" @click="loadLogs()">
             <i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('刷新') }}
           </button>
@@ -178,9 +188,6 @@ export default toNative(AuditLogs)
           </div>
         </div>
         <div class="action-group-sm">
-          <button class="btn btn-square" :class="hideAGUIRequests ? 'btn-rose' : 'btn-secondary'" :aria-pressed="hideAGUIRequests" :title="hideAGUIRequests ? $t('显示 /api/copilot/agui 请求') : $t('屏蔽 /api/copilot/agui 请求')" @click="hideAGUIRequests = !hideAGUIRequests">
-            <i class="fas fa-eye-slash text-sm"></i>
-          </button>
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="loading" :aria-busy="loading" @click="loadLogs()">
             <i :class="['fas text-sm', loading ? 'fa-spinner fa-spin' : 'fa-rotate']" aria-hidden="true"></i>
           </button>
@@ -188,10 +195,9 @@ export default toNative(AuditLogs)
       </div>
       <div class="mobile-search inline-info -mx-4 -mb-3 border-b-0">
         <PageSearch v-model="searchText" class="min-w-0 flex-1" search-key="system-audit-logs" :placeholder="$t('搜索用户、URI 或 IP...')" width-class="w-full" focus-color="rose" />
-        <select v-model="selectedUsername" :aria-label="$t('用户')" class="w-28 select-sm">
-          <option value="">{{ $t('所有用户') }}</option>
-          <option v-for="username in uniqueUsernames" :key="username" :value="username">{{ username }}</option>
-        </select>
+        <div class="w-28 shrink-0">
+          <OptionMultiSelect v-model="selectedFilters" :options="filterOptions" placeholder="所有用户" aria-label="用户" tone="rose" toolbar />
+        </div>
       </div>
     </div>
 

@@ -11,6 +11,7 @@ import Dropdown from '@/component/dropdown.vue'
 class Combobox extends Vue {
     @Prop({ type: [String, Array], default: '' }) readonly modelValue!: string | string[]
     @Prop({ type: Boolean, default: false }) readonly multiple!: boolean
+    @Prop({ type: String, default: undefined }) readonly selectionSummary!: string | undefined
     @Prop({ type: String, default: '' }) readonly placeholder!: string
     @Prop({ type: String, default: '' }) readonly searchPlaceholder!: string
     @Prop({ type: String, default: '' }) readonly ariaLabel!: string
@@ -26,6 +27,9 @@ class Combobox extends Vue {
     @Setup(useId) readonly optionsId!: string
     @Ref readonly optionsRef!: HTMLDivElement
     @Ref readonly filtersRef!: HTMLDivElement | undefined
+    @Ref readonly inputRef!: HTMLInputElement | undefined
+    @Ref readonly toolbarTrigger!: HTMLButtonElement | undefined
+    @Ref readonly toolbarFooter!: HTMLDivElement | undefined
 
     // ─── 数据属性 ───
     dropdownOpen = false
@@ -49,8 +53,32 @@ class Combobox extends Vue {
         return typeof this.modelValue === 'string' ? this.modelValue : ''
     }
 
+    get toolbar() {
+        return this.selectionSummary !== undefined
+    }
+
     get filterQuery(): string {
         return this.showAllOnOpen && !this.queryEdited ? '' : this.searchQuery.trim()
+    }
+
+    get optionQuery() {
+        return this.filterQuery.toLowerCase()
+    }
+
+    get toolbarSearchLabel() {
+        return this.$t(this.searchPlaceholder || '搜索选项')
+    }
+
+    get inputAttrs() {
+        return {
+            type: 'text',
+            role: 'combobox',
+            'aria-expanded': this.dropdownOpen,
+            'aria-controls': this.dropdownOpen ? this.optionsId : undefined,
+            'aria-activedescendant': this.activeOptionId || undefined,
+            'aria-autocomplete': 'list',
+            disabled: this.disabled,
+        } as const
     }
 
     get effectivePlaceholder(): string {
@@ -212,16 +240,19 @@ class Combobox extends Vue {
             return
         }
         if (event.key === 'Tab') {
-            const firstFilter = this.filtersRef?.querySelector<HTMLElement>('button:enabled, select:enabled')
-            if (this.dropdownOpen && !event.shiftKey && firstFilter) {
+            const nextControl = (this.filtersRef ?? this.toolbarFooter)?.querySelector<HTMLElement>('button:enabled, select:enabled')
+            if (this.dropdownOpen && !event.shiftKey && nextControl) {
                 event.preventDefault()
-                firstFilter.focus({ preventScroll: true })
+                nextControl.focus({ preventScroll: true })
                 return
             }
-            this.dropdownOpen = false
+            this.closeDropdown()
+            if (this.toolbar && event.shiftKey) {
+                event.preventDefault()
+            }
         } else if (event.key === 'Escape' && this.dropdownOpen) {
             event.preventDefault()
-            this.dropdownOpen = false
+            this.closeDropdown()
         } else if (event.key === 'Enter') {
             event.preventDefault()
             const active = this.dropdownOpen && this.activeOptionId ? document.getElementById(this.activeOptionId) : null
@@ -251,13 +282,42 @@ class Combobox extends Vue {
         }
     }
 
+    async openToolbar() {
+        this.dropdownOpen = true
+        await this.$nextTick()
+        if (this.dropdownOpen) {
+            this.focusInput()
+        }
+    }
+
     focusInput() {
         if (this.disabled) {
             return
         }
-        const input = this.$refs.inputRef as HTMLInputElement
-        input?.focus()
+        this.inputRef?.focus({ preventScroll: this.toolbar })
         this.dropdownOpen = true
+    }
+
+    closeDropdown() {
+        this.dropdownOpen = false
+        this.toolbarTrigger?.focus({ preventScroll: true })
+    }
+
+    handleFooterKeydown(event: KeyboardEvent) {
+        if (event.isComposing) {
+            return
+        }
+        if (event.key === 'Escape') {
+            event.preventDefault()
+            this.closeDropdown()
+        } else if (event.key === 'Tab') {
+            if (event.shiftKey) {
+                event.preventDefault()
+                this.focusInput()
+            } else {
+                this.closeDropdown()
+            }
+        }
     }
 
     closeFilters() {
@@ -272,7 +332,23 @@ export default toNative(Combobox)
 <template>
   <Dropdown v-model:open="dropdownOpen" :min-width="minWidth" :max-height="maxHeight" :align="align">
     <template #trigger="{ open }">
+      <button
+        v-if="toolbar"
+        ref="toolbarTrigger"
+        type="button"
+        class="select-sm w-full text-left"
+        :disabled="disabled"
+        :aria-label="ariaLabel ? `${$t(ariaLabel)}: ${selectionSummary}` : undefined"
+        aria-haspopup="listbox"
+        :aria-expanded="open"
+        :aria-controls="open ? optionsId : undefined"
+        @click="open ? dropdownOpen = false : openToolbar()"
+        @keydown.down.prevent="openToolbar()"
+      >
+        {{ selectionSummary }}
+      </button>
       <div
+        v-else
         class="input flex items-center"
         :class="[
           open ? '!border-primary-400' : '',
@@ -321,6 +397,23 @@ export default toNative(Combobox)
     </template>
 
     <template #search-hint>
+      <div v-if="toolbar" class="select-search-header">
+        <input
+          ref="inputRef"
+          v-model="searchQuery"
+          type="text"
+          role="combobox"
+          class="page-search-input w-full pl-3"
+          :placeholder="$t(searchPlaceholder || '搜索选项')"
+          :aria-label="$t(searchPlaceholder || '搜索选项')"
+          :aria-expanded="dropdownOpen"
+          :aria-controls="optionsId"
+          :aria-activedescendant="activeOptionId || undefined"
+          aria-autocomplete="list"
+          @input="handleInput"
+          @keydown="handleKeydown"
+        />
+      </div>
       <div v-if="filterQuery && allowCustom" class="px-3 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
         <span class="text-xs text-slate-500">
           <template v-if="multiple">{{ $t('按 Enter 添加:') }} </template>

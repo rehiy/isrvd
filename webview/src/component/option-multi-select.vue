@@ -21,7 +21,18 @@ class OptionMultiSelect extends Vue {
     @Prop({ type: String, default: '暂无可选项' }) readonly emptyText!: string
     @Prop({ type: String, default: '多选' }) readonly ariaLabel!: string
     @Prop({ type: Boolean, default: false }) readonly disabled!: boolean
+    @Prop({ type: Boolean, default: false }) readonly toolbar!: boolean
     @Prop({ type: String, default: 'primary' }) readonly tone!: 'primary' | 'rose'
+
+    get selectionSummary() {
+        if (this.modelValue.length === 1) {
+            return this.labelFor(this.modelValue[0])
+        }
+        if (this.modelValue.length > 1) {
+            return this.$t('选中的 {0} 项', this.modelValue.length)
+        }
+        return this.$t(this.placeholder)
+    }
 
     get tagClass() {
         return () => this.tone === 'rose'
@@ -83,6 +94,8 @@ export default toNative(OptionMultiSelect)
   <Combobox
     :model-value="modelValue"
     multiple
+    :selection-summary="toolbar ? selectionSummary : undefined"
+    :min-width="toolbar ? 192 : 0"
     :allow-custom="false"
     :disabled="disabled"
     :aria-label="$t(ariaLabel)"
@@ -119,7 +132,7 @@ export default toNative(OptionMultiSelect)
             :disabled="disabled || option.disabled"
             @change="toggleOption(option.value)"
           />
-          <span class="text-sm font-medium text-slate-700">{{ $t(option.label) }}</span>
+          <span class="text-sm font-medium text-slate-700 break-all">{{ option.label }}</span>
         </label>
       </div>
     </template>
