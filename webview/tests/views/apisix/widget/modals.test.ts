@@ -304,7 +304,7 @@ describe('views/apisix/widget', () => {
             expect(description.isVisible()).toBe(true)
             expect(description.element.value).toBe('Primary API')
             const editor = wrapper.getComponent({ name: 'CodeEditor' })
-            expect(editor.isVisible()).toBe(false)
+            expect(editor.element.closest('[style*="display: none"]')).not.toBeNull()
 
             await plugins.trigger('click')
             expect(wrapper.get('[id$="-plugins"]').find('hr').exists()).toBe(false)

@@ -103,7 +103,7 @@ describe('component/compose', () => {
                 ? { filename: 'compose.yml', before: 'original', after: 'edited' }
                 : { filename: '.env', before: 'MODE=old', after: '' })
             expect(toggle.text()).toBe('返回编辑')
-            expect(wrapper.get('textarea[aria-label="compose"]').isVisible()).toBe(false)
+            expect(wrapper.get('textarea[aria-label="compose"]').element.closest('[style*="display: none"]')).not.toBeNull()
             expect(redeploy).not.toHaveBeenCalled()
             const confirm = wrapper.get<HTMLButtonElement>('button.btn-emerald')
             expect(confirm.text()).toBe(label)
