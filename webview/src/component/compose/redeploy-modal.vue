@@ -1,9 +1,11 @@
 <script lang="ts">
+import { isAxiosError } from 'axios'
 import { Component, Prop, Vue, Watch, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
 import api from '@/service/api'
+import type { APIResponse } from '@/service/client'
 import type { ComposeDeployTarget, ComposeHistoryInfo } from '@/service/types'
 
 import ComposeEditor from '@/component/compose/compose-editor.vue'
@@ -36,9 +38,9 @@ class RedeployModal extends Vue {
     history: ComposeHistoryInfo[] = []
     selectedRevision = ''
     loadedRevision = ''
-    historyError = false
+    historyError = ''
     historyLoading = false
-    loadError = false
+    loadError = ''
     submitting = false
     loadedContent = ''
     loadedEnv = ''
@@ -141,9 +143,9 @@ class RedeployModal extends Vue {
         this.history = []
         this.selectedRevision = ''
         this.loadedRevision = ''
-        this.historyError = false
+        this.historyError = ''
         this.historyLoading = false
-        this.loadError = false
+        this.loadError = ''
         this.submitting = false
         this.loadedContent = ''
         this.loadedEnv = ''
@@ -157,21 +159,36 @@ class RedeployModal extends Vue {
         }
     }
 
+    private readErrorMessage(error: unknown, label: string) {
+        if (!isAxiosError<APIResponse>(error)) {
+            return label
+        }
+        if (error.response) {
+            const message = error.response.data?.message
+            const detail = (typeof message === 'string' && message.trim()) || `${this.$t('请求失败')}: ${error.response.status}`
+            return `${label}: ${detail}`
+        }
+        if (error.request || error.code === 'ERR_NETWORK') {
+            return `${label}: ${this.$t('网络连接失败，请检查网络')}`
+        }
+        return label
+    }
+
     async loadHistory() {
         if (this.busy || this.historyLoading) {
             return
         }
         const generation = this.loadGeneration
         this.historyLoading = true
-        this.historyError = false
+        this.historyError = ''
         try {
             const history = (await api.composeHistoryList(this.target, this.resolvedName)).payload || []
             if (generation === this.loadGeneration && this.isOpen) {
                 this.history = history
             }
-        } catch {
+        } catch (error) {
             if (generation === this.loadGeneration && this.isOpen) {
-                this.historyError = true
+                this.historyError = this.readErrorMessage(error, this.$t('部署记录加载失败'))
             }
         } finally {
             if (generation === this.loadGeneration) {
@@ -183,7 +200,7 @@ class RedeployModal extends Vue {
     async loadCompose(force = false, revision = '') {
         const generation = this.loadGeneration
         this.modalLoading = true
-        this.loadError = false
+        this.loadError = ''
         this.lastLoad = { force, revision }
         try {
             const res = revision
@@ -222,12 +239,13 @@ class RedeployModal extends Vue {
             if (force) {
                 this.portal.showNotification('success', this.$t('已从运行态重新反推 Compose 配置'))
             }
-        } catch {
+        } catch (error) {
             if (generation !== this.loadGeneration || !this.isOpen) {
                 return
             }
             this.selectedRevision = this.loadedRevision
-            this.loadError = true
+            const label = this.$t(this.loadedContent ? '配置加载失败，已保留原内容' : '配置加载失败')
+            this.loadError = this.readErrorMessage(error, label)
         } finally {
             if (generation === this.loadGeneration) {
                 this.modalLoading = false
@@ -307,9 +325,9 @@ export default toNative(RedeployModal)
           </button>
         </div>
       </div>
-      <p v-if="canReadHistory && historyError" class="text-sm text-red-500" role="alert">{{ $t('部署记录加载失败') }}</p>
+      <p v-if="canReadHistory && historyError" class="text-sm text-red-500 break-words" role="alert">{{ historyError }}</p>
       <div v-if="loadError" class="flex items-center gap-2 text-sm text-red-500" role="alert">
-        <span class="min-w-0 flex-1">{{ loadedContent ? $t('配置加载失败，已保留原内容') : $t('配置加载失败') }}</span>
+        <span class="min-w-0 flex-1 break-words">{{ loadError }}</span>
         <button type="button" class="btn-icon-sm shrink-0" :disabled="busy" :aria-label="$t('重试加载配置')" :title="$t('重试加载配置')" @click="requestLoad(lastLoad.force, lastLoad.revision)"><i class="fas fa-rotate" aria-hidden="true"></i></button>
       </div>
     </section>

@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { load } from 'js-yaml'
 import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -194,6 +195,42 @@ describe('views/compose', () => {
             expect(envHelp.classes().some(name => name.startsWith('text-amber-'))).toBe(false)
             expect(wrapper.find('.card-body > .bg-amber-50').exists()).toBe(false)
             expect(wrapper.vm.initURL).toBe('https://example.com/data.zip')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it.each([
+        ['123', '\uFEFF---\r\n'],
+        ['true', '# Marketplace template\n--- # Project template\n'],
+        ['null', ''],
+        ['0x10', '---\r'],
+    ])('prefills marketplace name %j as a YAML string', async (name, header) => {
+        const deploy = vi.mocked(api.composeDockerDeploy).mockResolvedValueOnce({ success: true })
+        const wrapper = mountDeploy('docker')
+        const template = '# Service template\nservices:\n  app:\n    image: app:1 # Keep this comment\n'
+            .replace(/\n/g, header.endsWith('\r') ? '\r' : '\n')
+        try {
+            wrapper.vm.onMarketplacePick({ name, compose: header + template })
+            expect(load(wrapper.vm.content)).toMatchObject({ name, services: { app: { image: 'app:1' } } })
+            expect(wrapper.vm.content.startsWith(header)).toBe(true)
+            expect(wrapper.vm.content.endsWith(template)).toBe(true)
+            await wrapper.get('.toolbar-desktop button[aria-busy]').trigger('click')
+            expect(deploy).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ content: wrapper.vm.content, envContent: undefined }))
+            const alreadyNamed = `name: existing-project\n${template}`
+            wrapper.vm.onMarketplacePick({ name, compose: alreadyNamed })
+            expect(wrapper.vm.content).toBe(alreadyNamed)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('keeps the original marketplace template if a name cannot be inserted safely', () => {
+        const wrapper = mountDeploy('docker')
+        const compose = '# Flow mapping\n{services: {app: {image: app:1}}}\n'
+        try {
+            wrapper.vm.onMarketplacePick({ name: 'demo', compose })
+            expect(wrapper.vm.content).toBe(compose)
         } finally {
             wrapper.unmount()
         }

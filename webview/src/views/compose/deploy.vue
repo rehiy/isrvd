@@ -49,13 +49,13 @@ class ComposeDeploy extends Vue {
     onMarketplacePick(payload: ComposeMarketplacePick) {
         let composeContent = payload.compose
         try {
-            const doc = yaml.load(composeContent) as Record<string, unknown> | null
-            if (doc && typeof doc === 'object' && !Object.prototype.hasOwnProperty.call(doc, 'name')) {
-                const nameValue = payload.name
-                // 移除 BOM 和开头的 ---
-                composeContent = composeContent.replace(/^\uFEFF/, '').replace(/^---\n?/, '')
-                // 在文件最前面添加 name 字段
-                composeContent = `name: ${nameValue}\n` + composeContent
+            const doc = yaml.load(composeContent)
+            if (doc && typeof doc === 'object' && !Array.isArray(doc) && !Object.prototype.hasOwnProperty.call(doc, 'name')) {
+                const marker = /^\uFEFF?---[ \t]*(?:#[^\r\n]*)?(?:\r\n|\r|\n)/m.exec(composeContent)
+                const offset = marker ? marker.index + marker[0].length : Number(composeContent.startsWith('\uFEFF'))
+                const candidate = composeContent.slice(0, offset) + yaml.dump({ name: payload.name }) + composeContent.slice(offset)
+                yaml.load(candidate)
+                composeContent = candidate
             }
         } catch (e) {
             const msg = e instanceof Error ? e.message : this.$t('未知错误')

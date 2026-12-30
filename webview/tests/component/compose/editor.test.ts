@@ -1,10 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { AxiosError, type AxiosAdapter, type AxiosInstance } from 'axios'
 import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 
 import { usePortal } from '@/stores'
 
 import api from '@/service/api'
+import { http, interceptors } from '@/service/client'
 import type { ComposeDeployTarget } from '@/service/types'
 
 import ComposeEditor from '@/component/compose/compose-editor.vue'
@@ -166,29 +168,64 @@ describe('component/compose', () => {
         }
     })
 
-    it('shows read failures and retry in the footer and preserves the original configuration', async () => {
+    it.each([
+        ['server message', 'compose.yml: permission denied'],
+        ['HTTP status', '请求失败: 502'],
+        ['network error', '网络连接失败，请检查网络'],
+        ['expired session', '登录已过期，请重新登录'],
+    ])('reports a Compose read failure: %s', async (failure, detail) => {
+        const { default: realAPI } = await vi.importActual<typeof import('@/service/api')>('@/service/api')
         vi.mocked(api.composeDockerInspect)
             .mockResolvedValueOnce({ success: true, payload: { content: 'original' } })
-            .mockRejectedValueOnce(new Error('read failed'))
-            .mockResolvedValueOnce({ success: true, payload: { content: 'reloaded' } })
-        const wrapper = mountEditor('docker')
+            .mockImplementationOnce(realAPI.composeDockerInspect.bind(realAPI))
+        vi.mocked(api.composeHistoryList).mockImplementationOnce(realAPI.composeHistoryList.bind(realAPI))
+        const wrapper = mountEditor('docker', true)
+        const showNotification = vi.fn()
+        const clearAuth = vi.fn()
+        const detach = interceptors({ token: null, sessionVersion: 0 }, { showNotification, clearAuth })
+        const { defaults } = http as unknown as AxiosInstance
+        const original = defaults.adapter
+        const read = vi.fn<AxiosAdapter>(async config => {
+            const history = config.url?.endsWith('/history')
+            if (!history && failure === 'network error') {
+                throw new AxiosError('read failed', 'ERR_NETWORK', config)
+            }
+            const status = !history && failure === 'expired session' ? 401 : 502
+            const data = history ? { message: 'history storage unavailable' } : failure === 'server message' ? { message: detail } : ''
+            throw new AxiosError('read failed', undefined, config, undefined, {
+                status, statusText: '', config, headers: {}, data,
+            })
+        })
+        defaults.adapter = read
         try {
             await wrapper.vm.show()
+            expect(wrapper.get('[role="alert"]').text()).toBe('部署记录加载失败: history storage unavailable')
             await wrapper.get('button[title="刷新"]').trigger('click')
             await flushPromises()
-            expect(wrapper.get('[role="alert"]').text()).toContain('配置加载失败，已保留原内容')
+            expect(read).toHaveBeenCalledTimes(2)
+            if (failure === 'expired session') {
+                expect(showNotification).toHaveBeenCalledExactlyOnceWith('error', detail)
+                expect(clearAuth).toHaveBeenCalledOnce()
+                return
+            }
+            expect(showNotification).not.toHaveBeenCalled()
+            expect(clearAuth).not.toHaveBeenCalled()
+            expect(wrapper.findAll('[role="alert"]').map(alert => alert.text())).toContain(`配置加载失败，已保留原内容: ${detail}`)
             expect(wrapper.find('.modal-footer-note [role="alert"]').exists()).toBe(false)
             expect(wrapper.get<HTMLTextAreaElement>('textarea[aria-label="compose"]').element.value).toBe('original')
             expect(wrapper.get('.modal-footer-actions button[aria-busy]').find('.fa-spinner').exists()).toBe(false)
             const retry = wrapper.get<HTMLButtonElement>('button[aria-label="重试加载配置"]')
             expect(wrapper.find('.modal-footer-note button').exists()).toBe(false)
             expect(retry.element.disabled).toBe(false)
+            vi.mocked(api.composeDockerInspect).mockResolvedValueOnce({ success: true, payload: { content: 'reloaded' } })
             await retry.trigger('click')
             await flushPromises()
             expect(api.composeDockerInspect).toHaveBeenLastCalledWith('demo', true)
             expect(wrapper.find('.modal-footer-note [role="alert"]').exists()).toBe(false)
             expect(wrapper.get<HTMLTextAreaElement>('textarea[aria-label="compose"]').element.value).toBe('reloaded')
         } finally {
+            defaults.adapter = original
+            detach()
             wrapper.unmount()
         }
     })

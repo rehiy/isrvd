@@ -146,6 +146,7 @@ import type {
 
 const MONITOR_TIMEOUT = 5_000
 const CONFIG_RELOAD_STATUSES = [502, 503]
+const composeReadErrors = { silentError: (error: unknown) => !isAxiosError(error) || error.response?.status !== 401 }
 
 // 升级列表逐行显示错误。未指定目标时沿用概览页的当前视角和全局提示。
 function upgradeTarget(nodeId?: string) {
@@ -748,15 +749,15 @@ class ApiService {
     }
 
     composeDockerInspect(name: string, force = false) {
-        return http.get<DockerContainerCompose>(`compose/docker/${name}`, { params: force ? { force: 'true' } : undefined })
+        return http.get<DockerContainerCompose>(`compose/docker/${name}`, { ...composeReadErrors, params: force ? { force: 'true' } : undefined })
     }
 
     composeHistoryList(target: ComposeDeployTarget, name: string) {
-        return http.get<ComposeHistoryInfo[]>(`compose/${target}/${encodeURIComponent(name)}/history`)
+        return http.get<ComposeHistoryInfo[]>(`compose/${target}/${encodeURIComponent(name)}/history`, composeReadErrors)
     }
 
     composeHistoryInspect(target: ComposeDeployTarget, name: string, revision: string) {
-        return http.get<ComposeConfigDetail>(`compose/${target}/${encodeURIComponent(name)}`, { params: { revision } })
+        return http.get<ComposeConfigDetail>(`compose/${target}/${encodeURIComponent(name)}`, { ...composeReadErrors, params: { revision } })
     }
 
     // 镜像管理
@@ -899,7 +900,7 @@ class ApiService {
     }
 
     composeSwarmInspect(name: string, force = false) {
-        return http.get<SwarmServiceCompose>(`compose/swarm/${name}`, { params: force ? { force: 'true' } : undefined })
+        return http.get<SwarmServiceCompose>(`compose/swarm/${name}`, { ...composeReadErrors, params: force ? { force: 'true' } : undefined })
     }
 
     swarmTaskList(serviceID?: string, options?: { signal?: AbortSignal; inlineErrors?: boolean }) {
