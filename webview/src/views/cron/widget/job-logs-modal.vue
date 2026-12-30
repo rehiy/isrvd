@@ -49,10 +49,6 @@ class JobLogsModal extends Vue {
             if (!controller.signal.aborted) {
                 this.logs = res.payload?.logs || []
             }
-        } catch (error) {
-            if (!controller.signal.aborted) {
-                throw error
-            }
         } finally {
             if (this.request === controller) {
                 this.request = null
