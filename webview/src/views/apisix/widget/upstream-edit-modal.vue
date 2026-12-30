@@ -221,19 +221,19 @@ class UpstreamEditModal extends Vue {
         const nodes: ApisixUpstreamNode[] = []
         for (const [index, node] of this.formData.nodes.entries()) {
             const host = node.host.trim()
-            const rawPort = String(node.port ?? '').trim()
-            if (node.isNew && !host && !rawPort && node.weight === 1) {
+            const port = node.port.trim()
+            if (node.isNew && !host && !port && node.weight === 1) {
                 continue
             }
             if (!host) {
                 return { error: this.$t('请填写第 {0} 行的上游主机', index + 1) }
             }
-            if (!isValidPort(rawPort)) {
+            if (!isValidPort(port)) {
                 return { error: this.$t('第 {0} 行的端口必须是 1 到 65535 之间的整数', index + 1) }
             }
             nodes.push({
                 host,
-                port: Number(rawPort),
+                port: Number(port),
                 weight: Number(node.weight) >= 0 ? Number(node.weight) : 1
             })
         }
@@ -317,7 +317,7 @@ export default toNative(UpstreamEditModal)
 <template>
   <BaseModal
     v-model="isOpen" :title="isEditMode ? $t('编辑上游') : $t('创建上游')" :loading="modalLoading"
-    :confirm-disabled="!!checkedNodes.error" confirm-class="btn-emerald" @confirm="handleConfirm"
+    :confirm-disabled="!!checkedNodes.error" confirm-class="btn-emerald" footer-note-tone="warning" @confirm="handleConfirm"
   >
     <div class="space-y-4">
       <div class="form-grid form-grid-md">
@@ -379,7 +379,7 @@ export default toNative(UpstreamEditModal)
               <label class="form-label">Host</label>
               <UpstreamTargetSelect
                 v-if="canLoadUpstreamTargets" v-model:gateway-key="gatewayKey" gateway="apisix"
-                :model-value="node.host" :port="String(node.port || '')" :targets="upstreamTargets"
+                :model-value="node.host" :port="node.port" :targets="upstreamTargets"
                 :selected-key="node.selectedTargetKey" :remote-loading="remoteTargetsLoading"
                 @update:model-value="updateHost(node, $event)" @select-target="selectTarget(node, $event)"
               />
@@ -438,7 +438,7 @@ export default toNative(UpstreamEditModal)
     </div>
 
     <template v-if="checkedNodes.error" #footer-note>
-      <p class="text-amber-700" role="alert">{{ checkedNodes.error }}</p>
+      <p role="alert">{{ checkedNodes.error }}</p>
     </template>
     <template #confirm-text>
       {{ isEditMode ? $t('保存') : $t('新建') }}

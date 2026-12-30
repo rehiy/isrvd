@@ -165,9 +165,8 @@ class WhitelistEditModal extends Vue {
         }
 
         if (this.whitelistConsumers.length === 0) {
-            const draft = this.whitelistConsumers
             const onConfirm = async () => {
-                if (this.isOpen && !this.modalLoading && this.whitelistConsumers === draft && this.portal.confirm.onConfirm === onConfirm) {
+                if (this.isOpen) {
                     await this.saveWhitelist([])
                 }
             }
