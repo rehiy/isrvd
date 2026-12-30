@@ -16,7 +16,7 @@ class AccountPassword extends Vue {
     passwordLoading = false
 
     twoFactorLoading = false
-    twoFactorEnabled = false
+    twoFactorEnabled: boolean | null = null
     totpSetup = { secret: '', qrcode: '', code: '' }
     totpDisableCode = ''
 
@@ -34,32 +34,34 @@ class AccountPassword extends Vue {
     get canDisableTOTP() { return this.portal.hasPerm('POST /api/account/2fa/totp/disable') }
 
     async mounted() {
-        if (!this.canViewTOTP) {
+        await this.loadTOTP()
+    }
+
+    async loadTOTP(refreshStatus = false) {
+        if (this.twoFactorLoading || !this.canViewTOTP) {
             return
         }
-        await this.loadTwoFactorStatus()
-        if (!this.twoFactorEnabled && this.canEnableTOTP) {
-            await this.handleTOTPBegin()
-        }
-    }
-
-    async loadTwoFactorStatus() {
         this.twoFactorLoading = true
         try {
-            const { payload } = await api.accountTwoFactorStatus()
-            this.twoFactorEnabled = !!payload?.enabled
-        } finally {
-            this.twoFactorLoading = false
-        }
-    }
-
-    async handleTOTPBegin() {
-        this.twoFactorLoading = true
-        try {
+            if (refreshStatus || this.twoFactorEnabled === null) {
+                const { payload } = await api.accountTwoFactorStatus()
+                this.twoFactorEnabled = payload?.enabled ?? null
+            }
+            if (this.twoFactorEnabled !== false || !this.canEnableTOTP) {
+                return
+            }
             const { payload } = await api.accountTOTPBegin()
-            const uri = payload?.uri || ''
-            const qrcode = uri ? await QRCode.toDataURL(uri, { width: 200, margin: 1 }) : ''
-            this.totpSetup = { secret: payload?.secret || '', qrcode, code: '' }
+            if (!payload?.secret) {
+                return
+            }
+            this.totpSetup = { secret: payload.secret, qrcode: '', code: '' }
+            if (payload.uri) {
+                try {
+                    this.totpSetup.qrcode = await QRCode.toDataURL(payload.uri, { width: 200, margin: 1 })
+                } catch {
+                    // 二维码生成失败时仍可手动输入密钥。
+                }
+            }
         } finally {
             this.twoFactorLoading = false
         }
@@ -78,7 +80,7 @@ class AccountPassword extends Vue {
             await api.accountTOTPEnable({ secret: this.totpSetup.secret, code: this.totpSetup.code })
             this.portal.showNotification('success', this.$t('TOTP 二次验证已启用'))
             this.totpSetup = { secret: '', qrcode: '', code: '' }
-            await this.loadTwoFactorStatus()
+            this.twoFactorEnabled = true
         } finally {
             this.twoFactorLoading = false
         }
@@ -97,13 +99,11 @@ class AccountPassword extends Vue {
             await api.accountTOTPDisable({ code: this.totpDisableCode })
             this.portal.showNotification('success', this.$t('TOTP 二次验证已禁用'))
             this.totpDisableCode = ''
-            await this.loadTwoFactorStatus()
-            if (!this.twoFactorEnabled) {
-                await this.handleTOTPBegin()
-            }
+            this.twoFactorEnabled = false
         } finally {
             this.twoFactorLoading = false
         }
+        await this.loadTOTP()
     }
 
     async copyTOTPSecret() {
@@ -199,16 +199,17 @@ export default toNative(AccountPassword)
               <h2 class="config-section-title">{{ $t('二次验证（TOTP）') }}</h2>
               <p class="config-section-description">{{ $t('仅账号密码登录触发，不影响 Passkey、OIDC 和 API 令牌') }}</p>
             </div>
-            <span class="badge-sm" :class="twoFactorEnabled ? 'badge-success' : 'badge-muted'">
+            <span v-if="twoFactorEnabled !== null" class="badge-sm" :class="twoFactorEnabled ? 'badge-success' : 'badge-muted'">
               {{ twoFactorEnabled ? $t('已启用') : $t('未启用') }}
             </span>
           </div>
 
-          <div v-if="!twoFactorEnabled && canEnableTOTP" class="flex flex-col sm:flex-row gap-4 items-start">
+          <div v-if="twoFactorEnabled === null || (twoFactorEnabled === false && canEnableTOTP && !totpSetup.secret)" class="flex flex-wrap items-center gap-2">
+            <p class="form-help" role="status">{{ twoFactorLoading ? $t('加载中...') : $t('加载失败') }}</p>
+            <button v-if="!twoFactorLoading" type="button" class="btn btn-secondary btn-sm" @click="loadTOTP(true)">{{ $t('重试') }}</button>
+          </div>
+          <div v-else-if="twoFactorEnabled === false && canEnableTOTP" class="flex flex-col sm:flex-row gap-4 items-start">
             <img v-if="totpSetup.qrcode" :src="totpSetup.qrcode" alt="TOTP QR Code" class="w-40 h-40 rounded-lg border border-slate-200 shrink-0" />
-            <div v-else class="w-40 h-40 rounded-lg border border-slate-200 shrink-0 flex items-center justify-center bg-slate-50">
-              <i class="fas fa-spinner fa-spin text-slate-400 text-2xl" aria-hidden="true"></i>
-            </div>
             <div class="w-full min-w-0 space-y-4 sm:flex-1">
               <div>
                 <label for="account-totp-secret" class="form-label">{{ $t('无法扫码？手动输入密钥') }}</label>

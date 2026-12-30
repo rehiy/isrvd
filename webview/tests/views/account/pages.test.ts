@@ -1,5 +1,6 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import QRCode from 'qrcode'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { usePortal } from '@/stores'
@@ -13,6 +14,7 @@ import LocaleSwitch from '@/component/locale-switch.vue'
 import AccountTokens from '@/views/account/apikey.vue'
 import LoginRunner from '@/views/account/login-runner.vue'
 import Login from '@/views/account/login.vue'
+import AccountPasskeys from '@/views/account/passkeys.vue'
 import AccountPassword from '@/views/account/password.vue'
 
 import { loadLocale, translate } from '@/locales'
@@ -22,8 +24,12 @@ vi.mock('@/service/api', () => ({
         accountLogin: vi.fn(),
         accountPasskeyLoginBegin: vi.fn(),
         accountPasskeyLoginFinish: vi.fn(),
+        accountPasskeyCredentialList: vi.fn(),
+        accountPasskeyCredentialNameUpdate: vi.fn(),
         accountPasswordChange: vi.fn(),
         accountTwoFactorStatus: vi.fn(),
+        accountTOTPBegin: vi.fn(),
+        accountTOTPEnable: vi.fn(),
         accountTOTPDisable: vi.fn(),
         accountTokenCreate: vi.fn()
     }
@@ -63,6 +69,97 @@ describe('views/account', () => {
             wrapper.unmount()
         }
     })
+    it('retries TOTP loading and falls back to the manual secret when QR generation fails', async () => {
+        const pinia = createPinia()
+        usePortal(pinia).permissions = ['GET /api/account/2fa/status', 'POST /api/account/2fa/totp/begin', 'POST /api/account/2fa/totp/enable']
+        const statusError = new Error('status failed')
+        const setupError = new Error('setup failed')
+        const status = vi.mocked(api.accountTwoFactorStatus).mockReset().mockRejectedValueOnce(statusError)
+            .mockResolvedValue({ success: true, payload: { enabled: false } })
+        const begin = vi.mocked(api.accountTOTPBegin).mockReset().mockRejectedValueOnce(setupError)
+            .mockResolvedValueOnce({ success: true, payload: { secret: 'test-secret', uri: 'otpauth://totp/test' } })
+        vi.spyOn(QRCode, 'toDataURL').mockRejectedValueOnce(new Error('QR code failed'))
+        const errorHandler = vi.fn()
+        const wrapper = mount(AccountPassword, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, config: { errorHandler } }
+        })
+        try {
+            const section = wrapper.get('section')
+            const retry = () => section.get('button.btn-sm').trigger('click')
+            await flushPromises()
+            expect(section.text()).not.toContain('未启用')
+            expect(begin).not.toHaveBeenCalled()
+            await retry()
+            await flushPromises()
+            expect(section.find('#account-totp-secret').exists()).toBe(false)
+            await retry()
+            await flushPromises()
+            expect(errorHandler.mock.calls.map(call => call[0])).toEqual([statusError, setupError])
+            expect(status).toHaveBeenCalledTimes(3)
+            expect(begin).toHaveBeenCalledTimes(2)
+            expect(status.mock.invocationCallOrder[2]).toBeLessThan(begin.mock.invocationCallOrder[1])
+            expect(section.find('img').exists()).toBe(false)
+            expect(section.get<HTMLInputElement>('#account-totp-secret').element.value).toBe('test-secret')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('shows the enabled TOTP state without starting setup again when another tab enabled it', async () => {
+        const pinia = createPinia()
+        usePortal(pinia).permissions = ['GET /api/account/2fa/status', 'POST /api/account/2fa/totp/begin', 'POST /api/account/2fa/totp/enable', 'POST /api/account/2fa/totp/disable']
+        const status = vi.mocked(api.accountTwoFactorStatus).mockReset()
+            .mockResolvedValueOnce({ success: true, payload: { enabled: false } })
+            .mockResolvedValueOnce({ success: true, payload: { enabled: true } })
+        const failure = new Error('setup failed')
+        const begin = vi.mocked(api.accountTOTPBegin).mockReset().mockRejectedValueOnce(failure)
+        const errorHandler = vi.fn()
+        const wrapper = mount(AccountPassword, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, config: { errorHandler } }
+        })
+        try {
+            await flushPromises()
+            const section = wrapper.get('section')
+            expect(errorHandler).toHaveBeenCalledWith(failure, expect.anything(), expect.anything())
+            await section.get('button.btn-sm').trigger('click')
+            await flushPromises()
+            expect(status).toHaveBeenCalledTimes(2)
+            expect(begin).toHaveBeenCalledTimes(1)
+            expect(section.get('.badge-success').text()).toBe('已启用')
+            expect(section.find('#account-totp-disable-code').exists()).toBe(true)
+            expect(section.find('button.btn-sm').exists()).toBe(false)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('does not reread TOTP status after successful setup, enable or disable', async () => {
+        const pinia = createPinia()
+        usePortal(pinia).permissions = ['GET /api/account/2fa/status', 'POST /api/account/2fa/totp/begin', 'POST /api/account/2fa/totp/enable', 'POST /api/account/2fa/totp/disable']
+        const status = vi.mocked(api.accountTwoFactorStatus).mockReset().mockResolvedValue({ success: true, payload: { enabled: false } })
+        const begin = vi.mocked(api.accountTOTPBegin).mockReset().mockResolvedValue({ success: true, payload: { secret: 'fixture-secret', uri: '' } })
+        const enable = vi.mocked(api.accountTOTPEnable).mockReset().mockResolvedValueOnce({ success: true })
+        const disable = vi.mocked(api.accountTOTPDisable).mockReset().mockResolvedValueOnce({ success: true })
+        const wrapper = mount(AccountPassword, { global: { plugins: [pinia], mocks: { $t: (key: string) => key } } })
+        try {
+            await flushPromises()
+            const section = wrapper.get('section')
+            await section.get('#account-totp-enable-code').setValue('123456')
+            await section.get('button.btn-emerald').trigger('click')
+            await flushPromises()
+            expect(enable).toHaveBeenCalledExactlyOnceWith({ secret: 'fixture-secret', code: '123456' })
+            await section.get('#account-totp-disable-code').setValue('987654')
+            await section.get('button.btn-amber').trigger('click')
+            await flushPromises()
+            expect(disable).toHaveBeenCalledExactlyOnceWith({ code: '987654' })
+            expect(status).toHaveBeenCalledTimes(1)
+            expect(begin).toHaveBeenCalledTimes(2)
+            expect(section.find('#account-totp-secret').exists()).toBe(true)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('keeps token generation permission-gated and supports copying and dismissing the result', async () => {
         const pinia = createPinia()
         const portal = usePortal(pinia)
@@ -104,6 +201,44 @@ describe('views/account', () => {
             copy.mockRestore()
         }
     })
+    it('keeps the Passkey rename draft after a failed request and allows retrying', async () => {
+        const pinia = createPinia()
+        usePortal(pinia).permissions = ['GET /api/account/passkey/credentials', 'PUT /api/account/passkey/credential/:id']
+        vi.mocked(api.accountPasskeyCredentialList).mockResolvedValueOnce({ success: true, payload: [{
+            idBase64: 'fixture-id', aaguidBase64: '', signCount: 0, displayName: 'Old name', addedAt: '2026-01-01T00:00:00Z'
+        }] })
+        const failure = new Error('request failed')
+        const rename = vi.mocked(api.accountPasskeyCredentialNameUpdate).mockRejectedValueOnce(failure).mockResolvedValueOnce({ success: true })
+        const errorHandler = vi.fn()
+        const wrapper = mount(AccountPasskeys, {
+            attachTo: document.body,
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, config: { errorHandler } }
+        })
+        try {
+            await flushPromises()
+            await wrapper.get('button[aria-label="重命名"]').trigger('click')
+            await flushPromises()
+            const body = new DOMWrapper(document.body)
+            const dialog = body.get('[role="dialog"]')
+            const input = dialog.get<HTMLInputElement>('input')
+            const confirm = dialog.get<HTMLButtonElement>('button[type="submit"]').element
+            await input.setValue(' New name ')
+            confirm.click()
+            await flushPromises()
+            expect(errorHandler).toHaveBeenCalledWith(failure, expect.anything(), expect.any(String))
+            expect(body.get('[role="dialog"] input').element).toBe(input.element)
+            expect(input.element.value).toBe(' New name ')
+            expect(confirm.disabled).toBe(false)
+            confirm.click()
+            await flushPromises()
+            expect(rename.mock.calls).toEqual([['fixture-id', 'New name'], ['fixture-id', 'New name']])
+            expect(body.find('[role="dialog"]').exists()).toBe(false)
+            expect(wrapper.text()).toContain('New name')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('distinguishes a browser credential refusal from an already-notified request error', async () => {
         setActivePinia(createPinia())
         vi.stubGlobal('PublicKeyCredential', class {})

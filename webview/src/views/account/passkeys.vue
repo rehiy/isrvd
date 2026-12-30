@@ -145,8 +145,8 @@ class AccountPasskeys extends Vue {
             this.portal.showNotification('success', this.$t('凭证已重命名'))
         } finally {
             this.renameLoading = false
-            this.cancelRename()
         }
+        this.cancelRename()
     }
 
     // ─── 删除 ───
