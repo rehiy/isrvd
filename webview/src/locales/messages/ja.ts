@@ -4195,20 +4195,20 @@ const messages: Record<string, string> = {
     '未执行': '未実行',
     // Stop waiting
     '停止等待': '待機を停止',
+    // Cancel queue
+    '中止队列': 'キューを中止',
     // Check again
     '重新检查': '再確認',
-    // Select all eligible agents
-    '全选可更新的受管机': '更新可能な管理対象ノードをすべて選択',
     // Binary
     '二进制': 'バイナリ',
     // Select nodes with the same target version for each batch.
     '目标版本不同，请分批更新。': '更新先のバージョンごとに分けて更新してください。',
     // Updated {0} of {1}
     '已更新 {0} / {1} 台': '{0} / {1} 台を更新済み',
-    // Updates restart services. Stopping or leaving this page cancels the queue. Updates already submitted will continue.
-    '更新会重启服务。停止等待或离开页面将中止队列，已提交的更新仍会继续。': '更新時にサービスが再起動します。待機を停止するかページを離れるとキューは停止しますが、送信済みの更新は続行されます。',
-    // Queue stopped. Verify the running versions before checking again.
-    '队列已停止，请核实当前版本后重新检查。': 'キューが停止しました。現在のバージョンを確認してから再確認してください。',
+    // Keep this page open while updates restart services
+    '更新重启服务期间请保持本页打开': '更新によるサービス再起動中はこのページを開いたままにしてください',
+    // Update stopped. Verify the running versions before checking again.
+    '更新已停止，请核实当前版本后重新检查。': '更新が停止しました。現在のバージョンを確認してから再確認してください。',
     // Reload page
     '刷新页面': 'ページを再読み込み',
     // Update selected nodes

@@ -300,9 +300,11 @@ export default toNative(BaseModal)
               </div>
             </div>
             <div class="modal-footer-actions">
-              <button type="button" class="btn btn-secondary" :disabled="cancelBlocked" @click="handleCancel">
-                <slot name="cancel-text">{{ $t('取消') }}</slot>
-              </button>
+              <slot name="cancel">
+                <button type="button" class="btn btn-secondary" :disabled="cancelBlocked" @click="handleCancel">
+                  <slot name="cancel-text">{{ $t('取消') }}</slot>
+                </button>
+              </slot>
               <button v-if="showConfirm" :type="confirmForm ? 'submit' : 'button'" :form="confirmForm || undefined" class="btn" :class="confirmClass" :disabled="confirmBlocked" :aria-busy="confirmBusy" @click="handleConfirm">
                 <i v-if="confirmBusy" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
                 <slot name="confirm-text">{{ $t('确认') }}</slot>
