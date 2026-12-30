@@ -334,7 +334,7 @@ export default toNative(Whitelist)
         <div>
           <label class="block">
             <span class="form-label">key-auth key <span class="text-red-500">*</span></span>
-            <input v-model="addUser.newKey" type="text" class="input" :placeholder="$t('请输入 API Key')" />
+            <input v-model="addUser.newKey" type="password" autocomplete="new-password" class="input" :placeholder="$t('请输入 API Key')" />
           </label>
         </div>
       </div>

@@ -37,15 +37,17 @@ export const normalizeUpstreamType = (type?: string): ApisixUpstreamType => {
 const DEFAULT_UPSTREAM_SCHEME: ApisixUpstreamScheme = 'http'
 
 export const normalizeUpstreamScheme = (scheme?: string): ApisixUpstreamScheme => {
-    if (scheme === 'https') {
-        return 'https'
+    if (scheme === 'https' || scheme === 'grpc' || scheme === 'grpcs') {
+        return scheme
     }
     return DEFAULT_UPSTREAM_SCHEME
 }
 
-export const UPSTREAM_SCHEME_OPTIONS: Array<{ value: ApisixUpstreamScheme; label: string; desc: string }> = [
+export const UPSTREAM_SCHEME_OPTIONS: Array<{ value: ApisixUpstreamScheme; label: string; desc?: string }> = [
     { value: 'http', label: 'HTTP', desc: '明文回源（默认）' },
-    { value: 'https', label: 'HTTPS', desc: '加密回源（TLS）' }
+    { value: 'https', label: 'HTTPS', desc: '加密回源（TLS）' },
+    { value: 'grpc', label: 'gRPC' },
+    { value: 'grpcs', label: 'gRPC', desc: '加密回源（TLS）' },
 ]
 
 export const upstreamHostError = (passHost: ApisixUpstreamPassHost, host: string): string =>
@@ -66,6 +68,8 @@ export const upstreamAdvancedSummary = (scheme: string, passHost: ApisixUpstream
     const items: string[] = []
     if (scheme === 'https') {
         items.push(t('HTTPS 回源'))
+    } else if (scheme === 'grpc' || scheme === 'grpcs') {
+        items.push(scheme === 'grpc' ? 'gRPC' : 'gRPC (TLS)')
     }
     if (passHost === 'node') {
         items.push(t('使用节点 Host'))

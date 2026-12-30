@@ -18,7 +18,7 @@ export type ApisixRouteUpstreamMode = 'none' | 'nodes' | 'upstream_id'
 
 export type ApisixUpstreamType = 'roundrobin' | 'chash' | 'ewma' | 'least_conn'
 
-export type ApisixUpstreamScheme = 'http' | 'https'
+export type ApisixUpstreamScheme = 'http' | 'https' | 'grpc' | 'grpcs'
 
 export type ApisixUpstreamPassHost = 'pass' | 'node' | 'rewrite'
 
@@ -165,7 +165,7 @@ export interface ApisixKeyAuthConfig {
 export interface ApisixWhitelistCreate {
     route_id: string
     consumers: string[]
-    key_auth: ApisixKeyAuthConfig
+    key_auth?: ApisixKeyAuthConfig
 }
 
 export interface ApisixWhitelistUserCreate {

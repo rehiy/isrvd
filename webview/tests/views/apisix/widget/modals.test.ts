@@ -71,6 +71,66 @@ describe('views/apisix/widget', () => {
         }
     })
 
+    it('asks again before removing the last authorized user', async () => {
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.spyOn(portal, 'showNotification').mockImplementation(() => {})
+        const submit = vi.spyOn(api, 'apisixWhitelistCreate').mockResolvedValue({ success: true })
+        const wrapper = mount(WhitelistEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true } },
+        })
+        try {
+            await wrapper.vm.show({ id: 'sample', name: 'Sample', status: 1, priority: 0, enable_websocket: false, consumers: ['alice'] })
+            await wrapper.get('button.btn-tag-remove').trigger('click')
+            const save = wrapper.get('button.btn-amber[aria-busy]')
+            await save.trigger('click')
+            expect(portal.confirm.show).toBe(true)
+            expect(portal.confirm.title).toBe('删除授权')
+            expect(portal.confirm.message).toContain('若未配置其他认证，路由可能变为公开')
+            expect(submit).not.toHaveBeenCalled()
+            portal.closeConfirm()
+            expect(submit).not.toHaveBeenCalled()
+            await save.trigger('click')
+            await portal.handleConfirm()
+            expect(submit).toHaveBeenCalledExactlyOnceWith({ route_id: 'sample', consumers: [], key_auth: undefined })
+        } finally {
+            wrapper.unmount()
+            vi.restoreAllMocks()
+        }
+    })
+
+    it.each([false, true])('does not submit a stale whitelist confirmation after unmount (replaced: %s)', async replaced => {
+        const pinia = createPinia()
+        const portal = usePortal(pinia)
+        vi.spyOn(portal, 'showNotification').mockImplementation(() => {})
+        const submit = vi.spyOn(api, 'apisixWhitelistCreate').mockResolvedValue({ success: true })
+        const wrapper = mount(WhitelistEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true } },
+        })
+        const otherConfirm = vi.fn()
+        let staleConfirm: typeof portal.confirm.onConfirm
+        try {
+            try {
+                await wrapper.vm.show({ id: 'sample', name: 'Sample', status: 1, priority: 0, enable_websocket: false, consumers: ['alice'] })
+                await wrapper.get('button.btn-tag-remove').trigger('click')
+                await wrapper.get('button.btn-amber[aria-busy]').trigger('click')
+                staleConfirm = portal.confirm.onConfirm
+                expect(staleConfirm).toBeTypeOf('function')
+                if (replaced) {
+                    portal.showConfirm({ onConfirm: otherConfirm })
+                }
+            } finally {
+                wrapper.unmount()
+            }
+            await staleConfirm?.()
+            expect(submit).not.toHaveBeenCalled()
+            expect(portal.confirm.show).toBe(replaced)
+            expect(portal.confirm.onConfirm).toBe(replaced ? otherConfirm : null)
+        } finally {
+            vi.restoreAllMocks()
+        }
+    })
+
     it('ignores plugin import responses after switching or clearing the source route', async () => {
         const pinia = createPinia()
         vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(true)
@@ -102,6 +162,36 @@ describe('views/apisix/widget', () => {
             await flushPromises()
             expect(wrapper.text()).not.toContain('limit-count')
             expect(wrapper.emitted('update:plugins')).toBeUndefined()
+        } finally {
+            wrapper.unmount()
+            vi.restoreAllMocks()
+        }
+    })
+
+    it('distinguishes a failed plugin import lookup from a route with no plugins', async () => {
+        const pinia = createPinia()
+        vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(true)
+        const route: ApisixRoute = { id: 'empty', name: 'Empty', status: 1, priority: 0, enable_websocket: false }
+        const other = { ...route, id: 'failed' }
+        vi.spyOn(api, 'apisixRouteInspect')
+            .mockRejectedValueOnce(new Error('lookup failed'))
+            .mockResolvedValueOnce({ success: true, payload: route })
+        const wrapper = mount(PluginConfigPanel, {
+            props: { showImport: true, routes: [other, route] },
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { CodeEditor: true }, config: { errorHandler: vi.fn() } },
+        })
+        try {
+            await wrapper.get('button.btn-panel-toggle').trigger('click')
+            const source = wrapper.get('select[aria-label="选择来源路由..."]')
+            await source.setValue(other.id)
+            await flushPromises()
+            expect(wrapper.text()).toContain('加载失败')
+            expect(wrapper.text()).not.toContain('该路由没有插件配置')
+
+            await source.setValue(route.id)
+            await flushPromises()
+            expect(wrapper.text()).toContain('该路由没有插件配置')
+            expect(wrapper.text()).not.toContain('加载失败')
         } finally {
             wrapper.unmount()
             vi.restoreAllMocks()
@@ -400,7 +490,7 @@ describe('views/apisix/widget', () => {
             ],
         })
         const nodes = [{ host: 'first', port: 80, weight: 1 }, { host: 'second', port: 80, weight: 2 }]
-        const original = { name: 'apps', desc: '', type: 'roundrobin', scheme: 'http', pass_host: 'pass', nodes } as const
+        const original = { name: 'apps', desc: '', type: 'roundrobin', scheme: 'grpcs', pass_host: 'pass', nodes } as const
         const update = vi.mocked(api.apisixUpstreamUpdate).mockResolvedValue({ success: true })
         const wrapper = mount(UpstreamEditModal, {
             global: { plugins: [pinia], mocks: { $t: (key: string, ...args: unknown[]) => translate(key, 'zh-Hans', ...args) }, stubs: { Teleport: true } },
@@ -408,6 +498,7 @@ describe('views/apisix/widget', () => {
         try {
             await wrapper.vm.show({ id: '1', ...original })
             await flushPromises()
+            expect(wrapper.text()).toContain('gRPC (TLS)')
             const messages = () => wrapper.findAll('[role="status"]').map(el => el.text())
             expect(messages()).toEqual([expect.stringContaining('共同网络 blue'), expect.stringContaining('未发现共同网络')])
             expect(messages()[0]).toContain('edge-a（推测）')

@@ -31,7 +31,7 @@ class PluginConfigPanel extends Vue {
 
     // 从路由导入
     importRouteId = ''
-    importRoutePlugins: Record<string, unknown> = {}
+    importRoutePlugins: Record<string, unknown> | null = null
     importRoutePluginsLoading = false
     selectedImportPlugins: Set<string> = new Set()
     private importRequest = 0
@@ -152,7 +152,7 @@ class PluginConfigPanel extends Vue {
 
     async onImportRouteChange() {
         const request = ++this.importRequest
-        this.importRoutePlugins = {}
+        this.importRoutePlugins = null
         this.selectedImportPlugins = new Set()
         if (!this.importRouteId || !this.canImport) {
             this.importRoutePluginsLoading = false
@@ -160,10 +160,10 @@ class PluginConfigPanel extends Vue {
         }
         this.importRoutePluginsLoading = true
         try {
-            const src = (await api.apisixRouteInspect(this.importRouteId)).payload?.plugins ?? {}
-            if (request === this.importRequest && this.canImport) {
-                this.importRoutePlugins = src
-                this.selectedImportPlugins = new Set(Object.keys(src))
+            const { payload } = await api.apisixRouteInspect(this.importRouteId)
+            if (payload && request === this.importRequest && this.canImport) {
+                this.importRoutePlugins = payload.plugins ?? {}
+                this.selectedImportPlugins = new Set(Object.keys(this.importRoutePlugins))
             }
         } finally {
             if (request === this.importRequest) {
@@ -182,19 +182,20 @@ class PluginConfigPanel extends Vue {
         if (!this.importRouteId) {
             return this.portal.showNotification('warning', this.$t('请先选择要导入的路由'))
         }
-        if (!this.selectedImportPlugins.size) {
+        const source = this.importRoutePlugins
+        if (!source || !this.selectedImportPlugins.size) {
             return this.portal.showNotification('warning', this.$t('请至少勾选一个插件'))
         }
         const toImport = Object.fromEntries(
             [...this.selectedImportPlugins]
-                .filter(n => this.importRoutePlugins[n] !== undefined)
-                .map(n => [n, this.importRoutePlugins[n]])
+                .filter(n => source[n] !== undefined)
+                .map(n => [n, source[n]])
         )
         const merged = { ...this.plugins, ...toImport }
         this.$emit('update:plugins', merged)
         this.showImportPanel = false
         this.importRouteId = ''
-        this.importRoutePlugins = {}
+        this.importRoutePlugins = null
         this.selectedImportPlugins = new Set()
         this.portal.showNotification('success', this.$t('已导入 {0} 个插件', Object.keys(toImport).length))
     }
@@ -240,13 +241,13 @@ export default toNative(PluginConfigPanel)
     <!-- 从路由导入面板 -->
     <div v-if="canImport && showImportPanel" class="rounded-lg border border-slate-200 overflow-hidden mt-3">
       <div class="px-3 py-2 bg-slate-50 border-b border-slate-100">
-        <select v-model="importRouteId" class="w-full text-xs bg-white border border-slate-200 rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-400 focus:border-indigo-300" @change="onImportRouteChange">
+        <select v-model="importRouteId" class="w-full text-xs bg-white border border-slate-200 rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-400 focus:border-indigo-300" :aria-label="$t('选择来源路由...')" @change="onImportRouteChange">
           <option value="">{{ $t('选择来源路由...') }}</option>
           <option v-for="r in routes" :key="r.id" :value="r.id">{{ r.name || r.id }}</option>
         </select>
       </div>
       <div v-if="importRoutePluginsLoading" class="py-5 text-center text-xs text-slate-400"><i class="fas fa-spinner fa-spin mr-1"></i>{{ $t('加载中...') }}</div>
-      <div v-else-if="Object.keys(importRoutePlugins).length > 0" class="p-2 space-y-2">
+      <div v-else-if="importRoutePlugins && Object.keys(importRoutePlugins).length > 0" class="p-2 space-y-2">
         <div class="max-h-32 overflow-y-auto space-y-0.5">
           <label v-for="(_, name) in importRoutePlugins" :key="name" class="check-label w-full rounded-lg px-2.5 py-1.5 hover:bg-slate-50 transition-colors">
             <input type="checkbox" :checked="selectedImportPlugins.has(name)" class="rounded border-slate-300 text-indigo-500 focus:ring-indigo-500" @change="toggleImportPlugin(name)" />
@@ -255,7 +256,7 @@ export default toNative(PluginConfigPanel)
         </div>
         <button type="button" class="btn btn-indigo btn-sm w-full" @click="importPluginsFromRoute">{{ $t('导入选中') }} {{ selectedImportPlugins.size }} {{ $t('个插件') }}</button>
       </div>
-      <div v-else-if="importRouteId" class="py-5 text-center text-xs text-slate-400">{{ $t('该路由没有插件配置') }}</div>
+      <div v-else-if="importRouteId" class="py-5 text-center text-xs text-slate-400">{{ importRoutePlugins ? $t('该路由没有插件配置') : $t('加载失败') }}</div>
     </div>
 
     <!-- 已添加插件 tags -->

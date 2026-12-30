@@ -693,6 +693,8 @@ const messages: Record<string, string> = {
     '创建服务': 'サービスを作成',
     // Delete Authorization
     '删除授权': '権限を削除',
+    // Other authentication rules still apply after removing the allowlist. If none are configured, the route may become public. Continue?
+    '删除白名单后，其他认证规则仍然生效；若未配置其他认证，路由可能变为公开。确定继续吗？': '許可リストを削除しても、ほかの認証ルールは引き続き適用されます。ほかに認証が設定されていない場合、このルートは公開される可能性があります。続行しますか？',
     // Power
     '功耗': '消費電力',
     // Failed to load the system config

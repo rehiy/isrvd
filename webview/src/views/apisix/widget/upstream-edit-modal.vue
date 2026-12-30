@@ -422,7 +422,7 @@ export default toNative(UpstreamEditModal)
             <label class="block">
               <span class="form-label">{{ $t('回源协议') }}</span>
               <select v-model="formData.scheme" class="input">
-                <option v-for="item in schemeOptions" :key="item.value" :value="item.value">{{ $t(item.label) }} - {{ $t(item.desc) }}</option>
+                <option v-for="item in schemeOptions" :key="item.value" :value="item.value">{{ item.label }}{{ item.desc ? ` - ${$t(item.desc)}` : '' }}</option>
               </select>
             </label>
           </div>

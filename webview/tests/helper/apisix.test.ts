@@ -15,6 +15,8 @@ describe('normalize upstream helpers', () => {
         expect(normalizeUpstreamType('least_conn')).toBe('least_conn')
         expect(normalizeUpstreamType('unknown')).toBe('roundrobin')
         expect(normalizeUpstreamScheme('https')).toBe('https')
+        expect(normalizeUpstreamScheme('grpc')).toBe('grpc')
+        expect(normalizeUpstreamScheme('grpcs')).toBe('grpcs')
         expect(normalizeUpstreamScheme()).toBe('http')
     })
 

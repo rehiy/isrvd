@@ -115,6 +115,8 @@ isrvd_post "/apisix/whitelist" '{"route_id":"<ROUTE_ID>","consumers":["<USERNAME
 | consumers | string[] | 授权 Consumer 用户名列表（trim 并去重）；显式传空数组 `[]` 视为删除授权，移除路由上的 consumer-restriction 和 key-auth，此时无需 `key_auth`；不传或为 `null` 返回 500（避免漏传字段时误将路由变为公开） |
 | key_auth | object | 写入路由的 `key-auth` 插件配置；`consumers` 非空且认证不由别处管理时必填（先校验 `key_auth`，后校验用户名）；认证由别处管理时忽略（见上） |
 
+控制台移除最后一个授权用户时会要求再次确认。未配置其他认证的路由可能因此变为公开。
+
 `key_auth` 字段：
 
 | 字段 | 类型 | 说明 |

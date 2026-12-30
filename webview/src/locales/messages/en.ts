@@ -464,6 +464,7 @@ const messages: Record<string, string> = {
     '写': 'Write',
     '创建服务': 'Create Service',
     '删除授权': 'Delete Authorization',
+    '删除白名单后，其他认证规则仍然生效；若未配置其他认证，路由可能变为公开。确定继续吗？': 'Other authentication rules still apply after removing the allowlist. If none are configured, the route may become public. Continue?',
     '功耗': 'Power',
     '加载系统配置失败': 'Failed to load the system config',
     '匹配请求头': 'Header Match',

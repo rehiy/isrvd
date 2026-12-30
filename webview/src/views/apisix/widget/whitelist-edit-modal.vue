@@ -144,8 +144,17 @@ class WhitelistEditModal extends Vue {
         }
     }
 
+    private removeConfirm: (() => Promise<void>) | null = null
+
+    beforeUnmount() {
+        this.isOpen = false
+        if (this.removeConfirm && this.portal.confirm.onConfirm === this.removeConfirm) {
+            this.portal.closeConfirm()
+        }
+    }
+
     async handleConfirm() {
-        if (this.modalLoading) {
+        if (!this.isOpen || this.modalLoading) {
             return
         }
         if (!this.formData.routeId) {
@@ -155,14 +164,36 @@ class WhitelistEditModal extends Vue {
             return this.portal.showNotification('error', this.$t('授权用户不能为空'))
         }
 
-        const consumers = [...this.whitelistConsumers]
+        if (this.whitelistConsumers.length === 0) {
+            const draft = this.whitelistConsumers
+            const onConfirm = async () => {
+                if (this.isOpen && !this.modalLoading && this.whitelistConsumers === draft && this.portal.confirm.onConfirm === onConfirm) {
+                    await this.saveWhitelist([])
+                }
+            }
+            this.removeConfirm = onConfirm
+            this.portal.showConfirm({
+                title: this.$t('删除授权'),
+                message: this.$t('删除白名单后，其他认证规则仍然生效；若未配置其他认证，路由可能变为公开。确定继续吗？'),
+                icon: 'fa-triangle-exclamation',
+                iconColor: 'red',
+                confirmText: this.$t('删除授权'),
+                danger: true,
+                onConfirm,
+            })
+            return
+        }
+        await this.saveWhitelist([...this.whitelistConsumers])
+    }
+
+    private async saveWhitelist(consumers: string[]) {
         const deleting = consumers.length === 0
         this.modalLoading = true
         try {
             await api.apisixWhitelistCreate({
                 route_id: this.formData.routeId,
                 consumers,
-                key_auth: deleting ? ({} as ApisixKeyAuthConfig) : this.keyAuthConfig,
+                key_auth: deleting ? undefined : this.keyAuthConfig,
             })
             this.portal.showNotification('success', deleting ? this.$t('访问授权删除成功') : this.$t('访问授权更新成功'))
             this.isOpen = false
