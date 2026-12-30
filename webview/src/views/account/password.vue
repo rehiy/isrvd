@@ -112,15 +112,7 @@ class AccountPassword extends Vue {
     }
 
     async handleChangePassword() {
-        if (this.passwordLoading) {
-            return
-        }
-        if (!this.passwordForm.newPassword) {
-            this.portal.showNotification('error', this.$t('请输入新密码'))
-            return
-        }
-        if (this.passwordForm.newPassword !== this.passwordForm.confirmPassword) {
-            this.portal.showNotification('error', this.$t('两次输入的密码不一致'))
+        if (!this.canSavePassword) {
             return
         }
         const minLen = this.portal.passwordMinLength

@@ -925,8 +925,6 @@ const messages: Record<string, string> = {
     '请输入当前验证码': 'Enter the current code',
     'TOTP 二次验证已禁用': 'TOTP two-factor auth is disabled',
     '密钥已复制到剪贴板': 'Secret copied to clipboard',
-    '请输入新密码': 'Enter the new password',
-    '两次输入的密码不一致': 'The two passwords do not match',
     '密码长度至少 {0} 位': 'The password must be at least {0} characters',
     '密码修改成功': 'Password updated',
     '更新登录密码，并管理密码登录的二次验证': 'Update the login password and manage two-factor auth for password sign-in',

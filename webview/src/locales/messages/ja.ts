@@ -1624,10 +1624,6 @@ const messages: Record<string, string> = {
     'TOTP 二次验证已禁用': 'TOTP 二段階認証が無効です',
     // Secret copied to clipboard
     '密钥已复制到剪贴板': 'シークレットをクリップボードにコピーしました',
-    // Enter the new password
-    '请输入新密码': '新しいパスワードを入力',
-    // The two passwords do not match
-    '两次输入的密码不一致': '2 つのパスワードが一致しません',
     // The password must be at least {0} characters
     '密码长度至少 {0} 位': 'パスワードは {0} 文字以上で入力してください',
     // Password updated
