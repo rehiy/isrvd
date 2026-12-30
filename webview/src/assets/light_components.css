@@ -698,7 +698,16 @@
   }
 
   .select-item[aria-selected="false"] { @apply hover:bg-slate-50; }
-  .select-item-primary[aria-selected="true"] { @apply border-primary-200 bg-primary-50; }
+  .select-item-primary[aria-selected="true"],
+  .select-item-primary[data-selected="true"] { @apply border-primary-200 bg-primary-50; }
+  .select-item[data-selected]:focus-within { @apply outline-2 -outline-offset-2 outline-primary-600; }
+
+  .select-item-corner {
+    @apply pointer-events-none absolute -top-px -right-px h-6 w-6 rounded-tr-lg bg-primary-500;
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+  }
+
+  .select-item-corner > i { @apply absolute top-[3px] right-[3px] text-[9px] leading-none text-white; }
 
   .select-group-icon,
   .select-item-icon { color: var(--select-group-color); }

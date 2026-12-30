@@ -230,38 +230,49 @@ export default toNative(NodeUpgradeModal)
       <p>{{ $t(checking ? '正在检查' : '检查失败') }}</p>
     </div>
     <div v-else class="space-y-3">
-      <label v-if="!single && !running && !finished" class="check-label" :class="{ 'cursor-not-allowed': checking || !agents.length }">
-        <input type="checkbox" class="rounded border-slate-300 text-primary-500 focus:ring-primary-500" :checked="allAgentsSelected" :disabled="checking || !agents.length" @change="selectAgents" />
-        <span class="text-sm text-slate-600">{{ $t('全选可更新的受管机') }}</span>
-      </label>
-      <ol class="space-y-2" :aria-busy="checking">
-        <li v-for="row in rows" :key="row.id">
-          <label
-            class="check-label w-full rounded-xl border px-3 py-2"
-            :class="[row.selected ? 'border-primary-500 bg-primary-50' : 'border-slate-200', { 'cursor-not-allowed': running || finished || row.status !== 'ready' }]"
-          >
-            <input v-model="row.selected" type="checkbox" class="rounded border-slate-300 text-primary-500 focus:ring-primary-500" :aria-label="row.name" :disabled="running || finished || row.status !== 'ready'" />
-            <span class="min-w-0 flex-1">
-              <span class="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                <span class="item-title-sm" :title="row.name">{{ row.name }}</span>
-                <span v-if="row.id" class="item-subtitle-mono">{{ row.id }}</span>
-              </span>
-              <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-                <span class="font-mono break-all">{{ row.current || '—' }}</span>
-                <template v-if="row.plan && row.current !== row.plan.latest">
-                  <i class="fas fa-arrow-right text-[10px]" aria-hidden="true"></i>
-                  <span class="font-mono break-all">{{ row.plan.latest }}</span>
-                </template>
-                <span v-if="row.plan?.status === 'ready'" class="break-all">
-                  {{ row.plan.container ? 'Docker · ' + row.plan.container.name : $t('二进制') }}
-                </span>
-              </span>
-              <span v-if="row.detail" class="mt-1 block text-xs text-amber-700 wrap-anywhere">{{ row.detail }}</span>
-            </span>
-            <span :class="['badge-xs max-w-1/3 text-center', badge(row.status)]" role="status">{{ $t(labels[row.status]) }}</span>
+      <div class="panel-frame">
+        <div v-if="!single && !running && !finished" class="select-search-header">
+          <label class="check-label" :class="{ 'cursor-not-allowed': checking || !agents.length }">
+            <input type="checkbox" class="size-4 shrink-0 rounded border-slate-300 text-primary-500 focus:ring-primary-500" :checked="allAgentsSelected" :disabled="checking || !agents.length" @change="selectAgents" />
+            <span class="text-xs font-semibold text-slate-600">{{ $t('全选可更新的受管机') }}</span>
           </label>
-        </li>
-      </ol>
+        </div>
+        <ol class="select-list" :aria-busy="checking">
+          <li v-for="row in rows" :key="row.id">
+            <label
+              class="select-item select-item-primary relative max-xs:grid max-xs:grid-cols-[auto_minmax(0,1fr)] max-xs:gap-y-1"
+              :class="running || finished || row.status !== 'ready' ? 'cursor-not-allowed' : ['cursor-pointer', !row.selected && 'hover:bg-slate-50']"
+              :data-selected="row.selected"
+            >
+              <input v-model="row.selected" type="checkbox" class="sr-only" :aria-label="row.name" :disabled="running || finished || row.status !== 'ready'" />
+              <span class="row-icon bg-blue-50 text-blue-600" aria-hidden="true">
+                <i class="fas text-xs" :class="row.id ? 'fa-server' : 'fa-sitemap'"></i>
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                  <span class="item-title-sm" :title="row.name">{{ row.name }}</span>
+                  <span v-if="row.id" class="item-subtitle-mono max-w-full whitespace-normal wrap-anywhere">{{ row.id }}</span>
+                </span>
+                <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                  <span class="font-mono break-all">{{ row.current || '—' }}</span>
+                  <template v-if="row.plan && row.current !== row.plan.latest">
+                    <i class="fas fa-arrow-right text-[10px]" aria-hidden="true"></i>
+                    <span class="font-mono break-all">{{ row.plan.latest }}</span>
+                  </template>
+                  <span v-if="row.plan?.status === 'ready'" class="break-all">
+                    {{ row.plan.container ? 'Docker · ' + row.plan.container.name : $t('二进制') }}
+                  </span>
+                </span>
+                <span v-if="row.detail" class="mt-1 block text-xs text-amber-700 wrap-anywhere">{{ row.detail }}</span>
+              </span>
+              <span class="badge-xs min-w-0 wrap-anywhere max-xs:col-start-2 max-xs:justify-self-start xs:max-w-1/3" :class="badge(row.status)" role="status">{{ $t(labels[row.status]) }}</span>
+              <span v-if="row.selected" class="select-item-corner" aria-hidden="true">
+                <i class="fas fa-check"></i>
+              </span>
+            </label>
+          </li>
+        </ol>
+      </div>
       <p v-if="running || finished" class="text-sm text-slate-600" role="status">{{ $t('已更新 {0} / {1} 台', completed, selected.length) }}</p>
       <p v-if="mixedVersions" class="text-sm text-amber-700" role="alert">{{ $t('目标版本不同，请分批更新。') }}</p>
       <p v-if="finished && completed !== selected.length" class="text-sm text-amber-700">{{ $t('队列已停止，请核实当前版本后重新检查。') }}</p>

@@ -384,8 +384,8 @@ export default toNative(UpstreamTargetSelect)
                 </div>
               </div>
               <span v-if="target.ports.length" class="shrink-0 font-mono text-xs text-slate-500">{{ portHint(target) }}</span>
-              <span v-if="isSelected(optionValue(target))" class="pointer-events-none absolute -top-px -right-px h-6 w-6 rounded-tr-lg bg-primary-500 [clip-path:polygon(0_0,100%_0,100%_100%)]" aria-hidden="true">
-                <i class="fas fa-check absolute top-[3px] right-[3px] text-[9px] leading-none text-white"></i>
+              <span v-if="isSelected(optionValue(target))" class="select-item-corner" aria-hidden="true">
+                <i class="fas fa-check"></i>
               </span>
             </button>
           </div>

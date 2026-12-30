@@ -18,7 +18,7 @@ const agents = [node('one'), node('two'), node('three'), node('four')]
 const targets = [...agents.map(agent => agent.id), '']
 const offline = node('offline', 'active', false)
 const version = { current: '1.0.0', latest: '1.1.0', release: '', hasUpdate: true, updaterImage: '' }
-const selectAllCheckbox = '.modal-card .space-y-3 > .check-label input'
+const selectAllCheckbox = '.modal-card .select-search-header input'
 
 beforeEach(() => {
     vi.useFakeTimers()
@@ -42,6 +42,7 @@ async function open(id?: string) {
     portal.permissionsLoaded = true
     portal.founder = true
     const wrapper = mount(NodeUpgradeModal, {
+        attachTo: document.body,
         global: {
             plugins: [pinia], stubs: { Teleport: true },
             mocks: { $t: (key: string, ...args: number[]) => key.replace(/\{(\d+)\}/g, (_, n) => String(args[n])) },
@@ -66,16 +67,33 @@ it('enables update after selection without a count or an extra confirmation chec
     expect(submit().element.disabled).toBe(true)
     await select()
     expect(submit().element.disabled).toBe(false)
-    expect(wrapper.find('ol + [role="status"]').exists()).toBe(false)
+    expect(wrapper.find('.panel-frame + [role="status"]').exists()).toBe(false)
     expect(api.overviewUpgrade).not.toHaveBeenCalled()
     expect(wrapper.get('.modal-footer-note').text()).toBe('更新会重启服务。停止等待或离开页面将中止队列，已提交的更新仍会继续。')
     expect(wrapper.get('button[aria-label="重新检查"]').classes()).toContain('btn-icon-sm')
-    const checkboxes = wrapper.findAll('input[type="checkbox"]')
-    expect(checkboxes).toHaveLength(7)
-    for (const checkbox of checkboxes) {
-        expect(checkbox.element.closest('label.check-label')).not.toBeNull()
-        expect(checkbox.classes()).toEqual(expect.arrayContaining(['rounded', 'border-slate-300', 'text-primary-500', 'focus:ring-primary-500']))
-    }
+    expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(7)
+    expect(wrapper.findAll('li .select-item-corner')).toHaveLength(5)
+})
+
+it('toggles the corner checkmark by clicking the entire node row', async () => {
+    const { wrapper, submit } = await open()
+    const row = () => wrapper.get<HTMLLabelElement>('li:first-child label.select-item-primary')
+    const checkbox = () => row().get<HTMLInputElement>('input.sr-only')
+
+    expect(wrapper.find('.select-item-corner').exists()).toBe(false)
+    expect(row().attributes('data-selected')).toBe('false')
+    row().element.click()
+    await wrapper.vm.$nextTick()
+    expect(checkbox().element.checked).toBe(true)
+    expect(row().attributes('data-selected')).toBe('true')
+    expect(submit().element.disabled).toBe(false)
+    expect(wrapper.get('.select-item-corner').attributes('aria-hidden')).toBe('true')
+
+    row().element.click()
+    await wrapper.vm.$nextTick()
+    expect(checkbox().element.checked).toBe(false)
+    expect(wrapper.find('.select-item-corner').exists()).toBe(false)
+    expect(submit().element.disabled).toBe(true)
 })
 
 it('checks active online nodes only and waits for each target before updating the controller', async () => {
@@ -91,7 +109,7 @@ it('checks active online nodes only and waits for each target before updating th
     await submit().trigger('click')
     await flushPromises()
     expect(api.overviewUpgrade).toHaveBeenCalledOnce()
-    expect(wrapper.get('ol + [role="status"]').text()).toBe('已更新 0 / 5 台')
+    expect(wrapper.get('.panel-frame + [role="status"]').text()).toBe('已更新 0 / 5 台')
     expect(wrapper.get('.modal-footer-note').text()).not.toContain('已更新')
     for (const [index, id] of targets.entries()) {
         expect(vi.mocked(api.overviewUpgrade).mock.calls[index][1]).toBe(id)
@@ -100,7 +118,7 @@ it('checks active online nodes only and waits for each target before updating th
         expect(vi.mocked(api.overviewCurrentVersion).mock.calls[index][2]).toBe(id)
     }
     expect(api.overviewUpgrade).toHaveBeenCalledTimes(5)
-    expect(wrapper.get('ol + [role="status"]').text()).toBe('已更新 5 / 5 台')
+    expect(wrapper.get('.panel-frame + [role="status"]').text()).toBe('已更新 5 / 5 台')
     expect(wrapper.get('.modal-card .btn-primary.btn-sm').text()).toBe('刷新页面')
     expect(wrapper.find('.modal-footer-note').exists()).toBe(false)
 })
@@ -115,7 +133,7 @@ it('leaves later agents and the controller untouched after a failure', async () 
     await submit().trigger('click')
     await vi.advanceTimersByTimeAsync(30000)
     expect(vi.mocked(api.overviewUpgrade).mock.calls.map(call => call[1])).toEqual(targets.slice(0, 2))
-    expect(wrapper.get('ol + [role="status"]').text()).toBe('已更新 1 / 5 台')
+    expect(wrapper.get('.panel-frame + [role="status"]').text()).toBe('已更新 1 / 5 台')
     expect(wrapper.text()).toContain('队列已停止，请核实当前版本后重新检查。')
     expect(wrapper.find('.modal-footer-note').exists()).toBe(false)
     expect(wrapper.text()).toContain('更新失败')
