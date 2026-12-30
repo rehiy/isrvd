@@ -30,7 +30,7 @@ class ServiceScaleModal extends Vue {
 
     async handleConfirm() {
         const replicas = this.replicas
-        if (this.modalLoading || !this.service || typeof replicas !== 'number' || !Number.isSafeInteger(replicas) || replicas < 0) {
+        if (this.modalLoading || !this.service || replicas === '') {
             return
         }
         this.modalLoading = true
