@@ -10,6 +10,10 @@ class ConfigIntegrations extends Vue {
     portal = usePortal()
     config = useConfigStore()
 
+    get iconDisabled() {
+        return !this.portal.hasPerm('PUT /api/system/config') || this.config.saving || this.config.loading
+    }
+
     addLink() {
         this.config.draft.links.push({ label: '', url: '', icon: 'fas fa-link' })
     }
@@ -104,8 +108,8 @@ export default toNative(ConfigIntegrations)
                 </label>
               </div>
               <div>
-                <label class="form-label">{{ $t('图标') }}</label>
-                <IconSelect v-model="link.icon" />
+                <label :for="`config-link-icon-${index + 1}`" class="form-label">{{ $t('图标') }}</label>
+                <IconSelect :id="`config-link-icon-${index + 1}`" v-model="link.icon" :disabled="iconDisabled" />
               </div>
             </div>
           </div>

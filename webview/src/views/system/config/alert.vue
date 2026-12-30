@@ -22,6 +22,11 @@ class ConfigAlert extends Vue {
 
     // Go text/template 变量说明；定义为变量后插值输出，避免与 Vue 的 {{ }} 语法冲突
     templateHint = 'JSON 格式，支持 Go 模板变量；在 JSON 字段中使用 {{.Title | json}} 可安全处理引号和换行'
+
+    get editorDisabled() {
+        return !this.portal.hasPerm('PUT /api/system/config') || this.config.saving || this.config.loading
+    }
+
     get standardWebhookPreview() {
         return JSON.stringify(
             {
@@ -190,7 +195,7 @@ export default toNative(ConfigAlert)
             </div>
             <div v-else>
               <label class="form-label">{{ $t('请求体模板') }}</label>
-              <CodeEditor v-model="hook.template" language="json" :label="$t('请求体模板')" :placeholder="$t('留空则发送 isrvd 标准事件 JSON')" />
+              <CodeEditor v-model="hook.template" language="json" :label="$t('请求体模板')" :placeholder="$t('留空则发送 isrvd 标准事件 JSON')" :disabled="editorDisabled" />
               <p class="form-help">{{ $t(templateHint) }}</p>
             </div>
           </div>
@@ -276,7 +281,7 @@ export default toNative(ConfigAlert)
               <div>
                 <label class="block">
                   <span class="form-label">{{ $t('阈值(%)') }}</span>
-                  <input v-model.number="rule.threshold" type="number" min="1" max="100" required class="input" />
+                  <input v-model.number="rule.threshold" type="number" min="1" max="100" step="any" required class="input" />
                 </label>
               </div>
               <div>

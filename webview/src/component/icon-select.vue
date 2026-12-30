@@ -2,7 +2,7 @@
 import iconCategoriesYml from '@fortawesome/fontawesome-free/metadata/categories.yml?raw'
 import iconsYml from '@fortawesome/fontawesome-free/metadata/icons.yml?raw'
 import { load as yamlLoad } from 'js-yaml'
-import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
+import { Component, Prop, Vue, Watch, toNative } from 'vue-facing-decorator'
 
 import BaseModal from '@/component/modal.vue'
 
@@ -60,6 +60,8 @@ const { ALL_ICONS, CATEGORIES } = (() => {
 class IconSelect extends Vue {
     @Prop({ type: String, default: '' }) readonly modelValue!: string
     @Prop({ type: String, default: '选择图标' }) readonly placeholder!: string
+    @Prop({ type: String, default: undefined }) readonly id!: string | undefined
+    @Prop({ type: Boolean, default: false }) readonly disabled!: boolean
 
     isOpen = false
     searchQuery = ''
@@ -95,6 +97,13 @@ class IconSelect extends Vue {
         return result
     }
 
+    @Watch('disabled')
+    onDisabledChange(disabled: boolean) {
+        if (disabled) {
+            this.isOpen = false
+        }
+    }
+
     openModal() {
         this.searchQuery = ''
         this.activeCategory = ''
@@ -103,6 +112,9 @@ class IconSelect extends Vue {
     }
 
     selectIcon(icon: FaIcon) {
+        if (this.disabled) {
+            return
+        }
         this.$emit('update:modelValue', icon.name)
         this.isOpen = false
     }
@@ -123,8 +135,10 @@ export default toNative(IconSelect)
   <div>
     <!-- 触发按钮 -->
     <button
+      :id="id"
       type="button"
       class="input form-control flex items-center gap-2 cursor-pointer hover:border-primary-400 transition-colors min-w-0"
+      :disabled="disabled"
       :title="$t(modelValue || placeholder)"
       @click="openModal"
     >
