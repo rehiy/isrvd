@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -201,6 +203,8 @@ func TestApplySelfUpgradeDownloadBranches(t *testing.T) {
 		want   string
 	}{
 		{"http error", http.StatusForbidden, nil, "download returned HTTP 403"},
+		{"missing gzip trailer", http.StatusOK, pkg[:len(pkg)-8], "EOF"},
+		{"empty binary", http.StatusOK, testTarGZ(t, map[string]string{binaryName: ""}), "empty binary"},
 		{"invalid gzip", http.StatusOK, []byte("not-gzip"), "EOF"},
 		{"archive without binary", http.StatusOK, testTarGZ(t, map[string]string{"other": "x"}), "not found"},
 		{"directory entry skipped", http.StatusOK, testTarGZ(t, nil, binaryName), "not found"},
@@ -233,6 +237,78 @@ func TestApplySelfUpgradeDownloadBranches(t *testing.T) {
 	cancel()
 	if err := applySelfUpgrade(cancelled, staged); err == nil {
 		t.Fatal("canceled upgrade accepted")
+	}
+}
+
+func TestUpgradeUsesCheckedRelease(t *testing.T) {
+	resetOverviewCaches()
+	t.Cleanup(resetOverviewCaches)
+	previous := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = previous })
+	const tag = "v9.9.9"
+	name := "isrvd-" + runtime.GOOS + "-" + runtime.GOARCH
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	pkg := testTarGZ(t, map[string]string{name: "new binary"})
+	var requests []string
+	http.DefaultTransport = releaseTransport(func(req *http.Request) (*http.Response, error) {
+		key := req.Method + " " + req.URL.String()
+		requests = append(requests, key)
+		res := &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: http.NoBody, Request: req}
+		switch key {
+		case "GET " + countryCodeURL:
+			res.Body = io.NopCloser(strings.NewReader("SG"))
+		case "HEAD " + githubReleases + "/latest":
+			res.StatusCode = http.StatusFound
+			res.Header.Set("Location", githubReleases+"/tag/"+tag)
+		case "HEAD " + packageURL(githubReleases, tag):
+			res.Header.Set("Content-Type", "application/octet-stream")
+		case "GET " + packageURL(githubReleases, tag):
+			res.StatusCode = http.StatusForbidden
+		case "GET " + packageURL(cnbReleases, tag):
+			res.StatusCode = http.StatusFound
+			res.Header.Set("Location", "https://asset.cnb.cool/package")
+		case "GET https://asset.cnb.cool/package":
+			res.Body = io.NopCloser(bytes.NewReader(pkg))
+		default:
+			t.Fatalf("unexpected request %s", key)
+		}
+		return res, nil
+	})
+	if v := NewService().CheckVersion(t.Context()); !v.HasUpdate || v.Latest != tag {
+		t.Fatalf("check = %+v", v)
+	}
+	staged := filepath.Join(t.TempDir(), "staged")
+	if err := applySelfUpgrade(t.Context(), staged); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(staged); err != nil || string(data) != "new binary" || len(requests) != 6 {
+		t.Fatalf("binary = %q, err = %v, requests = %v", data, err, requests)
+	}
+}
+
+func TestUpgradeChecksum(t *testing.T) {
+	name := "isrvd-" + runtime.GOOS + "-" + runtime.GOARCH
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	pkg := testTarGZ(t, map[string]string{name: "verified"})
+	sum := sha256.Sum256([]byte("verified"))
+	for _, checksum := range []string{"bad", strings.Repeat("0", 64), hex.EncodeToString(sum[:])} {
+		t.Run(checksum[:3], func(t *testing.T) {
+			body, _ := json.Marshal(upgrade.UpdateInfo{Version: "v9.9.9", Package: packageURL(githubReleases, "v9.9.9"), Checksum: checksum})
+			f := installOverviewTransport(t, "US", string(body), http.StatusOK, pkg)
+			staged := filepath.Join(t.TempDir(), "staged")
+			err := applySelfUpgrade(t.Context(), staged)
+			if checksum == hex.EncodeToString(sum[:]) {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if _, statErr := os.Stat(staged); err == nil || !errors.Is(statErr, os.ErrNotExist) || f.downloads > 1 {
+				t.Fatalf("invalid checksum: err = %v, staged = %v, downloads = %d", err, statErr, f.downloads)
+			}
+		})
 	}
 }
 

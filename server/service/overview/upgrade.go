@@ -4,6 +4,8 @@ import (
 	"archive/tar"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -22,7 +24,7 @@ import (
 )
 
 // 本文件负责二进制自升级：后台任务的生命周期与发布包（tar.gz）解包。
-// 检查、下载、校验、替换及回滚复用 libgo；升级源与站点类型见 version.go（本文件单向依赖它）。
+// 与版本展示共用发布信息，校验、提交暂存文件和重启复用 libgo。
 
 // executablePath 启动时记录，避免升级替换后 /proc/self/exe 失效
 var executablePath, _ = os.Executable()
@@ -145,50 +147,121 @@ func ConfirmSelfUpgrade() {
 	}
 }
 
-// applySelfUpgrade 只有发布包的 tar.gz 解包是自己实现的，其余复用 libgo。
+// ─── 辅助函数 ───
+
+// applySelfUpgrade 按检查时确定的版本下载，保留原服务对解包后二进制的校验。
 func applySelfUpgrade(ctx context.Context, staged string) error {
-	binaryName := "isrvd-" + runtime.GOOS + "-" + runtime.GOARCH
-	if runtime.GOOS == "windows" {
-		binaryName += ".exe"
-	}
-	server := upgradeServer
-	if inChina(ctx) {
-		server += "?area=cn" // 通知升级服务优先下发国内镜像
-	}
-	u := upgrade.NewUpdaterContext(ctx, server, config.Version)
-	u.TargetPath = staged
 	info, err := os.Stat(executablePath)
 	if err != nil {
 		return err
 	}
-	u.TargetMode = info.Mode().Perm()
-	u.Download = func(pkgURL, outputPath string) (string, error) {
-		res, err := (&request.Client{Method: http.MethodGet, Url: pkgURL}).DoContext(ctx, http.DefaultClient)
-		if err != nil {
-			return "", err
-		}
-		defer res.Body.Close()
-		if res.StatusCode != http.StatusOK {
-			return "", fmt.Errorf("download returned HTTP %d", res.StatusCode)
-		}
-		gz, err := gzip.NewReader(res.Body)
-		if err != nil {
-			return "", err
-		}
-		defer gz.Close()
-		tr := tar.NewReader(io.LimitReader(gz, 512<<20)) // 解压后体积上限 512 MiB
-		for {
-			hdr, err := tr.Next()
-			if err == io.EOF {
-				return "", fmt.Errorf("archive: %s not found", binaryName)
-			}
-			if err != nil {
-				return "", err
-			}
-			if hdr.Typeflag == tar.TypeReg && filepath.Base(hdr.Name) == binaryName {
-				return request.SaveStream(tr, outputPath)
-			}
+	release, err := latestUpdate(ctx, inChina(ctx))
+	if err != nil {
+		return err
+	}
+	if release.Package == "" {
+		return upgrade.ErrNoUpdate
+	}
+	u := upgrade.BinaryUpdater{
+		OldVersion: config.Version,
+		NewVersion: release.Version,
+		TargetPath: staged,
+		TargetMode: info.Mode().Perm(),
+		NewBinary:  staged + ".tmp",
+	}
+	if release.Checksum != "" {
+		u.Checksum, err = hex.DecodeString(release.Checksum)
+		if err != nil || len(u.Checksum) != sha256.Size {
+			return errors.New("invalid update checksum")
 		}
 	}
-	return u.Apply()
+	if err := u.Init(); err != nil {
+		return err
+	}
+	defer os.Remove(u.NewBinary)
+	if err := downloadRelease(ctx, release, u.NewBinary); err != nil {
+		return err
+	}
+	if err := u.VerifyChecksum(); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return u.CommitBinary()
+}
+
+// 两个平台独立构建。只有官方直链可切换到另一平台的同版本附件，不能跨源复用校验和。
+func downloadRelease(ctx context.Context, release upgrade.UpdateInfo, target string) error {
+	urls := []string{release.Package}
+	if release.Checksum == "" {
+		github, cnb := packageURL(githubReleases, release.Version), packageURL(cnbReleases, release.Version)
+		switch release.Package {
+		case github:
+			urls = append(urls, cnb)
+		case cnb:
+			urls = append(urls, github)
+		}
+	}
+	var failures error
+	for _, url := range urls {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		attempt, cancel := context.WithTimeout(ctx, 120*time.Second)
+		err := downloadBinary(attempt, url, target)
+		cancel()
+		if err == nil {
+			return nil
+		}
+		failures = errors.Join(failures, err)
+	}
+	return failures
+}
+
+func downloadBinary(ctx context.Context, url, target string) error {
+	res, err := (&request.Client{Method: http.MethodGet, Url: url}).DoContext(ctx, &packageClient)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("download returned HTTP %d", res.StatusCode)
+	}
+	gz, err := gzip.NewReader(res.Body)
+	if err != nil {
+		return err
+	}
+	defer gz.Close()
+	binaryName := "isrvd-" + runtime.GOOS + "-" + runtime.GOARCH
+	if runtime.GOOS == "windows" {
+		binaryName += ".exe"
+	}
+	limited := &io.LimitedReader{R: gz, N: (512 << 20) + 1}
+	tr := tar.NewReader(limited)
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			return fmt.Errorf("archive: %s not found", binaryName)
+		}
+		if err != nil {
+			return err
+		}
+		if hdr.Typeflag == tar.TypeReg && filepath.Base(hdr.Name) == binaryName {
+			if hdr.Size == 0 {
+				return errors.New("archive: empty binary")
+			}
+			if _, err := request.SaveStream(tr, target); err != nil {
+				return err
+			}
+			// 读到 gzip 流末尾才会检查 CRC 和原始长度，剩余内容也计入解压上限。
+			if _, err := io.Copy(io.Discard, limited); err != nil {
+				return err
+			}
+			if limited.N == 0 {
+				return errors.New("archive exceeds 512 MiB")
+			}
+			return nil
+		}
+	}
 }
