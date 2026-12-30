@@ -183,18 +183,21 @@ func TestRespondCaddyErrorMapping(t *testing.T) {
 		err      error
 		fallback []int
 		status   int
+		code     string
 	}{
 		{name: "default", err: errors.New("boom"), status: http.StatusInternalServerError},
 		{name: "fallback", err: errors.New("boom"), fallback: []int{http.StatusBadRequest}, status: http.StatusBadRequest},
 		{name: "revision required", err: caddy.ErrRouteRevisionRequired, status: http.StatusPreconditionRequired},
-		{name: "revision changed", err: caddy.ErrRouteRevisionChanged, status: http.StatusConflict},
-		{name: "config changed", err: pkgCaddy.ErrConfigChanged, status: http.StatusConflict},
+		{name: "revision changed", err: caddy.ErrRouteRevisionChanged, status: http.StatusConflict, code: "revision_conflict"},
+		{name: "config changed", err: pkgCaddy.ErrConfigChanged, status: http.StatusConflict, code: "revision_conflict"},
 		{name: "invalid position", err: caddy.ErrInvalidRoutePosition, status: http.StatusBadRequest},
 		{name: "deadline", err: context.DeadlineExceeded, status: http.StatusGatewayTimeout},
 		{name: "name invalid", err: caddy.ErrServerNameInvalid, status: http.StatusBadRequest},
 		{name: "config invalid", err: caddy.ErrServerConfigInvalid, status: http.StatusBadRequest},
-		{name: "server not found", err: caddy.ErrServerNotFound, status: http.StatusNotFound},
-		{name: "route not found", err: caddy.ErrRouteNotFound, status: http.StatusNotFound},
+		{name: "server not found", err: caddy.ErrServerNotFound, status: http.StatusNotFound, code: "target_not_found"},
+		{name: "route not found", err: caddy.ErrRouteNotFound, status: http.StatusNotFound, code: "target_not_found"},
+		{name: "upstream not found", err: &pkgCaddy.HTTPError{StatusCode: http.StatusNotFound}, status: http.StatusNotFound},
+		{name: "upstream conflict", err: &pkgCaddy.HTTPError{StatusCode: http.StatusConflict}, status: http.StatusConflict},
 		{name: "server exists", err: caddy.ErrServerExists, status: http.StatusConflict},
 		{name: "default server", err: caddy.ErrDefaultServer, status: http.StatusConflict},
 		{name: "last server", err: caddy.ErrLastServer, status: http.StatusConflict},
@@ -202,14 +205,21 @@ func TestRespondCaddyErrorMapping(t *testing.T) {
 		{name: "upstream 400 with fallback", err: &pkgCaddy.HTTPError{StatusCode: 400}, fallback: []int{400}, status: 400},
 		{name: "upstream 503", err: &pkgCaddy.HTTPError{StatusCode: 503}, status: http.StatusBadGateway},
 		{name: "transport", err: &url.Error{Op: "Get", Err: errors.New("dial failed")}, status: http.StatusBadGateway},
-		{name: "sentinel overrides fallback", err: caddy.ErrRouteNotFound, fallback: []int{400}, status: http.StatusNotFound},
+		{name: "sentinel overrides fallback", err: caddy.ErrRouteNotFound, fallback: []int{400}, status: http.StatusNotFound, code: "target_not_found"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			c, w := filerContext(http.MethodGet, "/", nil)
 			respondCaddyError(c, tt.err, tt.fallback...)
 			filerStatus(t, w, tt.status, "")
-			if !strings.Contains(w.Body.String(), "dial failed") && !strings.Contains(w.Body.String(), tt.err.Error()) {
-				t.Fatalf("body = %s, want %q", w.Body.String(), tt.err.Error())
+			var body struct {
+				Message string            `json:"message"`
+				Payload map[string]string `json:"payload"`
+			}
+			if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+				t.Fatal(err)
+			}
+			if body.Message != tt.err.Error() || body.Payload["code"] != tt.code {
+				t.Fatalf("body = %s, want message %q and code %q", w.Body.String(), tt.err.Error(), tt.code)
 			}
 		})
 	}

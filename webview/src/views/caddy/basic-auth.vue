@@ -22,7 +22,8 @@ class CaddyBasicAuth extends Vue {
     routes: CaddyBasicAuthRoute[] = []
     servers: CaddyServerInfo[] = []
     selectedServer = 'srv0'
-    loading = false
+    loadingRoutes = false
+    loadingServers = false
     searchText = ''
     loadRequestID = 0
     deleteOpen = false
@@ -30,6 +31,10 @@ class CaddyBasicAuth extends Vue {
     deleteStage: 1 | 2 = 1
     deleteAcknowledged = false
     pendingDelete: { route: CaddyBasicAuthRoute; username: string; server: string } | null = null
+
+    get loading() {
+        return this.loadingServers || this.loadingRoutes
+    }
 
     get canDelete() {
         return this.portal.hasPerm('DELETE /api/caddy/basic-auth/:index/users/:username')
@@ -73,55 +78,53 @@ class CaddyBasicAuth extends Vue {
     async load() {
         const requestID = ++this.loadRequestID
         const selection = this.selectedServer
-        const server = this.selectedServerName
-        this.loading = true
+        this.loadingRoutes = true
         this.routes = []
         try {
-            const routes = (await api.caddyBasicAuthList(server)).payload || []
-            if (requestID !== this.loadRequestID || selection !== this.selectedServer) {
-                return
+            const routes = (await api.caddyBasicAuthList(this.selectedServerName)).payload || []
+            if (requestID === this.loadRequestID && selection === this.selectedServer) {
+                this.routes = routes
             }
-            this.routes = routes
         } finally {
             if (requestID === this.loadRequestID) {
-                this.loading = false
+                this.loadingRoutes = false
             }
         }
     }
 
     async loadServers() {
+        if (this.loadingServers) {
+            return
+        }
         if (!this.canListServers) {
             await this.load()
             return
         }
 
-        let servers: CaddyServerInfo[]
+        this.loadingServers = true
+        this.routes = []
         try {
-            servers = (await api.caddyServerList()).payload || []
-        } catch {
+            const result = await api.caddyServerList().catch(() => null)
+            if (result) {
+                this.servers = result.payload || []
+                if (!this.servers.some(server => server.id === this.selectedServer)) {
+                    const fallback = this.servers.find(server => server.name === 'srv0') ?? this.servers[0]
+                    const nextServer = fallback?.id ?? 'srv0'
+                    if (nextServer !== this.selectedServer) {
+                        this.selectedServer = nextServer
+                        return
+                    }
+                }
+            }
             await this.load()
-            return
-        }
-
-        this.servers = servers
-        const defaultServer = this.servers.find(server => server.name === 'srv0')
-        const nextServer = this.servers.some(server => this.serverID(server) === this.selectedServer)
-            ? this.selectedServer
-            : (defaultServer ? this.serverID(defaultServer) : (this.servers[0] ? this.serverID(this.servers[0]) : 'srv0'))
-        if (nextServer === this.selectedServer) {
-            await this.load()
-        } else {
-            this.selectedServer = nextServer
+        } finally {
+            this.loadingServers = false
         }
     }
 
     @Watch('selectedServer')
     onSelectedServerChange() {
         this.load()
-    }
-
-    serverID(server: CaddyServerInfo) {
-        return server.id
     }
 
     getRouteName(r: CaddyBasicAuthRoute) {
@@ -224,7 +227,7 @@ export default toNative(CaddyBasicAuth)
         <div class="action-group">
           <PageSearch v-model="searchText" search-key="caddy-basic-auth" :placeholder="$t('搜索路由或用户名...')" focus-color="cyan" type-to-search />
           <select v-if="showServerSelect" v-model="selectedServer" class="select-sm max-w-40" :title="$t('服务')" :aria-label="$t('服务')">
-            <option v-for="server in servers" :key="serverID(server)" :value="serverID(server)">{{ server.name }}</option>
+            <option v-for="server in servers" :key="server.id" :value="server.id">{{ server.name }}</option>
           </select>
           <button class="btn btn-secondary" :disabled="loading || deleteLoading" :aria-busy="loading" @click="load()">
             <i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'"></i>{{ $t('刷新') }}
@@ -257,7 +260,7 @@ export default toNative(CaddyBasicAuth)
       <div class="mobile-search inline-info -mx-4 -mb-3 border-b-0">
         <PageSearch v-model="searchText" class="min-w-0 flex-1" search-key="caddy-basic-auth" :placeholder="$t('搜索路由或用户名...')" width-class="w-full" focus-color="cyan" />
         <select v-if="showServerSelect" v-model="selectedServer" class="select-sm max-w-28" :title="$t('服务')" :aria-label="$t('服务')">
-          <option v-for="server in servers" :key="serverID(server)" :value="serverID(server)">{{ server.name }}</option>
+          <option v-for="server in servers" :key="server.id" :value="server.id">{{ server.name }}</option>
         </select>
       </div>
     </div>
@@ -435,7 +438,7 @@ export default toNative(CaddyBasicAuth)
     </template>
   </div>
 
-  <BasicAuthEditModal ref="editModalRef" :server="selectedServerName" @success="load" @refresh="load" />
+  <BasicAuthEditModal ref="editModalRef" :server="selectedServerName" @success="load" @refresh="loadServers" />
   <BaseModal
     v-model="deleteOpen"
     :title="deleteTitle"

@@ -107,8 +107,8 @@ isrvd_post "/caddy/config" "$(jq -n '{
 | 状态码 | 场景 |
 |---|---|
 | 400 | 服务名或配置非法；Basic Auth、证书、config 加载接口的未归类错误 |
-| 404 | 服务或路由不存在，`index` 越界 |
-| 409 | 配置版本冲突、服务重名、删除 `srv0` 或最后一个服务 |
+| 404 | 确认服务或路由不存在（含 `index` 越界）时附带 `payload.code: "target_not_found"`；上游 Caddy 返回的 404 不带此代码 |
+| 409 | 配置版本冲突附带 `payload.code: "revision_conflict"`；服务重名、删除 `srv0` 或最后一个服务、上游透传的 409 不带此代码 |
 | 500 | 服务、路由接口的未归类错误 |
 | 502 / 504 | Caddy 返回 5xx 或传输失败 / 超时；Caddy 返回 4xx 时透传 |
 

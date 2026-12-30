@@ -472,7 +472,8 @@ func respondCaddyError(c *gin.Context, err error, fallbackStatus ...int) {
 	case errors.Is(err, caddy.ErrRouteRevisionRequired):
 		status = http.StatusPreconditionRequired
 	case errors.Is(err, caddy.ErrRouteRevisionChanged), errors.Is(err, pkgCaddy.ErrConfigChanged):
-		status = http.StatusConflict
+		respondErrorPayload(c, http.StatusConflict, err.Error(), map[string]string{"code": "revision_conflict"})
+		return
 	case errors.Is(err, caddy.ErrInvalidRoutePosition):
 		status = http.StatusBadRequest
 	case errors.Is(err, context.DeadlineExceeded):
@@ -480,7 +481,8 @@ func respondCaddyError(c *gin.Context, err error, fallbackStatus ...int) {
 	case errors.Is(err, caddy.ErrServerNameInvalid), errors.Is(err, caddy.ErrServerConfigInvalid):
 		status = http.StatusBadRequest
 	case errors.Is(err, caddy.ErrServerNotFound), errors.Is(err, caddy.ErrRouteNotFound):
-		status = http.StatusNotFound
+		respondErrorPayload(c, http.StatusNotFound, err.Error(), map[string]string{"code": "target_not_found"})
+		return
 	case errors.Is(err, caddy.ErrServerExists), errors.Is(err, caddy.ErrDefaultServer), errors.Is(err, caddy.ErrLastServer):
 		status = http.StatusConflict
 	case isUpstream:

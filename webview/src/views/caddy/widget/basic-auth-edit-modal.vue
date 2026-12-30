@@ -1,4 +1,5 @@
 <script lang="ts">
+import { isAxiosError } from 'axios'
 import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
@@ -11,6 +12,12 @@ import BaseModal from '@/component/modal.vue'
 import ToggleCard from '@/component/toggle-card.vue'
 
 type Mode = 'setup' | 'edit' | 'addUser'
+
+function isStaleDraftError(error: unknown) {
+    const response = isAxiosError<{ payload?: { code?: string } }>(error) ? error.response : undefined
+    const code = response?.data?.payload?.code
+    return (response?.status === 409 && code === 'revision_conflict') || (response?.status === 404 && code === 'target_not_found')
+}
 
 const defaultForm = () => ({
     routeIndex: -1,
@@ -225,13 +232,24 @@ class BasicAuthEditModal extends Vue {
         if (this.modalLoading || this.confirmDisabled || !this.isOpen) {
             return
         }
-        if (this.mode === 'setup' || this.mode === 'addUser') {
-            return this.handleCreateUser(this.mode === 'setup')
+        this.modalLoading = true
+        try {
+            const saved = this.mode === 'edit' ? await this.handleEdit() : await this.handleCreateUser(this.mode === 'setup')
+            if (saved) {
+                this.isOpen = false
+                this.$emit('success')
+            }
+        } catch (error) {
+            if (isStaleDraftError(error)) {
+                this.invalidateDraft()
+            }
+            throw error
+        } finally {
+            this.modalLoading = false
         }
-        return this.handleEdit()
     }
 
-    async handleCreateUser(setup: boolean) {
+    private async handleCreateUser(setup: boolean) {
         const { routeIndex, username, password, realm } = this.form
         if (setup && routeIndex < 0) {
             return this.portal.showNotification('error', this.$t('请选择目标路由'))
@@ -243,27 +261,18 @@ class BasicAuthEditModal extends Vue {
             return this.portal.showNotification('error', this.$t('请输入密码'))
         }
 
-        this.modalLoading = true
-        try {
-            await api.caddyBasicAuthUserCreate(routeIndex, {
-                username: username.trim(),
-                password,
-                revision: this.revision,
-                realm: realm || undefined,
-                forwardHeader: this.forwardHeaderValue,
-            }, this.targetServer)
-            this.portal.showNotification('success', setup ? this.$t('认证配置成功') : this.$t('账号 "{0}" 添加成功', username.trim()))
-            this.isOpen = false
-            this.$emit('success')
-        } catch (error) {
-            this.invalidateDraft()
-            throw error
-        } finally {
-            this.modalLoading = false
-        }
+        await api.caddyBasicAuthUserCreate(routeIndex, {
+            username: username.trim(),
+            password,
+            revision: this.revision,
+            realm: realm || undefined,
+            forwardHeader: this.forwardHeaderValue,
+        }, this.targetServer)
+        this.portal.showNotification('success', setup ? this.$t('认证配置成功') : this.$t('账号 "{0}" 添加成功', username.trim()))
+        return true
     }
 
-    async handleEdit() {
+    private async handleEdit() {
         const route = this.editingRoute
         if (!route) {
             return this.portal.showNotification('error', this.$t('路由不存在'))
@@ -277,23 +286,14 @@ class BasicAuthEditModal extends Vue {
             return this.portal.showNotification('error', this.$t('请至少保留一个账号；解除认证请使用账号删除操作'))
         }
 
-        this.modalLoading = true
-        try {
-            await api.caddyBasicAuthConfigUpdate(routeIndex, {
-                realm,
-                forwardHeader: this.forwardHeaderValue,
-                revision: this.revision,
-                removeUsers: removedUsers,
-            }, this.targetServer)
-            this.portal.showNotification('success', this.$t('配置更新成功'))
-            this.isOpen = false
-            this.$emit('success')
-        } catch (error) {
-            this.invalidateDraft()
-            throw error
-        } finally {
-            this.modalLoading = false
-        }
+        await api.caddyBasicAuthConfigUpdate(routeIndex, {
+            realm,
+            forwardHeader: this.forwardHeaderValue,
+            revision: this.revision,
+            removeUsers: removedUsers,
+        }, this.targetServer)
+        this.portal.showNotification('success', this.$t('配置更新成功'))
+        return true
     }
 }
 

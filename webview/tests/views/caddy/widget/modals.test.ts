@@ -20,6 +20,7 @@ import { expectVueComponents } from '../../../support/component'
 vi.mock('@/service/api', () => ({
     default: {
         caddyBasicAuthUserCreate: vi.fn(),
+        caddyBasicAuthConfigUpdate: vi.fn(),
         caddyBasicAuthSnapshot: vi.fn(),
         caddyRouteCreate: vi.fn(),
         caddyRouteSnapshot: vi.fn(),
@@ -89,6 +90,61 @@ describe('views/caddy/widget', () => {
             }, 'srv1')
             expect(notify).toHaveBeenCalledWith('success', mode === 'setup' ? '认证配置成功' : '账号 "{0}" 添加成功')
             expect(wrapper.emitted('success')).toHaveLength(1)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it.each([
+        ['addUser', 404, 'target_not_found'], ['edit', 409, 'revision_conflict'],
+    ] as const)('retains the %s draft on retryable errors and invalidates it on a marked %i', async (mode, status, code) => {
+        const pinia = createPinia()
+        vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(true)
+        const submit = vi.mocked(mode === 'edit' ? api.caddyBasicAuthConfigUpdate : api.caddyBasicAuthUserCreate)
+        const retryable = [
+            Object.assign(new AxiosError(), { response: { status: mode === 'edit' ? 503 : 400 } }),
+            Object.assign(new AxiosError(), { response: { status, data: { success: false, message: 'upstream rejection' } } }),
+        ]
+        const stale = Object.assign(new AxiosError(), { response: { status, data: { success: false, payload: { code } } } })
+        submit.mockReset()
+        for (const error of retryable) {
+            submit.mockRejectedValueOnce(error)
+        }
+        submit.mockRejectedValueOnce(stale)
+        const errorHandler = vi.fn()
+        const wrapper = mount(BasicAuthEditModal, {
+            props: { server: 'srv1' },
+            global: { plugins: [pinia], config: { errorHandler }, mocks: { $t: (key: string) => key }, stubs: { Teleport: true } },
+        })
+        const route = { index: 0, revision: 'r1', name: 'route', realm: '', forwardHeader: '', users: [{ username: 'one' }], handlers: [] }
+        try {
+            const field = mode === 'edit' ? 'input[placeholder^="留空"]' : 'input[type="password"]'
+            if (mode === 'edit') {
+                wrapper.vm.showEdit(route)
+            } else {
+                wrapper.vm.showAddUser(route)
+                await flushPromises()
+                await wrapper.get('input[placeholder="请输入用户名"]').setValue('alice')
+            }
+            await flushPromises()
+            await wrapper.get(field).setValue('draft value')
+            const button = () => wrapper.get<HTMLButtonElement>('.modal-footer-actions button[aria-busy]')
+            for (let attempt = 0; attempt < retryable.length; attempt++) {
+                await button().trigger('click')
+                await flushPromises()
+                expect(wrapper.emitted('refresh')).toBeUndefined()
+                expect(wrapper.get<HTMLInputElement>(field).element.value).toBe('draft value')
+                expect(button().element.disabled).toBe(false)
+            }
+
+            await button().trigger('click')
+            await flushPromises()
+            const [firstCall] = submit.mock.calls
+            expect(submit.mock.calls).toEqual(retryable.concat(stale).map(() => firstCall))
+            expect(errorHandler.mock.calls.map(call => call[0])).toEqual([...retryable, stale])
+            expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+            expect(wrapper.emitted('refresh')).toHaveLength(1)
+            expect(wrapper.emitted('success')).toBeUndefined()
         } finally {
             wrapper.unmount()
         }
