@@ -82,6 +82,8 @@ isrvd_get "/docker/container/<CONTAINER_ID>"
 
 ## 创建容器
 
+控制台的「启动命令」按参数提交：可用单引号或双引号包住含空格的参数，也可写成 `--name="hello world"`；路径中的普通反斜杠原样保留；双引号内紧邻 `"` 的 `\\` 表示单个反斜杠，`\"` 表示字面引号。Compose 仍会对参数做插值，空格不会导致再次拆分；用 `$$` 传递字面 `$`。不隐式启动 Shell；需要管道或重定向时，请显式使用 `sh -c`。
+
 ```bash
 isrvd_post "/docker/container" '{
   "image": "<IMAGE>",

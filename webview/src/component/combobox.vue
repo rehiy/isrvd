@@ -14,8 +14,10 @@ class Combobox extends Vue {
     @Prop({ type: String, default: undefined }) readonly selectionSummary!: string | undefined
     @Prop({ type: String, default: '' }) readonly placeholder!: string
     @Prop({ type: String, default: '' }) readonly searchPlaceholder!: string
+    @Prop({ type: String, default: undefined }) readonly id!: string | undefined
     @Prop({ type: String, default: '' }) readonly ariaLabel!: string
     @Prop({ type: Boolean, default: false }) readonly disabled!: boolean
+    @Prop({ type: Boolean, default: false }) readonly required!: boolean
     @Prop({ type: Boolean, default: true }) readonly allowCustom!: boolean
     @Prop({ type: Boolean, default: false }) readonly showAllOnOpen!: boolean
     @Prop({ type: Number, default: 0 }) readonly minWidth!: number
@@ -383,12 +385,14 @@ export default toNative(Combobox)
         </template>
 
         <input
+          :id="id"
           ref="inputRef"
           v-model="searchQuery"
           v-bind="inputAttrs"
           class="flex-1 min-w-[80px] border-0 outline-none bg-transparent text-sm text-slate-700 placeholder:text-slate-400 p-0 focus:ring-0 focus:border-0 focus:shadow-none"
+          :required="required && !multiple"
           :placeholder="$t(effectivePlaceholder)"
-          :aria-label="$t(ariaLabel || searchPlaceholder || placeholder || '搜索选项')"
+          :aria-label="ariaLabel || !id ? $t(ariaLabel || searchPlaceholder || placeholder || '搜索选项') : undefined"
           @focus="dropdownOpen = true"
           @input="handleInput"
           @keydown="handleKeydown"

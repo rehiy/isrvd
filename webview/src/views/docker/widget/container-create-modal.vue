@@ -95,8 +95,13 @@ class ContainerCreateModal extends Vue {
             restart: this.formData.restart || 'always',
         }
 
-        if (this.formData.cmd.trim()) {
-            svc.command = this.formData.cmd.trim().split(/\s+/)
+        const command = splitCommandArgs(this.formData.cmd)
+        if (!command) {
+            this.portal.showNotification('error', this.$t('启动命令中的引号未闭合'))
+            return ''
+        }
+        if (command.length) {
+            svc.command = command
         }
         if (this.formData.envStr.trim()) {
             // 兼容 KEY=VALUE 和 KEY: VALUE 格式，自动 strip 包裹引号
@@ -190,6 +195,75 @@ class ContainerCreateModal extends Vue {
     }
 }
 
+// 先确定参数边界：Compose 在参数数组中插值，不会重新拆分插值后的值。
+function splitCommandArgs(command: string): string[] | null {
+    const args: string[] = []
+    let expansionDepth = 0
+    let quote = ''
+    let word: string | undefined
+    const append = (text: string) => { word = (word ?? '') + text }
+
+    for (let i = 0; i < command.length; i++) {
+        const char = command[i]
+        const next = command[i + 1]
+        if (char === '$' && (next === '$' || next === '{')) {
+            if (next === '{') {
+                expansionDepth++
+            }
+            append(char + next)
+            i++
+        } else if (expansionDepth) {
+            if (char === '}') {
+                expansionDepth--
+            }
+            append(char)
+        } else if (char === '\\' && quote === '"') {
+            const start = i
+            while (command[i + 1] === '\\') {
+                i++
+            }
+            if (command[i + 1] !== quote) {
+                append(command.slice(start, i + 1))
+                continue
+            }
+            const count = i - start + 1
+            append('\\'.repeat(Math.floor(count / 2)))
+            if (count % 2) {
+                append(quote)
+            } else {
+                quote = ''
+            }
+            i++
+        } else if (char === '\\' && !quote && /[\s"']/.test(next || '')) {
+            append(next)
+            i++
+        } else if (quote) {
+            if (char === quote) {
+                quote = ''
+            } else {
+                append(char)
+            }
+        } else if ((char === '"' || char === "'") && (word === undefined || command[i - 1] === '=')) {
+            quote = char
+            append('')
+        } else if (/\s/.test(char)) {
+            if (word !== undefined) {
+                args.push(word)
+                word = undefined
+            }
+        } else {
+            append(char)
+        }
+    }
+    if (quote) {
+        return null
+    }
+    if (word !== undefined) {
+        args.push(word)
+    }
+    return args
+}
+
 export default toNative(ContainerCreateModal)
 </script>
 
@@ -199,8 +273,8 @@ export default toNative(ContainerCreateModal)
       <!-- 基础设置 -->
       <div class="form-grid form-grid-sm gap-3">
         <div class="sm:col-span-2">
-          <label class="form-label">{{ $t('镜像') }} <span class="text-red-500">*</span></label>
-          <ImageSelect v-model="formData.image" :images="images" :placeholder="$t('请输入或选择镜像名')" />
+          <label :for="`${formId}-image`" class="form-label">{{ $t('镜像') }} <span class="text-red-500" aria-hidden="true">*</span></label>
+          <ImageSelect :id="`${formId}-image`" v-model="formData.image" :images="images" :placeholder="$t('请输入或选择镜像名')" required />
         </div>
         <div>
           <label class="block">

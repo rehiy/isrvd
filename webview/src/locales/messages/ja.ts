@@ -1250,6 +1250,8 @@ const messages: Record<string, string> = {
     '挂载': 'マウント',
     // Start Command
     '启动命令': '起動コマンド',
+    // Close any open quotes in the start command
+    '启动命令中的引号未闭合': '起動コマンドの引用符を閉じてください',
     // No environment variables
     '无环境变量': '環境変数はありません',
     // Architecture

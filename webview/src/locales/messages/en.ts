@@ -739,6 +739,7 @@ const messages: Record<string, string> = {
     '否': 'No',
     '挂载': 'Mounts',
     '启动命令': 'Start Command',
+    '启动命令中的引号未闭合': 'Close any open quotes in the start command',
     '无环境变量': 'No environment variables',
     '架构': 'Architecture',
     '网络详情': 'Network Details',

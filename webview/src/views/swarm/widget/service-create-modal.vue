@@ -105,8 +105,8 @@ export default toNative(ServiceCreateModal)
       <!-- 基础设置 -->
       <div class="form-grid form-grid-sm gap-3">
         <div class="sm:col-span-2">
-          <label class="form-label">{{ $t('镜像') }} <span class="text-red-500">*</span></label>
-          <ImageSelect v-model="form.image" :images="images" :placeholder="$t('请输入或选择镜像名')" />
+          <label :for="`${formId}-image`" class="form-label">{{ $t('镜像') }} <span class="text-red-500" aria-hidden="true">*</span></label>
+          <ImageSelect :id="`${formId}-image`" v-model="form.image" :images="images" :placeholder="$t('请输入或选择镜像名')" required />
         </div>
         <div>
           <label class="block">

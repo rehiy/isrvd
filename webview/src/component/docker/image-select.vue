@@ -21,6 +21,7 @@ class ImageSelect extends Vue {
     @Prop({ type: Array, default: () => [] }) readonly images!: DockerImageInfo[]
     @Prop({ type: String, default: '选择或输入镜像名称' }) readonly placeholder!: string
     @Prop({ type: Boolean, default: false }) readonly disabled!: boolean
+    @Prop({ type: Boolean, default: false }) readonly required!: boolean
 
     domainColor = stringColor
 
@@ -135,7 +136,7 @@ export default toNative(ImageSelect)
 </script>
 
 <template>
-  <Combobox :model-value="modelValue" :placeholder="$t(placeholder)" :disabled="disabled" max-height="360px" @update:model-value="$emit('update:modelValue', $event)">
+  <Combobox :model-value="modelValue" :placeholder="$t(placeholder)" :disabled="disabled" :required="required" max-height="360px" @update:model-value="$emit('update:modelValue', $event)">
     <template #hint-extra="{ query }">
       <span class="text-xs text-slate-400">{{ matchingImages(query.toLowerCase()).length }} {{ $t('个匹配') }}</span>
     </template>

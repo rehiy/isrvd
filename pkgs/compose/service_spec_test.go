@@ -96,6 +96,30 @@ func loadSpecProject(t *testing.T) (*types.Project, types.ServiceConfig) {
 	return project, svc
 }
 
+func TestDockerCommandArrayPreservesInterpolatedArgument(t *testing.T) {
+	const url = "https://example.test/?a=1&b=2"
+	const header = "X-Label: hello world"
+	t.Setenv("ISRVD_TEST_TARGET_URL", url)
+	t.Setenv("ISRVD_TEST_HEADER", header)
+	const content = `services:
+  app:
+    image: alpine:3
+    command: ["curl", "${ISRVD_TEST_TARGET_URL}", "--header", "${ISRVD_TEST_HEADER}"]
+`
+	project, err := ProjectLoadContent(t.Context(), content, t.TempDir(), "demo", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec, err := ServiceToDockerCreateSpec(project, project.Services["app"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"curl", url, "--header", header}
+	if got := []string(spec.Config.Cmd); !reflect.DeepEqual(got, want) {
+		t.Fatalf("command = %q, want %q", got, want)
+	}
+}
+
 func TestDockerSingleNetwork(t *testing.T) {
 	for _, name := range []string{"demo_frontend", "bridge"} {
 		t.Run(name, func(t *testing.T) {
