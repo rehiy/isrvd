@@ -20,123 +20,129 @@ Direct dependencies:
 | Package                                      | License       |
 |----------------------------------------------|---------------|
 | github.com/compose-spec/compose-go/v2        | Apache-2.0    |
+| github.com/containerd/errdefs                | Apache-2.0    |
 | github.com/coreos/go-oidc/v3                 | Apache-2.0    |
 | github.com/creack/pty                        | MIT           |
-| github.com/docker/docker                      | Apache-2.0    |
-| github.com/docker/go-connections              | Apache-2.0    |
-| github.com/docker/go-units                    | Apache-2.0    |
+| github.com/docker/docker                     | Apache-2.0    |
+| github.com/docker/go-connections             | Apache-2.0    |
+| github.com/docker/go-units                   | Apache-2.0    |
+| github.com/fxamacker/cbor/v2                 | MIT           |
 | github.com/gin-gonic/gin                     | MIT           |
 | github.com/go-webauthn/webauthn              | BSD-3-Clause  |
 | github.com/goccy/go-yaml                     | MIT           |
 | github.com/golang-jwt/jwt/v5                 | MIT           |
-| github.com/gorilla/websocket                  | BSD-2-Clause  |
-| github.com/hashicorp/yamux                    | MPL-2.0       |
+| github.com/google/uuid                       | BSD-3-Clause  |
+| github.com/gorilla/websocket                 | BSD-2-Clause  |
+| github.com/hashicorp/yamux                   | MPL-2.0       |
 | github.com/moby/docker-image-spec            | Apache-2.0    |
+| github.com/pkg/sftp                          | BSD-2-Clause  |
+| github.com/prometheus/client_model           | Apache-2.0    |
+| github.com/prometheus/common                 | Apache-2.0    |
 | github.com/rehiy/libgo                       | Apache-2.0    |
 | github.com/robfig/cron/v3                    | MIT           |
-| github.com/shirou/gopsutil/v3               | BSD-3-Clause  |
-| golang.org/x/crypto                         | BSD-3-Clause  |
-| golang.org/x/oauth2                         | BSD-3-Clause  |
+| github.com/shirou/gopsutil/v3                | BSD-3-Clause  |
+| github.com/tidwall/gjson                     | MIT           |
+| golang.org/x/crypto                          | BSD-3-Clause  |
+| golang.org/x/oauth2                          | BSD-3-Clause  |
+| golang.org/x/sync                            | BSD-3-Clause  |
 
 Indirect and transitive dependencies:
 
 | Package                                      | License       |
 |----------------------------------------------|---------------|
 | github.com/Microsoft/go-winio                | MIT           |
-| github.com/VividCortex/ewma                   | MIT           |
-| github.com/bytedance/gopkg                    | Apache-2.0    |
-| github.com/bytedance/sonic                    | Apache-2.0    |
+| github.com/VividCortex/ewma                  | MIT           |
+| github.com/bytedance/gopkg                   | Apache-2.0    |
+| github.com/bytedance/sonic                   | Apache-2.0    |
 | github.com/bytedance/sonic/loader            | Apache-2.0    |
-| github.com/cespare/xxhash/v2                  | MIT           |
-| github.com/cheggaaa/pb/v3                     | BSD-3-Clause  |
-| github.com/clipperhouse/uax29/v2              | MIT           |
-| github.com/cloudwego/base64x                  | Apache-2.0    |
-| github.com/containerd/errdefs                 | Apache-2.0    |
+| github.com/cespare/xxhash/v2                 | MIT           |
+| github.com/cheggaaa/pb/v3                    | BSD-3-Clause  |
+| github.com/clipperhouse/uax29/v2             | MIT           |
+| github.com/cloudwego/base64x                 | Apache-2.0    |
 | github.com/containerd/errdefs/pkg            | Apache-2.0    |
 | github.com/containerd/log                    | Apache-2.0    |
-| github.com/distribution/reference             | Apache-2.0    |
-| github.com/fatih/color                        | MIT           |
-| github.com/felixge/httpsnoop                  | MIT           |
-| github.com/fxamacker/cbor/v2                  | MIT           |
-| github.com/gabriel-vasile/mimetype            | MIT           |
-| github.com/gin-contrib/sse                    | MIT           |
+| github.com/distribution/reference            | Apache-2.0    |
+| github.com/fatih/color                       | MIT           |
+| github.com/felixge/httpsnoop                 | MIT           |
+| github.com/gabriel-vasile/mimetype           | MIT           |
+| github.com/gin-contrib/sse                   | MIT           |
 | github.com/go-jose/go-jose/v4                | Apache-2.0    |
-| github.com/go-logr/logr                       | Apache-2.0    |
-| github.com/go-logr/stdr                       | Apache-2.0    |
-| github.com/go-ole/go-ole                     | BSD-3-Clause  |
-| github.com/go-playground/locales              | MIT           |
-| github.com/go-playground/universal-translator  | MIT           |
-| github.com/go-playground/validator/v10        | MIT           |
-| github.com/go-think/openssl                   | Apache-2.0    |
-| github.com/go-viper/mapstructure/v2           | MIT           |
-| github.com/go-webauthn/x                      | BSD-3-Clause  |
-| github.com/goccy/go-json                      | MIT           |
-| github.com/google/go-tpm                      | Apache-2.0    |
-| github.com/google/uuid                         | BSD-3-Clause  |
+| github.com/go-logr/logr                      | Apache-2.0    |
+| github.com/go-logr/stdr                      | Apache-2.0    |
+| github.com/go-ole/go-ole                     | MIT           |
+| github.com/go-playground/locales             | MIT           |
+| github.com/go-playground/universal-translator | MIT           |
+| github.com/go-playground/validator/v10       | MIT           |
+| github.com/go-think/openssl                  | Apache-2.0    |
+| github.com/go-viper/mapstructure/v2          | MIT           |
+| github.com/go-webauthn/x                     | BSD-3-Clause  |
+| github.com/goccy/go-json                     | MIT           |
+| github.com/google/go-tpm                     | Apache-2.0    |
 | github.com/grpc-ecosystem/grpc-gateway/v2    | BSD-3-Clause  |
 | github.com/jaypipes/ghw                      | Apache-2.0    |
-| github.com/jaypipes/pcidb                    | MIT           |
-| github.com/json-iterator/go                   | MIT           |
-| github.com/klauspost/cpuid/v2                 | MIT           |
-| github.com/kr/fs                              | MIT           |
-| github.com/leodido/go-urn                     | Apache-2.0    |
-| github.com/lufia/plan9stats                  | BSD-2-Clause  |
-| github.com/mattn/go-colorable                 | MIT           |
-| github.com/mattn/go-isatty                    | MIT           |
-| github.com/mattn/go-runewidth                 | MIT           |
-| github.com/mattn/go-shellwords                | MIT           |
-| github.com/moby/sys/atomicwriter              | Apache-2.0    |
-| github.com/moby/term                          | Apache-2.0    |
-| github.com/modern-go/concurrent               | Apache-2.0    |
-| github.com/modern-go/reflect2                 | Apache-2.0    |
+| github.com/jaypipes/pcidb                    | Apache-2.0    |
+| github.com/json-iterator/go                  | MIT           |
+| github.com/klauspost/cpuid/v2                | MIT           |
+| github.com/kr/fs                             | BSD-3-Clause  |
+| github.com/leodido/go-urn                    | MIT           |
+| github.com/libdns/libdns                     | MIT           |
+| github.com/lufia/plan9stats                  | BSD-3-Clause  |
+| github.com/mattn/go-colorable                | MIT           |
+| github.com/mattn/go-isatty                   | MIT           |
+| github.com/mattn/go-runewidth                | MIT           |
+| github.com/mattn/go-shellwords               | MIT           |
+| github.com/moby/sys/atomicwriter             | Apache-2.0    |
+| github.com/moby/term                         | Apache-2.0    |
+| github.com/modern-go/concurrent              | Apache-2.0    |
+| github.com/modern-go/reflect2                | Apache-2.0    |
 | github.com/morikuni/aec                      | MIT           |
-| github.com/opencontainers/go-digest           | Apache-2.0 (code); CC-BY-SA-4.0 (docs) |
-| github.com/opencontainers/image-spec          | Apache-2.0    |
+| github.com/munnerz/goautoneg                 | BSD-3-Clause  |
+| github.com/opencontainers/go-digest          | Apache-2.0 (code); CC-BY-SA-4.0 (docs) |
+| github.com/opencontainers/image-spec         | Apache-2.0    |
+| github.com/pandatix/go-abnf                  | MIT           |
 | github.com/pelletier/go-toml/v2              | MIT           |
-| github.com/philhofer/fwd                      | MIT           |
-| github.com/pkg/errors                         | BSD-2-Clause  |
-| github.com/pkg/sftp                           | BSD-2-Clause  |
-| github.com/power-devops/perfstat              | Apache-2.0    |
-| github.com/quic-go/qpack                      | MIT           |
-| github.com/quic-go/quic-go                    | MIT           |
-| github.com/santhosh-tekuri/jsonschema/v6      | Apache-2.0    |
-| github.com/shoenig/go-m1cpu                   | MPL-2.0       |
-| github.com/sirupsen/logrus                    | MIT           |
-| github.com/tidwall/gjson                      | MIT           |
-| github.com/tidwall/match                      | MIT           |
-| github.com/tidwall/pretty                     | MIT           |
-| github.com/tinylib/msgp                       | MIT           |
+| github.com/philhofer/fwd                     | MIT           |
+| github.com/pkg/errors                        | BSD-2-Clause  |
+| github.com/power-devops/perfstat             | MIT           |
+| github.com/quic-go/qpack                     | MIT           |
+| github.com/quic-go/quic-go                   | MIT           |
+| github.com/santhosh-tekuri/jsonschema/v6     | Apache-2.0    |
+| github.com/shoenig/go-m1cpu                  | MPL-2.0       |
+| github.com/sirupsen/logrus                   | MIT           |
+| github.com/tidwall/match                     | MIT           |
+| github.com/tidwall/pretty                    | MIT           |
+| github.com/tinylib/msgp                      | MIT           |
 | github.com/tklauser/go-sysconf               | BSD-3-Clause  |
-| github.com/tklauser/numcpus                  | MIT           |
-| github.com/twitchyliquid64/golang-asm         | BSD-3-Clause  |
-| github.com/ugorji/go/codec                    | MIT           |
-| github.com/x448/float16                       | MIT           |
-| github.com/xhit/go-str2duration/v2            | BSD-3-Clause  |
-| github.com/yusufpapurcu/wmi                   | MIT           |
+| github.com/tklauser/numcpus                  | Apache-2.0    |
+| github.com/twitchyliquid64/golang-asm        | BSD-3-Clause  |
+| github.com/ugorji/go/codec                   | MIT           |
+| github.com/x448/float16                      | MIT           |
+| github.com/xhit/go-str2duration/v2           | BSD-3-Clause  |
+| github.com/yusufpapurcu/wmi                  | MIT           |
 | go.mongodb.org/mongo-driver/v2               | Apache-2.0    |
 | go.opentelemetry.io/auto/sdk                 | Apache-2.0    |
-| go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp | Apache-2.0 |
-| go.opentelemetry.io/otel                      | Apache-2.0    |
-| go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp | Apache-2.0 |
+| go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp | Apache-2.0    |
+| go.opentelemetry.io/otel                     | Apache-2.0    |
+| go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp | Apache-2.0    |
+| go.opentelemetry.io/otel/log                 | Apache-2.0    |
 | go.opentelemetry.io/otel/metric              | Apache-2.0    |
-| go.opentelemetry.io/otel/trace                | Apache-2.0    |
+| go.opentelemetry.io/otel/trace               | Apache-2.0    |
 | go.opentelemetry.io/proto/otlp               | Apache-2.0    |
-| go.yaml.in/yaml/v4                            | Apache-2.0    |
+| go.yaml.in/yaml/v4                           | Apache-2.0    |
 | golang.org/x/arch                            | BSD-3-Clause  |
-| golang.org/x/net                            | BSD-3-Clause  |
-| golang.org/x/sync                           | BSD-3-Clause  |
-| golang.org/x/sys                            | BSD-3-Clause  |
-| golang.org/x/term                           | BSD-3-Clause  |
-| golang.org/x/text                           | BSD-3-Clause  |
-| golang.org/x/time                           | BSD-3-Clause  |
-| google.golang.org/genproto/googleapis/api     | Apache-2.0    |
-| google.golang.org/genproto/googleapis/rpc     | Apache-2.0    |
-| google.golang.org/grpc                      | Apache-2.0    |
+| golang.org/x/net                             | BSD-3-Clause  |
+| golang.org/x/sys                             | BSD-3-Clause  |
+| golang.org/x/term                            | BSD-3-Clause  |
+| golang.org/x/text                            | BSD-3-Clause  |
+| golang.org/x/time                            | BSD-3-Clause  |
+| google.golang.org/genproto/googleapis/api    | Apache-2.0    |
+| google.golang.org/genproto/googleapis/rpc    | Apache-2.0    |
+| google.golang.org/grpc                       | Apache-2.0    |
 | google.golang.org/protobuf                   | BSD-3-Clause  |
-| gopkg.in/natefinch/lumberjack.v2            | MIT           |
-| gopkg.in/yaml.v3                            | Apache-2.0    |
-| gotest.tools/v3                               | Apache-2.0    |
-| howett.net/plist                              | BSD-2-Clause-Views AND BSD-3-Clause |
+| gopkg.in/natefinch/lumberjack.v2             | MIT           |
+| gopkg.in/yaml.v3                             | Apache-2.0    |
+| gotest.tools/v3                              | Apache-2.0    |
+| howett.net/plist                             | BSD-2-Clause-Views AND BSD-3-Clause |
 
 Frontend Dependencies
 ---------------------
@@ -155,20 +161,25 @@ Direct dependencies:
 | @codemirror/lang-sql         | MIT                           |
 | @codemirror/lang-xml         | MIT                           |
 | @codemirror/lang-yaml        | MIT                           |
+| @codemirror/language         | MIT                           |
+| @copilotkit/vue              | MIT                           |
 | @fortawesome/fontawesome-free | CC-BY-4.0 (docs); OFL-1.1 (fonts); MIT (code) |
+| @lezer/highlight             | MIT                           |
 | @xterm/addon-fit             | MIT                           |
 | @xterm/xterm                 | MIT                           |
 | axios                        | MIT                           |
 | chart.js                     | MIT                           |
 | codemirror                   | MIT                           |
+| diff                         | BSD-3-Clause                  |
 | js-yaml                      | MIT                           |
-| jsonrepair                   | MIT                           |
+| jsonrepair                   | ISC                           |
 | pinia                        | MIT                           |
 | qrcode                       | MIT                           |
 | vue                          | MIT                           |
 | vue-codemirror               | MIT                           |
 | vue-facing-decorator         | MIT                           |
 | vue-router                   | MIT                           |
+| zod                          | MIT                           |
 
 Dev dependencies:
 
@@ -176,15 +187,18 @@ Dev dependencies:
 |------------------------------|-------------------------------|
 | @eslint/js                   | MIT                           |
 | @tailwindcss/vite            | MIT                           |
-| @types/js-yaml               | MIT                           |
 | @types/qrcode                | MIT                           |
 | @vitejs/plugin-vue           | MIT                           |
+| @vitest/coverage-v8          | MIT                           |
+| @vue/test-utils              | MIT                           |
 | eslint                       | MIT                           |
-| eslint-plugin-vue             | MIT                           |
+| eslint-plugin-vue            | MIT                           |
 | globals                      | MIT                           |
+| jsdom                        | MIT                           |
 | tailwindcss                  | MIT                           |
 | typescript-eslint            | MIT                           |
 | vite                         | MIT                           |
+| vitest                       | MIT                           |
 | vue-tsc                      | MIT                           |
 
 License and Distribution Notes
@@ -200,10 +214,10 @@ Compiled iSrvd binaries contain the Apache-2.0 code, not the CC-BY-SA-4.0
 documentation. Redistributing or adapting those upstream documentation files
 separately remains subject to CC-BY-SA-4.0.
 
-### github.com/shoenig/go-m1cpu v0.2.2
+### github.com/shoenig/go-m1cpu v0.2.4
 
 - License: MPL-2.0
-- Source: <https://github.com/shoenig/go-m1cpu/tree/v0.2.2>
+- Source: <https://github.com/shoenig/go-m1cpu/tree/v0.2.4>
 - License text: <https://www.mozilla.org/MPL/2.0/>
 
 This package is referenced by Darwin-specific gopsutil source files. It is not
@@ -219,9 +233,10 @@ also be made available under MPL-2.0; iSrvd's own files remain Apache-2.0.
 - License text: <https://www.mozilla.org/MPL/2.0/>
 
 This package provides stream multiplexing for the center/agent tunnel
-(`pkgs/tunnel`) and is linked unmodified into all iSrvd binaries. Recipients may
-obtain the corresponding MPL-2.0 source code from the source URL above. iSrvd's
-own files remain Apache-2.0.
+(`libgo/wstunnel`, used by `server/cluster/node` and `server/cluster/agent`)
+and is linked unmodified into all iSrvd binaries. Recipients may obtain the
+corresponding MPL-2.0 source code from the source URL above. iSrvd's own files
+remain Apache-2.0.
 
 ### @fortawesome/fontawesome-free
 
