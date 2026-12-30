@@ -285,7 +285,7 @@ export default toNative(CronJobs)
                     <i :class="runningJobs.has(job.id) ? 'fas fa-spinner fa-spin text-xs' : 'fas fa-play text-xs'"></i>
                   </button>
                   <button v-if="portal.hasPerm('GET /api/cron/jobs/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('执行日志')" @click="openLogs(job)">
-                    <i class="fas fa-list-ul text-xs"></i>
+                    <i class="fas fa-file-lines text-xs" aria-hidden="true"></i>
                   </button>
                   <button v-if="portal.hasPerm('PUT /api/cron/jobs/:id') && canOperateJob(job)" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(job)">
                     <i class="fas fa-pen text-xs"></i>
@@ -344,7 +344,7 @@ export default toNative(CronJobs)
 
           <div class="card-actions justify-end mt-3">
             <button v-if="portal.hasPerm('POST /api/cron/jobs/:id/run') && canOperateJob(job)" class="btn-icon btn-icon-emerald" :title="$t('立即执行')" :disabled="runningJobs.has(job.id)" :aria-busy="runningJobs.has(job.id)" @click="runNow(job)"><i :class="runningJobs.has(job.id) ? 'fas fa-spinner fa-spin text-xs' : 'fas fa-play text-xs'"></i></button>
-            <button v-if="portal.hasPerm('GET /api/cron/jobs/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('执行日志')" @click="openLogs(job)"><i class="fas fa-list-ul text-xs"></i></button>
+            <button v-if="portal.hasPerm('GET /api/cron/jobs/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('执行日志')" @click="openLogs(job)"><i class="fas fa-file-lines text-xs" aria-hidden="true"></i></button>
             <button v-if="portal.hasPerm('PUT /api/cron/jobs/:id') && canOperateJob(job)" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(job)"><i class="fas fa-pen text-xs"></i></button>
             <button v-if="portal.hasPerm('DELETE /api/cron/jobs/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="openDelete(job)"><i class="fas fa-trash text-xs"></i></button>
           </div>
