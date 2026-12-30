@@ -1,6 +1,6 @@
 <script lang="ts">
 import { defineAsyncComponent } from 'vue'
-import { Component, Ref, Vue, toNative } from 'vue-facing-decorator'
+import { Component, Ref, Vue, Watch, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
@@ -63,6 +63,13 @@ class Login extends Vue {
     }
 
     // ─── 方法 ───
+    @Watch('totpForm.code')
+    async onTOTPCodeChange(code: string) {
+        if (this.twoFactorRequired && this.passwordLogin && this.loginForm.username && this.loginForm.password && /^\d{6}$/.test(code)) {
+            await this.handleLogin()
+        }
+    }
+
     async handleLogin() {
         if (this.loginBusy) {
             return

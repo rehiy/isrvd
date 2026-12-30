@@ -18,7 +18,7 @@ isrvd_post "/account/login" '{"username":"<USER>","password":"<PASS>"}'
 {"username":"<USER>","twoFactorRequired":true}
 ```
 
-控制台会自动聚焦验证码输入框。修改用户名或密码会清空验证码并返回密码验证步骤。使用脚本时，携带认证器验证码再次登录：
+控制台会自动聚焦验证码输入框。用户名和密码已填写时，输入或粘贴完整的 6 位数字验证码会自动提交一次登录请求。修改用户名或密码会清空验证码并返回密码验证步骤。使用脚本时，携带认证器验证码再次登录：
 
 ```bash
 isrvd_post "/account/login" '{"username":"<USER>","password":"<PASS>","totpCode":"123456"}'
