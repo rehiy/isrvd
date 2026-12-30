@@ -1490,10 +1490,10 @@ const messages: Record<string, string> = {
     '修改权限': '権限を変更',
     // Enter file permissions
     '请输入文件权限': 'ファイルの権限を入力',
-    // Three octal digits, e.g. 755, 644
-    '三位八进制数，例如：755、644': '8 進数 3 桁（例: 755、644）',
-    // Common permissions:
-    '常用权限:': 'よく使う権限:',
+    // 3 or 4 octal digits, e.g. 644 or 0755
+    '3 或 4 位八进制数，例如：644、0755': '8 進数 3 桁または 4 桁（例: 644、0755）',
+    // Common permissions
+    '常用权限': 'よく使う権限',
     // File Name
     '文件名称': 'ファイル名',
     // Enter the file name

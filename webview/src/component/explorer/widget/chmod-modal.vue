@@ -14,10 +14,25 @@ import type { FileInfo, ExplorerAdapter } from '../types'
 class ChmodModal extends Vue {
     @Setup(useId) readonly formId!: string
 
+    readonly permissionPresets = [
+        { mode: '755', symbolic: 'rwxr-xr-x' },
+        { mode: '644', symbolic: 'rw-r--r--' },
+        { mode: '777', symbolic: 'rwxrwxrwx' },
+    ]
+
     isOpen = false
     modalLoading = false
     adapter: ExplorerAdapter | null = null
     formData = { path: '', mode: '' }
+
+    get validMode() {
+        return /^[0-7]{3,4}$/.test(this.formData.mode)
+    }
+
+    get selectedPresetMode() {
+        const mode = this.formData.mode
+        return mode.length === 4 && mode.startsWith('0') ? mode.slice(1) : mode
+    }
 
     show(adapter: ExplorerAdapter, file: FileInfo) {
         this.adapter = adapter
@@ -27,10 +42,7 @@ class ChmodModal extends Vue {
     }
 
     async handleConfirm() {
-        if (this.modalLoading || !this.formData.mode.trim() || !this.adapter) {
-            return
-        }
-        if (!/^[0-7]{3,4}$/.test(this.formData.mode)) {
+        if (this.modalLoading || !this.validMode || !this.adapter) {
             return
         }
         this.modalLoading = true
@@ -48,34 +60,36 @@ export default toNative(ChmodModal)
 </script>
 
 <template>
-  <BaseModal v-model="isOpen" :title="$t('修改权限')" :loading="modalLoading" :confirm-disabled="!formData.mode.trim()" :confirm-form="formId">
-    <form :id="formId" @submit.prevent="handleConfirm">
+  <BaseModal v-model="isOpen" :title="$t('修改权限')" :loading="modalLoading" :confirm-disabled="!validMode" :confirm-form="formId">
+    <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <div>
-        <label for="fmFileMode" class="form-label">{{ $t('权限') }}</label>
-        <div class="relative">
-          <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-            <i class="fas fa-key text-slate-400"></i>
-          </div>
-          <input
-            id="fmFileMode"
-            v-model="formData.mode"
-            type="text"
-            :disabled="modalLoading"
-            required
-            :placeholder="$t('请输入文件权限')"
-            class="input pl-11"
-          >
-        </div>
-        <p class="form-help">{{ $t('三位八进制数，例如：755、644') }}</p>
-        <div class="mt-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
-          <p class="text-sm font-medium text-slate-700 mb-2">{{ $t('常用权限:') }}</p>
-          <div class="flex flex-wrap gap-2">
-            <span class="badge-primary cursor-pointer" @click="formData.mode = '755'">755 - rwxr-xr-x</span>
-            <span class="badge-primary cursor-pointer" @click="formData.mode = '644'">644 - rw-r--r--</span>
-            <span class="badge-warning cursor-pointer" @click="formData.mode = '777'">777 - rwxrwxrwx</span>
-          </div>
-        </div>
+        <label :for="`${formId}-mode`" class="form-label">{{ $t('权限') }}</label>
+        <input
+          :id="`${formId}-mode`" v-model="formData.mode" type="text" inputmode="numeric" :disabled="modalLoading" required
+          :placeholder="$t('请输入文件权限')" class="input font-mono tracking-wider" :aria-invalid="!validMode" :aria-describedby="`${formId}-mode-help`"
+        />
+        <p :id="`${formId}-mode-help`" class="form-help" :class="{ 'text-red-600': !validMode }">
+          {{ $t('3 或 4 位八进制数，例如：644、0755') }}
+        </p>
       </div>
+      <fieldset class="min-w-0">
+        <legend class="form-label mb-2">{{ $t('常用权限') }}</legend>
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <button
+            v-for="preset in permissionPresets" :key="preset.mode" type="button" :disabled="modalLoading"
+            class="group select-item select-item-primary px-4 py-2.5 font-mono
+                   data-[selected=false]:border-slate-200 data-[selected=false]:not-disabled:hover:bg-slate-50"
+            :data-selected="selectedPresetMode === preset.mode" :aria-pressed="selectedPresetMode === preset.mode"
+            @click="formData.mode = preset.mode"
+          >
+            <span class="flex flex-1 items-baseline justify-between gap-2 sm:flex-col sm:items-start sm:gap-0.5">
+              <span class="text-sm font-semibold text-slate-800">{{ preset.mode }}</span>
+              <span class="text-xs text-slate-500">{{ preset.symbolic }}</span>
+            </span>
+            <i class="fas fa-check invisible w-3 shrink-0 text-xs text-primary-700 group-data-[selected=true]:visible" aria-hidden="true"></i>
+          </button>
+        </div>
+      </fieldset>
     </form>
     <template #confirm-text>{{ $t('保存') }}</template>
   </BaseModal>
