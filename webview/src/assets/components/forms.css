@@ -77,24 +77,19 @@
     @apply transition-[color,background-color,border-color,box-shadow];
   }
 
-  /* 收起态的入口按钮，仅在工具栏较窄时出现 */
-  .page-search > .page-search-toggle {
+  /* 收起时的展开按钮，仅在工具栏较窄时显示 */
+  .page-search > .btn {
     @apply hidden;
   }
 
   /* 工具栏较窄时空搜索框收成按钮；输入框仅视觉隐藏，保证键入和 Tab 仍可聚焦并展开 */
   @container page-toolbar (width < 56rem) {
-    .page-search-collapsed > .search-input {
-      @apply sr-only max-w-px;
-    }
+    .page-search:not(.page-search-open) {
+      > .search-input { @apply sr-only max-w-px; }
+      > .btn { @apply inline-flex; }
 
-    /* 图标字体自带 display，不受 hidden 影响，改用 visibility 隐藏 */
-    .page-search-collapsed > .page-search-icon {
-      @apply invisible;
-    }
-
-    .page-search-collapsed > .page-search-toggle {
-      @apply inline-flex;
+      /* 图标字体自带 display，hidden 对其无效 */
+      > .fa-search { @apply invisible; }
     }
   }
 

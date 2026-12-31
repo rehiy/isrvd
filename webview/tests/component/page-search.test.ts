@@ -1,5 +1,5 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import PageSearch from '@/component/page-search.vue'
 
@@ -11,72 +11,53 @@ const mountSearch = (props: Record<string, unknown> = {}) => {
         attachTo: document.body,
         global: { mocks: { $t: (key: string) => key } }
     })
-    return wrapper
 }
 
-const isCollapsed = () => wrapper.classes().includes('page-search-collapsed')
+const isOpen = () => wrapper.classes().includes('page-search-open')
 
-const settle = async () => {
-    vi.runAllTimers()
+const clickOutside = async () => {
+    document.body.click()
     await wrapper.vm.$nextTick()
 }
 
 describe('component/page-search', () => {
-    beforeEach(() => {
-        vi.useFakeTimers()
-    })
-
     afterEach(() => {
         wrapper.unmount()
-        vi.useRealTimers()
     })
 
-    it('expands and focuses the input from the toggle button', async () => {
+    it('expands and focuses the input from the button', async () => {
         mountSearch()
-        expect(isCollapsed()).toBe(true)
+        expect(isOpen()).toBe(false)
 
         await wrapper.get('button').trigger('click')
-        await settle()
         expect(document.activeElement).toBe(wrapper.get('input').element)
-        expect(isCollapsed()).toBe(false)
+        expect(isOpen()).toBe(true)
         expect(wrapper.find('button').exists()).toBe(false)
     })
 
-    it('collapses after losing focus only while empty', async () => {
+    it('stays open on blur until the click elsewhere completes', async () => {
         mountSearch()
         const input = wrapper.get('input').element
         input.focus()
-        input.blur()
-        await settle()
-        expect(isCollapsed()).toBe(true)
+        await clickOutside()
+        expect(isOpen()).toBe(true)
 
-        await wrapper.setProps({ modelValue: 'nginx' })
-        expect(isCollapsed()).toBe(false)
-        input.focus()
         input.blur()
-        await settle()
-        expect(isCollapsed()).toBe(false)
-    })
-
-    it('keeps the layout until a press on another control is released', async () => {
-        mountSearch()
-        const input = wrapper.get('input').element
-        input.focus()
-        window.dispatchEvent(new Event('pointerdown'))
-        input.blur()
-        await settle()
-        expect(isCollapsed()).toBe(false)
-
-        window.dispatchEvent(new Event('pointerup'))
         await wrapper.vm.$nextTick()
-        expect(isCollapsed()).toBe(false)
-        await settle()
-        expect(isCollapsed()).toBe(true)
+        expect(isOpen()).toBe(true)
+        await clickOutside()
+        expect(isOpen()).toBe(false)
     })
 
-    it('never collapses without type-to-search', () => {
+    it('stays open while it has a keyword', async () => {
+        mountSearch({ modelValue: 'nginx' })
+        await clickOutside()
+        expect(isOpen()).toBe(true)
+    })
+
+    it('is always open without type-to-search', () => {
         mountSearch({ typeToSearch: false })
-        expect(isCollapsed()).toBe(false)
+        expect(isOpen()).toBe(true)
         expect(wrapper.find('button').exists()).toBe(false)
     })
 })
