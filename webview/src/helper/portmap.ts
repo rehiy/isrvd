@@ -23,5 +23,6 @@ export const portmapIs = (a: NodePortMap, b: NodePortMap): boolean =>
     a.proto === b.proto && a.bind === b.bind && a.listen === b.listen &&
     a.target === b.target && (a.name ?? '') === (b.name ?? '')
 
+// 转发规则的监听地址，IPv6 加方括号
 export const portmapAddress = (rule: NodePortMap): string =>
     rule.bind.includes(':') ? `[${rule.bind}]:${rule.listen}` : `${rule.bind}:${rule.listen}`

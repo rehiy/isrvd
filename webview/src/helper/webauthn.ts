@@ -17,44 +17,6 @@ import type { PasskeyLoginCredential, PasskeyRegisterCredential } from '@/servic
 
 export class PasskeyLocalError extends Error {}
 
-async function requestCredential(request: () => Promise<Credential | null>, registration: boolean): Promise<PublicKeyCredential> {
-    const t = useLocaleStore().t
-    try {
-        const credential = await request()
-        if (credential) {
-            return credential as PublicKeyCredential
-        }
-    } catch (error) {
-        if (!(error instanceof DOMException) || !['NotAllowedError', 'AbortError'].includes(error.name)) {
-            throw new PasskeyLocalError(registration ? t('无法开始 Passkey 注册') : t('登录失败'))
-        }
-    }
-    throw new PasskeyLocalError(registration ? t('用户取消了 Passkey 注册') : t('用户取消了 Passkey 认证'))
-}
-
-/**
- * base64url 字符串 -> ArrayBuffer
- * WebAuthn API 要求 challenge / id 等字段为 BufferSource
- */
-function base64urlToBuffer(base64url: string): ArrayBuffer {
-    const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/')
-    const bin = atob(base64)
-    const buf = new Uint8Array(bin.length)
-    for (let i = 0; i < bin.length; i++) {
-        buf[i] = bin.charCodeAt(i)
-    }
-    return buf.buffer
-}
-
-/**
- * ArrayBuffer -> base64url 字符串
- * 用于将 WebAuthn 凭证数据序列化后发送给后端
- */
-function bufferToBase64url(buf: ArrayBuffer): string {
-    const bin = String.fromCharCode(...new Uint8Array(buf))
-    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
-}
-
 /** 检查当前环境是否支持 WebAuthn */
 export function isWebAuthnSupported(): boolean {
     return !!(window.PublicKeyCredential && navigator.credentials)
@@ -171,4 +133,45 @@ export async function loginWithPasskey(username?: string): Promise<{ token: stri
     }
 
     return loginResult
+}
+
+// ─── 辅助函数 ───
+
+// 调起浏览器凭证操作，将取消和浏览器错误转换为可提示的错误。
+async function requestCredential(request: () => Promise<Credential | null>, registration: boolean): Promise<PublicKeyCredential> {
+    const t = useLocaleStore().t
+    try {
+        const credential = await request()
+        if (credential) {
+            return credential as PublicKeyCredential
+        }
+    } catch (error) {
+        if (!(error instanceof DOMException) || !['NotAllowedError', 'AbortError'].includes(error.name)) {
+            throw new PasskeyLocalError(registration ? t('无法开始 Passkey 注册') : t('登录失败'))
+        }
+    }
+    throw new PasskeyLocalError(registration ? t('用户取消了 Passkey 注册') : t('用户取消了 Passkey 认证'))
+}
+
+/**
+ * base64url 字符串 -> ArrayBuffer
+ * WebAuthn API 要求 challenge / id 等字段为 BufferSource
+ */
+function base64urlToBuffer(base64url: string): ArrayBuffer {
+    const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/')
+    const bin = atob(base64)
+    const buf = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) {
+        buf[i] = bin.charCodeAt(i)
+    }
+    return buf.buffer
+}
+
+/**
+ * ArrayBuffer -> base64url 字符串
+ * 用于将 WebAuthn 凭证数据序列化后发送给后端
+ */
+function bufferToBase64url(buf: ArrayBuffer): string {
+    const bin = String.fromCharCode(...new Uint8Array(buf))
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
 }

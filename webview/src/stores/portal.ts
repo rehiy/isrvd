@@ -43,11 +43,13 @@ export const usePortalStore = defineStore('portal', () => {
 
     let bootstrapRequest = 0
 
+    // 恢复登录凭证并加载启动数据
     async function initialize() {
         authStore.restoreToken()
         await loadBootstrap(true)
     }
 
+    // 加载启动数据，忽略过期或已切换账号的响应
     async function loadBootstrap(clearOnEmpty = false, afterConfigSave = false) {
         systemStore.initialized = false
         const request = ++bootstrapRequest
@@ -80,12 +82,14 @@ export const usePortalStore = defineStore('portal', () => {
 
     // ─── 登出：清理认证并重置页面级配置草稿（避免残留未提交的密钥）───
 
+    // 清除登录状态与站点标题
     function clearAuth() {
         authStore.clearAuth()
         systemStore.initialized = true
         systemStore.title = ''
     }
 
+    // 退出登录并重新加载登录页所需信息
     function logout() {
         clearAuth()
         authStore.passwordDisabled = null
@@ -94,6 +98,7 @@ export const usePortalStore = defineStore('portal', () => {
 
     // ─── 权限检查（组合 auth 和 system）───
 
+    // 判断当前账号的权限，同时检查对应服务是否可用
     function hasPerm(module: string): boolean {
         return systemStore.hasPerm(module, authStore.founder, authStore.permissions)
     }

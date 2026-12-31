@@ -3,6 +3,7 @@ import { useLocaleStore } from '@/stores'
 import api from '@/service/api'
 import { absUrl } from '@/service/client'
 
+// 页面保留的日志字符数，超出时丢弃较早内容
 const MAX_LOG_LENGTH = 300000
 
 export class LogStream {
@@ -11,10 +12,12 @@ export class LogStream {
     tail = '100'
     private source: EventSource | null = null
 
+    // 是否正在接收日志。
     get active() {
         return this.source !== null
     }
 
+    // 修改日志行数，正在接收时重新开始。
     setTail(tail: string, start: () => void) {
         this.tail = tail
         if (this.active) {
@@ -22,6 +25,7 @@ export class LogStream {
         }
     }
 
+    // 切换日志流的启停。
     toggle(start: () => void) {
         if (this.active) {
             this.stop()
@@ -30,6 +34,7 @@ export class LogStream {
         }
     }
 
+    // 重新打开日志流，清空已有内容。
     start(path: string, token: string, onError: (message: string) => void) {
         this.stop()
         this.content = ''
@@ -80,12 +85,14 @@ export class LogStream {
         })
     }
 
+    // 关闭日志流并保留已有内容。
     stop() {
         const source = this.source
         this.source = null
         source?.close()
     }
 
+    // 追加日志，超出上限时丢弃最早的内容。
     private append(chunk: string) {
         const content = this.content + chunk
         let start = content.length - MAX_LOG_LENGTH

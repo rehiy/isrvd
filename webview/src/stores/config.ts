@@ -16,12 +16,12 @@ import type {
 } from '@/service/types'
 
 /** 配置分区，对应后端 AllConfig 的顶层字段 */
-export type ConfigSection = keyof AllConfig
+type ConfigSection = keyof AllConfig
 
 /** 配置分组，一个分组包含若干配置分区，对应一个子路由 */
-export type ConfigGroup = 'service' | 'auth' | 'gateway' | 'alert' | 'metrics' | 'integrations'
+type ConfigGroup = 'service' | 'auth' | 'gateway' | 'alert' | 'metrics' | 'integrations'
 
-export interface ConfigGroupMeta {
+interface ConfigGroupMeta {
     id: ConfigGroup
     label: string
     description: string
@@ -34,10 +34,15 @@ interface ConfigSaveResult {
     saved?: SystemConfigResult
 }
 
+// 保存后查询生效状态的间隔（毫秒）
 const RELOAD_POLL_INTERVAL = 500
+// 等待新配置生效的最长时间（毫秒）
 const RELOAD_CONFIRM_TIMEOUT = 15_000
+// 后端不返回版本时读取配置的超时（毫秒）
 const LEGACY_READBACK_TIMEOUT = 5_000
+// 当前是否在查看子节点
 const viewingNode = Boolean(nodeLocation().id)
+// 只能在中控修改的配置
 const centerConfigSections: ConfigSection[] = ['password', 'passkey', 'oidc', 'tha', 'copilot']
 
 /** 配置分组导航定义：顺序即展示顺序 */
@@ -74,6 +79,7 @@ function defaultConfig(): AllConfig {
     }
 }
 
+// 深拷贝可序列化的配置数据。
 function clone<T>(value: T): T {
     return JSON.parse(JSON.stringify(value)) as T
 }
@@ -156,6 +162,7 @@ export const useConfigStore = defineStore('config', () => {
         }
     }
 
+    // 只提交有修改的配置，子节点排除中控专属部分
     function changedPayload(): Partial<AllConfig> {
         const payload: Record<string, unknown> = {}
         for (const section of configGroups.flatMap(item => item.sections)) {
@@ -178,6 +185,7 @@ export const useConfigStore = defineStore('config', () => {
     let generation = 0
     let baseRevision: string | undefined
 
+    // 用已保存的配置更新表单与比较基线
     function applySavedConfig(payload: AllConfig | SystemConfigResult) {
         if ('config' in payload) {
             applyPayload(payload.config)
@@ -222,6 +230,7 @@ export const useConfigStore = defineStore('config', () => {
         }
     }
 
+    // 保存后读回配置；有版本号时轮询，直到生效、版本不符或超时
     async function readBack(revision: string | undefined, requestGeneration: number): Promise<ConfigSaveResult> {
         const timeout = revision ? RELOAD_CONFIRM_TIMEOUT : LEGACY_READBACK_TIMEOUT
         const deadline = performance.now() + timeout
@@ -326,6 +335,7 @@ export const useConfigStore = defineStore('config', () => {
         }
     }
 
+    // 清空表单并作废未完成的请求
     function reset() {
         generation++
         baseRevision = undefined

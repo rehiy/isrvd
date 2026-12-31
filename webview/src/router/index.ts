@@ -10,6 +10,7 @@ declare module 'vue-router' {
   }
 }
 
+// 页面路由，meta 中声明标题与所需权限
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
@@ -412,6 +413,7 @@ if (!window.location.pathname.endsWith('/')) {
   window.history.replaceState(window.history.state, '', './' + window.location.search + window.location.hash)
 }
 
+// 使用 hash 模式，无需服务端配置
 const router = createRouter({
   history: createWebHashHistory(),
   routes
@@ -419,6 +421,7 @@ const router = createRouter({
 
 type HasPermission = (permission: string) => boolean
 
+// 安装权限守卫，无权访问的页面跳转到概览。
 export function setRouterGuard(hasPerm: HasPermission, ready: () => boolean) {
   router.beforeEach(to => canAccessRoute(to, ready() ? hasPerm : undefined) || '/overview')
 }

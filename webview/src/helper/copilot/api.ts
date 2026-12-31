@@ -15,7 +15,7 @@ export interface CopilotAPIArgs {
     arguments?: string
 }
 
-export interface CopilotAPIPreview {
+interface CopilotAPIPreview {
     method: string
     path: string
     summary: string
@@ -24,7 +24,7 @@ export interface CopilotAPIPreview {
     error?: string
 }
 
-export type CopilotAPIMode = 'query' | 'mutation'
+type CopilotAPIMode = 'query' | 'mutation'
 
 interface OpenAPIParameter {
     in?: unknown
@@ -64,11 +64,16 @@ interface ResolvedCall {
     body?: unknown
 }
 
+// 接口调用引用的有效期
 const callRefTTL = 30 * 60 * 1000
+// 相同请求的失败次数上限，防止模型反复重试
 const maxIdenticalFailures = 2
+// 已发给模型的接口调用引用
 const callRefs = new Map<string, RegisteredOperation>()
+// 取消当前对话的全部请求
 let sessionController = new AbortController()
 
+// 返回当前会话的取消信号，会话重置后失效。
 export function copilotSessionSignal() {
     return sessionController.signal
 }
@@ -97,6 +102,7 @@ export function registerCopilotAPILookup(payload: unknown): unknown {
     return payload
 }
 
+// 重置会话：中止进行中的请求，清空接口引用和临时文件。
 export function resetCopilotSession() {
     sessionController.abort()
     sessionController = new AbortController()
@@ -104,6 +110,7 @@ export function resetCopilotSession() {
     clearCopilotBlobs()
 }
 
+// 生成调用预览，供用户在确认前查看实际请求。
 export function previewCopilotAPICall(args: Partial<CopilotAPIArgs>): CopilotAPIPreview {
     const operation = getOperation(String(args.callRef || ''))
     if (!operation) {
@@ -181,6 +188,39 @@ export async function executeCopilotAPI(args: CopilotAPIArgs, mode: CopilotAPIMo
     }
 }
 
+// 将请求错误转为工具结果，并标明是否可以修正后重试。
+export function httpError(error: unknown, prefix = ''): Record<string, unknown> {
+    if (!axios.isAxiosError(error)) {
+        return copilotError('EXECUTION_FAILED', prefix || (error instanceof Error ? error.message : '请求失败'), false)
+    }
+    const status = error.response?.status
+    const data = error.response?.data
+    const detail = isRecord(data) ? stringValue(data.message) : ''
+    const message = [prefix, detail || error.message].filter(Boolean).join('：')
+    if (!status) {
+        return copilotError('TRANSIENT_FAILURE', message || '网络请求失败。', true)
+    }
+    if (status === 400 || status === 422) {
+        return copilotError('INVALID_ARGUMENTS', message, true, status)
+    }
+    if (status === 401 || status === 403) {
+        return copilotError('PERMISSION_DENIED', message, false, status)
+    }
+    if (status === 404) {
+        return copilotError('RESOURCE_NOT_FOUND', message, true, status)
+    }
+    if (status === 409) {
+        return copilotError('PRECONDITION_FAILED', message, true, status)
+    }
+    if (status === 429 || status >= 500) {
+        return copilotError('SERVICE_UNAVAILABLE', message, true, status)
+    }
+    return copilotError('EXECUTION_FAILED', message, false, status)
+}
+
+// ─── 辅助函数 ───
+
+// 为目录接口签发带有效期的 callRef，模型只能凭引用调用。
 function registerOperationPayload(payload: Record<string, unknown>): Record<string, unknown> {
     const operation = operationFromPayload(payload)
     if (!operation) {
@@ -209,6 +249,7 @@ function registerOperationPayload(payload: Record<string, unknown>): Record<stri
     }
 }
 
+// 从目录响应提取接口定义，缺少必要字段时返回 null。
 function operationFromPayload(payload: Record<string, unknown>): OpenAPIOperation | null {
     const method = stringValue(payload.method).toLowerCase()
     const path = stringValue(payload.path)
@@ -229,6 +270,7 @@ function operationFromPayload(payload: Record<string, unknown>): OpenAPIOperatio
     }
 }
 
+// 补全接口的完整定义，定义已变化时要求重新查询。
 async function ensureOperationDetail(operation: RegisteredOperation, signal: AbortSignal): Promise<{ value: RegisteredOperation } | { error: Record<string, unknown> }> {
     if (operation.loaded) {
         return { value: operation }
@@ -251,6 +293,7 @@ async function ensureOperationDetail(operation: RegisteredOperation, signal: Abo
     }
 }
 
+// 校验调用参数并解析为实际请求；查询和变更操作必须使用各自的工具。
 function resolveCall(operation: RegisteredOperation, source: string | undefined, mode: CopilotAPIMode): { value: ResolvedCall } | { error: Record<string, unknown> } {
     const isQuery = operation.method === 'get'
     if ((mode === 'query') !== isQuery) {
@@ -299,6 +342,7 @@ function resolveCall(operation: RegisteredOperation, source: string | undefined,
     }
 }
 
+// 解析 JSON 字符串参数，只接受 path、query 和 body。
 function parseBusinessArguments(source?: string): { value: BusinessArguments } | { error: string } {
     if (!source) {
         return { value: { path: {}, query: {} } }
@@ -331,6 +375,7 @@ function parseBusinessArguments(source?: string): { value: BusinessArguments } |
     }
 }
 
+// 返回键序无关的参数文本，用于识别重复的失败调用。
 function canonicalArguments(source?: string): string {
     if (!source?.trim()) {
         return '{}'
@@ -352,6 +397,7 @@ function canonicalArguments(source?: string): string {
     }
 }
 
+// 校验一组路径或查询参数，返回错误文本，通过时为空。
 function validateParameterGroup(values: Record<string, unknown>, parameters: OpenAPIParameter[], group: string): string {
     const allowed = new Set(parameters.map(parameter => stringValue(parameter.name)).filter(Boolean))
     const unknown = Object.keys(values).filter(name => !allowed.has(name))
@@ -375,6 +421,7 @@ function validateParameterGroup(values: Record<string, unknown>, parameters: Ope
     return ''
 }
 
+// 校验请求体是否缺失及是否符合 schema，返回错误文本，通过时为空。
 function validateRequestBody(body: unknown, schema: unknown, required: boolean): string {
     if (schema === undefined || schema === null) {
         return body === undefined ? '' : '该接口不接受 body。'
@@ -389,6 +436,7 @@ function validateRequestBody(body: unknown, schema: unknown, required: boolean):
     return validateSchema(body, schema, 'body')
 }
 
+// 递归校验值是否符合 JSON Schema 子集，返回首个错误，通过时为空。
 function validateSchema(value: unknown, schema: unknown, path: string): string {
     if (!isRecord(schema)) {
         return ''
@@ -452,6 +500,7 @@ function validateSchema(value: unknown, schema: unknown, path: string): string {
     return ''
 }
 
+// 将参数编码后填入路径模板，缺少参数时返回错误。
 function fillPath(template: string, values: Record<string, unknown>): { value: string } | { error: string } {
     let path = template
     for (const name of template.match(/\{([^}]+)\}/g)?.map(value => value.slice(1, -1)) || []) {
@@ -464,11 +513,13 @@ function fillPath(template: string, values: Record<string, unknown>): { value: s
     return { value: path }
 }
 
+// 累计同一参数的失败次数并返回原错误。
 function recordFailure(operation: RegisteredOperation, key: string, error: Record<string, unknown>): Record<string, unknown> {
     operation.failures.set(key, (operation.failures.get(key) || 0) + 1)
     return error
 }
 
+// 构造脱敏后的工具错误结果。
 function copilotError(kind: string, message: string, recoverable: boolean, status?: number): Record<string, unknown> {
     return {
         success: false,
@@ -481,35 +532,7 @@ function copilotError(kind: string, message: string, recoverable: boolean, statu
     }
 }
 
-export function httpError(error: unknown, prefix = ''): Record<string, unknown> {
-    if (!axios.isAxiosError(error)) {
-        return copilotError('EXECUTION_FAILED', prefix || (error instanceof Error ? error.message : '请求失败'), false)
-    }
-    const status = error.response?.status
-    const data = error.response?.data
-    const detail = isRecord(data) ? stringValue(data.message) : ''
-    const message = [prefix, detail || error.message].filter(Boolean).join('：')
-    if (!status) {
-        return copilotError('TRANSIENT_FAILURE', message || '网络请求失败。', true)
-    }
-    if (status === 400 || status === 422) {
-        return copilotError('INVALID_ARGUMENTS', message, true, status)
-    }
-    if (status === 401 || status === 403) {
-        return copilotError('PERMISSION_DENIED', message, false, status)
-    }
-    if (status === 404) {
-        return copilotError('RESOURCE_NOT_FOUND', message, true, status)
-    }
-    if (status === 409) {
-        return copilotError('PRECONDITION_FAILED', message, true, status)
-    }
-    if (status === 429 || status >= 500) {
-        return copilotError('SERVICE_UNAVAILABLE', message, true, status)
-    }
-    return copilotError('EXECUTION_FAILED', message, false, status)
-}
-
+// 查找 callRef 对应的接口，过期引用会被删除。
 function getOperation(callRef: string): RegisteredOperation | null {
     const operation = callRefs.get(callRef)
     if (!operation) {
@@ -522,6 +545,7 @@ function getOperation(callRef: string): RegisteredOperation | null {
     return operation
 }
 
+// 清除过期的 callRef。
 function cleanupExpiredCallRefs() {
     const now = Date.now()
     for (const [callRef, operation] of callRefs) {
@@ -531,10 +555,12 @@ function cleanupExpiredCallRefs() {
     }
 }
 
+// 判断是否为普通对象，排除 null 和数组。
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+// 返回字符串值，其他类型返回空字符串。
 function stringValue(value: unknown): string {
     return typeof value === 'string' ? value : ''
 }

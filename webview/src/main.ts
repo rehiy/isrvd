@@ -18,6 +18,7 @@ initTheme()
 
 // 创建并挂载应用
 const app = createApp(App)
+// 供组件外共用的状态实例
 const pinia = createPinia()
 
 app.use(pinia)

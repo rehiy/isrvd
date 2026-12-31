@@ -10,6 +10,7 @@ interface ScrollCard {
 // 同一滚动容器统一收起和补偿高度，避免多个卡片同时折叠时互相覆盖 scrollTop。
 const scrollGroups = new WeakMap<HTMLElement, { cards: Set<ScrollCard>; dispose: () => void }>()
 
+// 卡片向上滚出视野时自动收起，返回解除绑定函数。
 export function bindCardAutoCollapse(element: HTMLElement, canCollapse: () => boolean, collapse: () => void): () => void {
     let root = element.parentElement
     while (root && !/^(auto|scroll)$/.test(getComputedStyle(root).overflowY)) {
@@ -37,6 +38,7 @@ export function bindCardAutoCollapse(element: HTMLElement, canCollapse: () => bo
     }
 }
 
+// 监听容器滚动并收起已读卡片，同时修正滚动位置防止内容跳动。
 function installScrollListener(root: HTMLElement, cards: Set<ScrollCard>) {
     let previousTop = root.scrollTop
     let frame = 0
@@ -86,6 +88,7 @@ function installScrollListener(root: HTMLElement, cards: Set<ScrollCard>) {
     }
 }
 
+// 判断元素是否与滚动容器的可见区域相交。
 function isVisible(element: HTMLElement, root: HTMLElement): boolean {
     const rect = element.getBoundingClientRect()
     const top = root.getBoundingClientRect().top + root.clientTop

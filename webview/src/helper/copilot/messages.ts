@@ -47,10 +47,12 @@ export function groupAssistantProcesses(messages: Message[], isRunning: boolean)
     return groups
 }
 
+// 按工具调用 ID 索引工具结果消息。
 export function toolMessageResults(messages: Message[]): Map<string, ToolMessage> {
     return new Map(messages.filter((message): message is ToolMessage => message.role === 'tool').map(message => [message.toolCallId, message]))
 }
 
+// 判断工具结果是否明确失败，无法解析时不视为失败。
 export function toolResultFailed(message: ToolMessage | undefined): boolean {
     if (!message || typeof message.content !== 'string') {
         return false

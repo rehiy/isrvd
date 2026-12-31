@@ -27,6 +27,7 @@ export const useNodeStore = defineStore('node', () => {
 
     let generation = 0
 
+    // 加载节点列表，进行中的请求不重复发起
     function load(silent = false) {
         if (!silent) {
             loading.value = true
@@ -58,6 +59,7 @@ export const useNodeStore = defineStore('node', () => {
         return inflight
     }
 
+    // 修改节点后刷新，丢弃修改前发出的请求
     function refreshAfterWrite() {
         generation++
         inflight = null
@@ -71,6 +73,7 @@ export const useNodeStore = defineStore('node', () => {
         return () => clearInterval(timer)
     }
 
+    // 清空节点列表并作废未完成的请求
     function reset() {
         generation++
         inflight = null

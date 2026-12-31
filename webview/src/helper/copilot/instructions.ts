@@ -1,3 +1,4 @@
+// 发给模型的系统提示词
 export const systemInstruction = `
 你是 iSrvd 的内置 AI 助手，帮助用户管理这台服务器上的容器、网关、文件、任务和系统配置。
 
@@ -199,6 +200,7 @@ const PAGE_INSTRUCTIONS: Array<{ test: (path: string) => boolean; desc: string }
     },
 ]
 
+// 返回地址对应页面的功能说明，未匹配时为空。
 export function getPageInstruction(url: string): string {
     // 兼容完整 URL 与路由路径两种入参；应用为 hash 路由，页面路径在 hash 段
     if (url.startsWith('/')) {

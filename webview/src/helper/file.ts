@@ -1,3 +1,4 @@
+// 不支持在线编辑的文件扩展名
 const BINARY_EXTENSIONS = new Set([
     // 图片 / 音视频 / 字体
     'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'ico', 'icns', 'tif', 'tiff', 'psd', 'heic', 'avif',
@@ -16,6 +17,7 @@ const BINARY_EXTENSIONS = new Set([
 
 export type PreviewFileType = 'image' | 'audio' | 'video' | 'pdf' | ''
 
+// 可预览文件的 MIME 类型
 const PREVIEW_MIME_MAP: Record<string, string> = {
     jpg: 'image/jpeg',
     jpeg: 'image/jpeg',
@@ -41,6 +43,7 @@ const PREVIEW_MIME_MAP: Record<string, string> = {
     pdf: 'application/pdf'
 }
 
+// 文件扩展名对应的图标
 const FILE_ICON_MAP: Record<string, string> = {
     'txt': 'fas fa-file-alt',
     'md': 'fab fa-markdown',
@@ -86,8 +89,10 @@ const FILE_ICON_MAP: Record<string, string> = {
     'sql': 'fas fa-database'
 }
 
+// 备份文件后缀，判断类型时忽略
 const BACKUP_SUFFIXES = ['bak', 'orig', 'old', 'backup', 'tmp', 'swp']
 
+// 返回小写的文件扩展名，没有扩展名时为空。
 const fileExtension = (filename: string): string => {
     const idx = filename.lastIndexOf('.')
     return idx < 0 ? '' : filename.slice(idx + 1).toLowerCase()
@@ -117,6 +122,7 @@ export const isEditableFile = (filename: string, size?: number, maxSize?: number
     return !BINARY_EXTENSIONS.has(effectiveExtension(filename))
 }
 
+// 返回文件的预览类型，不支持预览时为空。
 export const getPreviewType = (filename: string): PreviewFileType => {
     if (!filename) {
         return ''
@@ -132,12 +138,15 @@ export const getPreviewType = (filename: string): PreviewFileType => {
     return type === 'image' || type === 'audio' || type === 'video' ? type : ''
 }
 
+// 判断文件是否可预览
 export const isPreviewableFile = (filename: string): boolean => getPreviewType(filename) !== ''
 
+// 返回预览使用的 MIME 类型，未知类型按二进制处理。
 export const getPreviewMimeType = (filename: string): string => {
     return PREVIEW_MIME_MAP[fileExtension(filename)] || 'application/octet-stream'
 }
 
+// 返回文件或目录的图标类名。
 export const getFileIcon = (file: { isDir: boolean; name: string }): string => {
     if (file.isDir) {
         return 'fas fa-folder'

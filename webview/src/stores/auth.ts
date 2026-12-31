@@ -5,6 +5,7 @@ import type { BootstrapData } from '@/service/types'
 
 import { withLocalStorage } from '@/helper/dom'
 
+// 登录凭证、权限与会话状态
 export const useAuthStore = defineStore('auth', () => {
     // ─── 状态定义 ───
 
@@ -24,6 +25,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     // ─── 操作定义 ───
 
+    // 保存登录结果，账号变化时重置会话；返回凭证是否已写入浏览器存储
     function setAuth(data: { authMode: 'jwt' | 'header'; token: string; username: string }) {
         const changed = authMode.value !== data.authMode || username.value !== data.username || token.value !== (data.token || '')
         authMode.value = data.authMode
@@ -42,6 +44,7 @@ export const useAuthStore = defineStore('auth', () => {
         }) ?? false
     }
 
+    // 清除登录凭证
     function clearAuth() {
         authMode.value = null
         token.value = null
@@ -53,6 +56,7 @@ export const useAuthStore = defineStore('auth', () => {
         })
     }
 
+    // 清除权限并更新会话版本，使旧会话的请求失效
     function resetSession() {
         permissionsLoaded.value = false
         founder.value = false

@@ -2,19 +2,24 @@ import { withLocalStorage } from './dom'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 
+// 保存主题设置的键
 const THEME_KEY = 'app-theme'
+// 无法写入浏览器存储时，仅在本次访问中使用的主题
 let temporaryMode: ThemeMode | undefined
 /** 选项展示顺序 */
 export const THEME_MODES: ThemeMode[] = ['light', 'dark', 'system']
 
+// 各主题的图标与名称
 export const THEME_META: Record<ThemeMode, { icon: string; label: string }> = {
     light: { icon: 'fas fa-sun', label: '浅色模式' },
     dark: { icon: 'fas fa-moon', label: '深色模式' },
     system: { icon: 'fas fa-desktop', label: '跟随系统' }
 }
 
+// 系统是否使用深色模式
 const prefersDark = (): boolean => window.matchMedia('(prefers-color-scheme: dark)').matches
 
+// 将主题应用到页面，跟随系统时读取系统偏好。
 const applyTheme = (mode: ThemeMode): void => {
     const isDark = mode === 'dark' || (mode === 'system' && prefersDark())
     document.documentElement.classList.toggle('dark', isDark)

@@ -7,6 +7,7 @@
 
 const NODE_PATH = /^(.*\/)n\/([^/]+)\/$/
 
+// 校验节点 ID 格式
 export const validNodeID = (id: string) => id.length >= 10 && !/[^0-9A-Za-z-]/.test(id)
 
 /** 节点列表的查看权限：仅中控模式启用且当前成员可管理节点时才有，用于判断集中管控入口与页面是否可用 */

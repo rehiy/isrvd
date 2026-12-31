@@ -1,3 +1,4 @@
+// 访问浏览器存储；存储被禁用或空间不足时返回 undefined。
 const withStorage = <T>(key: 'localStorage' | 'sessionStorage', access: (storage: Storage) => T): T | undefined => {
     try {
         return access(window[key])
@@ -9,14 +10,17 @@ const withStorage = <T>(key: 'localStorage' | 'sessionStorage', access: (storage
     }
 }
 
+// 访问 localStorage，浏览器禁用时返回 undefined
 export const withLocalStorage = <T>(access: (storage: Storage) => T): T | undefined =>
     withStorage('localStorage', access)
 
+// 访问 sessionStorage，浏览器禁用时返回 undefined
 export const withSessionStorage = <T>(access: (storage: Storage) => T): T | undefined =>
     withStorage('sessionStorage', access)
 
 type SearchInputRef = HTMLInputElement | HTMLInputElement[] | null | undefined
 
+// 判断元素是否可输入文本。
 const isEditableElement = (el: Element | null): boolean => {
     if (!el) {
         return false
@@ -27,6 +31,7 @@ const isEditableElement = (el: Element | null): boolean => {
     return el instanceof HTMLElement && el.isContentEditable
 }
 
+// 从 ref 中取出搜索框，兼容 v-for 产生的数组。
 const resolveSearchInput = (inputRef: SearchInputRef): HTMLInputElement | null => {
     if (!inputRef) {
         return null
@@ -85,6 +90,7 @@ export const bindTypeToSearchFocus = (getInput: () => SearchInputRef): (() => vo
     return () => window.removeEventListener('keydown', handleKeydown)
 }
 
+// 用临时文本框和 execCommand 复制，供剪贴板 API 不可用时使用。
 const copyWithSelection = (text: string, container: Element): boolean => {
     if (!container.isConnected || typeof document.execCommand !== 'function') {
         return false

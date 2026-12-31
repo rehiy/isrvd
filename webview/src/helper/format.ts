@@ -40,6 +40,7 @@ export function parseHostPort(value: string): { host: string; port: string } {
     return { host: s.slice(0, idx), port: s.slice(idx + 1) }
 }
 
+// 拼接主机和端口，IPv6 地址自动加方括号。
 export function formatHostPort(host: string, port = ''): string {
     const value = host.trim()
     const service = port.trim()
@@ -50,11 +51,13 @@ export function formatHostPort(host: string, port = ''): string {
     return `${literal.includes(':') ? `[${literal}]` : literal}:${service}`
 }
 
+// 判断文本是否为 1 到 65535 的整数端口。
 export function isValidPort(value: string): boolean {
     const port = Number(value)
     return /^\d+$/.test(value.trim()) && port >= 1 && port <= 65535
 }
 
+// 将字节数格式化为带单位的文本。
 export const formatFileSize = (bytes: number): string => {
     if (bytes === 0) {
         return '0 B'
@@ -69,9 +72,11 @@ export const formatFileSize = (bytes: number): string => {
 export const displayLocale = (): string =>
     typeof document === 'undefined' ? 'zh-CN' : document.documentElement.lang || 'zh-CN'
 
+// 按界面语言格式化日期时间
 export const formatLocalDateTime = (date: Date, options?: Intl.DateTimeFormatOptions): string =>
     date.toLocaleString(displayLocale(), options)
 
+// 按当前语言格式化时间字符串。
 export const formatTime = (timeString?: string): string => {
     if (!timeString) {
         return '-'
@@ -80,20 +85,24 @@ export const formatTime = (timeString?: string): string => {
     return date.toLocaleDateString(displayLocale()) + ' ' + date.toLocaleTimeString(displayLocale(), { hour12: false })
 }
 
+// 将 Unix 秒级时间戳格式化为日期和时间。
 export const formatUnixTime = (ts: number): string => {
     return formatLocalDateTime(new Date(ts * 1000), { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
+// 将 Unix 秒级时间戳格式化为本地时间，空值显示为 -。
 export const formatUnixDateTime = (ts?: number): string => {
     return ts ? formatLocalDateTime(new Date(ts * 1000)) : '-'
 }
 
+// 按字符串分配的颜色
 const STRING_COLORS = [
     '#0ea5e9', '#6366f1', '#10b981', '#f59e0b', '#ef4444',
     '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#06b6d4',
     '#84cc16', '#e11d48', '#a855f7', '#3b82f6', '#d946ef'
 ]
 
+// 由文本稳定映射到一种颜色，相同文本颜色一致。
 export const stringColor = (value: string): string => {
     let hash = 0
     for (let i = 0; i < value.length; i++) {
@@ -102,6 +111,7 @@ export const stringColor = (value: string): string => {
     return STRING_COLORS[Math.abs(hash) % STRING_COLORS.length]
 }
 
+// 将 #RRGGBB 颜色转换为带透明度的 rgba。
 export const hexToRgba = (hex: string, alpha: number): string => {
     const r = parseInt(hex.slice(1, 3), 16)
     const g = parseInt(hex.slice(3, 5), 16)

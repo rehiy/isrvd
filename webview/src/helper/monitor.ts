@@ -2,17 +2,15 @@ import type { DockerContainerStats, DockerNativeStats, MonitorContainerRecord, S
 
 type ContainerChartValues = Pick<DockerContainerStats, 'cpuPercent' | 'memoryPercent' | 'networkRx' | 'networkTx' | 'blockRead' | 'blockWrite'>
 
+// 判断是否为有效的用量数值
 const validResourceValue = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
 
-function nativeMemoryUsage(memory: DockerNativeStats['memory_stats']): number | null {
-    const cache = memory?.stats?.total_inactive_file ?? memory?.stats?.inactive_file ?? 0
-    return validResourceValue(memory?.usage) && validResourceValue(cache) ? Math.max(0, memory.usage - cache) : null
-}
-
+// 返回资源进度条宽度，无效值为 0，最大 100%。
 export function resourceMeterWidth(value: number | null | undefined): string {
     return (validResourceValue(value) ? Math.min(100, value) : 0) + '%'
 }
 
+// 提取容器 CPU 和内存用量，兼容归一化与 Docker 原始格式，无效值为 null。
 export function containerResourceValues(record: MonitorContainerRecord): { cpuPercent: number | null; cpuCores: number | null; memoryUsage: number | null; memoryLimit: number | null } {
     const data = record.data
     if ('cpuPercent' in data) {
@@ -51,6 +49,7 @@ export function containerResourceValues(record: MonitorContainerRecord): { cpuPe
     }
 }
 
+// 提取图表所需的容器指标，Docker 原始格式会先换算百分比并累加各设备。
 export function containerHistoryValues(record: MonitorContainerRecord): ContainerChartValues {
     const data = record.data
     if ('cpuPercent' in data) {
@@ -87,6 +86,7 @@ interface MonitorWindowHistory {
     labels: string[]
 }
 
+// 格式化字节数或每秒字节速率。
 export const formatMonitorBytes = (bytes: number, rate = false): string => {
     if (!bytes || bytes < 0) {
         return rate ? '0 B/s' : '0 B'
@@ -101,11 +101,13 @@ export const formatMonitorBytes = (bytes: number, rate = false): string => {
     return `${value.toFixed(1)} ${units[unitIndex]}`
 }
 
+// 返回各逻辑核心使用率的平均值，没有数据时为 null。
 export function hostCpuUsage(system?: SystemInfo): number | null {
     const samples = system?.cpuPercent
     return samples?.length ? samples.reduce((sum, value) => sum + value, 0) / samples.length : null
 }
 
+// 计算保留一位小数的使用百分比。
 export function usagePercent(used: number, total: number): number {
     if (!total) {
         return 0
@@ -113,6 +115,7 @@ export function usagePercent(used: number, total: number): number {
     return parseFloat(((used / total) * 100).toFixed(1))
 }
 
+// 返回容量使用百分比和“已用 / 总量”文本。
 export function monitorCapacity(used?: number, total?: number) {
     return used !== undefined && total ? {
         percent: usagePercent(used, total),
@@ -120,8 +123,9 @@ export function monitorCapacity(used?: number, total?: number) {
     } : { percent: null, detail: '' }
 }
 
-export type UsageLevel = 'normal' | 'warn' | 'danger'
+type UsageLevel = 'normal' | 'warn' | 'danger'
 
+// 按 70% 和 90% 阈值划分使用率等级。
 export function usageLevel(pct: number | null): UsageLevel {
     if (pct !== null && pct >= 90) {
         return 'danger'
@@ -132,15 +136,18 @@ export function usageLevel(pct: number | null): UsageLevel {
     return 'normal'
 }
 
+// 返回使用率等级对应的文字颜色类。
 export function semanticColor(pct: number): string {
     return { danger: 'text-red-500', warn: 'text-amber-500', normal: 'text-emerald-500' }[usageLevel(pct)]
 }
 
+// 将 Unix 秒级时间戳格式化为时分秒。
 export function monitorTimeLabel(ts: number): string {
     const t = new Date(ts * 1000)
     return `${t.getHours().toString().padStart(2, '0')}:${t.getMinutes().toString().padStart(2, '0')}:${t.getSeconds().toString().padStart(2, '0')}`
 }
 
+// 追加一个采样点，并移除超出时间窗口的旧数据。
 export function appendMonitorPoint(
     history: MonitorWindowHistory,
     ts: number,
@@ -154,6 +161,15 @@ export function appendMonitorPoint(
     trimMonitorHistory(history, ts, rangeSeconds, trimValues)
 }
 
+// ─── 辅助函数 ───
+
+// 计算扣除文件缓存后的 Docker 内存用量，数据无效时为 null。
+function nativeMemoryUsage(memory: DockerNativeStats['memory_stats']): number | null {
+    const cache = memory?.stats?.total_inactive_file ?? memory?.stats?.inactive_file ?? 0
+    return validResourceValue(memory?.usage) && validResourceValue(cache) ? Math.max(0, memory.usage - cache) : null
+}
+
+// 移除时间窗口之前的采样，并通知调用方同步裁剪数值序列。
 function trimMonitorHistory(
     history: MonitorWindowHistory,
     latestTs: number,

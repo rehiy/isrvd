@@ -7,6 +7,7 @@ import { withLocalStorage } from '@/helper/dom'
 
 // ─── 本地存储 ───
 
+// 保存界面语言的键
 const LOCALE_KEY = 'app-locale'
 
 /**
@@ -58,6 +59,7 @@ export const useLocaleStore = defineStore('locale', () => {
 
     let generation = 0
 
+    // 切换语言，连续切换时以最后一次为准；加载失败返回 false
     async function setLocale(next: Locale): Promise<boolean> {
         if (!isLocale(next)) {
             return false

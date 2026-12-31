@@ -8,14 +8,18 @@ export const BLOB_THRESHOLD = 8 * 1024
 
 // result_read 单次返回的最大字符数
 const READ_LIMIT_MAX = 8000
+// 单次读取的默认字符数
 const READ_LIMIT_DEFAULT = 4000
 
 // 最多保留的暂存条数，超出后按写入顺序淘汰最旧的一条
 const MAX_BLOBS = 20
 
+// 暂存过长的接口结果，供模型分段读取
 const blobs = new Map<string, string>()
+// 暂存内容的编号
 let seq = 0
 
+// 清空暂存的工具结果。
 export function clearCopilotBlobs() {
     blobs.clear()
 }

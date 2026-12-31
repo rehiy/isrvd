@@ -61,6 +61,7 @@ export const useSystemStore = defineStore('system', () => {
         }
     }
 
+    // 判断模块或接口权限；服务不可用时视为无权限
     function hasPerm(module: string, founder: boolean, permissions: string[]): boolean {
         const checkAvailability = (seg: string): boolean => {
             const key = seg as keyof SystemProbe

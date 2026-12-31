@@ -1,7 +1,9 @@
 import { withSessionStorage } from '@/helper/dom'
 import { nodeLocation, nodePath } from '@/helper/node'
 
+// 保存登录后返回地址的键
 const OIDC_RETURN_KEY = 'isrvd-oidc-return'
+// 返回地址的有效期
 const OIDC_RETURN_TTL = 15 * 60 * 1000
 
 type OIDCReturnTarget = { href: string } | { route: string }

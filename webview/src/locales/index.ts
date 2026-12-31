@@ -17,7 +17,7 @@ export type Locale = string
 export const SOURCE: Locale = 'zh-Hans'
 
 /** 语言展示信息（切换入口里以各语言自己的名称呈现，不参与翻译） */
-export interface LocaleMeta {
+interface LocaleMeta {
     code: Locale
     label: string
     flag: string
@@ -26,12 +26,15 @@ export interface LocaleMeta {
     tag: string
 }
 
+// 源语言信息，文案本身即为简体中文
 const SOURCE_META: LocaleMeta = { code: SOURCE, label: '简体中文', flag: '🇨🇳', short: '简', tag: 'zh-CN' }
 
 // 自动发现 messages/ 下的全部语言文件
 const modules = import.meta.glob<{ default: LanguageModule }>('./messages/*.ts', { eager: true, query: '?locale-meta' })
+// 按需加载各语言的文案
 const loaders = import.meta.glob<{ default: LanguageModule }>('./messages/*.ts')
 
+// 语言的显示顺序
 const localeOrder = new Map<Locale, number>([
     ['zh-Hant', 0],
     ['en', 1],
@@ -53,6 +56,7 @@ export const LOCALES: LocaleMeta[] = [
 /** 语言词典：code → 中文原文 → 译文 */
 const dictionaries = new Map<Locale, Record<string, string>>()
 
+// 加载语言文案，已加载时直接返回
 export async function loadLocale(code: Locale): Promise<void> {
     if (code === SOURCE || dictionaries.has(code)) {
         return

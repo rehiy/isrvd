@@ -30,10 +30,11 @@ interface HttpBlobClient {
     post(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<Blob>
 }
 
-export type NotificationType = 'success' | 'error' | 'warning' | 'info'
+type NotificationType = 'success' | 'error' | 'warning' | 'info'
 
 // API 使用相对 baseURL，业务接口只传模块路径
 const axiosInstance = axios.create({ baseURL: 'api/' })
+// 用于下载文件，直接返回二进制内容
 const axiosBlobInstance = axios.create({ baseURL: 'api/' })
 
 /**
@@ -60,14 +61,17 @@ export const wsUrl = (path: string): string => {
 // 类型断言反映响应拦截器解包后的实际返回值。
 export const http = axiosInstance as unknown as HttpClient
 
+// 以准确的返回类型导出下载实例
 export const httpBlob = axiosBlobInstance as unknown as HttpBlobClient
 
 // 拦截器已处理的请求错误（含已弹提示与 inlineErrors/silentError 静默错误），全局兜底（main.ts）据此静默，其余错误照常抛出。
 const notifiedErrors = new WeakSet<object>()
 
+// 判断错误是否已提示或已取消，调用方无需再提示
 export const isHandledRequestError = (error: unknown): boolean =>
     axios.isCancel(error) || (typeof error === 'object' && error !== null && notifiedErrors.has(error))
 
+// 创建请求拦截器，统一处理鉴权、会话失效和错误提示。
 export const interceptors = (
     state: { token: string | null; sessionVersion: number },
     actions: { showNotification: (type: NotificationType, message: string) => void; clearAuth: () => void }
