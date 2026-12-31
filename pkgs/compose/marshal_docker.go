@@ -20,9 +20,9 @@ import (
 // DockerImageConfigResolver 按镜像引用读取镜像 Dockerfile 默认配置。
 type DockerImageConfigResolver func(context.Context, string) (*v1.DockerOCIImageConfig, error)
 
-// DockerImageConfigFromInspect 根据容器 inspect 信息解析镜像默认配置。
+// DockerImageConfig 根据容器 inspect 信息解析镜像默认配置。
 // 优先使用容器创建时的镜像引用，失败后回退到 inspect 中的镜像 ID。
-func DockerImageConfigFromInspect(ctx context.Context, info container.InspectResponse, resolve DockerImageConfigResolver) *v1.DockerOCIImageConfig {
+func DockerImageConfig(ctx context.Context, info container.InspectResponse, resolve DockerImageConfigResolver) *v1.DockerOCIImageConfig {
 	if resolve == nil {
 		return nil
 	}
@@ -39,8 +39,8 @@ func DockerImageConfigFromInspect(ctx context.Context, info container.InspectRes
 	return nil
 }
 
-// DockerImageConfigMapFromInspects 为一组容器 inspect 结果构建镜像默认配置缓存。
-func DockerImageConfigMapFromInspects(ctx context.Context, infos []container.InspectResponse, resolve DockerImageConfigResolver) map[string]*v1.DockerOCIImageConfig {
+// DockerImageConfigMap 为一组容器 inspect 结果构建镜像默认配置缓存。
+func DockerImageConfigMap(ctx context.Context, infos []container.InspectResponse, resolve DockerImageConfigResolver) map[string]*v1.DockerOCIImageConfig {
 	configs := make(map[string]*v1.DockerOCIImageConfig, len(infos))
 	for _, info := range infos {
 		if info.Config == nil || info.Config.Image == "" {
@@ -49,7 +49,7 @@ func DockerImageConfigMapFromInspects(ctx context.Context, infos []container.Ins
 		if _, ok := configs[info.Config.Image]; ok {
 			continue
 		}
-		if cfg := DockerImageConfigFromInspect(ctx, info, resolve); cfg != nil {
+		if cfg := DockerImageConfig(ctx, info, resolve); cfg != nil {
 			configs[info.Config.Image] = cfg
 			if info.Image != "" {
 				configs[info.Image] = cfg
@@ -59,11 +59,11 @@ func DockerImageConfigMapFromInspects(ctx context.Context, infos []container.Ins
 	return configs
 }
 
-// DockerOverlayAddressesFilter 仅用于反推 Compose，原地处理本次读取的容器端点。
+// DockerOverlayFilter 仅用于反推 Compose，原地处理本次读取的容器端点。
 // 普通容器接入 Swarm Overlay 时，Docker 也会把分配结果填入 IPAMConfig，
 // 但 inspect 不返回内部的 IPAMOperational 标记。只省略与当前地址一致的值，
 // 保留容器停止后仍存在的配置，以及无法确认网络类型的地址。
-func DockerOverlayAddressesFilter(ctx context.Context, inspect func(context.Context, string) (network.Inspect, error), infos ...container.InspectResponse) {
+func DockerOverlayFilter(ctx context.Context, inspect func(context.Context, string) (network.Inspect, error), infos ...container.InspectResponse) {
 	overlays := make(map[string]bool)
 	isSwarmOverlay := func(id string) bool {
 		if overlay, ok := overlays[id]; ok {
@@ -98,10 +98,10 @@ func DockerOverlayAddressesFilter(ctx context.Context, inspect func(context.Cont
 	}
 }
 
-// DockerProjectYAMLFromInspect 将单个 Docker 容器 inspect 结果反推为 compose YAML。
+// DockerInspectYAML 将单个 Docker 容器 inspect 结果反推为 compose YAML。
 // envContent 是项目 .env 的原始内容，用于还原静态 env_file 引用。
-func DockerProjectYAMLFromInspect(ctx context.Context, info container.InspectResponse, resolve DockerImageConfigResolver, containerDir string, envContent string) (string, error) {
-	imageConfig := DockerImageConfigFromInspect(ctx, info, resolve)
+func DockerInspectYAML(ctx context.Context, info container.InspectResponse, resolve DockerImageConfigResolver, containerDir string, envContent string) (string, error) {
+	imageConfig := DockerImageConfig(ctx, info, resolve)
 	project, err := ProjectFromDockerInspect(info, imageConfig, containerDir)
 	if err != nil {
 		return "", err
@@ -114,9 +114,9 @@ func DockerProjectYAMLFromInspect(ctx context.Context, info container.InspectRes
 	return string(data), nil
 }
 
-// DockerProjectYAMLFromInspects 将同一 Compose 项目的多个 Docker 容器 inspect 结果反推为 compose YAML。
-func DockerProjectYAMLFromInspects(ctx context.Context, infos []container.InspectResponse, resolve DockerImageConfigResolver, projectName, containerDir string, envContent string) (string, error) {
-	configs := DockerImageConfigMapFromInspects(ctx, infos, resolve)
+// DockerInspectsYAML 将同一 Compose 项目的多个 Docker 容器 inspect 结果反推为 compose YAML。
+func DockerInspectsYAML(ctx context.Context, infos []container.InspectResponse, resolve DockerImageConfigResolver, projectName, containerDir string, envContent string) (string, error) {
+	configs := DockerImageConfigMap(ctx, infos, resolve)
 	project, err := ProjectFromDockerInspects(infos, configs, projectName, containerDir)
 	if err != nil {
 		return "", err
@@ -159,11 +159,11 @@ func ProjectFromDockerInspects(infos []container.InspectResponse, imageConfigs m
 	projectNetworks := types.Networks{}
 	projectVolumes := types.Volumes{}
 	for _, info := range infos {
-		if dockerComposeOneoff(info) {
+		if strings.EqualFold(dockerLabel(info, ComposeOneoffLabel), "true") {
 			continue
 		}
 		containerName := dockerInspectName(info)
-		serviceName := dockerComposeServiceName(info)
+		serviceName := dockerLabel(info, ComposeServiceLabel)
 		if serviceName == "" {
 			serviceName = containerName
 		}
@@ -197,6 +197,7 @@ func ProjectFromDockerInspects(infos []container.InspectResponse, imageConfigs m
 
 // ─── 辅助函数 ───
 
+// serviceFromDockerInspect 由容器信息反推 compose 服务，与镜像默认值相同的配置不输出。
 func serviceFromDockerInspect(info container.InspectResponse, imageConfig *v1.DockerOCIImageConfig, containerDir, serviceName, containerName string) (types.ServiceConfig, types.Networks, types.Volumes, error) {
 	if info.ContainerJSONBase == nil || info.Config == nil || info.HostConfig == nil {
 		return types.ServiceConfig{}, nil, nil, fmt.Errorf("容器 inspect 数据不完整")
@@ -262,11 +263,12 @@ func serviceFromDockerInspect(info container.InspectResponse, imageConfig *v1.Do
 	applyInspectPorts(&svc, info, imageConfig)
 	projectVolumes := applyInspectVolumes(&svc, info, containerDir)
 	applyInspectResources(&svc, info)
-	applyInspectDeviceRequests(&svc, info)
+	applyInspectDevices(&svc, info)
 
 	return svc, projectNetworks, projectVolumes, nil
 }
 
+// dockerInspectName 返回容器名称，缺失时使用 ID。
 func dockerInspectName(info container.InspectResponse) string {
 	if info.ContainerJSONBase == nil {
 		return ""
@@ -282,14 +284,7 @@ func dockerLabel(info container.InspectResponse, key string) string {
 	return info.Config.Labels[key]
 }
 
-func dockerComposeServiceName(info container.InspectResponse) string {
-	return dockerLabel(info, ComposeServiceLabel)
-}
-
-func dockerComposeOneoff(info container.InspectResponse) bool {
-	return strings.EqualFold(dockerLabel(info, ComposeOneoffLabel), "true")
-}
-
+// applyInspectDNS 还原 DNS 配置。
 func applyInspectDNS(svc *types.ServiceConfig, info container.InspectResponse) {
 	if len(info.HostConfig.DNS) > 0 {
 		svc.DNS = info.HostConfig.DNS
@@ -319,6 +314,7 @@ func dockerSwarmManaged(info container.InspectResponse) bool {
 	return false
 }
 
+// applyInspectNetworks 还原网络配置，返回需要在项目级声明的网络。
 func applyInspectNetworks(svc *types.ServiceConfig, info container.InspectResponse, name string) types.Networks {
 	networkMode := string(info.HostConfig.NetworkMode)
 	var endpoints map[string]*network.EndpointSettings
@@ -359,6 +355,7 @@ func applyInspectNetworks(svc *types.ServiceConfig, info container.InspectRespon
 	return projectNetworks
 }
 
+// applyInspectPorts 还原端口发布与暴露端口，忽略镜像自带的暴露端口。
 func applyInspectPorts(svc *types.ServiceConfig, info container.InspectResponse, imageConfig *v1.DockerOCIImageConfig) {
 	seen := map[string]struct{}{}
 	for containerPort, bindings := range info.HostConfig.PortBindings {
@@ -404,6 +401,7 @@ func applyInspectPorts(svc *types.ServiceConfig, info container.InspectResponse,
 	})
 }
 
+// imageHasExposedPort 判断端口是否由镜像声明。
 func imageHasExposedPort(imageConfig *v1.DockerOCIImageConfig, port string) bool {
 	if imageConfig == nil || len(imageConfig.ExposedPorts) == 0 {
 		return false
@@ -452,6 +450,7 @@ func applyInspectVolumes(svc *types.ServiceConfig, info container.InspectRespons
 	return projectVolumes
 }
 
+// inspectMountSource 还原挂载来源，匿名卷返回空以便重建时复用原卷。
 func inspectMountSource(m container.MountPoint, containerDir string) string {
 	switch m.Type {
 	case mount.TypeBind:
@@ -466,6 +465,7 @@ func inspectMountSource(m container.MountPoint, containerDir string) string {
 	return m.Source
 }
 
+// relativeBindSource 将项目目录内的来源转换为相对路径，其余保持不变。
 func relativeBindSource(source, baseDir string) string {
 	if source == "" || baseDir == "" || !filepath.IsAbs(source) {
 		return source
@@ -482,6 +482,7 @@ func relativeBindSource(source, baseDir string) string {
 	return "." + string(filepath.Separator) + rel
 }
 
+// applyInspectResources 还原内存、CPU 与进程数限制。
 func applyInspectResources(svc *types.ServiceConfig, info container.InspectResponse) {
 	if info.HostConfig.Memory == 0 && info.HostConfig.NanoCPUs == 0 {
 		return
@@ -495,6 +496,7 @@ func applyInspectResources(svc *types.ServiceConfig, info container.InspectRespo
 	}
 }
 
+// int64Value 返回指针的值，nil 为 0。
 func int64Value(v *int64) int64 {
 	if v == nil {
 		return 0
@@ -502,6 +504,7 @@ func int64Value(v *int64) int64 {
 	return *v
 }
 
+// tmpfsToList 将 tmpfs 映射转换为 target:options 列表。
 func tmpfsToList(tmpfs map[string]string) types.StringList {
 	if len(tmpfs) == 0 {
 		return nil
@@ -517,6 +520,7 @@ func tmpfsToList(tmpfs map[string]string) types.StringList {
 	return result
 }
 
+// inspectUlimits 还原 ulimit 配置，软硬限制相同时使用单值形式。
 func inspectUlimits(ulimits []*container.Ulimit) map[string]*types.UlimitsConfig {
 	if len(ulimits) == 0 {
 		return nil
@@ -538,6 +542,7 @@ func inspectUlimits(ulimits []*container.Ulimit) map[string]*types.UlimitsConfig
 	return result
 }
 
+// inspectDeviceMappings 还原设备映射。
 func inspectDeviceMappings(devices []container.DeviceMapping) []types.DeviceMapping {
 	if len(devices) == 0 {
 		return nil
@@ -553,7 +558,8 @@ func inspectDeviceMappings(devices []container.DeviceMapping) []types.DeviceMapp
 	return result
 }
 
-func applyInspectDeviceRequests(svc *types.ServiceConfig, info container.InspectResponse) {
+// applyInspectDevices 将 GPU 等设备请求还原为资源预留。
+func applyInspectDevices(svc *types.ServiceConfig, info container.InspectResponse) {
 	if len(info.HostConfig.DeviceRequests) == 0 {
 		return
 	}
@@ -576,6 +582,7 @@ func applyInspectDeviceRequests(svc *types.ServiceConfig, info container.Inspect
 	}
 }
 
+// ensureDeploy 确保服务存在 deploy 配置。
 func ensureDeploy(svc *types.ServiceConfig) {
 	if svc.Deploy == nil {
 		svc.Deploy = &types.DeployConfig{}

@@ -192,12 +192,6 @@ func TestDockerNetworkPreflightBeforeSideEffects(t *testing.T) {
 func TestComposeServiceMiscHelpers(t *testing.T) {
 	svc, _, fake := newComposeEngineService(t)
 	ctx := t.Context()
-	if err := ProjectNameValidate("demo"); err != nil {
-		t.Fatalf("valid project name = %v", err)
-	}
-	if err := ProjectNameValidate("Bad Name"); err == nil {
-		t.Fatal("invalid project name accepted")
-	}
 	project := swarmTestProject(t, dockerRedeployContent)
 	if err := svc.imagesEnsure(ctx, project, false); err != nil {
 		t.Fatalf("imagesEnsure = %v", err)

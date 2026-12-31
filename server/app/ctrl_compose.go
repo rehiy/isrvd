@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	pkgCompose "isrvd/pkgs/compose"
 	"isrvd/server/config"
 	"isrvd/server/service/compose"
 )
@@ -26,6 +27,7 @@ func (app *App) defineComposeRoutes() []Route {
 	}
 }
 
+// composeDockerInspect 读取 Docker Compose 配置
 func (app *App) composeDockerInspect(c *gin.Context) {
 	name, ok := composeNameParam(c)
 	if !ok {
@@ -42,6 +44,7 @@ func (app *App) composeDockerInspect(c *gin.Context) {
 	respondResultMsg(c, "获取 compose 文件成功", detail, err)
 }
 
+// composeSwarmInspect 读取 Swarm Stack 配置
 func (app *App) composeSwarmInspect(c *gin.Context) {
 	name, ok := composeNameParam(c)
 	if !ok {
@@ -58,6 +61,7 @@ func (app *App) composeSwarmInspect(c *gin.Context) {
 	respondResultMsg(c, "获取 compose 文件成功", detail, err)
 }
 
+// composeDockerHistoryList 读取 Docker Compose 部署记录
 func (app *App) composeDockerHistoryList(c *gin.Context) {
 	name, ok := composeNameParam(c)
 	if !ok {
@@ -67,6 +71,7 @@ func (app *App) composeDockerHistoryList(c *gin.Context) {
 	respondResult(c, records, err)
 }
 
+// composeSwarmHistoryList 读取 Swarm Stack 部署记录
 func (app *App) composeSwarmHistoryList(c *gin.Context) {
 	name, ok := composeNameParam(c)
 	if !ok {
@@ -76,6 +81,7 @@ func (app *App) composeSwarmHistoryList(c *gin.Context) {
 	respondResult(c, records, err)
 }
 
+// composeDockerDeploy 部署 Docker Compose 应用
 func (app *App) composeDockerDeploy(c *gin.Context) {
 	req, ok := bindComposeDeployRequest(c)
 	if !ok {
@@ -85,6 +91,7 @@ func (app *App) composeDockerDeploy(c *gin.Context) {
 	respondResultMsg(c, "部署成功", result, err)
 }
 
+// composeSwarmDeploy 部署 Swarm Stack 应用
 func (app *App) composeSwarmDeploy(c *gin.Context) {
 	req, ok := bindComposeDeployRequest(c)
 	if !ok {
@@ -94,6 +101,7 @@ func (app *App) composeSwarmDeploy(c *gin.Context) {
 	respondResultMsg(c, "部署成功", result, err)
 }
 
+// composeDockerRedeploy 重新部署 Docker Compose 应用
 func (app *App) composeDockerRedeploy(c *gin.Context) {
 	var req compose.RedeployRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -108,6 +116,7 @@ func (app *App) composeDockerRedeploy(c *gin.Context) {
 	respondResultMsg(c, "重建成功", result, err)
 }
 
+// composeSwarmRedeploy 重新部署 Swarm Stack 应用
 func (app *App) composeSwarmRedeploy(c *gin.Context) {
 	var req compose.RedeployRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -124,9 +133,10 @@ func (app *App) composeSwarmRedeploy(c *gin.Context) {
 
 // ─── 辅助函数 ───
 
+// composeNameParam 读取并校验路径中的项目名，无效时已写出错误响应。
 func composeNameParam(c *gin.Context) (string, bool) {
 	name := c.Param("name")
-	if err := compose.ProjectNameValidate(name); err != nil {
+	if err := pkgCompose.ProjectNameValidate(name); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return "", false
 	}

@@ -110,7 +110,7 @@ func TestDockerCommandArrayPreservesInterpolatedArgument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec, err := ServiceToDockerCreateSpec(project, project.Services["app"])
+	spec, err := ServiceToDockerSpec(project, project.Services["app"])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestDockerSingleNetwork(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			project := &types.Project{Networks: types.Networks{"frontend": {Name: name}}}
 			svc := types.ServiceConfig{Name: "app", Image: "alpine", Networks: map[string]*types.ServiceNetworkConfig{"frontend": nil}}
-			spec, err := ServiceToDockerCreateSpec(project, svc)
+			spec, err := ServiceToDockerSpec(project, svc)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -150,20 +150,20 @@ func TestDockerRejectsUnsupportedNetworkOptions(t *testing.T) {
 	} {
 		t.Run(field, func(t *testing.T) {
 			svc := types.ServiceConfig{Name: "app", Image: "alpine", Networks: map[string]*types.ServiceNetworkConfig{"frontend": cfg}}
-			if _, err := ServiceToDockerCreateSpec(nil, svc); err == nil || !strings.Contains(err.Error(), field) {
+			if _, err := ServiceToDockerSpec(nil, svc); err == nil || !strings.Contains(err.Error(), field) {
 				t.Fatalf("network option %s not rejected: %v", field, err)
 			}
 		})
 	}
 	svc := types.ServiceConfig{Name: "app", Image: "alpine", NetworkMode: "service:other"}
-	if _, err := ServiceToDockerCreateSpec(nil, svc); err == nil || !strings.Contains(err.Error(), svc.NetworkMode) {
+	if _, err := ServiceToDockerSpec(nil, svc); err == nil || !strings.Contains(err.Error(), svc.NetworkMode) {
 		t.Fatalf("service network mode not rejected: %v", err)
 	}
 }
 
 func TestDockerHealthcheck(t *testing.T) {
 	project, svc := loadSpecProject(t)
-	spec, err := ServiceToDockerCreateSpec(project, svc)
+	spec, err := ServiceToDockerSpec(project, svc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,17 +171,17 @@ func TestDockerHealthcheck(t *testing.T) {
 		t.Fatalf("healthcheck did not survive conversion: %+v", h)
 	}
 	svc.HealthCheck = &types.HealthCheckConfig{Disable: true}
-	if disabled, err := ServiceToDockerCreateSpec(project, svc); err != nil || !reflect.DeepEqual(disabled.Config.Healthcheck.Test, []string{"NONE"}) {
+	if disabled, err := ServiceToDockerSpec(project, svc); err != nil || !reflect.DeepEqual(disabled.Config.Healthcheck.Test, []string{"NONE"}) {
 		t.Fatalf("disabled healthcheck not preserved: %+v, %v", disabled.Config, err)
 	}
 }
 
-func TestServiceToDockerCreateSpec(t *testing.T) {
+func TestServiceToDockerSpec(t *testing.T) {
 	project, svc := loadSpecProject(t)
-	if _, err := ServiceToDockerCreateSpec(project, types.ServiceConfig{Name: "empty"}); err == nil {
+	if _, err := ServiceToDockerSpec(project, types.ServiceConfig{Name: "empty"}); err == nil {
 		t.Fatal("service without image accepted")
 	}
-	spec, err := ServiceToDockerCreateSpec(project, svc)
+	spec, err := ServiceToDockerSpec(project, svc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +234,7 @@ func TestServiceToDockerCreateSpec(t *testing.T) {
 
 	named := svc
 	named.ContainerName = "demo-app"
-	namedSpec, err := ServiceToDockerCreateSpec(project, named)
+	namedSpec, err := ServiceToDockerSpec(project, named)
 	if err != nil || namedSpec.Name != "demo-app" {
 		t.Fatalf("container_name spec = %+v (%v)", namedSpec, err)
 	}

@@ -53,6 +53,17 @@ func DropDefaultDeployValues(deploy *types.DeployConfig) bool {
 	return deployConfigEmpty(deploy)
 }
 
+// DropDefaultPortValues 剥掉端口的 compose 默认值：protocol=tcp、mode=ingress。
+// 两个值被省略后 applySwarmPorts / applyDockerPorts 依然会补成同样的值。
+func DropDefaultPortValues(ports []types.ServicePortConfig) {
+	for i := range ports {
+		ports[i].Protocol = diffDefaultString(ports[i].Protocol, "tcp")
+		ports[i].Mode = diffDefaultString(ports[i].Mode, "ingress")
+	}
+}
+
+// ─── 辅助函数 ───
+
 // Docker 为未声明的滚动更新参数填入的默认值，取自 docker service create --help。
 const (
 	swarmUpdateParallelism   = 1
@@ -80,15 +91,6 @@ func dropDefaultUpdateConfig(config *types.UpdateConfig) *types.UpdateConfig {
 		return nil
 	}
 	return config
-}
-
-// DropDefaultPortValues 剥掉端口的 compose 默认值：protocol=tcp、mode=ingress。
-// 两个值被省略后 applySwarmPorts / applyDockerPorts 依然会补成同样的值。
-func DropDefaultPortValues(ports []types.ServicePortConfig) {
-	for i := range ports {
-		ports[i].Protocol = diffDefaultString(ports[i].Protocol, "tcp")
-		ports[i].Mode = diffDefaultString(ports[i].Mode, "ingress")
-	}
 }
 
 // dropEmptyResource 把 Swarm 填出来的全零 Limits/Reservations 视为未声明。

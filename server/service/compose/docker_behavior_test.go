@@ -166,7 +166,7 @@ func sampleInspect(id, name, project string) container.InspectResponse {
 	if project != "" {
 		labels[compose.ComposeProjectLabel] = project
 		labels[compose.ComposeServiceLabel] = "web"
-		labels[compose.ComposeContainerNumberLabel] = "1"
+		labels[compose.ComposeNumberLabel] = "1"
 	}
 	return container.InspectResponse{
 		ContainerJSONBase: &container.ContainerJSONBase{
@@ -470,7 +470,7 @@ func TestDockerVolumesAndNetworks(t *testing.T) {
 	spec := compose.DockerCreateSpec{
 		Name: "demo-web-1",
 		Config: &container.Config{Labels: map[string]string{
-			compose.ComposeServiceLabel: "web", compose.ComposeContainerNumberLabel: "1",
+			compose.ComposeServiceLabel: "web", compose.ComposeNumberLabel: "1",
 		}},
 		HostConfig: &container.HostConfig{Mounts: []mount.Mount{{Type: mount.TypeVolume, Target: "/data"}}},
 	}
@@ -491,7 +491,7 @@ func TestDockerVolumesAndNetworks(t *testing.T) {
 	if index := dockerPreviousService(spec, nil); index != -1 {
 		t.Fatalf("empty previous = %d", index)
 	}
-	if err := svc.dockerReuseAnonymousVolumes(ctx, []compose.DockerCreateSpec{spec}, previous); err != nil {
+	if err := svc.reuseAnonymousVolumes(ctx, []compose.DockerCreateSpec{spec}, previous); err != nil {
 		t.Fatal(err)
 	}
 	if spec.HostConfig.Mounts[0].Source != "volume-1" {
@@ -499,13 +499,13 @@ func TestDockerVolumesAndNetworks(t *testing.T) {
 	}
 	fake.failWith(http.MethodGet, "/volumes/volume-1", "volume failed")
 	spec.HostConfig.Mounts[0].Source = ""
-	if err := svc.dockerReuseAnonymousVolumes(ctx, []compose.DockerCreateSpec{spec}, previous); err == nil || !strings.Contains(err.Error(), "数据卷失败") {
+	if err := svc.reuseAnonymousVolumes(ctx, []compose.DockerCreateSpec{spec}, previous); err == nil || !strings.Contains(err.Error(), "数据卷失败") {
 		t.Fatalf("volume error = %v", err)
 	}
 	fake.clear(http.MethodGet, "/volumes/volume-1")
 	fake.set(http.MethodGet, "/volumes/volume-1", `{"Name":"volume-1","Labels":{}}`, 0)
 	spec.HostConfig.Mounts[0].Source = ""
-	if err := svc.dockerReuseAnonymousVolumes(ctx, []compose.DockerCreateSpec{spec}, previous); err != nil || spec.HostConfig.Mounts[0].Source != "" {
+	if err := svc.reuseAnonymousVolumes(ctx, []compose.DockerCreateSpec{spec}, previous); err != nil || spec.HostConfig.Mounts[0].Source != "" {
 		t.Fatalf("non-anonymous volume reused: %+v, %v", spec.HostConfig.Mounts, err)
 	}
 	info := previous[0]

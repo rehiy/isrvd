@@ -23,7 +23,7 @@ func TestProjectValidateRequiresName(t *testing.T) {
 			if tc.env != "" {
 				env = &tc.env
 			}
-			project, err := ProjectValidateWithoutEnvFiles(t.Context(), tc.yaml, env)
+			project, err := ProjectValidate(t.Context(), tc.yaml, env)
 			if tc.want == "" {
 				if err == nil {
 					t.Fatalf("expected error, got project %q", project.Name)

@@ -20,11 +20,11 @@ func newInspect(id, name, image string) container.InspectResponse {
 	return container.InspectResponse{ContainerJSONBase: &container.ContainerJSONBase{ID: id, Name: name, Image: image}}
 }
 
-func TestDockerImageConfigFromInspect(t *testing.T) {
+func TestDockerImageConfig(t *testing.T) {
 	cfg := imageConfig()
 	info := newInspect("", "", "sha256:abc")
 	info.Config = &container.Config{Image: "alpine:3"}
-	if got := DockerImageConfigFromInspect(t.Context(), info, nil); got != nil {
+	if got := DockerImageConfig(t.Context(), info, nil); got != nil {
 		t.Fatalf("nil resolver = %+v, want nil", got)
 	}
 
@@ -36,7 +36,7 @@ func TestDockerImageConfigFromInspect(t *testing.T) {
 		}
 		return nil, errors.New("not found")
 	}
-	if got := DockerImageConfigFromInspect(t.Context(), info, resolve); got != cfg || !reflect.DeepEqual(calls, []string{"alpine:3"}) {
+	if got := DockerImageConfig(t.Context(), info, resolve); got != cfg || !reflect.DeepEqual(calls, []string{"alpine:3"}) {
 		t.Fatalf("primary reference = %+v, calls = %v", got, calls)
 	}
 
@@ -48,7 +48,7 @@ func TestDockerImageConfigFromInspect(t *testing.T) {
 		}
 		return nil, errors.New("not found")
 	}
-	if got := DockerImageConfigFromInspect(t.Context(), info, fallback); got != cfg || !reflect.DeepEqual(calls, []string{"alpine:3", "sha256:abc"}) {
+	if got := DockerImageConfig(t.Context(), info, fallback); got != cfg || !reflect.DeepEqual(calls, []string{"alpine:3", "sha256:abc"}) {
 		t.Fatalf("fallback = %+v, calls = %v", got, calls)
 	}
 
@@ -57,17 +57,17 @@ func TestDockerImageConfigFromInspect(t *testing.T) {
 		calls = append(calls, ref)
 		return nil, errors.New("not found")
 	}
-	if got := DockerImageConfigFromInspect(t.Context(), info, never); got != nil || !reflect.DeepEqual(calls, []string{"alpine:3", "sha256:abc"}) {
+	if got := DockerImageConfig(t.Context(), info, never); got != nil || !reflect.DeepEqual(calls, []string{"alpine:3", "sha256:abc"}) {
 		t.Fatalf("unresolvable config = %+v, calls = %v", got, calls)
 	}
 	bare := newInspect("", "", "sha256:abc")
 	calls = nil
-	if got := DockerImageConfigFromInspect(t.Context(), bare, fallback); got != cfg || !reflect.DeepEqual(calls, []string{"sha256:abc"}) {
+	if got := DockerImageConfig(t.Context(), bare, fallback); got != cfg || !reflect.DeepEqual(calls, []string{"sha256:abc"}) {
 		t.Fatalf("config-less inspect = %+v, calls = %v", got, calls)
 	}
 }
 
-func TestDockerImageConfigMapFromInspects(t *testing.T) {
+func TestDockerImageConfigMap(t *testing.T) {
 	cfg := imageConfig()
 	var calls []string
 	resolve := func(_ context.Context, ref string) (*v1.DockerOCIImageConfig, error) {
@@ -78,14 +78,14 @@ func TestDockerImageConfigMapFromInspects(t *testing.T) {
 	first.Config = &container.Config{Image: "alpine:3"}
 	second.Config = &container.Config{Image: "alpine:3"}
 	infos := []container.InspectResponse{first, second, newInspect("", "", ""), newInspect("", "", "sha256:c")}
-	got := DockerImageConfigMapFromInspects(t.Context(), infos, resolve)
+	got := DockerImageConfigMap(t.Context(), infos, resolve)
 	if len(got) != 2 || got["alpine:3"] != cfg || got["sha256:a"] != cfg {
 		t.Fatalf("config map = %v", got)
 	}
 	if !reflect.DeepEqual(calls, []string{"alpine:3"}) {
 		t.Fatalf("resolver calls = %v, want one per image", calls)
 	}
-	if empty := DockerImageConfigMapFromInspects(t.Context(), infos, nil); len(empty) != 0 {
+	if empty := DockerImageConfigMap(t.Context(), infos, nil); len(empty) != 0 {
 		t.Fatalf("nil resolver map = %v, want empty", empty)
 	}
 }
@@ -257,7 +257,7 @@ func TestDockerInspectNetworkAddresses(t *testing.T) {
 			GlobalIPv6Address: "2001:db8::2",
 		},
 	}}
-	yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", dir, "")
+	yaml, err := DockerInspectsYAML(t.Context(), []container.InspectResponse{info}, nil, "demo", dir, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestDockerInspectDropsSwarmAssignedAddresses(t *testing.T) {
 					GlobalIPv6Address: "2001:db8::3",
 				},
 			}}
-			yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", t.TempDir(), "")
+			yaml, err := DockerInspectsYAML(t.Context(), []container.InspectResponse{info}, nil, "demo", t.TempDir(), "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -322,7 +322,7 @@ func TestDockerInspectIgnoresRuntimeInjectedValues(t *testing.T) {
 	info.NetworkSettings = &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
 		"demo_default": {Aliases: []string{"demo-web-1", "web", "abcdef123456", "extra"}},
 	}}
-	yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", t.TempDir(), "")
+	yaml, err := DockerInspectsYAML(t.Context(), []container.InspectResponse{info}, nil, "demo", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -360,7 +360,7 @@ func TestDockerComposeServiceAliasRoundTrip(t *testing.T) {
 	info.NetworkSettings = &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{
 		"demo_default": {Aliases: []string{"demo-web-1", "web"}},
 	}}
-	yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", dir, "")
+	yaml, err := DockerInspectsYAML(t.Context(), []container.InspectResponse{info}, nil, "demo", dir, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,7 +368,7 @@ func TestDockerComposeServiceAliasRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec, err := ServiceToDockerCreateSpec(project, project.Services["web"])
+	spec, err := ServiceToDockerSpec(project, project.Services["web"])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -399,7 +399,7 @@ func TestDockerInspectIgnoresEmptyIPAMConfig(t *testing.T) {
 			IPAddress:  "172.18.0.2",
 		},
 	}}
-	yaml, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", t.TempDir(), "")
+	yaml, err := DockerInspectsYAML(t.Context(), []container.InspectResponse{info}, nil, "demo", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,10 +410,10 @@ func TestDockerInspectIgnoresEmptyIPAMConfig(t *testing.T) {
 	}
 }
 
-func TestDockerProjectYAMLFromInspects(t *testing.T) {
+func TestDockerInspectsYAML(t *testing.T) {
 	dir := t.TempDir()
 	info := inspectFixture(dir)
-	yaml, err := DockerProjectYAMLFromInspect(t.Context(), info, func(context.Context, string) (*v1.DockerOCIImageConfig, error) {
+	yaml, err := DockerInspectYAML(t.Context(), info, func(context.Context, string) (*v1.DockerOCIImageConfig, error) {
 		return imageConfig(), nil
 	}, dir, "")
 	if err != nil {
@@ -432,7 +432,7 @@ func TestDockerProjectYAMLFromInspects(t *testing.T) {
 		t.Fatalf("generated yaml is not loadable: %v", err)
 	}
 
-	joined, err := DockerProjectYAMLFromInspects(t.Context(), []container.InspectResponse{info}, nil, "demo", dir, "")
+	joined, err := DockerInspectsYAML(t.Context(), []container.InspectResponse{info}, nil, "demo", dir, "")
 	if err != nil || !strings.Contains(joined, "name: demo") {
 		t.Fatalf("multi-inspect yaml = %s (%v)", joined, err)
 	}
@@ -514,18 +514,13 @@ func TestInspectPathAndNameHelpers(t *testing.T) {
 	if got := dockerInspectName(newInspect("id", "", "")); got != "id" {
 		t.Fatalf("nameless inspect = %q", got)
 	}
-	if got := dockerComposeServiceName(container.InspectResponse{}); got != "" {
+	if got := dockerLabel(container.InspectResponse{}, ComposeServiceLabel); got != "" {
 		t.Fatalf("config-less service name = %q", got)
 	}
 	info := inspectFixture(dir)
 	info.Config.Labels[ComposeServiceLabel] = "api"
-	info.Config.Labels[ComposeOneoffLabel] = "TRUE"
-	if dockerComposeServiceName(info) != "api" || !dockerComposeOneoff(info) {
-		t.Fatal("compose labels were not read")
-	}
-	info.Config.Labels[ComposeOneoffLabel] = "False"
-	if dockerComposeOneoff(info) {
-		t.Fatal("oneoff=False treated as oneoff")
+	if got := dockerLabel(info, ComposeServiceLabel); got != "api" {
+		t.Fatalf("service name = %q", got)
 	}
 }
 
@@ -541,7 +536,7 @@ func TestDockerInspectKeepsExtraNetworksForPreflight(t *testing.T) {
 	if len(svc.Networks) != 2 || svc.NetworkMode != "" {
 		t.Fatalf("runtime networks were hidden by the bridge mode: %+v", svc)
 	}
-	if _, err := ServiceToDockerCreateSpec(project, svc); err == nil {
+	if _, err := ServiceToDockerSpec(project, svc); err == nil {
 		t.Fatal("redeploy would silently replace a multi-network container")
 	}
 }

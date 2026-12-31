@@ -11,11 +11,12 @@ import (
 	"github.com/docker/docker/api/types/container"
 )
 
+// Docker Compose 写在容器上的归属标签。
 const (
-	ComposeProjectLabel         = "com.docker.compose.project"
-	ComposeServiceLabel         = "com.docker.compose.service"
-	ComposeContainerNumberLabel = "com.docker.compose.container-number"
-	ComposeOneoffLabel          = "com.docker.compose.oneoff"
+	ComposeProjectLabel = "com.docker.compose.project"
+	ComposeServiceLabel = "com.docker.compose.service"
+	ComposeNumberLabel  = "com.docker.compose.container-number"
+	ComposeOneoffLabel  = "com.docker.compose.oneoff"
 )
 
 // ProjectNetworks 按实际名称保留项目网络的归属与驱动。具名 network_mode 引用现有网络。

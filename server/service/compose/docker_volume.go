@@ -12,8 +12,8 @@ import (
 	"isrvd/pkgs/compose"
 )
 
-// dockerReuseAnonymousVolumes 为新配置中仍是匿名卷的目标复用旧服务的数据卷。
-func (s *Service) dockerReuseAnonymousVolumes(ctx context.Context, specs []compose.DockerCreateSpec, previous []container.InspectResponse) error {
+// reuseAnonymousVolumes 为新配置中仍是匿名卷的目标复用旧服务的数据卷。
+func (s *Service) reuseAnonymousVolumes(ctx context.Context, specs []compose.DockerCreateSpec, previous []container.InspectResponse) error {
 	const anonymousLabel = "com.docker.volume.anonymous"
 	for _, spec := range specs {
 		index := dockerPreviousService(spec, previous)
@@ -43,6 +43,8 @@ func (s *Service) dockerReuseAnonymousVolumes(ctx context.Context, specs []compo
 	return nil
 }
 
+// ─── 辅助函数 ───
+
 // 同名同服务优先；容器改名时用服务标签与主副本编号匹配，该候选必须唯一。
 func dockerPreviousService(spec compose.DockerCreateSpec, previous []container.InspectResponse) int {
 	service := spec.Config.Labels[compose.ComposeServiceLabel]
@@ -56,7 +58,7 @@ func dockerPreviousService(spec compose.DockerCreateSpec, previous []container.I
 	candidate := -1
 	for i, old := range previous {
 		labels := old.Config.Labels
-		number := labels[compose.ComposeContainerNumberLabel]
+		number := labels[compose.ComposeNumberLabel]
 		if labels[compose.ComposeServiceLabel] != service || (number != "1" && number != "") {
 			continue
 		}

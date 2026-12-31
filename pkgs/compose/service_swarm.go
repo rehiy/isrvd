@@ -108,6 +108,7 @@ func ServiceToSwarmSpec(project *types.Project, svc types.ServiceConfig) (swarm.
 
 // ==================== Swarm task/service mapping ====================
 
+// applySwarmMode 应用部署模式与副本数，默认 1 个副本。
 func applySwarmMode(svc types.ServiceConfig, spec *swarm.ServiceSpec) {
 	replicas := uint64(1)
 	if svc.Deploy != nil {
@@ -122,6 +123,7 @@ func applySwarmMode(svc types.ServiceConfig, spec *swarm.ServiceSpec) {
 	spec.Mode = swarm.ServiceMode{Replicated: &swarm.ReplicatedService{Replicas: &replicas}}
 }
 
+// applySwarmNetworks 按优先级应用网络及别名。
 func applySwarmNetworks(project *types.Project, svc types.ServiceConfig, spec *swarm.ServiceSpec) {
 	for _, k := range svc.NetworksByPriority() {
 		network := swarm.NetworkAttachmentConfig{Target: resolveNetworkName(project, k)}
@@ -132,6 +134,7 @@ func applySwarmNetworks(project *types.Project, svc types.ServiceConfig, spec *s
 	}
 }
 
+// applySwarmPolicies 应用重启与更新策略，未配置 deploy.restart_policy 时由 restart 推导。
 func applySwarmPolicies(svc types.ServiceConfig, spec *swarm.ServiceSpec) error {
 	if svc.Deploy == nil || svc.Deploy.RestartPolicy == nil {
 		policy, attempts, hasAttempts := strings.Cut(svc.Restart, ":")
@@ -173,6 +176,7 @@ func applySwarmPolicies(svc types.ServiceConfig, spec *swarm.ServiceSpec) error 
 	return nil
 }
 
+// applySwarmPorts 应用端口发布配置，未指定发布端口时与目标端口相同。
 func applySwarmPorts(svc types.ServiceConfig, spec *swarm.ServiceSpec) {
 	for _, p := range svc.Ports {
 		if p.Target == 0 {
@@ -203,6 +207,7 @@ func applySwarmPorts(svc types.ServiceConfig, spec *swarm.ServiceSpec) {
 	}
 }
 
+// applySwarmVolumes 应用挂载配置，命名卷使用项目中声明的实际名称。
 func applySwarmVolumes(project *types.Project, svc types.ServiceConfig, spec *swarm.ServiceSpec) {
 	for _, volume := range svc.Volumes {
 		if volume.Source == "" || volume.Target == "" {
@@ -224,6 +229,7 @@ func applySwarmVolumes(project *types.Project, svc types.ServiceConfig, spec *sw
 	}
 }
 
+// applySwarmPlacement 应用调度约束、分布偏好与单节点副本上限。
 func applySwarmPlacement(svc types.ServiceConfig, spec *swarm.ServiceSpec) {
 	if svc.Deploy == nil {
 		return
@@ -240,6 +246,7 @@ func applySwarmPlacement(svc types.ServiceConfig, spec *swarm.ServiceSpec) {
 	}
 }
 
+// applySwarmResources 应用资源限制与预留。
 func applySwarmResources(svc types.ServiceConfig, spec *swarm.ServiceSpec) {
 	if svc.Deploy == nil {
 		return
@@ -268,6 +275,7 @@ func applySwarmResources(svc types.ServiceConfig, spec *swarm.ServiceSpec) {
 
 // ==================== Swarm value converters ====================
 
+// swarmUpdateConfig 转换更新策略，未填写并行数时默认为 1。
 func swarmUpdateConfig(config *types.UpdateConfig) *swarm.UpdateConfig {
 	if config == nil {
 		return nil
@@ -287,6 +295,7 @@ func swarmUpdateConfig(config *types.UpdateConfig) *swarm.UpdateConfig {
 	}
 }
 
+// swarmHosts 将主机映射转换为有序的 "IP 主机名" 列表。
 func swarmHosts(hosts types.HostsList) []string {
 	if len(hosts) == 0 {
 		return nil

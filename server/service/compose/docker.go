@@ -62,7 +62,7 @@ func (s *Service) DockerInspect(ctx context.Context, name string, forceRuntime b
 	projectName := s.dockerProjectName(ctx, name, root)
 	var standaloneID string
 	detail, err := inspectComposeConfig(filepath.Join(root, projectName), projectName, forceRuntime, func(envContent string) (string, error) {
-		if content, ok, err := s.dockerProjectContentFromContainers(ctx, projectName, root, envContent); ok || err != nil {
+		if content, ok, err := s.dockerProjectContent(ctx, projectName, root, envContent); ok || err != nil {
 			return content, err
 		}
 
@@ -70,15 +70,15 @@ func (s *Service) DockerInspect(ctx context.Context, name string, forceRuntime b
 		if err != nil {
 			return "", fmt.Errorf("compose 文件不存在且读取运行态失败: %w", err)
 		}
-		compose.DockerOverlayAddressesFilter(ctx, s.docker.NetworkInspect, info)
-		content, err := compose.DockerProjectYAMLFromInspect(ctx, info, s.docker.ImageConfig, filepath.Join(root, name), envContent)
+		compose.DockerOverlayFilter(ctx, s.docker.NetworkInspect, info)
+		content, err := compose.DockerInspectYAML(ctx, info, s.docker.ImageConfig, filepath.Join(root, name), envContent)
 		if err != nil {
 			return "", err
 		}
 		if info.Config.Labels[compose.ComposeProjectLabel] == "" {
 			standaloneID = info.ID
 		}
-		return withGeneratedHeader(content), nil
+		return generatedHeader + content, nil
 	})
 	if err == nil {
 		detail.standaloneID = standaloneID
@@ -124,7 +124,7 @@ func (s *Service) DockerRedeploy(ctx context.Context, name string, req RedeployR
 	if err := s.dockerCheckNames(ctx, specs, previous); err != nil {
 		return nil, err
 	}
-	if err := s.dockerReuseAnonymousVolumes(ctx, specs, previous); err != nil {
+	if err := s.reuseAnonymousVolumes(ctx, specs, previous); err != nil {
 		return nil, err
 	}
 	if err := s.imagesEnsure(ctx, project, req.ForcePull); err != nil {
@@ -170,23 +170,7 @@ func (s *Service) DockerRedeploy(ctx context.Context, name string, req RedeployR
 	return &DeployResult{ProjectName: name, Items: items, InstallDir: installDir}, nil
 }
 
-func dockerCreateSpecs(project *types.Project) ([]compose.DockerCreateSpec, error) {
-	seen := make(map[string]bool, len(project.Services))
-	specs := make([]compose.DockerCreateSpec, 0, len(project.Services))
-	for _, svc := range project.Services {
-		spec, err := compose.ServiceToDockerCreateSpec(project, svc)
-		if err != nil {
-			return nil, fmt.Errorf("服务 %s 预检失败: %w", svc.Name, err)
-		}
-		if seen[spec.Name] {
-			return nil, fmt.Errorf("重部署预检失败: 容器名称 %s 重复", spec.Name)
-		}
-		seen[spec.Name] = true
-		specs = append(specs, spec)
-	}
-	return specs, nil
-}
-
+// dockerCheckNames 预检容器名称是否被项目以外的容器占用。
 func (s *Service) dockerCheckNames(ctx context.Context, specs []compose.DockerCreateSpec, previous []container.InspectResponse) error {
 	owned := make(map[string]bool, len(previous))
 	for _, item := range previous {
@@ -261,7 +245,8 @@ func (s *Service) dockerProjectName(ctx context.Context, name, root string) stri
 	return name
 }
 
-func (s *Service) dockerProjectContentFromContainers(ctx context.Context, projectName, root string, envContent string) (string, bool, error) {
+// dockerProjectContent 由运行中的容器反推 compose 内容，没有对应容器时返回 false。
+func (s *Service) dockerProjectContent(ctx context.Context, projectName, root string, envContent string) (string, bool, error) {
 	infos, err := s.docker.ContainerListByLabel(ctx, compose.ComposeProjectLabel, projectName)
 	if err != nil {
 		return "", false, err
@@ -270,10 +255,30 @@ func (s *Service) dockerProjectContentFromContainers(ctx context.Context, projec
 		return "", false, nil
 	}
 
-	compose.DockerOverlayAddressesFilter(ctx, s.docker.NetworkInspect, infos...)
-	content, err := compose.DockerProjectYAMLFromInspects(ctx, infos, s.docker.ImageConfig, projectName, filepath.Join(root, projectName), envContent)
+	compose.DockerOverlayFilter(ctx, s.docker.NetworkInspect, infos...)
+	content, err := compose.DockerInspectsYAML(ctx, infos, s.docker.ImageConfig, projectName, filepath.Join(root, projectName), envContent)
 	if err != nil {
 		return "", true, err
 	}
-	return withGeneratedHeader(content), true, nil
+	return generatedHeader + content, true, nil
+}
+
+// ─── 辅助函数 ───
+
+// dockerCreateSpecs 生成全部服务的容器创建参数，并拒绝重复的容器名称。
+func dockerCreateSpecs(project *types.Project) ([]compose.DockerCreateSpec, error) {
+	seen := make(map[string]bool, len(project.Services))
+	specs := make([]compose.DockerCreateSpec, 0, len(project.Services))
+	for _, svc := range project.Services {
+		spec, err := compose.ServiceToDockerSpec(project, svc)
+		if err != nil {
+			return nil, fmt.Errorf("服务 %s 预检失败: %w", svc.Name, err)
+		}
+		if seen[spec.Name] {
+			return nil, fmt.Errorf("重部署预检失败: 容器名称 %s 重复", spec.Name)
+		}
+		seen[spec.Name] = true
+		specs = append(specs, spec)
+	}
+	return specs, nil
 }

@@ -8,6 +8,23 @@ import (
 	"github.com/moby/docker-image-spec/specs-go/v1"
 )
 
+// DropGeneratedLabels 返回移除运行时注入标签后的副本，结果为空时返回 nil。
+func DropGeneratedLabels(labels map[string]string) map[string]string {
+	if len(labels) == 0 {
+		return nil
+	}
+	result := make(map[string]string, len(labels))
+	for key, value := range labels {
+		if !isGeneratedLabel(key) {
+			result[key] = value
+		}
+	}
+	if len(result) == 0 {
+		return nil
+	}
+	return result
+}
+
 // ─── 辅助函数 ───
 
 // diffCmd 若容器 CMD 与镜像默认 CMD 相同则返回 nil（不写入 compose）
@@ -46,7 +63,7 @@ func diffLabels(containerLabels map[string]string, imageConfig *v1.DockerOCIImag
 	}
 	var result map[string]string
 	for k, v := range containerLabels {
-		if ignoreGeneratedDockerLabel(k) {
+		if isGeneratedLabel(k) {
 			continue
 		}
 		if imageConfig != nil && imageConfig.Labels != nil {
@@ -66,30 +83,14 @@ func diffLabels(containerLabels map[string]string, imageConfig *v1.DockerOCIImag
 // Compose/Swarm 元数据、stack 命名空间，以及 isrvd 自身的部署记账。
 var generatedLabelPrefixes = []string{"com.docker.compose.", "com.docker.swarm.", "com.docker.stack.", "io.isrvd."}
 
-func ignoreGeneratedDockerLabel(key string) bool {
+// isGeneratedLabel 判断标签是否由部署工具自动生成。
+func isGeneratedLabel(key string) bool {
 	for _, prefix := range generatedLabelPrefixes {
 		if strings.HasPrefix(key, prefix) {
 			return true
 		}
 	}
 	return false
-}
-
-// DropGeneratedLabels 返回移除运行时注入标签后的副本，结果为空时返回 nil。
-func DropGeneratedLabels(labels map[string]string) map[string]string {
-	if len(labels) == 0 {
-		return nil
-	}
-	result := make(map[string]string, len(labels))
-	for key, value := range labels {
-		if !ignoreGeneratedDockerLabel(key) {
-			result[key] = value
-		}
-	}
-	if len(result) == 0 {
-		return nil
-	}
-	return result
 }
 
 // diffString 若容器字段值与镜像默认值相同则返回空字符串（不写入 compose）

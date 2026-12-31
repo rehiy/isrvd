@@ -24,9 +24,12 @@ import (
 )
 
 const (
-	historyLimit         = 10
+	// historyLimit 是每个项目保留的部署记录数。
+	historyLimit = 10
+	// historySnapshotBytes 是单份部署快照的上限，超出时返回错误。
 	historySnapshotBytes = 512 << 10
-	historyStorageBytes  = 1 << 20
+	// historyStorageBytes 是每个项目部署记录的总大小上限。
+	historyStorageBytes = 1 << 20
 )
 
 // HistoryRecord 的配置快照只加密落盘，不随列表返回。
@@ -52,6 +55,7 @@ func (s *Service) HistoryList(ctx context.Context, target, name string) ([]Histo
 	return records, err
 }
 
+// historyList 返回项目的部署历史，没有记录时为空列表。
 func (s *Service) historyList(ctx context.Context, target, name string) ([]HistoryRecord, error) {
 	s.historyMu.Lock()
 	defer s.historyMu.Unlock()
@@ -89,6 +93,7 @@ func (s *Service) historyBegin(ctx context.Context, target, name string, current
 	return s.historyAppend(ctx, target, name, "snapshot", true, current)
 }
 
+// historyFinish 在操作结束后记录历史，成功时附带当前配置快照。
 func (s *Service) historyFinish(ctx context.Context, target, name, action string, success bool) {
 	var detail *ConfigDetail
 	var err error
@@ -113,6 +118,7 @@ func (s *Service) historyFinish(ctx context.Context, target, name, action string
 	}
 }
 
+// historyAppend 追加历史记录；snapshot 操作的内容与最近一条相同时跳过。
 func (s *Service) historyAppend(ctx context.Context, target, name, action string, success bool, detail *ConfigDetail) error {
 	s.historyMu.Lock()
 	defer s.historyMu.Unlock()
@@ -158,6 +164,7 @@ func (s *Service) historyAppend(ctx context.Context, target, name, action string
 	return s.historySave(ctx, store, target, name, records)
 }
 
+// historyProjectName 校验目标与项目名，并返回实际使用的项目名。
 func (s *Service) historyProjectName(ctx context.Context, target, name string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -235,6 +242,7 @@ func (s *Service) historyStore(ctx context.Context, target, name string) (*cstor
 	return store, records, nil
 }
 
+// historySave 保存版本文件与历史索引，失败时清理本次新建的版本文件。
 func (s *Service) historySave(ctx context.Context, store *cstore.TypedStore[[]HistoryRecord], target, name string, records []HistoryRecord) error {
 	created := []string{}
 	committed := false
@@ -301,6 +309,7 @@ func (s *Service) historyCleanup(target, name string, records []HistoryRecord) {
 	}
 }
 
+// historyVersionStore 读取指定版本的历史记录及其存储，并校验记录 ID。
 func (s *Service) historyVersionStore(ctx context.Context, target, name, id string) (*cstore.TypedStore[*HistoryRecord], *HistoryRecord, error) {
 	if err := compose.ProjectNameValidate(id); err != nil {
 		return nil, nil, err
@@ -321,6 +330,7 @@ func (s *Service) historyVersionStore(ctx context.Context, target, name, id stri
 
 // ─── 辅助函数 ───
 
+// historyFileStore 打开项目目录下的历史存储，拒绝符号链接以防越出目录。
 func historyFileStore(dir, file string) (cstore.Store, error) {
 	for _, path := range []string{dir, filepath.Join(dir, file)} {
 		info, err := os.Lstat(path)
@@ -334,10 +344,12 @@ func historyFileStore(dir, file string) (cstore.Store, error) {
 	return cstore.Open(dir)
 }
 
+// historyVersionFile 返回历史版本的文件名。
 func historyVersionFile(target, id string) string {
 	return "compose." + target + "-" + id
 }
 
+// historyOpen 解密历史快照，密文与目标、项目及版本绑定。
 func historyOpen(target, name string, record HistoryRecord) (*ConfigDetail, error) {
 	aead, err := historyAEAD()
 	if err != nil {
@@ -358,10 +370,12 @@ func historyOpen(target, name string, record HistoryRecord) (*ConfigDetail, erro
 	return &detail, nil
 }
 
+// historyKey 返回历史索引的存储键，对目标与项目名取摘要以得到安全的文件名。
 func historyKey(target, name string) string {
 	return fmt.Sprintf("compose-%x.yml", sha256.Sum256([]byte(target+":"+name)))
 }
 
+// historyAEAD 由 DataSecret 派生历史快照的加密器。
 func historyAEAD() (cipher.AEAD, error) {
 	key := sha256.Sum256([]byte("isrvd-compose:" + config.Current().Server.DataSecret))
 	return secure.NewAESGCM(key[:])

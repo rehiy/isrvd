@@ -169,11 +169,11 @@ func TestProjectFromSwarmInspectBranches(t *testing.T) {
 	if got := swarmExtraHostsToMap([]string{"1.2.3.4 host1"}); got["host1"][0] != "1.2.3.4" {
 		t.Fatalf("hosts = %+v", got)
 	}
-	if swarmUpdateConfigToCompose(nil) != nil {
+	if composeUpdateConfig(nil) != nil {
 		t.Fatal("nil update config produced a value")
 	}
 	parallelism := uint64(2)
-	if got := swarmUpdateConfigToCompose(&swarm.UpdateConfig{Parallelism: parallelism, Delay: time.Second, Order: "start-first"}); got == nil || *got.Parallelism != 2 || got.Order != "start-first" {
+	if got := composeUpdateConfig(&swarm.UpdateConfig{Parallelism: parallelism, Delay: time.Second, Order: "start-first"}); got == nil || *got.Parallelism != 2 || got.Order != "start-first" {
 		t.Fatalf("update config = %+v", got)
 	}
 	dir := t.TempDir()

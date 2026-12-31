@@ -72,14 +72,14 @@ func TestDiffLabelsDropsGeneratedAndInherited(t *testing.T) {
 	}
 }
 
-func TestIgnoreGeneratedDockerLabel(t *testing.T) {
+func TestIsGeneratedLabel(t *testing.T) {
 	for _, key := range []string{ComposeProjectLabel, "com.docker.compose.oneoff", "com.docker.swarm.node"} {
-		if !ignoreGeneratedDockerLabel(key) {
+		if !isGeneratedLabel(key) {
 			t.Fatalf("%q should be ignored", key)
 		}
 	}
 	for _, key := range []string{"", "maintainer", "com.docker.composeX"} {
-		if ignoreGeneratedDockerLabel(key) {
+		if isGeneratedLabel(key) {
 			t.Fatalf("%q should be kept", key)
 		}
 	}
@@ -138,8 +138,8 @@ func TestEnvSliceRoundTrip(t *testing.T) {
 func TestBuildServiceLabels(t *testing.T) {
 	project := &types.Project{Name: "demo"}
 	svc := types.ServiceConfig{Name: "api", Labels: types.Labels{"tier": "backend"}}
-	got := buildServiceLabels(project, svc, map[string]string{ComposeContainerNumberLabel: "1"})
-	if got[ComposeProjectLabel] != "demo" || got[ComposeServiceLabel] != "api" || got["tier"] != "backend" || got[ComposeContainerNumberLabel] != "1" {
+	got := buildServiceLabels(project, svc, map[string]string{ComposeNumberLabel: "1"})
+	if got[ComposeProjectLabel] != "demo" || got[ComposeServiceLabel] != "api" || got["tier"] != "backend" || got[ComposeNumberLabel] != "1" {
 		t.Fatalf("labels = %v", got)
 	}
 	if _, ok := svc.Labels[ComposeProjectLabel]; ok {

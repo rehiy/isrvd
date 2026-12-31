@@ -24,8 +24,8 @@ import (
 )
 
 const (
-	// swarmServiceRemoveTimeout 等待旧服务从集群状态中彻底消失的超时时间。
-	swarmServiceRemoveTimeout = 10 * time.Second
+	// swarmRemoveTimeout 等待旧服务从集群状态中彻底消失的超时时间。
+	swarmRemoveTimeout = 10 * time.Second
 	// swarmUpdateTokenLabel 跟踪本次应用更新，仅用于核对状态与回滚资格。
 	swarmUpdateTokenLabel = "io.isrvd.compose.update-token"
 )
@@ -118,31 +118,12 @@ func (s *Service) SwarmInspect(ctx context.Context, name string, forceRuntime bo
 		if err != nil {
 			return "", err
 		}
-		return withGeneratedHeader(string(data)), nil
+		return generatedHeader + string(data), nil
 	})
 	if err == nil {
 		detail.standaloneID = standaloneID
 	}
 	return detail, err
-}
-
-// swarmRuntimeProject 在 SDK 转换结果上剥离运行时注入的标签和默认值，只保留用户声明的部分。
-func swarmRuntimeProject(service swarm.Service, installDir string) (*types.Project, error) {
-	project, err := compose.ProjectFromSwarmInspect(service, installDir)
-	if err != nil {
-		return nil, err
-	}
-	for name, config := range project.Services {
-		if config.Deploy != nil {
-			config.Deploy.Labels = compose.DropGeneratedLabels(config.Deploy.Labels)
-			if compose.DropDefaultDeployValues(config.Deploy) {
-				config.Deploy = nil
-			}
-		}
-		compose.DropDefaultPortValues(config.Ports)
-		project.Services[name] = config
-	}
-	return project, nil
 }
 
 // SwarmRedeploy 更新 Swarm Compose 项目。
@@ -259,8 +240,6 @@ func (s *Service) swarmProjectName(ctx context.Context, name, root string) (stri
 	return name, nil
 }
 
-// ─── 辅助函数 ───
-
 // swarmServicesCreate 批量创建 project 中的所有 Swarm 服务，失败时回滚已创建的服务。
 func (s *Service) swarmServicesCreate(ctx context.Context, project *types.Project) (_ []string, resultErr error) {
 	networks, err := s.ensureNetworks(ctx, project, "overlay")
@@ -277,7 +256,7 @@ func (s *Service) swarmServicesCreate(ctx context.Context, project *types.Projec
 		defer cancel()
 		var errs []error
 		for _, id := range createdIDs {
-			if err := s.swarm.ServiceRemoveAndWait(cleanupCtx, id, swarmServiceRemoveTimeout); err != nil {
+			if err := s.swarm.ServiceRemoveAndWait(cleanupCtx, id, swarmRemoveTimeout); err != nil {
 				logman.Warn("Rollback remove service failed", "id", id, "error", err)
 				errs = append(errs, err)
 			}
@@ -356,7 +335,7 @@ func (s *Service) swarmServicesReconcile(ctx context.Context, project, original 
 			}
 		}
 		for i := len(created) - 1; i >= 0; i-- {
-			if err := s.swarm.ServiceRemoveAndWait(cleanupCtx, created[i], swarmServiceRemoveTimeout); err != nil {
+			if err := s.swarm.ServiceRemoveAndWait(cleanupCtx, created[i], swarmRemoveTimeout); err != nil {
 				errs = append(errs, err)
 			}
 		}
@@ -447,7 +426,7 @@ func (s *Service) swarmServicesReconcile(ctx context.Context, project, original 
 		if current.Version.Index != previous.Version.Index {
 			return nil, withRollback(fmt.Errorf("移除服务 %s 前状态已变化", name))
 		}
-		if err := s.swarm.ServiceRemoveAndWait(ctx, previous.ID, swarmServiceRemoveTimeout); err != nil {
+		if err := s.swarm.ServiceRemoveAndWait(ctx, previous.ID, swarmRemoveTimeout); err != nil {
 			cleanupCtx, cancel := cleanupContext(ctx)
 			_, inspectErr := s.swarm.ServiceInspectRaw(cleanupCtx, previous.ID)
 			cancel()
@@ -459,6 +438,27 @@ func (s *Service) swarmServicesReconcile(ctx context.Context, project, original 
 		removed = append(removed, previous)
 	}
 	return items, nil
+}
+
+// ─── 辅助函数 ───
+
+// swarmRuntimeProject 在 SDK 转换结果上剥离运行时注入的标签和默认值，只保留用户声明的部分。
+func swarmRuntimeProject(service swarm.Service, installDir string) (*types.Project, error) {
+	project, err := compose.ProjectFromSwarmInspect(service, installDir)
+	if err != nil {
+		return nil, err
+	}
+	for name, config := range project.Services {
+		if config.Deploy != nil {
+			config.Deploy.Labels = compose.DropGeneratedLabels(config.Deploy.Labels)
+			if compose.DropDefaultDeployValues(config.Deploy) {
+				config.Deploy = nil
+			}
+		}
+		compose.DropDefaultPortValues(config.Ports)
+		project.Services[name] = config
+	}
+	return project, nil
 }
 
 // swarmServiceSpecMatches 判断服务规格是否与原项目一致。
@@ -474,6 +474,7 @@ func swarmServiceSpecMatches(original *types.Project, name string, spec swarm.Se
 	return err == nil && reflect.DeepEqual(oldSpec, spec)
 }
 
+// swarmUpdateConfirmed 判断更新是否由本次请求写入：令牌一致且上一版配置匹配。
 func swarmUpdateConfirmed(before swarm.ServiceSpec, after swarm.Service, token string) bool {
 	return after.Spec.Labels[swarmUpdateTokenLabel] == token && swarmPreviousSpecMatches(before, after.PreviousSpec)
 }

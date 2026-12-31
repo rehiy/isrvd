@@ -57,14 +57,14 @@ func ProjectLoadContent(ctx context.Context, content, workingDir, projectName st
 	return loadProjectContent(ctx, content, workingDir, projectName, true, envContent, false)
 }
 
-// ProjectValidateWithoutEnvFiles 在不读取 services.env_file 的前提下校验 Compose 结构，
+// ProjectValidate 在不读取 services.env_file 的前提下校验 Compose 结构，
 // 要求显式指定非空项目名。
 // 用于部署落盘前预检；env_file 仅在文件就位后的正式加载阶段解析。
-func ProjectValidateWithoutEnvFiles(ctx context.Context, content string, envContent *string) (*types.Project, error) {
+func ProjectValidate(ctx context.Context, content string, envContent *string) (*types.Project, error) {
 	if content == "" {
 		return nil, fmt.Errorf("compose 内容为空")
 	}
-	env, err := projectEnvironmentWithEnvFile(ctx, nil, envContent, "")
+	env, err := projectEnvWithFile(ctx, nil, envContent, "")
 	if err != nil {
 		return nil, err
 	}
@@ -101,8 +101,8 @@ func HasProjectName(content string) bool {
 
 // loadProjectContent 从 yaml 文本加载 compose 项目，并合并指定的 .env 内容到插值环境。
 // envContent 为 nil 时读取 workingDir/.env；非 nil 时替代该文件，空字符串表示清空。
-// skipServiceEnvironmentResolution 为 true 时不合并 services.environment/env_file。
-func loadProjectContent(ctx context.Context, content, workingDir, projectName string, resolvePaths bool, envContent *string, skipServiceEnvironmentResolution bool) (*types.Project, error) {
+// skipServiceEnv 为 true 时不合并 services.environment/env_file。
+func loadProjectContent(ctx context.Context, content, workingDir, projectName string, resolvePaths bool, envContent *string, skipServiceEnv bool) (*types.Project, error) {
 	if content == "" {
 		return nil, fmt.Errorf("compose 内容为空")
 	}
@@ -111,7 +111,7 @@ func loadProjectContent(ctx context.Context, content, workingDir, projectName st
 		return nil, err
 	}
 
-	env, err := projectEnvironmentWithEnvFile(ctx, nil, envContent, workingDir)
+	env, err := projectEnvWithFile(ctx, nil, envContent, workingDir)
 	if err != nil {
 		return nil, err
 	}
@@ -128,9 +128,9 @@ func loadProjectContent(ctx context.Context, content, workingDir, projectName st
 	}
 
 	project, err := loadProjectWithOptions(ctx, details, projectName, resolvePaths, projectName != "", func(o *loader.Options) {
-		o.SkipResolveEnvironment = skipServiceEnvironmentResolution || envContent != nil
+		o.SkipResolveEnvironment = skipServiceEnv || envContent != nil
 	})
-	if err != nil || envContent == nil || skipServiceEnvironmentResolution {
+	if err != nil || envContent == nil || skipServiceEnv {
 		return project, err
 	}
 	return resolveProjectEnv(ctx, project, *envContent)
@@ -163,6 +163,7 @@ func resolveProjectEnv(ctx context.Context, project *types.Project, content stri
 	return resolved, ctx.Err()
 }
 
+// replaceProjectEnvPath 替换项目中引用的环境变量文件路径，返回是否发生替换。
 func replaceProjectEnvPath(project *types.Project, from, to string) bool {
 	found := false
 	replace := func(files []types.EnvFile) {
@@ -182,6 +183,7 @@ func replaceProjectEnvPath(project *types.Project, from, to string) bool {
 	return found
 }
 
+// loadProjectWithOptions 加载并校验 compose 项目，configure 可调整加载选项。
 func loadProjectWithOptions(ctx context.Context, details types.ConfigDetails, projectName string, resolvePaths bool, setProjectName bool, configure func(*loader.Options)) (*types.Project, error) {
 	projectName = loader.NormalizeProjectName(projectName)
 	project, err := loader.LoadWithContext(ctx, details, func(o *loader.Options) {
@@ -201,6 +203,7 @@ func loadProjectWithOptions(ctx context.Context, details types.ConfigDetails, pr
 	return project, nil
 }
 
+// projectEnvironment 返回进程环境变量与 extra 的合并结果，extra 优先。
 func projectEnvironment(extra map[string]string) map[string]string {
 	env := make(map[string]string)
 	for _, e := range os.Environ() {
@@ -212,15 +215,15 @@ func projectEnvironment(extra map[string]string) map[string]string {
 	return env
 }
 
-// projectEnvironmentWithEnvFile 构建 ${VAR} 插值环境。
-func projectEnvironmentWithEnvFile(ctx context.Context, extra map[string]string, envContent *string, workingDir string) (map[string]string, error) {
+// projectEnvWithFile 构建 ${VAR} 插值环境。
+func projectEnvWithFile(ctx context.Context, extra map[string]string, envContent *string, workingDir string) (map[string]string, error) {
 	env := make(map[string]string)
 
 	// 提交了 envContent 时，它就是本次部署的完整 .env，不能继承旧文件的变量。
 	if workingDir != "" && envContent == nil {
 		envFilePath := filepath.Join(workingDir, EnvFileName)
 		if data, err := os.ReadFile(envFilePath); err == nil {
-			fileEnv, perr := parseEnvContent(string(data))
+			fileEnv, perr := dotenv.Parse(bytes.NewReader(data))
 			if perr != nil {
 				return nil, fmt.Errorf("解析 %s 失败: %w", envFilePath, perr)
 			}
@@ -231,7 +234,7 @@ func projectEnvironmentWithEnvFile(ctx context.Context, extra map[string]string,
 	}
 
 	if envContent != nil && strings.TrimSpace(*envContent) != "" {
-		fileEnv, err := parseEnvContent(*envContent)
+		fileEnv, err := dotenv.Parse(strings.NewReader(*envContent))
 		if err != nil {
 			return nil, fmt.Errorf("解析 .env 内容失败: %w", err)
 		}
@@ -241,9 +244,4 @@ func projectEnvironmentWithEnvFile(ctx context.Context, extra map[string]string,
 	maps.Copy(env, projectEnvironment(extra))
 
 	return env, nil
-}
-
-// parseEnvContent 解析 KEY=VALUE 形式的 .env 文本。
-func parseEnvContent(content string) (map[string]string, error) {
-	return dotenv.Parse(bytes.NewReader([]byte(content)))
 }

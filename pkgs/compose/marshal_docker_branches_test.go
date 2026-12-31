@@ -43,10 +43,10 @@ func TestApplyInspectBindFallbackAndPortSkips(t *testing.T) {
 }
 
 func TestDockerProjectYAMLFailureBranches(t *testing.T) {
-	if _, err := DockerProjectYAMLFromInspect(t.Context(), container.InspectResponse{}, nil, "", ""); err == nil {
+	if _, err := DockerInspectYAML(t.Context(), container.InspectResponse{}, nil, "", ""); err == nil {
 		t.Fatal("incomplete inspect accepted")
 	}
-	if _, err := DockerProjectYAMLFromInspects(t.Context(), nil, nil, "", "", ""); err == nil {
+	if _, err := DockerInspectsYAML(t.Context(), nil, nil, "", "", ""); err == nil {
 		t.Fatal("empty project name accepted")
 	}
 	if _, err := ProjectFromDockerInspects([]container.InspectResponse{
@@ -66,13 +66,10 @@ func TestDockerProjectYAMLFailureBranches(t *testing.T) {
 
 func TestApplyInspectHelpersEarlyReturns(t *testing.T) {
 	info := newInspect("id", "/name", "image")
-	if dockerComposeOneoff(info) {
-		t.Fatal("inspect without config reported as oneoff")
-	}
 	info.HostConfig = &container.HostConfig{}
 	svc := &types.ServiceConfig{}
 	applyInspectResources(svc, info)
-	applyInspectDeviceRequests(svc, info)
+	applyInspectDevices(svc, info)
 	if svc.Deploy != nil {
 		t.Fatalf("empty resources created a deploy config: %+v", svc.Deploy)
 	}

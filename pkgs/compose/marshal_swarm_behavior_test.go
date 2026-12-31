@@ -143,7 +143,7 @@ func TestProjectFromSwarmInspectFullSpec(t *testing.T) {
 	if got := swarmExtraHostsToMap([]string{"", "only-one"}); got != nil {
 		t.Fatalf("invalid hosts = %+v", got)
 	}
-	if got := swarmUpdateConfigToCompose(nil); got != nil {
+	if got := composeUpdateConfig(nil); got != nil {
 		t.Fatalf("nil update config = %+v", got)
 	}
 }

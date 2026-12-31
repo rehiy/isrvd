@@ -25,8 +25,8 @@ type DockerCreateSpec struct {
 	NetworkingConfig *network.NetworkingConfig // 网络配置
 }
 
-// ServiceToDockerCreateSpec 将 compose ServiceConfig 转换为 Docker SDK 创建参数。
-func ServiceToDockerCreateSpec(project *types.Project, svc types.ServiceConfig) (DockerCreateSpec, error) {
+// ServiceToDockerSpec 将 compose ServiceConfig 转换为 Docker SDK 创建参数。
+func ServiceToDockerSpec(project *types.Project, svc types.ServiceConfig) (DockerCreateSpec, error) {
 	if svc.Image == "" {
 		return DockerCreateSpec{}, fmt.Errorf("service %q 缺少 image", svc.Name)
 	}
@@ -47,8 +47,8 @@ func ServiceToDockerCreateSpec(project *types.Project, svc types.ServiceConfig) 
 			OpenStdin:  svc.StdinOpen,
 			StopSignal: svc.StopSignal,
 			Labels: buildServiceLabels(project, svc, map[string]string{
-				ComposeContainerNumberLabel: "1",
-				ComposeOneoffLabel:          "False",
+				ComposeNumberLabel: "1",
+				ComposeOneoffLabel: "False",
 			}),
 		},
 		HostConfig: &container.HostConfig{
@@ -96,7 +96,7 @@ func ServiceToDockerCreateSpec(project *types.Project, svc types.ServiceConfig) 
 	applyDockerPorts(svc, spec.Config, spec.HostConfig)
 	spec.HostConfig.Mounts = dockerMounts(svc.Volumes)
 	applyDockerResources(svc, spec.HostConfig)
-	applyDockerDeviceRequests(svc, spec.HostConfig)
+	applyDockerDevices(svc, spec.HostConfig)
 
 	return spec, nil
 }
@@ -105,6 +105,7 @@ func ServiceToDockerCreateSpec(project *types.Project, svc types.ServiceConfig) 
 
 // ==================== Docker host/config mapping ====================
 
+// restartPolicyName 返回 Docker 支持的重启策略，其余视为 no。
 func restartPolicyName(name string) string {
 	switch name {
 	case "always", "on-failure", "unless-stopped":
@@ -114,6 +115,7 @@ func restartPolicyName(name string) string {
 	}
 }
 
+// applyDockerNetwork 应用网络配置，拒绝 Docker 单容器部署无法表达的选项。
 func applyDockerNetwork(project *types.Project, svc types.ServiceConfig, spec *DockerCreateSpec) error {
 	switch {
 	case len(svc.Networks) > 1:
@@ -126,11 +128,11 @@ func applyDockerNetwork(project *types.Project, svc types.ServiceConfig, spec *D
 		return fmt.Errorf("service %q: Docker 不支持网络配置 %s", svc.Name, "mac_address")
 	}
 	for key, cfg := range svc.Networks {
-		if field := unsupportedDockerNetworkOption(cfg); field != "" {
+		if field := unsupportedNetworkOption(cfg); field != "" {
 			return fmt.Errorf("service %q: network %q 不支持 %s", svc.Name, key, field)
 		}
 		if project != nil {
-			if field := unsupportedDockerNetworkDefinition(project.Networks[key]); field != "" {
+			if field := unsupportedNetworkConfig(project.Networks[key]); field != "" {
 				return fmt.Errorf("service %q: network %q 不支持 %s", svc.Name, key, field)
 			}
 		}
@@ -150,7 +152,8 @@ func applyDockerNetwork(project *types.Project, svc types.ServiceConfig, spec *D
 	return nil
 }
 
-func unsupportedDockerNetworkOption(cfg *types.ServiceNetworkConfig) string {
+// unsupportedNetworkOption 返回服务网络中首个不支持的选项名，没有时为空。
+func unsupportedNetworkOption(cfg *types.ServiceNetworkConfig) string {
 	if cfg == nil {
 		return ""
 	}
@@ -177,7 +180,8 @@ func unsupportedDockerNetworkOption(cfg *types.ServiceNetworkConfig) string {
 	return ""
 }
 
-func unsupportedDockerNetworkDefinition(cfg types.NetworkConfig) string {
+// unsupportedNetworkConfig 返回网络定义中首个不支持的选项名，没有时为空。
+func unsupportedNetworkConfig(cfg types.NetworkConfig) string {
 	switch {
 	case len(cfg.DriverOpts) > 0:
 		return "driver_opts"
@@ -197,6 +201,7 @@ func unsupportedDockerNetworkDefinition(cfg types.NetworkConfig) string {
 	return ""
 }
 
+// applyDockerExpose 应用仅暴露不发布的端口。
 func applyDockerExpose(svc types.ServiceConfig, containerConfig *container.Config) {
 	if len(svc.Expose) == 0 {
 		return
@@ -215,6 +220,7 @@ func applyDockerExpose(svc types.ServiceConfig, containerConfig *container.Confi
 	}
 }
 
+// applyDockerPorts 应用端口发布配置。
 func applyDockerPorts(svc types.ServiceConfig, containerConfig *container.Config, hostConfig *container.HostConfig) {
 	if len(svc.Ports) == 0 {
 		return
@@ -274,6 +280,7 @@ func dockerMounts(volumes []types.ServiceVolumeConfig) []mount.Mount {
 	return result
 }
 
+// applyDockerResources 应用资源限制，deploy 配置优先于 mem_limit 等旧字段。
 func applyDockerResources(svc types.ServiceConfig, hostConfig *container.HostConfig) {
 	if svc.Deploy != nil && svc.Deploy.Resources.Limits != nil {
 		lim := svc.Deploy.Resources.Limits
@@ -294,6 +301,7 @@ func applyDockerResources(svc types.ServiceConfig, hostConfig *container.HostCon
 
 // ==================== Docker value converters ====================
 
+// boolPtr 返回布尔指针，false 为 nil。
 func boolPtr(v bool) *bool {
 	if !v {
 		return nil
@@ -301,6 +309,7 @@ func boolPtr(v bool) *bool {
 	return &v
 }
 
+// int64Ptr 返回整数指针，0 为 nil。
 func int64Ptr(v int64) *int64 {
 	if v == 0 {
 		return nil
@@ -308,6 +317,7 @@ func int64Ptr(v int64) *int64 {
 	return &v
 }
 
+// tmpfsMap 将 target:options 列表转换为 tmpfs 映射。
 func tmpfsMap(tmpfs types.StringList) map[string]string {
 	if len(tmpfs) == 0 {
 		return nil
@@ -326,6 +336,7 @@ func tmpfsMap(tmpfs types.StringList) map[string]string {
 	return result
 }
 
+// dockerUlimits 转换 ulimit 配置，单值形式同时用于软硬限制。
 func dockerUlimits(ulimits map[string]*types.UlimitsConfig) []*container.Ulimit {
 	if len(ulimits) == 0 {
 		return nil
@@ -351,6 +362,7 @@ func dockerUlimits(ulimits map[string]*types.UlimitsConfig) []*container.Ulimit 
 
 // ==================== Docker device/GPU mapping ====================
 
+// dockerDeviceMappings 转换设备映射，目标默认与来源相同，权限默认为 rwm。
 func dockerDeviceMappings(devices []types.DeviceMapping) []container.DeviceMapping {
 	if len(devices) == 0 {
 		return nil
@@ -366,7 +378,8 @@ func dockerDeviceMappings(devices []types.DeviceMapping) []container.DeviceMappi
 	return result
 }
 
-func applyDockerDeviceRequests(svc types.ServiceConfig, hostConfig *container.HostConfig) {
+// applyDockerDevices 应用 gpus 与资源预留中的设备请求。
+func applyDockerDevices(svc types.ServiceConfig, hostConfig *container.HostConfig) {
 	for _, dev := range svc.Gpus {
 		hostConfig.DeviceRequests = append(hostConfig.DeviceRequests, dockerDeviceRequest(dev))
 	}
@@ -378,6 +391,7 @@ func applyDockerDeviceRequests(svc types.ServiceConfig, hostConfig *container.Ho
 	}
 }
 
+// dockerDeviceRequest 转换设备请求，未声明能力时默认为 gpu。
 func dockerDeviceRequest(dev types.DeviceRequest) container.DeviceRequest {
 	caps := dev.Capabilities
 	if len(caps) == 0 {
@@ -392,6 +406,7 @@ func dockerDeviceRequest(dev types.DeviceRequest) container.DeviceRequest {
 	}
 }
 
+// stringMap 转换键值映射，空值返回 nil。
 func stringMap(values types.Mapping) map[string]string {
 	if len(values) == 0 {
 		return nil

@@ -103,9 +103,6 @@ func TestResolveRedeployContentBranches(t *testing.T) {
 	if err != nil || content != dockerRedeployContent || project.Name != "demo" {
 		t.Fatalf("valid resolution = %q %+v (%v)", content, project, err)
 	}
-	if got := withGeneratedHeader("content"); got != generatedHeader+"content" {
-		t.Fatalf("generated header = %q", got)
-	}
 	if got := rollbackResult(ctx, "容器", nil); !strings.Contains(got, "回滚成功") {
 		t.Fatalf("success rollback = %q", got)
 	}

@@ -17,14 +17,17 @@ import (
 )
 
 const (
+	// ComposeFileName 是项目目录中 compose 文件的固定名称。
 	ComposeFileName = "compose.yml"
 	// EnvFileName 项目 .env 文件名。
 	EnvFileName = ".env"
+	// envFileMode 是 .env 文件的权限。
 	envFileMode = 0644
 	// InitArchiveMaxBytes 附加 ZIP 解压后的默认大小上限。
 	InitArchiveMaxBytes = 512 << 20
 )
 
+// safeProjectName 限定项目名可用字符，项目名会直接用作目录名。
 var safeProjectName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
 
 // ==================== Project names ====================

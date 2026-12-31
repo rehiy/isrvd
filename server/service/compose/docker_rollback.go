@@ -45,6 +45,7 @@ func (s *Service) dockerPreviousContainers(ctx context.Context, current *ConfigD
 	return list, nil
 }
 
+// dockerRemovePrevious 删除旧容器并返回实际已删除的部分，供失败时回滚。
 func (s *Service) dockerRemovePrevious(ctx context.Context, previous []container.InspectResponse) ([]container.InspectResponse, error) {
 	removed := make([]container.InspectResponse, 0, len(previous))
 	for _, item := range previous {

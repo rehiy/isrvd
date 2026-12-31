@@ -143,8 +143,8 @@ func ProjectFromSwarmInspect(svc swarm.Service, containerDir string) (*types.Pro
 				Window:      (*types.Duration)(policy.Window),
 			}
 		}
-		composeSvc.Deploy.UpdateConfig = swarmUpdateConfigToCompose(spec.UpdateConfig)
-		composeSvc.Deploy.RollbackConfig = swarmUpdateConfigToCompose(spec.RollbackConfig)
+		composeSvc.Deploy.UpdateConfig = composeUpdateConfig(spec.UpdateConfig)
+		composeSvc.Deploy.RollbackConfig = composeUpdateConfig(spec.RollbackConfig)
 	}
 
 	if spec.EndpointSpec != nil {
@@ -203,7 +203,8 @@ func ProjectFromSwarmInspect(svc swarm.Service, containerDir string) (*types.Pro
 
 // ─── 辅助函数 ───
 
-func swarmUpdateConfigToCompose(config *swarm.UpdateConfig) *types.UpdateConfig {
+// composeUpdateConfig 将 Swarm 更新策略转换为 compose 配置。
+func composeUpdateConfig(config *swarm.UpdateConfig) *types.UpdateConfig {
 	if config == nil {
 		return nil
 	}
@@ -218,6 +219,7 @@ func swarmUpdateConfigToCompose(config *swarm.UpdateConfig) *types.UpdateConfig 
 	}
 }
 
+// swarmExtraHostsToMap 将 "IP 主机名" 列表转换为 compose 的主机映射。
 func swarmExtraHostsToMap(hosts []string) types.HostsList {
 	if len(hosts) == 0 {
 		return nil

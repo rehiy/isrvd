@@ -278,9 +278,6 @@ func TestComposeServiceHelpersAndPreview(t *testing.T) {
 	} else {
 		cancel()
 	}
-	if !strings.HasPrefix(withGeneratedHeader("name: demo\n"), generatedHeader) {
-		t.Fatal("generated header missing")
-	}
 	if err := compose.ProjectNameValidate("../escape"); err == nil {
 		t.Fatal("invalid project name accepted")
 	}
