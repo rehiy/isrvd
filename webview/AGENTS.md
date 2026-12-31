@@ -19,7 +19,7 @@ webview/src/
 │                           toggle-card.vue、confirm.vue、dropdown.vue、combobox.vue、
 │                           option-multi-select.vue、icon-select.vue、node-switcher.vue、
 │                           user-menu.vue、toolbar-links.vue、navigation.vue、notification.vue、
-│                           locale-switch.vue
+│                           locale-switch.vue、page-state.vue、detail-toolbar.vue、resource-tabs.vue
 │                           子目录：terminal/、explorer/、copilot/
 ├── service/
 │   ├── api.ts              ApiService 单例，后端调用的唯一出口
@@ -144,21 +144,17 @@ webview/src/
 
 - 桌面：`.card-table.card-table-desktop` + `<table class="data-table">`（表格直接贴边，无内边距，`overflow-x-auto` 由 `.card-table` 提供）
 - 移动：`.card-list-mobile` + `.card-interactive` 卡片列表
-- loading / 空状态：`.card-body`（带内边距）包裹 `.empty-state`；视口高度不超过 `32rem` 时，主内容区自动缩小空状态的纵向留白
+- loading / 空 / 失败状态：统一使用 `<PageState>`（`component/page-state.vue`），禁止手写等价的 `.card-body` + `.empty-state` 结构。`loading` 显示加载动画；`failed` 显示警告图标，传入 `retry` 时附带重试按钮；其余场景传 `icon`、`title`、`description`，说明需自定义时用默认插槽；弹窗等已有内边距的容器加 `embedded`。布局或图标确有不同的场景可直接使用 `.empty-state`。视口高度不超过 `32rem` 时，主内容区自动缩小空状态的纵向留白
 - 列表有数据时用 `<template v-else>` 包裹桌面和移动两个分支，**不得用 `<div v-else>`**（减少无意义 DOM 层级）
 
 **标准列表页结构**：
 
 ```html
 <!-- Loading -->
-<div v-if="loading" class="card-body">
-  <div class="empty-state">...</div>
-</div>
+<PageState v-if="loading" loading />
 
 <!-- 空状态 -->
-<div v-else-if="list.length === 0" class="card-body">
-  <div class="empty-state">...</div>
-</div>
+<PageState v-else-if="list.length === 0" icon="fa-box" :title="$t('暂无数据')" :description="$t('点击「新建」开始创建')" />
 
 <!-- 列表 -->
 <template v-else>
@@ -656,7 +652,7 @@ try { await api.xxx() } catch { /* ... */ }
 - **协议/枚举选择按钮**：使用 `.btn-proto` + `.btn-proto-active` / `.btn-proto-inactive`
 - **虚线添加行按钮**：使用 `.btn-add-row`（表格式编辑区底部）
 - **概览统计卡片**：使用 `.stat-card`（规范 1.12）
-- **独立详情页 toolbar**：使用独立 `.page-toolbar`，图标与标题居左，操作控件居右，保持无返回按钮
+- **独立详情页 toolbar**：使用 `<DetailToolbar>`（`component/detail-toolbar.vue`），图标与标题居左，操作控件居右，保持无返回按钮；传入 `refresh` 时显示刷新按钮，页签放 `tabs` 插槽，其余操作放 `actions` 插槽（插槽参数 `mobile` 区分两端）。同一资源的多个详情页用 `<ResourceTabs>`（`component/resource-tabs.vue`）切换，页签在该组件内按资源登记
 - **header 区域文字按钮统一**：`app.vue` header 中的文字按钮（如工具箱链接、AI 助手）统一使用 `btn btn-ghost px-4 py-2 text-sm gap-2`，禁止个别按钮手写冗余 inline class
 - **`.section-title` 强制规范**：
   - 文字颜色 `text-slate-700`、字号 `text-sm`、加底部边框 `border-b border-slate-200 pb-2`
