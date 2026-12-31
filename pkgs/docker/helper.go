@@ -78,6 +78,7 @@ func (s *DockerService) resolveSelfContainerID(ctx context.Context) (string, err
 	return s.findSelfContainerID(ctx, selfMounts)
 }
 
+// findSelfContainerID 依次按 overlay 挂载、IP 与主机名匹配当前进程所在的容器；远程 Docker 只按挂载匹配。
 func (s *DockerService) findSelfContainerID(ctx context.Context, selfMounts map[string]bool) (string, error) {
 	selfIPs := make(map[string]bool)
 	if ifaces, err := net.Interfaces(); err == nil {

@@ -49,7 +49,7 @@ func (c *Collector) LatestContainerSamples(ctx context.Context, now time.Time) (
 	if c.interval <= 0 {
 		return nil, ctx.Err()
 	}
-	return c.LatestSavedContainerSamples(ctx, now)
+	return c.SavedContainerSamples(ctx, now)
 }
 
 // ContainerSampleFilter 根据已保存的 Swarm 节点 ID 或旧记录的容器 ID 筛选候选样本。
@@ -78,8 +78,8 @@ func (c *Collector) ScanContainerSamples(ctx context.Context, cutoff int64, matc
 	})
 }
 
-// LatestSavedContainerSamples 共用同一增量索引，采样关闭时仍可读取保存的样本。
-func (c *Collector) LatestSavedContainerSamples(ctx context.Context, now time.Time) ([]ContainerSample, error) {
+// SavedContainerSamples 共用同一增量索引，采样关闭时仍可读取保存的样本。
+func (c *Collector) SavedContainerSamples(ctx context.Context, now time.Time) ([]ContainerSample, error) {
 	if c == nil || c.index == nil {
 		return nil, ErrUnavailable
 	}
@@ -98,6 +98,7 @@ type containerSampleIndex struct {
 	latest map[string]ContainerSample
 }
 
+// newContainerSampleIndex 创建容器最新样本索引。
 func newContainerSampleIndex() *containerSampleIndex {
 	return &containerSampleIndex{
 		gate:   make(chan struct{}, 1),
@@ -105,6 +106,7 @@ func newContainerSampleIndex() *containerSampleIndex {
 	}
 }
 
+// read 增量扫描历史并返回各容器在 cutoff 之后的最新样本。
 func (i *containerSampleIndex) read(ctx context.Context, s *HistoryStore, now, cutoff int64) ([]ContainerSample, error) {
 	if s == nil {
 		return nil, ErrUnavailable

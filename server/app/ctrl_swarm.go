@@ -5,7 +5,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/docker/docker/errdefs"
+	"github.com/containerd/errdefs"
 	"github.com/gin-gonic/gin"
 
 	"isrvd/server/service/swarm"
@@ -34,27 +34,32 @@ func (app *App) defineSwarmRoutes() []Route {
 	}
 }
 
+// swarmInfo 获取 Swarm 集群信息
 func (app *App) swarmInfo(c *gin.Context) {
 	result, err := app.swarmSvc.Info(c.Request.Context())
 	respondResultMsg(c, "获取 Swarm 信息成功", result, err)
 }
 
+// swarmNodeList 查询 Swarm 节点列表
 func (app *App) swarmNodeList(c *gin.Context) {
 	result, err := app.swarmSvc.NodeList(c.Request.Context())
 	respondResultMsg(c, "获取节点列表成功", result, err)
 }
 
+// swarmNodeInspect 获取 Swarm 节点详情
 func (app *App) swarmNodeInspect(c *gin.Context) {
 	id := c.Param("id")
 	result, err := app.swarmSvc.NodeInspect(c.Request.Context(), id)
 	respondResultMsg(c, "获取节点详情成功", result, err)
 }
 
+// swarmNodeServiceList 查询 Swarm 节点运行服务
 func (app *App) swarmNodeServiceList(c *gin.Context) {
 	result, err := app.swarmSvc.NodeServiceList(c.Request.Context(), c.Param("id"))
 	respondResultMsg(c, "获取节点运行服务成功", result, err)
 }
 
+// swarmNodeLabelUpdate 更新 Swarm 节点标签
 func (app *App) swarmNodeLabelUpdate(c *gin.Context) {
 	var req swarm.NodeLabelUpdate
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -71,13 +76,14 @@ func (app *App) swarmNodeLabelUpdate(c *gin.Context) {
 		respondError(c, http.StatusConflict, "节点已更新，请刷新后重试")
 	case errdefs.IsNotFound(err):
 		respondError(c, http.StatusNotFound, err.Error())
-	case errdefs.IsInvalidParameter(err):
+	case errdefs.IsInvalidArgument(err):
 		respondError(c, http.StatusBadRequest, err.Error())
 	default:
 		respondResultMsg(c, "节点标签已更新", nil, err)
 	}
 }
 
+// swarmNodeAction 执行 Swarm 节点操作
 func (app *App) swarmNodeAction(c *gin.Context) {
 	var req struct {
 		Action string `json:"action"` // 节点操作（如 drain/active/pause/remove）
@@ -90,17 +96,20 @@ func (app *App) swarmNodeAction(c *gin.Context) {
 	respondResultMsg(c, "节点操作成功", nil, err)
 }
 
+// swarmServiceList 查询 Swarm 服务列表
 func (app *App) swarmServiceList(c *gin.Context) {
 	result, err := app.swarmSvc.ServiceList(c.Request.Context())
 	respondResultMsg(c, "获取服务列表成功", result, err)
 }
 
+// swarmServiceInspect 获取 Swarm 服务详情
 func (app *App) swarmServiceInspect(c *gin.Context) {
 	id := c.Param("id")
 	result, err := app.swarmSvc.ServiceInspect(c.Request.Context(), id)
 	respondResultMsg(c, "获取服务详情成功", result, err)
 }
 
+// swarmServiceCreate 创建 Swarm 服务
 func (app *App) swarmServiceCreate(c *gin.Context) {
 	var req swarm.ServiceSpec
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -111,6 +120,7 @@ func (app *App) swarmServiceCreate(c *gin.Context) {
 	respondResultMsg(c, "服务创建成功", gin.H{"id": id}, err)
 }
 
+// swarmServiceAction 执行 Swarm 服务操作
 func (app *App) swarmServiceAction(c *gin.Context) {
 	var req struct {
 		Action   string  `json:"action"`             // 服务操作（如 scale/restart/remove）
@@ -124,6 +134,7 @@ func (app *App) swarmServiceAction(c *gin.Context) {
 	respondResultMsg(c, "服务操作成功", nil, err)
 }
 
+// swarmServiceLogs 获取 Swarm 服务日志
 func (app *App) swarmServiceLogs(c *gin.Context) {
 	c.Writer.Header().Add("Vary", "Accept")
 	serviceID := c.Param("id")
@@ -142,12 +153,14 @@ func (app *App) swarmServiceLogs(c *gin.Context) {
 	respondResultMsg(c, "获取日志成功", gin.H{"logs": logs}, err)
 }
 
+// swarmTaskList 查询 Swarm 任务列表
 func (app *App) swarmTaskList(c *gin.Context) {
 	serviceID := c.Query("serviceID")
 	result, err := app.swarmSvc.TaskList(c.Request.Context(), serviceID)
 	respondResultMsg(c, "获取任务列表成功", result, err)
 }
 
+// swarmJoinToken 获取 Swarm 加入令牌
 func (app *App) swarmJoinToken(c *gin.Context) {
 	result, err := app.swarmSvc.JoinToken(c.Request.Context())
 	respondResultMsg(c, "获取加入令牌成功", result, err)

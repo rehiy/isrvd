@@ -7,8 +7,8 @@ type SwarmTaskIdentity struct {
 	NodeID    string `json:"nodeID"`
 }
 
-// SwarmTaskIdentityFromLabels 提取完整的任务标识。
-func SwarmTaskIdentityFromLabels(labels map[string]string) *SwarmTaskIdentity {
+// SwarmTaskFromLabels 提取完整的任务标识。
+func SwarmTaskFromLabels(labels map[string]string) *SwarmTaskIdentity {
 	task := SwarmTaskIdentity{
 		ServiceID: labels["com.docker.swarm.service.id"],
 		TaskID:    labels["com.docker.swarm.task.id"],

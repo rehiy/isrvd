@@ -12,17 +12,19 @@ import (
 	"isrvd/server/service/swarm"
 )
 
+// defineMonitorRoutes 定义监控模块路由
 func (app *App) defineMonitorRoutes() []Route {
 	return []Route{
 		{Method: "GET", Path: "/monitor/host", Handler: app.monitorHostInspect, Module: "monitor", Label: "查询主机监控"},
 		{Method: "GET", Path: "/monitor/container", Handler: app.monitorContainerInspect, Module: "monitor", Label: "查询容器监控"},
-		{Method: "GET", Path: "/monitor/containers", Handler: app.monitorContainerSnapshotInspect, Module: "monitor", Label: "批量查询容器监控", ExtraPerm: "GET /api/docker/containers"},
+		{Method: "GET", Path: "/monitor/containers", Handler: app.monitorContainerList, Module: "monitor", Label: "批量查询容器监控", ExtraPerm: "GET /api/docker/containers"},
 		{Method: "GET", Path: "/monitor/apisix", Handler: app.monitorApisixInspect, Module: "monitor", Label: "查询 APISIX 监控"},
 		{Method: "GET", Path: "/monitor/caddy", Handler: app.monitorCaddyInspect, Module: "monitor", Label: "查询 Caddy 监控"},
 		{Method: "GET", Path: "/monitor/swarm", Handler: app.monitorSwarmInspect, Module: "monitor", Label: "查询 Swarm 监控", AvailabilityModule: "docker"},
 	}
 }
 
+// monitorRecordResponse 是一条监控历史记录，仅 Swarm 任务容器附带 Identity。
 type monitorRecordResponse struct {
 	Ts          int64                 `json:"ts"`
 	Data        json.RawMessage       `json:"data"`
@@ -30,12 +32,14 @@ type monitorRecordResponse struct {
 	Swarm       *monitorSwarmIdentity `json:"swarm,omitempty"`
 }
 
+// monitorSwarmIdentity 标识容器所属的 Swarm 服务与任务。
 type monitorSwarmIdentity struct {
 	ServiceID string `json:"serviceID"`
 	TaskID    string `json:"taskID"`
 	NodeID    string `json:"nodeID"`
 }
 
+// monitorHostInspect 查询主机监控
 func (app *App) monitorHostInspect(c *gin.Context) {
 	if app.monitorCollector == nil {
 		respondError(c, http.StatusServiceUnavailable, "监控采集器未启动")
@@ -51,6 +55,7 @@ func (app *App) monitorHostInspect(c *gin.Context) {
 	respondResult(c, monitorHistoryPayload(records), err)
 }
 
+// monitorContainerInspect 查询容器监控
 func (app *App) monitorContainerInspect(c *gin.Context) {
 	if app.monitorCollector == nil {
 		respondError(c, http.StatusServiceUnavailable, "监控采集器未启动")
@@ -77,7 +82,8 @@ func (app *App) monitorContainerInspect(c *gin.Context) {
 	respondResult(c, monitorHistoryPayload(records), err)
 }
 
-func (app *App) monitorContainerSnapshotInspect(c *gin.Context) {
+// monitorContainerList 批量查询容器监控
+func (app *App) monitorContainerList(c *gin.Context) {
 	if app.monitorCollector == nil {
 		respondError(c, http.StatusServiceUnavailable, "监控采集器未启动")
 		return
@@ -90,6 +96,7 @@ func (app *App) monitorContainerSnapshotInspect(c *gin.Context) {
 	respondSuccess(c, "查询成功", snapshot)
 }
 
+// monitorApisixInspect 查询 APISIX 监控
 func (app *App) monitorApisixInspect(c *gin.Context) {
 	since, err := bindGatewayMonitorWindow(c)
 	if err != nil {
@@ -104,6 +111,7 @@ func (app *App) monitorApisixInspect(c *gin.Context) {
 	respondSuccess(c, "查询成功", result)
 }
 
+// monitorCaddyInspect 查询 Caddy 监控
 func (app *App) monitorCaddyInspect(c *gin.Context) {
 	since, err := bindGatewayMonitorWindow(c)
 	if err != nil {
@@ -118,6 +126,7 @@ func (app *App) monitorCaddyInspect(c *gin.Context) {
 	respondSuccess(c, "查询成功", result)
 }
 
+// monitorSwarmInspect 查询 Swarm 监控
 func (app *App) monitorSwarmInspect(c *gin.Context) {
 	var query struct {
 		Since int64 `form:"since" binding:"oneof=0 300 3600 21600"` // 时间窗口（秒），0 只读最新采样
@@ -146,6 +155,7 @@ func monitorHistoryWindow(c *gin.Context) int64 {
 	return since
 }
 
+// monitorRecordPayload 将单条监控记录转换为响应结构，nil 原样返回。
 func monitorRecordPayload(record *monitor.Record) *monitorRecordResponse {
 	if record == nil {
 		return nil
@@ -165,6 +175,7 @@ func projectMonitorRecord(record monitor.Record) monitorRecordResponse {
 	return response
 }
 
+// monitorHistoryPayload 将监控历史转换为响应结构，nil 原样返回。
 func monitorHistoryPayload(records []monitor.Record) []monitorRecordResponse {
 	if records == nil {
 		return nil
@@ -176,6 +187,7 @@ func monitorHistoryPayload(records []monitor.Record) []monitorRecordResponse {
 	return payload
 }
 
+// bindGatewayMonitorWindow 读取网关监控的时间窗口参数。
 func bindGatewayMonitorWindow(c *gin.Context) (int64, error) {
 	var query struct {
 		Since int64 `form:"since" binding:"min=0"` // 时间窗口（秒），0 只读取最新缓存
@@ -184,6 +196,7 @@ func bindGatewayMonitorWindow(c *gin.Context) (int64, error) {
 	return query.Since, err
 }
 
+// monitorInspectFailed 写出监控查询的错误响应，返回是否已处理错误。
 func monitorInspectFailed(c *gin.Context, err error, message string) bool {
 	switch {
 	case err == nil:

@@ -16,6 +16,7 @@ type CollectionStatus struct {
 	Stale         bool   `json:"stale"`         // 本轮运行期间最后一次保存的样本已过期
 }
 
+// collectionState 保存采集状态，可并发访问。
 type collectionState struct {
 	mu     sync.Mutex
 	status CollectionStatus
@@ -32,6 +33,7 @@ func (c *Collector) LocalCollectionStatus() (host, containers CollectionStatus) 
 		c.containerState.snapshot(now, c.interval, c.docker != nil && c.ctr != nil, c.ctr)
 }
 
+// snapshot 返回采集状态，结合开关、可用性与存储情况判定。
 func (h *collectionState) snapshot(now int64, interval time.Duration, available bool, store *HistoryStore) CollectionStatus {
 	h.mu.Lock()
 	status := h.status
@@ -51,6 +53,7 @@ func (h *collectionState) snapshot(now int64, interval time.Duration, available 
 	return status
 }
 
+// complete 记录一次采集的结果，已取消时忽略。
 func (h *collectionState) complete(ctx context.Context, state string) {
 	if ctx.Err() != nil {
 		return
@@ -60,6 +63,7 @@ func (h *collectionState) complete(ctx context.Context, state string) {
 	h.mu.Unlock()
 }
 
+// persist 保存样本并更新采集与存储时间，已取消时忽略。
 func (h *collectionState) persist(ctx context.Context, store *HistoryStore, record *Record) {
 	if ctx.Err() != nil {
 		return

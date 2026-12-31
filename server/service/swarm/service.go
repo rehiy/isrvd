@@ -203,8 +203,7 @@ func (s *Service) ServiceLogsStream(ctx context.Context, w io.Writer, serviceID,
 	s.svc.ServiceLogsStream(ctx, w, serviceID, tail)
 }
 
-// ─── 辅助函数 ───
-
+// serviceNetworkNames 返回网络 ID（含短 ID）到名称的映射。
 func (s *Service) serviceNetworkNames(ctx context.Context) map[string]string {
 	list, err := s.svc.Client().NetworkList(ctx, network.ListOptions{})
 	if err != nil {
@@ -221,6 +220,9 @@ func (s *Service) serviceNetworkNames(ctx context.Context) map[string]string {
 	return names
 }
 
+// ─── 辅助函数 ───
+
+// resolveServiceNetworks 返回服务连接的网络名称，去重且无法解析时保留 ID。
 func resolveServiceNetworks(svc swarm.Service, netNames map[string]string) []string {
 	var names []string
 	seen := make(map[string]struct{})
@@ -251,6 +253,7 @@ func resolveServiceNetworks(svc swarm.Service, netNames map[string]string) []str
 	return names
 }
 
+// serviceInfoFromRaw 将服务转换为列表结构。
 func serviceInfoFromRaw(svc swarm.Service, runningTasks int, netNames map[string]string) ServiceInfo {
 	info := ServiceInfo{
 		ID:           svc.ID,
@@ -283,6 +286,7 @@ func serviceInfoFromRaw(svc swarm.Service, runningTasks int, netNames map[string
 	return info
 }
 
+// serviceDetailFromRaw 将服务转换为详情结构。
 func serviceDetailFromRaw(svc swarm.Service, runningTasks int, netNames map[string]string) *ServiceDetail {
 	info := serviceInfoFromRaw(svc, runningTasks, netNames)
 	detail := &ServiceDetail{
@@ -323,6 +327,7 @@ func serviceDetailFromRaw(svc swarm.Service, runningTasks int, netNames map[stri
 	return detail
 }
 
+// serviceSpecToRaw 将服务表单转换为 Swarm 创建参数。
 func serviceSpecToRaw(req ServiceSpec) swarm.ServiceSpec {
 	spec := swarm.ServiceSpec{
 		TaskTemplate: swarm.TaskSpec{

@@ -52,22 +52,6 @@ func NewService(cfg *config.DockerConfig) (*Service, error) {
 	return &Service{docker: svc}, nil
 }
 
-// selfContainerGuard 禁止对 iSrvd 自身所在容器执行会中断自身的操作。
-// 通过 DockerConfig.ContainerGuard 注入，所有复用同一 DockerService 的服务（compose 等）一并生效。
-func selfContainerGuard(ctx context.Context, s *docker.DockerService, id, action string) error {
-	switch action {
-	case "stop", "restart", "remove", "pause":
-		selfID, err := s.SelfContainerID(ctx)
-		if err != nil {
-			return err
-		}
-		if selfID != "" && id == selfID {
-			return fmt.Errorf("禁止操作当前 iSrvd 所在容器")
-		}
-	}
-	return nil
-}
-
 // Raw 返回底层 Docker 客户端，供 swarm/cron/monitor/compose 等依赖 Docker 的服务复用。
 // s 为 nil（Docker 不可用）时安全返回 nil。
 func (s *Service) Raw() *docker.DockerService {
@@ -169,4 +153,22 @@ func (s *Service) Info(ctx context.Context) (*DockerInfo, error) {
 type ActionRequest struct {
 	ID     string `json:"id" binding:"required"`     // 目标资源 ID
 	Action string `json:"action" binding:"required"` // 操作动作（如 start/stop/restart/remove）
+}
+
+// ─── 辅助函数 ───
+
+// selfContainerGuard 禁止对 iSrvd 自身所在容器执行会中断自身的操作。
+// 通过 DockerConfig.ContainerGuard 注入，所有复用同一 DockerService 的服务（compose 等）一并生效。
+func selfContainerGuard(ctx context.Context, s *docker.DockerService, id, action string) error {
+	switch action {
+	case "stop", "restart", "remove", "pause":
+		selfID, err := s.SelfContainerID(ctx)
+		if err != nil {
+			return err
+		}
+		if selfID != "" && id == selfID {
+			return fmt.Errorf("禁止操作当前 iSrvd 所在容器")
+		}
+	}
+	return nil
 }

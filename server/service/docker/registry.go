@@ -55,6 +55,7 @@ func (s *Service) RegistryList() []*RegistryInfo {
 	return result
 }
 
+// updateRegistries 修改并保存镜像仓库配置，提交后同步到 Docker 客户端。
 func (s *Service) updateRegistries(ctx context.Context, mutate func(*config.DockerConfig) error) error {
 	var committed []*docker.RegistryConfig
 	return config.Update(ctx, func(draft *config.Snapshot) error {
@@ -153,6 +154,7 @@ func (s *Service) ImagePull(ctx context.Context, req ImagePullRequest) (map[stri
 
 // ─── 辅助函数 ───
 
+// registryIndex 按 URL 查找镜像仓库，不存在时为 -1。
 func registryIndex(registries []*config.DockerRegistry, url string) int {
 	return slices.IndexFunc(registries, func(registry *config.DockerRegistry) bool {
 		return registry != nil && registry.URL == url

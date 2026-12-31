@@ -9,12 +9,14 @@ import (
 	"isrvd/server/service/monitor"
 )
 
+// HostSamples 提供最近的本机采样。
 type HostSamples interface {
 	LatestHostSample(context.Context) (*monitor.HostSample, error)
 }
 
+// ContainerSamples 提供最近的容器采样。
 type ContainerSamples interface {
-	LatestSavedContainerSamples(context.Context, time.Time) ([]monitor.ContainerSample, error)
+	SavedContainerSamples(context.Context, time.Time) ([]monitor.ContainerSample, error)
 }
 
 // HostMetricsText 直接将最后保存的主机样本渲染为指标文本。
@@ -30,7 +32,7 @@ func HostMetricsText(ctx context.Context, source HostSamples) ([]byte, error) {
 
 // ContainersMetricsText 从各容器最后保存的样本渲染指标，不访问 Docker。
 func ContainersMetricsText(ctx context.Context, source ContainerSamples) ([]byte, error) {
-	samples, err := source.LatestSavedContainerSamples(ctx, time.Now())
+	samples, err := source.SavedContainerSamples(ctx, time.Now())
 	if err != nil {
 		return nil, err
 	}

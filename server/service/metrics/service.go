@@ -34,28 +34,25 @@ type source struct {
 // Service 指标统一读出口：本机与容器出口开关、网关指标透传与状态汇总。
 // 网关指标的开关由各网关模块自行修改，本服务不写入。
 type Service struct {
-	sources             []source
-	containersAvailable bool
-	localCollection     func() (monitor.CollectionStatus, monitor.CollectionStatus)
+	sources         []source
+	hasContainers   bool
+	localCollection func() (monitor.CollectionStatus, monitor.CollectionStatus)
 }
 
+// statusTimeout 是查询单个网关状态的超时。
 const statusTimeout = 5 * time.Second
 
 // NewService 创建指标服务；网关通过 GatewayAdd 登记。
-func NewService(containersAvailable bool, localCollection func() (monitor.CollectionStatus, monitor.CollectionStatus)) *Service {
+func NewService(hasContainers bool, localCollection func() (monitor.CollectionStatus, monitor.CollectionStatus)) *Service {
 	return &Service{
-		containersAvailable: containersAvailable,
-		localCollection:     localCollection,
+		hasContainers:   hasContainers,
+		localCollection: localCollection,
 	}
 }
 
-// GatewayAdd 登记一个已配置抓取地址的网关。enabled 必须响应 context 取消，为 nil 时仅报告抓取结果。
-func (s *Service) GatewayAdd(name, url string, scrape func(context.Context, string) ([]byte, error), enabled func(context.Context) (bool, error)) {
-	s.GatewayAddDynamic(name, url, scrape, func() func(context.Context) (bool, error) { return enabled })
-}
-
-// GatewayAddDynamic 登记指标来源；每次查询状态时解析当前可用的管理客户端。
-func (s *Service) GatewayAddDynamic(name, url string, scrape func(context.Context, string) ([]byte, error), status func() func(context.Context) (bool, error)) {
+// GatewayAdd 登记一个已配置抓取地址的网关；每次查询状态时由 status 解析当前可用的管理客户端，
+// status 返回 nil 时仅报告抓取结果，返回的函数必须响应 context 取消。
+func (s *Service) GatewayAdd(name, url string, scrape func(context.Context, string) ([]byte, error), status func() func(context.Context) (bool, error)) {
 	s.sources = append(s.sources, source{name: name, url: url, scrape: scrape, status: status})
 }
 
@@ -90,7 +87,7 @@ func (s *Service) Status(ctx context.Context) []SourceStatus {
 	wg.Go(func() { apisixStatus = s.gatewayStatus(ctx, GatewayApisix) })
 	caddyStatus := s.gatewayStatus(ctx, GatewayCaddy)
 	wg.Wait()
-	host, containers := s.localStatus(SourceHost, true), s.localStatus(SourceContainers, s.containersAvailable)
+	host, containers := s.localStatus(SourceHost, true), s.localStatus(SourceContainers, s.hasContainers)
 	if s.localCollection != nil {
 		hostCollection, containerCollection := s.localCollection()
 		host.Collection, containers.Collection = &hostCollection, &containerCollection
@@ -98,6 +95,7 @@ func (s *Service) Status(ctx context.Context) []SourceStatus {
 	return []SourceStatus{host, containers, caddyStatus, apisixStatus}
 }
 
+// localStatus 返回本机指标来源的状态。
 func (s *Service) localStatus(name string, available bool) SourceStatus {
 	enabled := LocalEnabled(name)
 	return SourceStatus{
@@ -106,6 +104,7 @@ func (s *Service) localStatus(name string, available bool) SourceStatus {
 	}
 }
 
+// gatewayStatus 返回网关指标来源的状态，并实际抓取一次以确认可用。
 func (s *Service) gatewayStatus(ctx context.Context, name string) SourceStatus {
 	st := SourceStatus{Name: name, URL: "/api/metrics/" + name}
 	src := s.find(name)
@@ -147,8 +146,7 @@ func LocalEnabled(name string) bool {
 	}
 }
 
-// ─── 辅助函数 ───
-
+// find 按名称查找网关来源，未登记时返回 nil。
 func (s *Service) find(name string) *source {
 	for i := range s.sources {
 		if s.sources[i].name == name {

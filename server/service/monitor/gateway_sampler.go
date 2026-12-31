@@ -12,6 +12,7 @@ import (
 	"github.com/rehiy/libgo/logman"
 )
 
+// gatewaySample 由各网关的监控记录实现，提供采样时间与基线纪元。
 type gatewaySample interface {
 	SampleIdentity() (int64, string)
 }
@@ -36,6 +37,7 @@ type GatewaySampler[T gatewaySample] struct {
 	collectMu   sync.Mutex
 }
 
+// NewGatewaySampler 创建网关采样器；历史按前缀与 URL 的摘要区分目标，地址变更后不混用。
 func NewGatewaySampler[T gatewaySample](dir, prefix, url string, interval int,
 	fetch func(context.Context, string) ([]byte, error),
 	sample func([]byte, time.Time) (*T, string, error), reset func(), persist func(string, T) any,
@@ -89,6 +91,7 @@ func (m *GatewaySampler[T]) Stop() {
 	m.store.Close()
 }
 
+// restore 启动时从历史恢复最近一次样本，已有新样本时不覆盖。
 func (m *GatewaySampler[T]) restore(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()

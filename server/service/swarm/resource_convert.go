@@ -49,7 +49,7 @@ func NewResourceConverter(source *LocalTaskSource, now, since int64) *ResourceCo
 		latest: make(map[string]swarmTaskSample), buckets: make(map[int64]map[string]swarmTaskSample),
 	}
 	for _, ct := range source.Containers {
-		identity := docker.SwarmTaskIdentityFromLabels(ct.Labels)
+		identity := docker.SwarmTaskFromLabels(ct.Labels)
 		if identity == nil || identity.NodeID != c.nodeID {
 			continue
 		}
@@ -127,6 +127,7 @@ func (c *ResourceConverter) Result() *SwarmResourcesResult {
 
 // ─── 辅助函数 ───
 
+// swarmService 返回服务的资源条目，缺失时创建。
 func swarmService(services map[string]*SwarmServiceResources, id string) *SwarmServiceResources {
 	service := services[id]
 	if service == nil {
@@ -136,17 +137,20 @@ func swarmService(services map[string]*SwarmServiceResources, id string) *SwarmS
 	return service
 }
 
+// swarmTaskSample 是一个任务在某一时刻的资源用量。
 type swarmTaskSample struct {
 	serviceID string
 	point     SwarmResourcePoint
 }
 
+// keepSwarmSample 保留每个任务的最新样本。
 func keepSwarmSample(samples map[string]swarmTaskSample, replica *docker.SwarmTaskIdentity, record svcDocker.ContainerSample) {
 	if record.Ts >= samples[replica.TaskID].point.Ts {
 		samples[replica.TaskID] = swarmTaskSample{serviceID: replica.ServiceID, point: swarmResourceSample(record)}
 	}
 }
 
+// sumSwarmSamples 按服务汇总任务样本，仅统计有效的 CPU 与内存数据。
 func sumSwarmSamples(samples map[string]swarmTaskSample) map[string]SwarmResourcePoint {
 	totals := make(map[string]SwarmResourcePoint)
 	for taskID, sample := range samples {
@@ -171,6 +175,7 @@ func sumSwarmSamples(samples map[string]swarmTaskSample) map[string]SwarmResourc
 	return totals
 }
 
+// swarmResourceSample 将容器样本转换为资源点，样本计数标记对应数据是否有效。
 func swarmResourceSample(record svcDocker.ContainerSample) SwarmResourcePoint {
 	point := SwarmResourcePoint{Ts: record.Ts}
 	data := record.Data

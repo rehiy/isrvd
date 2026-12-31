@@ -266,6 +266,7 @@ func (s *Service) ContainerExec(ctx context.Context, conn *websocket.ServerConn,
 
 // ─── 内部方法 ───
 
+// containerCreateConfig 将容器表单转换为 Docker 创建参数。
 func (s *Service) containerCreateConfig(req ContainerSpec) (*container.Config, *container.HostConfig, error) {
 	containerConfig := &container.Config{
 		Image:      req.Image,
@@ -329,6 +330,7 @@ func (s *Service) containerCreateConfig(req ContainerSpec) (*container.Config, *
 	return containerConfig, hostConfig, nil
 }
 
+// buildMount 将卷映射转换为挂载配置，未指定类型时按来源推断。
 func (s *Service) buildMount(containerName string, vol VolumeMapping) (mount.Mount, error) {
 	mountType := strings.ToLower(strings.TrimSpace(vol.Type))
 	source := cmp.Or(vol.Source, vol.HostPath)
@@ -358,6 +360,7 @@ func (s *Service) buildMount(containerName string, vol VolumeMapping) (mount.Mou
 	}
 }
 
+// resolveBindSource 解析绑定挂载的来源，相对路径位于容器数据目录下。
 func (s *Service) resolveBindSource(containerName, source string) (string, error) {
 	bindSource := source
 	if root := s.docker.ContainerRoot(); root != "" && !filepath.IsAbs(bindSource) {
@@ -374,6 +377,7 @@ func (s *Service) resolveBindSource(containerName, source string) (string, error
 
 // ─── 辅助函数 ───
 
+// formatPorts 格式化端口映射，合并 IPv4 与 IPv6 的重复项。
 func formatPorts(ports []container.Port) []string {
 	seen := make(map[string]bool, len(ports))
 	result := make([]string, 0, len(ports))
@@ -402,6 +406,7 @@ func formatPorts(ports []container.Port) []string {
 	return result
 }
 
+// inferMountType 按来源推断挂载类型，路径为 bind，其余为命名卷。
 func inferMountType(source string) string {
 	if filepath.IsAbs(source) || strings.HasPrefix(source, ".") {
 		return string(mount.TypeBind)

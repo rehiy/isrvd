@@ -10,6 +10,7 @@ import (
 	"isrvd/server/service/monitor"
 )
 
+// metricsContentType 是 Prometheus 文本格式的 Content-Type。
 const metricsContentType = "text/plain; version=0.0.4; charset=utf-8"
 
 // defineMetricsRoutes 定义指标模块路由
@@ -59,12 +60,14 @@ func (app *App) metricsLocalExport(source string) gin.HandlerFunc {
 	}
 }
 
+// metricsStatus 查询指标状态
 func (app *App) metricsStatus(c *gin.Context) {
 	respondSuccess(c, "", app.metricsSvc.Status(c.Request.Context()))
 }
 
 // ─── 辅助函数 ───
 
+// respondLocalMetrics 输出本机指标文本，采集不可用返回 503，其余错误返回 502。
 func respondLocalMetrics(c *gin.Context, data []byte, err error) {
 	switch {
 	case errors.Is(err, monitor.ErrUnavailable):

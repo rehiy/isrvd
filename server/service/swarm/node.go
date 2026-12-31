@@ -149,8 +149,7 @@ func (s *Service) NodeServiceList(ctx context.Context, id string) ([]ServiceInfo
 	return result, nil
 }
 
-// ─── 辅助函数 ───
-
+// nodeInspectRaw 校验 ID 并读取节点原始信息。
 func (s *Service) nodeInspectRaw(ctx context.Context, id string) (swarm.Node, error) {
 	if id == "" {
 		return swarm.Node{}, fmt.Errorf("缺少节点 ID")
@@ -162,6 +161,9 @@ func (s *Service) nodeInspectRaw(ctx context.Context, id string) (swarm.Node, er
 	return node, nil
 }
 
+// ─── 辅助函数 ───
+
+// nodeInfoFromRaw 将节点转换为列表结构。
 func nodeInfoFromRaw(node swarm.Node) NodeInfo {
 	return NodeInfo{
 		ID:            node.ID,
@@ -175,6 +177,7 @@ func nodeInfoFromRaw(node swarm.Node) NodeInfo {
 	}
 }
 
+// nodeDetailFromRaw 将节点转换为详情结构。
 func nodeDetailFromRaw(node swarm.Node) *NodeDetail {
 	info := nodeInfoFromRaw(node)
 	return &NodeDetail{

@@ -7,8 +7,10 @@ import (
 	"isrvd/server/service/apisix"
 )
 
+// apisixPrefix 是历史文件名前缀。
 const apisixPrefix = "apisix"
 
+// ApisixMonitorResult 是 APISIX 监控查询结果。
 type ApisixMonitorResult struct {
 	Configured    bool                   `json:"configured"`
 	Interval      int                    `json:"interval"`
@@ -23,11 +25,13 @@ type ApisixMonitorResult struct {
 	BucketSeconds int64                  `json:"bucketSeconds"`
 }
 
+// storedApisixMonitorRecord 是落盘记录，附带来源地址以排除更换网关前的数据。
 type storedApisixMonitorRecord struct {
 	Target string `json:"target"`
 	apisix.MonitorRecord
 }
 
+// ApisixMonitor 采集并查询 APISIX 监控历史。
 type ApisixMonitor struct {
 	*GatewaySampler[apisix.MonitorRecord]
 }

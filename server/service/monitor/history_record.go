@@ -33,12 +33,14 @@ type HostSample struct {
 // ContainerSample 是指标、容器概览与 Swarm 聚合共享的容器采样。
 type ContainerSample = svcDocker.ContainerSample
 
+// decodeRecord 解析监控记录，时间或数据缺失视为无效。
 func decodeRecord(line []byte) (Record, bool) {
 	var record Record
 	err := json.Unmarshal(line, &record)
 	return record, err == nil && record.Ts > 0 && len(record.Data) > 0 && string(record.Data) != "null"
 }
 
+// decodeHostSample 将监控记录解析为主机样本。
 func decodeHostSample(record Record) (*HostSample, error) {
 	var stat local.HostStat
 	if err := json.Unmarshal(record.Data, &stat); err != nil {
@@ -47,6 +49,7 @@ func decodeHostSample(record Record) (*HostSample, error) {
 	return &HostSample{Ts: record.Ts, Data: &stat}, nil
 }
 
+// decodeContainerSample 解析容器样本，时间或数据缺失视为无效。
 func decodeContainerSample(line []byte) (ContainerSample, bool) {
 	var sample ContainerSample
 	err := json.Unmarshal(line, &sample)

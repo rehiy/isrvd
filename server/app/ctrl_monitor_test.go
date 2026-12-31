@@ -46,7 +46,7 @@ func TestMonitorPermissionsAndAvailability(t *testing.T) {
 		Engine: gin.New(), routeIndex: map[string]Route{},
 		serviceGeneration: &serviceGeneration{
 			accountSvc:       &account.Service{},
-			monitorCollector: monitor.NewCollector(nil, nil),
+			monitorCollector: monitor.NewCollector(config.Current(), nil, nil),
 			apisixMonitor:    monitor.NewApisixMonitor(server.RootDirectory, "", 0),
 			caddyMonitor:     monitor.NewCaddyMonitor(server.RootDirectory, "", 0),
 		},
@@ -178,7 +178,7 @@ func TestResourceMonitorHistoryWithoutDocker(t *testing.T) {
 	cfg.Monitor = &config.MonitorConfig{Interval: 0}
 	config.Publish(&cfg)
 	t.Cleanup(func() { config.Publish(previous) })
-	app := &App{serviceGeneration: &serviceGeneration{monitorCollector: monitor.NewCollector(nil, nil)}}
+	app := &App{serviceGeneration: &serviceGeneration{monitorCollector: monitor.NewCollector(config.Current(), nil, nil)}}
 	t.Cleanup(app.monitorCollector.Stop)
 	app.Engine = gin.New()
 	for _, route := range app.defineMonitorRoutes() {

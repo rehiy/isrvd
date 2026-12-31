@@ -67,7 +67,7 @@ func (c *Collector) HistoryByName(ctx context.Context, id, name string, sinceSec
 	if current.ContainerJSONBase == nil || name == "" || strings.TrimPrefix(current.Name, "/") != name {
 		return nil, errors.New("容器名称与 ID 不匹配")
 	}
-	return readContainerHistoryByName(ctx, c.ctr, name, sinceSeconds)
+	return readContainerHistory(ctx, c.ctr, name, sinceSeconds)
 }
 
 // LatestHostSample 只读取保留期内最后保存的主机样本，不触发采集。
@@ -103,16 +103,19 @@ func readRecordHistory(ctx context.Context, s *HistoryStore, now time.Time, sinc
 	return buckets.records(), ctx.Err()
 }
 
+// recordBuckets 按固定时间宽度降采样，每个分桶保留最新一条记录。
 type recordBuckets struct {
 	from, to, width int64
 	points          []Record
 }
 
+// newRecordBuckets 按时间窗口创建降采样分桶。
 func newRecordBuckets(now time.Time, since int64) recordBuckets {
 	from, to := WindowStart(now, since), now.Unix()
 	return recordBuckets{from: from, to: to, width: BucketWidth(from, to), points: make([]Record, SamplePoints)}
 }
 
+// add 将记录放入对应分桶，同桶保留最新一条。
 func (b recordBuckets) add(record Record) {
 	if record.Ts < b.from || record.Ts > b.to {
 		return
@@ -123,12 +126,13 @@ func (b recordBuckets) add(record Record) {
 	}
 }
 
+// records 返回非空分桶的记录，按时间排序。
 func (b recordBuckets) records() []Record {
 	return slices.DeleteFunc(b.points, func(record Record) bool { return record.Ts == 0 })
 }
 
-// readContainerHistoryByName 按原始记录中的名称查询不同实例的历史，保留各实例 ID。
-func readContainerHistoryByName(ctx context.Context, s *HistoryStore, name string, sinceSeconds int64) ([]Record, error) {
+// readContainerHistory 按原始记录中的名称查询不同实例的历史，保留各实例 ID。
+func readContainerHistory(ctx context.Context, s *HistoryStore, name string, sinceSeconds int64) ([]Record, error) {
 	name = strings.TrimPrefix(name, "/")
 	if name == "" {
 		return nil, nil

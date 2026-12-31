@@ -79,8 +79,7 @@ func (m *GatewaySampler[T]) Result(ctx context.Context, since int64) (*GatewayRe
 	return resp, ctx.Err()
 }
 
-// ─── 辅助函数 ───
-
+// scan 遍历时间范围内属于当前目标的历史样本。
 func (m *GatewaySampler[T]) scan(ctx context.Context, from, to int64, handle func(T, int64)) error {
 	return m.store.Scan(ctx, from, jsonl.StrEq("target", m.target), func(line []byte) bool {
 		var record T

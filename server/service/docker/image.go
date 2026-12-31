@@ -203,6 +203,7 @@ func (s *Service) ImageInspect(ctx context.Context, id string) (*ImageDetail, er
 
 // ─── 辅助函数 ───
 
+// imageDetail 将镜像信息与构建历史转换为详情结构。
 func imageDetail(img *image.InspectResponse, history []image.HistoryResponseItem) *ImageDetail {
 	if img == nil {
 		return nil
@@ -234,6 +235,7 @@ func imageDetail(img *image.InspectResponse, history []image.HistoryResponseItem
 	}
 }
 
+// imageLayerDetails 将构建历史与镜像层摘要对应，不产生层的指令标记为空层。
 func imageLayerDetails(img *image.InspectResponse, history []image.HistoryResponseItem) []*ImageLayerInfo {
 	if img == nil {
 		return nil

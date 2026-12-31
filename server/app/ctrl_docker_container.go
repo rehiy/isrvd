@@ -12,6 +12,7 @@ import (
 	"isrvd/server/service/docker"
 )
 
+// dockerContainerList 查询容器列表
 func (app *App) dockerContainerList(c *gin.Context) {
 	all := c.DefaultQuery("all", "false") == "true"
 	result, err := app.dockerSvc.ContainerList(c.Request.Context(), all, c.Query("filters"))
@@ -28,6 +29,7 @@ func (app *App) dockerContainerList(c *gin.Context) {
 	respondSuccess(c, "获取容器列表成功", result)
 }
 
+// dockerContainerCreate 创建容器
 func (app *App) dockerContainerCreate(c *gin.Context) {
 	var req docker.ContainerSpec
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -38,18 +40,21 @@ func (app *App) dockerContainerCreate(c *gin.Context) {
 	respondResultMsg(c, "容器创建成功", result, err)
 }
 
+// dockerContainerInspect 获取容器详情
 func (app *App) dockerContainerInspect(c *gin.Context) {
 	id := c.Param("id")
 	result, err := app.dockerSvc.ContainerInspect(c.Request.Context(), id)
 	respondResultMsg(c, "获取容器详情成功", result, err)
 }
 
+// dockerContainerStats 获取容器资源统计
 func (app *App) dockerContainerStats(c *gin.Context) {
 	id := c.Param("id")
 	result, err := app.dockerSvc.ContainerStats(c.Request.Context(), id)
 	respondResultMsg(c, "获取容器资源统计成功", result, err)
 }
 
+// dockerContainerAction 执行容器操作
 func (app *App) dockerContainerAction(c *gin.Context) {
 	req := docker.ActionRequest{
 		ID: c.Param("id"),
@@ -62,6 +67,7 @@ func (app *App) dockerContainerAction(c *gin.Context) {
 	respondResultMsg(c, "容器操作成功", nil, err)
 }
 
+// dockerContainerLogs 获取容器日志
 func (app *App) dockerContainerLogs(c *gin.Context) {
 	c.Writer.Header().Add("Vary", "Accept")
 	req := docker.ContainerLogsRequest{
@@ -82,6 +88,7 @@ func (app *App) dockerContainerLogs(c *gin.Context) {
 	respondResultMsg(c, "获取容器日志成功", result, err)
 }
 
+// dockerContainerExec 打开容器终端
 func (app *App) dockerContainerExec(c *gin.Context) {
 	containerID := c.Param("id")
 	shell := c.DefaultQuery("shell", "/bin/sh")

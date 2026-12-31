@@ -65,7 +65,7 @@ func TestMonitorSwarmRouteOnWorker(t *testing.T) {
 	}
 	history.Close()
 
-	collector := monitor.NewCollector(client, nil)
+	collector := monitor.NewCollector(config.Current(), client, nil)
 	t.Cleanup(collector.Stop)
 	app := &App{
 		Engine: gin.New(), routeIndex: map[string]Route{},

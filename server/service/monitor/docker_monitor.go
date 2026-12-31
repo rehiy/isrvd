@@ -12,6 +12,7 @@ import (
 	"isrvd/pkgs/docker"
 )
 
+// dockerMonitor 采集容器用量并保存历史。
 type dockerMonitor struct {
 	docker         *docker.DockerService
 	ctr            *HistoryStore
@@ -20,6 +21,7 @@ type dockerMonitor struct {
 	wg             sync.WaitGroup
 }
 
+// newDockerMonitor 创建容器监控，dockerRaw 为 nil 时不采集。
 func newDockerMonitor(dir string, dockerRaw *docker.DockerService) dockerMonitor {
 	return dockerMonitor{
 		docker: dockerRaw,
@@ -28,6 +30,7 @@ func newDockerMonitor(dir string, dockerRaw *docker.DockerService) dockerMonitor
 	}
 }
 
+// start 启动容器定时采样，间隔为 0 或 Docker 不可用时不启动。
 func (m *dockerMonitor) start(ctx context.Context, interval time.Duration) {
 	if interval > 0 && m.docker != nil {
 		m.wg.Go(func() { RunSampler(ctx, interval, m.collectContainers) })
@@ -38,11 +41,7 @@ func (m *dockerMonitor) start(ctx context.Context, interval time.Duration) {
 const containerSampleTimeout = 5 * time.Second
 
 // ContainerStatCollectNow 实时采集指定容器数据，不写入文件
-func (c *Collector) ContainerStatCollectNow(ctx context.Context, id string) *Record {
-	return c.dockerMonitor.containerStatCollectNow(ctx, id)
-}
-
-func (c *dockerMonitor) containerStatCollectNow(ctx context.Context, id string) *Record {
+func (c *dockerMonitor) ContainerStatCollectNow(ctx context.Context, id string) *Record {
 	if c.docker == nil {
 		return nil
 	}
@@ -57,6 +56,7 @@ func (c *dockerMonitor) containerStatCollectNow(ctx context.Context, id string) 
 	return &Record{Ts: time.Now().Unix(), Data: raw}
 }
 
+// collectContainers 采集运行中容器的统计数据并保存。
 func (c *dockerMonitor) collectContainers(ctx context.Context) {
 	listCtx, cancel := context.WithTimeout(ctx, containerSampleTimeout)
 	containers, err := c.docker.ContainerList(listCtx, false)
@@ -90,11 +90,11 @@ func (c *dockerMonitor) collectContainers(ctx context.Context) {
 				return
 			}
 			sampleCtx, cancel := context.WithTimeout(ctx, containerSampleTimeout)
-			record := c.containerStatCollectNow(sampleCtx, ct.ID)
+			record := c.ContainerStatCollectNow(sampleCtx, ct.ID)
 			cancel()
 			if record != nil {
 				record.ContainerID = ct.ID
-				record.Swarm = docker.SwarmTaskIdentityFromLabels(ct.Labels)
+				record.Swarm = docker.SwarmTaskFromLabels(ct.Labels)
 				succeeded.Add(1)
 				c.containerState.persist(ctx, c.ctr, record)
 			}

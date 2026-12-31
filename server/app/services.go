@@ -136,7 +136,7 @@ func (app *App) startServices(previous *serviceGeneration) {
 	}
 	g.hostAlerts = notify.NewHostAlerts(cfg.Notify, previousHostAlerts)
 	monitorDir := filepath.Join(cfg.Server.RootDirectory, "monitor")
-	g.monitorCollector = monitor.NewCollectorWithConfig(cfg, dockerRaw, func(cpu, memory, disk float64) {
+	g.monitorCollector = monitor.NewCollector(cfg, dockerRaw, func(cpu, memory, disk float64) {
 		g.hostAlerts.Check(&notify.HostUsage{CPUPercent: cpu, MemoryPercent: memory, DiskPercent: disk})
 	})
 	g.swarmMonitor = monitor.NewSwarmResourceMonitor(dockerRaw, g.monitorCollector)
@@ -166,7 +166,7 @@ func (app *App) startServices(previous *serviceGeneration) {
 func (g *serviceGeneration) newMetricsService() *metrics.Service {
 	service := metrics.NewService(g.dockerSvc.Raw() != nil, g.monitorCollector.LocalCollectionStatus)
 	if u := apisix.MetricsURL(g.cfg.Apisix); u != "" {
-		service.GatewayAddDynamic(metrics.GatewayApisix, u, apisix.ScrapeMetrics, func() func(context.Context) (bool, error) {
+		service.GatewayAdd(metrics.GatewayApisix, u, apisix.ScrapeMetrics, func() func(context.Context) (bool, error) {
 			if svc := g.availability.Load().apisixSvc; svc != nil {
 				return svc.MetricsStatus
 			}
@@ -174,7 +174,7 @@ func (g *serviceGeneration) newMetricsService() *metrics.Service {
 		})
 	}
 	if u := caddy.MetricsURL(g.cfg.Caddy); u != "" {
-		service.GatewayAddDynamic(metrics.GatewayCaddy, u, caddy.ScrapeMetrics, func() func(context.Context) (bool, error) {
+		service.GatewayAdd(metrics.GatewayCaddy, u, caddy.ScrapeMetrics, func() func(context.Context) (bool, error) {
 			if svc := g.availability.Load().caddySvc; svc != nil {
 				return svc.MetricsStatus
 			}

@@ -14,13 +14,16 @@ import (
 	"github.com/rehiy/libgo/jsonl"
 )
 
+// historyOffsetStride 是历史文件稀疏索引的字节间隔。
 const historyOffsetStride = 256 * 1024
 
+// historyOffset 记录一个行边界，以及从文件开头到此处的最晚时间。
 type historyOffset struct {
 	end   int64
 	maxTS int64
 }
 
+// historyDayOffsets 是一天历史文件的稀疏索引，文件变化后失效。
 type historyDayOffsets struct {
 	info    os.FileInfo
 	offsets []historyOffset
@@ -33,6 +36,7 @@ type historyOffsets struct {
 	days map[string]*historyDayOffsets
 }
 
+// scan 从 cutoff 所在日期开始逐日扫描历史文件。
 func (i *historyOffsets) scan(ctx context.Context, s *jsonl.Store, cutoff int64, filter jsonl.Filter, handle jsonl.LineHandler) error {
 	now := time.Now()
 	cutoff = max(cutoff, RetentionCutoff(now))
@@ -57,6 +61,7 @@ func (i *historyOffsets) scan(ctx context.Context, s *jsonl.Store, cutoff int64,
 	return ctx.Err()
 }
 
+// scanDay 从索引偏移处扫描单日文件，并补充新读取部分的索引；返回 handle 是否要求停止扫描。
 func (i *historyOffsets) scanDay(ctx context.Context, path, date string, cutoff int64, filter jsonl.Filter, handle jsonl.LineHandler) (bool, error) {
 	file, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -111,6 +116,7 @@ func (i *historyOffsets) scanDay(ctx context.Context, path, date string, cutoff 
 	return false, ctx.Err()
 }
 
+// snapshot 返回单日索引的快照，文件被替换或截断时重建。
 func (i *historyOffsets) snapshot(date string, info os.FileInfo) (*historyDayOffsets, []historyOffset) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
@@ -128,6 +134,7 @@ func (i *historyOffsets) snapshot(date string, info os.FileInfo) (*historyDayOff
 	return day, day.offsets
 }
 
+// extend 追加新读取区间的索引，日索引已被重建时放弃。
 func (i *historyOffsets) extend(date string, day *historyDayOffsets, added []historyOffset) {
 	if len(added) == 0 {
 		return
@@ -146,6 +153,7 @@ func (i *historyOffsets) extend(date string, day *historyDayOffsets, added []his
 	day.offsets = append(day.offsets, added...)
 }
 
+// prune 清除 first 之前的日期索引。
 func (i *historyOffsets) prune(first string) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
@@ -158,6 +166,7 @@ func (i *historyOffsets) prune(first string) {
 
 // ─── 辅助函数 ───
 
+// offsetForTime 返回可能包含 cutoff 之后数据的最早偏移。
 func offsetForTime(offsets []historyOffset, cutoff int64) int64 {
 	first := sort.Search(len(offsets), func(k int) bool { return offsets[k].maxTS >= cutoff })
 	if first == 0 {

@@ -17,13 +17,16 @@ import (
 	"github.com/docker/docker/pkg/stdcopy"
 )
 
+// maxCommandOutputBytes 是单次命令保留的输出上限，超出部分丢弃。
 const maxCommandOutputBytes int64 = 4 << 20
 
+// commandOutputBuffer 是有上限的命令输出缓冲。
 type commandOutputBuffer struct {
 	buf       bytes.Buffer
 	truncated bool
 }
 
+// Write 超出上限后仍报告写入成功，避免中断命令执行。
 func (b *commandOutputBuffer) Write(p []byte) (int, error) {
 	remaining := maxCommandOutputBytes - int64(b.buf.Len())
 	if remaining > 0 {
@@ -46,17 +49,23 @@ type ExecSession struct {
 	closer func() // hijackedResp.Close() 返回 void，用 func() 封装
 }
 
+// Read 读取终端输出。
 func (s *ExecSession) Read(p []byte) (int, error) {
 	return s.reader.Read(p)
 }
+
+// Write 写入终端输入。
 func (s *ExecSession) Write(p []byte) (int, error) {
 	return s.writer.Write(p)
 }
+
+// Close 断开与容器的连接。
 func (s *ExecSession) Close() error {
 	s.closer()
 	return nil
 }
 
+// Resize 调整终端尺寸，会话未就绪时忽略。
 func (s *ExecSession) Resize(cols, rows int) error {
 	if s.client == nil || s.execID == "" {
 		return nil
@@ -115,6 +124,7 @@ func (s *DockerService) ContainerExecRun(ctx context.Context, containerID, shell
 	return output, err
 }
 
+// containerExecRun 在容器内执行脚本，返回合并后的输出及是否被截断；timeout 单位为秒，0 表示不限时。
 func (s *DockerService) containerExecRun(ctx context.Context, containerID, shell, script string, timeout uint) (string, bool, error) {
 	if timeout > 0 {
 		var cancel context.CancelFunc
@@ -162,8 +172,10 @@ func (s *DockerService) containerExecRun(ctx context.Context, containerID, shell
 	return output, buf.truncated, nil
 }
 
+// commandExitError 是命令的非零退出码。
 type commandExitError int
 
+// Error 实现 error。
 func (e commandExitError) Error() string {
 	return fmt.Sprintf("exit code %d", e)
 }

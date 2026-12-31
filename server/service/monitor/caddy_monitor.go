@@ -7,8 +7,10 @@ import (
 	"isrvd/server/service/caddy"
 )
 
+// caddyPrefix 是历史文件名前缀。
 const caddyPrefix = "caddy"
 
+// CaddyMonitorResult 是 Caddy 监控查询结果。
 type CaddyMonitorResult struct {
 	Configured    bool                  `json:"configured"`
 	Interval      int                   `json:"interval"`
@@ -23,11 +25,13 @@ type CaddyMonitorResult struct {
 	BucketSeconds int64                 `json:"bucketSeconds"`
 }
 
+// storedCaddyMonitorRecord 是落盘记录，附带来源地址以排除更换网关前的数据。
 type storedCaddyMonitorRecord struct {
 	Target string `json:"target"`
 	caddy.MonitorRecord
 }
 
+// CaddyMonitor 采集并查询 Caddy 监控历史。
 type CaddyMonitor struct {
 	*GatewaySampler[caddy.MonitorRecord]
 }

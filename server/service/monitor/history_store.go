@@ -10,13 +10,14 @@ import (
 	"github.com/rehiy/libgo/logman"
 )
 
+// historyRetryInterval 是写入失败后的重试间隔。
 const historyRetryInterval = 30 * time.Second
 
 // ErrUnavailable 表示采集器或历史存储不可用。
 var ErrUnavailable = errors.New("监控采集器未启动")
 
-// HistoryStore owns one file prefix. Writes run on the caller's background task,
-// without a second asynchronous queue hiding filesystem failures.
+// HistoryStore 独占一个文件前缀。写入在调用方的后台任务中执行，
+// 不再经过第二层异步队列，以免掩盖文件系统错误。
 type HistoryStore struct {
 	dir, prefix string
 	gate        chan struct{}
@@ -35,6 +36,7 @@ func NewHistoryStore(dir, prefix string) *HistoryStore {
 	return &HistoryStore{dir: dir, prefix: prefix, gate: make(chan struct{}, 1)}
 }
 
+// open 按需打开底层存储，已关闭时返回 ErrUnavailable；调用方须持有 gate。
 func (s *HistoryStore) open() error {
 	if s.closed {
 		return ErrUnavailable
@@ -84,8 +86,8 @@ func (s *HistoryStore) Append(ctx context.Context, record any) error {
 	return err
 }
 
-// read only holds the gate while obtaining the store. JSONL readers open their
-// own file descriptors and only consume complete lines from a file snapshot.
+// read 仅在获取存储时持有 gate。JSONL 读取方自行打开
+// 文件描述符，且只读取文件快照中的完整行。
 func (s *HistoryStore) read(ctx context.Context, read func(*jsonl.Store) error) error {
 	if s == nil {
 		return ErrUnavailable
@@ -118,6 +120,7 @@ func ReadLatest[T any](ctx context.Context, s *HistoryStore, filter jsonl.Filter
 	return latest, ctx.Err()
 }
 
+// reader 返回可读取的底层存储，等待期间响应取消。
 func (s *HistoryStore) reader(ctx context.Context) (*jsonl.Store, error) {
 	select {
 	case s.gate <- struct{}{}:
@@ -177,6 +180,7 @@ func (s *HistoryStore) Close() {
 	}
 }
 
+// closeStore 关闭底层存储，调用方须持有 gate。
 func (s *HistoryStore) closeStore() {
 	if s.store == nil {
 		return
@@ -187,6 +191,9 @@ func (s *HistoryStore) closeStore() {
 	s.store = nil
 }
 
+// ─── 辅助函数 ───
+
+// historyNaming 返回历史文件的命名规则。
 func historyNaming(prefix string) jsonl.Naming {
 	return jsonl.Naming{Prefix: prefix, Sep: "_", Suffix: ".jsonl"}
 }

@@ -55,7 +55,7 @@ func TestContainerHistoryByNameReadsRecordsAcrossInstances(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	history, err := readContainerHistoryByName(t.Context(), store, "/example", 60)
+	history, err := readContainerHistory(t.Context(), store, "/example", 60)
 	if err != nil || len(history) != 2 || history[0].ContainerID != "old" || history[1].ContainerID != "new" {
 		t.Fatalf("same-name history returned %+v (%v)", history, err)
 	}

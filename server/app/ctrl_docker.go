@@ -55,6 +55,7 @@ func (app *App) defineDockerRoutes() []Route {
 	}
 }
 
+// dockerInfo 获取 Docker 服务信息
 func (app *App) dockerInfo(c *gin.Context) {
 	result, err := app.dockerSvc.Info(c.Request.Context())
 	respondResultMsg(c, "获取 Docker 服务信息成功", result, err)

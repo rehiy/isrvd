@@ -191,6 +191,7 @@ func (s *Service) VolumeInspect(ctx context.Context, name string) (*VolumeDetail
 
 // ─── 辅助函数 ───
 
+// networkDetail 将网络信息转换为详情结构。
 func networkDetail(netInfo network.Inspect) *NetworkDetail {
 	containers := make([]*NetworkContainerInfo, 0, len(netInfo.Containers))
 	for endpointID, ep := range netInfo.Containers {
@@ -208,6 +209,7 @@ func networkDetail(netInfo network.Inspect) *NetworkDetail {
 	return result
 }
 
+// volumeDetail 将卷信息转换为详情结构，并列出使用该卷的容器。
 func volumeDetail(volInfo volume.Volume, containers []container.Summary) *VolumeDetail {
 	usedBy := make([]*VolumeUsedByContainer, 0)
 	for _, ct := range containers {

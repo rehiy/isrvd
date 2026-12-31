@@ -12,7 +12,7 @@ import (
 )
 
 func TestCollectorConstructorsAndInstantStats(t *testing.T) {
-	c := NewCollector(nil, nil)
+	c := NewCollector(config.Current(), nil, nil)
 	if c == nil || c.dataDir == "" || c.hostMonitor.host == nil || c.dockerMonitor.ctr == nil {
 		t.Fatalf("NewCollector = %+v", c)
 	}
@@ -20,9 +20,9 @@ func TestCollectorConstructorsAndInstantStats(t *testing.T) {
 		t.Fatalf("collect without Docker = %+v", got)
 	}
 
-	withConfig := NewCollectorWithConfig(config.Current(), nil, func(float64, float64, float64) {})
+	withConfig := NewCollector(config.Current(), nil, func(float64, float64, float64) {})
 	if withConfig == nil || withConfig.dataDir != c.dataDir || withConfig.hostMonitor.onHost == nil {
-		t.Fatalf("NewCollectorWithConfig = %+v", withConfig)
+		t.Fatalf("NewCollector = %+v", withConfig)
 	}
 
 	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -49,7 +49,7 @@ func TestCollectorConstructorsAndInstantStats(t *testing.T) {
 	}
 	defer client.Close()
 
-	collector := NewCollectorWithConfig(config.Current(), client, nil)
+	collector := NewCollector(config.Current(), client, nil)
 	record := collector.ContainerStatCollectNow(t.Context(), "running")
 	if record == nil || record.Ts == 0 || len(record.Data) == 0 {
 		t.Fatalf("instant stats = %+v", record)

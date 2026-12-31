@@ -55,6 +55,7 @@ func (s *DockerService) RegistryAuth(imageRef string) string {
 
 // ─── 辅助函数 ───
 
+// cloneRegistry 复制仓库配置。
 func cloneRegistry(registry *RegistryConfig) *RegistryConfig {
 	if registry == nil {
 		return nil

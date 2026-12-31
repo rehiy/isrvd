@@ -76,11 +76,12 @@ done`
 	if err != nil {
 		return nil, err
 	}
-	s.resolveContainerLinkTargets(ctx, containerID, result)
+	s.resolveLinkTargets(ctx, containerID, result)
 	return result, ctx.Err()
 }
 
-func (s *DockerService) resolveContainerLinkTargets(ctx context.Context, containerID string, result *ContainerFileListResult) {
+// resolveLinkTargets 补充符号链接的目标是否为目录。
+func (s *DockerService) resolveLinkTargets(ctx context.Context, containerID string, result *ContainerFileListResult) {
 	if result == nil {
 		return
 	}
@@ -293,6 +294,7 @@ func containerDirListPath(dirPath string) string {
 	return strings.TrimRight(cleaned, "/") + "/."
 }
 
+// parseDirectoryRecords 解析以 NUL 分隔的目录记录，每条 7 个字段。
 func parseDirectoryRecords(dirPath, output string) (*ContainerFileListResult, error) {
 	result := &ContainerFileListResult{Path: dirPath, Files: []ContainerFileInfo{}}
 	if output == "" {

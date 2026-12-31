@@ -16,8 +16,10 @@ import (
 	"github.com/rehiy/libgo/logman"
 )
 
+// maxLogSnapshotBytes 是一次日志快照的总字节上限。
 const maxLogSnapshotBytes int64 = 4 << 20
 
+// errLogSnapshotFull 用于在快照达到上限时中断读取，不会返回给调用方。
 var errLogSnapshotFull = errors.New("日志快照已达到上限")
 
 // ContainerLogs 获取容器日志快照。
@@ -44,11 +46,13 @@ func (s *DockerService) ContainerLogs(ctx context.Context, id, tail string) ([]s
 	return logs, nil
 }
 
+// logSnapshotWriter 按写入分段收集日志，总量不超过 remaining。
 type logSnapshotWriter struct {
 	logs      []string
 	remaining int64
 }
 
+// Write 写满后返回 errLogSnapshotFull 以停止读取。
 func (w *logSnapshotWriter) Write(p []byte) (int, error) {
 	n := int(min(int64(len(p)), w.remaining))
 	if n > 0 {
@@ -91,6 +95,7 @@ func (s *DockerService) ContainerLogsStream(ctx context.Context, w io.Writer, id
 	}
 }
 
+// logEventWriter 由支持带事件名推送的响应写入器实现。
 type logEventWriter interface {
 	WriteEvent(event, data string) error
 }
@@ -156,8 +161,6 @@ func LogErrorWrite(w io.Writer, message string) {
 	}
 }
 
-// ─── 辅助函数 ───
-
 // LogOptions 统一 Docker 容器和 Swarm 服务的日志请求选项。
 func LogOptions(tail string, follow bool) container.LogsOptions {
 	return container.LogsOptions{
@@ -168,6 +171,8 @@ func LogOptions(tail string, follow bool) container.LogsOptions {
 		Timestamps: true,
 	}
 }
+
+// ─── 辅助函数 ───
 
 // copyLogs 供日志快照和实时流共用：TTY 输出直接复制，非 TTY 输出按 Docker 多路复用帧解码。
 // stdcopy.StdCopy 会把不完整的帧当作正常结束，这里显式区分帧边界 EOF 和帧内截断。
@@ -213,6 +218,7 @@ func copyLogs(w io.Writer, reader io.Reader, tty bool) error {
 	}
 }
 
+// readLogSnapshot 读取日志，达到 limit 字节后截断并附加提示。
 func readLogSnapshot(reader io.Reader, tty bool, limit int64) ([]string, error) {
 	if limit < 0 {
 		return nil, fmt.Errorf("日志读取上限不能为负数")

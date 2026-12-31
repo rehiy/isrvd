@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// dockerContainerFileList 容器文件列目录
 func (app *App) dockerContainerFileList(c *gin.Context) {
 	id := c.Param("id")
 	dirPath := c.DefaultQuery("path", "/")
@@ -16,6 +17,7 @@ func (app *App) dockerContainerFileList(c *gin.Context) {
 	respondResult(c, result, err)
 }
 
+// dockerContainerFileDownload 容器文件下载
 func (app *App) dockerContainerFileDownload(c *gin.Context) {
 	id := c.Param("id")
 	filePath, ok := queryPath(c)
@@ -30,6 +32,7 @@ func (app *App) dockerContainerFileDownload(c *gin.Context) {
 	respondFileDownload(c, path.Base(filePath), src, size, http.StatusInternalServerError)
 }
 
+// dockerContainerFileDelete 容器文件删除
 func (app *App) dockerContainerFileDelete(c *gin.Context) {
 	id := c.Param("id")
 	targetPath, ok := queryPath(c)
@@ -41,6 +44,7 @@ func (app *App) dockerContainerFileDelete(c *gin.Context) {
 	respondResultMsg(c, "删除成功", nil, err)
 }
 
+// dockerContainerFileMkdir 容器文件创建目录
 func (app *App) dockerContainerFileMkdir(c *gin.Context) {
 	id := c.Param("id")
 	var req struct {
@@ -54,6 +58,7 @@ func (app *App) dockerContainerFileMkdir(c *gin.Context) {
 	respondResultMsg(c, "创建成功", nil, err)
 }
 
+// dockerContainerFileRename 容器文件重命名
 func (app *App) dockerContainerFileRename(c *gin.Context) {
 	id := c.Param("id")
 	var req struct {
@@ -68,6 +73,7 @@ func (app *App) dockerContainerFileRename(c *gin.Context) {
 	respondResultMsg(c, "重命名成功", nil, err)
 }
 
+// dockerContainerFileRead 容器文件读取
 func (app *App) dockerContainerFileRead(c *gin.Context) {
 	id := c.Param("id")
 	filePath, ok := queryPath(c)
@@ -85,6 +91,7 @@ func (app *App) dockerContainerFileRead(c *gin.Context) {
 	respondSuccess(c, "", gin.H{"content": content})
 }
 
+// dockerContainerFileWrite 容器文件写入
 func (app *App) dockerContainerFileWrite(c *gin.Context) {
 	id := c.Param("id")
 	req, ok := bindEditableWrite(c)
@@ -104,6 +111,7 @@ func (app *App) dockerContainerFileWrite(c *gin.Context) {
 	respondResultMsg(c, "文件保存成功", nil, err)
 }
 
+// dockerContainerFileChmod 容器文件修改权限
 func (app *App) dockerContainerFileChmod(c *gin.Context) {
 	id := c.Param("id")
 	var req struct {

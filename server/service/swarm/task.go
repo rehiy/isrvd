@@ -39,6 +39,7 @@ func (s *Service) TaskList(ctx context.Context, serviceID string) ([]Task, error
 
 // ─── 辅助函数 ───
 
+// tasksFromRaw 转换任务列表，并补充服务与节点名称。
 func tasksFromRaw(tasks []swarm.Task, services []swarm.Service, nodes []swarm.Node) []Task {
 	svcNameMap := map[string]string{}
 	for _, svc := range services {

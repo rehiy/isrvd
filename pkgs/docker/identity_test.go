@@ -21,16 +21,16 @@ func TestShortID(t *testing.T) {
 	}
 }
 
-func TestSwarmTaskIdentityFromLabels(t *testing.T) {
+func TestSwarmTaskFromLabels(t *testing.T) {
 	full := map[string]string{
 		"com.docker.swarm.service.id": "service",
 		"com.docker.swarm.task.id":    "task",
 		"com.docker.swarm.node.id":    "node",
 	}
 	t.Run("complete", func(t *testing.T) {
-		got := SwarmTaskIdentityFromLabels(full)
+		got := SwarmTaskFromLabels(full)
 		if got == nil || got.ServiceID != "service" || got.TaskID != "task" || got.NodeID != "node" {
-			t.Fatalf("SwarmTaskIdentityFromLabels() = %+v", got)
+			t.Fatalf("SwarmTaskFromLabels() = %+v", got)
 		}
 	})
 	for _, missing := range []string{"com.docker.swarm.service.id", "com.docker.swarm.task.id", "com.docker.swarm.node.id"} {
@@ -40,12 +40,12 @@ func TestSwarmTaskIdentityFromLabels(t *testing.T) {
 				labels[k] = v
 			}
 			delete(labels, missing)
-			if got := SwarmTaskIdentityFromLabels(labels); got != nil {
+			if got := SwarmTaskFromLabels(labels); got != nil {
 				t.Fatalf("incomplete labels = %+v, want nil", got)
 			}
 		})
 	}
-	if got := SwarmTaskIdentityFromLabels(nil); got != nil {
+	if got := SwarmTaskFromLabels(nil); got != nil {
 		t.Fatalf("nil labels = %+v, want nil", got)
 	}
 }

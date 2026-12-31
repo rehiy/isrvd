@@ -20,7 +20,7 @@ func TestHostExportReadsExistingHistoryWithoutSampling(t *testing.T) {
 	cfg.Monitor = &config.MonitorConfig{}
 	config.Publish(&cfg)
 	t.Cleanup(func() { config.Publish(previous) })
-	collector := monitor.NewCollector(nil, nil)
+	collector := monitor.NewCollector(config.Current(), nil, nil)
 	t.Cleanup(collector.Stop)
 	store := monitor.NewHistoryStore(filepath.Join(root, "monitor"), monitor.HostPrefix)
 	defer store.Close()
@@ -44,7 +44,7 @@ func TestContainersExportReadsExistingHistoryWithoutSampling(t *testing.T) {
 	cfg.Monitor = &config.MonitorConfig{}
 	config.Publish(&cfg)
 	t.Cleanup(func() { config.Publish(previous) })
-	collector := monitor.NewCollector(nil, nil)
+	collector := monitor.NewCollector(config.Current(), nil, nil)
 	t.Cleanup(collector.Stop)
 	store := monitor.NewHistoryStore(filepath.Join(root, "monitor"), monitor.ContainerPrefix)
 	defer store.Close()

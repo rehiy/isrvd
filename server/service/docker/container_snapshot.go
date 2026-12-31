@@ -16,6 +16,7 @@ type ContainerSample struct {
 	Swarm       *docker.SwarmTaskIdentity `json:"swarm,omitempty"`
 }
 
+// ContainerSnapshotSample 是一个容器在某一时刻的资源用量，无法取得的项为 nil。
 type ContainerSnapshotSample struct {
 	ID          string   `json:"id"`                    // 完整容器 ID
 	Ts          int64    `json:"ts"`                    // 采样时间（Unix 秒）

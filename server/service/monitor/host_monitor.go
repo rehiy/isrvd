@@ -11,15 +11,19 @@ import (
 )
 
 const (
+	// hostRealtimeCacheTTL 是实时数据的复用时间。
 	hostRealtimeCacheTTL = 2 * time.Second
-	hostSampleTimeout    = 5 * time.Second
+	// hostSampleTimeout 是单次本机采样的超时。
+	hostSampleTimeout = 5 * time.Second
 )
 
+// hostInflight 是一次进行中的采样，供并发请求共用结果。
 type hostInflight struct {
 	done   chan struct{}
 	record *Record
 }
 
+// hostMonitor 采集本机用量并保存历史。
 type hostMonitor struct {
 	host      *HistoryStore
 	onHost    func(cpuPercent, memoryPercent, diskPercent float64)
@@ -33,10 +37,12 @@ type hostMonitor struct {
 	readHostStat func(context.Context) (*Record, error)
 }
 
+// newHostMonitor 创建主机监控，onHost 接收每次采样的资源使用率。
 func newHostMonitor(dir string, onHost func(cpuPercent, memoryPercent, diskPercent float64)) hostMonitor {
 	return hostMonitor{host: NewHistoryStore(dir, HostPrefix), onHost: onHost}
 }
 
+// start 启动主机定时采样，间隔为 0 时不启动。
 func (m *hostMonitor) start(ctx context.Context, interval time.Duration) {
 	if interval > 0 && m.host != nil {
 		m.wg.Go(func() { RunSampler(ctx, interval, m.collectHost) })
@@ -51,6 +57,7 @@ func (c *Collector) HostStatCollectNow(ctx context.Context) *Record {
 	return c.hostMonitor.collectNow(ctx)
 }
 
+// collectNow 返回实时主机数据，短时缓存并合并并发请求。
 func (m *hostMonitor) collectNow(ctx context.Context) *Record {
 	m.sampleMu.Lock()
 	if m.latest != nil && time.Since(m.latestAt) < hostRealtimeCacheTTL {
@@ -78,6 +85,7 @@ func (m *hostMonitor) collectNow(ctx context.Context) *Record {
 	}
 }
 
+// runInflight 执行一次共享采样并唤醒等待者，发起方取消不影响其他等待者。
 func (m *hostMonitor) runInflight(parent context.Context, call *hostInflight, read func(context.Context) (*Record, error)) {
 	defer close(call.done)
 
@@ -97,6 +105,7 @@ func (m *hostMonitor) runInflight(parent context.Context, call *hostInflight, re
 	m.sampleMu.Unlock()
 }
 
+// storeLatest 更新实时数据缓存。
 func (m *hostMonitor) storeLatest(record *Record) {
 	if record == nil {
 		return
@@ -107,6 +116,7 @@ func (m *hostMonitor) storeLatest(record *Record) {
 	m.sampleMu.Unlock()
 }
 
+// collectHost 定时采集主机数据、发布使用率并保存历史。
 func (c *hostMonitor) collectHost(ctx context.Context) {
 	snapshot, err := local.HostStatsRead(ctx)
 	if err != nil {
@@ -137,6 +147,7 @@ func (c *hostMonitor) publishHostUsage(stat *local.HostStat) {
 
 // ─── 辅助函数 ───
 
+// collectHostRecord 采集一次主机数据，不写入历史。
 func collectHostRecord(ctx context.Context) (*Record, error) {
 	snapshot, err := local.HostStatsRead(ctx)
 	if err != nil {
@@ -150,6 +161,7 @@ func collectHostRecord(ctx context.Context) (*Record, error) {
 	return &Record{Ts: time.Now().Unix(), Data: raw}, nil
 }
 
+// cloneRecord 深拷贝监控记录。
 func cloneRecord(record *Record) *Record {
 	if record == nil {
 		return nil

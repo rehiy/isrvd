@@ -89,6 +89,7 @@ func (s *Service) ContainerStats(ctx context.Context, id string) (*ContainerStat
 
 // ─── 辅助函数 ───
 
+// containerStatsResponse 将 Docker 统计数据与进程列表转换为响应结构。
 func containerStatsResponse(id string, v container.StatsResponse, top *container.TopResponse) *ContainerStatsResponse {
 	cpuCores := int(v.CPUStats.OnlineCPUs)
 	if cpuCores == 0 {
@@ -170,11 +171,15 @@ func containerStatsResponse(id string, v container.StatsResponse, top *container
 }
 
 var (
-	cpuFreqCache      float64
-	cpuFreqMu         sync.Mutex
+	// cpuFreqCache 是最近一次读取的 CPU 频率。
+	cpuFreqCache float64
+	// cpuFreqMu 保护 CPU 频率缓存。
+	cpuFreqMu sync.Mutex
+	// cpuFreqLastUpdate 是 CPU 频率的读取时间。
 	cpuFreqLastUpdate time.Time
 )
 
+// getCPUFreq 返回 CPU 频率（MHz），结果缓存 5 分钟。
 func getCPUFreq() float64 {
 	cpuFreqMu.Lock()
 	defer cpuFreqMu.Unlock()
