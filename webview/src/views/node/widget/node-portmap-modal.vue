@@ -33,19 +33,23 @@ class NodePortMapModal extends Vue {
     target = ''
 
     // ─── 计算属性 ───
+    // 是否为编辑模式
     get editing() {
         return this.original !== null
     }
 
+    // 可选节点，排除已吊销的
     get nodeOptions() {
         return this.nodes.filter(node => node.status !== 'revoked')
     }
 
+    // 必填项是否未填写
     get invalid() {
         return !this.nodeId || !this.listen || !this.target.trim()
     }
 
     // ─── 方法 ───
+    // 打开弹窗，传入规则时为编辑
     show(nodes: NodeInfo[], item?: NodePortMapInfo) {
         this.nodes = nodes
         this.original = item || null
@@ -64,6 +68,7 @@ class NodePortMapModal extends Vue {
         return /^\d+$/.test(value) ? `127.0.0.1:${value}` : value
     }
 
+    // 新增或更新转发规则，待编辑规则已不存在时提示刷新。
     async handleConfirm() {
         if (this.modalLoading || this.invalid) {
             return

@@ -7,10 +7,11 @@ import type { CronJob, CronJobLog } from '@/service/types'
 import { formatTime as formatLocalTime } from '@/helper/format'
 
 import BaseModal from '@/component/modal.vue'
+import PageState from '@/component/page-state.vue'
 
 @Component({
     expose: ['show'],
-    components: { BaseModal }
+    components: { BaseModal, PageState }
 })
 class JobLogsModal extends Vue {
     isOpen = false
@@ -18,18 +19,24 @@ class JobLogsModal extends Vue {
     logs: CronJobLog[] = []
     private request: AbortController | null = null
 
+    formatTime = formatLocalTime
+
+    // 是否正在加载
     get loading() {
         return this.request !== null
     }
 
+    // 成功次数
     get successCount() {
         return this.logs.filter(item => item.success).length
     }
 
+    // 失败次数
     get failedCount() {
         return this.logs.length - this.successCount
     }
 
+    // 打开弹窗并加载执行记录
     async show(job: CronJob) {
         this.cancelLoad()
         this.job = job
@@ -38,6 +45,7 @@ class JobLogsModal extends Vue {
         await this.loadLogs()
     }
 
+    // 加载任务最近的执行日志。
     async loadLogs() {
         if (!this.job || this.loading) {
             return
@@ -56,19 +64,19 @@ class JobLogsModal extends Vue {
         }
     }
 
+    // 取消未完成的加载
     cancelLoad() {
         this.request?.abort()
         this.request = null
     }
 
-    beforeUnmount() {
-        this.cancelLoad()
-    }
-
-    formatTime = formatLocalTime
-
+    // 格式化执行时长
     formatDuration(ms: number): string {
         return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(2)}s`
+    }
+
+    beforeUnmount() {
+        this.cancelLoad()
     }
 }
 
@@ -80,10 +88,7 @@ export default toNative(JobLogsModal)
     v-model="isOpen" :title="$t('执行日志')" :subtitle="job?.name" :show-confirm="false"
     show-refresh :refresh-loading="loading" @refresh="loadLogs" @cancel="cancelLoad"
   >
-    <div v-if="loading" class="empty-state">
-      <div class="spinner-lg"></div>
-      <p class="text-sm text-slate-500">{{ $t('加载中...') }}</p>
-    </div>
+    <PageState v-if="loading" embedded loading />
 
     <div v-else>
       <div class="detail-value mb-4">

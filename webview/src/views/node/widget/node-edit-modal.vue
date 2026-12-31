@@ -25,12 +25,14 @@ class NodeEditModal extends Vue {
     name = ''
 
     // ─── 方法 ───
+    // 打开弹窗
     show(node: NodeInfo) {
         this.editId = node.id
         this.name = node.name
         this.isOpen = true
     }
 
+    // 保存节点名称。
     async handleConfirm() {
         const name = this.name.trim()
         if (this.modalLoading || !name) {

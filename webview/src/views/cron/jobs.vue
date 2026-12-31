@@ -9,12 +9,13 @@ import type { CronJob, CronTypeInfo } from '@/service/types'
 import { formatTime as formatLocalTime } from '@/helper/format'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import JobEditModal from './widget/job-edit-modal.vue'
 import JobLogsModal from './widget/job-logs-modal.vue'
 
 @Component({
-    components: { PageSearch, JobEditModal, JobLogsModal }
+    components: { JobEditModal, JobLogsModal, PageSearch, PageState }
 })
 class CronJobs extends Vue {
     portal = usePortal()
@@ -29,10 +30,14 @@ class CronJobs extends Vue {
     searchText = ''
     types: CronTypeInfo[] = []
 
+    formatTime = formatLocalTime
+
+    // Docker 是否可用
     get dockerAvailable() {
         return this.portal.serviceAvailability.docker
     }
 
+    // 返回匹配搜索词的计划任务。
     get filteredJobs() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -49,8 +54,7 @@ class CronJobs extends Vue {
         )
     }
 
-    formatTime = formatLocalTime
-
+    // 任务调度状态文案
     runtimeStatusText(job: CronJob): string {
         if (job.runtimeStatus === 'scheduled') {
             return this.$t('调度中')
@@ -61,6 +65,7 @@ class CronJobs extends Vue {
         return this.$t('已禁用')
     }
 
+    // 任务调度状态样式
     runtimeStatusClass(job: CronJob): string {
         if (job.runtimeStatus === 'scheduled') {
             return 'text-emerald-600 font-medium'
@@ -71,14 +76,17 @@ class CronJobs extends Vue {
         return 'text-slate-500'
     }
 
+    // 判断任务是否在容器中运行
     isDockerJob(job: CronJob): boolean {
         return job.type === 'DOCKER_TMP' || job.type === 'DOCKER_CTR'
     }
 
+    // 判断任务能否操作，容器任务需要 Docker 可用
     canOperateJob(job: CronJob): boolean {
         return !this.isDockerJob(job) || this.dockerAvailable
     }
 
+    // 加载任务类型，Docker 不可用时排除容器类型
     async loadTypes() {
         try {
             const res = await api.cronTypeList()
@@ -91,6 +99,7 @@ class CronJobs extends Vue {
         }
     }
 
+    // 加载任务列表
     async loadJobs() {
         this.loading = true
         try {
@@ -101,6 +110,7 @@ class CronJobs extends Vue {
         }
     }
 
+    // 打开新建任务弹窗
     openCreateModal() {
         if (this.types.length === 0) {
             this.portal.showNotification('error', this.$t('暂无可用脚本类型'))
@@ -109,10 +119,7 @@ class CronJobs extends Vue {
         this.editModalRef?.show(null, this.types)
     }
 
-    openEditModal(job: CronJob) {
-        this.editModalRef?.show(job, this.types)
-    }
-
+    // 确认后删除计划任务。
     openDelete(job: CronJob) {
         this.portal.showConfirm({
             title: this.$t('删除计划任务'),
@@ -129,6 +136,7 @@ class CronJobs extends Vue {
         })
     }
 
+    // 启用或停用任务
     async toggleEnabled(job: CronJob) {
         if (this.togglingJobs.has(job.id)) {
             return
@@ -144,6 +152,7 @@ class CronJobs extends Vue {
         }
     }
 
+    // 立即执行任务
     async runNow(job: CronJob) {
         if (this.runningJobs.has(job.id)) {
             return
@@ -155,10 +164,6 @@ class CronJobs extends Vue {
         } finally {
             this.runningJobs.delete(job.id)
         }
-    }
-
-    openLogs(job: CronJob) {
-        this.logsModalRef?.show(job)
     }
 
     mounted() {
@@ -220,22 +225,9 @@ export default toNative(CronJobs)
       <PageSearch v-model="searchText" search-key="cron-jobs" :placeholder="$t('搜索任务名称或执行计划...')" width-class="w-full" focus-color="amber" />
     </div>
 
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
-    <div v-else-if="filteredJobs.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-clock text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ jobs.length === 0 ? $t('暂无计划任务') : $t('未找到匹配任务') }}</p>
-        <p class="empty-state-description">{{ jobs.length === 0 ? $t('点击「新建任务」创建第一个定时任务') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredJobs.length === 0" icon="fa-clock" :title="jobs.length === 0 ? $t('暂无计划任务') : $t('未找到匹配任务')" :description="jobs.length === 0 ? $t('点击「新建任务」创建第一个定时任务') : $t('尝试更换关键词或清空搜索条件')" />
 
     <template v-else>
       <div class="card-table card-table-desktop">
@@ -265,7 +257,7 @@ export default toNative(CronJobs)
                 </div>
               </td>
               <td class="px-4 py-3">
-                <code class="text-xs text-slate-700 font-mono bg-slate-100 px-1.5 py-0.5 rounded">{{ job.schedule }}</code>
+                <code class="code-chip text-slate-700 bg-slate-100">{{ job.schedule }}</code>
               </td>
               <td class="px-4 py-3">
                 <span class="badge-sm font-mono bg-slate-100 text-slate-700">{{ job.type }}</span>
@@ -283,10 +275,10 @@ export default toNative(CronJobs)
                   <button v-if="portal.hasPerm('POST /api/cron/jobs/:id/run') && canOperateJob(job)" class="btn-icon btn-icon-emerald" :title="$t('立即执行')" :aria-label="$t('立即执行')" :disabled="runningJobs.has(job.id)" :aria-busy="runningJobs.has(job.id)" @click="runNow(job)">
                     <i :class="runningJobs.has(job.id) ? 'fas fa-spinner fa-spin text-xs' : 'fas fa-play text-xs'"></i>
                   </button>
-                  <button v-if="portal.hasPerm('GET /api/cron/jobs/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('执行日志')" :aria-label="$t('执行日志')" @click="openLogs(job)">
+                  <button v-if="portal.hasPerm('GET /api/cron/jobs/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('执行日志')" :aria-label="$t('执行日志')" @click="logsModalRef?.show(job)">
                     <i class="fas fa-file-lines text-xs" aria-hidden="true"></i>
                   </button>
-                  <button v-if="portal.hasPerm('PUT /api/cron/jobs/:id') && canOperateJob(job)" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(job)">
+                  <button v-if="portal.hasPerm('PUT /api/cron/jobs/:id') && canOperateJob(job)" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(job, types)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
                   <button v-if="portal.hasPerm('DELETE /api/cron/jobs/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="openDelete(job)">
@@ -342,8 +334,8 @@ export default toNative(CronJobs)
               <i class="fas text-xs" :class="togglingJobs.has(job.id) ? 'fa-spinner fa-spin' : (job.enabled ? 'fa-toggle-off' : 'fa-toggle-on')" aria-hidden="true"></i>
             </button>
             <button v-if="portal.hasPerm('POST /api/cron/jobs/:id/run') && canOperateJob(job)" class="btn-icon btn-icon-emerald" :title="$t('立即执行')" :aria-label="$t('立即执行')" :disabled="runningJobs.has(job.id)" :aria-busy="runningJobs.has(job.id)" @click="runNow(job)"><i :class="runningJobs.has(job.id) ? 'fas fa-spinner fa-spin text-xs' : 'fas fa-play text-xs'"></i></button>
-            <button v-if="portal.hasPerm('GET /api/cron/jobs/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('执行日志')" :aria-label="$t('执行日志')" @click="openLogs(job)"><i class="fas fa-file-lines text-xs" aria-hidden="true"></i></button>
-            <button v-if="portal.hasPerm('PUT /api/cron/jobs/:id') && canOperateJob(job)" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(job)"><i class="fas fa-pen text-xs"></i></button>
+            <button v-if="portal.hasPerm('GET /api/cron/jobs/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('执行日志')" :aria-label="$t('执行日志')" @click="logsModalRef?.show(job)"><i class="fas fa-file-lines text-xs" aria-hidden="true"></i></button>
+            <button v-if="portal.hasPerm('PUT /api/cron/jobs/:id') && canOperateJob(job)" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(job, types)"><i class="fas fa-pen text-xs"></i></button>
             <button v-if="portal.hasPerm('DELETE /api/cron/jobs/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="openDelete(job)"><i class="fas fa-trash text-xs"></i></button>
           </div>
         </div>

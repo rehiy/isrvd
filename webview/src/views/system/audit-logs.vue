@@ -11,12 +11,15 @@ import CodeEditor from '@/component/coder'
 import BaseModal from '@/component/modal.vue'
 import OptionMultiSelect from '@/component/option-multi-select.vue'
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
+// 隐藏 AI 助手请求的筛选项
 const hideAGUIFilter = 'hide-ai-assistant'
+// 用户筛选项的前缀，与其他筛选项区分
 const userFilterPrefix = 'user:'
 
 @Component({
-    components: { BaseModal, CodeEditor, OptionMultiSelect, PageSearch }
+    components: { BaseModal, CodeEditor, OptionMultiSelect, PageSearch, PageState }
 })
 class AuditLogs extends Vue {
     // ─── 数据属性 ───
@@ -30,6 +33,7 @@ class AuditLogs extends Vue {
     detailLog: AuditLog | null = null
 
     // ─── 计算属性 ───
+    // 格式化请求体，尝试修复被截断的 JSON，失败时显示原文。
     get detailBody(): string {
         if (!this.detailLog?.body) {
             return ''
@@ -50,12 +54,14 @@ class AuditLogs extends Vue {
         }
     }
 
+    // 筛选中选择的用户
     get selectedUsernames() {
         return new Set(this.selectedFilters
             .filter(value => value.startsWith(userFilterPrefix))
             .map(value => value.slice(userFilterPrefix.length)))
     }
 
+    // 返回符合用户、类型和搜索条件的审计日志。
     get filteredLogs() {
         let list = this.logs
         if (this.selectedFilters.includes(hideAGUIFilter)) {
@@ -79,6 +85,7 @@ class AuditLogs extends Vue {
         )
     }
 
+    // 筛选选项，已选用户即使没有记录也保留
     get filterOptions() {
         const usernames = new Set([...this.selectedUsernames, ...this.logs.map(log => log.username)])
         return [
@@ -88,11 +95,13 @@ class AuditLogs extends Vue {
     }
 
     // ─── 方法 ───
+    // 打开日志详情
     showDetail(log: AuditLog) {
         this.detailLog = log
         this.detailOpen = true
     }
 
+    // 加载审计日志
     async loadLogs() {
         if (this.loading) {
             return
@@ -106,6 +115,7 @@ class AuditLogs extends Vue {
         }
     }
 
+    // 请求方法标签的配色
     methodClass(method: string): string {
         const map: Record<string, string> = {
             POST: 'bg-emerald-100 text-emerald-700',
@@ -116,14 +126,17 @@ class AuditLogs extends Vue {
         return map[method] || 'bg-slate-100 text-slate-700'
     }
 
+    // 格式化时间
     formatTimestamp(timestamp: string): string {
         return formatLocalDateTime(new Date(timestamp))
     }
 
+    // 格式化耗时
     formatDuration(duration: number): string {
         return duration < 1000 ? `${duration}ms` : `${(duration / 1000).toFixed(2)}s`
     }
 
+    // 还原被重复编码的 JSON
     unwrapJson(parsed: unknown): unknown {
         if (typeof parsed === 'string') {
             try {
@@ -133,6 +146,7 @@ class AuditLogs extends Vue {
         return parsed
     }
 
+    // 格式化请求体，无法解析时显示原文
     formatBody(body: string): string {
         try {
             let parsed = JSON.parse(body)
@@ -202,23 +216,10 @@ export default toNative(AuditLogs)
     </div>
 
     <!-- Loading -->
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
     <!-- 空状态 -->
-    <div v-else-if="filteredLogs.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-clipboard-list text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ logs.length === 0 ? $t('暂无审计日志') : $t('未找到匹配日志') }}</p>
-        <p class="empty-state-description">{{ logs.length === 0 ? $t('用户操作记录将在此展示') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredLogs.length === 0" icon="fa-clipboard-list" :title="logs.length === 0 ? $t('暂无审计日志') : $t('未找到匹配日志')" :description="logs.length === 0 ? $t('用户操作记录将在此展示') : $t('尝试更换关键词或清空搜索条件')" />
 
     <!-- 日志列表 -->
     <template v-else>

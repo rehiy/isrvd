@@ -24,21 +24,32 @@ class SystemCpuMem extends Vue {
     current: Pick<SystemStat['system'], 'cpu' | 'cpuPercent' | 'memoryUsed' | 'memoryTotal'> | null = null
     formatMonitorBytes = formatMonitorBytes
 
+    memPercent = usagePercent
+
+    semanticColor = semanticColor
+
+    // 当前 CPU 使用率
     get cpuVal() {
         return this.current ? this.avgCpuPercent(this.current.cpuPercent) : 0
     }
 
+    // 当前内存使用率
     get memVal() {
         return this.current ? this.memPercent(this.current.memoryUsed, this.current.memoryTotal) : 0
     }
 
+    // CPU 型号
     get cpuModel() {
         return this.current?.cpu?.models?.join(' / ') || ''
     }
 
+    // 已用内存
     get memUsed() { return this.current?.memoryUsed ?? 0 }
+
+    // 内存总量
     get memTotal() { return this.current?.memoryTotal ?? 0 }
 
+    // 各核心的平均使用率
     avgCpuPercent(arr: number[]): number {
         if (!arr || !arr.length) {
             return 0
@@ -46,10 +57,7 @@ class SystemCpuMem extends Vue {
         return parseFloat(((arr.reduce((a, b) => a + b, 0) / arr.length)).toFixed(1))
     }
 
-    memPercent = usagePercent
-
-    semanticColor = semanticColor
-
+    // 背景图表配置
     bgChartOptions(): ChartOptions<'line'> {
         return makeMonitorChartOptions(
             { y: makeMonitorScale('percent') },
@@ -57,6 +65,7 @@ class SystemCpuMem extends Vue {
         )
     }
 
+    // 重建 CPU 和内存图表。
     initCharts() {
         if (this.cpuChart) {
             this.cpuChart.destroy()
@@ -92,6 +101,7 @@ class SystemCpuMem extends Vue {
         }
     }
 
+    // 刷新图表，画布被替换时重建。
     flushCharts() {
         this.$nextTick(() => {
             if (!this.current || !this.cpuCanvasRef?.isConnected || !this.memCanvasRef?.isConnected) {
@@ -111,6 +121,7 @@ class SystemCpuMem extends Vue {
         })
     }
 
+    // 清空数据并销毁图表
     clearData() {
         this.current = null
         this.cpuHistory = { ts: [], labels: [], data: [] }
@@ -121,6 +132,7 @@ class SystemCpuMem extends Vue {
         this.memChart = null
     }
 
+    // 记录一次 CPU 和内存采样。
     pushData(payload: SystemStat, ts: number) {
         const s = payload.system
         this.current = { cpu: s.cpu, cpuPercent: s.cpuPercent, memoryUsed: s.memoryUsed, memoryTotal: s.memoryTotal }

@@ -18,6 +18,7 @@ interface UpgradeRow {
     detail?: string
 }
 
+// 升级状态文案
 const labels: Record<UpgradeRow['status'], string> = {
     checking: '正在检查', offline: '离线', checkFailed: '检查失败', current: '已是最新版',
     denied: '缺少升级权限', unsupported: '无法自动更新', ready: '可更新',
@@ -38,30 +39,44 @@ class NodeUpgradeModal extends Vue {
     singleID: string | undefined = undefined
     private request: AbortController | null = null
 
+    // 是否只升级单个节点
     get single() {
         return this.singleID !== undefined
     }
 
+    // 选中的节点
     get selected() {
         return this.rows.filter(row => row.selected)
     }
 
+    // 选中节点的目标版本是否不一致
     get mixedVersions() {
         return new Set(this.selected.map(row => row.plan?.latest)).size > 1
     }
 
+    // 是否可开始升级
     get canStart() {
         return !this.checking && !this.running && !this.finished && !!this.selected.length && !this.mixedVersions
     }
 
+    // 已完成的节点数
     get completed() {
         return this.rows.filter(row => row.status === 'done').length
     }
 
+    // 中控是否已升级，升级后需刷新页面
     get centerUpdated() {
         return this.rows.some(row => !row.id && row.status === 'done')
     }
 
+    // 关闭弹窗并停止升级流程，账号变化时自动关闭
+    @Watch('portal.sessionVersion')
+    close() {
+        this.open = false
+        this.stop()
+    }
+
+    // 升级状态标签的样式
     badge(status: UpgradeRow['status']) {
         if (['done', 'current'].includes(status)) {
             return 'badge-success'
@@ -126,6 +141,7 @@ class NodeUpgradeModal extends Vue {
         }
     }
 
+    // 依次升级所选节点，任一失败则停止并跳过其余节点。
     async start() {
         if (!this.canStart) {
             return
@@ -177,18 +193,14 @@ class NodeUpgradeModal extends Vue {
         }
     }
 
+    // 取消未完成的请求
     stop() {
         this.request?.abort()
     }
 
+    // 刷新页面以加载新版本
     reload() {
         window.location.reload()
-    }
-
-    @Watch('portal.sessionVersion')
-    close() {
-        this.open = false
-        this.stop()
     }
 
     beforeUnmount() {

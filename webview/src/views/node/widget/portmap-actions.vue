@@ -9,15 +9,17 @@ import { portmapAddress, portmapIs, portmapPatch } from '@/helper/portmap'
 
 @Component({ emits: ['edit', 'success'] })
 class PortMapActions extends Vue {
+    portal = usePortal()
+
     @Prop({ type: Object, required: true }) readonly item!: NodePortMapInfo
     @Prop({ type: Boolean, default: false }) readonly compact!: boolean
 
-    portal = usePortal()
-
+    // 是否可修改转发规则
     get canUpdate() {
         return this.portal.hasPerm('PUT /api/node/:id/portmap')
     }
 
+    // 确认后删除转发规则，规则已不存在时提示刷新。
     remove() {
         const item = this.item
         this.portal.showConfirm({

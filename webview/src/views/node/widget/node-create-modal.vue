@@ -10,6 +10,7 @@ import { copyToClipboard } from '@/helper/dom'
 
 import BaseModal from '@/component/modal.vue'
 
+// 可选的安装方式
 const installOptions = [
     { key: 'bare', label: '裸机安装', flag: '' },
     { key: 'docker', label: 'Docker 安装', flag: ' --docker' }
@@ -39,6 +40,7 @@ class NodeCreateModal extends Vue {
     private copyRequestId = 0
 
     // ─── 计算属性 ───
+    // 规范化后的中控地址，格式无效时为空
     get validCenterAddress() {
         const address = this.centerAddress.trim().replace(/\/+$/, '')
         if (!/^https?:\/\/[^/?#@\\\s]+$/i.test(address)) {
@@ -51,21 +53,25 @@ class NodeCreateModal extends Vue {
         }
     }
 
+    // 地址变化后清除已复制标记
     @Watch('validCenterAddress')
     resetCopyFeedback() {
         this.copyRequestId++
         this.copiedCommands = {}
     }
 
+    // 转义 Shell 参数
     shellQuote(value: string) {
         return "'" + value.replace(/'/g, "'\\''") + "'"
     }
 
+    // 安装命令中设置令牌与执行脚本的部分
     commandSuffix(option: InstallOption) {
         return `\nexport ISRVD_NODE_TOKEN=${this.shellQuote(this.token)}\nbash <(curl -sL https://isrvd.rehiy.com/install/) install${option.flag}`
     }
 
     // ─── 方法 ───
+    // 打开弹窗，默认使用当前访问地址
     show() {
         this.name = ''
         this.token = ''
@@ -74,6 +80,7 @@ class NodeCreateModal extends Vue {
         this.isOpen = true
     }
 
+    // 创建节点并取得接入令牌
     async handleConfirm() {
         if (this.modalLoading || this.token || !this.name.trim()) {
             return
@@ -88,6 +95,7 @@ class NodeCreateModal extends Vue {
         }
     }
 
+    // 复制安装命令，期间地址或令牌变化则放弃。
     async copyCommand(option: InstallOption, event: MouseEvent) {
         const address = this.validCenterAddress
         const token = this.token
@@ -139,7 +147,7 @@ export default toNative(NodeCreateModal)
       <div class="space-y-3">
         <section v-for="option in installOptions" :key="option.key" :aria-labelledby="`${formId}-${option.key}`" class="space-y-1">
           <div class="flex items-center justify-between gap-3">
-            <h2 :id="`${formId}-${option.key}`" class="text-sm font-semibold text-slate-700">{{ $t(option.label) }}</h2>
+            <h2 :id="`${formId}-${option.key}`" class="config-section-title">{{ $t(option.label) }}</h2>
             <button
               type="button"
               class="btn-icon-sm shrink-0 bg-slate-50 enabled:not-data-success:text-slate-600"

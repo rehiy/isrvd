@@ -8,6 +8,7 @@ import api from '@/service/api'
 import { ExplorerPanel } from '@/component/explorer'
 import type { ExplorerAdapter, FileInfo, ListResult } from '@/component/explorer/types'
 
+// 创建本机文件管理适配器，可用操作由权限决定。
 function createFilerAdapter(): ExplorerAdapter {
     const portal = usePortal()
     const can: ExplorerAdapter['can'] = {

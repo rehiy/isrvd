@@ -4,12 +4,13 @@ import { Component, Ref, Vue, Watch, toNative } from 'vue-facing-decorator'
 import { usePortal } from '@/stores'
 
 import api from '@/service/api'
-import type { NodeInfo, SystemInfo } from '@/service/types'
+import type { SystemInfo } from '@/service/types'
 
 import { formatTime } from '@/helper/format'
 import { NODE_LIST_PERM, nodeMissingFeatures, nodeStatus } from '@/helper/node'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import NodeActions from './widget/node-actions.vue'
 import NodeCreateModal from './widget/node-create-modal.vue'
@@ -17,7 +18,7 @@ import NodeEditModal from './widget/node-edit-modal.vue'
 import NodeUpgradeModal from './widget/node-upgrade-modal.vue'
 
 @Component({
-    components: { PageSearch, NodeActions, NodeCreateModal, NodeEditModal, NodeUpgradeModal }
+    components: { NodeActions, NodeCreateModal, NodeEditModal, NodeUpgradeModal, PageSearch, PageState }
 })
 class NodeManage extends Vue {
     portal = usePortal()
@@ -33,6 +34,7 @@ class NodeManage extends Vue {
     private lifetime = new AbortController()
 
     // ─── 计算属性 ───
+    // 是否可升级节点，仅在中控页面可用
     get canUpgrade() {
         return this.portal.initialized && !this.portal.currentNodeId && this.portal.hasPerm(NODE_LIST_PERM)
             && this.portal.hasPerm('GET /api/overview/version')
@@ -40,6 +42,7 @@ class NodeManage extends Vue {
                 || (this.portal.hasRouteGrant('GET /api/docker/containers') && this.portal.hasRouteGrant('POST /api/docker/container')))
     }
 
+    // 返回中控和节点的展示行，按搜索词过滤。
     get filteredNodes() {
         const keyword = this.searchText.trim().toLowerCase()
         const system = this.centerSystem
@@ -74,6 +77,7 @@ class NodeManage extends Vue {
     }
 
     // ─── 监听器 ───
+    // 启动数据就绪后开始轮询
     @Watch('portal.initialized', { immediate: true })
     onInitialized(initialized: boolean) {
         if (initialized) {
@@ -83,6 +87,7 @@ class NodeManage extends Vue {
     }
 
     // ─── 操作 ───
+    // 加载中控主机的状态与版本
     loadCenterInfo() {
         const { signal } = this.lifetime
         if (this.portal.hasPerm('GET /api/monitor/host')) {
@@ -95,14 +100,6 @@ class NodeManage extends Vue {
                 this.centerVersion = payload?.current ?? ''
             }).catch(() => {})
         }
-    }
-
-    openCreateModal() {
-        this.createModalRef.show()
-    }
-
-    openEditModal(node: NodeInfo) {
-        this.editModalRef.show(node)
     }
 
     // ─── 生命周期 ───
@@ -137,7 +134,7 @@ export default toNative(NodeManage)
           <button v-if="canUpgrade" class="btn btn-secondary" @click="upgradeModalRef.show()">
             <i class="fas fa-circle-up" aria-hidden="true"></i>{{ $t('节点更新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/node')" class="btn btn-orange" @click="openCreateModal">
+          <button v-if="portal.hasPerm('POST /api/node')" class="btn btn-orange" @click="createModalRef.show()">
             <i class="fas fa-plus"></i>{{ $t('接入节点') }}
           </button>
         </div>
@@ -160,7 +157,7 @@ export default toNative(NodeManage)
           <button v-if="canUpgrade" class="btn btn-secondary btn-square" :title="$t('节点更新')" :aria-label="$t('节点更新')" @click="upgradeModalRef.show()">
             <i class="fas fa-circle-up text-sm" aria-hidden="true"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/node')" class="btn btn-orange btn-square" :title="$t('接入节点')" @click="openCreateModal">
+          <button v-if="portal.hasPerm('POST /api/node')" class="btn btn-orange btn-square" :title="$t('接入节点')" @click="createModalRef.show()">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>
@@ -173,32 +170,11 @@ export default toNative(NodeManage)
     </div>
 
     <!-- Loading -->
-    <div v-if="portal.nodesLoading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="portal.nodesLoading" loading />
 
-    <div v-else-if="portal.nodesLoadFailed && portal.nodes.length === 0" class="card-body">
-      <div class="empty-state" role="status">
-        <div class="empty-state-icon">
-          <i class="fas fa-triangle-exclamation text-4xl text-amber-500"></i>
-        </div>
-        <p class="empty-state-title">{{ $t('加载失败') }}</p>
-        <p class="empty-state-description">{{ $t('请检查网络或权限后刷新重试') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="portal.nodesLoadFailed && portal.nodes.length === 0" failed :description="$t('请检查网络或权限后刷新重试')" />
 
-    <div v-else-if="filteredNodes.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-sitemap text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ $t('未找到匹配节点') }}</p>
-        <p class="empty-state-description">{{ $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredNodes.length === 0" icon="fa-sitemap" :title="$t('未找到匹配节点')" :description="$t('尝试更换关键词或清空搜索条件')" />
 
     <template v-else>
       <!-- 桌面端表格 -->
@@ -239,7 +215,7 @@ export default toNative(NodeManage)
               <td class="td-text">{{ node.latency }}</td>
               <td class="td-text whitespace-nowrap">{{ node.createdAt }}</td>
               <td class="px-4 py-3">
-                <NodeActions v-if="node.managed || node.upgradable" :node="node.managed" :upgradable="node.upgradable" compact @edit="openEditModal" @upgrade="upgradeModalRef.show(node.id)" @success="portal.nodeRefreshAfterWrite()" />
+                <NodeActions v-if="node.managed || node.upgradable" :node="node.managed" :upgradable="node.upgradable" compact @edit="editModalRef.show($event)" @upgrade="upgradeModalRef.show(node.id)" @success="portal.nodeRefreshAfterWrite()" />
               </td>
             </tr>
             <tr v-if="portal.nodes.length === 0" class="data-table-row">
@@ -272,7 +248,7 @@ export default toNative(NodeManage)
             <span class="text-xs text-slate-500">{{ value }}</span>
           </div>
 
-          <NodeActions v-if="node.managed || node.upgradable" :node="node.managed" :upgradable="node.upgradable" @edit="openEditModal" @upgrade="upgradeModalRef.show(node.id)" @success="portal.nodeRefreshAfterWrite()" />
+          <NodeActions v-if="node.managed || node.upgradable" :node="node.managed" :upgradable="node.upgradable" @edit="editModalRef.show($event)" @upgrade="upgradeModalRef.show(node.id)" @success="portal.nodeRefreshAfterWrite()" />
         </div>
         <p v-if="portal.nodes.length === 0" class="px-1 text-xs text-slate-400">{{ $t('点击右上角「接入节点」生成令牌，并在受管机上以 agent 模式启动') }}</p>
       </div>

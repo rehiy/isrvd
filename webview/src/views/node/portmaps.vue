@@ -9,12 +9,13 @@ import { nodeStatus } from '@/helper/node'
 import { portmapAddress } from '@/helper/portmap'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import NodePortMapModal from './widget/node-portmap-modal.vue'
 import PortMapActions from './widget/portmap-actions.vue'
 
 @Component({
-    components: { PageSearch, PortMapActions, NodePortMapModal }
+    components: { NodePortMapModal, PageSearch, PageState, PortMapActions }
 })
 class NodePortMaps extends Vue {
     portal = usePortal()
@@ -23,6 +24,7 @@ class NodePortMaps extends Vue {
     // ─── 数据属性 ───
     searchText = ''
     private stopPoll: (() => void) | null = null
+    listenAddress = portmapAddress
 
     // ─── 计算属性 ───
     // 把各节点的规则展开成一张表；已吊销的节点不会保留规则
@@ -32,6 +34,7 @@ class NodePortMaps extends Vue {
         )
     }
 
+    // 按搜索词过滤后的转发规则
     get filteredItems() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -43,11 +46,13 @@ class NodePortMaps extends Vue {
         )
     }
 
+    // 是否可修改转发规则
     get canUpdate() {
         return this.portal.hasPerm('PUT /api/node/:id/portmap')
     }
 
     // ─── 监听器 ───
+    // 启动数据就绪后开始轮询
     @Watch('portal.initialized', { immediate: true })
     onInitialized(initialized: boolean) {
         if (initialized) {
@@ -56,33 +61,29 @@ class NodePortMaps extends Vue {
     }
 
     // ─── 展示辅助 ───
+    // 节点状态文案
     nodeStatusText(item: NodePortMapInfo) {
         return this.$t(nodeStatus(item.node).text)
     }
 
+    // 节点状态样式
     nodeStatusClass(item: NodePortMapInfo) {
         return nodeStatus(item.node).cls
     }
 
-    listenAddress(item: NodePortMapInfo) {
-        return portmapAddress(item)
-    }
-
+    // 规则的唯一标识
     itemKey(item: NodePortMapInfo) {
         return `${item.node.id}/${item.proto}/${this.listenAddress(item)}`
     }
 
     // ─── 操作 ───
+    // 打开新建弹窗，没有可用节点时提示
     openCreateModal() {
         if (!this.portal.nodes.some(node => node.status !== 'revoked')) {
             this.portal.showNotification('error', this.$t('暂无可用节点，请先在「节点管理」中接入节点'))
             return
         }
         this.portmapModalRef?.show(this.portal.nodes)
-    }
-
-    openEditModal(item: NodePortMapInfo) {
-        this.portmapModalRef?.show(this.portal.nodes, item)
     }
 
     // ─── 生命周期 ───
@@ -146,32 +147,11 @@ export default toNative(NodePortMaps)
     </div>
 
     <!-- Loading -->
-    <div v-if="portal.nodesLoading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="portal.nodesLoading" loading />
 
-    <div v-else-if="portal.nodesLoadFailed && portal.nodes.length === 0" class="card-body">
-      <div class="empty-state" role="status">
-        <div class="empty-state-icon">
-          <i class="fas fa-triangle-exclamation text-4xl text-amber-500"></i>
-        </div>
-        <p class="empty-state-title">{{ $t('加载失败') }}</p>
-        <p class="empty-state-description">{{ $t('请检查网络或权限后刷新重试') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="portal.nodesLoadFailed && portal.nodes.length === 0" failed :description="$t('请检查网络或权限后刷新重试')" />
 
-    <div v-else-if="filteredItems.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-right-left text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ items.length === 0 ? $t('暂无转发规则') : $t('未找到匹配规则') }}</p>
-        <p class="empty-state-description">{{ items.length === 0 ? $t('点击右上角「添加转发」，把节点端口转发到中控') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredItems.length === 0" icon="fa-right-left" :title="items.length === 0 ? $t('暂无转发规则') : $t('未找到匹配规则')" :description="items.length === 0 ? $t('点击右上角「添加转发」，把节点端口转发到中控') : $t('尝试更换关键词或清空搜索条件')" />
 
     <template v-else>
       <!-- 桌面端表格 -->
@@ -208,7 +188,7 @@ export default toNative(NodePortMaps)
               </td>
               <td class="td-text font-mono">{{ item.target }}</td>
               <td class="px-4 py-3">
-                <PortMapActions :item="item" compact @edit="openEditModal" @success="portal.nodeRefreshAfterWrite()" />
+                <PortMapActions :item="item" compact @edit="portmapModalRef?.show(portal.nodes, $event)" @success="portal.nodeRefreshAfterWrite()" />
               </td>
             </tr>
           </tbody>
@@ -242,7 +222,7 @@ export default toNative(NodePortMaps)
             <code class="code-chip bg-slate-100 min-w-0">{{ item.target }}</code>
           </div>
 
-          <PortMapActions :item="item" @edit="openEditModal" @success="portal.nodeRefreshAfterWrite()" />
+          <PortMapActions :item="item" @edit="portmapModalRef?.show(portal.nodes, $event)" @success="portal.nodeRefreshAfterWrite()" />
         </div>
       </div>
     </template>

@@ -7,11 +7,12 @@ import api from '@/service/api'
 import type { SSHHostInfo } from '@/service/types'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import HostEditModal from './widget/host-edit-modal.vue'
 
 @Component({
-    components: { PageSearch, HostEditModal }
+    components: { HostEditModal, PageSearch, PageState }
 })
 class SSHHosts extends Vue {
     portal = usePortal()
@@ -24,6 +25,7 @@ class SSHHosts extends Vue {
     searchText = ''
 
     // ─── 计算属性 ───
+    // 按搜索词过滤后的主机
     get filteredHosts() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -38,6 +40,7 @@ class SSHHosts extends Vue {
     }
 
     // ─── 方法 ───
+    // 加载 SSH 主机列表。
     async loadHosts() {
         if (this.loading) {
             return
@@ -55,18 +58,12 @@ class SSHHosts extends Vue {
         }
     }
 
-    openCreateModal() {
-        this.editModalRef?.show(null)
-    }
-
-    openEditModal(host: SSHHostInfo) {
-        this.editModalRef?.show(host)
-    }
-
+    // 打开主机终端
     openTerminal(host: SSHHostInfo) {
         this.$router.push(`/ssh/host/${host.id}`)
     }
 
+    // 确认后删除 SSH 主机。
     handleDelete(host: SSHHostInfo) {
         this.portal.showConfirm({
             title: this.$t('删除 SSH 主机'),
@@ -112,7 +109,7 @@ export default toNative(SSHHosts)
           <button class="btn btn-secondary" @click="loadHosts()">
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/ssh/host')" class="btn btn-emerald" @click="openCreateModal">
+          <button v-if="portal.hasPerm('POST /api/ssh/host')" class="btn btn-emerald" @click="editModalRef?.show(null)">
             <i class="fas fa-plus"></i>{{ $t('添加主机') }}
           </button>
         </div>
@@ -132,7 +129,7 @@ export default toNative(SSHHosts)
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadHosts()">
             <i class="fas fa-rotate text-sm"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/ssh/host')" class="btn btn-emerald btn-square" :title="$t('添加主机')" @click="openCreateModal">
+          <button v-if="portal.hasPerm('POST /api/ssh/host')" class="btn btn-emerald btn-square" :title="$t('添加主机')" @click="editModalRef?.show(null)">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>
@@ -145,30 +142,11 @@ export default toNative(SSHHosts)
     </div>
 
     <!-- Loading -->
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
-    <div v-else-if="loadFailed && hosts.length === 0" class="card-body">
-      <div class="empty-state" role="status">
-        <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
-        <p class="empty-state-title mb-2">{{ $t('加载失败') }}</p>
-        <button type="button" class="btn btn-secondary" @click="loadHosts"><i class="fas fa-rotate" aria-hidden="true"></i>{{ $t('重试') }}</button>
-      </div>
-    </div>
+    <PageState v-else-if="loadFailed && hosts.length === 0" failed :retry="loadHosts" />
 
-    <div v-else-if="filteredHosts.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-server text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ hosts.length === 0 ? $t('暂无主机连接') : $t('未找到匹配主机') }}</p>
-        <p class="empty-state-description">{{ hosts.length === 0 ? $t('点击右上角「添加主机」开始配置') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredHosts.length === 0" icon="fa-server" :title="hosts.length === 0 ? $t('暂无主机连接') : $t('未找到匹配主机')" :description="hosts.length === 0 ? $t('点击右上角「添加主机」开始配置') : $t('尝试更换关键词或清空搜索条件')" />
 
     <template v-else>
       <!-- 桌面端表格 -->
@@ -213,7 +191,7 @@ export default toNative(SSHHosts)
                   <button v-if="portal.hasPerm('GET /api/ssh/host/:id')" class="btn-icon btn-icon-teal" :title="$t('打开 SSH/SFTP')" :aria-label="$t('打开 SSH/SFTP')" @click="openTerminal(host)">
                     <i class="fas fa-terminal text-xs"></i>
                   </button>
-                  <button v-if="portal.hasPerm('PUT /api/ssh/host/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(host)">
+                  <button v-if="portal.hasPerm('PUT /api/ssh/host/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(host)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
                   <button v-if="portal.hasPerm('DELETE /api/ssh/host/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="handleDelete(host)">
@@ -259,7 +237,7 @@ export default toNative(SSHHosts)
             <button v-if="portal.hasPerm('GET /api/ssh/host/:id')" class="btn-icon btn-icon-teal" :title="$t('打开 SSH/SFTP')" @click="openTerminal(host)">
               <i class="fas fa-terminal text-xs"></i><span class="text-xs ml-1">{{ $t('打开 SSH/SFTP') }}</span>
             </button>
-            <button v-if="portal.hasPerm('PUT /api/ssh/host/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(host)">
+            <button v-if="portal.hasPerm('PUT /api/ssh/host/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="editModalRef?.show(host)">
               <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
             </button>
             <button v-if="portal.hasPerm('DELETE /api/ssh/host/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleDelete(host)">

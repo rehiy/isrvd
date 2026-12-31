@@ -8,6 +8,8 @@ import type { MonitorHostRecord } from '@/service/types'
 
 import { POLL_INTERVAL } from '@/helper/format'
 
+import PageState from '@/component/page-state.vue'
+
 import SystemCpuMem from './monitor/cpu_mem.vue'
 import SystemDisk from './monitor/disk.vue'
 import SystemGo from './monitor/go.vue'
@@ -15,11 +17,19 @@ import SystemGpu from './monitor/gpu.vue'
 import SystemNetwork from './monitor/network.vue'
 
 @Component({
-    components: { SystemCpuMem, SystemGpu, SystemDisk, SystemNetwork, SystemGo }
+    components: { PageState, SystemCpuMem, SystemDisk, SystemGo, SystemGpu, SystemNetwork }
 })
 class MonitorPage extends Vue {
     portal = usePortal()
 
+    // ─── Refs ───
+    @Ref readonly cpuMemRef!: InstanceType<typeof SystemCpuMem>
+    @Ref readonly gpuRef!: InstanceType<typeof SystemGpu>
+    @Ref readonly diskRef!: InstanceType<typeof SystemDisk>
+    @Ref readonly networkRef!: InstanceType<typeof SystemNetwork>
+    @Ref readonly goRef!: InstanceType<typeof SystemGo>
+
+    // ─── 数据属性 ───
     loading = true
     ready = false
 
@@ -37,14 +47,8 @@ class MonitorPage extends Vue {
     private request: AbortController | null = null
     private lastDispatchedTs = 0
 
-    // ─── Refs ───
-    @Ref readonly cpuMemRef!: InstanceType<typeof SystemCpuMem>
-    @Ref readonly gpuRef!: InstanceType<typeof SystemGpu>
-    @Ref readonly diskRef!: InstanceType<typeof SystemDisk>
-    @Ref readonly networkRef!: InstanceType<typeof SystemNetwork>
-    @Ref readonly goRef!: InstanceType<typeof SystemGo>
-
     // ─── 方法 ───
+    // 将一条记录分发给各面板，忽略重复或过期的记录
     private dispatchData(rec: MonitorHostRecord): boolean {
         const { ts, data } = rec
         if (!data || ts <= this.lastDispatchedTs) {
@@ -60,6 +64,7 @@ class MonitorPage extends Vue {
         return true
     }
 
+    // 更新全部图表
     private updateCharts() {
         // 显式调用各组件的图表更新方法
         this.cpuMemRef?.flushCharts()
@@ -69,11 +74,13 @@ class MonitorPage extends Vue {
         this.goRef?.flushCharts()
     }
 
+    // 获取最新数据
     private async fetchRealtime(signal: AbortSignal): Promise<boolean> {
         const res = await api.monitorHostInspect({ since: 0 }, signal)
         return !signal.aborted && !!res.payload && this.dispatchData(res.payload)
     }
 
+    // 清空全部面板
     clearAllData() {
         this.lastDispatchedTs = 0
         this.cpuMemRef?.clearData()
@@ -83,6 +90,7 @@ class MonitorPage extends Vue {
         this.goRef?.clearData()
     }
 
+    // 切换时间范围并重新加载
     async switchTimeRange(range: number) {
         if (this.selectedRange === range) {
             return
@@ -91,6 +99,7 @@ class MonitorPage extends Vue {
         await this.refresh(true)
     }
 
+    // 轮询实时数据，页面隐藏时停止请求。
     private async poll() {
         if (!this.portal.username || document.hidden) {
             this.stopRequests()
@@ -115,6 +124,7 @@ class MonitorPage extends Vue {
         }
     }
 
+    // 页面隐藏时停止请求，恢复显示后刷新
     handleVisibilityChange() {
         if (document.hidden) {
             this.stopRequests()
@@ -123,6 +133,7 @@ class MonitorPage extends Vue {
         }
     }
 
+    // 取消请求并停止轮询
     private stopRequests() {
         this.request?.abort()
         this.request = null
@@ -132,6 +143,7 @@ class MonitorPage extends Vue {
         }
     }
 
+    // 重新加载历史和实时数据，并按时间顺序合并。
     private async refresh(reset: boolean) {
         this.stopRequests()
         this.loading = true
@@ -199,6 +211,7 @@ class MonitorPage extends Vue {
         }
     }
 
+    // 有数据后显示图表
     private showCharts() {
         this.ready = this.lastDispatchedTs > 0
         if (this.ready) {
@@ -281,22 +294,9 @@ export default toNative(MonitorPage)
       </div>
     </div>
 
-    <div v-if="loading && !ready" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading && !ready" loading />
 
-    <div v-else-if="!ready" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-triangle-exclamation text-3xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ $t('获取系统信息失败') }}</p>
-        <p class="empty-state-description">{{ $t('请检查服务状态后刷新重试') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="!ready" failed :title="$t('获取系统信息失败')" :description="$t('请检查服务状态后刷新重试')" />
 
     <!-- 图表组件用 v-show 保持挂载，避免切换时销毁重建 -->
     <div v-show="ready" :aria-busy="loading" class="card-body space-y-4">

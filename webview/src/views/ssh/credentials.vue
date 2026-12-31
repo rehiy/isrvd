@@ -7,11 +7,12 @@ import api from '@/service/api'
 import type { SSHCredentialInfo } from '@/service/types'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import CredentialEditModal from './widget/credential-edit-modal.vue'
 
 @Component({
-    components: { PageSearch, CredentialEditModal }
+    components: { CredentialEditModal, PageSearch, PageState }
 })
 class SSHCredentials extends Vue {
     portal = usePortal()
@@ -24,6 +25,7 @@ class SSHCredentials extends Vue {
     searchText = ''
 
     // ─── 计算属性 ───
+    // 按搜索词过滤后的凭据
     get filteredCredentials() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -37,6 +39,7 @@ class SSHCredentials extends Vue {
     }
 
     // ─── 方法 ───
+    // 加载 SSH 凭据列表。
     async loadCredentials() {
         if (this.loading) {
             return
@@ -54,14 +57,7 @@ class SSHCredentials extends Vue {
         }
     }
 
-    openCreateModal() {
-        this.editModalRef?.show(null)
-    }
-
-    openEditModal(cred: SSHCredentialInfo) {
-        this.editModalRef?.show(cred)
-    }
-
+    // 确认后删除 SSH 凭据。
     handleDelete(cred: SSHCredentialInfo) {
         this.portal.showConfirm({
             title: this.$t('删除 SSH 凭据'),
@@ -107,7 +103,7 @@ export default toNative(SSHCredentials)
           <button class="btn btn-secondary" @click="loadCredentials()">
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/ssh/credential')" class="btn btn-purple" @click="openCreateModal">
+          <button v-if="portal.hasPerm('POST /api/ssh/credential')" class="btn btn-purple" @click="editModalRef?.show(null)">
             <i class="fas fa-plus"></i>{{ $t('添加凭据') }}
           </button>
         </div>
@@ -127,7 +123,7 @@ export default toNative(SSHCredentials)
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadCredentials()">
             <i class="fas fa-rotate text-sm"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/ssh/credential')" class="btn btn-purple btn-square" :title="$t('添加凭据')" @click="openCreateModal">
+          <button v-if="portal.hasPerm('POST /api/ssh/credential')" class="btn btn-purple btn-square" :title="$t('添加凭据')" @click="editModalRef?.show(null)">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>
@@ -140,30 +136,11 @@ export default toNative(SSHCredentials)
     </div>
 
     <!-- Loading -->
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
-    <div v-else-if="loadFailed && credentials.length === 0" class="card-body">
-      <div class="empty-state" role="status">
-        <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
-        <p class="empty-state-title mb-2">{{ $t('加载失败') }}</p>
-        <button type="button" class="btn btn-secondary" @click="loadCredentials"><i class="fas fa-rotate" aria-hidden="true"></i>{{ $t('重试') }}</button>
-      </div>
-    </div>
+    <PageState v-else-if="loadFailed && credentials.length === 0" failed :retry="loadCredentials" />
 
-    <div v-else-if="filteredCredentials.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-id-card text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ credentials.length === 0 ? $t('暂无认证凭据') : $t('未找到匹配凭据') }}</p>
-        <p class="empty-state-description">{{ credentials.length === 0 ? $t('点击右上角「添加凭据」创建可复用的认证凭据') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredCredentials.length === 0" icon="fa-id-card" :title="credentials.length === 0 ? $t('暂无认证凭据') : $t('未找到匹配凭据')" :description="credentials.length === 0 ? $t('点击右上角「添加凭据」创建可复用的认证凭据') : $t('尝试更换关键词或清空搜索条件')" />
 
     <template v-else>
       <!-- 桌面端表格 -->
@@ -202,7 +179,7 @@ export default toNative(SSHCredentials)
               </td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('PUT /api/ssh/credential/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(cred)">
+                  <button v-if="portal.hasPerm('PUT /api/ssh/credential/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(cred)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
                   <button v-if="portal.hasPerm('DELETE /api/ssh/credential/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="handleDelete(cred)">
@@ -242,7 +219,7 @@ export default toNative(SSHCredentials)
           </div>
 
           <div class="card-actions">
-            <button v-if="portal.hasPerm('PUT /api/ssh/credential/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(cred)">
+            <button v-if="portal.hasPerm('PUT /api/ssh/credential/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="editModalRef?.show(cred)">
               <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
             </button>
             <button v-if="portal.hasPerm('DELETE /api/ssh/credential/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleDelete(cred)">

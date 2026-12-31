@@ -18,7 +18,7 @@ interface MarketplaceInstallPayload {
 }
 
 // 校验 postMessage 数据是否为合法的安装 payload
-function isMarketplaceInstallPayload(data: unknown): data is MarketplaceInstallPayload {
+function isInstallPayload(data: unknown): data is MarketplaceInstallPayload {
     if (!data || typeof data !== 'object') {
         return false
     }
@@ -53,17 +53,8 @@ class ComposeMarketplace extends Vue {
 
     private messageHandler: ((e: MessageEvent) => void) | null = null
 
-    // ─── 生命周期 ───
-    mounted() {
-        this.loadUrl()
-        this.bindEvents()
-    }
-
-    unmounted() {
-        this.unbindEvents()
-    }
-
     // ─── 方法 ───
+    // 载入应用市场地址，并记录允许通信的来源
     loadUrl() {
         const url = this.portal.marketplaceUrl || ''
         this.iframeUrl = url
@@ -79,6 +70,7 @@ class ComposeMarketplace extends Vue {
         }
     }
 
+    // 重新加载应用市场
     refreshMarketplace() {
         this.loadUrl()
         if (this.iframeUrl) {
@@ -86,10 +78,12 @@ class ComposeMarketplace extends Vue {
         }
     }
 
+    // 应用市场加载完成
     onIframeLoad() {
         this.iframeLoading = false
     }
 
+    // 监听应用市场发来的消息
     bindEvents() {
         if (!this.messageHandler) {
             this.messageHandler = this.onMessage.bind(this)
@@ -97,6 +91,7 @@ class ComposeMarketplace extends Vue {
         }
     }
 
+    // 停止监听消息
     unbindEvents() {
         if (this.messageHandler) {
             window.removeEventListener('message', this.messageHandler)
@@ -104,13 +99,14 @@ class ComposeMarketplace extends Vue {
         }
     }
 
+    // 接收应用市场的安装消息，校验来源后转到部署页。
     async onMessage(e: MessageEvent) {
         const target = this.portal.hasPerm('POST /api/compose/docker') ? 'docker' : 'swarm'
         if (!this.portal.initialized || !this.portal.hasPerm(`POST /api/compose/${target}`)) {
             return
         }
         // 非 marketplace 协议的消息一律忽略（浏览器扩展/其它 iframe 也会发 message）
-        if (!isMarketplaceInstallPayload(e.data)) {
+        if (!isInstallPayload(e.data)) {
             return
         }
 
@@ -135,9 +131,14 @@ class ComposeMarketplace extends Vue {
         }
     }
 
-    goConfig() {
-        // 应用市场地址位于系统配置的「扩展集成」分组
-        this.$router.push('/system/config/integrations')
+    // ─── 生命周期 ───
+    mounted() {
+        this.loadUrl()
+        this.bindEvents()
+    }
+
+    unmounted() {
+        this.unbindEvents()
     }
 }
 
@@ -189,7 +190,7 @@ export default toNative(ComposeMarketplace)
         </div>
         <h1 class="text-lg font-semibold text-slate-800 mb-1">{{ $t('尚未配置应用市场') }}</h1>
         <p class="text-sm text-slate-500 mb-4">{{ $t('请前往「系统设置 → 应用市场」配置站点 URL') }}</p>
-        <button type="button" class="btn btn-blue" @click="goConfig()">
+        <button type="button" class="btn btn-blue" @click="$router.push('/system/config/integrations')">
           <i class="fas fa-gear"></i>{{ $t('前往配置') }}
         </button>
       </div>

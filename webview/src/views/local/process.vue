@@ -9,6 +9,7 @@ import type { SystemProcessInfo } from '@/service/types'
 import { formatFileSize, POLL_INTERVAL } from '@/helper/format'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 type ProcessSortKey = 'memoryRss' | 'cpuPercent' | 'ioBPS' | 'gpuMemoryBytes' | 'createTime' | 'pid' | 'name'
 
@@ -18,11 +19,12 @@ interface ProcessTreeRow {
 }
 
 @Component({
-    components: { PageSearch }
+    components: { PageSearch, PageState }
 })
 class SystemProcessInfoView extends Vue {
     portal = usePortal()
 
+    // ─── 数据属性 ───
     processes: SystemProcessInfo[] = []
     loading = false
     searchText = ''
@@ -37,7 +39,7 @@ class SystemProcessInfoView extends Vue {
     private pollTimer: ReturnType<typeof setInterval> | null = null
 
     // ─── 计算属性 ───
-
+    // 返回匹配搜索词的进程行，树形模式下保留其祖先进程。
     get filteredProcesses(): ProcessTreeRow[] {
         const keyword = this.searchText.trim().toLowerCase()
         const processByPID = new Map(this.processes.map(process => [process.pid, process]))
@@ -63,28 +65,41 @@ class SystemProcessInfoView extends Vue {
         return this.flattenProcessTree(visibleProcesses)
     }
 
+    // 是否可查看进程
     get canList() {
         return this.portal.hasPerm('GET /api/local/processes')
     }
 
+    // 是否可终止进程
     get canKill() {
         return this.portal.hasPerm('POST /api/local/process/:pid/kill')
     }
 
-    // ─── 展示辅助 ───
+    // 按界面语言格式化启动时间
+    get startTimeFormatter() {
+        return new Intl.DateTimeFormat(this.portal.localeMeta.tag, {
+            year: 'numeric', month: 'numeric', day: 'numeric',
+            hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: false,
+        })
+    }
 
+    // ─── 展示辅助 ───
+    // 格式化内存
     formatMemory(bytes: number) {
         return bytes ? formatFileSize(bytes) : '-'
     }
 
+    // 格式化读写速率
     formatIORate(bytes?: number) {
         return bytes === undefined ? '-' : `${formatFileSize(bytes)}/s`
     }
 
+    // 读写速率之和，用于排序
     ioBPS(process: SystemProcessInfo) {
         return (process.ioReadBps || 0) + (process.ioWriteBps || 0)
     }
 
+    // 格式化百分比
     formatPercent(value?: number) {
         return value === undefined ? '-' : `${value.toFixed(1)}%`
     }
@@ -94,6 +109,7 @@ class SystemProcessInfoView extends Vue {
         return (process.gpuMemoryBytes || 0) > 0 || (process.gpuUtilization || 0) > 0
     }
 
+    // 格式化显存占用
     formatGPUMemory(process: SystemProcessInfo) {
         return process.gpuMemoryBytes ? formatFileSize(process.gpuMemoryBytes) : '-'
     }
@@ -105,6 +121,7 @@ class SystemProcessInfoView extends Vue {
         return devices ? `${utilization} · ${devices}` : utilization
     }
 
+    // 格式化累计 CPU 时间
     formatCPUTime(milliseconds: number) {
         const seconds = Math.floor(milliseconds / 1000)
         if (seconds < 60) {
@@ -117,13 +134,7 @@ class SystemProcessInfoView extends Vue {
         return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
     }
 
-    get startTimeFormatter() {
-        return new Intl.DateTimeFormat(this.portal.localeMeta.tag, {
-            year: 'numeric', month: 'numeric', day: 'numeric',
-            hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: false,
-        })
-    }
-
+    // 格式化启动时间
     formatStartTime(ts: number) {
         if (!ts) {
             return '-'
@@ -131,12 +142,13 @@ class SystemProcessInfoView extends Vue {
         return this.startTimeFormatter.format(ts)
     }
 
+    // 进程树缩进，限制最大层级
     processIndent(depth: number) {
         return `${Math.min(depth, 4) * 16}px`
     }
 
     // ─── 进程树与排序 ───
-
+    // 判断进程是否匹配搜索词
     matchesProcess(process: SystemProcessInfo, keyword: string) {
         return process.name.toLowerCase().includes(keyword) ||
             String(process.pid).includes(keyword) ||
@@ -145,6 +157,7 @@ class SystemProcessInfoView extends Vue {
             (process.cmdline || '').toLowerCase().includes(keyword)
     }
 
+    // 将进程树展开为带层级的行，兼容父子关系成环的数据。
     flattenProcessTree(processes: SystemProcessInfo[]): ProcessTreeRow[] {
         const processByPID = new Map(processes.map(process => [process.pid, process]))
         const childrenByPPID = new Map<number, SystemProcessInfo[]>()
@@ -182,6 +195,7 @@ class SystemProcessInfoView extends Vue {
         return rows
     }
 
+    // 按当前列和方向排序进程。
     sortProcesses(processes: SystemProcessInfo[]) {
         const direction = this.sortDescending ? -1 : 1
         return [...processes].sort((a, b) => {
@@ -203,12 +217,13 @@ class SystemProcessInfoView extends Vue {
         })
     }
 
+    // 切换排序方向
     toggleSortDirection() {
         this.sortDescending = !this.sortDescending
     }
 
     // ─── 数据加载 ───
-
+    // 加载进程列表，发现使用 GPU 的进程后显示 GPU 列。
     async loadProcesses() {
         if (!this.canList || this.loading) {
             return
@@ -226,6 +241,7 @@ class SystemProcessInfoView extends Vue {
         }
     }
 
+    // 停止轮询
     stopPoll() {
         if (!this.pollTimer) {
             return
@@ -234,10 +250,12 @@ class SystemProcessInfoView extends Vue {
         this.pollTimer = null
     }
 
+    // 跟随屏幕宽度切换布局
     updateLayout(event: MediaQueryListEvent) {
         this.desktop = event.matches
     }
 
+    // 页面隐藏时停止轮询，恢复显示后刷新
     handleVisibilityChange() {
         if (document.hidden) {
             this.stopPoll()
@@ -248,7 +266,7 @@ class SystemProcessInfoView extends Vue {
     }
 
     // ─── 操作 ───
-
+    // 确认后终止进程，force 表示强制终止。
     openKill(proc: SystemProcessInfo, force = false) {
         if (!this.canKill) {
             return
@@ -276,6 +294,7 @@ class SystemProcessInfoView extends Vue {
         })
     }
 
+    // ─── 生命周期 ───
     mounted() {
         if (!this.canList) {
             this.$router.replace('/overview')
@@ -373,22 +392,9 @@ export default toNative(SystemProcessInfoView)
       </div>
     </div>
 
-    <div v-if="loading && processes.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading && processes.length === 0" loading />
 
-    <div v-else-if="filteredProcesses.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-microchip text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ processes.length === 0 ? $t('未获取到进程') : $t('未找到匹配进程') }}</p>
-        <p class="empty-state-description">{{ processes.length === 0 ? $t('请刷新重试') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredProcesses.length === 0" icon="fa-microchip" :title="processes.length === 0 ? $t('未获取到进程') : $t('未找到匹配进程')" :description="processes.length === 0 ? $t('请刷新重试') : $t('尝试更换关键词或清空搜索条件')" />
 
     <template v-else>
       <div v-if="desktop" v-memo="[filteredProcesses, showGPUColumn, canKill, portal.locale]" class="card-table card-table-desktop">

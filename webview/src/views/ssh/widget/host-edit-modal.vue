@@ -30,19 +30,23 @@ class HostEditModal extends Vue {
     credentialsFailed = false
 
     // ─── 计算属性 ───
+    // 是否为编辑模式
     get isEdit() {
         return this.editId !== ''
     }
 
+    // 弹窗标题
     get title() {
         return this.isEdit ? this.$t('编辑 SSH 主机') : this.$t('添加 SSH 主机')
     }
 
+    // 当前选用的凭据
     get selectedCredential() {
         return this.credentials.find(c => c.id === this.formData.credentialId)
     }
 
     // ─── 方法 ───
+    // 加载可选凭据，已有可用结果时不重复请求。
     async loadCredentials() {
         const canUseCache = !this.credentialsFailed && this.credentials.length > 0
             && (!this.savedCredential || this.selectedCredential)
@@ -64,12 +68,14 @@ class HostEditModal extends Vue {
         }
     }
 
+    // 切换凭据时清除手动填写的登录信息
     onCredentialChange() {
         this.formData.user = ''
         this.formData.password = ''
         this.formData.privateKey = ''
     }
 
+    // 打开主机弹窗，未传主机时为新建。
     show(host: SSHHostInfo | null = null) {
         this.editId = ''
         this.formData = { name: '', addr: '', user: '', password: '', privateKey: '', description: '', credentialId: '' }
@@ -89,6 +95,7 @@ class HostEditModal extends Vue {
         void this.loadCredentials()
     }
 
+    // 保存主机；选择凭据后不再提交用户名、密码和私钥。
     async handleConfirm() {
         if (this.modalLoading || !this.formData.name?.trim() || !this.formData.addr?.trim()) {
             return
@@ -208,7 +215,7 @@ export default toNative(HostEditModal)
               v-model="formData.privateKey"
               rows="5"
               :placeholder="isEdit ? $t('留空则保持不变') : $t('请输入 SSH 私钥')"
-              class="input secret-masked font-mono text-xs"
+              class="input font-mono text-xs"
               autocomplete="new-password"
               autocapitalize="off"
               :spellcheck="false"

@@ -25,15 +25,18 @@ class CredentialEditModal extends Vue {
     formData: SSHCredentialUpsert = { name: '', description: '', user: '', password: '', privateKey: '' }
 
     // ─── 计算属性 ───
+    // 是否为编辑模式
     get isEdit() {
         return this.editId !== ''
     }
 
+    // 弹窗标题
     get title() {
         return this.isEdit ? this.$t('编辑 SSH 凭据') : this.$t('添加 SSH 凭据')
     }
 
     // ─── 方法 ───
+    // 打开弹窗，传入凭据时为编辑
     show(cred: SSHCredentialInfo | null = null) {
         if (this.modalLoading) {
             return
@@ -46,6 +49,7 @@ class CredentialEditModal extends Vue {
         this.isOpen = true
     }
 
+    // 创建或更新 SSH 凭据。
     async handleConfirm() {
         if (this.modalLoading || !this.formData.name?.trim() || !this.formData.user?.trim()) {
             return
@@ -108,7 +112,7 @@ export default toNative(CredentialEditModal)
             v-model="formData.privateKey"
             rows="5"
             :placeholder="isEdit ? $t('留空则保持不变') : $t('请输入 SSH 私钥')"
-            class="input secret-masked font-mono text-xs"
+            class="input font-mono text-xs"
             autocomplete="new-password"
             autocapitalize="off"
             :spellcheck="false"

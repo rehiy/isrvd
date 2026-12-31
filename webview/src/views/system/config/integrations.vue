@@ -10,16 +10,14 @@ class ConfigIntegrations extends Vue {
     portal = usePortal()
     config = useConfigStore()
 
+    // 是否不可修改图标
     get iconDisabled() {
         return !this.portal.hasPerm('PUT /api/system/config') || this.config.saving || this.config.loading
     }
 
+    // 添加工具栏链接
     addLink() {
         this.config.draft.links.push({ label: '', url: '', icon: 'fas fa-link' })
-    }
-
-    removeLink(index: number) {
-        this.config.draft.links.splice(index, 1)
     }
 }
 
@@ -90,11 +88,11 @@ export default toNative(ConfigIntegrations)
           <div class="card-body space-y-4">
             <div class="flex items-center justify-between">
               <span class="config-section-title">{{ $t('链接') }} {{ index + 1 }}</span>
-              <button type="button" class="btn-icon btn-icon-red" :title="$t('删除链接')" @click="removeLink(index)">
+              <button type="button" class="btn-icon btn-icon-red" :title="$t('删除链接')" @click="config.draft.links.splice(index, 1)">
                 <i class="fas fa-trash text-xs"></i>
               </button>
             </div>
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div class="form-grid sm:grid-cols-3">
               <div>
                 <label class="block">
                   <span class="form-label">{{ $t('名称') }}</span>

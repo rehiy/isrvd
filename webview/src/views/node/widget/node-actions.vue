@@ -8,14 +8,14 @@ import type { NodeInfo } from '@/service/types'
 
 @Component({ emits: ['edit', 'upgrade', 'success'] })
 class NodeActions extends Vue {
+    portal = usePortal()
+
     @Prop({ type: Object, default: undefined }) readonly node?: NodeInfo
     @Prop({ type: Boolean, default: false }) readonly upgradable!: boolean
     @Prop({ type: Boolean, default: false }) readonly compact!: boolean
 
-    portal = usePortal()
-
-    revoke() {
-        const node = this.node!
+    // 确认后吊销节点令牌并断开连接。
+    revoke(node: NodeInfo) {
         this.portal.showConfirm({
             title: this.$t('吊销节点'),
             message: this.$t('确定要吊销节点 <strong class="text-slate-900">{0}</strong> 吗？吊销后令牌立即失效并断开连接，需要删除后重新注册才能再次接入。', node.name),
@@ -31,8 +31,8 @@ class NodeActions extends Vue {
         })
     }
 
-    remove() {
-        const node = this.node!
+    // 确认后删除节点。
+    remove(node: NodeInfo) {
         this.portal.showConfirm({
             title: this.$t('删除节点'),
             message: this.$t('确定要删除节点 <strong class="text-slate-900">{0}</strong> 吗？在线的节点会被立即断开。', node.name),
@@ -60,10 +60,10 @@ export default toNative(NodeActions)
     <button v-if="node && portal.hasPerm('PUT /api/node/:id')" class="btn-icon btn-icon-blue" :title="$t('重命名')" :aria-label="$t('重命名')" @click="$emit('edit', node)">
       <i class="fas fa-pen-to-square text-xs" aria-hidden="true"></i><span v-if="!compact" class="text-xs ml-1">{{ $t('重命名') }}</span>
     </button>
-    <button v-if="node && node.status !== 'revoked' && portal.hasPerm('POST /api/node/:id/revoke')" class="btn-icon btn-icon-amber" :title="$t('吊销')" :aria-label="$t('吊销')" @click="revoke">
+    <button v-if="node && node.status !== 'revoked' && portal.hasPerm('POST /api/node/:id/revoke')" class="btn-icon btn-icon-amber" :title="$t('吊销')" :aria-label="$t('吊销')" @click="revoke(node)">
       <i class="fas fa-ban text-xs"></i><span v-if="!compact" class="text-xs ml-1">{{ $t('吊销') }}</span>
     </button>
-    <button v-if="node && portal.hasPerm('DELETE /api/node/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="remove">
+    <button v-if="node && portal.hasPerm('DELETE /api/node/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="remove(node)">
       <i class="fas fa-trash text-xs"></i><span v-if="!compact" class="text-xs ml-1">{{ $t('删除') }}</span>
     </button>
   </div>

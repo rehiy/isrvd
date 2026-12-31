@@ -3,15 +3,23 @@ import { Component, Vue, Watch, toNative } from 'vue-facing-decorator'
 
 import { useConfigStore, usePortal } from '@/stores'
 
-@Component
+import PageState from '@/component/page-state.vue'
+
+@Component({
+    components: { PageState }
+})
 class ConfigLayout extends Vue {
     portal = usePortal()
+    // ─── 数据属性 ───
     config = useConfigStore()
 
+    // ─── 计算属性 ───
+    // 是否可查看系统配置
     get canView() {
         return this.portal.hasPerm('GET /api/system/config')
     }
 
+    // 是否可修改系统配置
     get canUpdate() {
         return this.canView && this.portal.hasPerm('PUT /api/system/config')
     }
@@ -22,14 +30,17 @@ class ConfigLayout extends Vue {
         return this.canUpdate && loaded && !loading && !saving && this.config.hasUnsaved()
     }
 
+    // 当前是否为监控指标页
     get isMetricsConfig() {
         return this.$route.name === 'config-metrics'
     }
 
+    // 只有指标权限、没有系统配置权限
     get metricsOnly() {
         return this.isMetricsConfig && this.portal.hasPerm('metrics') && !this.canView
     }
 
+    // 页面标题
     get pageTitle() {
         if (this.isMetricsConfig) {
             return '监控指标'
@@ -37,6 +48,7 @@ class ConfigLayout extends Vue {
         return this.$route.name === 'config-alert' ? '告警通知' : '系统配置'
     }
 
+    // 页面说明
     get pageDescription() {
         if (this.isMetricsConfig) {
             return '监控采集与指标出口'
@@ -44,15 +56,8 @@ class ConfigLayout extends Vue {
         return this.$route.name === 'config-alert' ? '通知通道、资源阈值与应用故障告警' : ''
     }
 
-    // 刷新/关闭页面时提醒未保存改动（浏览器原生弹窗）
-    onBeforeUnload = (event: BeforeUnloadEvent) => {
-        if (!this.canUpdate || !this.config.hasUnsaved()) {
-            return
-        }
-        event.preventDefault()
-        event.returnValue = ''
-    }
-
+    // ─── 监听器 ───
+    // 取得权限后加载配置
     @Watch('canView', { immediate: true })
     async onCanViewChange(canView: boolean) {
         // 切换节点后，启动接口可能在布局挂载后才返回权限。
@@ -62,7 +67,16 @@ class ConfigLayout extends Vue {
     }
 
     // ─── 方法 ───
+    // 刷新/关闭页面时提醒未保存改动（浏览器原生弹窗）
+    onBeforeUnload = (event: BeforeUnloadEvent) => {
+        if (!this.canUpdate || !this.config.hasUnsaved()) {
+            return
+        }
+        event.preventDefault()
+        event.returnValue = ''
+    }
 
+    // 重新加载配置，存在未保存修改时先请求确认。
     async reloadConfig() {
         if (!this.canView || this.config.loading || this.config.saving) {
             return
@@ -82,6 +96,7 @@ class ConfigLayout extends Vue {
         await this.config.load()
     }
 
+    // 保存配置，并按生效情况给出提示。
     async saveConfig() {
         if (!this.canSave) {
             return
@@ -172,35 +187,11 @@ export default toNative(ConfigLayout)
     </form>
 
     <template v-if="!metricsOnly">
-      <div v-if="!canView" class="card-body">
-        <div class="empty-state">
-          <div class="empty-state-icon">
-            <i class="fas fa-lock text-4xl text-slate-300"></i>
-          </div>
-          <p class="empty-state-title">{{ $t('无权限查看系统配置') }}</p>
-          <p class="empty-state-description">{{ $t('请联系管理员调整账号权限') }}</p>
-        </div>
-      </div>
+      <PageState v-if="!canView" icon="fa-lock" :title="$t('无权限查看系统配置')" :description="$t('请联系管理员调整账号权限')" />
 
-      <div v-else-if="!config.loaded && !config.error" class="card-body">
-        <div class="empty-state">
-          <div class="spinner-lg"></div>
-          <p class="text-slate-500">{{ $t('加载中...') }}</p>
-        </div>
-      </div>
+      <PageState v-else-if="!config.loaded && !config.error" loading />
 
-      <div v-else-if="config.error && !config.loaded" class="card-body">
-        <div class="empty-state">
-          <div class="empty-state-icon">
-            <i class="fas fa-triangle-exclamation text-4xl text-red-400"></i>
-          </div>
-          <p class="empty-state-title">{{ $t('加载系统配置失败') }}</p>
-          <p class="text-sm text-slate-400 mb-4">{{ $t('请检查网络或权限后重试') }}</p>
-          <button type="button" class="btn btn-secondary" @click="config.load()">
-            <i class="fas fa-rotate"></i>{{ $t('重新加载') }}
-          </button>
-        </div>
-      </div>
+      <PageState v-else-if="config.error && !config.loaded" failed :title="$t('加载系统配置失败')" :description="$t('请检查网络或权限后重试')" :retry="config.load" />
 
       <template v-else>
         <div v-if="!canUpdate" class="card-body pb-0">

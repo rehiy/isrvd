@@ -15,6 +15,7 @@ import ToggleCard from '@/component/toggle-card.vue'
 
 type CronJobDraft = Omit<CronJobCreate, 'timeout'> & { timeout: number | '' }
 
+// 表单初始值
 const defaultFormData = (type = 'SHELL'): CronJobDraft => ({
     name: '',
     schedule: '',
@@ -48,18 +49,27 @@ class JobEditModal extends Vue {
     images: DockerImageInfo[] = []
     containers: DockerContainerInfo[] = []
 
+    // Docker 是否可用
     get dockerAvailable() {
         return this.portal.serviceAvailability.docker
     }
 
+    // 是否可查询容器列表
     get canLoadDockerContainers() {
         return this.portal.hasPerm('GET /api/docker/containers')
     }
 
+    // 是否可查询镜像列表
     get canLoadDockerImages() {
         return this.portal.hasPerm('GET /api/docker/images')
     }
 
+    // 当前类型是否在容器中运行
+    get isDockerType() {
+        return this.formData.type === 'DOCKER_TMP' || this.formData.type === 'DOCKER_CTR'
+    }
+
+    // 打开任务弹窗，Docker 不可用时隐藏容器类任务。
     show(job: CronJob | null = null, types: CronTypeInfo[] = []) {
         this.types = this.dockerAvailable
             ? types
@@ -88,10 +98,7 @@ class JobEditModal extends Vue {
         void this.loadDockerData()
     }
 
-    get isDockerType() {
-        return this.formData.type === 'DOCKER_TMP' || this.formData.type === 'DOCKER_CTR'
-    }
-
+    // 按权限加载可选的镜像与容器
     async loadDockerData() {
         this.images = []
         this.containers = []
@@ -105,6 +112,7 @@ class JobEditModal extends Vue {
         await Promise.allSettled(requests)
     }
 
+    // 校验并保存计划任务。
     async handleConfirm() {
         if (this.modalLoading) {
             return

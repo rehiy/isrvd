@@ -32,20 +32,14 @@ class ComposeDeploy extends Vue {
     // 预填态（来自应用市场一键选择）：仅用于头部提示徽章，不锁定输入
     fromMarketplace = false
 
-    // ─── 生命周期 ───
-    mounted() {
-        const pick = takeMarketplacePick(this.target, this.portal.sessionVersion)
-        if (pick) {
-            this.onMarketplacePick(pick)
-        }
-    }
-
     // ─── 计算属性 ───
+    // 部署目标名称
     get deployTitle(): string {
         return this.target === 'swarm' ? this.$t('Swarm 服务') : this.$t('单机容器')
     }
 
     // ─── 方法 ───
+    // 载入应用市场模板，缺少项目名时自动补充。
     onMarketplacePick(payload: ComposeMarketplacePick) {
         let composeContent = payload.compose
         try {
@@ -67,6 +61,7 @@ class ComposeDeploy extends Vue {
         this.fromMarketplace = true
     }
 
+    // 选择初始化文件，并清除已填的下载地址
     onInitFileChange(e: Event) {
         const input = e.target as HTMLInputElement
         const file = input.files?.[0] ?? null
@@ -76,6 +71,7 @@ class ComposeDeploy extends Vue {
         }
     }
 
+    // 清除初始化文件
     clearInitFile() {
         this.initFile = null
         const input = this.$refs.fileInput as HTMLInputElement | undefined
@@ -84,6 +80,7 @@ class ComposeDeploy extends Vue {
         }
     }
 
+    // 更新 .env 内容并标记已修改
     onEnvContentChange(value: string) {
         this.envContent = value
         this.envTouched = true
@@ -121,6 +118,7 @@ class ComposeDeploy extends Vue {
         return true
     }
 
+    // 部署 Compose，成功后跳转到对应列表。
     async handleDeploy() {
         if (this.loading || !this.validateDeploy()) {
             return
@@ -158,6 +156,7 @@ class ComposeDeploy extends Vue {
         }
     }
 
+    // 恢复表单初始值
     resetForm() {
         this.activeFile = 'compose.yml'
         this.content = ''
@@ -170,6 +169,14 @@ class ComposeDeploy extends Vue {
             input.value = ''
         }
         this.fromMarketplace = false
+    }
+
+    // ─── 生命周期 ───
+    mounted() {
+        const pick = takeMarketplacePick(this.target, this.portal.sessionVersion)
+        if (pick) {
+            this.onMarketplacePick(pick)
+        }
     }
 }
 

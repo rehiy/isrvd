@@ -16,6 +16,7 @@ interface DiskIOSeriesHistory {
     pct: number[]
 }
 
+// 按数字大小排序名称，如 sda2 在 sda10 之前
 const NATURAL_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
 @Component
@@ -33,6 +34,7 @@ class SystemDisk extends Vue {
 
     memPercent = usagePercent
 
+    // 使用率对应的颜色
     usageLineColor(pct: number): string {
         if (pct >= 90) {
             return '#ef4444'
@@ -43,6 +45,7 @@ class SystemDisk extends Vue {
         return '#10b981'
     }
 
+    // 分区排序，根分区在前
     sortedDiskPartitions(list: SystemDiskPartition[] = []) {
         return [...list].sort((a, b) => {
             if (a.mountpoint === '/') {
@@ -56,10 +59,12 @@ class SystemDisk extends Vue {
         })
     }
 
+    // 磁盘按名称排序
     sortedDiskIO(list: SystemDiskIO[] = []) {
         return [...list].sort((a, b) => NATURAL_COLLATOR.compare(a.name, b.name))
     }
 
+    // 分区所在磁盘的读写数据
     diskIOByDevice(device: string): SystemDiskIO | null {
         if (!this.currentDiskIO?.length) {
             return null
@@ -69,10 +74,12 @@ class SystemDisk extends Vue {
             || this.currentDiskIO.find(d => devName?.startsWith(d.name)) || null
     }
 
+    // 分区的历史数据标识
     diskIOHistoryKey(dp: SystemDiskPartition): string {
         return JSON.stringify([dp.device, dp.mountpoint])
     }
 
+    // 最近一次的读写速率
     currentDiskRate(name: string, dir: string): number {
         const h = this.diskIOHistory[name]
         if (!h) {
@@ -82,10 +89,7 @@ class SystemDisk extends Vue {
         return arr?.length ? arr[arr.length - 1] : 0
     }
 
-    currentUsagePct(dp: SystemDiskPartition): number {
-        return this.memPercent(dp.used, dp.total)
-    }
-
+    // 返回磁盘图表选项，左轴为速率，右轴为使用率。
     diskChartOptions(pctColor: string): ChartOptions<'line'> {
         return makeMonitorChartOptions(
             {
@@ -104,6 +108,7 @@ class SystemDisk extends Vue {
         )
     }
 
+    // 为指定磁盘重建图表。
     initDiskChart(name: string) {
         const canvas = findMonitorCanvas(this.diskIOContainerRef, 'data-disk', name)
         if (!canvas) {
@@ -129,6 +134,7 @@ class SystemDisk extends Vue {
         this.diskIOCharts[name] = markRaw(chart)
     }
 
+    // 刷新指定磁盘的图表。
     updateDiskChart(name: string) {
         const chart = this.diskIOCharts[name]
         const h = this.diskIOHistory[name]
@@ -147,6 +153,7 @@ class SystemDisk extends Vue {
         chart.update('none')
     }
 
+    // 更新图表
     flushCharts() {
         this.$nextTick(() => {
             const keys = (this.current?.diskPartition ?? [])
@@ -159,6 +166,7 @@ class SystemDisk extends Vue {
         })
     }
 
+    // 清空数据并销毁图表
     clearData() {
         this.current = null
         this.currentDiskIO = []
@@ -168,6 +176,7 @@ class SystemDisk extends Vue {
         this.diskIOCharts = {}
     }
 
+    // 记录磁盘采样，由累计字节数换算读写速率，并清理已移除的设备。
     pushData(payload: SystemStat, ts: number) {
         const s = payload.system
         const partitions = this.sortedDiskPartitions(s.diskPartition)
@@ -258,7 +267,7 @@ export default toNative(SystemDisk)
           </div>
           <div class="monitor-card-metrics">
             <span v-if="diskIOByDevice(dp.device)" class="monitor-headline">{{ $t('吞吐') }} <span class="monitor-card-value text-slate-700">{{ formatMonitorBytes(currentDiskRate(diskIOHistoryKey(dp), 'read') + currentDiskRate(diskIOHistoryKey(dp), 'write'), true) }}</span></span>
-            <span v-else class="monitor-headline">{{ $t('使用率') }} <span class="monitor-card-value text-slate-700">{{ currentUsagePct(dp) }}%</span></span>
+            <span v-else class="monitor-headline">{{ $t('使用率') }} <span class="monitor-card-value text-slate-700">{{ memPercent(dp.used, dp.total) }}%</span></span>
           </div>
         </div>
         <div v-if="diskIOByDevice(dp.device)" class="monitor-chart-box">
@@ -269,7 +278,7 @@ export default toNative(SystemDisk)
         </div>
         <div v-if="diskIOByDevice(dp.device)" class="monitor-card-legend">
           <span class="monitor-series">
-            <span class="monitor-series-dot" :style="{ '--series-color': usageLineColor(currentUsagePct(dp)) }"></span>{{ $t('使用率') }} <span class="tabular-nums text-slate-600">{{ currentUsagePct(dp) }}%</span>
+            <span class="monitor-series-dot" :style="{ '--series-color': usageLineColor(memPercent(dp.used, dp.total)) }"></span>{{ $t('使用率') }} <span class="tabular-nums text-slate-600">{{ memPercent(dp.used, dp.total) }}%</span>
           </span>
           <span class="monitor-series">
             <span class="monitor-series-dot bg-amber-500"></span>{{ $t('读取') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(currentDiskRate(diskIOHistoryKey(dp), 'read'), true) }}</span>

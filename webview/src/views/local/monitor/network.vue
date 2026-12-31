@@ -16,6 +16,7 @@ interface TimeSeriesHistory {
     sent: (number | null)[]
 }
 
+// 按数字大小排序名称，如 eth2 在 eth10 之前
 const NATURAL_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
 @Component({ components: { MonitorLineChart } })
@@ -29,6 +30,7 @@ class SystemNetwork extends Vue {
     currentIfaces: SystemNetInterface[] = []
     formatMonitorBytes = formatMonitorBytes
 
+    // 排除虚拟网卡
     physicalInterfaces(list: SystemNetInterface[]) {
         if (!list) {
             return []
@@ -39,17 +41,20 @@ class SystemNetwork extends Vue {
             .sort((a, b) => NATURAL_COLLATOR.compare(a.name, b.name))
     }
 
+    // 最近一次的收发速率
     currentRate(name: string, dir: 'recv' | 'sent'): number | null {
         const values = this.netHistory[name]?.[dir]
         return values?.length ? values[values.length - 1] : null
     }
 
+    // 收发速率之和
     totalRate(name: string): number | null {
         const recv = this.currentRate(name, 'recv')
         const sent = this.currentRate(name, 'sent')
         return recv === null || sent === null ? null : recv + sent
     }
 
+    // 流量图表配置
     netChartOptions(): ChartOptions<'line'> {
         return makeMonitorChartOptions(
             { y: makeMonitorScale('rate') },
@@ -57,6 +62,7 @@ class SystemNetwork extends Vue {
         )
     }
 
+    // 更新图表
     flushCharts() {
         this.$nextTick(() => {
             for (const chart of this.chartRefs ?? []) {
@@ -69,6 +75,7 @@ class SystemNetwork extends Vue {
         })
     }
 
+    // 清空数据与图表
     clearData() {
         for (const chart of this.chartRefs ?? []) {
             chart.clear()
@@ -78,6 +85,7 @@ class SystemNetwork extends Vue {
         this.lastNetIO = {}
     }
 
+    // 记录物理网卡采样并换算收发速率，计数器回退时该点留空。
     pushData(payload: SystemStat, ts: number) {
         const ifaces = payload.system?.netInterface || []
         const physicalIfaces = this.physicalInterfaces(ifaces)

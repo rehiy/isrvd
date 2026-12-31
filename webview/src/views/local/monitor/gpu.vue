@@ -30,6 +30,7 @@ class SystemGpu extends Vue {
 
     semanticColor = semanticColor
 
+    // 温度对应的颜色
     gpuTempColor(temp: number): string {
         if (temp < 0) {
             return 'text-slate-400'
@@ -43,10 +44,12 @@ class SystemGpu extends Vue {
         return 'text-emerald-500'
     }
 
+    // GPU 的稳定标识
     gpuKey(gpu: SystemGPU): string {
         return gpu.deviceKey || `gpu-${gpu.index}`
     }
 
+    // 返回 GPU 图表选项，左轴为使用率，右轴为功率。
     gpuChartOptions(): ChartOptions<'line'> {
         return makeMonitorChartOptions(
             {
@@ -63,6 +66,7 @@ class SystemGpu extends Vue {
         )
     }
 
+    // 将各 GPU 的历史数据同步到图表。
     flushCharts() {
         this.$nextTick(() => {
             for (const chart of this.chartRefs ?? []) {
@@ -79,6 +83,7 @@ class SystemGpu extends Vue {
         })
     }
 
+    // 清空数据与图表
     clearData() {
         for (const chart of this.chartRefs ?? []) {
             chart.clear()
@@ -87,6 +92,7 @@ class SystemGpu extends Vue {
         this.gpuHistories = {}
     }
 
+    // 记录 GPU 采样，并清理已移除的 GPU。
     pushData(payload: SystemStat, ts: number) {
         this.currentGpus = payload.gpu || []
         const active = new Set(this.currentGpus.map(gpu => this.gpuKey(gpu)))

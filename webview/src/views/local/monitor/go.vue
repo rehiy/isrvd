@@ -13,6 +13,8 @@ import { appendMonitorPoint, formatMonitorBytes } from '@/helper/monitor'
 
 @Component
 class SystemGo extends Vue {
+    portal = usePortal()
+
     @Prop({ type: Number, default: 300 }) readonly rangeSeconds!: number
 
     @Ref readonly memCanvasRef!: HTMLCanvasElement
@@ -31,11 +33,11 @@ class SystemGo extends Vue {
     private sysHistory: { ts: number[]; labels: string[]; totalAlloc: number[]; sys: number[] } = { ts: [], labels: [], totalAlloc: [], sys: [] }
 
     current: SystemGoRuntimeStat | null = null
-    portal = usePortal()
     now = Date.now()
     private timeTimer: ReturnType<typeof setInterval> | null = null
     formatMonitorBytes = formatMonitorBytes
 
+    // 最近一次 GC 的时间，尚未发生时为空
     get lastGCDate() {
         const ts = this.current?.lastGC
         if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) {
@@ -45,6 +47,7 @@ class SystemGo extends Vue {
         return Number.isFinite(date.getTime()) ? date : null
     }
 
+    // 最近一次 GC 时间的显示文本
     get lastGCTime() {
         return this.lastGCDate?.toLocaleString(this.portal.localeMeta.tag, {
             year: 'numeric', month: '2-digit', day: '2-digit',
@@ -52,6 +55,7 @@ class SystemGo extends Vue {
         }) ?? (this.current?.lastGC === 0 ? this.$t('从未') : '—')
     }
 
+    // 以相对时间显示最近一次 GC，时间无效时原样显示。
     get lastGCRelativeTime() {
         const date = this.lastGCDate
         if (!date) {
@@ -70,6 +74,7 @@ class SystemGo extends Vue {
         return formatter.format(-Math.floor(seconds / duration), unit)
     }
 
+    // 内存图表配置
     goChartOptions(): ChartOptions<'line'> {
         return makeMonitorChartOptions(
             { y: makeMonitorScale('bytes') },
@@ -77,6 +82,7 @@ class SystemGo extends Vue {
         )
     }
 
+    // 记录一次 Go 运行时采样。
     pushData(payload: SystemStat, ts: number) {
         this.current = payload.go
         this.now = Date.now()
@@ -150,6 +156,7 @@ class SystemGo extends Vue {
         )
     }
 
+    // 重建 Go 运行时图表。
     initCharts() {
         if (this.memChart) {
             this.memChart.destroy()
@@ -253,6 +260,7 @@ class SystemGo extends Vue {
         })
     }
 
+    // 将最新数据同步到图表。
     updateCharts() {
         if (!this.memChart || !this.goroutineChart || !this.stackChart || !this.sysChart) {
             return
@@ -282,6 +290,7 @@ class SystemGo extends Vue {
         this.sysChart.update('none')
     }
 
+    // 清空历史数据并销毁图表。
     clearData() {
         this.current = null
         this.memHistory = { ts: [], labels: [], heapAlloc: [], heapInuse: [], heapIdle: [], heapReleased: [], heapSys: [] }

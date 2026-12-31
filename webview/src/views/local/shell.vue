@@ -15,16 +15,10 @@ class Shell extends Vue {
     adapter: TerminalAdapter | null = null
     shellType = 'bash'
 
+    // 终端是否已连接
     get connected() { return this.adapter?.connected ?? false }
 
-    mounted() {
-        this.handleConnect()
-    }
-
-    unmounted() {
-        this.handleDisconnect()
-    }
-
+    // 连接本机终端
     handleConnect() {
         if (this.connected) {
             return
@@ -33,10 +27,19 @@ class Shell extends Vue {
         this.portal.copilot.bindTerminal(this.$route.path, this.adapter, () => this.portal.hasPerm('GET /api/shell'))
     }
 
+    // 断开终端并清除适配器
     handleDisconnect() {
         this.portal.copilot.unbindTerminal(this.adapter)
         this.adapter?.disconnect()
         this.adapter = null
+    }
+
+    mounted() {
+        this.handleConnect()
+    }
+
+    unmounted() {
+        this.handleDisconnect()
     }
 }
 

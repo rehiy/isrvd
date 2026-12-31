@@ -21,8 +21,21 @@ class SSHClientPage extends Vue {
     adapter: TerminalAdapter | null = null
     private destroyed = false
 
+    // 当前路由中的主机 ID
     get hostId() { return this.$route.params.id as string }
+    // 终端是否已连接
     get connected() { return this.adapter?.connected ?? false }
+
+    // 断开终端并清除适配器
+    handleDisconnect() {
+        this.adapter?.disconnect()
+        this.adapter = null
+    }
+
+    // 重新连接终端
+    handleReconnect() {
+        this.adapter = new WsTerminal(wsUrl(`ssh/to/${encodeURIComponent(this.hostId)}?token=${this.portal.token || ''}`))
+    }
 
     async mounted() {
         const id = this.hostId
@@ -36,15 +49,6 @@ class SSHClientPage extends Vue {
 
     beforeUnmount() {
         this.destroyed = true
-    }
-
-    handleDisconnect() {
-        this.adapter?.disconnect()
-        this.adapter = null
-    }
-
-    handleReconnect() {
-        this.adapter = new WsTerminal(wsUrl(`ssh/to/${encodeURIComponent(this.hostId)}?token=${this.portal.token || ''}`))
     }
 }
 

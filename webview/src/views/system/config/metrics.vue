@@ -11,6 +11,7 @@ import { copyToClipboard } from '@/helper/dom'
 
 import ToggleCard from '@/component/toggle-card.vue'
 
+// 指标来源
 const SOURCES = [
     { name: 'host', label: '本机监控', desc: 'CPU、内存、磁盘、网络与进程运行时指标' },
     { name: 'containers', label: '容器监控', desc: '最后保存的容器 CPU、内存、网络与磁盘指标' },
@@ -18,6 +19,7 @@ const SOURCES = [
     { name: 'caddy', label: 'Caddy', desc: '请求数、状态码、耗时与响应流量' },
 ] as const
 
+// 采集状态文案
 const COLLECTION_LABELS: Record<MetricsCollectionStatus['state'], string> = {
     disabled: '监控历史采集未开启',
     unavailable: '采集器不可用',
@@ -28,6 +30,7 @@ const COLLECTION_LABELS: Record<MetricsCollectionStatus['state'], string> = {
     failed: '采样失败',
 }
 
+// 历史保存状态文案
 const STORAGE_LABELS: Record<MetricsCollectionStatus['storageState'], string> = {
     waiting: '等待存储检查',
     ready: '历史存储正常',
@@ -47,37 +50,22 @@ class ConfigMetrics extends Vue {
     private refreshPending = false
     private controller?: AbortController
 
+    // 是否可查看采集状态
     get canReadStatus() { return this.portal.hasPerm('GET /api/metrics/status') }
-    canUpdate(name: MetricsGatewayName) { return this.portal.hasPerm(`PUT /api/${name}/metrics`) }
+
+    // 采集状态是否已成功加载
     get statusKnown() { return this.canReadStatus && this.statusLoaded && !this.statusFailed }
+
+    // 系统配置是否可用
     get canReadConfig() { return this.portal.hasPerm('GET /api/system/config') && this.config.loaded }
+
+    // 是否可修改采集设置
     get canEditConfig() {
         return this.canReadConfig && this.portal.hasPerm('PUT /api/system/config')
             && !this.config.loading && !this.config.saving && !this.destroyed
     }
 
-    isLocal(name: MetricsSourceName): name is MetricsLocalName {
-        return name === 'host' || name === 'containers'
-    }
-
-    sourceEnabled(name: MetricsSourceName, status?: MetricsSourceStatus) {
-        if (this.isLocal(name) && this.canReadConfig) {
-            return name === 'host' ? this.config.draft.metrics.hostEnabled : this.config.draft.metrics.containersEnabled
-        }
-        return !!status?.enabled
-    }
-
-    sourceAvailable(name: MetricsSourceName) {
-        if (name === 'host') {
-            return true
-        }
-        if (name === 'containers') {
-            return this.portal.initialized && (this.portal.serviceAvailability.docker || this.canReadStatus || this.canReadConfig)
-        }
-        return this.portal.initialized && this.portal.serviceAvailability[name]
-            && (!this.statusKnown || this.statuses.some(status => status.name === name && status.available))
-    }
-
+    // 返回可用指标来源及其地址、权限和状态。
     get sources() {
         return SOURCES.filter(source => this.sourceAvailable(source.name)).map(source => {
             const status = this.statuses.find(s => s.name === source.name)
@@ -96,6 +84,59 @@ class ConfigMetrics extends Vue {
         })
     }
 
+    // 启动数据就绪后加载状态
+    @Watch('portal.initialized')
+    onInitialized(initialized: boolean) {
+        if (initialized) {
+            this.load()
+        }
+    }
+
+    // 配置加载完成后刷新状态
+    @Watch('config.loading')
+    onConfigLoaded(loading: boolean) {
+        if (!loading && this.config.loaded && !this.config.saving) {
+            this.load()
+        }
+    }
+
+    // 配置保存完成后刷新状态
+    @Watch('config.saving')
+    onConfigSaved(saving: boolean) {
+        if (!saving && this.config.loaded) {
+            this.load()
+        }
+    }
+
+    // 是否可开关指定网关的指标
+    canUpdate(name: MetricsGatewayName) { return this.portal.hasPerm(`PUT /api/${name}/metrics`) }
+
+    // 判断是否为本机或容器指标
+    isLocal(name: MetricsSourceName): name is MetricsLocalName {
+        return name === 'host' || name === 'containers'
+    }
+
+    // 指标是否已开启，优先使用表单中的值
+    sourceEnabled(name: MetricsSourceName, status?: MetricsSourceStatus) {
+        if (this.isLocal(name) && this.canReadConfig) {
+            return name === 'host' ? this.config.draft.metrics.hostEnabled : this.config.draft.metrics.containersEnabled
+        }
+        return !!status?.enabled
+    }
+
+    // 指标来源是否可用
+    sourceAvailable(name: MetricsSourceName) {
+        if (name === 'host') {
+            return true
+        }
+        if (name === 'containers') {
+            return this.portal.initialized && (this.portal.serviceAvailability.docker || this.canReadStatus || this.canReadConfig)
+        }
+        return this.portal.initialized && this.portal.serviceAvailability[name]
+            && (!this.statusKnown || this.statuses.some(status => status.name === name && status.available))
+    }
+
+    // 返回指标来源的状态文案和颜色。
     sourceState(status?: MetricsSourceStatus) {
         if (this.statusFailed || status?.error) {
             return { label: '检查失败', color: 'text-red-500 font-medium' }
@@ -114,27 +155,7 @@ class ConfigMetrics extends Vue {
             : { label: '不可抓取', color: 'text-red-500 font-medium' }
     }
 
-    @Watch('portal.initialized')
-    onInitialized(initialized: boolean) {
-        if (initialized) {
-            this.load()
-        }
-    }
-
-    @Watch('config.loading')
-    onConfigLoaded(loading: boolean) {
-        if (!loading && this.config.loaded && !this.config.saving) {
-            this.load()
-        }
-    }
-
-    @Watch('config.saving')
-    onConfigSaved(saving: boolean) {
-        if (!saving && this.config.loaded) {
-            this.load()
-        }
-    }
-
+    // 加载指标来源状态，加载期间的刷新请求合并为一次。
     async load() {
         if (!this.portal.initialized || !this.canReadStatus || this.destroyed || this.config.saving) {
             return
@@ -165,12 +186,14 @@ class ConfigMetrics extends Vue {
         }
     }
 
+    // 是否可直接开关网关指标
     canToggle(status: MetricsSourceStatus) {
         return !this.isLocal(status.name) && this.statusKnown && this.canUpdate(status.name) && !this.destroyed && !this.loading
             && !this.config.saving && !status.enabledUnknown && !this.busy[status.name]
             && status.available && this.sourceAvailable(status.name)
     }
 
+    // 启停指标来源；本机来源修改配置草稿，网关来源立即生效。
     async updateSource(name: MetricsSourceName, enabled: boolean) {
         if (this.isLocal(name)) {
             if (this.canEditConfig && this.sourceAvailable(name)) {
@@ -198,10 +221,12 @@ class ConfigMetrics extends Vue {
         }
     }
 
+    // 格式化最近保存时间
     formatSavedAt(ts: number) {
         return new Date(ts * 1000).toLocaleString(this.portal.locale)
     }
 
+    // 复制指标地址
     async copyEndpoint(url: string) {
         const ok = await copyToClipboard(url)
         if (ok) {

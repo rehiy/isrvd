@@ -16,32 +16,12 @@ interface WebhookTemplatePreset {
 
 @Component({ components: { CodeEditor, ToggleCard } })
 class ConfigAlert extends Vue {
-    config = useConfigStore()
     portal = usePortal()
+    config = useConfigStore()
     selectedWebhookTemplates = new WeakMap<WebhookConfig, string>()
 
     // Go text/template 变量说明；定义为变量后插值输出，避免与 Vue 的 {{ }} 语法冲突
     templateHint = 'JSON 格式，支持 Go 模板变量；在 JSON 字段中使用 {{.Title | json}} 可安全处理引号和换行'
-
-    get editorDisabled() {
-        return !this.portal.hasPerm('PUT /api/system/config') || this.config.saving || this.config.loading
-    }
-
-    get standardWebhookPreview() {
-        return JSON.stringify(
-            {
-                source: 'isrvd',
-                event: this.$t('<事件类型>'),
-                level: this.$t('<告警级别>'),
-                title: this.$t('<告警标题>'),
-                message: this.$t('<告警内容>'),
-                timestamp: 0,
-                data: {},
-            },
-            null,
-            2,
-        )
-    }
 
     webhookTemplates: WebhookTemplatePreset[] = [
         {
@@ -86,22 +66,39 @@ class ConfigAlert extends Vue {
         },
     ]
 
+    // 是否不可编辑
+    get editorDisabled() {
+        return !this.portal.hasPerm('PUT /api/system/config') || this.config.saving || this.config.loading
+    }
+
+    // 返回标准 Webhook 请求体示例。
+    get standardWebhookPreview() {
+        return JSON.stringify(
+            {
+                source: 'isrvd',
+                event: this.$t('<事件类型>'),
+                level: this.$t('<告警级别>'),
+                title: this.$t('<告警标题>'),
+                message: this.$t('<告警内容>'),
+                timestamp: 0,
+                data: {},
+            },
+            null,
+            2,
+        )
+    }
+
+    // 添加通知通道
     addWebhook() {
         this.config.draft.notify.webhooks.push({ name: '', url: '', template: '' })
     }
 
-    removeWebhook(index: number) {
-        this.config.draft.notify.webhooks.splice(index, 1)
-    }
-
+    // 添加资源告警规则
     addRule() {
         this.config.draft.notify.rules.push({ metric: 'cpu', threshold: 80, duration: 3 })
     }
 
-    removeRule(index: number) {
-        this.config.draft.notify.rules.splice(index, 1)
-    }
-
+    // 返回当前模板对应的预设，内容不匹配任何预设时为自定义。
     webhookTemplateValue(hook: WebhookConfig) {
         const selected = this.selectedWebhookTemplates.get(hook)
         if (selected === 'generic' && !hook.template.trim()) {
@@ -118,6 +115,7 @@ class ConfigAlert extends Vue {
         return matches.length === 1 ? matches[0].value : 'custom'
     }
 
+    // 应用预设模板，名称为空时一并填入。
     applyWebhookTemplate(hook: WebhookConfig, event: Event) {
         const select = event.target as HTMLSelectElement
         if (select.value === 'custom') {
@@ -161,7 +159,7 @@ export default toNative(ConfigAlert)
           <div class="card-body space-y-4">
             <div class="flex items-center justify-between">
               <span class="config-section-title">{{ $t('通道') }} {{ index + 1 }}</span>
-              <button type="button" class="btn-icon btn-icon-red" :title="$t('删除通道')" @click="removeWebhook(index)">
+              <button type="button" class="btn-icon btn-icon-red" :title="$t('删除通道')" @click="config.draft.notify.webhooks.splice(index, 1)">
                 <i class="fas fa-trash text-xs"></i>
               </button>
             </div>
@@ -263,11 +261,11 @@ export default toNative(ConfigAlert)
           <div class="card-body space-y-4">
             <div class="flex items-center justify-between">
               <span class="config-section-title">{{ $t('规则') }} {{ index + 1 }}</span>
-              <button type="button" class="btn-icon btn-icon-red" :title="$t('删除规则')" @click="removeRule(index)">
+              <button type="button" class="btn-icon btn-icon-red" :title="$t('删除规则')" @click="config.draft.notify.rules.splice(index, 1)">
                 <i class="fas fa-trash text-xs"></i>
               </button>
             </div>
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div class="form-grid sm:grid-cols-3">
               <div>
                 <label class="block">
                   <span class="form-label">{{ $t('指标') }}</span>

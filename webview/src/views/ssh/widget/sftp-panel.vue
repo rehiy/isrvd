@@ -9,6 +9,7 @@ import { ExplorerPanel } from '@/component/explorer'
 import { remoteListResult } from '@/component/explorer/helper'
 import type { ExplorerAdapter } from '@/component/explorer/types'
 
+// 创建 SFTP 文件管理适配器，可用操作由权限决定。
 function createSftpAdapter(hostId: string): ExplorerAdapter {
     const portal = usePortal()
     const perm = (p: string) => portal.hasPerm(p)
@@ -59,6 +60,7 @@ function createSftpAdapter(hostId: string): ExplorerAdapter {
 class SftpPanel extends Vue {
     @Prop({ required: true }) readonly hostId!: string
 
+    // 当前目标的文件操作适配器
     get adapter(): ExplorerAdapter {
         return createSftpAdapter(this.hostId)
     }
