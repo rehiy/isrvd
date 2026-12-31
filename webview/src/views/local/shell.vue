@@ -61,7 +61,7 @@ export default toNative(Shell)
           </div>
         </div>
         <div class="action-group">
-          <select v-model="shellType" :aria-label="$t('Shell 终端')" :disabled="connected" class="w-28 select-sm">
+          <select v-model="shellType" :aria-label="$t('Shell 终端')" :disabled="connected" class="select-sm">
             <option value="bash">bash</option>
             <option value="sh">sh</option>
             <option value="zsh">zsh</option>

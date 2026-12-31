@@ -101,7 +101,7 @@ export default toNative(ContainerTerminal)
           </div>
         </div>
         <div class="action-group">
-          <select v-model="shell" :aria-label="$t('Shell 终端')" :disabled="connected" class="w-28 select-sm">
+          <select v-model="shell" :aria-label="$t('Shell 终端')" :disabled="connected" class="select-sm">
             <option value="/bin/sh">/bin/sh</option>
             <option value="/bin/bash">/bin/bash</option>
             <option value="/bin/ash">/bin/ash</option>

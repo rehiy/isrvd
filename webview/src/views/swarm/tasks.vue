@@ -137,7 +137,7 @@ export default toNative(Tasks)
         </div>
         <div class="action-group">
           <PageSearch v-model="searchText" search-key="swarm-tasks" :placeholder="$t('请输入搜索关键词...')" focus-color="cyan" type-to-search />
-          <select v-model="selectedServiceId" :aria-label="$t('服务')" class="select-sm min-w-[160px]">
+          <select v-model="selectedServiceId" :aria-label="$t('服务')" class="select-sm max-w-60">
             <option value="">{{ $t('全部服务') }}</option>
             <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }}</option>
           </select>

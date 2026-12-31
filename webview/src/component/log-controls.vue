@@ -25,7 +25,7 @@ export default toNative(LogControls)
 </script>
 
 <template>
-  <select :value="tail" class="select-sm" :class="{ 'w-28': !mobile }" :aria-label="$t('日志行数')" @change="$emit('tail-change', ($event.target as HTMLSelectElement).value)">
+  <select :value="tail" class="select-sm" :aria-label="$t('日志行数')" @change="$emit('tail-change', ($event.target as HTMLSelectElement).value)">
     <option v-for="item in tails" :key="item.value" :value="item.value">
       {{ $t(mobile ? item.short : item.label) }}
     </option>

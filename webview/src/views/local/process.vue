@@ -331,11 +331,11 @@ export default toNative(SystemProcessInfoView)
         </div>
         <div class="action-group max-w-full flex-wrap">
           <PageSearch v-model="searchText" search-key="local-process" :placeholder="$t('搜索进程名、PID 或用户...')" :aria-label="$t('搜索本机进程')" type-to-search />
-          <select v-model="showParentTree" class="select-sm min-w-[110px]" :aria-label="$t('展示方式')">
+          <select v-model="showParentTree" class="select-sm" :aria-label="$t('展示方式')">
             <option :value="true">{{ $t('父子树') }}</option>
             <option :value="false">{{ $t('平铺列表') }}</option>
           </select>
-          <select v-model="sortKey" class="select-sm min-w-[130px]" :aria-label="$t('排序字段')">
+          <select v-model="sortKey" class="select-sm" :aria-label="$t('排序字段')">
             <option value="memoryRss">{{ $t('内存占用') }}</option>
             <option value="cpuPercent">{{ $t('CPU 占用') }}</option>
             <option value="ioBPS">{{ $t('I/O 速率') }}</option>
