@@ -38,6 +38,7 @@ type generator struct {
 	pkgStructs   map[string]map[string]bool // 每个目录的结构体名称
 }
 
+// newGenerator 创建生成器。
 func newGenerator(root string, cfg *ProjectConfig) *generator {
 	return &generator{
 		root:         root,
@@ -62,6 +63,7 @@ func Generate(root string, cfg *ProjectConfig) ([]byte, error) {
 	return newGenerator(root, cfg).run()
 }
 
+// run 解析路由与类型，生成 OpenAPI 文档。
 func (g *generator) run() ([]byte, error) {
 	// 0. 预注册响应外壳 schema（对应 server/app/response.go 的 APIResponse；
 	// success 恒返回，故标记必填）

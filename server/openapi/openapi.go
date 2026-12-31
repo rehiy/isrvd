@@ -7,11 +7,13 @@ import (
 	"strings"
 )
 
+// 文档中声明的认证方式名称。
 const (
 	bearerAuth     = "BearerAuth"
 	queryTokenAuth = "QueryTokenAuth"
 )
 
+// OpenAPI 是输出文档的根结构。
 type OpenAPI struct {
 	OpenAPI    string                    `json:"openapi"`
 	Info       OpenAPIInfo               `json:"info"`
@@ -21,21 +23,25 @@ type OpenAPI struct {
 	Components OpenAPIComponents         `json:"components"`
 }
 
+// OpenAPIInfo 是文档标题与版本。
 type OpenAPIInfo struct {
 	Title   string `json:"title"`
 	Version string `json:"version"`
 }
 
+// OpenAPIServer 是接口的基础地址。
 type OpenAPIServer struct {
 	URL         string `json:"url"`
 	Description string `json:"description"`
 }
 
+// OpenAPIComponents 是可复用的数据结构与认证方式。
 type OpenAPIComponents struct {
 	Schemas         map[string]any `json:"schemas"`
 	SecuritySchemes map[string]any `json:"securitySchemes"`
 }
 
+// buildOpenAPI 汇总路由与 schema，组装 OpenAPI 文档。
 func (g *generator) buildOpenAPI() (*OpenAPI, error) {
 	oa := &OpenAPI{
 		OpenAPI: "3.0.3",
@@ -93,14 +99,15 @@ func (g *generator) buildOpenAPI() (*OpenAPI, error) {
 
 	g.completeBasicAuthContract(oa, allSchemas)
 	g.completeMonitorContract(oa)
-	completeResourceMonitorContract(oa, allSchemas)
-	completeSystemConfigContract(oa, allSchemas)
+	completeResourceContract(oa, allSchemas)
+	completeConfigContract(oa, allSchemas)
 	if err := oa.retainReferencedSchemas(); err != nil {
 		return nil, err
 	}
 	return oa, nil
 }
 
+// addPathItem 将路由加入文档，ANY 代理路由跳过。
 func (g *generator) addPathItem(oa *OpenAPI, r RouteDef, allSchemas map[string]*SchemaInfo) {
 	method := strings.ToLower(r.Method)
 	if method == "any" {
@@ -118,6 +125,7 @@ func (g *generator) addPathItem(oa *OpenAPI, r RouteDef, allSchemas map[string]*
 	oa.Paths[oapiPath][method] = operation
 }
 
+// buildOperation 构建单个接口的 operation 定义。
 func (g *generator) buildOperation(r RouteDef, allSchemas map[string]*SchemaInfo) map[string]any {
 	contentType := r.RawContentType
 	if contentType == "" {
@@ -166,7 +174,7 @@ func (g *generator) buildOperation(r RouteDef, allSchemas map[string]*SchemaInfo
 				"name":     f.Name,
 				"in":       "query",
 				"required": f.Required,
-				"schema":   buildProperty(f.Type, allSchemas),
+				"schema":   buildProperty(f.Type),
 			}
 			parameters = append(parameters, param)
 		}
@@ -250,38 +258,6 @@ func (g *generator) buildOperation(r RouteDef, allSchemas map[string]*SchemaInfo
 	return op
 }
 
-func completeSystemConfigContract(oa *OpenAPI, schemas map[string]*SchemaInfo) {
-	routes := oa.Paths["/system/config"]
-	if get, ok := routes["get"].(map[string]any); ok {
-		get["description"] = "默认返回运行中配置。stored=true 且已有持久化配置时返回配置及其已保存、运行版本；两者相等表示该配置已安装。"
-		responses := get["responses"].(map[string]any)
-		response := responses["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)
-		response["schema"] = map[string]any{"allOf": []any{
-			map[string]any{"$ref": "#/components/schemas/APIResponse"},
-			map[string]any{"type": "object", "properties": map[string]any{"payload": map[string]any{"anyOf": []any{
-				buildDataSchema("system.ConfigView", schemas),
-				buildDataSchema("system.StoredConfigView", schemas),
-			}}}},
-		}}
-	}
-	if put, ok := routes["put"].(map[string]any); ok {
-		put["description"] = "可选 baseRevision 为编辑前的 savedRevision，空字符串表示尚未持久化。携带该字段时在同一写锁内校验版本，成功返回本次已保存版本。"
-		put["responses"].(map[string]any)["409"] = map[string]any{
-			"description": "草稿版本冲突（payload.code=revision_conflict），或已有配置等待切换",
-			"content": map[string]any{"application/json": map[string]any{"schema": map[string]any{
-				"allOf": []any{
-					map[string]any{"$ref": "#/components/schemas/APIResponse"},
-					map[string]any{"type": "object", "properties": map[string]any{"payload": map[string]any{
-						"type": "object", "required": []string{"code"}, "properties": map[string]any{
-							"code": map[string]any{"type": "string", "enum": []string{"revision_conflict"}},
-						},
-					}}},
-				},
-			}}},
-		}
-	}
-}
-
 // buildResponseSchema 根据 RouteDef 生成响应 schema
 func (g *generator) buildResponseSchema(r RouteDef, allSchemas map[string]*SchemaInfo) map[string]any {
 	if r.RawContentType == "application/octet-stream" {
@@ -317,6 +293,39 @@ func (g *generator) buildResponseSchema(r RouteDef, allSchemas map[string]*Schem
 
 // ─── 辅助函数 ───
 
+// completeConfigContract 补充系统配置接口无法由源码推断的响应与说明。
+func completeConfigContract(oa *OpenAPI, schemas map[string]*SchemaInfo) {
+	routes := oa.Paths["/system/config"]
+	if get, ok := routes["get"].(map[string]any); ok {
+		get["description"] = "默认返回运行中配置。stored=true 且已有持久化配置时返回配置及其已保存、运行版本；两者相等表示该配置已安装。"
+		responses := get["responses"].(map[string]any)
+		response := responses["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)
+		response["schema"] = map[string]any{"allOf": []any{
+			map[string]any{"$ref": "#/components/schemas/APIResponse"},
+			map[string]any{"type": "object", "properties": map[string]any{"payload": map[string]any{"anyOf": []any{
+				buildDataSchema("system.ConfigView", schemas),
+				buildDataSchema("system.StoredConfigView", schemas),
+			}}}},
+		}}
+	}
+	if put, ok := routes["put"].(map[string]any); ok {
+		put["description"] = "可选 baseRevision 为编辑前的 savedRevision，空字符串表示尚未持久化。携带该字段时在同一写锁内校验版本，成功返回本次已保存版本。"
+		put["responses"].(map[string]any)["409"] = map[string]any{
+			"description": "草稿版本冲突（payload.code=revision_conflict），或已有配置等待切换",
+			"content": map[string]any{"application/json": map[string]any{"schema": map[string]any{
+				"allOf": []any{
+					map[string]any{"$ref": "#/components/schemas/APIResponse"},
+					map[string]any{"type": "object", "properties": map[string]any{"payload": map[string]any{
+						"type": "object", "required": []string{"code"}, "properties": map[string]any{
+							"code": map[string]any{"type": "string", "enum": []string{"revision_conflict"}},
+						},
+					}}},
+				},
+			}}},
+		}
+	}
+}
+
 // buildFormDataSchema 根据表单字段构建 multipart/form-data schema
 func buildFormDataSchema(fields []ParamDef) map[string]any {
 	props := map[string]any{}
@@ -336,6 +345,7 @@ func buildFormDataSchema(fields []ParamDef) map[string]any {
 	return map[string]any{"type": "object", "properties": props}
 }
 
+// oapiPath 将 Gin 路径参数转换为 OpenAPI 的 {param} 形式。
 func oapiPath(ginPath string) string {
 	// Gin 风格的 :param 或 *param 转 OpenAPI 风格 {param}
 	// 例如: /account/member/:username -> /account/member/{username}
@@ -348,6 +358,7 @@ func oapiPath(ginPath string) string {
 	return strings.Join(parts, "/")
 }
 
+// generateOperationID 由路径与方法生成唯一的 operationId。
 func generateOperationID(r RouteDef) string {
 	// 生成唯一的 operationId
 	parts := strings.Split(strings.TrimPrefix(r.Path, "/"), "/")

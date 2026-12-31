@@ -21,10 +21,10 @@ func (g *generator) resolveCallReturnType(call *ast.CallExpr, filename string) s
 	// 处理链式调用: app.accountSvc.Login
 	if recvSel, ok := sel.X.(*ast.SelectorExpr); ok {
 		svcVarName := recvSel.Sel.Name
-		pkgName := inferPkgFromVar(filename, svcVarName)
+		pkgName := inferPkgFromVar(svcVarName)
 		if pkgName != "" {
 			// findMethodReturnType 已经处理了 import 别名解析和 pkgName 前缀
-			return g.findMethodReturnType(filename, pkgName, methodName)
+			return g.findMethodReturnType(pkgName, methodName)
 		}
 	}
 
@@ -32,7 +32,7 @@ func (g *generator) resolveCallReturnType(call *ast.CallExpr, filename string) s
 }
 
 // findMethodReturnType 在 service 包中查找方法的返回类型
-func (g *generator) findMethodReturnType(ctrlFile, pkgName, methodName string) string {
+func (g *generator) findMethodReturnType(pkgName, methodName string) string {
 	searchDir := filepath.Join(g.root, g.cfg.ServiceDir, pkgName)
 	entries, err := os.ReadDir(searchDir)
 	if err != nil {
@@ -44,7 +44,7 @@ func (g *generator) findMethodReturnType(ctrlFile, pkgName, methodName string) s
 			continue
 		}
 		filename := filepath.Join(searchDir, entry.Name())
-		retType := g.findMethodReturnTypeInFile(filename, methodName)
+		retType := g.fileMethodReturnType(filename, methodName)
 		if retType != "" {
 			// 解析返回类型中的 import 别名
 			retType = g.resolveReturnType(filename, pkgName, retType)
@@ -54,8 +54,8 @@ func (g *generator) findMethodReturnType(ctrlFile, pkgName, methodName string) s
 	return ""
 }
 
-// findMethodReturnTypeInFile 在单个文件中查找方法的返回类型
-func (g *generator) findMethodReturnTypeInFile(filename, methodName string) string {
+// fileMethodReturnType 在单个文件中查找方法的返回类型
+func (g *generator) fileMethodReturnType(filename, methodName string) string {
 	f := g.parseFile(filename)
 	if f == nil {
 		return ""
@@ -121,8 +121,6 @@ func (g *generator) resolveReturnType(svcFilename, pkgName, retType string) stri
 	return inner
 }
 
-// ─── 辅助函数 ───
-
 // resolveImportAlias 解析导入别名，将别名.类型名 转换为实际的包名.类型名
 // 例如: pkgApisix.Consumer → apisix.Consumer
 func (g *generator) resolveImportAlias(filename, typeName string) string {
@@ -175,14 +173,7 @@ func (g *generator) extractImportAliases(filename string) map[string]string {
 	return result
 }
 
-// inferPkgFromVar 从变量名推断包名
-func inferPkgFromVar(filename, varName string) string {
-	if before, ok := strings.CutSuffix(varName, "Svc"); ok {
-		return strings.ToLower(before)
-	}
-	return ""
-}
-
+// collectLocalTypes 收集文件内声明的类型及别名目标。
 func (g *generator) collectLocalTypes(f *ast.File) map[string]string {
 	result := make(map[string]string)
 	typeAliases := make(map[string]string) // 本地别名 → 原始类型
@@ -214,6 +205,16 @@ func (g *generator) collectLocalTypes(f *ast.File) map[string]string {
 	return result
 }
 
+// ─── 辅助函数 ───
+
+// inferPkgFromVar 从变量名推断包名
+func inferPkgFromVar(varName string) string {
+	if before, ok := strings.CutSuffix(varName, "Svc"); ok {
+		return strings.ToLower(before)
+	}
+	return ""
+}
+
 // collectTypeAlias 从 TypeSpec 中收集类型别名
 func collectTypeAlias(ts *ast.TypeSpec, typeAliases map[string]string) {
 	typeName := ts.Name.Name
@@ -224,6 +225,7 @@ func collectTypeAlias(ts *ast.TypeSpec, typeAliases map[string]string) {
 	}
 }
 
+// fullSelName 返回选择器表达式的 pkg.Name 形式。
 func fullSelName(sel *ast.SelectorExpr) string {
 	if ident, ok := sel.X.(*ast.Ident); ok {
 		return ident.Name + "." + sel.Sel.Name
@@ -231,6 +233,7 @@ func fullSelName(sel *ast.SelectorExpr) string {
 	return sel.Sel.Name
 }
 
+// typeExprToString 将类型表达式转换为类型名字符串。
 func typeExprToString(expr ast.Expr) string {
 	switch t := expr.(type) {
 	case *ast.Ident:

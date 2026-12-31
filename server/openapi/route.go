@@ -7,6 +7,7 @@ import (
 	"strings"
 )
 
+// RouteDef 是从路由表提取的一条接口定义。
 type RouteDef struct {
 	Method      string // GET/POST/PUT/PATCH/DELETE/ANY
 	Path        string // /overview/probe
@@ -31,12 +32,14 @@ type RouteDef struct {
 	RawContentType   string // 非 JSON 封装的文本响应媒体类型
 }
 
+// ParamDef 是一个路径、查询或表单参数。
 type ParamDef struct {
 	Name     string
 	Type     string // string, integer, boolean
 	Required bool
 }
 
+// parseCtrlFile 从控制器文件的 define*Routes 方法中收集路由定义。
 func (g *generator) parseCtrlFile(filename string) {
 	f := g.parseFile(filename)
 	if f == nil {
@@ -100,8 +103,7 @@ func (g *generator) parseCtrlFile(filename string) {
 	})
 }
 
-// ─── 辅助函数 ───
-
+// parseRouteLiteral 将 Route 字面量解析为路由定义。
 func (g *generator) parseRouteLiteral(cl *ast.CompositeLit) RouteDef {
 	var r RouteDef
 	for _, elt := range cl.Elts {

@@ -15,6 +15,7 @@ import (
 	"isrvd/server/openapi"
 )
 
+// main 扫描路由与处理函数，生成 OpenAPI 文档。
 func main() {
 	outFile := flag.String("o", "", "输出文件路径（覆盖默认值）")
 	flag.Parse()
@@ -45,6 +46,7 @@ func main() {
 
 // ─── 辅助函数 ───
 
+// fatalf 输出错误并以状态码 1 退出。
 func fatalf(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, format+"\n", args...)
 	os.Exit(1)

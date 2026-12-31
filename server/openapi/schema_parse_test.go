@@ -49,7 +49,7 @@ func TestSamePackageNestedSchemas(t *testing.T) {
 	if len(g.pkgStructs) != 1 || !g.pkgStructs[dir]["Record"] || !g.pkgStructs[dir]["Values"] {
 		t.Fatal("same-package struct names were not cached by directory")
 	}
-	prop := buildProperty(response.Fields[0].Type, g.structCache)
+	prop := buildProperty(response.Fields[0].Type)
 	if prop["$ref"] != "#/components/schemas/monitor.Record" {
 		t.Fatalf("missing record reference: %v", prop)
 	}

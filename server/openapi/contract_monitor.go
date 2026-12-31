@@ -5,8 +5,8 @@ import (
 	"strconv"
 )
 
-// completeMonitorContract adds semantics unavailable from static Go type inference.
-// It only changes monitoring operations and their dedicated schemas.
+// completeMonitorContract 补充无法从 Go 静态类型推断的语义，
+// 仅修改监控接口及其专用 schema。
 func (g *generator) completeMonitorContract(oa *OpenAPI) {
 	if schema, ok := oa.Components.Schemas["monitor.CollectionStatus"].(map[string]any); ok {
 		schema["required"] = []string{"state", "storageState", "lastAttemptAt", "lastSuccessAt", "lastSavedAt", "stale"}
@@ -102,8 +102,10 @@ func (g *generator) completeMonitorContract(oa *OpenAPI) {
 	}
 }
 
-// completeResourceMonitorContract 补齐主机、单容器和批量样本的独立查询契约。
-func completeResourceMonitorContract(oa *OpenAPI, schemas map[string]*SchemaInfo) {
+// ─── 辅助函数 ───
+
+// completeResourceContract 补齐主机、单容器和批量样本的独立查询契约。
+func completeResourceContract(oa *OpenAPI, schemas map[string]*SchemaInfo) {
 	for _, source := range []string{"host", "container", "containers"} {
 		raw := oa.Paths["/monitor/"+source]["get"]
 		if raw == nil {

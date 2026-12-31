@@ -17,6 +17,7 @@ type handlerAnalysisState struct {
 	visited    map[*ast.BlockStmt]bool // 防止辅助函数递归
 }
 
+// functionDecl 是待分析的函数体及其所在文件。
 type functionDecl struct {
 	filename string
 	body     *ast.BlockStmt
@@ -52,6 +53,7 @@ func (g *generator) indexAppFile(filename string) {
 	}
 }
 
+// analyzeHandler 定位路由的处理函数并分析其请求与响应。
 func (g *generator) analyzeHandler(r *RouteDef) {
 	fn, ok := g.inlineFuncs[r.Handler]
 	visited := make(map[*ast.BlockStmt]bool)
@@ -67,6 +69,7 @@ func (g *generator) analyzeHandler(r *RouteDef) {
 	g.analyzeFuncBody(r, g.handlers[funcName], visited)
 }
 
+// analyzeFuncBody 分析函数体中的参数绑定与响应调用，visited 避免递归重复分析。
 func (g *generator) analyzeFuncBody(r *RouteDef, fn functionDecl, visited map[*ast.BlockStmt]bool) {
 	if fn.body == nil || visited[fn.body] {
 		return
@@ -186,7 +189,7 @@ func (g *generator) analyzeDeclStmt(stmt *ast.DeclStmt, r *RouteDef, state *hand
 					schema.PkgName = r.Module
 					g.structCache[cacheKey] = schema
 					state.varTypes[varName] = cacheKey
-					g.resolveNestedTypesInSchema(schema, "")
+					g.resolveNestedTypes(schema, "")
 				}
 			}
 		}
@@ -285,6 +288,7 @@ func (g *generator) analyzeShouldBindQuery(stmt *ast.CallExpr, r *RouteDef, stat
 	}
 }
 
+// boundSchema 返回 ShouldBind(&x) 中变量对应的 schema，无法识别时返回 nil。
 func (g *generator) boundSchema(stmt *ast.CallExpr, state *handlerAnalysisState) *SchemaInfo {
 	if len(stmt.Args) < 1 {
 		return nil
@@ -473,6 +477,7 @@ func hasParam(params []ParamDef, name string) bool {
 	return false
 }
 
+// stringConstant 静态求值字符串常量表达式，无法求值时返回空。
 func stringConstant(expr ast.Expr, depth int) string {
 	if depth > 16 {
 		return ""

@@ -10,12 +10,14 @@ import (
 	"strings"
 )
 
+// SchemaInfo 是从源码解析出的数据类型。
 type SchemaInfo struct {
 	PkgName  string
 	TypeName string
 	Fields   []FieldInfo
 }
 
+// FieldInfo 是数据类型中的一个字段。
 type FieldInfo struct {
 	Name        string // json tag name
 	Type        string // go type as string
@@ -62,12 +64,12 @@ func (g *generator) collectTypesFromDir(dir string) {
 		}
 
 		filename := filepath.Join(dir, entry.Name())
-		g.collectTypeDefinitionsFromFile(filename)
+		g.collectFileTypes(filename)
 	}
 }
 
-// collectTypeDefinitionsFromFile 解析文件中的顶层类型定义
-func (g *generator) collectTypeDefinitionsFromFile(filename string) {
+// collectFileTypes 解析文件中的顶层类型定义
+func (g *generator) collectFileTypes(filename string) {
 	f := g.parseFile(filename)
 	if f == nil {
 		return
@@ -118,6 +120,7 @@ func (g *generator) collectTypeDefinitionsFromFile(filename string) {
 	}
 }
 
+// collectAllTypesFromFile 收集文件内函数体引用的类型并解析其 schema。
 func (g *generator) collectAllTypesFromFile(filename string) {
 	f := g.parseFile(filename)
 	if f == nil {
@@ -176,6 +179,7 @@ func (g *generator) collectAllTypesFromFile(filename string) {
 	}
 }
 
+// resolveStructSchema 解析类型 schema，依次查找同包类型与 service 包类型。
 func (g *generator) resolveStructSchema(typeName string, localTypes map[string]string, ctrlFile string) *SchemaInfo {
 	// 1. 从类型的定义文件解析同包类型及其导入别名。
 	if localTypes != nil {
@@ -189,28 +193,26 @@ func (g *generator) resolveStructSchema(typeName string, localTypes map[string]s
 	}
 
 	// 2. 检查本地 struct 类型
-	if localTypes != nil {
-		for name, fields := range localTypes {
-			if strings.HasPrefix(name, "__alias__") {
-				continue
+	for name, fields := range localTypes {
+		if strings.HasPrefix(name, "__alias__") {
+			continue
+		}
+		if name == typeName || strings.HasPrefix(typeName, name+".") {
+			// 优先从源文件提取完整 schema（含注释）
+			if ctrlFile != "" {
+				if schema := g.findStructInFile(ctrlFile, name, ""); schema != nil {
+					g.structCache[name] = schema
+					g.resolveNestedTypes(schema, ctrlFile)
+					return schema
+				}
 			}
-			if name == typeName || strings.HasPrefix(typeName, name+".") {
-				// 优先从源文件提取完整 schema（含注释）
-				if ctrlFile != "" {
-					if schema := g.findStructInFile(ctrlFile, name, ""); schema != nil {
-						g.structCache[name] = schema
-						g.resolveNestedTypesInSchema(schema, ctrlFile)
-						return schema
-					}
-				}
-				// 降级：使用序列化的字段信息（无注释）
-				info := parseFieldsString(name, fields)
-				if info != nil {
-					cacheKey := name
-					g.structCache[cacheKey] = info
-					g.resolveNestedTypesInSchema(info, ctrlFile)
-					return info
-				}
+			// 降级：使用序列化的字段信息（无注释）
+			info := parseFieldsString(name, fields)
+			if info != nil {
+				cacheKey := name
+				g.structCache[cacheKey] = info
+				g.resolveNestedTypes(info, ctrlFile)
+				return info
 			}
 		}
 	}
@@ -240,13 +242,13 @@ func (g *generator) resolveStructSchema(typeName string, localTypes map[string]s
 		g.structCache[cacheKey] = schema
 
 		// 6. 递归解析嵌套结构体字段类型（如 *config.CopilotConfig）
-		g.resolveNestedTypesInSchema(schema, ctrlFile)
+		g.resolveNestedTypes(schema, ctrlFile)
 	}
 	return schema
 }
 
-// resolveNestedTypesInSchema 解析 schema 字段中引用的嵌套结构体类型
-func (g *generator) resolveNestedTypesInSchema(schema *SchemaInfo, ctrlFile string) {
+// resolveNestedTypes 解析 schema 字段中引用的嵌套结构体类型
+func (g *generator) resolveNestedTypes(schema *SchemaInfo, ctrlFile string) {
 	for _, field := range schema.Fields {
 		goType := strings.TrimPrefix(field.Type, "*")
 		goType = strings.TrimPrefix(goType, "[]")
@@ -261,6 +263,7 @@ func (g *generator) resolveNestedTypesInSchema(schema *SchemaInfo, ctrlFile stri
 	}
 }
 
+// parseServiceStruct 在 service 包的搜索目录中查找并解析结构体。
 func (g *generator) parseServiceStruct(pkgAlias, structName string) *SchemaInfo {
 	serviceDir := filepath.Join(g.root, g.cfg.ServiceDir)
 
@@ -351,7 +354,7 @@ func (g *generator) buildSchemaFromStruct(pkgAlias, structName string, st *ast.S
 	return schema
 }
 
-// qualifiedFieldType retains the definition package for same-package nested structs.
+// qualifiedFieldType 为同包嵌套结构体保留定义所在的包。
 func (g *generator) qualifiedFieldType(expr ast.Expr, pkgAlias, filename string) string {
 	switch t := expr.(type) {
 	case *ast.StarExpr:
@@ -404,56 +407,6 @@ func (g *generator) qualifiedFieldType(expr ast.Expr, pkgAlias, filename string)
 	return typeExprToString(expr)
 }
 
-func inlineStructToSchema(st *ast.StructType) *SchemaInfo {
-	schema := &SchemaInfo{TypeName: "InlineRequest"}
-	if st.Fields == nil {
-		return schema
-	}
-	for _, field := range st.Fields.List {
-		if field.Names == nil {
-			continue
-		}
-		// 内联结构体的字段描述：优先行尾注释，其次字段上方注释（AST 已带注释解析）
-		comment := extractComment(field.Comment)
-		if comment == "" {
-			comment = extractComment(field.Doc)
-		}
-		for _, name := range field.Names {
-			if !name.IsExported() {
-				continue
-			}
-			fieldInfo := extractFieldInfo(name.Name, field)
-			if comment != "" && fieldInfo.Description == "" {
-				fieldInfo.Description = comment
-			}
-			if fieldInfo.Name != "-" {
-				schema.Fields = append(schema.Fields, fieldInfo)
-			}
-		}
-	}
-	return schema
-}
-
-func structTypeToJSONSchema(st *ast.StructType) string {
-	if st.Fields == nil {
-		return ""
-	}
-	var fields []string
-	for _, field := range st.Fields.List {
-		if field.Names == nil {
-			continue
-		}
-		fieldInfo := extractFieldInfo(field.Names[0].Name, field)
-		if fieldInfo.Name != "-" {
-			goType := typeExprToString(field.Type)
-			fields = append(fields, fmt.Sprintf("%s:%s:%v", fieldInfo.Name, goType, fieldInfo.Required))
-		}
-	}
-	return strings.Join(fields, ";")
-}
-
-// ─── 辅助函数 ───
-
 // extractPkgNameFromPath 从文件路径提取包名
 // 根据配置的目录结构动态推断包名
 func (g *generator) extractPkgNameFromPath(filename string) string {
@@ -482,23 +435,6 @@ func (g *generator) extractPkgNameFromPath(filename string) string {
 	return ""
 }
 
-// normalizeAliasToDir 将 import 别名规范化为包目录名
-// 规则：删除 svc/pkg/lib 前缀，然后转小写
-func normalizeAliasToDir(alias string) string {
-	if alias == "" {
-		return ""
-	}
-	// 删除 svc/pkg/lib 前缀
-	if strings.HasPrefix(alias, "svc") && len(alias) > 3 {
-		alias = alias[3:]
-	} else if strings.HasPrefix(alias, "pkg") && len(alias) > 3 {
-		alias = alias[3:]
-	} else if strings.HasPrefix(alias, "lib") && len(alias) > 3 {
-		alias = alias[3:]
-	}
-	return strings.ToLower(alias)
-}
-
 // buildSearchDirs 构建需要搜索的目录列表
 func (g *generator) buildSearchDirs(serviceDir, pkgAlias string) []string {
 	var dirs []string
@@ -525,21 +461,6 @@ func (g *generator) buildSearchDirs(serviceDir, pkgAlias string) []string {
 		dirs = append(dirs, filepath.Join(g.root, normalized)) // 根级包
 	}
 	return dirs
-}
-
-// extractComment 从 AST CommentGroup 中提取注释文本
-func extractComment(cg *ast.CommentGroup) string {
-	if cg == nil {
-		return ""
-	}
-	var lines []string
-	for _, c := range cg.List {
-		line := strings.TrimPrefix(c.Text, "//")
-		line = strings.TrimPrefix(line, "/*")
-		line = strings.TrimSuffix(line, "*/")
-		lines = append(lines, strings.TrimSpace(line))
-	}
-	return strings.Join(lines, " ")
 }
 
 // extractFieldComments 从结构体定义中提取字段注释
@@ -606,6 +527,90 @@ func (g *generator) extractFieldComments(filename string, st *ast.StructType) ma
 	return comments
 }
 
+// ─── 辅助函数 ───
+
+// inlineStructToSchema 将匿名结构体转换为 schema。
+func inlineStructToSchema(st *ast.StructType) *SchemaInfo {
+	schema := &SchemaInfo{TypeName: "InlineRequest"}
+	if st.Fields == nil {
+		return schema
+	}
+	for _, field := range st.Fields.List {
+		if field.Names == nil {
+			continue
+		}
+		// 内联结构体的字段描述：优先行尾注释，其次字段上方注释（AST 已带注释解析）
+		comment := extractComment(field.Comment)
+		if comment == "" {
+			comment = extractComment(field.Doc)
+		}
+		for _, name := range field.Names {
+			if !name.IsExported() {
+				continue
+			}
+			fieldInfo := extractFieldInfo(name.Name, field)
+			if comment != "" && fieldInfo.Description == "" {
+				fieldInfo.Description = comment
+			}
+			if fieldInfo.Name != "-" {
+				schema.Fields = append(schema.Fields, fieldInfo)
+			}
+		}
+	}
+	return schema
+}
+
+// structTypeToJSONSchema 将匿名结构体编码为 name:type:required 字段串，供 parseFieldsString 还原。
+func structTypeToJSONSchema(st *ast.StructType) string {
+	if st.Fields == nil {
+		return ""
+	}
+	var fields []string
+	for _, field := range st.Fields.List {
+		if field.Names == nil {
+			continue
+		}
+		fieldInfo := extractFieldInfo(field.Names[0].Name, field)
+		if fieldInfo.Name != "-" {
+			goType := typeExprToString(field.Type)
+			fields = append(fields, fmt.Sprintf("%s:%s:%v", fieldInfo.Name, goType, fieldInfo.Required))
+		}
+	}
+	return strings.Join(fields, ";")
+}
+
+// normalizeAliasToDir 将 import 别名规范化为包目录名
+// 规则：删除 svc/pkg/lib 前缀，然后转小写
+func normalizeAliasToDir(alias string) string {
+	if alias == "" {
+		return ""
+	}
+	// 删除 svc/pkg/lib 前缀
+	if strings.HasPrefix(alias, "svc") && len(alias) > 3 {
+		alias = alias[3:]
+	} else if strings.HasPrefix(alias, "pkg") && len(alias) > 3 {
+		alias = alias[3:]
+	} else if strings.HasPrefix(alias, "lib") && len(alias) > 3 {
+		alias = alias[3:]
+	}
+	return strings.ToLower(alias)
+}
+
+// extractComment 从 AST CommentGroup 中提取注释文本
+func extractComment(cg *ast.CommentGroup) string {
+	if cg == nil {
+		return ""
+	}
+	var lines []string
+	for _, c := range cg.List {
+		line := strings.TrimPrefix(c.Text, "//")
+		line = strings.TrimPrefix(line, "/*")
+		line = strings.TrimSuffix(line, "*/")
+		lines = append(lines, strings.TrimSpace(line))
+	}
+	return strings.Join(lines, " ")
+}
+
 // extractFieldInfo 从结构体字段中提取信息
 func extractFieldInfo(fieldName string, field *ast.Field) FieldInfo {
 	goType := typeExprToString(field.Type)
@@ -639,6 +644,7 @@ func extractFieldInfo(fieldName string, field *ast.Field) FieldInfo {
 	return FieldInfo{Name: jsonName, Type: goType, Required: required, Description: description}
 }
 
+// parseFieldsString 将 structTypeToJSONSchema 生成的字段串还原为 schema。
 func parseFieldsString(name string, s string) *SchemaInfo {
 	info := &SchemaInfo{TypeName: name}
 	for field := range strings.SplitSeq(s, ";") {
