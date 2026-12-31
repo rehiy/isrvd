@@ -91,7 +91,7 @@ export default toNative(Members)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-blue-500">
             <i class="fas fa-users text-white"></i>
           </div>
@@ -169,7 +169,7 @@ export default toNative(Members)
                   </div>
                 </div>
               </td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <code class="text-xs text-slate-600 font-mono">{{ m.homeDirectory }}</code>
               </td>
               <td class="td-text">
@@ -177,7 +177,7 @@ export default toNative(Members)
                 <template v-else-if="m.permissions && m.permissions.length > 0"><i class="fas fa-key text-amber-400 mr-1"></i>{{ m.permissions.length }} {{ $t('条') }}</template>
                 <span v-else class="text-slate-400">-</span>
               </td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="table-actions">
                   <button v-if="!m.founder && portal.hasPerm('PUT /api/account/member/:username')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="memberEditModalRef?.show(m)">
                     <i class="fas fa-pen text-xs"></i>
@@ -208,7 +208,7 @@ export default toNative(Members)
           <!-- 创始人标识 -->
           <div v-if="m.founder" class="card-prop">
             <span class="prop-label">{{ $t('身份') }}</span>
-            <span class="text-xs text-slate-500"><i class="fas fa-crown text-violet-400 mr-1"></i>{{ $t('创始人') }}</span>
+            <span class="prop-value"><i class="fas fa-crown text-violet-400 mr-1"></i>{{ $t('创始人') }}</span>
           </div>
           <!-- 家目录 -->
           <div class="card-prop-start">
@@ -218,7 +218,7 @@ export default toNative(Members)
           <!-- 路由权限 -->
           <div class="card-prop">
             <span class="prop-label">{{ $t('权限') }}</span>
-            <span v-if="m.permissions && m.permissions.length > 0" class="text-xs text-slate-500"><i class="fas fa-key text-amber-400 mr-1"></i>{{ m.permissions.length }} {{ $t('条') }}</span>
+            <span v-if="m.permissions && m.permissions.length > 0" class="prop-value"><i class="fas fa-key text-amber-400 mr-1"></i>{{ m.permissions.length }} {{ $t('条') }}</span>
             <span v-else class="text-xs text-slate-400">-</span>
           </div>
           <!-- 底部：操作按鈕 -->

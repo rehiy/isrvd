@@ -255,7 +255,7 @@ export default toNative(AccountPasskeys)
                   </div>
                 </td>
                 <td class="td-text">{{ new Date(cred.addedAt).toLocaleDateString() }}</td>
-                <td v-if="canRename || canDelete" class="px-4 py-3">
+                <td v-if="canRename || canDelete" class="td">
                   <div class="table-actions">
                     <button v-if="canRename" type="button" class="btn-icon btn-icon-blue" :title="$t('重命名')" :aria-label="$t('重命名')" @click="startRename(cred)">
                       <i class="fas fa-pen-to-square text-xs" aria-hidden="true"></i>

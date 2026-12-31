@@ -139,7 +139,7 @@ export default toNative(ConfigLayout)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-indigo-500">
             <i class="fas fa-gear text-white"></i>
           </div>

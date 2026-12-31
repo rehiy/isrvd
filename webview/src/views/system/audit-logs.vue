@@ -171,7 +171,7 @@ export default toNative(AuditLogs)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop flex-wrap gap-3">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-rose-500">
             <i class="fas fa-clipboard-list text-white"></i>
           </div>
@@ -207,7 +207,7 @@ export default toNative(AuditLogs)
           </button>
         </div>
       </div>
-      <div class="mobile-search inline-info -mx-4 -mb-3 border-b-0">
+      <div class="mobile-search inline-info">
         <PageSearch v-model="searchText" class="min-w-0 flex-1" search-key="system-audit-logs" :placeholder="$t('搜索用户、URI 或 IP...')" width-class="w-full" focus-color="rose" />
         <div class="w-28 shrink-0">
           <OptionMultiSelect v-model="selectedFilters" :options="filterOptions" placeholder="所有用户" aria-label="用户" compact />
@@ -252,15 +252,15 @@ export default toNative(AuditLogs)
                 </div>
               </td>
               <!-- 方法 -->
-              <td class="px-4 py-3">
+              <td class="td">
                 <span class="badge-sm font-mono" :class="methodClass(log.method)">{{ log.method }}</span>
               </td>
               <!-- URI -->
-              <td class="px-4 py-3 max-w-[240px]">
+              <td class="td max-w-[240px]">
                 <code class="text-xs text-slate-700 font-mono truncate block">{{ log.uri }}</code>
               </td>
               <!-- Body -->
-              <td class="px-4 py-3 max-w-[200px]">
+              <td class="td max-w-[200px]">
                 <button v-if="log.body" type="button" class="btn-icon btn-icon-slate max-w-full gap-1.5 text-left" :title="$t('查看详情')" @click="showDetail(log)">
                   <i class="fas fa-circle-info text-xs shrink-0" aria-hidden="true"></i>
                   <code class="text-xs font-mono truncate">{{ formatBody(log.body) }}</code>
@@ -268,7 +268,7 @@ export default toNative(AuditLogs)
                 <span v-else class="text-xs text-slate-300">-</span>
               </td>
               <!-- 状态 -->
-              <td class="px-4 py-3">
+              <td class="td">
                 <span v-if="log.success" class="inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
                   <i class="fas fa-circle-check"></i>{{ log.statusCode }}
                 </span>
@@ -277,9 +277,9 @@ export default toNative(AuditLogs)
                 </span>
               </td>
               <!-- 耗时 -->
-              <td class="px-4 py-3 text-xs text-slate-500">{{ formatDuration(log.duration) }}</td>
+              <td class="td-text text-xs text-slate-500">{{ formatDuration(log.duration) }}</td>
               <!-- 时间 -->
-              <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">{{ formatTimestamp(log.timestamp) }}</td>
+              <td class="td-text text-xs whitespace-nowrap">{{ formatTimestamp(log.timestamp) }}</td>
             </tr>
           </tbody>
         </table>
