@@ -13,6 +13,13 @@
     border-color: var(--shell-border-color, rgb(226 232 240 / 70%));
   }
 
+  /* 内嵌面板工具栏：不参与页面吸顶 */
+  .page-toolbar-static {
+    position: static;
+    z-index: auto;
+    flex-shrink: 0;
+  }
+
   .page-viewport,
   .editor-page {
     @apply flex flex-col;
@@ -35,29 +42,6 @@
 
   .editor-page > .card-body {
     @apply flex min-h-0 flex-1 flex-col overflow-y-auto;
-  }
-
-  .editor-page .editor-file,
-  .editor-page .editor-file > div:first-child {
-    @apply flex flex-1 flex-col min-h-min;
-  }
-
-  .editor-page .panel-frame {
-    flex: 1 1 0;
-    height: 0;
-    min-height: 0;
-  }
-
-  .editor-page .editor-file .form-label,
-  .editor-page .editor-file .form-help {
-    @apply shrink-0;
-  }
-
-  /* 内嵌面板工具栏：不参与页面吸顶 */
-  .page-toolbar-static {
-    position: static;
-    z-index: auto;
-    flex-shrink: 0;
   }
 
   /* 通用标题与信息组 */
@@ -111,61 +95,6 @@
     @apply flex flex-wrap gap-1.5 pt-2 border-t border-slate-100;
   }
 
-  .compose-version-toolbar {
-    @apply flex flex-wrap items-center gap-2 min-w-0;
-  }
-
-  .compose-version-toolbar select.compose-version-select {
-    @apply min-w-0 flex-1 basis-48;
-  }
-
-  .compose-version-toolbar > .action-group > .btn {
-    @apply whitespace-nowrap;
-    height: var(--form-control-height);
-  }
-
-  .compose-version-toolbar > .action-group > .btn-square {
-    width: var(--form-control-height);
-  }
-
-  .compose-editor-grid {
-    --compose-editor-offset: 540px;
-    @variant lg {
-      --compose-editor-offset: 460px;
-    }
-  }
-
-  .panel-frame { @apply rounded-xl border border-slate-200 overflow-hidden; }
-
-  .panel-frame .cm-scroller {
-    overflow: auto;
-  }
-
-  .editor-file .form-label {
-    @apply hidden lg:flex items-center mb-0 px-3 py-2 bg-slate-50 border border-slate-200 border-b-0 rounded-t-xl font-mono normal-case tracking-normal text-slate-600;
-  }
-
-  .editor-file .panel-frame {
-    @apply lg:rounded-t-none;
-  }
-
-  .editor-file .form-help {
-    @apply text-slate-500 leading-relaxed;
-  }
-
-  .editor-file .form-help.text-amber-700 {
-    @apply text-amber-700;
-  }
-
-  /* 列表/表格主副标题文字 */
-  .item-title { @apply font-medium text-slate-800 truncate block; }
-  .item-title-sm { @apply font-medium text-slate-800 text-sm truncate block; }
-  .item-subtitle { @apply text-xs text-slate-400 truncate block mt-0.5; }
-  .item-subtitle-mono { @apply text-xs text-slate-400 font-mono truncate block mt-0.5; }
-  .prop-label,
-  .prop-label-start { @apply text-xs text-slate-400 shrink-0; }
-  .prop-label-start { @apply mt-0.5; }
-
   /* 移动端卡片主信息行（图标 + 文字，带下间距） */
   .card-info-row {
     @apply flex items-center gap-3 min-w-0 flex-1 mb-3;
@@ -180,6 +109,15 @@
   .card-prop-row-start {
     @apply flex items-start gap-2 mb-3;
   }
+
+  /* 列表/表格主副标题文字 */
+  .item-title { @apply font-medium text-slate-800 truncate block; }
+  .item-title-sm { @apply font-medium text-slate-800 text-sm truncate block; }
+  .item-subtitle { @apply text-xs text-slate-400 truncate block mt-0.5; }
+  .item-subtitle-mono { @apply text-xs text-slate-400 font-mono truncate block mt-0.5; }
+  .prop-label,
+  .prop-label-start { @apply text-xs text-slate-400 shrink-0; }
+  .prop-label-start { @apply mt-0.5; }
 
   /* 详情页属性值容器（灰色圆角背景块） */
   .detail-value {
@@ -203,47 +141,7 @@
     @apply mb-0;
   }
 
-  /* 模态框内独立的业务警告 */
-  .modal-warning {
-    @apply rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700 break-words;
-  }
-
-  /* 模态框卡片统一宽度，并限制移动端动态视口高度 */
-  .modal-card {
-    @apply w-full max-w-3xl flex flex-col overflow-hidden bg-white rounded-xl shadow-2xl border border-slate-200;
-    max-height: calc(100vh - 2rem);
-    max-height: calc(100dvh - 2rem);
-  }
-
-  .modal-footer {
-    @apply flex flex-wrap items-center justify-end gap-3 p-4 sm:px-6 border-t border-slate-200/50 bg-slate-50/50 shrink-0;
-  }
-
-  .modal-footer-note {
-    @apply grow basis-48 min-w-0 flex items-baseline gap-2 text-left text-sm;
-  }
-
-  .modal-footer-note-text {
-    @apply flex-1 min-w-0 whitespace-normal wrap-anywhere;
-  }
-
-  .modal-footer-actions {
-    @apply flex flex-wrap justify-end gap-3 max-w-full;
-  }
-
-  .modal-footer-actions > .btn {
-    @apply min-w-0 h-auto min-h-9 whitespace-normal wrap-anywhere;
-  }
-
-  .modal-footer-actions > .btn > i {
-    @apply shrink-0;
-  }
-
-  /* 弹窗遮罩：层级由 BaseModal 按打开顺序写入 --modal-layer */
-  .modal-backdrop {
-    background-color: var(--modal-backdrop-background, rgb(15 23 42 / 60%));
-    z-index: calc(var(--layer-modal) + var(--modal-layer, 0) * 2);
-  }
+  .panel-frame { @apply rounded-xl border border-slate-200 overflow-hidden; }
 
   /* 单选模式 / 来源选择卡片 */
   .option-card          { @apply text-left rounded-xl border p-3 transition-colors; }
@@ -307,56 +205,6 @@
   /* 加载动画尺寸 */
   .spinner-lg { @apply size-12 mb-3; }
   .spinner-md { @apply size-8 mr-2; }
-
-  /* 全局提示容器：顶部水平居中，多条纵向堆叠；层级高于模态框 */
-  .notification-stack {
-    @apply fixed top-4 inset-x-4 z-[9999] mx-auto flex w-fit max-w-[calc(100vw-2rem)] flex-col items-center gap-3 sm:top-6 sm:max-w-lg;
-  }
-
-  /* 全局提示卡片（毛玻璃）：白底上模糊不可见，靠淡灰渐变与白边保持质感。
-     --notification-accent 为类型主色，默认成功态 */
-  .notification {
-    --notification-accent: var(--color-emerald-600);
-    @apply flex min-w-0 items-center gap-3 rounded-2xl border border-white/80 bg-linear-to-br from-white/55 to-slate-200/50 p-3 text-sm text-slate-800 shadow-xl ring-1 ring-slate-900/5 backdrop-blur-xl backdrop-saturate-150 sm:min-w-80;
-  }
-
-  /* 失败 / 警告态：仅替换类型主色变量 */
-  .notification[data-type="error"] { --notification-accent: var(--color-red-600); }
-  .notification[data-type="warning"] { --notification-accent: var(--color-amber-500); }
-
-  /* 类型图标块：实色底 + 白色图标 */
-  .notification .row-icon {
-    @apply text-white;
-    background-color: var(--notification-accent);
-  }
-
-  /* 提示正文：长文本任意位置换行，避免撑破容器 */
-  .notification-message {
-    @apply min-w-0 flex-1 font-medium leading-snug wrap-anywhere;
-  }
-
-  /* 图标容器：作为计数角标的定位参照 */
-  .notification-icon {
-    @apply relative shrink-0;
-  }
-
-  /* 重复提示合并后的计数：图标右上角的圆形徽标，不占文档流，出现时不会挤动正文 */
-  .notification-count {
-    @apply absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-bold leading-none shadow-sm ring-1;
-    color: var(--notification-accent);
-    --tw-ring-color: var(--notification-accent);
-  }
-
-  /* 进出场（TransitionGroup name="notification"）：从上方落下并淡入，离场时上移淡出；系统偏好减少动效时关闭 */
-  .notification-enter-active,
-  .notification-leave-active {
-    @apply transition duration-300 ease-out motion-reduce:transition-none;
-  }
-
-  .notification-enter-from,
-  .notification-leave-to {
-    @apply opacity-0 -translate-y-6;
-  }
 
   /* 4. 按钮 */
 
@@ -1002,11 +850,163 @@
     @apply p-3 text-xs font-mono leading-relaxed whitespace-pre-wrap break-all;
   }
 
-  .copilot-tool-line {
-    @apply flex items-start gap-1.5 text-xs leading-relaxed text-slate-600;
+  /* 11. 弹窗与全局通知 */
+
+  /* 模态框内独立的业务警告 */
+  .modal-warning {
+    @apply rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700 break-words;
   }
 
-  /* 11. 启动页、工作台与登录入口 */
+  /* 模态框卡片统一宽度，并限制移动端动态视口高度 */
+  .modal-card {
+    @apply w-full max-w-3xl flex flex-col overflow-hidden bg-white rounded-xl shadow-2xl border border-slate-200;
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
+  }
+
+  .modal-footer {
+    @apply flex flex-wrap items-center justify-end gap-3 p-4 sm:px-6 border-t border-slate-200/50 bg-slate-50/50 shrink-0;
+  }
+
+  .modal-footer-note {
+    @apply grow basis-48 min-w-0 flex items-baseline gap-2 text-left text-sm;
+  }
+
+  .modal-footer-note-text {
+    @apply flex-1 min-w-0 whitespace-normal wrap-anywhere;
+  }
+
+  .modal-footer-actions {
+    @apply flex flex-wrap justify-end gap-3 max-w-full;
+  }
+
+  .modal-footer-actions > .btn {
+    @apply min-w-0 h-auto min-h-9 whitespace-normal wrap-anywhere;
+  }
+
+  .modal-footer-actions > .btn > i {
+    @apply shrink-0;
+  }
+
+  /* 弹窗遮罩：层级由 BaseModal 按打开顺序写入 --modal-layer */
+  .modal-backdrop {
+    background-color: var(--modal-backdrop-background, rgb(15 23 42 / 60%));
+    z-index: calc(var(--layer-modal) + var(--modal-layer, 0) * 2);
+  }
+
+  /* 全局提示容器：顶部水平居中，多条纵向堆叠；层级高于模态框 */
+  .notification-stack {
+    @apply fixed top-4 inset-x-4 z-[9999] mx-auto flex w-fit max-w-[calc(100vw-2rem)] flex-col items-center gap-3 sm:top-6 sm:max-w-lg;
+  }
+
+  /* 全局提示卡片（毛玻璃）：白底上模糊不可见，靠淡灰渐变与白边保持质感。
+     --notification-accent 为类型主色，默认成功态 */
+  .notification {
+    --notification-accent: var(--color-emerald-600);
+    @apply flex min-w-0 items-center gap-3 rounded-2xl border border-white/80 bg-linear-to-br from-white/55 to-slate-200/50 p-3 text-sm text-slate-800 shadow-xl ring-1 ring-slate-900/5 backdrop-blur-xl backdrop-saturate-150 sm:min-w-80;
+  }
+
+  /* 失败 / 警告态：仅替换类型主色变量 */
+  .notification[data-type="error"] { --notification-accent: var(--color-red-600); }
+  .notification[data-type="warning"] { --notification-accent: var(--color-amber-500); }
+
+  /* 类型图标块：实色底 + 白色图标 */
+  .notification .row-icon {
+    @apply text-white;
+    background-color: var(--notification-accent);
+  }
+
+  /* 提示正文：长文本任意位置换行，避免撑破容器 */
+  .notification-message {
+    @apply min-w-0 flex-1 font-medium leading-snug wrap-anywhere;
+  }
+
+  /* 图标容器：作为计数角标的定位参照 */
+  .notification-icon {
+    @apply relative shrink-0;
+  }
+
+  /* 重复提示合并后的计数：图标右上角的圆形徽标，不占文档流，出现时不会挤动正文 */
+  .notification-count {
+    @apply absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-bold leading-none shadow-sm ring-1;
+    color: var(--notification-accent);
+    --tw-ring-color: var(--notification-accent);
+  }
+
+  /* 进出场（TransitionGroup name="notification"）：从上方落下并淡入，离场时上移淡出；系统偏好减少动效时关闭 */
+  .notification-enter-active,
+  .notification-leave-active {
+    @apply transition duration-300 ease-out motion-reduce:transition-none;
+  }
+
+  .notification-enter-from,
+  .notification-leave-to {
+    @apply opacity-0 -translate-y-6;
+  }
+
+  /* 12. 编辑器与 Compose */
+
+  .editor-page .editor-file,
+  .editor-page .editor-file > div:first-child {
+    @apply flex flex-1 flex-col min-h-min;
+  }
+
+  .editor-page .panel-frame {
+    flex: 1 1 0;
+    height: 0;
+    min-height: 0;
+  }
+
+  .editor-page .editor-file .form-label,
+  .editor-page .editor-file .form-help {
+    @apply shrink-0;
+  }
+
+  .panel-frame .cm-scroller {
+    overflow: auto;
+  }
+
+  .editor-file .form-label {
+    @apply hidden lg:flex items-center mb-0 px-3 py-2 bg-slate-50 border border-slate-200 border-b-0 rounded-t-xl font-mono normal-case tracking-normal text-slate-600;
+  }
+
+  .editor-file .panel-frame {
+    @apply lg:rounded-t-none;
+  }
+
+  .editor-file .form-help {
+    @apply text-slate-500 leading-relaxed;
+  }
+
+  .editor-file .form-help.text-amber-700 {
+    @apply text-amber-700;
+  }
+
+  .compose-version-toolbar {
+    @apply flex flex-wrap items-center gap-2 min-w-0;
+  }
+
+  .compose-version-toolbar select.compose-version-select {
+    @apply min-w-0 flex-1 basis-48;
+  }
+
+  .compose-version-toolbar > .action-group > .btn {
+    @apply whitespace-nowrap;
+    height: var(--form-control-height);
+  }
+
+  .compose-version-toolbar > .action-group > .btn-square {
+    width: var(--form-control-height);
+  }
+
+  .compose-editor-grid {
+    --compose-editor-offset: 540px;
+    @variant lg {
+      --compose-editor-offset: 460px;
+    }
+  }
+
+  /* 13. 启动页与工作台 */
 
   .app-shell {
     @apply relative min-h-dvh;
@@ -1024,6 +1024,17 @@
     background:
       radial-gradient(38rem 22rem at 50% 35%, var(--login-orb-primary, rgb(14 165 233 / 10%)), transparent 72%),
       var(--login-canvas, var(--shell-canvas));
+  }
+
+  /* 静态首屏与 Vue 启动页共用网格，避免挂载时背景切换。 */
+  .app-boot-screen::before {
+    content: '';
+    @apply absolute inset-0 pointer-events-none;
+    background-image:
+      linear-gradient(to right, var(--login-grid-line, rgb(14 116 144 / 6%)) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--login-grid-line, rgb(14 116 144 / 6%)) 1px, transparent 1px);
+    background-size: 36px 36px;
+    mask-image: radial-gradient(ellipse 65% 55% at 50% 50%, #000 15%, transparent 75%);
   }
 
   .app-workspace {
@@ -1054,8 +1065,15 @@
     background-color: var(--shell-main-bg, var(--color-white));
     border-color: var(--shell-border-color, rgb(203 213 225 / 55%));
   }
+}
 
-  /* 登录入口 */
+@utility translucent-surface {
+  background-color: var(--translucent-surface-background, rgb(255 255 255 / 80%));
+}
+
+/* 14. 登录入口 */
+
+@layer components {
   .login-stage {
     @apply relative flex min-h-dvh flex-col items-center p-4 sm:p-6;
     background-color: var(--login-canvas);
@@ -1297,8 +1315,90 @@
   }
 }
 
-@utility translucent-surface {
-  background-color: var(--translucent-surface-background, rgb(255 255 255 / 80%));
+@media (forced-colors: active) {
+  .login-shell .btn.login-submit-btn {
+    border: 1px solid ButtonText;
+  }
+}
+
+/* 登录柔雾融合、输入框快速搭建关键帧 */
+@keyframes loginFusionConverge {
+  0% {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes loginSlotAssemble {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes loginInputTrace {
+  0% {
+    opacity: 0.85;
+    transform: scaleX(0);
+  }
+  65% {
+    opacity: 0.7;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes loginOrbDriftA {
+  0% { transform: translate3d(-3%, -2%, 0) scale(1); }
+  50% { transform: translate3d(8%, 7%, 0) scale(1.06); }
+  100% { transform: translate3d(3%, 12%, 0) scale(0.98); }
+}
+
+@keyframes loginOrbDriftB {
+  0% { transform: translate3d(3%, -3%, 0) scale(1.02); }
+  50% { transform: translate3d(-9%, 8%, 0) scale(0.96); }
+  100% { transform: translate3d(-4%, 13%, 0) scale(1.05); }
+}
+
+@keyframes loginOrbDriftC {
+  0% { transform: translate3d(-2%, 3%, 0) scale(0.98); }
+  50% { transform: translate3d(8%, -7%, 0) scale(1.06); }
+  100% { transform: translate3d(4%, -3%, 0) scale(1); }
+}
+
+@keyframes loginLogoStrokeDraw {
+  0% { stroke-dashoffset: 102; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@keyframes loginLogoGlyphFill {
+  0% {
+    fill-opacity: 0;
+    stroke-opacity: 1;
+  }
+  100% {
+    fill-opacity: 1;
+    stroke-opacity: 0;
+  }
+}
+
+/* 15. AI 助手 */
+
+@layer components {
+  .copilot-tool-line {
+    @apply flex items-start gap-1.5 text-xs leading-relaxed text-slate-600;
+  }
 }
 
 /* 覆盖 Font Awesome 默认尺寸，让图标居中于提示文字的首行。 */
@@ -1477,82 +1577,4 @@
   font-size: 0.8125rem;
   line-height: 1.6;
   color: var(--color-slate-500);
-}
-
-@media (forced-colors: active) {
-  .login-shell .btn.login-submit-btn {
-    border: 1px solid ButtonText;
-  }
-}
-
-/* 登录柔雾融合、输入框快速搭建关键帧 */
-@keyframes loginFusionConverge {
-  0% {
-    opacity: 0;
-    transform: scale(1.1);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes loginSlotAssemble {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.985);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes loginInputTrace {
-  0% {
-    opacity: 0.85;
-    transform: scaleX(0);
-  }
-  65% {
-    opacity: 0.7;
-    transform: scaleX(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scaleX(1);
-  }
-}
-
-@keyframes loginOrbDriftA {
-  0% { transform: translate3d(-3%, -2%, 0) scale(1); }
-  50% { transform: translate3d(8%, 7%, 0) scale(1.06); }
-  100% { transform: translate3d(3%, 12%, 0) scale(0.98); }
-}
-
-@keyframes loginOrbDriftB {
-  0% { transform: translate3d(3%, -3%, 0) scale(1.02); }
-  50% { transform: translate3d(-9%, 8%, 0) scale(0.96); }
-  100% { transform: translate3d(-4%, 13%, 0) scale(1.05); }
-}
-
-@keyframes loginOrbDriftC {
-  0% { transform: translate3d(-2%, 3%, 0) scale(0.98); }
-  50% { transform: translate3d(8%, -7%, 0) scale(1.06); }
-  100% { transform: translate3d(4%, -3%, 0) scale(1); }
-}
-
-@keyframes loginLogoStrokeDraw {
-  0% { stroke-dashoffset: 102; }
-  100% { stroke-dashoffset: 0; }
-}
-
-@keyframes loginLogoGlyphFill {
-  0% {
-    fill-opacity: 0;
-    stroke-opacity: 1;
-  }
-  100% {
-    fill-opacity: 1;
-    stroke-opacity: 0;
-  }
 }

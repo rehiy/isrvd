@@ -30,18 +30,7 @@
 
   /* 右侧面板宽度（AI 助手等）：面板与主内容区让位共用 */
   --side-panel-width: 560px;
-}
 
-:root {
-  --form-control-height: 46px;
-  --solid-button-text: #fff;
-  --solid-button-hover-tint: #000;
-  /* 高于 Copilot 侧栏（1200），低于全局通知与加载遮罩。 */
-  --layer-dropdown: 1250;
-  --layer-modal: 1300;
-}
-
-@theme {
   /* 入口与工作台共享的低调冷灰-浅蓝配色（让彩色 Logo 成为唯一视觉焦点） */
   --brand-accent: #0284c7;
   --brand-accent-soft: rgb(14 165 233 / 10%);
@@ -80,6 +69,16 @@
   --resource-page-bg:
     radial-gradient(52rem 24rem at 50% -8%, rgb(14 165 233 / 4%), transparent 72%),
     #f5f7fa;
+}
+
+/* 控件尺寸、实色按钮与浮层层级 */
+:root {
+  --form-control-height: 46px;
+  --solid-button-text: #fff;
+  --solid-button-hover-tint: #000;
+  /* 高于 Copilot 侧栏（1200），低于全局通知与加载遮罩。 */
+  --layer-dropdown: 1250;
+  --layer-modal: 1300;
 }
 
 /* 关键帧动画 */

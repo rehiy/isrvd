@@ -493,7 +493,7 @@ try { await api.xxx() } catch { /* ... */ }
 
 #### 文件结构与类清单
 
-`light_components.css` 包含 10 个模块，按功能分组：
+`light_components.css` 包含 15 个模块，按功能分组。1–13 位于同一个 `@layer components` 内；登录入口与 AI 助手各自成段，层内规则、层外覆盖和关键帧放在一起：
 
 **1. 页面布局与卡片**
 
@@ -524,7 +524,6 @@ try { await api.xxx() } catch { /* ... */ }
 | `.section-title` | 详情页信息分组标题 | `text-sm font-semibold text-slate-700 mb-3 pb-2 border-b border-slate-200` |
 | `.section-title-table` | 后面紧跟表格时（去掉 margin，横线充当表格顶边框） | `mb-0` |
 | `.option-card` / `.option-card-inactive` / `.option-card-disabled` / `.option-card-icon` | 单选模式/来源选择卡片 | `text-left rounded-xl border p-3 transition-colors`、`w-8 h-8 rounded-lg flex items-center justify-center` |
-| `.modal-card` | 统一宽度与纵向布局的模态框卡片容器 | `w-full max-w-3xl flex flex-col overflow-hidden bg-white rounded-xl shadow-2xl border border-slate-200` |
 
 **2. 图标容器**
 
@@ -545,7 +544,6 @@ try { await api.xxx() } catch { /* ... */ }
 | `.empty-note` | 紧凑空内容提示 |
 | `.spinner` | 加载动画基础样式 `animate-spin rounded-full border-4 border-slate-200 border-t-primary-500` |
 | `.spinner-lg` / `.spinner-md` | 加载动画尺寸：`.spinner-lg` 为 `w-12 h-12 mb-3` + spinner 基础样式；`.spinner-md` 为 `w-8 h-8 mr-2` + spinner 基础样式 |
-| `.notification` | 全局通知，由 `NotificationManager` 按 `data-type` 配置成功或错误配色，复用主题卡片表面 |
 
 **4. 按钮**
 
@@ -636,6 +634,22 @@ try { await api.xxx() } catch { /* ... */ }
 | `.terminal-pane` | 终端黑色面板（固定深色背景，不跟随主题切换） | `flex-1 p-2 md:p-3 overflow-hidden`，背景 `#0f172a` |
 | `.terminal-surface` | 终端、日志或预览使用的固定深底浅字 | 背景 `#0f172a`，文字 `#f1f5f9` |
 | `.log-output` | 日志与文本预览布局；`LogOutput` 组件实时追尾时仅滚动该面板 | `p-3 text-xs font-mono leading-relaxed whitespace-pre-wrap break-all` |
+
+**11. 弹窗与全局通知**
+
+| 类 | 用途 | 禁止手写 |
+| --- | --- | --- |
+| `.modal-card` | 统一宽度与纵向布局的模态框卡片容器 | `w-full max-w-3xl flex flex-col overflow-hidden bg-white rounded-xl shadow-2xl border border-slate-200` |
+| `.notification` | 全局通知，由 `NotificationManager` 按 `data-type` 配置成功或错误配色，复用主题卡片表面 | — |
+
+**12–15. 专用模块**
+
+| 模块 | 范围 |
+| --- | --- |
+| 12. 编辑器与 Compose | `.editor-page` 内的编辑区、`.editor-file`、`.compose-*` |
+| 13. 启动页与工作台 | `.app-*` |
+| 14. 登录入口 | `.login-*` 及其关键帧 |
+| 15. AI 助手 | `.copilot-*`；覆盖第三方样式的规则须保留在组件层外 |
 
 #### 使用规则
 
