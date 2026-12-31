@@ -85,7 +85,7 @@ export default toNative(ResourceTrendCard)
         <RouterLink v-if="path" :to="path" class="hover:text-primary-600">{{ name }}</RouterLink>
         <span v-else>{{ name }}</span>
       </h3>
-      <div class="flex shrink-0 items-center gap-2 text-xs text-slate-600">
+      <div class="inline-info shrink-0 text-xs text-slate-600">
         <span class="inline-flex items-center gap-1"><i class="metric-dot" :style="{ '--series-color': cpuColor }" aria-hidden="true"></i>{{ totals ? 'CPU (vCPU)' : 'CPU' }}</span>
         <span class="inline-flex items-center gap-1"><i class="metric-dot" :style="{ '--series-color': memoryColor }" aria-hidden="true"></i>{{ $t('内存') }}</span>
       </div>

@@ -136,7 +136,7 @@ export default toNative(ApisixOverview)
       :range="range"
     >
       <template #details="{ reading }">
-        <p v-if="'healthyUpstreams' in reading && 'unhealthyUpstreams' in reading" class="text-xs text-slate-500">
+        <p v-if="'healthyUpstreams' in reading && 'unhealthyUpstreams' in reading" class="subtitle">
           {{ $t('健康上游') }} {{ reading.healthyUpstreams }} / {{ $t('异常上游') }} {{ reading.unhealthyUpstreams }}
         </p>
       </template>

@@ -182,12 +182,12 @@ export default toNative(NodePortMaps)
               <td class="td-text">
                 <span class="badge-sm bg-orange-50 text-orange-700">{{ item.proto.toUpperCase() }}</span>
               </td>
-              <td class="px-4 py-3 max-w-[240px]">
+              <td class="td max-w-[240px]">
                 <span class="text-sm text-slate-600 truncate block">{{ item.node.name }}</span>
                 <span class="text-xs mt-0.5 block" :class="nodeStatusClass(item)">{{ nodeStatusText(item) }}</span>
               </td>
               <td class="td-text font-mono">{{ item.target }}</td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <PortMapActions :item="item" compact @edit="portmapModalRef?.show(portal.nodes, $event)" @success="portal.nodeRefreshAfterWrite()" />
               </td>
             </tr>
@@ -214,7 +214,7 @@ export default toNative(NodePortMaps)
           </div>
           <div class="card-prop">
             <span class="prop-label">{{ $t('节点') }}</span>
-            <span class="text-xs text-slate-500 min-w-0 flex-1 truncate" :title="item.node.name">{{ item.node.name }}</span>
+            <span class="prop-value min-w-0 flex-1 truncate" :title="item.node.name">{{ item.node.name }}</span>
             <span class="text-xs flex-shrink-0" :class="nodeStatusClass(item)">{{ nodeStatusText(item) }}</span>
           </div>
           <div class="card-prop-start">

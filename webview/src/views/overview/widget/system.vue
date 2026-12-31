@@ -313,7 +313,7 @@ export default toNative(SystemOverview)
               <h2 class="stat-title">{{ $t('当前主机') }}</h2>
               <span class="truncate text-sm text-slate-600" :title="system?.hostName">{{ system?.hostName || '—' }}</span>
             </div>
-            <p v-if="system" class="text-xs text-slate-500 truncate mt-0.5">
+            <p v-if="system" class="subtitle-truncate mt-0.5">
               {{ system.platform }} <span class="mx-1">·</span> {{ system.kernelArch }}
             </p>
           </div>
@@ -344,7 +344,7 @@ export default toNative(SystemOverview)
               <span class="truncate">{{ card.value }}<span v-if="card.unit" class="stat-unit">{{ card.unit }}</span></span>
             </p>
             <p
-              class="text-xs text-slate-500 mt-1 truncate tabular-nums" :title="card.detail"
+              class="subtitle-truncate mt-1 tabular-nums" :title="card.detail"
               :class="{ 'stat-rate': card.hasRates }"
             >
               <span v-if="card.hasRates" class="stat-rate-arrow">↑</span>
@@ -401,35 +401,35 @@ export default toNative(SystemOverview)
             <h2 class="stat-title">{{ $t('主机详情') }}</h2>
           </div>
         </div>
-        <dl class="mt-2 divide-y divide-slate-100 text-sm">
-          <div v-if="version" class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
-            <dt class="text-slate-500">{{ $t('程序版本') }}</dt><dd class="text-right font-medium text-slate-800 break-all">{{ version }}</dd>
+        <dl class="stat-list">
+          <div v-if="version">
+            <dt>{{ $t('程序版本') }}</dt><dd class="break-all">{{ version }}</dd>
           </div>
-          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
-            <dt class="text-slate-500">{{ $t('主机名') }}</dt><dd class="text-right font-medium text-slate-800 break-all">{{ system?.hostName || '—' }}</dd>
+          <div>
+            <dt>{{ $t('主机名') }}</dt><dd class="break-all">{{ system?.hostName || '—' }}</dd>
           </div>
-          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
-            <dt class="text-slate-500">{{ $t('操作系统') }}</dt><dd class="text-right font-medium text-slate-800 break-all">{{ system?.platform || '—' }}</dd>
+          <div>
+            <dt>{{ $t('操作系统') }}</dt><dd class="break-all">{{ system?.platform || '—' }}</dd>
           </div>
-          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
-            <dt class="text-slate-500">{{ $t('架构') }}</dt><dd class="text-right font-medium text-slate-800 break-all">{{ system?.kernelArch || '—' }}</dd>
+          <div>
+            <dt>{{ $t('架构') }}</dt><dd class="break-all">{{ system?.kernelArch || '—' }}</dd>
           </div>
-          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
-            <dt class="text-slate-500">{{ $t('CPU 核心') }}</dt>
-            <dd class="text-right font-medium text-slate-800 tabular-nums">{{ system ? $t('{0} 物理 / {1} 逻辑', system.cpuCore, system.cpuCoreLogic) : '—' }}</dd>
+          <div>
+            <dt>{{ $t('CPU 核心') }}</dt>
+            <dd class="tabular-nums">{{ system ? $t('{0} 物理 / {1} 逻辑', system.cpuCore, system.cpuCoreLogic) : '—' }}</dd>
           </div>
-          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
-            <dt class="text-slate-500">{{ $t('运行时间') }}</dt><dd class="text-right font-medium text-slate-800 tabular-nums">{{ uptime }}</dd>
+          <div>
+            <dt>{{ $t('运行时间') }}</dt><dd class="tabular-nums">{{ uptime }}</dd>
           </div>
-          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
-            <dt class="text-slate-500">{{ $t('系统时间') }}</dt>
-            <dd class="text-right font-medium text-slate-800 tabular-nums break-all">
+          <div>
+            <dt>{{ $t('系统时间') }}</dt>
+            <dd class="tabular-nums break-all">
               <span class="block">{{ latest?.data.time || '—' }}</span>
               <span v-if="latest?.data.timezone" class="block text-xs font-normal text-slate-500">{{ latest.data.timezone }}</span>
             </dd>
           </div>
-          <div v-if="latest?.data.gpu?.length" class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
-            <dt class="text-slate-500">GPU</dt><dd class="text-right font-medium text-slate-800">{{ latest.data.gpu.length }}</dd>
+          <div v-if="latest?.data.gpu?.length">
+            <dt>GPU</dt><dd>{{ latest.data.gpu.length }}</dd>
           </div>
         </dl>
       </div>

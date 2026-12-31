@@ -155,7 +155,7 @@ export default toNative(SystemNetwork)
   <div v-if="currentIfaces.length" class="space-y-3">
     <div class="grid grid-cols-1 gap-4">
       <div v-for="ni in currentIfaces" :key="ni.name" class="metric-card min-w-0">
-        <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-cyan-400 to-transparent"></div>
+        <div class="metric-accent from-cyan-400"></div>
         <div class="metric-header">
           <div class="metric-heading">
             <div class="metric-icon">

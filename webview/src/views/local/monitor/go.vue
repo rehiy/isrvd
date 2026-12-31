@@ -331,7 +331,7 @@ export default toNative(SystemGo)
     <div v-if="current" class="grid grid-cols-1 gap-4">
       <!-- 系统内存折线图 -->
       <div class="metric-card min-w-0">
-        <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-sky-400 to-transparent"></div>
+        <div class="metric-accent from-sky-400"></div>
         <div class="metric-header">
           <div class="metric-heading">
             <div class="metric-icon">
@@ -354,7 +354,7 @@ export default toNative(SystemGo)
 
       <!-- 堆内存折线图 -->
       <div class="metric-card min-w-0">
-        <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-400 to-transparent"></div>
+        <div class="metric-accent from-emerald-400"></div>
         <div class="metric-header">
           <div class="metric-heading">
             <div class="metric-icon">
@@ -380,7 +380,7 @@ export default toNative(SystemGo)
 
       <!-- 栈内存折线图 -->
       <div class="metric-card min-w-0">
-        <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-amber-400 to-transparent"></div>
+        <div class="metric-accent from-amber-400"></div>
         <div class="metric-header">
           <div class="metric-heading">
             <div class="metric-icon">
@@ -403,7 +403,7 @@ export default toNative(SystemGo)
 
       <!-- Goroutine & GC & 堆对象折线图 -->
       <div class="metric-card min-w-0">
-        <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-violet-400 to-transparent"></div>
+        <div class="metric-accent from-violet-400"></div>
         <div class="metric-header">
           <div class="metric-heading">
             <div class="metric-icon">

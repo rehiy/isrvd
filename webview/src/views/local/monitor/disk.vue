@@ -252,7 +252,7 @@ export default toNative(SystemDisk)
   <div v-if="current?.diskPartition?.length" class="space-y-3">
     <div ref="diskIOContainerRef" class="grid grid-cols-1 gap-4">
       <div v-for="dp in current.diskPartition" :key="diskIOHistoryKey(dp)" class="metric-card min-w-0">
-        <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-amber-400 to-transparent"></div>
+        <div class="metric-accent from-amber-400"></div>
         <div class="metric-header">
           <div class="metric-heading">
             <div class="metric-icon">
@@ -260,7 +260,7 @@ export default toNative(SystemDisk)
             </div>
             <div class="min-w-0 flex-1">
               <p class="metric-title" :title="`${$t('硬盘')} - ${dp.mountpoint}`">{{ $t('硬盘') }} - {{ dp.mountpoint }}</p>
-              <p class="break-words text-xs text-slate-400" :title="`${dp.device} · ${dp.fstype} · ${formatMonitorBytes(dp.used)} / ${formatMonitorBytes(dp.total)}`">
+              <p class="metric-desc" :title="`${dp.device} · ${dp.fstype} · ${formatMonitorBytes(dp.used)} / ${formatMonitorBytes(dp.total)}`">
                 {{ dp.device }} · {{ dp.fstype }} · <span>{{ formatMonitorBytes(dp.used) }} / {{ formatMonitorBytes(dp.total) }}</span>
               </p>
             </div>

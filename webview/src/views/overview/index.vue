@@ -112,7 +112,7 @@ export default toNative(Overview)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-primary-500">
             <i class="fas fa-gauge-high text-white"></i>
           </div>

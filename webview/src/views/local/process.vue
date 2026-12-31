@@ -320,7 +320,7 @@ export default toNative(SystemProcessInfoView)
   <div class="page page-viewport">
     <div class="page-toolbar">
       <div class="toolbar-desktop flex-wrap gap-3">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-primary-500">
             <i class="fas fa-microchip text-white"></i>
           </div>
@@ -372,7 +372,7 @@ export default toNative(SystemProcessInfoView)
           </button>
         </div>
       </div>
-      <div class="mobile-search inline-info -mx-4 -mb-3 border-b-0 flex-wrap">
+      <div class="mobile-search inline-info flex-wrap">
         <PageSearch v-model="searchText" class="min-w-32 flex-1" search-key="local-process" :placeholder="$t('搜索进程名、PID 或用户...')" :aria-label="$t('搜索本机进程')" width-class="w-full" />
         <div class="inline-info">
           <select v-model="showParentTree" class="w-20 select-sm" :aria-label="$t('展示方式')">
@@ -414,11 +414,11 @@ export default toNative(SystemProcessInfoView)
           </thead>
           <tbody class="data-table-body">
             <tr v-for="row in filteredProcesses" :key="row.process.pid" class="data-table-row">
-              <td class="px-4 py-3 font-mono text-xs text-slate-600">
+              <td class="td-text font-mono text-xs">
                 <span class="block">{{ row.process.pid }}</span>
                 <span v-if="showParentTree && row.process.ppid > 0" class="text-slate-400">PPID {{ row.process.ppid }}</span>
               </td>
-              <td class="px-4 py-3 max-w-[320px]">
+              <td class="td max-w-[320px]">
                 <div class="inline-info tree-indent" :style="showParentTree ? { '--tree-indent': processIndent(row.depth) } : undefined">
                   <i v-if="showParentTree && row.depth" class="fas fa-turn-down text-xs text-slate-300 flex-shrink-0" aria-hidden="true"></i>
                   <div class="row-icon bg-primary-400">
@@ -448,7 +448,7 @@ export default toNative(SystemProcessInfoView)
                 <span class="block text-xs text-slate-400 truncate" :title="formatGPUDetail(row.process)">{{ formatGPUDetail(row.process) }}</span>
               </td>
               <td class="td-text">{{ formatStartTime(row.process.createTime) }}</td>
-              <td v-if="canKill" class="px-4 py-3">
+              <td v-if="canKill" class="td">
                 <div class="table-actions">
                   <button class="btn-icon btn-icon-amber" :title="$t('终止进程')" :aria-label="$t('终止进程')" @click="openKill(row.process)">
                     <i class="fas fa-stop text-xs"></i>
@@ -477,29 +477,29 @@ export default toNative(SystemProcessInfoView)
           </div>
           <div class="card-prop-start">
             <span class="prop-label-start">CPU</span>
-            <span class="text-xs text-slate-500">
+            <span class="prop-value">
               <span class="block">{{ formatCPUTime(row.process.cpuMillis) }}</span>
               <span class="block text-slate-400 mt-0.5">{{ formatPercent(row.process.cpuPercent) }}</span>
             </span>
           </div>
           <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('内存') }}</span>
-            <span class="text-xs text-slate-500">
+            <span class="prop-value">
               <span class="block">{{ formatMemory(row.process.memoryRss) }}</span>
               <span class="block text-slate-400 mt-0.5">{{ formatPercent(row.process.memoryPercent) }}</span>
             </span>
           </div>
           <div class="card-prop">
             <span class="prop-label">I/O</span>
-            <span class="text-xs text-slate-500">{{ $t('读') }} {{ formatIORate(row.process.ioReadBps) }} {{ $t('· 写') }} {{ formatIORate(row.process.ioWriteBps) }}</span>
+            <span class="prop-value">{{ $t('读') }} {{ formatIORate(row.process.ioReadBps) }} {{ $t('· 写') }} {{ formatIORate(row.process.ioWriteBps) }}</span>
           </div>
           <div v-if="usesGPU(row.process)" class="card-prop">
             <span class="prop-label">GPU</span>
-            <span class="text-xs text-slate-500">{{ formatGPUMemory(row.process) }} · {{ formatGPUDetail(row.process) }}</span>
+            <span class="prop-value">{{ formatGPUMemory(row.process) }} · {{ formatGPUDetail(row.process) }}</span>
           </div>
           <div class="card-prop">
             <span class="prop-label">{{ $t('启动') }}</span>
-            <span class="text-xs text-slate-500">{{ formatStartTime(row.process.createTime) }}</span>
+            <span class="prop-value">{{ formatStartTime(row.process.createTime) }}</span>
           </div>
           <div v-if="canKill" class="card-actions">
             <button class="btn-icon btn-icon-amber" :title="$t('终止进程')" @click="openKill(row.process)">

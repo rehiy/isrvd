@@ -246,6 +246,6 @@ export default toNative(HttpMonitor)
     </div>
     <slot name="details" :reading="reading" />
     <p v-if="response?.storageState === 'failed'" class="text-xs text-amber-600" role="status">{{ $t('监控历史存储异常，实时采样仍可用；请检查数据目录与磁盘空间。') }}</p>
-    <p v-if="response?.state === 'disabled'" class="text-xs text-slate-500">{{ $t('请在系统配置中设置监控采集间隔；查询不会自动开启网关指标。') }}</p>
+    <p v-if="response?.state === 'disabled'" class="subtitle">{{ $t('请在系统配置中设置监控采集间隔；查询不会自动开启网关指标。') }}</p>
   </div>
 </template>

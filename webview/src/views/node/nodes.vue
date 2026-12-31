@@ -214,7 +214,7 @@ export default toNative(NodeManage)
               </td>
               <td class="td-text">{{ node.latency }}</td>
               <td class="td-text whitespace-nowrap">{{ node.createdAt }}</td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <NodeActions v-if="node.managed || node.upgradable" :node="node.managed" :upgradable="node.upgradable" compact @edit="editModalRef.show($event)" @upgrade="upgradeModalRef.show(node.id)" @success="portal.nodeRefreshAfterWrite()" />
               </td>
             </tr>
@@ -245,7 +245,7 @@ export default toNative(NodeManage)
           </div>
           <div v-for="(value, label) in { '系统': node.platform, '版本': node.version, '延迟': node.latency, '创建时间': node.createdAt }" :key="label" class="card-prop">
             <span class="prop-label">{{ $t(label) }}</span>
-            <span class="text-xs text-slate-500">{{ value }}</span>
+            <span class="prop-value">{{ value }}</span>
           </div>
 
           <NodeActions v-if="node.managed || node.upgradable" :node="node.managed" :upgradable="node.upgradable" @edit="editModalRef.show($event)" @upgrade="upgradeModalRef.show(node.id)" @success="portal.nodeRefreshAfterWrite()" />

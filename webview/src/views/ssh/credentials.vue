@@ -89,7 +89,7 @@ export default toNative(SSHCredentials)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-purple-500">
             <i class="fas fa-id-card text-white"></i>
           </div>
@@ -167,7 +167,7 @@ export default toNative(SSHCredentials)
                   </div>
                 </div>
               </td>
-              <td class="td-text"><code class="text-xs bg-slate-100 px-2 py-0.5 rounded-lg text-slate-600">{{ cred.user }}</code></td>
+              <td class="td-text"><code class="code-chip bg-slate-100 text-slate-600">{{ cred.user }}</code></td>
               <td class="td-text">
                 <span v-if="cred.authType === 'privateKey'" class="inline-flex items-center gap-1 text-xs">
                   <i class="fas fa-key text-amber-400"></i>{{ $t('私钥') }}
@@ -177,7 +177,7 @@ export default toNative(SSHCredentials)
                 </span>
                 <span v-else class="text-xs text-slate-400">{{ $t('未设置') }}</span>
               </td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PUT /api/ssh/credential/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(cred)">
                     <i class="fas fa-pen text-xs"></i>
@@ -196,7 +196,7 @@ export default toNative(SSHCredentials)
       <div class="card-list-mobile">
         <div v-for="cred in filteredCredentials" :key="cred.id" class="card-interactive">
           <div class="card-info">
-            <div class="list-icon bg-purple-400 flex-shrink-0">
+            <div class="list-icon bg-purple-400">
               <i class="fas fa-id-card text-white text-base"></i>
             </div>
             <div class="min-w-0">
@@ -207,11 +207,11 @@ export default toNative(SSHCredentials)
 
           <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('用户') }}</span>
-            <code class="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-lg break-all">{{ cred.user }}</code>
+            <code class="code-chip bg-slate-100 text-slate-600">{{ cred.user }}</code>
           </div>
           <div class="card-prop">
             <span class="prop-label">{{ $t('认证') }}</span>
-            <span class="text-xs text-slate-500">
+            <span class="prop-value">
               <span v-if="cred.authType === 'privateKey'"><i class="fas fa-key text-amber-400 mr-1"></i>{{ $t('私钥') }}</span>
               <span v-else-if="cred.authType === 'password'"><i class="fas fa-lock text-slate-400 mr-1"></i>{{ $t('密码') }}</span>
               <span v-else class="text-slate-400">{{ $t('未设置') }}</span>

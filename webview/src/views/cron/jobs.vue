@@ -179,7 +179,7 @@ export default toNative(CronJobs)
   <div class="page">
     <div class="page-toolbar">
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-amber-500">
             <i class="fas fa-clock text-white"></i>
           </div>
@@ -256,18 +256,18 @@ export default toNative(CronJobs)
                   </div>
                 </div>
               </td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <code class="code-chip text-slate-700 bg-slate-100">{{ job.schedule }}</code>
               </td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <span class="badge-sm font-mono bg-slate-100 text-slate-700">{{ job.type }}</span>
               </td>
-              <td class="px-4 py-3 whitespace-nowrap">
+              <td class="td whitespace-nowrap">
                 <span class="text-xs" :class="runtimeStatusClass(job)">{{ runtimeStatusText(job) }}</span>
               </td>
-              <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">{{ formatTime(job.nextRun) }}</td>
-              <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">{{ formatTime(job.lastRun) }}</td>
-              <td class="px-4 py-3">
+              <td class="td-text text-xs whitespace-nowrap">{{ formatTime(job.nextRun) }}</td>
+              <td class="td-text text-xs whitespace-nowrap">{{ formatTime(job.lastRun) }}</td>
+              <td class="td">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" type="button" class="btn-icon" :class="job.enabled ? 'btn-icon-amber' : 'btn-icon-emerald'" :title="job.enabled ? $t('禁用') : $t('启用')" :aria-label="job.enabled ? $t('禁用') : $t('启用')" :disabled="togglingJobs.has(job.id)" :aria-busy="togglingJobs.has(job.id)" @click="toggleEnabled(job)">
                     <i class="fas text-xs" :class="togglingJobs.has(job.id) ? 'fa-spinner fa-spin' : (job.enabled ? 'fa-toggle-off' : 'fa-toggle-on')" aria-hidden="true"></i>

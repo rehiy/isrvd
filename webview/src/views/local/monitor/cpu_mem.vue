@@ -164,7 +164,7 @@ export default toNative(SystemCpuMem)
 <template>
   <div v-if="current" class="grid grid-cols-1 gap-4 md:grid-cols-2">
     <div class="metric-card min-w-0">
-      <div class="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-blue-400 to-transparent"></div>
+      <div class="metric-accent from-blue-400"></div>
       <div class="metric-header">
         <div class="metric-heading">
           <div class="metric-icon">
@@ -172,7 +172,7 @@ export default toNative(SystemCpuMem)
           </div>
           <div class="min-w-0 flex-1">
             <p class="metric-title">{{ $t('CPU 使用率') }}</p>
-            <p class="truncate text-xs text-slate-400" :title="cpuModel || undefined">{{ cpuModel || '—' }}</p>
+            <p class="metric-desc truncate" :title="cpuModel || undefined">{{ cpuModel || '—' }}</p>
           </div>
         </div>
         <span :class="['metric-value ml-auto whitespace-nowrap text-right', semanticColor(cpuVal)]">{{ cpuVal }}%</span>
@@ -183,7 +183,7 @@ export default toNative(SystemCpuMem)
     </div>
 
     <div class="metric-card min-w-0">
-      <div class="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-indigo-400 to-transparent"></div>
+      <div class="metric-accent from-indigo-400"></div>
       <div class="metric-header">
         <div class="metric-heading">
           <div class="metric-icon">
@@ -191,7 +191,7 @@ export default toNative(SystemCpuMem)
           </div>
           <div class="min-w-0 flex-1">
             <p class="metric-title">{{ $t('内存使用') }}</p>
-            <p class="break-words text-xs text-slate-400">{{ formatMonitorBytes(memUsed) }} / {{ formatMonitorBytes(memTotal) }}</p>
+            <p class="metric-desc">{{ formatMonitorBytes(memUsed) }} / {{ formatMonitorBytes(memTotal) }}</p>
           </div>
         </div>
         <span :class="['metric-value ml-auto whitespace-nowrap text-right', semanticColor(memVal)]">{{ memVal }}%</span>

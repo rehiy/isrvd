@@ -142,7 +142,7 @@ export default toNative(SystemGpu)
 <template>
   <div v-if="currentGpus?.length" class="grid grid-cols-1 gap-4 md:grid-cols-2">
     <div v-for="gpu in currentGpus" :key="gpuKey(gpu)" class="metric-card min-w-0">
-      <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-400 to-transparent"></div>
+      <div class="metric-accent from-emerald-400"></div>
       <div class="metric-header">
         <div class="metric-heading">
           <div class="metric-icon">
@@ -150,7 +150,7 @@ export default toNative(SystemGpu)
           </div>
           <div class="min-w-0 flex-1">
             <p class="metric-title">{{ $t('显卡') }}<template v-if="currentGpus.length > 1"> {{ gpu.index }}</template></p>
-            <p class="truncate text-xs text-slate-400" :title="gpu.name">{{ gpu.name }}</p>
+            <p class="metric-desc truncate" :title="gpu.name">{{ gpu.name }}</p>
           </div>
         </div>
         <div class="metric-summary">

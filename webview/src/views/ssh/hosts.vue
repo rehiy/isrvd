@@ -95,7 +95,7 @@ export default toNative(SSHHosts)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-teal-500">
             <i class="fas fa-server text-white"></i>
           </div>
@@ -174,8 +174,8 @@ export default toNative(SSHHosts)
                   </div>
                 </div>
               </td>
-              <td class="px-4 py-3">
-                <code class="text-xs bg-slate-100 px-2 py-0.5 rounded-lg text-slate-600">{{ host.addr }}</code>
+              <td class="td">
+                <code class="code-chip bg-slate-100 text-slate-600">{{ host.addr }}</code>
               </td>
               <td class="td-text">{{ host.user }}</td>
               <td class="td-text">
@@ -186,7 +186,7 @@ export default toNative(SSHHosts)
                   <i class="fas fa-key text-slate-400"></i>{{ $t('手动认证') }}
                 </span>
               </td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('GET /api/ssh/host/:id')" class="btn-icon btn-icon-teal" :title="$t('打开 SSH/SFTP')" :aria-label="$t('打开 SSH/SFTP')" @click="openTerminal(host)">
                     <i class="fas fa-terminal text-xs"></i>
@@ -208,7 +208,7 @@ export default toNative(SSHHosts)
       <div class="card-list-mobile">
         <div v-for="host in filteredHosts" :key="host.id" class="card-interactive">
           <div class="card-info">
-            <div class="list-icon bg-teal-400 flex-shrink-0">
+            <div class="list-icon bg-teal-400">
               <i class="fas fa-server text-white text-base"></i>
             </div>
             <div class="min-w-0">
@@ -219,15 +219,15 @@ export default toNative(SSHHosts)
 
           <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('地址') }}</span>
-            <code class="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-lg break-all">{{ host.addr }}</code>
+            <code class="code-chip bg-slate-100 text-slate-600">{{ host.addr }}</code>
           </div>
           <div class="card-prop">
             <span class="prop-label">{{ $t('用户') }}</span>
-            <span class="text-xs text-slate-500">{{ host.user }}</span>
+            <span class="prop-value">{{ host.user }}</span>
           </div>
           <div class="card-prop">
             <span class="prop-label">{{ $t('认证') }}</span>
-            <span class="text-xs text-slate-500">
+            <span class="prop-value">
               <span v-if="host.credentialId" class="text-purple-600 font-medium"><i class="fas fa-id-card text-purple-400 mr-1"></i>{{ host.credentialName || $t('已保存凭据') }}</span>
               <span v-else><i class="fas fa-key text-slate-400 mr-1"></i>{{ $t('手动认证') }}</span>
             </span>

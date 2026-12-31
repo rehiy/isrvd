@@ -241,7 +241,7 @@ export default toNative(MonitorPage)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-blue-600">
             <i class="fas fa-desktop text-white text-sm"></i>
           </div>

@@ -270,7 +270,7 @@ export default toNative(SwarmOverview)
               :name="service.name" :rank="index + 1" :range="range" :end="trendEnd" :points="service.points" :totals="true"
               :path="portal.hasPerm('GET /api/swarm/service/:id') ? '/swarm/service/' + encodeURIComponent(service.id) : ''"
             >
-              <p v-if="service.latest.cpuSamples !== service.running || service.latest.memorySamples !== service.running" class="text-xs text-slate-500">
+              <p v-if="service.latest.cpuSamples !== service.running || service.latest.memorySamples !== service.running" class="subtitle">
                 CPU {{ service.latest.cpuSamples }}/{{ service.running }} · {{ $t('内存') }} {{ service.latest.memorySamples }}/{{ service.running }}
               </p>
             </ResourceTrendCard>

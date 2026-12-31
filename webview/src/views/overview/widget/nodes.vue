@@ -207,7 +207,7 @@ export default toNative(NodeResources)
               <span class="truncate">{{ metric.value }}</span>
             </dd>
             <dd
-              v-if="index === 0 || metric.detail" class="min-h-4 truncate text-xs text-slate-500 tabular-nums"
+              v-if="index === 0 || metric.detail" class="subtitle-truncate min-h-4 tabular-nums"
               :class="{ 'stat-rate': metric.hasRates }"
             >
               <span v-if="metric.hasRates" class="stat-rate-arrow">↑</span>
