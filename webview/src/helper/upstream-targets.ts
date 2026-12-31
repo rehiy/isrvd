@@ -27,20 +27,20 @@ export interface UpstreamPortOption {
     forwardName?: string
 }
 
-export interface ParsedDockerPort {
+interface ParsedDockerPort {
     privatePort: string
     publicPort?: string
     bindIP?: string
     proto: string
 }
 
-export interface SharedOverlayNetwork {
+interface SharedOverlayNetwork {
     id: string
     localName: string
     remoteName: string
 }
 
-export interface RemoteNodeSnapshot {
+interface RemoteNodeSnapshot {
     nodeId: string
     nodeName: string
     containers: DockerContainerInfo[]
@@ -70,13 +70,12 @@ export interface UpstreamTarget {
     searchText: string
 }
 
-export interface UpstreamTargetCatalog {
+interface UpstreamTargetCatalog {
     targets: UpstreamTarget[]
     remoteLoading: boolean
-    hasRemoteSources: boolean
 }
 
-export interface BuildUpstreamTargetsInput {
+interface BuildUpstreamTargetsInput {
     currentNodeId: string
     localContainers: DockerContainerInfo[]
     localNetworks: DockerNetworkInfo[]
@@ -87,6 +86,7 @@ export interface BuildUpstreamTargetsInput {
 
 // ─── 端口解析 ───
 
+// 解析 Docker 端口文本，格式不合法时返回 null。
 export function parseDockerPort(raw: string): ParsedDockerPort | null {
     const trimmed = raw.trim()
     if (!trimmed) {
@@ -119,6 +119,7 @@ export function parseDockerPort(raw: string): ParsedDockerPort | null {
     return parsed
 }
 
+// 汇总容器端口，并判断是否对外发布 80 或 443。
 export function parseContainerPorts(rawPorts: string[] = []) {
     const portsByKey = new Map<string, UpstreamPortOption>()
     let publishesExternalWebPort = false
@@ -146,6 +147,7 @@ export function parseContainerPorts(rawPorts: string[] = []) {
     return { ports, publishesExternalWebPort }
 }
 
+// 汇总 Swarm 服务端口，优先使用容器内端口并去重。
 export function parseSwarmServicePorts(ports: SwarmServicePort[] = []): UpstreamPortOption[] {
     const seen = new Set<string>()
     const result: UpstreamPortOption[] = []
@@ -168,7 +170,8 @@ export function parseSwarmServicePorts(ports: SwarmServicePort[] = []): Upstream
 
 // ─── 共享 Overlay 网络匹配 ───
 
-export function findSharedOverlayNetworks(
+// 按网络 ID 找出两个节点共用的 overlay 网络，以远程网络名为键。
+export function findSharedOverlays(
     localNetworks: DockerNetworkInfo[],
     remoteNetworks: DockerNetworkInfo[]
 ): Map<string, SharedOverlayNetwork> {
@@ -198,6 +201,7 @@ export function findSharedOverlayNetworks(
 
 // ─── 目标聚合与重名冲突检测 ───
 
+// 汇总本机容器、Swarm 服务、远程容器和端口转发，生成可选上游。
 export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): UpstreamTarget[] {
     const {
         currentNodeId,
@@ -218,7 +222,7 @@ export function buildUpstreamTargets(input: BuildUpstreamTargetsInput): Upstream
 
     const remoteSharedMaps = remoteSnapshots.map(snap => ({
         snap,
-        sharedMap: findSharedOverlayNetworks(localNetworks, snap.networks),
+        sharedMap: findSharedOverlays(localNetworks, snap.networks),
     }))
 
     // 仅在真正被当前节点与至少一个远程节点共享的 overlay 网络上检测重名冲突
@@ -479,6 +483,7 @@ export function suggestGatewayContainer(targets: UpstreamTarget[], gateway: Upst
 // 只比较已知的网络归属。系统网络不能作为按容器名访问的依据。
 const systemNetworks = new Set(['bridge', 'host', 'none', 'ingress', 'docker_gwbridge'])
 
+// 比较网关与目标的网络，区分自定义网络、系统网络和无法判断的情况。
 export function compareGatewayNetworks(gateway: UpstreamTarget, target: UpstreamTarget) {
     const names = target.kind === 'remote_overlay' ? target.sharedOverlayNames : target.networks
     const mode = gateway.networks?.find(name => name === 'host' || name === 'none')
@@ -522,6 +527,7 @@ export function gatewayNameConflicts(gateway: UpstreamTarget | undefined, target
     return conflicts
 }
 
+// 返回主机名对应目标的可选端口。
 export function findTargetPortsByHost(
     targets: UpstreamTarget[],
     host: string,
@@ -541,6 +547,7 @@ export function findTargetPortsByHost(
     return forwarded.length ? forwarded : matches[0]?.ports ?? []
 }
 
+// 返回主机名对应目标的默认端口，无法确定时为空。
 export function defaultPortForHost(targets: UpstreamTarget[], host: string): string {
     // 手填监听地址不能确定转发规则。转发端口只在明确选择某一条规则时回填。
     const trimmed = host.trim()
@@ -549,7 +556,9 @@ export function defaultPortForHost(targets: UpstreamTarget[], host: string): str
 
 // ─── 远程快照缓存与渐进式加载 ───
 
+// 远程节点数据的缓存时间
 const CACHE_TTL_MS = 15_000
+// 同时查询的远程节点数
 const REMOTE_CONCURRENCY = 6
 
 interface CachedRemoteEntry {
@@ -558,12 +567,15 @@ interface CachedRemoteEntry {
     networks: DockerNetworkInfo[]
 }
 
+// 按节点缓存的远程数据
 const remoteSnapshotCache = new Map<string, CachedRemoteEntry>()
 
+// 清空远程节点快照缓存。
 export function clearUpstreamTargetCache() {
     remoteSnapshotCache.clear()
 }
 
+// 获取远程节点的容器和网络，短时间内复用缓存，失败或取消时返回 null。
 async function fetchRemoteSnapshot(
     peer: { id: string; name: string },
     canNetworks: boolean,
@@ -611,6 +623,7 @@ async function fetchRemoteSnapshot(
     }
 }
 
+// 以有限并发处理数组，结果顺序与输入一致。
 async function mapWithConcurrency<T, R>(
     items: T[],
     limit: number,
@@ -628,11 +641,21 @@ async function mapWithConcurrency<T, R>(
     return results
 }
 
-export interface LoadUpstreamTargetsOptions {
+interface LoadUpstreamTargetsOptions {
     signal: AbortSignal
+    /** 中止后不再回调。 */
     onUpdate: (catalog: UpstreamTargetCatalog) => void
 }
 
+// 判断当前用户是否有权读取任一类上游目标。
+function canLoadUpstreamTargets() {
+    const portal = usePortal()
+    return portal.hasPerm('GET /api/docker/containers') ||
+        portal.hasPerm('GET /api/swarm/services') ||
+        portal.hasPerm('GET /api/node/nodes')
+}
+
+// 加载上游目标；先返回本机结果，再随远程节点完成逐步更新。
 export async function loadUpstreamTargets(options: LoadUpstreamTargetsOptions): Promise<void> {
     const { signal, onUpdate } = options
     const portal = usePortal()
@@ -645,9 +668,9 @@ export async function loadUpstreamTargets(options: LoadUpstreamTargetsOptions): 
     const canLoadRemote = canNodes && canContainers
 
     const [containersRes, networksRes, swarmRes] = await Promise.allSettled([
-        canContainers ? api.dockerContainerList(false, undefined, signal) : Promise.resolve(undefined),
-        canNetworks ? api.dockerNetworkList(signal) : Promise.resolve(undefined),
-        canSwarm ? api.swarmServiceList(signal) : Promise.resolve(undefined),
+        canContainers ? api.dockerContainerList(false, undefined, signal) : undefined,
+        canNetworks ? api.dockerNetworkList(signal) : undefined,
+        canSwarm ? api.swarmServiceList(signal) : undefined,
     ])
     if (signal.aborted) {
         return
@@ -663,20 +686,21 @@ export async function loadUpstreamTargets(options: LoadUpstreamTargetsOptions): 
         ? (swarmRes.value?.payload ?? [])
         : []
 
+    const publish = (nodes: NodeInfo[], remoteSnapshots: RemoteNodeSnapshot[], remoteLoading: boolean) => onUpdate({
+        targets: buildUpstreamTargets({
+            currentNodeId,
+            localContainers,
+            localNetworks,
+            swarmServices,
+            nodes,
+            remoteSnapshots,
+        }),
+        remoteLoading,
+    })
+
     if (canNodes && portal.nodes.length === 0 && !portal.nodesLoadFailed) {
         // 先渲染本机目标，再在后台拉取节点列表和远程容器
-        onUpdate({
-            targets: buildUpstreamTargets({
-                currentNodeId,
-                localContainers,
-                localNetworks,
-                swarmServices,
-                nodes: [],
-                remoteSnapshots: [],
-            }),
-            remoteLoading: canLoadRemote,
-            hasRemoteSources: canLoadRemote,
-        })
+        publish([], [], canLoadRemote)
         await portal.nodeLoad(true)
         if (signal.aborted) {
             return
@@ -684,48 +708,22 @@ export async function loadUpstreamTargets(options: LoadUpstreamTargetsOptions): 
     }
 
     const nodes = canNodes ? portal.nodes : []
-    const initialTargets = buildUpstreamTargets({
-        currentNodeId,
-        localContainers,
-        localNetworks,
-        swarmServices,
-        nodes,
-        remoteSnapshots: [],
-    })
-
-    if (!canLoadRemote) {
-        onUpdate({
-            targets: initialTargets,
-            remoteLoading: false,
-            hasRemoteSources: false,
-        })
-        return
-    }
-
     const peers: Array<{ id: string; name: string }> = []
-    if (currentNodeId !== '') {
-        peers.push({ id: '', name: '中控' })
-    }
-    for (const node of nodes) {
-        if (node.online && node.id !== currentNodeId) {
-            peers.push({ id: node.id, name: node.name })
+    if (canLoadRemote) {
+        if (currentNodeId !== '') {
+            peers.push({ id: '', name: '中控' })
+        }
+        for (const node of nodes) {
+            if (node.online && node.id !== currentNodeId) {
+                peers.push({ id: node.id, name: node.name })
+            }
         }
     }
 
+    publish(nodes, [], peers.length > 0)
     if (peers.length === 0) {
-        onUpdate({
-            targets: initialTargets,
-            remoteLoading: false,
-            hasRemoteSources: false,
-        })
         return
     }
-
-    onUpdate({
-        targets: initialTargets,
-        remoteLoading: true,
-        hasRemoteSources: true,
-    })
 
     const snapshots = await mapWithConcurrency(peers, REMOTE_CONCURRENCY, peer =>
         fetchRemoteSnapshot(peer, canNetworks, signal).catch(() => null)
@@ -733,18 +731,44 @@ export async function loadUpstreamTargets(options: LoadUpstreamTargetsOptions): 
     if (signal.aborted) {
         return
     }
+    publish(nodes, snapshots.filter(s => s !== null), false)
+}
 
-    const validSnapshots = snapshots.filter((s): s is RemoteNodeSnapshot => s !== null)
-    onUpdate({
-        targets: buildUpstreamTargets({
-            currentNodeId,
-            localContainers,
-            localNetworks,
-            swarmServices,
-            nodes,
-            remoteSnapshots: validSnapshots,
-        }),
-        remoteLoading: false,
-        hasRemoteSources: true,
-    })
+// 管理弹窗的可选上游目标。实例须存为组件数据，加载进度才会触发渲染。
+export class UpstreamTargetLoader {
+    targets: UpstreamTarget[] = []
+    gatewayKey = ''
+    remoteLoading = false
+    private controller: AbortController | null = null
+
+    // 当前账号是否可加载目标
+    get available() {
+        return canLoadUpstreamTargets()
+    }
+
+    // 重新加载目标，远程节点结果会陆续补充。
+    load() {
+        this.targets = []
+        this.gatewayKey = ''
+        this.abort()
+        if (!this.available) {
+            return
+        }
+        const controller = new AbortController()
+        this.controller = controller
+        void loadUpstreamTargets({
+            signal: controller.signal,
+            onUpdate: catalog => {
+                this.targets = catalog.targets
+                this.remoteLoading = catalog.remoteLoading
+            },
+        })
+    }
+
+    // 取消加载，用于关闭弹窗
+    abort() {
+        this.controller?.abort()
+        this.controller = null
+        this.remoteLoading = false
+    }
 }

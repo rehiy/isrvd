@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, reactive } from 'vue'
 
 import { usePortal } from '@/stores'
 
@@ -9,13 +10,14 @@ import type { DockerContainerInfo, DockerNetworkInfo, NodeInfo, SwarmServiceInfo
 import {
     buildUpstreamTargets,
     clearUpstreamTargetCache,
-    findSharedOverlayNetworks,
+    findSharedOverlays,
     findTargetPortsByHost,
     loadUpstreamTargets,
     parseContainerPorts,
     parseDockerPort,
     parseSwarmServicePorts,
     suggestGatewayContainer,
+    UpstreamTargetLoader,
 } from '@/helper/upstream-targets'
 
 vi.mock('@/service/api', () => ({
@@ -172,11 +174,11 @@ describe('helper/upstream-targets', () => {
             makeNetwork({ id: 'ov-other', name: 'sdnet-isolated', driver: 'overlay' }),
             makeNetwork({ id: 'br-local', name: 'bridge', driver: 'bridge' }),
         ]
-        const matched = findSharedOverlayNetworks(local, remote)
+        const matched = findSharedOverlays(local, remote)
         expect(Array.from(matched.entries())).toEqual([
             ['sdnet', { id: 'ov-shared', localName: 'sdnet', remoteName: 'sdnet' }],
         ])
-        expect(findSharedOverlayNetworks(
+        expect(findSharedOverlays(
             [makeNetwork({ id: 'id-a', name: 'sdnet' })],
             [makeNetwork({ id: 'id-b', name: 'sdnet' })]
         ).size).toBe(0)
@@ -352,5 +354,27 @@ describe('helper/upstream-targets', () => {
         await promise
 
         expect(onUpdate.mock.calls.some(([catalog]) => catalog.targets.some((t: { host: string }) => t.host === 'late'))).toBe(false)
+    })
+
+    it('resets loader state on reload and drops results of the aborted load', async () => {
+        const portal = usePortal()
+        vi.spyOn(portal, 'hasPerm').mockImplementation(perm => perm === 'GET /api/docker/containers')
+        let resolveFirst!: (value: Awaited<ReturnType<typeof api.dockerContainerList>>) => void
+        vi.mocked(api.dockerContainerList)
+            .mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve }))
+            .mockResolvedValueOnce({ success: true, payload: [makeContainer({ id: 'l2', name: 'second' })] })
+
+        const loader = reactive(new UpstreamTargetLoader())
+        const hosts = computed(() => loader.targets.map(target => target.host))
+        expect(hosts.value).toEqual([])
+        loader.load()
+        loader.gatewayKey = 'local:old'
+        loader.load()
+        expect(loader.gatewayKey).toBe('')
+        await vi.waitFor(() => expect(hosts.value).toEqual(['second']))
+
+        resolveFirst({ success: true, payload: [makeContainer({ id: 'l1', name: 'first' })] })
+        await new Promise(resolve => setTimeout(resolve))
+        expect(hosts.value).toEqual(['second'])
     })
 })

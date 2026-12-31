@@ -26,6 +26,7 @@ interface TargetTab {
     nodeId?: string
 }
 
+// 目标所属的来源筛选项
 function targetSource(target: UpstreamTarget): UpstreamTargetFilter {
     switch (target.kind) {
         case 'local_container':
@@ -60,18 +61,22 @@ class UpstreamTargetSelect extends Vue {
     showUnreachable = false
     groupColor = stringColor
 
+    // 本机容器目标
     get localContainers() {
         return this.targets.filter(target => target.kind === 'local_container')
     }
 
+    // 是否需要按网络判断网关能否访问目标
     get compareNetworks() {
         return !!this.gateway && this.sourceTargets.some(target => target.kind !== 'portmap')
     }
 
+    // 是否显示网关容器选择
     get showGatewaySelect() {
         return this.compareNetworks && this.localContainers.length > 0
     }
 
+    // 用户选择或自动识别的网关容器
     get gatewayContainer() {
         if (this.gatewayKey) {
             return this.localContainers.find(target => target.key === this.gatewayKey)
@@ -79,34 +84,12 @@ class UpstreamTargetSelect extends Vue {
         return this.gateway && suggestGatewayContainer(this.localContainers, this.gateway)
     }
 
+    // 与网关所在网络重名的目标
     get conflictingKeys() {
         return gatewayNameConflicts(this.gatewayContainer, this.targets)
     }
 
-    hasNameConflict(target: UpstreamTarget) {
-        return target.conflict || this.conflictingKeys.has(target.key)
-    }
-
-    networkHint(target: UpstreamTarget): NetworkHint | undefined {
-        const gateway = this.gatewayContainer
-        if (!gateway || target.kind === 'portmap') {
-            return
-        }
-        const result = compareGatewayNetworks(gateway, target)
-        switch (result.kind) {
-            case 'shared':
-                return { warning: false, text: this.$t('共同网络 {0}', result.names.join(', ')) }
-            case 'system':
-                return { warning: true, text: this.$t('仅共享系统网络 {0}', result.names.join(', ')) }
-            case 'mode':
-                return { warning: true, text: this.$t('网关使用 {0} 网络', result.mode) }
-            case 'unknown':
-                return { warning: true, text: this.$t('网络信息不足') }
-            case 'separate':
-                return { warning: true, text: this.$t('未发现共同网络') }
-        }
-    }
-
+    // 汇总当前地址的网关连通性和同名冲突提示。
     get selectedHint(): NetworkHint | undefined {
         const gateway = this.gatewayContainer
         const host = this.modelValue.trim()
@@ -135,11 +118,13 @@ class UpstreamTargetSelect extends Vue {
         }
     }
 
+    // 当前来源下的目标
     get sourceTargets(): UpstreamTarget[] {
         const filter = this.effectiveFilter
         return filter === 'all' ? this.targets : this.targets.filter(target => targetSource(target) === filter)
     }
 
+    // 可筛选的网络及目标数量
     get networkOptions() {
         const counts = new Map<string, number>()
         for (const target of this.sourceTargets) {
@@ -152,24 +137,29 @@ class UpstreamTargetSelect extends Vue {
         return [...counts].sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b))
     }
 
+    // 实际生效的网络筛选，来源变化后失效
     get effectiveNetwork() {
         const available = this.activeFilter === this.effectiveFilter && this.networkOptions.some(([name]) => name === this.activeNetwork)
         return available ? this.activeNetwork : ''
     }
 
+    // 按来源与网络筛选后的目标
     get filteredTargets() {
         const network = this.effectiveNetwork
         return network ? this.sourceTargets.filter(t => t.networks?.includes(network)) : this.sourceTargets
     }
 
+    // 可选的目标
     get selectableTargets(): UpstreamTarget[] {
         return this.filteredTargets.filter(t => t.selectable)
     }
 
+    // 网关无法访问的目标
     get unreachableTargets(): UpstreamTarget[] {
         return this.filteredTargets.filter(t => !t.selectable)
     }
 
+    // 按来源统计目标数量，节点重名时在标签后附加节点 ID。
     get sourceTabs() {
         const tabs = new Map<UpstreamTargetFilter, TargetTab>()
         const names = new Set([this.$t('全部')])
@@ -205,15 +195,56 @@ class UpstreamTargetSelect extends Vue {
         return tabs
     }
 
+    // 来源标签，只有一种来源时不显示
     get visibleTabs(): TargetTab[] {
         const tabs = this.sourceTabs
         return tabs.size > 1 ? [{ value: 'all', label: this.$t('全部'), count: 0 }, ...tabs.values()] : []
     }
 
+    // 实际生效的来源筛选
     get effectiveFilter(): UpstreamTargetFilter {
         return this.visibleTabs.some(tab => tab.value === this.activeFilter) ? this.activeFilter : 'all'
     }
 
+    // 与当前主机和端口对应的目标
+    get activeTargetKey() {
+        const host = this.modelValue.trim()
+        const port = this.port.trim()
+        const selected = this.targets.find(t => t.key === this.selectedKey && t.host === host)
+        if (selected && (selected.kind !== 'portmap' || selected.defaultPort === port)) {
+            return selected.key
+        }
+        const rules = this.targets.filter(t => t.kind === 'portmap' && t.host === host && t.defaultPort === port)
+        return rules.length === 1 ? rules[0].key : ''
+    }
+
+    // 判断目标名称是否存在解析冲突
+    hasNameConflict(target: UpstreamTarget) {
+        return target.conflict || this.conflictingKeys.has(target.key)
+    }
+
+    // 说明目标与网关的网络关系，提示按名称访问是否可能失败。
+    networkHint(target: UpstreamTarget): NetworkHint | undefined {
+        const gateway = this.gatewayContainer
+        if (!gateway || target.kind === 'portmap') {
+            return
+        }
+        const result = compareGatewayNetworks(gateway, target)
+        switch (result.kind) {
+            case 'shared':
+                return { warning: false, text: this.$t('共同网络 {0}', result.names.join(', ')) }
+            case 'system':
+                return { warning: true, text: this.$t('仅共享系统网络 {0}', result.names.join(', ')) }
+            case 'mode':
+                return { warning: true, text: this.$t('网关使用 {0} 网络', result.mode) }
+            case 'unknown':
+                return { warning: true, text: this.$t('网络信息不足') }
+            case 'separate':
+                return { warning: true, text: this.$t('未发现共同网络') }
+        }
+    }
+
+    // 切换来源并清除网络筛选
     selectSource(value: UpstreamTargetFilter) {
         if (value !== this.effectiveFilter) {
             this.activeFilter = value
@@ -221,6 +252,7 @@ class UpstreamTargetSelect extends Vue {
         }
     }
 
+    // 判断目标是否匹配搜索词
     matchesQuery(target: UpstreamTarget, query: string): boolean {
         if (!query) {
             return true
@@ -228,14 +260,17 @@ class UpstreamTargetSelect extends Vue {
         return target.searchText.includes(query)
     }
 
+    // 搜索可选目标
     matchingSelectable(query: string): UpstreamTarget[] {
         return this.selectableTargets.filter(t => this.matchesQuery(t, query))
     }
 
+    // 搜索不可访问的目标
     matchingUnreachable(query: string): UpstreamTarget[] {
         return this.unreachableTargets.filter(t => this.matchesQuery(t, query))
     }
 
+    // 目标类型对应的图标
     iconFor(kind: UpstreamTargetKind): string {
         if (kind === 'swarm_service') {
             return 'fa-cubes'
@@ -249,6 +284,7 @@ class UpstreamTargetSelect extends Vue {
         return 'fa-cube'
     }
 
+    // 按来源分组匹配的可选目标。
     groupedSelectable(query: string): TargetGroup[] {
         const groups = new Map<string, TargetGroup>()
         for (const target of this.matchingSelectable(query)) {
@@ -268,17 +304,7 @@ class UpstreamTargetSelect extends Vue {
         return Array.from(groups.values())
     }
 
-    get activeTargetKey() {
-        const host = this.modelValue.trim()
-        const port = this.port.trim()
-        const selected = this.targets.find(t => t.key === this.selectedKey && t.host === host)
-        if (selected && (selected.kind !== 'portmap' || selected.defaultPort === port)) {
-            return selected.key
-        }
-        const rules = this.targets.filter(t => t.kind === 'portmap' && t.host === host && t.defaultPort === port)
-        return rules.length === 1 ? rules[0].key : ''
-    }
-
+    // 选项值，用于标记当前选中的目标
     optionValue(target: UpstreamTarget) {
         if (this.activeTargetKey) {
             return this.activeTargetKey === target.key ? target.host : null
@@ -286,6 +312,7 @@ class UpstreamTargetSelect extends Vue {
         return target.kind === 'portmap' ? null : target.host
     }
 
+    // 目标端口的简要说明
     portHint(target: UpstreamTarget): string {
         if (target.ports.length === 0) {
             return ''
@@ -296,6 +323,7 @@ class UpstreamTargetSelect extends Vue {
         return `:${target.ports[0].port} +${target.ports.length - 1}`
     }
 
+    // 手动输入主机地址
     updateHost(host: string) {
         // 直接按 Enter 也会收到原值。只在 Host 改变时通知表单，保留所选实例和端口。
         if (host !== this.modelValue) {
@@ -303,6 +331,7 @@ class UpstreamTargetSelect extends Vue {
         }
     }
 
+    // 选择目标并通知父组件
     handleSelect(target: UpstreamTarget, select: (val: string) => void) {
         if (this.disabled || !target.selectable) {
             return
@@ -312,6 +341,7 @@ class UpstreamTargetSelect extends Vue {
         this.$emit('select-target', target)
     }
 
+    // 搜索时自动展开不可访问的目标
     isUnreachableExpanded(query: string): boolean {
         return this.showUnreachable || query.length > 0
     }
@@ -430,7 +460,7 @@ export default toNative(UpstreamTargetSelect)
             @mousedown.prevent
             @click="showUnreachable = !showUnreachable"
           >
-            <span class="flex items-center gap-2 text-xs font-medium text-slate-500 min-w-0">
+            <span class="inline-info text-xs font-medium text-slate-500">
               <i class="fas fa-circle-info text-xs shrink-0" aria-hidden="true"></i>
               <span class="truncate">{{ $t('暂不可选的远程容器 ({0})', matchingUnreachable(query).length) }}</span>
             </span>
