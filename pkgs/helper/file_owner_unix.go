@@ -7,7 +7,7 @@ import (
 	"syscall"
 )
 
-// PreserveFileOwner copies the original file's UID and GID to its replacement.
+// PreserveFileOwner 将原文件的 UID 和 GID 复制到替换文件。
 func PreserveFileOwner(file *os.File, previous os.FileInfo) error {
 	current, err := file.Stat()
 	if err != nil {

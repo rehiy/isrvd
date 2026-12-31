@@ -9,12 +9,13 @@ import (
 	"path/filepath"
 )
 
-// ContextReader checks cancellation before each read.
+// ContextReader 在每次读取前检查 context 是否已取消。
 type ContextReader struct {
 	Context context.Context
 	Reader  io.Reader
 }
 
+// Read 在每次读取前检查 Context，取消后立即停止。
 func (r ContextReader) Read(p []byte) (int, error) {
 	if err := r.Context.Err(); err != nil {
 		return 0, err

@@ -18,12 +18,17 @@ import (
 )
 
 const (
+	// defaultBaseURL 是 Caddy Admin API 的默认监听地址。
 	defaultBaseURL = "http://localhost:2019"
+	// defaultTimeout 是单次 Admin API 请求的超时。
 	defaultTimeout = 30 * time.Second
-	ctJSON         = "application/json"
+	// ctJSON 是写入配置时使用的 Content-Type。
+	ctJSON = "application/json"
+	// rootConfigPath 是完整配置的读写路径。
 	rootConfigPath = "/config/"
 )
 
+// ErrConfigChanged 表示写入时 Etag 已不匹配，配置被其他来源修改。
 var ErrConfigChanged = errors.New("Caddy 配置已变化，请刷新后重试")
 
 // HTTPError 表示 Caddy Admin API 返回的非成功 HTTP 响应。
@@ -117,8 +122,7 @@ func (c *Client) ConfigRaw(ctx context.Context, path string) ([]byte, error) {
 	return c.configRaw(ctx, path)
 }
 
-// ─── 辅助函数 ───
-
+// configAll 读取完整配置。
 func (c *Client) configAll(ctx context.Context) (*Config, error) {
 	raw, err := c.configRaw(ctx, "")
 	if err != nil {
@@ -127,18 +131,7 @@ func (c *Client) configAll(ctx context.Context) (*Config, error) {
 	return decodeConfig(raw)
 }
 
-func decodeConfig(raw []byte) (*Config, error) {
-	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
-		return &Config{}, nil
-	}
-	var out Config
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return nil, fmt.Errorf("解析 caddy 配置失败: %w", err)
-	}
-	return &out, nil
-}
-
+// configRaw 读取指定路径的原始配置，path 为空时读取全部。
 func (c *Client) configRaw(ctx context.Context, path string) ([]byte, error) {
 	path = strings.Trim(path, "/")
 	cfgPath := rootConfigPath
@@ -153,6 +146,7 @@ func (c *Client) configRaw(ctx context.Context, path string) ([]byte, error) {
 	return raw, err
 }
 
+// do 发送 Admin API 请求，返回响应体与 ETag；ifMatch 非空时为条件请求。
 func (c *Client) do(ctx context.Context, method, path string, body []byte, ifMatch string) ([]byte, string, error) {
 	var reader io.Reader
 	if body != nil {
@@ -193,4 +187,19 @@ func (c *Client) do(ctx context.Context, method, path string, body []byte, ifMat
 		}
 	}
 	return raw, resp.Header.Get("ETag"), nil
+}
+
+// ─── 辅助函数 ───
+
+// decodeConfig 解析配置，空内容与 null 视为空配置。
+func decodeConfig(raw []byte) (*Config, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return &Config{}, nil
+	}
+	var out Config
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("解析 caddy 配置失败: %w", err)
+	}
+	return &out, nil
 }

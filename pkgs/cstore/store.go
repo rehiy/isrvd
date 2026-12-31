@@ -25,7 +25,9 @@ import (
 type EventType string
 
 const (
-	EventPut    EventType = "PUT"
+	// EventPut 表示键被创建或更新。
+	EventPut EventType = "PUT"
+	// EventDelete 表示键被删除。
 	EventDelete EventType = "DELETE"
 )
 
@@ -56,6 +58,7 @@ type Store interface {
 // Option 打开 Store 时的可选参数。
 type Option func(*options)
 
+// options 是打开存储时的可选参数，仅 etcd 使用。
 type options struct {
 	etcdUsername string
 	etcdPassword string
@@ -156,6 +159,7 @@ func OpenWithKey(uri string, opts ...Option) (Store, string, error) {
 
 // ─── 辅助函数 ───
 
+// applyOptions 合并可选参数。
 func applyOptions(opts []Option) options {
 	var o options
 	for _, opt := range opts {

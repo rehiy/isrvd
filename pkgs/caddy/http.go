@@ -10,11 +10,13 @@ import (
 
 // 本文件定义 HTTP app 相关的配置结构体及 Basic Auth 助手函数。
 
+// 区分时长原本是数字还是字符串的内部标记，写回时据此恢复原类型。
 const (
 	durationNumberPrefix = "\x00caddy-duration-number:"
 	durationStringPrefix = "\x00caddy-duration-string:"
 )
 
+// HTTP 应用各节点已建模的字段；其余字段归入 Extras，写回时原样保留。
 var (
 	httpAppKnownKeys = jsonKeySet(
 		"http_port", "https_port", "grace_period", "shutdown_delay", "servers",
@@ -92,6 +94,18 @@ func (d Duration) String() string {
 		return time.Duration(nanoseconds).String()
 	}
 	return value
+}
+
+// value 返回去除内部前缀的值，以及是否为数字形式。
+func (d Duration) value() (string, bool) {
+	value := string(d)
+	if number, ok := strings.CutPrefix(value, durationNumberPrefix); ok {
+		return number, true
+	}
+	if text, ok := strings.CutPrefix(value, durationStringPrefix); ok {
+		return text, false
+	}
+	return value, false
 }
 
 // StringArray 是兼容单个 JSON 字符串和字符串数组的列表。
@@ -361,17 +375,4 @@ func BasicAuthFromHandler(h Handler) (realm string, accounts []BasicAuthAccount,
 	}
 	ok = true
 	return
-}
-
-// ─── 辅助函数 ───
-
-func (d Duration) value() (string, bool) {
-	value := string(d)
-	if number, ok := strings.CutPrefix(value, durationNumberPrefix); ok {
-		return number, true
-	}
-	if text, ok := strings.CutPrefix(value, durationStringPrefix); ok {
-		return text, false
-	}
-	return value, false
 }

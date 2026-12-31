@@ -8,6 +8,7 @@ import (
 
 // ----- 顶层 -----
 
+// 各配置节点已建模的字段；其余字段归入 Extras，写回时原样保留。
 var (
 	configKnownKeys    = jsonKeySet("admin", "logging", "storage", "apps", "@id")
 	adminKnownKeys     = jsonKeySet("disabled", "listen", "enforce_origin", "origins", "config")
@@ -314,11 +315,11 @@ func mergeKnownAndExtras(known any, extras map[string]json.RawMessage) ([]byte, 
 
 // pickExtras 从原始 JSON 中挑出未建模字段，并记住已知字段的
 // 空对象/空数组存在性，避免 omitempty 在结构化读改写中删除它们。
-func pickExtras(data []byte, known map[string]struct{}) (map[string]json.RawMessage, error) {
+func pickExtras(data []byte, known map[string]struct{}) map[string]json.RawMessage {
 	var all map[string]json.RawMessage
 	if err := json.Unmarshal(data, &all); err != nil {
 		// 非对象（null 等）忽略
-		return nil, nil
+		return nil
 	}
 	var extras map[string]json.RawMessage
 	for k, v := range all {
@@ -333,9 +334,10 @@ func pickExtras(data []byte, known map[string]struct{}) (map[string]json.RawMess
 		}
 		extras[k] = v
 	}
-	return extras, nil
+	return extras
 }
 
+// unmarshalKnownAndExtras 解析已知字段，并保留其余字段的原始内容。
 func unmarshalKnownAndExtras[T any](data []byte, knownKeys map[string]struct{}) (T, map[string]json.RawMessage, error) {
 	var known T
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -343,10 +345,10 @@ func unmarshalKnownAndExtras[T any](data []byte, knownKeys map[string]struct{}) 
 	if err := decoder.Decode(&known); err != nil {
 		return known, nil, err
 	}
-	extras, err := pickExtras(data, knownKeys)
-	return known, extras, err
+	return known, pickExtras(data, knownKeys), nil
 }
 
+// jsonKeySet 由字段名构造集合。
 func jsonKeySet(keys ...string) map[string]struct{} {
 	set := make(map[string]struct{}, len(keys))
 	for _, key := range keys {

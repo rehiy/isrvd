@@ -22,6 +22,7 @@ type EtcdStore struct {
 	timeout  time.Duration
 }
 
+// newEtcdStore 解析 URI 并连接 etcd，支持多个 endpoint。
 func newEtcdStore(uri string, opt options) (*EtcdStore, error) {
 	// url.Parse 不支持逗号分隔的多个 host:port，先取出 host 段，再用占位 host 解析其余部分
 	rest := uri[len("etcd://"):]
@@ -101,6 +102,7 @@ func (e *EtcdStore) Get(key string) ([]byte, error) {
 	return e.get(context.Background(), key, nil)
 }
 
+// get 读取键值；键不存在时用校验通过的本地回退文件初始化该键。
 func (e *EtcdStore) get(ctx context.Context, key string, validate func([]byte) error) ([]byte, error) {
 	data, err := e.read(ctx, key)
 	if err != nil || data != nil || e.fallback == "" {
@@ -145,6 +147,7 @@ func (e *EtcdStore) read(parent context.Context, key string) ([]byte, error) {
 	return nil, nil
 }
 
+// readFallback 读取本地回退文件，不存在时返回 nil。
 func (e *EtcdStore) readFallback(key string) ([]byte, error) {
 	data, err := os.ReadFile(e.fallbackPath(key))
 	if err != nil {
@@ -169,6 +172,7 @@ func (e *EtcdStore) CheckAndSet(key string, expected, value []byte) error {
 	return e.checkAndSet(context.Background(), key, expected, value)
 }
 
+// checkAndSet 仅在当前值与 expected 一致时写入，否则返回冲突错误。
 func (e *EtcdStore) checkAndSet(parent context.Context, key string, expected, value []byte) error {
 	if err := parent.Err(); err != nil {
 		return err
@@ -228,8 +232,7 @@ func (e *EtcdStore) Close() error {
 	return nil
 }
 
-// ─── 辅助函数 ───
-
+// etcdKey 返回完整的 etcd 键，key 为空时为根键。
 func (e *EtcdStore) etcdKey(key string) string {
 	if key == "" {
 		return e.keyPath
@@ -237,6 +240,7 @@ func (e *EtcdStore) etcdKey(key string) string {
 	return strings.TrimSuffix(e.keyPath, "/") + "/" + key
 }
 
+// fallbackPath 返回回退文件路径；回退配置为文件时直接使用。
 func (e *EtcdStore) fallbackPath(key string) string {
 	if key == "" || filepath.Ext(e.fallback) != "" {
 		return e.fallback

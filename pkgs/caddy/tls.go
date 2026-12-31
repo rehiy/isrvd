@@ -4,6 +4,7 @@ import "encoding/json"
 
 // 本文件定义 TLS app 及 PKI app 相关的配置结构体。
 
+// TLS 与 PKI 应用各节点已建模的字段；其余字段归入 Extras，写回时原样保留。
 var (
 	tlsAppKnownKeys = jsonKeySet(
 		"certificates", "automation", "session_tickets", "cache", "dns",

@@ -165,10 +165,7 @@ func TestExtractZIPDirectoriesAndRollback(t *testing.T) {
 	}
 }
 
-func TestZIPCreateBranches(t *testing.T) {
-	if err := ZIPCreate(context.Background(), filepath.Join(t.TempDir(), "missing", "source")); err == nil {
-		t.Fatal("ZIPCreate with a missing parent should fail")
-	}
+func TestRootZIPCreateBranches(t *testing.T) {
 	root, err := os.OpenRoot(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

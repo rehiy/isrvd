@@ -8,7 +8,9 @@ import (
 )
 
 var (
-	ErrConflict  = errors.New("存储内容已变更，请重新加载后重试")
+	// ErrConflict 表示写入时版本已变化，本次修改未保存。
+	ErrConflict = errors.New("存储内容已变更，请重新加载后重试")
+	// ErrNotLoaded 表示从未成功读取过内容，此时写入会覆盖未知数据。
 	ErrNotLoaded = errors.New("存储尚未成功加载，禁止覆盖写入")
 )
 
@@ -46,19 +48,13 @@ func (d *Document) Read(ctx context.Context, validate func([]byte) error) ([]byt
 	return data, nil
 }
 
+// read 读取并校验文档，etcd 存储由其自身处理回退文件。
 func (d *Document) read(ctx context.Context, validate func([]byte) error) ([]byte, error) {
 	if store, ok := d.store.(*EtcdStore); ok {
 		return store.get(ctx, d.key, validate)
 	}
 	data, err := d.store.Get(d.key)
 	return validateValue(data, err, validate)
-}
-
-func validateValue(data []byte, err error, validate func([]byte) error) ([]byte, error) {
-	if err == nil && validate != nil {
-		err = validate(data)
-	}
-	return data, err
 }
 
 // Set 仅在持久化内容仍与加载基线一致时提交，并将 ctx 传给 etcd。
@@ -86,4 +82,14 @@ func (d *Document) Set(ctx context.Context, data []byte) error {
 	}
 	d.baseline = bytes.Clone(data)
 	return nil
+}
+
+// ─── 辅助函数 ───
+
+// validateValue 在读取成功后执行可选校验。
+func validateValue(data []byte, err error, validate func([]byte) error) ([]byte, error) {
+	if err == nil && validate != nil {
+		err = validate(data)
+	}
+	return data, err
 }

@@ -251,6 +251,7 @@ func (s *SwarmService) ServiceInspectRaw(ctx context.Context, id string) (swarm.
 	return svc, err
 }
 
+// serviceUpdateOptions 返回服务更新选项，附带镜像仓库认证。
 func (s *SwarmService) serviceUpdateOptions(spec swarm.ServiceSpec) swarm.ServiceUpdateOptions {
 	return swarm.ServiceUpdateOptions{
 		EncodedRegistryAuth: s.serviceRegistryAuth(spec),
@@ -259,6 +260,7 @@ func (s *SwarmService) serviceUpdateOptions(spec swarm.ServiceSpec) swarm.Servic
 	}
 }
 
+// serviceRegistryAuth 返回服务镜像对应的仓库认证，未配置时为空。
 func (s *SwarmService) serviceRegistryAuth(spec swarm.ServiceSpec) string {
 	if s.registryAuth == nil {
 		return ""
@@ -272,6 +274,7 @@ func (s *SwarmService) serviceRegistryAuth(spec swarm.ServiceSpec) string {
 
 // ─── 辅助函数 ───
 
+// sameUnorderedStrings 忽略顺序比较字符串列表。
 func sameUnorderedStrings(a, b []string) bool {
 	if len(a) != len(b) {
 		return false
@@ -282,6 +285,7 @@ func sameUnorderedStrings(a, b []string) bool {
 	return slices.Equal(aCopy, bCopy)
 }
 
+// sameUnorderedUlimits 忽略顺序比较 ulimit 列表。
 func sameUnorderedUlimits(a, b []*container.Ulimit) bool {
 	if len(a) != len(b) {
 		return false
@@ -308,6 +312,7 @@ func sameUnorderedUlimits(a, b []*container.Ulimit) bool {
 	return nilCount == 0
 }
 
+// serviceImageRef 返回服务使用的镜像或插件引用。
 func serviceImageRef(spec swarm.ServiceSpec) string {
 	if spec.TaskTemplate.ContainerSpec != nil {
 		return spec.TaskTemplate.ContainerSpec.Image

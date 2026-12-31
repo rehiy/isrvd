@@ -10,15 +10,16 @@ import (
 	"time"
 )
 
-// MaxPrometheusBodyBytes bounds a single exposition response.
+// MaxPrometheusBodyBytes 限制单次指标响应的大小。
 const MaxPrometheusBodyBytes = 16 << 20
 
+// prometheusClient 供全部抓取请求共用，复用连接。
 var prometheusClient = &http.Client{
 	Timeout:       5 * time.Second,
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
-// FetchPrometheus reads administrator-configured metric endpoints without management credentials.
+// FetchPrometheus 读取管理员配置的指标端点，不携带管理凭据。
 func FetchPrometheus(ctx context.Context, rawURL string) ([]byte, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {

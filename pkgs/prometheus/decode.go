@@ -11,9 +11,10 @@ import (
 	"github.com/prometheus/common/model"
 )
 
+// MaxMetricSamples 是单次解析接受的样本数上限，防止异常响应占满内存。
 const MaxMetricSamples = 20000
 
-// DecodeMetrics bounds text decoding and validates only explicitly allowed families.
+// DecodeMetrics 限制文本解码规模，且只校验显式允许的指标族。
 func DecodeMetrics(text []byte, allowed map[string]string) (map[string]*dto.MetricFamily, error) {
 	if len(text) > MaxPrometheusBodyBytes {
 		return nil, errors.New("指标响应过大")

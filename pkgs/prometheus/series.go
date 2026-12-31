@@ -29,7 +29,7 @@ type Snapshot struct {
 	process  *float64
 }
 
-// Update returns numeric per-series differences without interpreting metric semantics.
+// Update 返回各序列的数值差，不解释指标语义。
 func (p *Snapshot) Update(series map[string]Series, process *float64, now time.Time, maxGap time.Duration) ([]Series, float64) {
 	period := now.Sub(p.at).Seconds()
 	valid := !p.at.IsZero() && period > 0 && period <= maxGap.Seconds()
@@ -76,15 +76,15 @@ func (p *Snapshot) Update(series map[string]Series, process *float64, now time.T
 	return deltas, period
 }
 
-// Reset drops the counter baseline after a failed or missing sample.
+// Reset 在采样失败或缺失后丢弃计数器基线。
 func (p *Snapshot) Reset() {
 	p.previous, p.at = nil, time.Time{}
 }
 
-// Epoch returns the baseline epoch used to identify counter series across resets.
+// Epoch 返回基线纪元，用于区分重置前后的计数器序列。
 func (p *Snapshot) Epoch() string { return p.epoch }
 
-// HistogramAdd converts a Prometheus histogram into a series, optionally including bucket bounds.
+// HistogramAdd 将 Prometheus 直方图转换为序列，可选包含分桶边界。
 func HistogramAdd(series map[string]Series, name string, metric *dto.Metric, scale float64, includeBuckets bool) error {
 	if metric.Histogram == nil {
 		return errors.New("指标类型无效")
@@ -112,7 +112,7 @@ func HistogramAdd(series map[string]Series, name string, metric *dto.Metric, sca
 	return SeriesAdd(series, name, metric, values, bounds)
 }
 
-// SeriesAdd validates values and inserts a series keyed by name and sorted labels.
+// SeriesAdd 校验数值，并以名称和排序后的标签为键写入序列。
 func SeriesAdd(series map[string]Series, name string, metric *dto.Metric, values, bounds []float64) error {
 	for _, value := range values {
 		if NonNegativeValue(value) == nil {
@@ -137,7 +137,7 @@ func SeriesAdd(series map[string]Series, name string, metric *dto.Metric, values
 	return nil
 }
 
-// Label returns the value of the named label pair, or an empty string when absent.
+// Label 返回指定标签的值，不存在时返回空字符串。
 func Label(labels []*dto.LabelPair, name string) string {
 	for _, label := range labels {
 		if label.GetName() == name {
@@ -147,7 +147,7 @@ func Label(labels []*dto.LabelPair, name string) string {
 	return ""
 }
 
-// NonNegativeValue returns a pointer to value when it is finite and non-negative.
+// NonNegativeValue 在数值有限且非负时返回其指针。
 func NonNegativeValue(value float64) *float64 {
 	if value < 0 || math.IsNaN(value) || math.IsInf(value, 0) {
 		return nil
@@ -155,7 +155,7 @@ func NonNegativeValue(value float64) *float64 {
 	return &value
 }
 
-// GaugeAdd accumulates value into target when the sum remains finite and non-negative.
+// GaugeAdd 将数值累加到 target，仅在结果有限且非负时生效。
 func GaugeAdd(target **float64, value float64) {
 	if NonNegativeValue(value) == nil {
 		return
@@ -166,7 +166,40 @@ func GaugeAdd(target **float64, value float64) {
 	*target = NonNegativeValue(**target + value)
 }
 
-// Quantile95 estimates the 95th percentile from cumulative histogram buckets.
+// HistogramSum 合并同一直方图多条序列的差分，零值可用。
+type HistogramSum struct {
+	sum, count float64
+	bounds     []float64
+	buckets    map[float64]float64
+	mixed      bool // 序列分桶边界不一致，无法估算分位数
+}
+
+// Add 累加一条由 HistogramAdd 生成且包含分桶的差分序列。
+func (h *HistogramSum) Add(delta Series) {
+	h.sum += delta.Values[0]
+	h.count += delta.Values[1]
+	if h.bounds == nil {
+		h.bounds, h.buckets = delta.Bounds, make(map[float64]float64, len(delta.Bounds))
+	} else if !slices.Equal(h.bounds, delta.Bounds) {
+		h.mixed = true
+	}
+	for i, bound := range delta.Bounds {
+		h.buckets[bound] += delta.Values[i+2]
+	}
+}
+
+// Summary 返回均值与 95 分位数，没有观测时均为 nil。
+func (h *HistogramSum) Summary() (mean, p95 *float64) {
+	if h.count <= 0 {
+		return nil, nil
+	}
+	if !h.mixed {
+		p95 = Quantile95(h.bounds, h.buckets, h.count)
+	}
+	return NonNegativeValue(h.sum / h.count), p95
+}
+
+// Quantile95 根据累积直方图分桶估算 95 分位数。
 func Quantile95(bounds []float64, buckets map[float64]float64, count float64) *float64 {
 	rank := count * 0.95
 	lower, previous := 0.0, 0.0

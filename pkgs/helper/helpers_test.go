@@ -142,7 +142,7 @@ func TestEditBufferWriteAndExceeded(t *testing.T) {
 	}
 }
 
-func TestZIPCreateAndRootZIPCreate(t *testing.T) {
+func TestRootZIPCreateRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	source := filepath.Join(dir, "data")
 	if err := os.MkdirAll(filepath.Join(source, "nested"), 0o755); err != nil {
@@ -154,7 +154,12 @@ func TestZIPCreateAndRootZIPCreate(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(source, "nested", "b.txt"), []byte("beta"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := ZIPCreate(t.Context(), source); err != nil {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if err := RootZIPCreate(t.Context(), root, "data"); err != nil {
 		t.Fatal(err)
 	}
 	archivePath := source + ".zip"
@@ -196,7 +201,7 @@ func TestZIPCreateAndRootZIPCreate(t *testing.T) {
 		t.Fatalf("rollback did not remove created files: %v", err)
 	}
 
-	if err := ZIPCreate(t.Context(), filepath.Join(source, "a.txt")); err != nil {
+	if err := RootZIPCreate(t.Context(), root, "data/a.txt"); err != nil {
 		t.Fatal(err)
 	}
 	single, err := zip.OpenReader(filepath.Join(source, "a.txt.zip"))
@@ -208,14 +213,6 @@ func TestZIPCreateAndRootZIPCreate(t *testing.T) {
 	}
 	_ = single.Close()
 
-	if err := ZIPCreate(t.Context(), filepath.Join(dir, "missing")); err == nil {
-		t.Fatal("missing source accepted")
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer root.Close()
 	if err := RootZIPCreate(t.Context(), root, "nested/data"); err == nil {
 		t.Fatal("missing nested source accepted")
 	}

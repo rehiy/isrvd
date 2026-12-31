@@ -76,6 +76,7 @@ func (f *FileStore) Get(key string) ([]byte, error) {
 	return f.read(key)
 }
 
+// read 读取文件，不存在时返回 nil。
 func (f *FileStore) read(key string) ([]byte, error) {
 	p, err := f.path(key)
 	if err != nil {
@@ -113,6 +114,7 @@ func (f *FileStore) CheckAndSet(key string, expected, value []byte) error {
 	return f.write(key, value)
 }
 
+// write 原子写入文件，保留原文件权限与符号链接。
 func (f *FileStore) write(key string, value []byte) error {
 	p, err := f.path(key)
 	if err != nil {
@@ -163,12 +165,12 @@ func (f *FileStore) Watch(_ context.Context, _ string) <-chan Event {
 	return nil
 }
 
+// Close 实现 Store；文件存储没有需要释放的资源。
 func (f *FileStore) Close() error {
 	return nil
 }
 
-// ─── 辅助函数 ───
-
+// path 将 key 转换为文件路径，拒绝越出目录的 key。
 func (f *FileStore) path(key string) (string, error) {
 	// FileStore 的 key 是目录中的文件名；不能越过目录或隐式写入子目录。
 	if key == "" || key == "." || !filepath.IsLocal(key) || filepath.Base(key) != key || strings.Contains(key, "\\") {

@@ -39,6 +39,7 @@ func (w *Writer) Write(typ, name, help string, rows ...Row) {
 	}
 }
 
+// textEscaper 转义标签值中的特殊字符。
 var textEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)
 
 // Bytes 返回已累积的指标文本。
