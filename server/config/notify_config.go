@@ -8,6 +8,7 @@ import (
 // ErrInvalidNotifyConfig 表示提交的应用故障告警阈值无效。
 var ErrInvalidNotifyConfig = errors.New("故障告警配置无效")
 
+// 故障告警参数的取值范围与默认值；时间窗口单位为秒，证书到期提醒单位为天。
 const (
 	restartThresholdMin     = 1
 	restartThresholdMax     = 10000
@@ -97,10 +98,12 @@ func normalizeNotify(value *NotifyConfig) *NotifyConfig {
 
 // ─── 辅助函数 ───
 
+// validFaultAlertInput 校验告警阈值，0 表示使用默认值。
 func validFaultAlertInput(value, minValue, maxValue int) bool {
 	return value == 0 || value >= minValue && value <= maxValue
 }
 
+// normalizeFaultAlertValue 将未填写或越界的告警阈值替换为默认值。
 func normalizeFaultAlertValue(value, minValue, maxValue, defaultValue int) int {
 	if value == 0 || !validFaultAlertInput(value, minValue, maxValue) {
 		return defaultValue

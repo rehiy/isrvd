@@ -11,6 +11,7 @@ import (
 )
 
 var (
+	// ErrAlreadyOnline 表示同一节点已有连接在线，拒绝重复接入。
 	ErrAlreadyOnline = errors.New("节点已在线，请勿重复连接")
 	// ErrUnauthorized 节点凭据无效
 	ErrUnauthorized = errors.New("节点凭据无效")
@@ -118,6 +119,7 @@ func (l *rateLimiter) record(key string) {
 	l.hits[key] = append(previous, now)
 }
 
+// prune 清除一分钟窗口之外的记录，返回窗口内剩余的时间点。
 func (l *rateLimiter) prune(key string, now time.Time) []time.Time {
 	times := l.hits[key]
 	cutoff := now.Add(-time.Minute)
@@ -136,6 +138,7 @@ func (l *rateLimiter) prune(key string, now time.Time) []time.Time {
 
 // ─── 辅助函数 ───
 
+// hashToken 返回令牌的 SHA-256 摘要，存储中不保留令牌原文。
 func hashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])

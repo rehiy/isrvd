@@ -11,6 +11,9 @@ import (
 	"isrvd/pkgs/helper"
 )
 
+// nodeIDPattern 节点 ID 为 10 位以上的字母、数字或横线。
+var nodeIDPattern = regexp.MustCompile(`^[0-9A-Za-z-]{10,}$`)
+
 // nodePath 处理 /n/<节点ID>/ 下的全部请求：去掉前缀后，页面与中控专属模块交给中控，
 // 业务模块经认证、权限与审计后转发到节点。
 func (g *gateway) nodePath(w http.ResponseWriter, r *http.Request) {
@@ -97,6 +100,3 @@ func (g *gateway) originAllowed(r *http.Request) bool {
 	allowed := g.AllowedOrigins()
 	return len(allowed) > 0 && (&websocket.ServerConfig{AllowedOrigins: allowed}).CheckOrigin(origin)
 }
-
-// nodeIDPattern 节点 ID 为 10 位以上的字母、数字或横线。
-var nodeIDPattern = regexp.MustCompile(`^[0-9A-Za-z-]{10,}$`)

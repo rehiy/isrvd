@@ -12,6 +12,7 @@ import (
 	"github.com/goccy/go-yaml"
 )
 
+// current 是当前生效的配置快照，整体替换、不原地修改。
 var current atomic.Pointer[Snapshot]
 
 // Snapshot 是一次完整、发布后只读的运行时配置。
@@ -37,6 +38,7 @@ type Snapshot struct {
 // Revision 标识当前进程读取或保存的配置版本；没有持久化版本时为空。
 func (s *Snapshot) Revision() string { return s.revision }
 
+// init 写入空配置快照，保证加载前调用 Current 也不会返回 nil。
 func init() {
 	snapshot, err := buildSnapshot(&Config{})
 	if err != nil {
@@ -57,6 +59,7 @@ func Publish(snapshot *Snapshot) {
 	}
 }
 
+// buildSnapshot 从原始配置构建独立的运行时快照。
 func buildSnapshot(conf *Config) (*Snapshot, error) {
 	if conf == nil {
 		return nil, fmt.Errorf("配置不能为空")
@@ -104,6 +107,7 @@ func buildSnapshot(conf *Config) (*Snapshot, error) {
 	return snapshot, nil
 }
 
+// cloneSnapshot 深拷贝快照，nil 时返回空配置的快照。
 func cloneSnapshot(snapshot *Snapshot) (*Snapshot, error) {
 	if snapshot == nil {
 		return buildSnapshot(&Config{})
@@ -111,6 +115,7 @@ func cloneSnapshot(snapshot *Snapshot) (*Snapshot, error) {
 	return cloneYAML(snapshot)
 }
 
+// validateSnapshot 校验快照中的密钥、登录方式等配置。
 func validateSnapshot(snapshot *Snapshot) error {
 	if IsAgent() && snapshot.THA.Enabled {
 		return fmt.Errorf("%w：受控模式不能启用代理 Header 登录", ErrInvalidClusterConfig)
@@ -171,6 +176,7 @@ func validateSnapshot(snapshot *Snapshot) error {
 	return nil
 }
 
+// normalizeSnapshot 补全默认值，缺失的密钥自动生成。
 func normalizeSnapshot(snapshot *Snapshot) error {
 	snapshot.Server = ServerNormalize(snapshot.Server)
 	if strings.TrimSpace(snapshot.Server.JWTSecret) == "" || snapshot.Server.JWTSecret == "your-jwt-secret" {
@@ -226,6 +232,7 @@ func normalizeSnapshot(snapshot *Snapshot) error {
 
 // ─── 辅助函数 ───
 
+// cloneYAML 通过 YAML 编解码深拷贝配置。
 func cloneYAML[T any](value *T) (*T, error) {
 	buf, err := yaml.Marshal(value)
 	if err != nil {
@@ -247,6 +254,7 @@ func parseHTTPURL(name, value string) (*url.URL, error) {
 	return parsed, nil
 }
 
+// generateJWTSecret 生成 32 字节随机密钥，JWT 与数据加密共用此格式。
 func generateJWTSecret() (string, error) {
 	secret := make([]byte, 32)
 	if _, err := rand.Read(secret); err != nil {

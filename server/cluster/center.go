@@ -96,6 +96,7 @@ func RunCenter(ctx context.Context) error {
 
 // ─── 辅助函数 ───
 
+// loopbackListen 在回环地址的随机端口上监听。
 func loopbackListen() (net.Listener, error) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -104,6 +105,7 @@ func loopbackListen() (net.Listener, error) {
 	return listener, nil
 }
 
+// nodePermissionRoutes 将节点管理接口转换为应用层的权限路由。
 func nodePermissionRoutes() []app.Route {
 	entries := gateway.PermissionRoutes()
 	routes := make([]app.Route, 0, len(entries))
@@ -116,11 +118,13 @@ func nodePermissionRoutes() []app.Route {
 	return routes
 }
 
+// nodeAlertsEnabled 判断节点告警是否启用且存在可用的 Webhook。
 func nodeAlertsEnabled() bool {
 	cfg := config.Current().Notify
 	return cfg != nil && cfg.Events != nil && cfg.Events.NodeEnabled && notify.WebhooksAvailable(cfg)
 }
 
+// nodeStatusNotify 发送节点离线或恢复通知。
 func nodeStatusNotify(id, name string, recovered bool, offline time.Duration) {
 	cfg := config.Current().Notify
 	if cfg == nil || cfg.Events == nil || !cfg.Events.NodeEnabled {

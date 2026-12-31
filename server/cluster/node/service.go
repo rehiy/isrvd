@@ -12,6 +12,7 @@ import (
 	"github.com/rehiy/libgo/strutil"
 )
 
+// logger 输出节点管理日志。
 var logger = logman.Named("node")
 
 // Service 中控侧节点服务

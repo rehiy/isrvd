@@ -16,10 +16,12 @@ import (
 	"isrvd/server/cluster/tunnel"
 )
 
+// nodeList 列出全部受管节点。
 func (g *gateway) nodeList(w http.ResponseWriter, r *http.Request) {
 	success(w, r, "", g.Nodes.NodeList())
 }
 
+// nodeCreate 创建待接入节点。
 func (g *gateway) nodeCreate(w http.ResponseWriter, r *http.Request) {
 	var req node.NodeRequest
 	if decode(w, r, &req) {
@@ -28,6 +30,7 @@ func (g *gateway) nodeCreate(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// nodeUpdate 更新节点信息。
 func (g *gateway) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 	var req node.NodeRequest
 	if decode(w, r, &req) {
@@ -36,14 +39,17 @@ func (g *gateway) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// nodeRevoke 吊销节点令牌。
 func (g *gateway) nodeRevoke(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, "节点已吊销", nil, g.Nodes.NodeRevoke(r.Context(), r.PathValue("id")))
 }
 
+// nodeDelete 删除节点。
 func (g *gateway) nodeDelete(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, "节点删除成功", nil, g.Nodes.NodeDelete(r.Context(), r.PathValue("id")))
 }
 
+// nodePortMapUpdate 整体替换节点的端口转发规则，规则已被他人修改时返回 409。
 func (g *gateway) nodePortMapUpdate(w http.ResponseWriter, r *http.Request) {
 	var req node.PortMapRequest
 	if !decode(w, r, &req) {

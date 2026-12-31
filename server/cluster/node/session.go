@@ -28,6 +28,7 @@ type nodeConn struct {
 	info      *tunnel.AgentInfo // 协商得到，attach 之前写入，之后只读；旧版受管机无协商接口时为 nil
 }
 
+// newNodeConn 创建节点连接，HTTP 请求全部经该节点的隧道发送。
 func newNodeConn(nodeID string, sess *wstunnel.Session) *nodeConn {
 	c := &nodeConn{nodeID: nodeID, sess: sess}
 	// 每条 HTTP 连接对应隧道上的一条流；地址被忽略，流量只会去往这个节点
@@ -42,6 +43,7 @@ func newNodeConn(nodeID string, sess *wstunnel.Session) *nodeConn {
 	return c
 }
 
+// close 关闭隧道会话与空闲连接。
 func (c *nodeConn) close() {
 	if c.sess != nil {
 		_ = c.sess.Close()

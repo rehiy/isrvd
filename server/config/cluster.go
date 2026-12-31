@@ -23,6 +23,7 @@ type ClusterConfig struct {
 	NodeToken string
 }
 
+// clusterConfig 是启动时加载的集群配置，运行期间不变。
 var clusterConfig = ClusterConfig{Mode: ModeServer}
 
 // Cluster 返回启动时确定的部署配置副本，修改环境变量后需重启。
@@ -42,6 +43,7 @@ func IsAgent() bool {
 
 // ─── 辅助函数 ───
 
+// loadClusterEnv 从环境变量加载并校验集群配置。
 func loadClusterEnv() error {
 	cluster := ClusterConfig{
 		Mode:      strings.ToLower(envOrDefault("ISRVD_MODE", ModeServer)),

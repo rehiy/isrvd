@@ -31,6 +31,7 @@ type portListener struct {
 	closed   bool
 }
 
+// targetAddr 返回当前转发目标。
 func (l *portListener) targetAddr() string {
 	return *l.target.Load()
 }
@@ -46,6 +47,7 @@ func (l *portListener) track(c net.Conn) (*string, bool) {
 	return l.target.Load(), true
 }
 
+// untrack 移除已结束的客户端连接。
 func (l *portListener) untrack(c net.Conn) {
 	l.mu.Lock()
 	delete(l.conns, c)
@@ -77,15 +79,6 @@ func (l *portListener) close() {
 	closePortFlows(conns, sessions)
 }
 
-func closePortFlows(conns map[net.Conn]struct{}, sessions map[string]*udpSession) {
-	for c := range conns {
-		_ = c.Close()
-	}
-	for _, u := range sessions {
-		u.close()
-	}
-}
-
 // portmapStart 开始监听一条规则，调用方须持有 listenMu。
 func (s *Service) portmapStart(nodeID string, f PortMap) error {
 	listener, err := bindPortMap(nodeID, f)
@@ -94,41 +87,6 @@ func (s *Service) portmapStart(nodeID string, f PortMap) error {
 	}
 	s.activatePortMap(listener)
 	return nil
-}
-
-// bindPortMap 预留套接字，转发由 activatePortMap 启动。
-func bindPortMap(nodeID string, f PortMap) (*portListener, error) {
-	if err := validateListenPort(f.Listen); err != nil {
-		return nil, err
-	}
-	key := f.key()
-	if !key.bind.IsValid() {
-		return nil, errPortMapBind
-	}
-	family := "6"
-	if key.bind.Is4() {
-		family = "4"
-	}
-	addr := key.address()
-	l := &portListener{nodeID: nodeID, key: key, conns: map[net.Conn]struct{}{}, sessions: map[string]*udpSession{}}
-	l.target.Store(new(f.Target))
-	switch f.Proto {
-	case tunnel.TCP:
-		ln, err := net.Listen(tunnel.TCP+family, addr)
-		if err != nil {
-			return nil, fmt.Errorf("监听 %s/tcp 失败: %w", addr, err)
-		}
-		l.closer = ln
-	case tunnel.UDP:
-		pc, err := net.ListenPacket(tunnel.UDP+family, addr)
-		if err != nil {
-			return nil, fmt.Errorf("监听 %s/udp 失败: %w", addr, err)
-		}
-		l.closer = pc
-	default:
-		return nil, errors.New("转发协议只能是 tcp 或 udp")
-	}
-	return l, nil
 }
 
 // activatePortMap 安装已保存的规则并开始转发，调用方须持有 listenMu。
@@ -176,6 +134,7 @@ func (s *Service) portmapOpen(l *portListener, target *string) (net.Conn, error)
 
 // ─── TCP ───
 
+// acceptTCP 接受 TCP 连接，并逐条经隧道中继到节点。
 func (s *Service) acceptTCP(ln net.Listener, l *portListener) {
 	for {
 		c, err := ln.Accept()
@@ -218,6 +177,7 @@ type udpSession struct {
 	last   atomic.Int64 // 最近活动时间（UnixNano）
 }
 
+// close 关闭会话及其隧道流，可重复调用。
 func (u *udpSession) close() {
 	u.once.Do(func() {
 		close(u.done)
@@ -225,6 +185,7 @@ func (u *udpSession) close() {
 	})
 }
 
+// serveUDP 按来源地址维护会话并转发数据报，定期回收空闲会话。
 func (s *Service) serveUDP(pc net.PacketConn, l *portListener) {
 	stop := make(chan struct{})
 	defer close(stop)
@@ -301,6 +262,51 @@ func (s *Service) serveUDP(pc net.PacketConn, l *portListener) {
 }
 
 // ─── 辅助函数 ───
+
+// closePortFlows 断开一组 TCP 连接与 UDP 会话。
+func closePortFlows(conns map[net.Conn]struct{}, sessions map[string]*udpSession) {
+	for c := range conns {
+		_ = c.Close()
+	}
+	for _, u := range sessions {
+		u.close()
+	}
+}
+
+// bindPortMap 预留套接字，转发由 activatePortMap 启动。
+func bindPortMap(nodeID string, f PortMap) (*portListener, error) {
+	if err := validateListenPort(f.Listen); err != nil {
+		return nil, err
+	}
+	key := f.key()
+	if !key.bind.IsValid() {
+		return nil, errPortMapBind
+	}
+	family := "6"
+	if key.bind.Is4() {
+		family = "4"
+	}
+	addr := key.address()
+	l := &portListener{nodeID: nodeID, key: key, conns: map[net.Conn]struct{}{}, sessions: map[string]*udpSession{}}
+	l.target.Store(new(f.Target))
+	switch f.Proto {
+	case tunnel.TCP:
+		ln, err := net.Listen(tunnel.TCP+family, addr)
+		if err != nil {
+			return nil, fmt.Errorf("监听 %s/tcp 失败: %w", addr, err)
+		}
+		l.closer = ln
+	case tunnel.UDP:
+		pc, err := net.ListenPacket(tunnel.UDP+family, addr)
+		if err != nil {
+			return nil, fmt.Errorf("监听 %s/udp 失败: %w", addr, err)
+		}
+		l.closer = pc
+	default:
+		return nil, errors.New("转发协议只能是 tcp 或 udp")
+	}
+	return l, nil
+}
 
 // udpPump 为一个来源地址搬运数据：out 队列 → 隧道流，隧道流 → 回写给来源；任一方向结束即回收会话。
 func udpPump(pc net.PacketConn, addr net.Addr, u *udpSession, release func()) {

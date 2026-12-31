@@ -12,6 +12,7 @@ type MetricsConfig struct {
 	ContainersEnabled bool `yaml:"containersEnabled" json:"containersEnabled"`
 }
 
+// metricsConfigInput 用指针区分未填写与显式关闭，以便补默认值。
 type metricsConfigInput struct {
 	HostEnabled        *bool `yaml:"hostEnabled" json:"hostEnabled"`
 	ContainersEnabled  *bool `yaml:"containersEnabled" json:"containersEnabled"`
@@ -29,6 +30,7 @@ func (c *MetricsConfig) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// UnmarshalYAML 解析指标配置，兼容旧的 *Disabled 字段。
 func (c *MetricsConfig) UnmarshalYAML(data []byte) error {
 	var input metricsConfigInput
 	if err := yaml.Unmarshal(data, &input); err != nil {
@@ -38,6 +40,7 @@ func (c *MetricsConfig) UnmarshalYAML(data []byte) error {
 	return nil
 }
 
+// applyInput 以默认值为基础应用输入，新的 *Enabled 字段优先于旧的 *Disabled。
 func (c *MetricsConfig) applyInput(input metricsConfigInput) {
 	*c = defaultMetricsConfig()
 	if input.HostEnabled != nil {
@@ -65,6 +68,7 @@ func migrateMetrics(conf *Config, data []byte) bool {
 
 // ─── 辅助函数 ───
 
+// defaultMetricsConfig 返回默认指标配置，主机与容器指标均启用。
 func defaultMetricsConfig() MetricsConfig {
 	return MetricsConfig{HostEnabled: true, ContainersEnabled: true}
 }

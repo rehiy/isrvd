@@ -62,6 +62,7 @@ func (a *Client) newHandler() http.Handler {
 
 // ─── 辅助函数 ───
 
+// respondProxyUnavailable 返回本机服务不可用的 502 响应。
 func respondProxyUnavailable(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusBadGateway)

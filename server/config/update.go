@@ -10,9 +10,12 @@ import (
 )
 
 var (
-	ErrReloadPending    = errors.New("配置正在重载，请稍后重试")
+	// ErrReloadPending 表示上一次修改仍在重载，暂不接受新的修改。
+	ErrReloadPending = errors.New("配置正在重载，请稍后重试")
+	// ErrRevisionConflict 表示提交所基于的配置版本已过期。
 	ErrRevisionConflict = errors.New("配置版本已变化，请复制草稿后重载")
 
+	// updateMu 串行化配置修改。
 	updateMu       = make(configUpdateMutex, 1)
 	preparedReload *PreparedReload // 受 updateMu 保护
 )
@@ -20,10 +23,12 @@ var (
 // configUpdateMutex 允许取消请求等待，同时保持生命周期和请求使用同一串行边界。
 type configUpdateMutex chan struct{}
 
+// Lock 阻塞直到取得锁。
 func (m configUpdateMutex) Lock() {
 	m <- struct{}{}
 }
 
+// Unlock 释放锁。
 func (m configUpdateMutex) Unlock() {
 	<-m
 }
@@ -147,6 +152,7 @@ func StoredAndRunning(ctx context.Context) (stored, running *Snapshot, err error
 
 // ─── 辅助函数 ───
 
+// readStoredCandidate 读取待安装的已保存配置；未强制且与运行中配置一致时返回 nil。
 func readStoredCandidate(force, saveMigration bool) (*Snapshot, error) {
 	running := Current()
 	snapshot, err := readSnapshot(context.Background(), saveMigration, running.Server.RootDirectory)

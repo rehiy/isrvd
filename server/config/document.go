@@ -78,6 +78,7 @@ func readSnapshot(ctx context.Context, saveMigration bool, runningRoot string) (
 	return snapshot, nil
 }
 
+// persistSnapshot 保存配置快照，并更新其版本标识。
 func persistSnapshot(ctx context.Context, snapshot *Snapshot) error {
 	data, err := yaml.Marshal(configForStorage(snapshot))
 	if err != nil {
@@ -92,6 +93,7 @@ func persistSnapshot(ctx context.Context, snapshot *Snapshot) error {
 
 // ─── 辅助函数 ───
 
+// configForStorage 将运行时快照转换为存储结构，根目录下的绝对路径还原为相对路径。
 func configForStorage(snapshot *Snapshot) *Config {
 	root := snapshot.Server.RootDirectory
 	// 仅复制需要还原路径的值，运行时快照保留绝对路径。
@@ -140,6 +142,7 @@ var revisionKey = sync.OnceValue(func() []byte {
 	return key
 })
 
+// configRevision 计算配置内容的版本标识；使用 HMAC，避免由版本推测配置内容。
 func configRevision(data []byte) string {
 	mac := hmac.New(sha256.New, revisionKey())
 	_, _ = mac.Write(data)

@@ -15,11 +15,16 @@ import (
 var ReloadCh = make(chan struct{}, 1)
 
 var (
-	store       cstore.Store
-	storeKey    string
-	document    *cstore.Document
+	// store 是当前配置存储。
+	store cstore.Store
+	// storeKey 是配置在存储中的键。
+	storeKey string
+	// document 是已加载的配置文档，用于检测并发修改。
+	document *cstore.Document
+	// watchCancel 停止监听配置变更。
 	watchCancel context.CancelFunc
-	watchWG     sync.WaitGroup
+	// watchWG 等待监听协程退出。
+	watchWG sync.WaitGroup
 )
 
 // Init 读取集群模式与配置存储地址，初始化配置源并启动变更监听。
@@ -95,6 +100,7 @@ func OpenDataWithIdentityAt[T any](file, root string) (*cstore.TypedStore[T], st
 
 // ─── 辅助函数 ───
 
+// watchConfigChanges 监听配置存储变更并触发重载，存储不支持监听时不启动。
 func watchConfigChanges(ctx context.Context) {
 	ch := store.Watch(ctx, storeKey)
 	if ch == nil {

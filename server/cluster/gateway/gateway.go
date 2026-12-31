@@ -40,6 +40,7 @@ type Options struct {
 	Bootstrap func(r *http.Request) (int, []byte, error)
 }
 
+// gateway 持有依赖，提供节点管理与代理的处理函数。
 type gateway struct {
 	Options
 
@@ -70,27 +71,7 @@ func Handler(opt Options) http.Handler {
 	})
 }
 
-// newUpstreamProxy 创建转发到中控自己 isrvd 的反向代理。
-func newUpstreamProxy(upstream *url.URL, userHeader string) *httputil.ReverseProxy {
-	return &httputil.ReverseProxy{
-		Rewrite: func(pr *httputil.ProxyRequest) {
-			pr.SetURL(upstream)
-			pr.SetXForwarded()
-			if user := pr.In.Header.Get(userHeader); user != "" {
-				pr.Out.Header.Set(userHeader, user)
-			}
-		},
-		FlushInterval: -1, // SSE、日志流与 WebSocket 需要立即刷新
-		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			if errors.Is(err, context.Canceled) {
-				return
-			}
-			logman.Warn("转发到中控 isrvd 失败", "path", r.URL.Path, "error", err)
-			fail(w, r, http.StatusBadGateway, "中控 isrvd 不可用")
-		},
-	}
-}
-
+// routes 注册中控的节点管理、节点接入与节点代理路由。
 func (g *gateway) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	for _, route := range PermissionRoutes() {
@@ -117,6 +98,7 @@ func (g *gateway) routes() *http.ServeMux {
 	return mux
 }
 
+// initPermissions 用业务路由键构建权限匹配表，并记录可转发到节点的模块；账户、AI 助手与节点管理由中控处理。
 func (g *gateway) initPermissions(keys []string) {
 	g.permissions = http.NewServeMux()
 	g.keys = make(map[string]string, len(keys))
@@ -137,6 +119,7 @@ func (g *gateway) initPermissions(keys []string) {
 	}
 }
 
+// routeKey 返回请求对应的业务路由键，路径不规范或方法不一致时返回空。
 func (g *gateway) routeKey(r *http.Request) string {
 	// 使用与本机一致的解码路径，不让 ServeMux 自动清理路径或按原始转义分段。
 	if path.Clean(r.URL.Path) != r.URL.Path {
@@ -151,4 +134,27 @@ func (g *gateway) routeKey(r *http.Request) string {
 		return ""
 	}
 	return key
+}
+
+// ─── 辅助函数 ───
+
+// newUpstreamProxy 创建转发到中控自己 isrvd 的反向代理。
+func newUpstreamProxy(upstream *url.URL, userHeader string) *httputil.ReverseProxy {
+	return &httputil.ReverseProxy{
+		Rewrite: func(pr *httputil.ProxyRequest) {
+			pr.SetURL(upstream)
+			pr.SetXForwarded()
+			if user := pr.In.Header.Get(userHeader); user != "" {
+				pr.Out.Header.Set(userHeader, user)
+			}
+		},
+		FlushInterval: -1, // SSE、日志流与 WebSocket 需要立即刷新
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			if errors.Is(err, context.Canceled) {
+				return
+			}
+			logman.Warn("转发到中控 isrvd 失败", "path", r.URL.Path, "error", err)
+			fail(w, r, http.StatusBadGateway, "中控 isrvd 不可用")
+		},
+	}
 }

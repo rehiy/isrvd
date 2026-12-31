@@ -12,10 +12,12 @@ import (
 	"sync"
 )
 
+// 端口转发支持的协议。
 const (
 	TCP = "tcp"
 	UDP = "udp"
 
+	// maxTargetLen 是目标地址的长度上限。
 	maxTargetLen = 200
 )
 
@@ -136,6 +138,8 @@ func RelayTCP(a, b net.Conn) {
 	_ = a.Close()
 	_ = b.Close()
 }
+
+// ─── 辅助函数 ───
 
 // closeWrite 半关闭写端；隧道流（yamux）的 Close 本身就是半关闭。
 func closeWrite(c net.Conn) {

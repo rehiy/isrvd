@@ -10,11 +10,6 @@ import (
 	"isrvd/server/cluster/tunnel"
 )
 
-// editablePortMaps 排除没有显式监听地址的旧规则，避免编辑时意外启用。
-func editablePortMaps(rules []PortMap) []PortMap {
-	return slices.DeleteFunc(slices.Clone(rules), func(rule PortMap) bool { return !rule.hasStoredBind() })
-}
-
 // NodePortMapUpdate 整体替换节点的端口转发规则。先绑定端口，保存成功后开始转发。
 // 修改到重叠地址时先释放旧监听，失败时尝试恢复。
 func (s *Service) NodePortMapUpdate(ctx context.Context, id string, req *PortMapRequest) (*NodeInfo, error) {
@@ -158,4 +153,11 @@ func (s *Service) portmapRestore() {
 			}
 		}
 	}
+}
+
+// ─── 辅助函数 ───
+
+// editablePortMaps 排除没有显式监听地址的旧规则，避免编辑时意外启用。
+func editablePortMaps(rules []PortMap) []PortMap {
+	return slices.DeleteFunc(slices.Clone(rules), func(rule PortMap) bool { return !rule.hasStoredBind() })
 }

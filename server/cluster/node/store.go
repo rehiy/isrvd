@@ -12,6 +12,7 @@ import (
 	"isrvd/server/config"
 )
 
+// nodeListFile 是节点列表在数据目录中的文件名。
 const nodeListFile = "node-list.yml"
 
 // nodeStore 带互斥的类型化列表。持久化交给业务数据存储（config.OpenData），
@@ -22,6 +23,7 @@ type nodeStore struct {
 	items []*Node
 }
 
+// newNodeStore 打开节点存储并加载已有节点。
 func newNodeStore(root string) (*nodeStore, error) {
 	ts, err := config.OpenDataAt[[]*Node](nodeListFile, root)
 	if err != nil {
@@ -111,6 +113,7 @@ func (s *nodeStore) update(ctx context.Context, id string, fn func(*Node) error)
 	return updated, nil
 }
 
+// remove 删除节点并落盘，不存在时返回 ErrNotFound。
 func (s *nodeStore) remove(ctx context.Context, id string) error {
 	return s.mutate(ctx, func(items []*Node) ([]*Node, error) {
 		i := slices.IndexFunc(items, func(item *Node) bool {
@@ -140,6 +143,7 @@ func (s *nodeStore) mutate(ctx context.Context, fn func(items []*Node) ([]*Node,
 
 // ─── 辅助函数 ───
 
+// cloneNode 复制节点及其端口转发规则。
 func cloneNode(item *Node) *Node {
 	c := *item
 	c.PortMaps = slices.Clone(item.PortMaps)

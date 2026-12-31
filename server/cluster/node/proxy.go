@@ -14,6 +14,7 @@ import (
 	"isrvd/server/i18n"
 )
 
+// errOffline 表示目标节点当前没有连接。
 var errOffline = errors.New("节点离线")
 
 // ProxyServe 把请求原样转发到指定节点（含流式响应与 WebSocket 升级）。
@@ -36,22 +37,6 @@ func (s *Service) ProxyServe(w http.ResponseWriter, r *http.Request, id string) 
 	return false
 }
 
-func proxyUpgrade(proxy *httputil.ReverseProxy, w http.ResponseWriter, r *http.Request) bool {
-	upgraded := false
-	requestProxy := *proxy
-	requestProxy.ModifyResponse = func(resp *http.Response) error {
-		upgraded = resp.StatusCode == http.StatusSwitchingProtocols
-		return proxy.ModifyResponse(resp)
-	}
-	// ReverseProxy 把劫持、握手写入和刷新失败交给 ErrorHandler；握手后的断流不走这里。
-	requestProxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
-		upgraded = false
-		proxy.ErrorHandler(w, r, err)
-	}
-	requestProxy.ServeHTTP(w, r)
-	return upgraded
-}
-
 // Fetch 经隧道对节点发起一次 GET 请求并返回响应体（最多 1 MiB）。
 func (s *Service) Fetch(ctx context.Context, id, path string) ([]byte, error) {
 	c, err := s.connFor(id)
@@ -67,6 +52,25 @@ func (s *Service) Fetch(ctx context.Context, id, path string) ([]byte, error) {
 		return nil, fmt.Errorf("节点返回 HTTP %d", resp.StatusCode)
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+}
+
+// ─── 辅助函数 ───
+
+// proxyUpgrade 代理升级请求，返回是否完成 101 握手。
+func proxyUpgrade(proxy *httputil.ReverseProxy, w http.ResponseWriter, r *http.Request) bool {
+	upgraded := false
+	requestProxy := *proxy
+	requestProxy.ModifyResponse = func(resp *http.Response) error {
+		upgraded = resp.StatusCode == http.StatusSwitchingProtocols
+		return proxy.ModifyResponse(resp)
+	}
+	// ReverseProxy 把劫持、握手写入和刷新失败交给 ErrorHandler；握手后的断流不走这里。
+	requestProxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+		upgraded = false
+		proxy.ErrorHandler(w, r, err)
+	}
+	requestProxy.ServeHTTP(w, r)
+	return upgraded
 }
 
 // newProxy 创建指向单个节点的反向代理；
@@ -91,8 +95,7 @@ func newProxy(transport *http.Transport) *httputil.ReverseProxy {
 	}
 }
 
-// ─── 辅助函数 ───
-
+// proxyError 将节点代理错误映射为 502 或 504，浏览器已断开时不响应。
 func proxyError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, context.Canceled) {
 		return // 浏览器已断开，无需响应
@@ -105,6 +108,7 @@ func proxyError(w http.ResponseWriter, r *http.Request, err error) {
 	writeError(w, r, status, message)
 }
 
+// writeError 返回 JSON 错误响应。
 func writeError(w http.ResponseWriter, r *http.Request, status int, message string) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)

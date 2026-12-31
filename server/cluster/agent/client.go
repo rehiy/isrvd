@@ -16,6 +16,7 @@ import (
 	"isrvd/server/cluster/tunnel"
 )
 
+// logger 输出节点接入日志。
 var logger = logman.Named("node")
 
 // Options 受管机隧道客户端配置
@@ -41,6 +42,7 @@ func New(opt Options) *Client {
 	return a
 }
 
+// retryDelay 是中控拒绝接入后再次尝试的间隔。
 const retryDelay = time.Minute
 
 // Run 阻塞运行常连循环，ctx 取消后返回
@@ -99,6 +101,69 @@ func (a *Client) serve(sess *wstunnel.Session) {
 	}
 }
 
+// bufConn 让已偷看首字节的连接继续经 bufio 读取，不丢失缓冲内的数据。
+type bufConn struct {
+	net.Conn
+	r *bufio.Reader
+}
+
+// Read 先读出握手时已缓冲的数据，再读底层连接。
+func (c *bufConn) Read(p []byte) (int, error) {
+	return c.r.Read(p)
+}
+
+// streamListener 把已分流的 HTTP 流交给 http.Server。
+type streamListener struct {
+	ch   chan net.Conn
+	done chan struct{}
+	once sync.Once
+}
+
+// push 将隧道流交给 Accept，监听已关闭时直接关闭该流。
+func (l *streamListener) push(c net.Conn) {
+	select {
+	case l.ch <- c:
+	case <-l.done:
+		_ = c.Close()
+	}
+}
+
+// Accept 等待中控打开的下一条连接，监听关闭后返回 net.ErrClosed。
+func (l *streamListener) Accept() (net.Conn, error) {
+	select {
+	case c := <-l.ch:
+		return c, nil
+	case <-l.done:
+		return nil, net.ErrClosed
+	}
+}
+
+// Close 停止接收连接，可重复调用。
+func (l *streamListener) Close() error {
+	l.once.Do(func() { close(l.done) })
+	return nil
+}
+
+// Addr 返回占位地址，仅用于满足 net.Listener。
+func (l *streamListener) Addr() net.Addr {
+	return streamAddr("wstunnel")
+}
+
+// streamAddr 是没有真实网络地址的占位地址。
+type streamAddr string
+
+// Network 实现 net.Addr。
+func (a streamAddr) Network() string {
+	return "wstunnel"
+}
+
+// String 实现 net.Addr。
+func (a streamAddr) String() string {
+	return string(a)
+}
+
+// ─── 辅助函数 ───
+
 // dispatchStream 按首字节区分 HTTP 流与端口转发流。
 func dispatchStream(conn net.Conn, httpConns *streamListener) {
 	r := bufio.NewReader(conn)
@@ -114,56 +179,4 @@ func dispatchStream(conn net.Conn, httpConns *streamListener) {
 		return
 	}
 	httpConns.push(&bufConn{Conn: conn, r: r})
-}
-
-// bufConn 让已偷看首字节的连接继续经 bufio 读取，不丢失缓冲内的数据。
-type bufConn struct {
-	net.Conn
-	r *bufio.Reader
-}
-
-func (c *bufConn) Read(p []byte) (int, error) {
-	return c.r.Read(p)
-}
-
-// streamListener 把已分流的 HTTP 流交给 http.Server。
-type streamListener struct {
-	ch   chan net.Conn
-	done chan struct{}
-	once sync.Once
-}
-
-func (l *streamListener) push(c net.Conn) {
-	select {
-	case l.ch <- c:
-	case <-l.done:
-		_ = c.Close()
-	}
-}
-
-func (l *streamListener) Accept() (net.Conn, error) {
-	select {
-	case c := <-l.ch:
-		return c, nil
-	case <-l.done:
-		return nil, net.ErrClosed
-	}
-}
-
-func (l *streamListener) Close() error {
-	l.once.Do(func() { close(l.done) })
-	return nil
-}
-
-func (l *streamListener) Addr() net.Addr {
-	return streamAddr("wstunnel")
-}
-
-type streamAddr string
-
-func (a streamAddr) Network() string {
-	return "wstunnel"
-}
-func (a streamAddr) String() string {
-	return string(a)
 }

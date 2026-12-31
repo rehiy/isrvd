@@ -56,6 +56,7 @@ type statusRecorder struct {
 	hijacked bool
 }
 
+// WriteHeader 记录最终状态码，重复写入或连接已接管时忽略。
 func (s *statusRecorder) WriteHeader(code int) {
 	if s.status != 0 || s.hijacked {
 		return
@@ -67,6 +68,7 @@ func (s *statusRecorder) WriteHeader(code int) {
 	s.ResponseWriter.WriteHeader(code)
 }
 
+// Write 未显式设置状态码时按 200 记录。
 func (s *statusRecorder) Write(b []byte) (int, error) {
 	if s.status == 0 {
 		s.WriteHeader(http.StatusOK)
@@ -74,6 +76,7 @@ func (s *statusRecorder) Write(b []byte) (int, error) {
 	return s.ResponseWriter.Write(b)
 }
 
+// Hijack 接管底层连接，成功后不再记录状态码。
 func (s *statusRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	conn, rw, err := http.NewResponseController(s.ResponseWriter).Hijack()
 	if err != nil {
@@ -91,6 +94,7 @@ func (s *statusRecorder) MarkUpgrade() {
 	}
 }
 
+// Unwrap 供 http.ResponseController 取得底层写入器。
 func (s *statusRecorder) Unwrap() http.ResponseWriter {
 	return s.ResponseWriter
 }
