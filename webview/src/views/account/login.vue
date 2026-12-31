@@ -230,7 +230,7 @@ export default toNative(Login)
           <label for="password" class="form-label">
             {{ $t('密码') }}
           </label>
-          <div class="login-input-frame flex items-center gap-1">
+          <div class="login-input-frame">
             <div class="login-input-icon">
               <i class="fas fa-lock" aria-hidden="true"></i>
             </div>
@@ -245,13 +245,13 @@ export default toNative(Login)
               :spellcheck="false"
               :enterkeyhint="twoFactorRequired ? 'next' : 'done'"
               required
-              class="input min-w-0 pl-11"
+              class="input pl-11 pr-12"
               :placeholder="$t('请输入密码')"
               @input="resetTwoFactor"
             >
             <button
               type="button"
-              class="btn-icon btn-icon-slate size-11 shrink-0"
+              class="btn-icon btn-icon-slate absolute top-1/2 right-1 size-11 -translate-y-1/2"
               :aria-label="$t('显示密码')"
               :aria-pressed="passwordVisible"
               @click="passwordVisible = !passwordVisible"
