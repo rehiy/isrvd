@@ -1,4 +1,6 @@
-@import "tailwindcss";
+/* 只从源码与入口页提取工具类，不扫描规范文档、脚本和测试 */
+@import "tailwindcss" source("../");
+@source "../../index.html";
 
 /* 共用变量与全局基础、默认浅色变量 */
 @import "./base.css";
