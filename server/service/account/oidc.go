@@ -21,12 +21,18 @@ import (
 )
 
 const (
-	oidcStateTTL              = 10 * time.Minute
-	oidcLoginCodeTTL          = 2 * time.Minute
-	oidcProviderTTL           = 10 * time.Minute
-	oidcStateMaxSize          = 1000
-	oidcLoginCodeMaxSize      = 1000
-	oidcLoginCodeMaxPerMember = 10
+	// oidcStateTTL 是登录请求从发起到回调的有效期。
+	oidcStateTTL = 10 * time.Minute
+	// oidcLoginCodeTTL 是一次性登录码的有效期。
+	oidcLoginCodeTTL = 2 * time.Minute
+	// oidcProviderTTL 是提供者元数据的缓存时间。
+	oidcProviderTTL = 10 * time.Minute
+	// oidcStateMaxSize 是待回调登录请求的数量上限。
+	oidcStateMaxSize = 1000
+	// oidcLoginCodeMaxSize 是未使用登录码的数量上限。
+	oidcLoginCodeMaxSize = 1000
+	// oidcLoginCodeMaxPerUser 是单个成员未使用登录码的数量上限。
+	oidcLoginCodeMaxPerUser = 10
 )
 
 // ─── 公开业务方法 ──────────
@@ -162,7 +168,7 @@ func (s *Service) OIDCCallback(ctx context.Context, query url.Values, browser st
 			memberCodes++
 		}
 	}
-	if len(s.oidcLoginCodes) >= oidcLoginCodeMaxSize || memberCodes >= oidcLoginCodeMaxPerMember {
+	if len(s.oidcLoginCodes) >= oidcLoginCodeMaxSize || memberCodes >= oidcLoginCodeMaxPerUser {
 		return "", errors.New("OIDC 登录请求过多，请稍后重试")
 	}
 	s.oidcLoginCodes[loginCode] = oidcLoginCode{Username: username, Browser: binding, ExpiresAt: now.Add(oidcLoginCodeTTL)}
@@ -194,6 +200,7 @@ type oidcProviderCache struct {
 	expiresAt time.Time
 }
 
+// get 返回缓存的 OIDC Provider，过期或 issuer 变更时重新发现。
 func (c *oidcProviderCache) get(ctx context.Context, issuerURL string) (*oidc.Provider, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

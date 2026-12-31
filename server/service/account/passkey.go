@@ -56,8 +56,8 @@ type PasskeyBeginData struct {
 	Options   any    `json:"options"`   // WebAuthn 选项（传递给浏览器 API）
 }
 
-// PasskeyRegistrationBegin 开始 Passkey 注册
-func (s *Service) PasskeyRegistrationBegin(username, displayName string) (*PasskeyBeginData, error) {
+// PasskeyRegisterBegin 开始 Passkey 注册
+func (s *Service) PasskeyRegisterBegin(username, displayName string) (*PasskeyBeginData, error) {
 	if !s.PasskeyEnabled() {
 		return nil, fmt.Errorf("Passkey 未启用")
 	}
@@ -83,8 +83,8 @@ func (s *Service) PasskeyRegistrationBegin(username, displayName string) (*Passk
 	return &PasskeyBeginData{SessionID: sessionID, Options: options}, nil
 }
 
-// PasskeyRegistrationFinish 完成 Passkey 注册，直接从 r 读取凭证数据
-func (s *Service) PasskeyRegistrationFinish(r *http.Request, username, sessionID string) error {
+// PasskeyRegisterFinish 完成 Passkey 注册，直接从 r 读取凭证数据
+func (s *Service) PasskeyRegisterFinish(r *http.Request, username, sessionID string) error {
 	session := s.passkeyStore.pop(sessionID)
 	if session == nil {
 		return fmt.Errorf("注册会话不存在或已过期")
@@ -194,8 +194,9 @@ func (s *Service) PasskeyLoginFinish(r *http.Request, sessionID string) (*LoginR
 	}
 
 	var (
-		username string
-		credID   []byte
+		username   string
+		credential *webauthn.Credential
+		err        error
 	)
 
 	if session.Username != "" {
@@ -204,19 +205,10 @@ func (s *Service) PasskeyLoginFinish(r *http.Request, sessionID string) (*LoginR
 		if !exists {
 			return nil, fmt.Errorf("用户不存在")
 		}
-		credential, err := s.webAuthn.FinishLogin(s.buildPasskeyUser(username, member), session.Data, r)
-		if err != nil {
-			return nil, fmt.Errorf("验证失败: %w", err)
-		}
-		credID = credential.ID
-
-		credIDStr := base64.RawURLEncoding.EncodeToString(credID)
-		if err := s.verifyAndUpdateCredentialState(r.Context(), username, credIDStr, credential.Authenticator.SignCount, credential.Flags.BackupState); err != nil {
-			return nil, err
-		}
+		credential, err = s.webAuthn.FinishLogin(s.buildPasskeyUser(username, member), session.Data, r)
 	} else {
 		// Discoverable login：通过 credIndex 查找用户
-		credential, err := s.webAuthn.FinishDiscoverableLogin(func(rawID, _ []byte) (webauthn.User, error) {
+		credential, err = s.webAuthn.FinishDiscoverableLogin(func(rawID, _ []byte) (webauthn.User, error) {
 			s.indexMu.RLock()
 			uname, ok := s.credIndex[base64.RawURLEncoding.EncodeToString(rawID)]
 			s.indexMu.RUnlock()
@@ -230,15 +222,13 @@ func (s *Service) PasskeyLoginFinish(r *http.Request, sessionID string) (*LoginR
 			}
 			return s.buildPasskeyUser(uname, member), nil
 		}, session.Data, r)
-		if err != nil {
-			return nil, fmt.Errorf("验证失败: %w", err)
-		}
-		credID = credential.ID
-
-		credIDStr := base64.RawURLEncoding.EncodeToString(credID)
-		if err := s.verifyAndUpdateCredentialState(r.Context(), username, credIDStr, credential.Authenticator.SignCount, credential.Flags.BackupState); err != nil {
-			return nil, err
-		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("验证失败: %w", err)
+	}
+	credID := base64.RawURLEncoding.EncodeToString(credential.ID)
+	if err := s.commitCredentialState(r.Context(), username, credID, credential.Authenticator.SignCount, credential.Flags.BackupState); err != nil {
+		return nil, err
 	}
 
 	resp, err := s.issueLoginToken(config.Current(), username)
@@ -249,8 +239,8 @@ func (s *Service) PasskeyLoginFinish(r *http.Request, sessionID string) (*LoginR
 	return resp, nil
 }
 
-// PasskeyCredentialList 查询用户的 Passkey 凭证列表
-func (s *Service) PasskeyCredentialList(username string) ([]*config.PasskeyCredential, error) {
+// PasskeyList 查询用户的 Passkey 凭证列表
+func (s *Service) PasskeyList(username string) ([]*config.PasskeyCredential, error) {
 	member, exists := config.Current().Members[username]
 	if !exists {
 		return nil, fmt.Errorf("用户不存在")
@@ -265,8 +255,8 @@ func (s *Service) PasskeyCredentialList(username string) ([]*config.PasskeyCrede
 	return result, nil
 }
 
-// PasskeyCredentialDelete 删除用户的指定 Passkey 凭证
-func (s *Service) PasskeyCredentialDelete(ctx context.Context, username, credentialID string) error {
+// PasskeyDelete 删除用户的指定 Passkey 凭证
+func (s *Service) PasskeyDelete(ctx context.Context, username, credentialID string) error {
 	s.credentialMu.Lock()
 	defer s.credentialMu.Unlock()
 	if err := config.Update(ctx, func(draft *config.Snapshot) error {
@@ -297,8 +287,8 @@ func (s *Service) PasskeyCredentialDelete(ctx context.Context, username, credent
 	return nil
 }
 
-// PasskeyCredentialNameUpdate 更新凭证显示名称
-func (s *Service) PasskeyCredentialNameUpdate(ctx context.Context, username, credentialID, displayName string) error {
+// PasskeyRename 更新凭证显示名称
+func (s *Service) PasskeyRename(ctx context.Context, username, credentialID, displayName string) error {
 	return config.Update(ctx, func(draft *config.Snapshot) error {
 		member, exists := draft.Members[username]
 		if !exists {
@@ -324,20 +314,28 @@ type passkeyUser struct {
 	credentials []webauthn.Credential
 }
 
+// WebAuthnID 实现 webauthn.User。
 func (u *passkeyUser) WebAuthnID() []byte {
 	return u.id
 }
+
+// WebAuthnName 实现 webauthn.User。
 func (u *passkeyUser) WebAuthnName() string {
 	return u.name
 }
+
+// WebAuthnDisplayName 实现 webauthn.User。
 func (u *passkeyUser) WebAuthnDisplayName() string {
 	return u.displayName
 }
+
+// WebAuthnCredentials 实现 webauthn.User。
 func (u *passkeyUser) WebAuthnCredentials() []webauthn.Credential {
 	return u.credentials
 }
 
-func (s *Service) verifyAndUpdateCredentialState(ctx context.Context, username, credIDStr string, signCount uint32, backupState bool) error {
+// commitCredentialState 校验签名计数未回退（疑似克隆则拒绝）后保存凭据状态。
+func (s *Service) commitCredentialState(ctx context.Context, username, credIDStr string, signCount uint32, backupState bool) error {
 	s.credentialMu.Lock()
 	defer s.credentialMu.Unlock()
 
@@ -358,7 +356,7 @@ func (s *Service) verifyAndUpdateCredentialState(ctx context.Context, username, 
 	return nil
 }
 
-// updateCredentialState 持久化认证器签名计数与备份状态。调用前须持有 indexMu 写锁。
+// updateCredentialState 持久化认证器签名计数与备份状态。调用前须持有 credentialMu。
 func (s *Service) updateCredentialState(ctx context.Context, username, credIDStr string, signCount uint32, backupState bool) error {
 	snapshot := config.Current()
 	member := snapshot.Members[username]

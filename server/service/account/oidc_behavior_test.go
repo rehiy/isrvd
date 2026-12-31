@@ -269,7 +269,7 @@ func TestOIDCStateAndCodeLimits(t *testing.T) {
 		count          int
 	}{
 		{"global limit", "alice", oidcLoginCodeMaxSize},
-		{"member limit", "bob", oidcLoginCodeMaxPerMember},
+		{"member limit", "bob", oidcLoginCodeMaxPerUser},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := oidcService(f)

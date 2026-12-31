@@ -11,6 +11,7 @@ import (
 	"isrvd/server/config"
 )
 
+// totpIssuer 是验证器应用中显示的签发方名称。
 const totpIssuer = "iSrvd"
 
 // TwoFactorStatusResponse 二次验证状态

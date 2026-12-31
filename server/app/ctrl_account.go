@@ -30,9 +30,9 @@ func (app *App) defineAccountRoutes() []Route {
 		// Passkey 注册/绑定（需要 account 模块对应路由权限，可按成员授权/撤销）
 		{Method: "POST", Path: "/account/passkey/register/begin", Handler: app.accountPasskeyRegisterBegin, Module: "account", Label: "开始 Passkey 绑定"},
 		{Method: "POST", Path: "/account/passkey/register/finish", Handler: app.accountPasskeyRegisterFinish, Module: "account", Label: "完成 Passkey 绑定"},
-		{Method: "GET", Path: "/account/passkey/credentials", Handler: app.accountPasskeyCredentialList, Module: "account", Label: "查询 Passkey 凭证列表"},
-		{Method: "PUT", Path: "/account/passkey/credential/:id", Handler: app.accountPasskeyCredentialNameUpdate, Module: "account", Label: "重命名 Passkey 凭证"},
-		{Method: "DELETE", Path: "/account/passkey/credential/:id", Handler: app.accountPasskeyCredentialDelete, Module: "account", Label: "删除 Passkey 凭证"},
+		{Method: "GET", Path: "/account/passkey/credentials", Handler: app.accountPasskeyList, Module: "account", Label: "查询 Passkey 凭证列表"},
+		{Method: "PUT", Path: "/account/passkey/credential/:id", Handler: app.accountPasskeyRename, Module: "account", Label: "重命名 Passkey 凭证"},
+		{Method: "DELETE", Path: "/account/passkey/credential/:id", Handler: app.accountPasskeyDelete, Module: "account", Label: "删除 Passkey 凭证"},
 		// OIDC 登录
 		{Method: "GET", Path: "/account/oidc/login", Handler: app.accountOIDCLogin, Module: "account", Label: "发起 OIDC 登录", Access: AccessAnon},
 		{Method: "GET", Path: "/account/oidc/callback", Handler: app.accountOIDCCallback, Module: "account", Label: "处理 OIDC 回调", Access: AccessAnon},
@@ -78,7 +78,7 @@ func (app *App) accountPasskeyRegisterBegin(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	resp, err := app.accountSvc.PasskeyRegistrationBegin(c.GetString("username"), req.DisplayName)
+	resp, err := app.accountSvc.PasskeyRegisterBegin(c.GetString("username"), req.DisplayName)
 	if err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
@@ -94,7 +94,7 @@ func (app *App) accountPasskeyRegisterFinish(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, "缺少 sessionId")
 		return
 	}
-	if err := app.accountSvc.PasskeyRegistrationFinish(c.Request, c.GetString("username"), sessionID); err != nil {
+	if err := app.accountSvc.PasskeyRegisterFinish(c.Request, c.GetString("username"), sessionID); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -134,32 +134,6 @@ func (app *App) accountPasskeyLoginFinish(c *gin.Context) {
 	respondSuccess(c, "登录成功", resp)
 }
 
-func oidcBrowserCookie(c *gin.Context) http.Cookie {
-	cookie := http.Cookie{
-		Name: "isrvd-oidc-browser", Path: "/", MaxAge: 12 * 60,
-		HttpOnly: true, Secure: oidcCookieSecure(c), SameSite: http.SameSiteLaxMode,
-	}
-	if cookie.Secure {
-		cookie.Name = "__Host-" + cookie.Name
-	}
-	value, _ := c.Cookie(cookie.Name)
-	if decoded, err := base64.RawURLEncoding.DecodeString(value); err == nil && len(decoded) == 32 {
-		cookie.Value = value
-	}
-	return cookie
-}
-
-func oidcCookieSecure(c *gin.Context) bool {
-	if c.Request.TLS != nil {
-		return true
-	}
-	if oidcConfig := config.Current().OIDC; oidcConfig != nil {
-		redirect, err := url.Parse(oidcConfig.RedirectURL)
-		return err == nil && redirect.Scheme == "https"
-	}
-	return false
-}
-
 // accountOIDCLogin 跳转到 OIDC Provider 登录页
 func (app *App) accountOIDCLogin(c *gin.Context) {
 	cookie := oidcBrowserCookie(c)
@@ -176,21 +150,6 @@ func (app *App) accountOIDCLogin(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	http.SetCookie(c.Writer, &cookie)
 	c.Redirect(http.StatusFound, loginURL)
-}
-
-func oidcReturnPath(conf *config.OIDCConfig) string {
-	if conf == nil {
-		return "/"
-	}
-	redirect, err := url.Parse(conf.RedirectURL)
-	if err != nil {
-		return "/"
-	}
-	prefix, ok := strings.CutSuffix(redirect.Path, "/api/account/oidc/callback")
-	if !ok || prefix == "/" || !strings.HasPrefix(prefix, "/") || path.Clean(prefix) != prefix || strings.Contains(prefix, `\`) {
-		return "/"
-	}
-	return (&url.URL{Path: prefix + "/"}).EscapedPath()
 }
 
 // accountOIDCCallback 处理 OIDC Provider 回调
@@ -360,15 +319,15 @@ func (app *App) accountMemberDelete(c *gin.Context) {
 	respondSuccess(c, "成员删除成功", nil)
 }
 
-// accountPasskeyCredentialList 查询当前用户的 Passkey 凭证列表
-func (app *App) accountPasskeyCredentialList(c *gin.Context) {
+// accountPasskeyList 查询当前用户的 Passkey 凭证列表
+func (app *App) accountPasskeyList(c *gin.Context) {
 	username := c.GetString("username")
-	credentials, err := app.accountSvc.PasskeyCredentialList(username)
+	credentials, err := app.accountSvc.PasskeyList(username)
 	respondResultMsg(c, "查询成功", credentials, err)
 }
 
-// accountPasskeyCredentialNameUpdate 重命名当前用户的指定 Passkey 凭证
-func (app *App) accountPasskeyCredentialNameUpdate(c *gin.Context) {
+// accountPasskeyRename 重命名当前用户的指定 Passkey 凭证
+func (app *App) accountPasskeyRename(c *gin.Context) {
 	username := c.GetString("username")
 	credentialID := c.Param("id")
 	var req struct {
@@ -378,20 +337,66 @@ func (app *App) accountPasskeyCredentialNameUpdate(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := app.accountSvc.PasskeyCredentialNameUpdate(c.Request.Context(), username, credentialID, req.DisplayName); err != nil {
+	if err := app.accountSvc.PasskeyRename(c.Request.Context(), username, credentialID, req.DisplayName); err != nil {
 		respondNotFoundError(c, err, account.ErrPasskeyNotFound)
 		return
 	}
 	respondSuccess(c, "凭证重命名成功", nil)
 }
 
-// accountPasskeyCredentialDelete 删除当前用户的指定 Passkey 凭证
-func (app *App) accountPasskeyCredentialDelete(c *gin.Context) {
+// accountPasskeyDelete 删除当前用户的指定 Passkey 凭证
+func (app *App) accountPasskeyDelete(c *gin.Context) {
 	username := c.GetString("username")
 	credentialID := c.Param("id")
-	if err := app.accountSvc.PasskeyCredentialDelete(c.Request.Context(), username, credentialID); err != nil {
+	if err := app.accountSvc.PasskeyDelete(c.Request.Context(), username, credentialID); err != nil {
 		respondNotFoundError(c, err, account.ErrPasskeyNotFound)
 		return
 	}
 	respondSuccess(c, "凭证删除成功", nil)
+}
+
+// ─── 辅助函数 ───
+
+// oidcBrowserCookie 构造绑定 OIDC 登录流程的浏览器 Cookie，已有合法值时沿用。
+func oidcBrowserCookie(c *gin.Context) http.Cookie {
+	cookie := http.Cookie{
+		Name: "isrvd-oidc-browser", Path: "/", MaxAge: 12 * 60,
+		HttpOnly: true, Secure: oidcCookieSecure(c), SameSite: http.SameSiteLaxMode,
+	}
+	if cookie.Secure {
+		cookie.Name = "__Host-" + cookie.Name
+	}
+	value, _ := c.Cookie(cookie.Name)
+	if decoded, err := base64.RawURLEncoding.DecodeString(value); err == nil && len(decoded) == 32 {
+		cookie.Value = value
+	}
+	return cookie
+}
+
+// oidcCookieSecure 判断 Cookie 是否带 Secure：直连 TLS，或 OIDC 回调地址为 https。
+func oidcCookieSecure(c *gin.Context) bool {
+	if c.Request.TLS != nil {
+		return true
+	}
+	if oidcConfig := config.Current().OIDC; oidcConfig != nil {
+		redirect, err := url.Parse(oidcConfig.RedirectURL)
+		return err == nil && redirect.Scheme == "https"
+	}
+	return false
+}
+
+// oidcReturnPath 从 OIDC 回调地址推导前端部署子路径，无法安全识别时返回根路径。
+func oidcReturnPath(conf *config.OIDCConfig) string {
+	if conf == nil {
+		return "/"
+	}
+	redirect, err := url.Parse(conf.RedirectURL)
+	if err != nil {
+		return "/"
+	}
+	prefix, ok := strings.CutSuffix(redirect.Path, "/api/account/oidc/callback")
+	if !ok || prefix == "/" || !strings.HasPrefix(prefix, "/") || path.Clean(prefix) != prefix || strings.Contains(prefix, `\`) {
+		return "/"
+	}
+	return (&url.URL{Path: prefix + "/"}).EscapedPath()
 }

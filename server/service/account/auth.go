@@ -113,6 +113,7 @@ func (s *Service) Login(req LoginRequest) (*LoginResponse, error) {
 	return resp, nil
 }
 
+// issueLoginToken 按配置的有效期签发登录令牌。
 func (s *Service) issueLoginToken(snapshot *config.Snapshot, username string) (*LoginResponse, error) {
 	tokenStr, err := s.createJWT(snapshot, username, jwt.MapClaims{
 		"exp": time.Now().Add(time.Duration(snapshot.Server.JWTExpiration) * time.Second).Unix(),
@@ -170,6 +171,7 @@ func ServiceToken() (string, error) {
 	return (&Service{}).createJWT(snapshot, slices.Min(names), jwt.MapClaims{"type": "api", "name": "node-agent"})
 }
 
+// checkJWT 校验令牌的签名、用户及密码标识，返回用户名或拒绝原因。
 func (s *Service) checkJWT(snapshot *config.Snapshot, r *http.Request, allowQueryToken bool) (string, string) {
 	tokenStr := s.extractJWT(r, allowQueryToken)
 	if tokenStr == "" {
@@ -206,28 +208,6 @@ func (s *Service) checkJWT(snapshot *config.Snapshot, r *http.Request, allowQuer
 	}
 	return sub, ""
 }
-
-// ─── 代理 Header 登录 ────────────────
-
-// HeaderAuth 校验真实连接来源及 THA 用户，供单机应用和中控网关共用。
-func HeaderAuth(snapshot *config.Snapshot, r *http.Request) (string, string) {
-	if !headerSourceTrusted(snapshot, r) {
-		return "", "代理 Header 来源不可信"
-	}
-	return headerUsername(snapshot, r.Header.Get(snapshot.THA.HeaderName))
-}
-
-func headerUsername(snapshot *config.Snapshot, username string) (string, string) {
-	if username == "" {
-		return "", "代理 Header 缺失"
-	}
-	if _, exists := snapshot.Members[username]; !exists {
-		return "", "用户不存在"
-	}
-	return username, ""
-}
-
-// ─── 辅助函数 ───
 
 // createJWT 使用指定配置快照构造并签发 JWT。
 func (s *Service) createJWT(snapshot *config.Snapshot, username string, extra jwt.MapClaims) (string, error) {
@@ -271,6 +251,30 @@ func (s *Service) extractJWT(r *http.Request, allowQueryToken bool) string {
 	return ""
 }
 
+// ─── 代理 Header 登录 ────────────────
+
+// HeaderAuth 校验真实连接来源及 THA 用户，供单机应用和中控网关共用。
+func HeaderAuth(snapshot *config.Snapshot, r *http.Request) (string, string) {
+	if !headerSourceTrusted(snapshot, r) {
+		return "", "代理 Header 来源不可信"
+	}
+	return headerUsername(snapshot, r.Header.Get(snapshot.THA.HeaderName))
+}
+
+// ─── 辅助函数 ───
+
+// headerUsername 校验代理 Header 中的用户名，返回用户名或拒绝原因。
+func headerUsername(snapshot *config.Snapshot, username string) (string, string) {
+	if username == "" {
+		return "", "代理 Header 缺失"
+	}
+	if _, exists := snapshot.Members[username]; !exists {
+		return "", "用户不存在"
+	}
+	return username, ""
+}
+
+// headerSourceTrusted 判断请求的直连来源是否在可信网段内。
 func headerSourceTrusted(snapshot *config.Snapshot, r *http.Request) bool {
 	// 配置层已保证 TrustedCIDRs 非空（默认仅回环），这里不得退化为放行全部来源
 	ip := net.ParseIP(helper.RemoteHost(r))

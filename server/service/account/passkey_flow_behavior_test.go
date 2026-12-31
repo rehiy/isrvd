@@ -161,15 +161,15 @@ func TestPasskeyFullRegistrationAndLogin(t *testing.T) {
 	s := initPasskeyConfig(t)
 	auth := newVirtualAuthenticator(t)
 
-	begin, err := s.PasskeyRegistrationBegin("bob", "My Key")
+	begin, err := s.PasskeyRegisterBegin("bob", "My Key")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PasskeyRegistrationFinish(passkeyRequest(auth.registrationBody(t, passkeySessionChallenge(t, s, begin.SessionID))), "bob", begin.SessionID); err != nil {
+	if err := s.PasskeyRegisterFinish(passkeyRequest(auth.registrationBody(t, passkeySessionChallenge(t, s, begin.SessionID))), "bob", begin.SessionID); err != nil {
 		t.Fatalf("registration finish = %v", err)
 	}
 	credID := base64.RawURLEncoding.EncodeToString(auth.credID)
-	list, err := s.PasskeyCredentialList("bob")
+	list, err := s.PasskeyList("bob")
 	if err != nil || len(list) != 1 || list[0].IDBase64 != credID || list[0].DisplayName != "My Key" {
 		t.Fatalf("registered credentials = %+v (%v)", list, err)
 	}
@@ -204,24 +204,24 @@ func TestPasskeyFlowEdgeBranches(t *testing.T) {
 	credID := base64.RawURLEncoding.EncodeToString(auth.credID)
 
 	// An empty display name is derived from the credential ID.
-	begin, err := s.PasskeyRegistrationBegin("bob", "")
+	begin, err := s.PasskeyRegisterBegin("bob", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PasskeyRegistrationFinish(passkeyRequest(auth.registrationBody(t, passkeySessionChallenge(t, s, begin.SessionID))), "bob", begin.SessionID); err != nil {
+	if err := s.PasskeyRegisterFinish(passkeyRequest(auth.registrationBody(t, passkeySessionChallenge(t, s, begin.SessionID))), "bob", begin.SessionID); err != nil {
 		t.Fatalf("default display name registration = %v", err)
 	}
-	list, err := s.PasskeyCredentialList("bob")
+	list, err := s.PasskeyList("bob")
 	if err != nil || len(list) != 1 || !strings.HasPrefix(list[0].DisplayName, "Passkey #") {
 		t.Fatalf("default display name = %+v (%v)", list, err)
 	}
 
 	// Registering the same authenticator twice is rejected.
-	begin, err = s.PasskeyRegistrationBegin("bob", "duplicate")
+	begin, err = s.PasskeyRegisterBegin("bob", "duplicate")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PasskeyRegistrationFinish(passkeyRequest(auth.registrationBody(t, passkeySessionChallenge(t, s, begin.SessionID))), "bob", begin.SessionID); err == nil || !strings.Contains(err.Error(), "该凭证已注册") {
+	if err := s.PasskeyRegisterFinish(passkeyRequest(auth.registrationBody(t, passkeySessionChallenge(t, s, begin.SessionID))), "bob", begin.SessionID); err == nil || !strings.Contains(err.Error(), "该凭证已注册") {
 		t.Fatalf("duplicate registration = %v", err)
 	}
 
@@ -258,7 +258,7 @@ func TestPasskeyFlowEdgeBranches(t *testing.T) {
 	t.Cleanup(full.passkeyStore.Stop)
 	full.passkeyStore.sessions = store.sessions
 	full.initPasskey()
-	if _, err := full.PasskeyRegistrationBegin("bob", ""); err == nil || !strings.Contains(err.Error(), "会话过多") {
+	if _, err := full.PasskeyRegisterBegin("bob", ""); err == nil || !strings.Contains(err.Error(), "会话过多") {
 		t.Fatalf("registration with full store = %v", err)
 	}
 	if _, err := full.PasskeyLoginBegin("bob"); err == nil || !strings.Contains(err.Error(), "会话过多") {

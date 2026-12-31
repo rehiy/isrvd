@@ -100,12 +100,12 @@ func TestAccountPasskeyCredentialHandlerSuccessPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	params := gin.Params{{Key: "id", Value: credentialID}}
-	callWebssh(t, app, app.accountPasskeyCredentialList, http.MethodGet, "/api/account/passkey/credentials", nil, nil, http.StatusOK, credentialID)
-	callWebssh(t, app, app.accountPasskeyCredentialNameUpdate, http.MethodPut, "/api/account/passkey/credential/"+credentialID, `{}`, params, http.StatusBadRequest, "")
-	callWebssh(t, app, app.accountPasskeyCredentialNameUpdate, http.MethodPut, "/api/account/passkey/credential/"+credentialID, `{"displayName":"renamed"}`, params, http.StatusOK, "凭证重命名成功")
-	callWebssh(t, app, app.accountPasskeyCredentialNameUpdate, http.MethodPut, "/api/account/passkey/credential/missing", `{"displayName":"x"}`, gin.Params{{Key: "id", Value: "missing"}}, http.StatusNotFound, "")
-	callWebssh(t, app, app.accountPasskeyCredentialDelete, http.MethodDelete, "/api/account/passkey/credential/"+credentialID, nil, params, http.StatusOK, "凭证删除成功")
-	callWebssh(t, app, app.accountPasskeyCredentialDelete, http.MethodDelete, "/api/account/passkey/credential/"+credentialID, nil, params, http.StatusNotFound, "")
+	callWebssh(t, app, app.accountPasskeyList, http.MethodGet, "/api/account/passkey/credentials", nil, nil, http.StatusOK, credentialID)
+	callWebssh(t, app, app.accountPasskeyRename, http.MethodPut, "/api/account/passkey/credential/"+credentialID, `{}`, params, http.StatusBadRequest, "")
+	callWebssh(t, app, app.accountPasskeyRename, http.MethodPut, "/api/account/passkey/credential/"+credentialID, `{"displayName":"renamed"}`, params, http.StatusOK, "凭证重命名成功")
+	callWebssh(t, app, app.accountPasskeyRename, http.MethodPut, "/api/account/passkey/credential/missing", `{"displayName":"x"}`, gin.Params{{Key: "id", Value: "missing"}}, http.StatusNotFound, "")
+	callWebssh(t, app, app.accountPasskeyDelete, http.MethodDelete, "/api/account/passkey/credential/"+credentialID, nil, params, http.StatusOK, "凭证删除成功")
+	callWebssh(t, app, app.accountPasskeyDelete, http.MethodDelete, "/api/account/passkey/credential/"+credentialID, nil, params, http.StatusNotFound, "")
 }
 
 func TestAccountPasskeyHandlerErrorPaths(t *testing.T) {

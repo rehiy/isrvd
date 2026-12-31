@@ -11,7 +11,9 @@ import (
 )
 
 const (
-	passkeySessionMaxSize    = 100
+	// passkeySessionMaxSize 是进行中的注册与登录会话总数上限。
+	passkeySessionMaxSize = 100
+	// passkeySessionMaxPerUser 是单个用户进行中的会话数上限。
 	passkeySessionMaxPerUser = 5
 )
 
@@ -31,6 +33,7 @@ type passkeySessionStore struct {
 	done     chan struct{}
 }
 
+// newPasskeySessionStore 创建会话存储，并定期清理过期会话。
 func newPasskeySessionStore() *passkeySessionStore {
 	store := &passkeySessionStore{
 		sessions: make(map[string]*passkeySession),
@@ -63,6 +66,7 @@ func (s *passkeySessionStore) Stop() {
 	close(s.done)
 }
 
+// save 清理过期会话后保存；会话总数或单用户会话数达到上限时拒绝。
 func (s *passkeySessionStore) save(id string, sess *passkeySession) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

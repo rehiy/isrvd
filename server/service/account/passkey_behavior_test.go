@@ -89,12 +89,12 @@ func TestPasskeyRegistrationAndLoginBegin(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.PasskeyRegistrationBegin("missing", ""); err == nil || !strings.Contains(err.Error(), "用户不存在") {
+	if _, err := s.PasskeyRegisterBegin("missing", ""); err == nil || !strings.Contains(err.Error(), "用户不存在") {
 		t.Fatalf("unknown user = %v", err)
 	}
-	begin, err := s.PasskeyRegistrationBegin("bob", "My Key")
+	begin, err := s.PasskeyRegisterBegin("bob", "My Key")
 	if err != nil || begin == nil || begin.SessionID == "" || begin.Options == nil {
-		t.Fatalf("PasskeyRegistrationBegin = %+v, %v", begin, err)
+		t.Fatalf("PasskeyRegisterBegin = %+v, %v", begin, err)
 	}
 	if session := s.passkeyStore.pop(begin.SessionID); session == nil || session.Username != "bob" || session.DisplayName != "My Key" {
 		t.Fatalf("session = %+v", session)
@@ -112,7 +112,7 @@ func TestPasskeyRegistrationAndLoginBegin(t *testing.T) {
 	}
 	disabled := newPasskeyService()
 	t.Cleanup(disabled.passkeyStore.Stop)
-	if _, err := disabled.PasskeyRegistrationBegin("bob", ""); err == nil || !strings.Contains(err.Error(), "Passkey 未启用") {
+	if _, err := disabled.PasskeyRegisterBegin("bob", ""); err == nil || !strings.Contains(err.Error(), "Passkey 未启用") {
 		t.Fatalf("disabled registration = %v", err)
 	}
 	if _, err := disabled.PasskeyLoginBegin("bob"); err == nil || !strings.Contains(err.Error(), "Passkey 未启用") {
@@ -123,18 +123,18 @@ func TestPasskeyRegistrationAndLoginBegin(t *testing.T) {
 func TestPasskeyFinishErrorPaths(t *testing.T) {
 	s := initPasskeyConfig(t)
 	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{}`))
-	if err := s.PasskeyRegistrationFinish(r, "bob", "missing"); err == nil || !strings.Contains(err.Error(), "注册会话不存在") {
+	if err := s.PasskeyRegisterFinish(r, "bob", "missing"); err == nil || !strings.Contains(err.Error(), "注册会话不存在") {
 		t.Fatalf("missing registration session = %v", err)
 	}
 	if _, err := s.PasskeyLoginFinish(r, "missing"); err == nil || !strings.Contains(err.Error(), "登录会话不存在") {
 		t.Fatalf("missing login session = %v", err)
 	}
 	_ = s.passkeyStore.save("registration", &passkeySession{Username: "bob", ExpiresAt: time.Now().Add(time.Hour)})
-	if err := s.PasskeyRegistrationFinish(r, "alice", "registration"); err == nil || !strings.Contains(err.Error(), "不匹配") {
+	if err := s.PasskeyRegisterFinish(r, "alice", "registration"); err == nil || !strings.Contains(err.Error(), "不匹配") {
 		t.Fatalf("session user mismatch = %v", err)
 	}
 	_ = s.passkeyStore.save("registration", &passkeySession{Username: "bob", ExpiresAt: time.Now().Add(time.Hour)})
-	if err := s.PasskeyRegistrationFinish(r, "bob", "registration"); err == nil || !strings.Contains(err.Error(), "完成注册失败") {
+	if err := s.PasskeyRegisterFinish(r, "bob", "registration"); err == nil || !strings.Contains(err.Error(), "完成注册失败") {
 		t.Fatalf("invalid attestation = %v", err)
 	}
 	_ = s.passkeyStore.save("login", &passkeySession{Username: "bob", ExpiresAt: time.Now().Add(time.Hour)})
@@ -146,7 +146,7 @@ func TestPasskeyFinishErrorPaths(t *testing.T) {
 		t.Fatalf("invalid discoverable assertion = %v", err)
 	}
 	_ = s.passkeyStore.save("stranger-registration", &passkeySession{Username: "stranger", ExpiresAt: time.Now().Add(time.Hour)})
-	if err := s.PasskeyRegistrationFinish(r, "stranger", "stranger-registration"); err == nil || !strings.Contains(err.Error(), "用户不存在") {
+	if err := s.PasskeyRegisterFinish(r, "stranger", "stranger-registration"); err == nil || !strings.Contains(err.Error(), "用户不存在") {
 		t.Fatalf("removed registration user = %v", err)
 	}
 	_ = s.passkeyStore.save("gone-user", &passkeySession{Username: "stranger", ExpiresAt: time.Now().Add(time.Hour)})
@@ -158,19 +158,19 @@ func TestPasskeyFinishErrorPaths(t *testing.T) {
 func TestPasskeyCredentialManagement(t *testing.T) {
 	s := initPasskeyConfig(t)
 	const credID = "Y3JlZC1pZA"
-	if _, err := s.PasskeyCredentialList("missing"); err == nil {
+	if _, err := s.PasskeyList("missing"); err == nil {
 		t.Fatal("unknown member listed")
 	}
-	if list, err := s.PasskeyCredentialList("bob"); err != nil || len(list) != 0 {
+	if list, err := s.PasskeyList("bob"); err != nil || len(list) != 0 {
 		t.Fatalf("empty credentials = %+v, %v", list, err)
 	}
-	if err := s.PasskeyCredentialNameUpdate(context.Background(), "bob", credID, "name"); err == nil {
+	if err := s.PasskeyRename(context.Background(), "bob", credID, "name"); err == nil {
 		t.Fatal("unknown credential renamed")
 	}
-	if err := s.PasskeyCredentialDelete(context.Background(), "bob", credID); err == nil {
+	if err := s.PasskeyDelete(context.Background(), "bob", credID); err == nil {
 		t.Fatal("unknown credential deleted")
 	}
-	if err := s.PasskeyCredentialDelete(context.Background(), "missing", credID); err == nil {
+	if err := s.PasskeyDelete(context.Background(), "missing", credID); err == nil {
 		t.Fatal("unknown member delete accepted")
 	}
 	if err := config.Update(context.Background(), func(draft *config.Snapshot) error {
@@ -182,26 +182,26 @@ func TestPasskeyCredentialManagement(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	list, err := s.PasskeyCredentialList("bob")
+	list, err := s.PasskeyList("bob")
 	if err != nil || len(list) != 1 || list[0].DisplayName != "Key" || list[0].IDBase64 != credID {
-		t.Fatalf("PasskeyCredentialList = %+v, %v", list, err)
+		t.Fatalf("PasskeyList = %+v, %v", list, err)
 	}
 	list[0].DisplayName = "mutated"
-	if again, err := s.PasskeyCredentialList("bob"); err != nil || again[0].DisplayName != "Key" {
+	if again, err := s.PasskeyList("bob"); err != nil || again[0].DisplayName != "Key" {
 		t.Fatal("credential list did not return copies")
 	}
-	if err := s.PasskeyCredentialNameUpdate(context.Background(), "bob", credID, "Renamed"); err != nil {
+	if err := s.PasskeyRename(context.Background(), "bob", credID, "Renamed"); err != nil {
 		t.Fatalf("rename: %v", err)
 	}
 	if got := config.Current().Members["bob"].Passkeys[0].DisplayName; got != "Renamed" {
 		t.Fatalf("renamed = %q", got)
 	}
-	if err := s.PasskeyCredentialNameUpdate(context.Background(), "missing", credID, "x"); err == nil {
+	if err := s.PasskeyRename(context.Background(), "missing", credID, "x"); err == nil {
 		t.Fatal("unknown member rename accepted")
 	}
 	s.credIndex[credID] = "bob"
 	s.signCounts[credID] = 2
-	if err := s.PasskeyCredentialDelete(context.Background(), "bob", credID); err != nil {
+	if err := s.PasskeyDelete(context.Background(), "bob", credID); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 	if _, ok := s.credIndex[credID]; ok {
@@ -222,22 +222,22 @@ func TestPasskeyCredentialStateAndUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.signCounts[credID] = 3
-	if err := s.verifyAndUpdateCredentialState(context.Background(), "bob", credID, 2, false); err == nil || !strings.Contains(err.Error(), "可能被克隆") {
+	if err := s.commitCredentialState(context.Background(), "bob", credID, 2, false); err == nil || !strings.Contains(err.Error(), "可能被克隆") {
 		t.Fatalf("cloned credential = %v", err)
 	}
-	if err := s.verifyAndUpdateCredentialState(context.Background(), "bob", credID, 4, false); err != nil {
+	if err := s.commitCredentialState(context.Background(), "bob", credID, 4, false); err != nil {
 		t.Fatalf("state update: %v", err)
 	}
 	if s.signCounts[credID] != 4 {
 		t.Fatalf("signCounts = %d", s.signCounts[credID])
 	}
-	if err := s.verifyAndUpdateCredentialState(context.Background(), "bob", credID, 0, false); err != nil {
+	if err := s.commitCredentialState(context.Background(), "bob", credID, 0, false); err != nil {
 		t.Fatalf("idempotent state update = %v", err)
 	}
-	if err := s.verifyAndUpdateCredentialState(context.Background(), "missing", credID, 5, true); err == nil {
+	if err := s.commitCredentialState(context.Background(), "missing", credID, 5, true); err == nil {
 		t.Fatal("missing member accepted")
 	}
-	if err := s.verifyAndUpdateCredentialState(context.Background(), "bob", "unknown", 5, true); err == nil {
+	if err := s.commitCredentialState(context.Background(), "bob", "unknown", 5, true); err == nil {
 		t.Fatal("missing credential accepted")
 	}
 	if err := s.updateCredentialState(context.Background(), "missing", credID, 6, false); !errors.Is(err, ErrMemberNotFound) {

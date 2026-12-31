@@ -106,9 +106,7 @@ func (s *Service) MemberCreate(ctx context.Context, req MemberUpsertRequest) err
 		return nil
 	}); err != nil {
 		if homeCreated {
-			if removeErr := os.Remove(home); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
-				logman.Warn("Rollback member home failed", "home", home, "error", removeErr)
-			}
+			homeDirRollback(home)
 		}
 		return fmt.Errorf("保存配置失败: %w", err)
 	}
@@ -160,9 +158,7 @@ func (s *Service) MemberUpdate(ctx context.Context, username string, req MemberU
 		return nil
 	}); err != nil {
 		if homeCreated {
-			if removeErr := os.Remove(home); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
-				logman.Warn("Rollback member home failed", "home", home, "error", removeErr)
-			}
+			homeDirRollback(home)
 		}
 		return fmt.Errorf("保存配置失败: %w", err)
 	}
@@ -242,8 +238,6 @@ func (s *Service) PasswordChange(ctx context.Context, username string, req Chang
 	return nil
 }
 
-// ─── 辅助函数 ───
-
 // memberInfoBuild 从配置构建成员信息（确保权限不为 nil）
 func (s *Service) memberInfoBuild(m *config.MemberConfig) *MemberInfo {
 	permissions := slices.Clone(m.Permissions)
@@ -292,4 +286,13 @@ func (s *Service) homeDirEnsure(home, username string) (string, bool, error) {
 		return "", false, fmt.Errorf("home 路径不是目录: %s", home)
 	}
 	return home, false, nil
+}
+
+// ─── 辅助函数 ───
+
+// homeDirRollback 删除本次新建的空 home 目录，失败只记录日志。
+func homeDirRollback(home string) {
+	if err := os.Remove(home); err != nil && !errors.Is(err, os.ErrNotExist) {
+		logman.Warn("Rollback member home failed", "home", home, "error", err)
+	}
 }
