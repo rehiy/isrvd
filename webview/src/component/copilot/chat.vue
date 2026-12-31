@@ -159,8 +159,18 @@ function useChatTools() {
     return portal
 }
 
+// CopilotKit 将额外属性传给外层容器。自动聚焦前标记原生输入框，退出语音模式后也要标记新元素。
+function disableChatAutofill(root: HTMLElement) {
+    const input = root.querySelector('textarea')
+    if (input && !input.hasAttribute('data-1p-ignore')) {
+        input.setAttribute('data-1p-ignore', '')
+        input.autocomplete = 'off'
+    }
+}
+
 @Component({
     components: { CopilotChatConfigurationProvider, CopilotChatInput, CopilotSidebar, InspectorButton, MessageList, SidebarBridge },
+    directives: { noAutofill: { beforeMount: disableChatAutofill, updated: disableChatAutofill } },
     expose: [],
 })
 class CopilotChat extends Vue {
@@ -279,6 +289,7 @@ export default toNative(CopilotChat)
         </template>
         <template #input="input">
           <CopilotChatInput
+            v-no-autofill
             :model-value="input.modelValue"
             :mode="input.inputMode"
             :is-running="input.isRunning"

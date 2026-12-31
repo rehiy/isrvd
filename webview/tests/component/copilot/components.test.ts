@@ -66,7 +66,9 @@ describe('component/copilot', () => {
             expect(prompts().map(button => button.text())).toEqual(['这个页面可以做什么？', '检查有没有异常的容器'])
             expect(chat.get('[data-testid="copilot-chat-input-shell"]').text()).toContain('容器')
 
+            const autofillAttrs = { 'data-1p-ignore': '', autocomplete: 'off' }
             const input = chat.get('textarea')
+            expect(input.attributes()).toMatchObject(autofillAttrs)
             await input.setValue('只读检查')
             await prompts()[1].trigger('click')
             await flushPromises()
@@ -82,6 +84,7 @@ describe('component/copilot', () => {
             const send = () => chat.get<HTMLButtonElement>('[data-testid="copilot-chat-input-send"]')
             await send().trigger('click')
             await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+            expect(chat.get('textarea').attributes()).toMatchObject(autofillAttrs)
             expect(chat.get('textarea').element.value).toBe('')
             expect(send().attributes('aria-label')).toBe('停止')
             await send().trigger('click')
