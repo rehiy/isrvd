@@ -47,10 +47,12 @@ func (app *App) defineWebSSHRoutes() []Route {
 
 // ─── Credential 凭据管理 ───
 
+// websshCredentialList 查询 SSH 凭据列表
 func (app *App) websshCredentialList(c *gin.Context) {
 	respondSuccess(c, "", app.websshSvc.CredentialList())
 }
 
+// websshCredentialInspect 获取 SSH 凭据详情
 func (app *App) websshCredentialInspect(c *gin.Context) {
 	id := c.Param("id")
 	cred := app.websshSvc.CredentialInspect(id)
@@ -61,6 +63,7 @@ func (app *App) websshCredentialInspect(c *gin.Context) {
 	respondSuccess(c, "", cred)
 }
 
+// websshCredentialCreate 添加 SSH 凭据
 func (app *App) websshCredentialCreate(c *gin.Context) {
 	var req webssh.CredentialUpsertRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -75,6 +78,7 @@ func (app *App) websshCredentialCreate(c *gin.Context) {
 	respondSuccess(c, "SSH 凭据添加成功", cred)
 }
 
+// websshCredentialUpdate 更新 SSH 凭据
 func (app *App) websshCredentialUpdate(c *gin.Context) {
 	id := c.Param("id")
 	var req webssh.CredentialUpsertRequest
@@ -90,6 +94,7 @@ func (app *App) websshCredentialUpdate(c *gin.Context) {
 	respondSuccess(c, "SSH 凭据更新成功", cred)
 }
 
+// websshCredentialDelete 删除 SSH 凭据
 func (app *App) websshCredentialDelete(c *gin.Context) {
 	id := c.Param("id")
 	if err := app.websshSvc.CredentialDelete(c.Request.Context(), id); err != nil {
@@ -108,10 +113,12 @@ func (app *App) websshCredentialDelete(c *gin.Context) {
 // svcWebSSHHostUpsertRequest 是 service/webssh 中 HostUpsertRequest 的本地别名
 type svcWebSSHHostUpsertRequest = webssh.HostUpsertRequest
 
+// websshHostList 查询 SSH 主机列表
 func (app *App) websshHostList(c *gin.Context) {
 	respondSuccess(c, "", app.websshSvc.HostList())
 }
 
+// websshHostInspect 获取 SSH 主机详情
 func (app *App) websshHostInspect(c *gin.Context) {
 	id := c.Param("id")
 	host := app.websshSvc.HostInspect(id)
@@ -122,6 +129,7 @@ func (app *App) websshHostInspect(c *gin.Context) {
 	respondSuccess(c, "", host)
 }
 
+// websshHostCreate 添加 SSH 主机
 func (app *App) websshHostCreate(c *gin.Context) {
 	var req svcWebSSHHostUpsertRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -136,6 +144,7 @@ func (app *App) websshHostCreate(c *gin.Context) {
 	respondSuccess(c, "SSH 主机添加成功", host)
 }
 
+// websshHostUpdate 更新 SSH 主机
 func (app *App) websshHostUpdate(c *gin.Context) {
 	id := c.Param("id")
 	var req svcWebSSHHostUpsertRequest
@@ -151,6 +160,7 @@ func (app *App) websshHostUpdate(c *gin.Context) {
 	respondSuccess(c, "SSH 主机更新成功", host)
 }
 
+// websshHostDelete 删除 SSH 主机
 func (app *App) websshHostDelete(c *gin.Context) {
 	id := c.Param("id")
 	if err := app.websshSvc.HostDelete(c.Request.Context(), id); err != nil {
@@ -160,6 +170,7 @@ func (app *App) websshHostDelete(c *gin.Context) {
 	respondSuccess(c, "SSH 主机删除成功", nil)
 }
 
+// websshTerminal 打开 SSH 终端
 func (app *App) websshTerminal(c *gin.Context) {
 	id := c.Param("id")
 	app.serveWebSocket(c, func(conn *websocket.ServerConn) {
@@ -167,6 +178,7 @@ func (app *App) websshTerminal(c *gin.Context) {
 	})
 }
 
+// websshSFTPList SFTP 列出目录
 func (app *App) websshSFTPList(c *gin.Context) {
 	id := c.Param("id")
 	dirPath := c.Query("path")
@@ -178,6 +190,7 @@ func (app *App) websshSFTPList(c *gin.Context) {
 	respondSuccess(c, "", result)
 }
 
+// websshSFTPDownload SFTP 下载文件
 func (app *App) websshSFTPDownload(c *gin.Context) {
 	id := c.Param("id")
 	filePath, ok := queryPath(c)
@@ -193,6 +206,7 @@ func (app *App) websshSFTPDownload(c *gin.Context) {
 	respondFileDownload(c, "", src, size, http.StatusBadRequest)
 }
 
+// websshSFTPDelete SFTP 删除文件
 func (app *App) websshSFTPDelete(c *gin.Context) {
 	id := c.Param("id")
 	targetPath, ok := queryPath(c)
@@ -207,6 +221,7 @@ func (app *App) websshSFTPDelete(c *gin.Context) {
 	respondSuccess(c, "删除成功", nil)
 }
 
+// websshSFTPMkdir SFTP 创建目录
 func (app *App) websshSFTPMkdir(c *gin.Context) {
 	id := c.Param("id")
 	var req struct {
@@ -223,6 +238,7 @@ func (app *App) websshSFTPMkdir(c *gin.Context) {
 	respondSuccess(c, "创建成功", nil)
 }
 
+// websshSFTPRename SFTP 重命名
 func (app *App) websshSFTPRename(c *gin.Context) {
 	id := c.Param("id")
 	var req struct {

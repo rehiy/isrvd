@@ -33,6 +33,7 @@ func (app *App) defineSystemRoutes() []Route {
 	}
 }
 
+// systemConfigUpdate 保存系统配置
 func (app *App) systemConfigUpdate(c *gin.Context) {
 	var req system.ConfigPatch
 	if err := c.ShouldBindJSON(&req); err != nil {

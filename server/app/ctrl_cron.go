@@ -26,15 +26,18 @@ func (app *App) defineCronRoutes() []Route {
 
 // ─── Handler 方法 ───
 
+// cronTypeList 获取可用脚本类型
 func (app *App) cronTypeList(c *gin.Context) {
 	respondSuccess(c, "获取脚本类型成功", gin.H{"types": app.cronSvc.AvailableTypes()})
 }
 
+// cronJobList 列出计划任务
 func (app *App) cronJobList(c *gin.Context) {
 	jobs := app.cronSvc.JobList()
 	respondSuccess(c, "获取任务列表成功", gin.H{"jobs": jobs})
 }
 
+// cronJobCreate 创建计划任务
 func (app *App) cronJobCreate(c *gin.Context) {
 	var req cron.JobUpsertRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -51,6 +54,7 @@ func (app *App) cronJobCreate(c *gin.Context) {
 	respondSuccess(c, "任务创建成功", gin.H{"job": job})
 }
 
+// cronJobUpdate 更新计划任务
 func (app *App) cronJobUpdate(c *gin.Context) {
 	id := c.Param("id")
 
@@ -69,6 +73,7 @@ func (app *App) cronJobUpdate(c *gin.Context) {
 	respondSuccess(c, "任务更新成功", gin.H{"job": job})
 }
 
+// cronJobDelete 删除计划任务
 func (app *App) cronJobDelete(c *gin.Context) {
 	id := c.Param("id")
 	if err := app.cronSvc.JobDelete(c.Request.Context(), id); err != nil {
@@ -78,6 +83,7 @@ func (app *App) cronJobDelete(c *gin.Context) {
 	respondSuccess(c, "任务删除成功", nil)
 }
 
+// cronJobRun 立即执行任务
 func (app *App) cronJobRun(c *gin.Context) {
 	id := c.Param("id")
 	if err := app.cronSvc.JobRun(id); err != nil {
@@ -96,6 +102,7 @@ type cronJobEnableReq struct {
 	Enabled bool `json:"enabled"` // 是否启用任务
 }
 
+// cronJobStatusPatch 启用或禁用任务
 func (app *App) cronJobStatusPatch(c *gin.Context) {
 	id := c.Param("id")
 
@@ -118,6 +125,7 @@ type cronJobLogsReq struct {
 	Limit int `form:"limit"` // 返回记录数上限（默认 50；<=0 或 >100 按 50）
 }
 
+// cronJobLogs 查询任务执行历史
 func (app *App) cronJobLogs(c *gin.Context) {
 	id := c.Param("id")
 

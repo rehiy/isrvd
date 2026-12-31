@@ -45,6 +45,7 @@ func (app *App) overviewBootstrap(c *gin.Context) {
 	respondSuccess(c, "ok", resp)
 }
 
+// overviewVersion 获取版本信息
 func (app *App) overviewVersion(c *gin.Context) {
 	if c.Query("current") == "1" {
 		respondSuccess(c, "ok", &overview.VersionInfo{Current: config.Version})
@@ -53,6 +54,7 @@ func (app *App) overviewVersion(c *gin.Context) {
 	respondSuccess(c, "ok", app.overviewSvc.CheckVersion(c.Request.Context()))
 }
 
+// overviewUpgrade 升级程序至最新版本
 func (app *App) overviewUpgrade(c *gin.Context) {
 	if err := app.overviewSvc.SelfUpgradeStart(); err != nil {
 		respondError(c, http.StatusServiceUnavailable, err.Error())
@@ -61,9 +63,8 @@ func (app *App) overviewUpgrade(c *gin.Context) {
 	respondSuccess(c, "ok", nil)
 }
 
-// ─── 辅助函数 ───
-
-func (app *App) fillBootstrap(ctx context.Context, username string, probeLocalServices bool, resp *BootstrapResponse) {
+// fillBootstrap 填充前端启动数据；未登录时只返回认证信息，probeLocal 控制是否探测本机服务。
+func (app *App) fillBootstrap(ctx context.Context, username string, probeLocal bool, resp *BootstrapResponse) {
 	resp.Auth = app.accountSvc.AuthInfo(username)
 	if username == "" {
 		return
@@ -79,7 +80,7 @@ func (app *App) fillBootstrap(ctx context.Context, username string, probeLocalSe
 	}
 	probes := app.availability.Load().probes
 	resp.Probe = &overview.ProbeResponse{}
-	if probeLocalServices {
+	if probeLocal {
 		resp.Probe = app.overviewSvc.Probe(ctx, probes)
 		_, composeReady := probes["compose"]
 		resp.Probe.Compose = composeReady && resp.Probe.Docker

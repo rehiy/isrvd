@@ -21,16 +21,11 @@ import (
 )
 
 const (
-	maxEditableJSONBytes      int64 = 32 << 20
-	editableWriteLimitMessage       = "文件超过在线编辑上限，请使用上传功能"
+	// maxEditableJSONBytes 是在线编辑请求体的上限；JSON 转义会使内容变长，因此高于文件本身的上限。
+	maxEditableJSONBytes int64 = 32 << 20
+	// editLimitMessage 是内容超出在线编辑上限时的提示。
+	editLimitMessage = "文件超过在线编辑上限，请使用上传功能"
 )
-
-func translateResponse(c *gin.Context, message string) string {
-	if c == nil || c.Request == nil {
-		return i18n.Translate(i18n.Default, message)
-	}
-	return i18n.TC(c.Request.Context(), message)
-}
 
 // APIResponse 通用API响应结构
 type APIResponse struct {
@@ -53,6 +48,7 @@ func respondError(c *gin.Context, statusCode int, message string) {
 	respondErrorPayload(c, statusCode, message, nil)
 }
 
+// respondErrorPayload 返回携带数据负载的错误响应，message 为空时使用通用提示。
 func respondErrorPayload(c *gin.Context, statusCode int, message string, payload any) {
 	if message == "" {
 		message = "请求失败"
@@ -84,11 +80,11 @@ func bindEditableWrite(c *gin.Context) (editableWriteBody, bool) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxEditableJSONBytes)
 	var req editableWriteBody
 	if err := c.ShouldBindJSON(&req); err != nil {
-		respondBindError(c, err, editableWriteLimitMessage)
+		respondBindError(c, err, editLimitMessage)
 		return req, false
 	}
 	if int64(len(req.Content)) > helper.MaxEditableFileBytes {
-		respondError(c, http.StatusRequestEntityTooLarge, editableWriteLimitMessage)
+		respondError(c, http.StatusRequestEntityTooLarge, editLimitMessage)
 		return req, false
 	}
 	return req, true
@@ -128,11 +124,7 @@ func respondEditableReadError(c *gin.Context, err error) bool {
 
 // respondResult 统一处理返回数据的 service 调用结果。
 func respondResult(c *gin.Context, data any, err error) {
-	if err != nil {
-		respondError(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	respondSuccess(c, "", data)
+	respondResultMsg(c, "", data, err)
 }
 
 // respondResultMsg 与 respondResult 相同，但成功时携带自定义提示文案；
@@ -151,8 +143,10 @@ func acceptsLogEventStream(r *http.Request) bool {
 	return len(accept) == 1 && strings.EqualFold(strings.TrimSpace(accept[0]), "text/event-stream")
 }
 
+// logWriteTimeout 是向日志客户端单次写入的超时，防止慢连接占用资源。
 const logWriteTimeout = 5 * time.Second
 
+// respondLogStream 以 SSE 输出日志流，写入失败时取消 stream 的 context。
 func respondLogStream(c *gin.Context, stream func(context.Context, io.Writer)) {
 	ctx, cancel := context.WithCancel(c.Request.Context())
 	defer cancel()
@@ -170,6 +164,7 @@ func respondLogStream(c *gin.Context, stream func(context.Context, io.Writer)) {
 	}
 }
 
+// logEventWriter 把日志输出转换为 SSE 事件，可并发写入。
 type logEventWriter struct {
 	mu      sync.Mutex
 	writer  gin.ResponseWriter
@@ -179,6 +174,7 @@ type logEventWriter struct {
 	pending []byte
 }
 
+// Write 推送一段日志，末尾被截断的 UTF-8 字符留到下次写入。
 func (w *logEventWriter) Write(p []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -205,6 +201,7 @@ func (w *logEventWriter) Write(p []byte) (int, error) {
 	return n, nil
 }
 
+// WriteEvent 发送具名事件；结束或出错前先输出尚未写出的残留字节。
 func (w *logEventWriter) WriteEvent(event, data string) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -217,11 +214,13 @@ func (w *logEventWriter) WriteEvent(event, data string) error {
 	return w.send("event: " + event + "\ndata: " + data + "\n\n")
 }
 
+// sendText 将文本编码为一条 SSE data 帧。
 func (w *logEventWriter) sendText(p []byte) error {
 	data, _ := json.Marshal(string(p))
 	return w.send("data: " + string(data) + "\n\n")
 }
 
+// send 写出并刷新一帧，失败时取消整个日志流。
 func (w *logEventWriter) send(frame string) (err error) {
 	if err := w.ctx.Err(); err != nil {
 		return err
@@ -263,6 +262,17 @@ func respondFileDownload(c *gin.Context, name string, src io.ReadCloser, size in
 	}
 }
 
+// ─── 辅助函数 ───
+
+// translateResponse 按请求语言翻译响应文案，无请求时使用默认语言。
+func translateResponse(c *gin.Context, message string) string {
+	if c == nil || c.Request == nil {
+		return i18n.Translate(i18n.Default, message)
+	}
+	return i18n.TC(c.Request.Context(), message)
+}
+
+// copyDownload 向客户端写出恰好 size 字节，源数据不足时返回错误。
 func copyDownload(dst io.Writer, src io.Reader, size int64) error {
 	if size == 0 {
 		return nil
@@ -283,11 +293,13 @@ func copyDownload(dst io.Writer, src io.Reader, size int64) error {
 	return err
 }
 
+// downloadWriter 最多写出 remaining 字节，避免下载期间文件增长导致超出 Content-Length。
 type downloadWriter struct {
 	dst       io.Writer
 	remaining int64
 }
 
+// Write 写满后返回 io.EOF 以结束复制。
 func (w *downloadWriter) Write(p []byte) (int, error) {
 	if w.remaining == 0 {
 		return 0, io.EOF

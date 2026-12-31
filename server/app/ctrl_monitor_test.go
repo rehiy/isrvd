@@ -56,7 +56,7 @@ func TestMonitorPermissionsAndAvailability(t *testing.T) {
 	defer app.caddyMonitor.Stop()
 	app.availability.Store(&availableServices{probes: map[string]func(context.Context) bool{}})
 	group := app.Group("/api")
-	group.Use(app.authMiddleware(app.routeIndex), app.permMiddleware(app.routeIndex), app.serviceAvailableMiddleware())
+	group.Use(app.authMiddleware(app.routeIndex), app.permMiddleware(app.routeIndex), app.availableMiddleware())
 	for _, route := range append(app.defineMonitorRoutes(), app.defineOverviewRoutes()...) {
 		app.registerRoute(group, route)
 	}

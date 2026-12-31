@@ -10,6 +10,7 @@ import (
 	"isrvd/server/i18n"
 )
 
+// 对外认证接口返回给下级应用的错误。
 var (
 	errNotLoggedIn         = errors.New("未登录或登录已过期")
 	errForbiddenPath       = errors.New("未授权的访问路径")
@@ -74,8 +75,7 @@ func (app *App) ExternalBootstrap(r *http.Request) (int, []byte, error) {
 	return http.StatusOK, body, nil
 }
 
-// ─── 辅助函数 ───
-
+// externalRoute 按路由键查找本机路由或中控附加的权限路由。
 func (app *App) externalRoute(key string) (Route, bool) {
 	if key != "" {
 		if route, ok := app.routeIndex[key]; ok {

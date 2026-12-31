@@ -15,6 +15,7 @@ func (app *App) defineShellRoutes() []Route {
 	}
 }
 
+// shellWebSocket 打开 Shell 终端
 func (app *App) shellWebSocket(c *gin.Context) {
 	username := c.GetString("username")
 	member := app.accountSvc.MemberInspect(username)

@@ -42,10 +42,12 @@ func (app *App) defineFilerRoutes() []Route {
 
 // ─── Handler 方法 ───
 
+// filerPathQuery 是只需要路径的查询参数。
 type filerPathQuery struct {
 	Path string `form:"path" binding:"required"` // 文件或目录路径
 }
 
+// filerFileList 查询目录文件列表
 func (app *App) filerFileList(c *gin.Context) {
 	var req filerPathQuery
 	if err := c.ShouldBindQuery(&req); err != nil {
@@ -66,6 +68,7 @@ func (app *App) filerFileList(c *gin.Context) {
 	respondSuccess(c, "获取文件列表成功", gin.H{"path": req.Path, "files": files})
 }
 
+// filerDirSize 计算目录大小
 func (app *App) filerDirSize(c *gin.Context) {
 	var req filerPathQuery
 	if err := c.ShouldBindQuery(&req); err != nil {
@@ -86,6 +89,7 @@ func (app *App) filerDirSize(c *gin.Context) {
 	respondSuccess(c, "计算目录大小成功", gin.H{"path": req.Path, "size": size})
 }
 
+// filerFileDelete 删除文件或目录
 func (app *App) filerFileDelete(c *gin.Context) {
 	var req filerPathQuery
 	if err := c.ShouldBindQuery(&req); err != nil {
@@ -94,12 +98,13 @@ func (app *App) filerFileDelete(c *gin.Context) {
 	}
 
 	if err := app.filerSvc.FileDelete(c.GetString("username"), req.Path); err != nil {
-		respondFilerMutationError(c, err, "无法删除文件")
+		respondFilerError(c, err, "无法删除文件")
 		return
 	}
 	respondSuccess(c, "文件删除成功", nil)
 }
 
+// filerFileMkdir 创建目录
 func (app *App) filerFileMkdir(c *gin.Context) {
 	var req struct {
 		Path string `json:"path" binding:"required"` // 要创建的目录路径
@@ -121,6 +126,7 @@ func (app *App) filerFileMkdir(c *gin.Context) {
 	respondSuccess(c, "目录创建成功", nil)
 }
 
+// filerFileCreate 创建文件
 func (app *App) filerFileCreate(c *gin.Context) {
 	absPath, content, ok := bindFilerContent(c, app)
 	if !ok {
@@ -144,6 +150,7 @@ func (app *App) filerFileCreate(c *gin.Context) {
 	respondSuccess(c, "文件创建成功", nil)
 }
 
+// filerFileRead 读取文件内容
 func (app *App) filerFileRead(c *gin.Context) {
 	var req filerPathQuery
 	if err := c.ShouldBindQuery(&req); err != nil {
@@ -180,6 +187,7 @@ func (app *App) filerFileRead(c *gin.Context) {
 	respondSuccess(c, "获取文件内容成功", gin.H{"path": req.Path, "content": string(content)})
 }
 
+// filerFileUpdate 保存文件内容
 func (app *App) filerFileUpdate(c *gin.Context) {
 	absPath, content, ok := bindFilerContent(c, app)
 	if !ok {
@@ -193,11 +201,13 @@ func (app *App) filerFileUpdate(c *gin.Context) {
 	respondSuccess(c, "文件保存成功", nil)
 }
 
+// filerRenameBody 是重命名请求。
 type filerRenameBody struct {
 	Path   string `json:"path" binding:"required"`   // 原路径
 	Target string `json:"target" binding:"required"` // 目标路径或名称
 }
 
+// filerFileRename 重命名文件或目录
 func (app *App) filerFileRename(c *gin.Context) {
 	var req filerRenameBody
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -206,17 +216,19 @@ func (app *App) filerFileRename(c *gin.Context) {
 	}
 
 	if err := app.filerSvc.FileRename(c.GetString("username"), req.Path, req.Target); err != nil {
-		respondFilerMutationError(c, err, "无法重命名文件")
+		respondFilerError(c, err, "无法重命名文件")
 		return
 	}
 	respondSuccess(c, "文件重命名成功", nil)
 }
 
+// filerChmodBody 是修改权限请求。
 type filerChmodBody struct {
 	Path string `json:"path" binding:"required"` // 文件路径
 	Mode string `json:"mode" binding:"required"` // 权限模式（如 "0755"）
 }
 
+// filerFileChmod 修改文件权限
 func (app *App) filerFileChmod(c *gin.Context) {
 	var req filerChmodBody
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -236,6 +248,7 @@ func (app *App) filerFileChmod(c *gin.Context) {
 	respondSuccess(c, "权限修改成功", nil)
 }
 
+// filerFileUpload 上传文件
 func (app *App) filerFileUpload(c *gin.Context) {
 	maxSize := config.Current().Server.MaxUploadSize
 	if c.Request.ContentLength > maxSize {
@@ -276,6 +289,7 @@ func (app *App) filerFileUpload(c *gin.Context) {
 	respondSuccess(c, "文件上传成功", nil)
 }
 
+// filerFileDownload 下载文件
 func (app *App) filerFileDownload(c *gin.Context) {
 	var req struct {
 		Path   string `form:"path" binding:"required"` // 要下载的文件路径
@@ -319,6 +333,7 @@ func (app *App) filerFileDownload(c *gin.Context) {
 	http.ServeContent(c.Writer, c.Request, filename, info.ModTime(), file)
 }
 
+// filerFileZip 压缩文件或目录
 func (app *App) filerFileZip(c *gin.Context) {
 	var req filerPathQuery
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -327,17 +342,19 @@ func (app *App) filerFileZip(c *gin.Context) {
 	}
 
 	if err := app.filerSvc.FileZip(c.Request.Context(), c.GetString("username"), req.Path); err != nil {
-		respondFilerMutationError(c, err, "无法创建压缩文件")
+		respondFilerError(c, err, "无法创建压缩文件")
 		return
 	}
 	respondSuccess(c, "压缩文件创建成功", nil)
 }
 
+// filerUnzipBody 是解压请求。
 type filerUnzipBody struct {
 	Path      string `json:"path" binding:"required"` // 压缩文件路径
 	TargetDir string `json:"targetDir"`               // 可选：指定解压目标目录名（仅允许标准目录名，无 / 等分隔符）
 }
 
+// filerFileUnzip 解压文件
 func (app *App) filerFileUnzip(c *gin.Context) {
 	var req filerUnzipBody
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -373,8 +390,19 @@ func (app *App) filerFileUnzip(c *gin.Context) {
 	respondSuccess(c, "文件解压成功", nil)
 }
 
+// filerAbsPath 将用户相对路径解析为绝对路径，越界时已写出 403 响应。
+func (app *App) filerAbsPath(c *gin.Context, path string) (string, bool) {
+	absPath, err := app.filerSvc.AbsPath(c.GetString("username"), path)
+	if err != nil {
+		respondError(c, http.StatusForbidden, err.Error())
+		return "", false
+	}
+	return absPath, true
+}
+
 // ─── 辅助函数 ───
 
+// bindFilerContent 解析在线编辑请求并返回绝对路径与正文，失败时已写出错误响应。
 func bindFilerContent(c *gin.Context, app *App) (string, []byte, bool) {
 	req, ok := bindEditableWrite(c)
 	if !ok {
@@ -387,7 +415,8 @@ func bindFilerContent(c *gin.Context, app *App) (string, []byte, bool) {
 	return path, []byte(req.Content), true
 }
 
-func respondFilerMutationError(c *gin.Context, err error, message string) {
+// respondFilerError 将越界及根目录保护错误映射为 403，其余记录日志后返回 message。
+func respondFilerError(c *gin.Context, err error, message string) {
 	switch {
 	case errors.Is(err, filer.ErrPathOutsideHome), errors.Is(err, filer.ErrHomeArchive), errors.Is(err, filer.ErrHomeRename):
 		respondError(c, http.StatusForbidden, err.Error())
@@ -395,13 +424,4 @@ func respondFilerMutationError(c *gin.Context, err error, message string) {
 		logman.Error("Filer mutation failed", "error", err)
 		respondError(c, http.StatusInternalServerError, message)
 	}
-}
-
-func (app *App) filerAbsPath(c *gin.Context, path string) (string, bool) {
-	absPath, err := app.filerSvc.AbsPath(c.GetString("username"), path)
-	if err != nil {
-		respondError(c, http.StatusForbidden, err.Error())
-		return "", false
-	}
-	return absPath, true
 }

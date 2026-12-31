@@ -73,10 +73,10 @@ func middlewareEngine(app *App, routes map[string]Route, middlewares ...gin.Hand
 	return engine
 }
 
-func TestServiceLifecycleMiddlewareBranches(t *testing.T) {
+func TestLifecycleMiddlewareBranches(t *testing.T) {
 	app := &App{serviceGeneration: &serviceGeneration{}}
 	engine := gin.New()
-	engine.Use(app.serviceLifecycleMiddleware())
+	engine.Use(app.lifecycleMiddleware())
 	engine.GET("/ping", func(c *gin.Context) { c.Status(http.StatusNoContent) })
 
 	req, w := middlewareRequest(http.MethodGet, "/ping", "")
@@ -88,7 +88,7 @@ func TestServiceLifecycleMiddlewareBranches(t *testing.T) {
 	app.requestsCtx = parent
 	var observed context.Context
 	engine = gin.New()
-	engine.Use(app.serviceLifecycleMiddleware())
+	engine.Use(app.lifecycleMiddleware())
 	engine.GET("/ping", func(c *gin.Context) {
 		observed = c.Request.Context()
 		c.Status(http.StatusNoContent)
@@ -104,7 +104,7 @@ func TestServiceLifecycleMiddlewareBranches(t *testing.T) {
 	entered := make(chan struct{})
 	released := make(chan struct{})
 	waitEngine := gin.New()
-	waitEngine.Use(app.serviceLifecycleMiddleware())
+	waitEngine.Use(app.lifecycleMiddleware())
 	waitEngine.GET("/wait", func(c *gin.Context) {
 		close(entered)
 		<-c.Request.Context().Done()
@@ -145,7 +145,7 @@ func TestServiceCancellationSetsBodyReadDeadline(t *testing.T) {
 	defer cancel()
 	app := &App{requestsCtx: generation}
 	engine := gin.New()
-	engine.Use(app.serviceLifecycleMiddleware())
+	engine.Use(app.lifecycleMiddleware())
 	w := &readDeadlineRecorder{ResponseRecorder: httptest.NewRecorder(), deadline: make(chan time.Time, 1)}
 	engine.POST("/body", func(c *gin.Context) {
 		cancel()
@@ -162,9 +162,9 @@ func TestServiceCancellationSetsBodyReadDeadline(t *testing.T) {
 	engine.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/body", strings.NewReader("{}")))
 }
 
-func TestSecurityHeadersMiddleware(t *testing.T) {
+func TestSecurityMiddleware(t *testing.T) {
 	engine := gin.New()
-	engine.Use(securityHeadersMiddleware())
+	engine.Use(securityMiddleware())
 	called := false
 	engine.GET("/ping", func(c *gin.Context) {
 		called = true

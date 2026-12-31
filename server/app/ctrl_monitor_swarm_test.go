@@ -75,7 +75,7 @@ func TestMonitorSwarmRouteOnWorker(t *testing.T) {
 		},
 	}
 	group := app.Group("/api")
-	group.Use(app.authMiddleware(app.routeIndex), app.permMiddleware(app.routeIndex), app.serviceAvailableMiddleware())
+	group.Use(app.authMiddleware(app.routeIndex), app.permMiddleware(app.routeIndex), app.availableMiddleware())
 	for _, route := range app.collectRoutes() {
 		app.registerRoute(group, route)
 	}

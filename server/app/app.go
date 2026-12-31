@@ -18,6 +18,7 @@ import (
 	"isrvd/server/service/overview"
 )
 
+// APINamespace 是全部接口的路径前缀。
 const APINamespace = "/api"
 
 // RouteAccess 路由访问级别
@@ -124,19 +125,19 @@ func (app *App) Serve(ctx context.Context, listener net.Listener) error {
 	return app.watchReload(ctx, server, listener)
 }
 
-// initRoutes 注册所有路由，服务可用性由 serviceAvailableMiddleware 动态检查
+// initRoutes 注册所有路由，服务可用性由 availableMiddleware 动态检查
 func (app *App) initRoutes() {
 	r := app.Group(APINamespace)
 
 	// 全局中间件。语言协商最先执行，后续中间件与 handler 的提示文案才能按语言翻译。
 	r.Use(languageMiddleware)
 	// 生命周期锁必须先于读取可热更新的 WebSocket/CORS 配置。
-	r.Use(app.serviceLifecycleMiddleware())
+	r.Use(app.lifecycleMiddleware())
 	r.Use(app.wsConfig.CorsMiddleware())
-	r.Use(securityHeadersMiddleware())
+	r.Use(securityMiddleware())
 	// 先认证设置 username，再检查服务可用性；权限检查只在服务可用时执行。
 	r.Use(app.authMiddleware(app.routeIndex))
-	r.Use(app.serviceAvailableMiddleware())
+	r.Use(app.availableMiddleware())
 	r.Use(app.permMiddleware(app.routeIndex))
 	r.Use(app.auditMiddleware(app.routeIndex))
 
@@ -148,6 +149,7 @@ func (app *App) initRoutes() {
 	app.initStaticRoutes(http.FS(public.Efs))
 }
 
+// initStaticRoutes 注册静态资源与 SPA 回退；未匹配的 /api 路径返回 JSON 404。
 func (app *App) initStaticRoutes(files http.FileSystem) {
 	// NoRoute: /api/* 返回 JSON 404，其他路径走静态文件 + SPA fallback
 	staticHandler := httpd.StaticServe(files, "")
@@ -207,6 +209,7 @@ func (app *App) registerRoute(group *gin.RouterGroup, route Route) {
 	}
 }
 
+// serveWebSocket 完成 WebSocket 升级并执行会话，请求取消时主动断开连接。
 func (app *App) serveWebSocket(c *gin.Context, serve func(*websocket.ServerConn)) {
 	ctx := c.Request.Context()
 	app.wsConfig.Handler(func(conn *websocket.ServerConn) {

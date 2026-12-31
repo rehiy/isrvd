@@ -13,20 +13,17 @@ import (
 	"isrvd/server/i18n"
 )
 
+// webSocketUpgradedKey 标记请求已升级为 WebSocket，后续不能再写普通响应。
+const webSocketUpgradedKey = "webSocketUpgraded"
+
 // languageMiddleware 将协商后的语言写入普通请求 context。
 func languageMiddleware(c *gin.Context) {
 	setRequestLanguage(c)
 	c.Next()
 }
 
-func setRequestLanguage(c *gin.Context) {
-	c.Request = c.Request.WithContext(i18n.WithLanguage(c.Request.Context(), i18n.Negotiate(c.Request)))
-	// 查询参数已经体现在 URL 中，缓存只需额外按请求头区分。
-	c.Writer.Header().Add("Vary", "Accept-Language")
-}
-
-// serviceLifecycleMiddleware 固定一次请求使用的服务代际，并在重载时取消长请求。
-func (app *App) serviceLifecycleMiddleware() gin.HandlerFunc {
+// lifecycleMiddleware 固定一次请求使用的服务代际，并在重载时取消长请求。
+func (app *App) lifecycleMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		requestGeneration := app.tryLockRequestServices()
 		if requestGeneration == nil {
@@ -140,8 +137,6 @@ func (app *App) checkRoutePerm(username, method string, route Route, routeIndex 
 	return nil
 }
 
-const webSocketUpgradedKey = "webSocketUpgraded"
-
 // AuditMiddleware 操作审计中间件
 // 根据路由 Audit 策略决定是否记录：0 按 Method，<0 忽略，>0 强制记录。
 func (app *App) auditMiddleware(routeIndex map[string]Route) gin.HandlerFunc {
@@ -168,14 +163,13 @@ func (app *App) auditMiddleware(routeIndex map[string]Route) gin.HandlerFunc {
 	}
 }
 
+// allows 判断请求是否需要审计：WebSocket 与非 GET 请求默认记录。
 func (a AuditLevel) allows(r *http.Request, isWS bool) bool {
 	return a > AuditByMethod || a == AuditByMethod && (isWS || r.Method != http.MethodGet)
 }
 
-// ─── 辅助函数 ───
-
-// securityHeadersMiddleware 安全响应头中间件
-func securityHeadersMiddleware() gin.HandlerFunc {
+// securityMiddleware 安全响应头中间件
+func securityMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// 防止点击劫持
 		c.Header("X-Frame-Options", "DENY")
@@ -192,6 +186,16 @@ func securityHeadersMiddleware() gin.HandlerFunc {
 	}
 }
 
+// ─── 辅助函数 ───
+
+// setRequestLanguage 协商请求语言并写入请求 context。
+func setRequestLanguage(c *gin.Context) {
+	c.Request = c.Request.WithContext(i18n.WithLanguage(c.Request.Context(), i18n.Negotiate(c.Request)))
+	// 查询参数已经体现在 URL 中，缓存只需额外按请求头区分。
+	c.Writer.Header().Add("Vary", "Accept-Language")
+}
+
+// lookupRoute 查找请求对应的路由定义，先按实际路径，再按 Gin 路由模板。
 func lookupRoute(routeIndex map[string]Route, c *gin.Context) (Route, bool) {
 	if route, ok := matchRoute(routeIndex, c.Request.Method, c.Request.URL.Path); ok {
 		return route, true
@@ -199,6 +203,7 @@ func lookupRoute(routeIndex map[string]Route, c *gin.Context) (Route, bool) {
 	return matchRoute(routeIndex, c.Request.Method, c.FullPath())
 }
 
+// matchRoute 按方法与路径匹配路由，未命中时回退到 ANY。
 func matchRoute(routeIndex map[string]Route, method, path string) (Route, bool) {
 	route, ok := routeIndex[method+" "+path]
 	if !ok {

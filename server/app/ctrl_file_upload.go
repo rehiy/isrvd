@@ -17,6 +17,7 @@ func (app *App) dockerContainerFileUpload(c *gin.Context) {
 	})
 }
 
+// websshSFTPUpload SFTP 上传文件
 func (app *App) websshSFTPUpload(c *gin.Context) {
 	id := c.Param("id")
 	uploadFileBatch(c, http.StatusBadRequest, func(dirPath, fileName string, file multipart.File, size int64) error {
@@ -26,7 +27,8 @@ func (app *App) websshSFTPUpload(c *gin.Context) {
 
 // ─── 辅助函数 ───
 
-func uploadFileBatch(c *gin.Context, uploadErrorStatus int, upload func(dirPath, fileName string, file multipart.File, size int64) error) {
+// uploadFileBatch 处理各文件后端共用的批量上传：限制请求体大小、解析表单并逐个交给 upload 写入。
+func uploadFileBatch(c *gin.Context, errStatus int, upload func(dirPath, fileName string, file multipart.File, size int64) error) {
 	dirPath, ok := queryPath(c)
 	if !ok {
 		return
@@ -63,13 +65,14 @@ func uploadFileBatch(c *gin.Context, uploadErrorStatus int, upload func(dirPath,
 		err = upload(dirPath, fileName, file, header.Size)
 		file.Close()
 		if err != nil {
-			respondError(c, uploadErrorStatus, err.Error())
+			respondError(c, errStatus, err.Error())
 			return
 		}
 	}
 	respondSuccess(c, "上传成功", nil)
 }
 
+// parseUploadForm 解析上传表单，请求已取消时优先返回取消原因。
 func parseUploadForm(c *gin.Context) error {
 	err := c.Request.ParseMultipartForm(32 << 20)
 	if canceled := c.Request.Context().Err(); canceled != nil {

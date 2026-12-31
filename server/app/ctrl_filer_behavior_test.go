@@ -164,7 +164,7 @@ func TestFilerListAndDirSize(t *testing.T) {
 	}
 }
 
-func TestRespondFilerMutationErrorBranches(t *testing.T) {
+func TestRespondFilerErrorBranches(t *testing.T) {
 	for _, tt := range []struct {
 		name    string
 		err     error
@@ -179,7 +179,7 @@ func TestRespondFilerMutationErrorBranches(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			c, w := filerContext(http.MethodPost, "/", nil)
-			respondFilerMutationError(c, tt.err, "无法重命名文件")
+			respondFilerError(c, tt.err, "无法重命名文件")
 			filerStatus(t, w, tt.status, tt.message)
 		})
 	}

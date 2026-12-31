@@ -78,6 +78,7 @@ func (app *App) watchReload(parent context.Context, server *http.Server, listene
 	return err
 }
 
+// cancelServiceRequests 取消当前代际上所有进行中的请求。
 func (app *App) cancelServiceRequests() {
 	app.requestCtxMu.RLock()
 	cancel := app.requestsCancel
@@ -87,6 +88,7 @@ func (app *App) cancelServiceRequests() {
 	}
 }
 
+// resetRequestContext 为新一代服务创建请求根 context。
 func (app *App) resetRequestContext() {
 	ctx, cancel := context.WithCancel(app.lifecycleCtx)
 	app.requestCtxMu.Lock()
@@ -161,7 +163,7 @@ func (app *App) shutdown(server *http.Server, reloadDone <-chan struct{}) {
 	}
 }
 
-// reload probes optional backends before interrupting requests. Storage is rechecked at publication.
+// reload 先探测可选后端再中断请求，发布时会重新检查存储。
 func (app *App) reload(ctx context.Context, force bool) {
 	candidate, err := config.PreviewStored(force)
 	for ctx.Err() == nil {
@@ -189,7 +191,7 @@ func (app *App) reload(ctx context.Context, force bool) {
 	}
 }
 
-// installServices returns the newest candidate if it needs different prepared clients.
+// installServices 在最新候选配置需要另行准备客户端时返回该候选。
 func (app *App) installServices(g *serviceGeneration, force bool) (*config.Snapshot, error) {
 	candidate, prepared, err := config.ReservePrepared(force, g.matchesProbedConfig)
 	if prepared == nil {
@@ -222,6 +224,7 @@ func (app *App) installServices(g *serviceGeneration, force bool) (*config.Snaps
 	return nil, nil
 }
 
+// retireServices 停止旧代际服务，等遗留的定时任务结束后再关闭 Docker 客户端。
 func (app *App) retireServices(g *serviceGeneration) {
 	cronDone := g.closeServices()
 	app.cleanupWG.Go(func() {

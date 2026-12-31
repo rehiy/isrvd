@@ -22,6 +22,7 @@ func (app *App) defineLocalRoutes() []Route {
 
 // ─── Handler 方法 ───
 
+// localProcessList 查询进程列表
 func (app *App) localProcessList(c *gin.Context) {
 	list, err := local.ProcessList(c.Request.Context())
 	if err != nil {
@@ -32,6 +33,7 @@ func (app *App) localProcessList(c *gin.Context) {
 	respondSuccess(c, "获取进程列表成功", gin.H{"processes": list})
 }
 
+// localProcessKill 终止进程
 func (app *App) localProcessKill(c *gin.Context) {
 	pid, err := strconv.ParseInt(c.Param("pid"), 10, 32)
 	if err != nil || pid <= 0 {

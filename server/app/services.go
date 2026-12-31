@@ -34,12 +34,13 @@ import (
 	"isrvd/server/service/webssh"
 )
 
+// serviceProbeTimeout 是探测单个外部服务的超时。
 const serviceProbeTimeout = 5 * time.Second
 
 // optionalModules 依赖外部服务、初始化失败时整体不可用的模块。
 var optionalModules = map[string]bool{"ssh": true, "apisix": true, "caddy": true, "docker": true, "swarm": true, "compose": true}
 
-// serviceGeneration owns the resources and immutable settings installed together at startup or reload.
+// serviceGeneration 持有启动或重载时一并安装的资源和不可变设置。
 type serviceGeneration struct {
 	cfg              *config.Snapshot
 	ctx              context.Context
@@ -65,20 +66,21 @@ type serviceGeneration struct {
 	websshSvc        *webssh.Service
 }
 
-// availableServices is cloned before publishing changes; only the lifecycle loop writes it.
+// availableServices 在发布变更前克隆，仅由生命周期循环写入。
 type availableServices struct {
 	apisixSvc *apisix.Service
 	caddySvc  *caddy.Service
 	probes    map[string]func(context.Context) bool
 }
 
+// clone 复制可用服务快照，探活表独立。
 func (available *availableServices) clone() *availableServices {
 	cloned := *available
 	cloned.probes = maps.Clone(available.probes)
 	return &cloned
 }
 
-// prepareServices probes independent clients before stopping the old generation or blocking requests.
+// prepareServices 在停止旧代服务或阻塞请求之前探测各独立客户端。
 func prepareServices(parent context.Context, cfg *config.Snapshot) *serviceGeneration {
 	g := &serviceGeneration{cfg: cfg}
 	g.ctx, g.cancel = context.WithCancel(parent)
@@ -94,11 +96,12 @@ func prepareServices(parent context.Context, cfg *config.Snapshot) *serviceGener
 	return g
 }
 
-// matchesProbedConfig only compares the settings read by prepareServices.
+// matchesProbedConfig 仅比较 prepareServices 读取的设置。
 func (g *serviceGeneration) matchesProbedConfig(cfg *config.Snapshot) bool {
 	return reflect.DeepEqual(g.cfg.Docker, cfg.Docker) && reflect.DeepEqual(g.cfg.Apisix, cfg.Apisix) && reflect.DeepEqual(g.cfg.Caddy, cfg.Caddy)
 }
 
+// startServices 构建并启动本代际的全部服务，告警状态从 previous 延续。
 func (app *App) startServices(previous *serviceGeneration) {
 	g := app.serviceGeneration
 	available := g.availability.Load().clone()
@@ -163,6 +166,7 @@ func (app *App) startServices(previous *serviceGeneration) {
 	g.caddyMonitor.Start(g.ctx)
 }
 
+// newMetricsService 创建指标服务，并登记已配置指标地址的网关。
 func (g *serviceGeneration) newMetricsService() *metrics.Service {
 	service := metrics.NewService(g.dockerSvc.Raw() != nil, g.monitorCollector.LocalCollectionStatus)
 	if u := apisix.MetricsURL(g.cfg.Apisix); u != "" {
@@ -184,6 +188,7 @@ func (g *serviceGeneration) newMetricsService() *metrics.Service {
 	return service
 }
 
+// faultGateways 返回当前可用的网关证书来源，不可用时为 nil。
 func (g *serviceGeneration) faultGateways() (caddySource notify.CaddyFaultSource, apisixSource notify.ApisixFaultSource) {
 	available := g.availability.Load()
 	if available.caddySvc != nil {
@@ -195,6 +200,7 @@ func (g *serviceGeneration) faultGateways() (caddySource notify.CaddyFaultSource
 	return
 }
 
+// probeServices 并发探测 APISIX、Caddy 与 Swarm，成功者标记为可用。
 func (g *serviceGeneration) probeServices(available *availableServices) {
 	ctx, cancel := context.WithTimeout(g.ctx, serviceProbeTimeout)
 	defer cancel()
@@ -225,7 +231,7 @@ func (g *serviceGeneration) probeServices(available *availableServices) {
 	}
 }
 
-// retryGateways publishes recovered clients without rebuilding metrics or interrupting fault polling.
+// retryGateways 发布已恢复的客户端，不重建指标，也不中断故障轮询。
 func (g *serviceGeneration) retryGateways(ctx context.Context) {
 	current := g.availability.Load()
 	wantApisix := current.apisixSvc == nil && g.cfg.Apisix.AdminURL != ""
@@ -261,7 +267,7 @@ func (g *serviceGeneration) retryGateways(ctx context.Context) {
 	g.faultWatcher.Wake()
 }
 
-// closeServices stops generation-owned workers. Previously accepted Cron jobs may still hold the Docker client.
+// closeServices 停止本代服务的后台任务；此前已接受的 Cron 任务可能仍持有 Docker 客户端。
 func (g *serviceGeneration) closeServices() <-chan struct{} {
 	g.cancel()
 	closed := make(chan struct{})
@@ -293,6 +299,7 @@ func (g *serviceGeneration) closeServices() <-chan struct{} {
 	return cronDone
 }
 
+// closeDocker 关闭本代际的 Docker 客户端。
 func (g *serviceGeneration) closeDocker() {
 	if dockerRaw := g.dockerSvc.Raw(); dockerRaw != nil {
 		if err := dockerRaw.Close(); err != nil {
@@ -301,9 +308,9 @@ func (g *serviceGeneration) closeDocker() {
 	}
 }
 
-// serviceAvailableMiddleware 根据路由的可用性依赖动态检查服务，不可用返回 503。
+// availableMiddleware 根据路由的可用性依赖动态检查服务，不可用返回 503。
 // 匿名/登录即可访问的路由不因可选后端（如未配置 LLM）而拒绝。
-func (app *App) serviceAvailableMiddleware() gin.HandlerFunc {
+func (app *App) availableMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		route, ok := lookupRoute(app.routeIndex, c)
 		module := route.AvailabilityModule
@@ -320,6 +327,7 @@ func (app *App) serviceAvailableMiddleware() gin.HandlerFunc {
 	}
 }
 
+// markReady 将模块标记为可用，并登记其运行期探活函数。
 func (available *availableServices) markReady(module string, probe func(context.Context) bool) {
 	if !optionalModules[module] {
 		logman.Warn("module not declared in optionalModules", "module", module)
@@ -327,6 +335,7 @@ func (available *availableServices) markReady(module string, probe func(context.
 	available.probes[module] = probe
 }
 
+// isServiceAvailable 判断模块当前是否可用，非可选模块始终可用。
 func (g *serviceGeneration) isServiceAvailable(module string) bool {
 	if module == "copilot" {
 		return g.cfg.Copilot.BaseURL != ""
@@ -341,6 +350,7 @@ func (g *serviceGeneration) isServiceAvailable(module string) bool {
 // caddyCertSource 将 Caddy 服务的证书列表适配为告警层所需的精简结构。
 type caddyCertSource struct{ svc *caddy.Service }
 
+// CertList 读取证书并转换为告警层结构，同时返回列表是否完整。
 func (s caddyCertSource) CertList(ctx context.Context) ([]notify.CaddyCert, bool, error) {
 	list, complete, err := s.svc.CertListForAlerts(ctx)
 	if err != nil {
