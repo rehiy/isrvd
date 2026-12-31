@@ -20,23 +20,24 @@ class AccountPassword extends Vue {
     totpSetup = { secret: '', qrcode: '', code: '' }
     totpDisableCode = ''
 
+    // 新密码是否已填写且两次输入一致
     get canSavePassword() {
         const { newPassword, confirmPassword } = this.passwordForm
         return !this.passwordLoading && !!newPassword && newPassword === confirmPassword
     }
 
     // ─── 权限 ───
+    // 是否可查看两步验证状态
     get canViewTOTP() { return this.portal.hasPerm('GET /api/account/2fa/status') }
+    // 是否可启用两步验证
     get canEnableTOTP() {
         return this.portal.hasPerm('POST /api/account/2fa/totp/begin')
             && this.portal.hasPerm('POST /api/account/2fa/totp/enable')
     }
+    // 是否可关闭两步验证
     get canDisableTOTP() { return this.portal.hasPerm('POST /api/account/2fa/totp/disable') }
 
-    async mounted() {
-        await this.loadTOTP()
-    }
-
+    // 加载二次验证状态，未启用时生成绑定密钥和二维码。
     async loadTOTP(refreshStatus = false) {
         if (this.twoFactorLoading || !this.canViewTOTP) {
             return
@@ -67,6 +68,7 @@ class AccountPassword extends Vue {
         }
     }
 
+    // 校验验证码并启用二次验证。
     async handleTOTPEnable() {
         if (this.twoFactorLoading) {
             return
@@ -86,6 +88,7 @@ class AccountPassword extends Vue {
         }
     }
 
+    // 校验验证码并停用二次验证，随后重新准备绑定信息。
     async handleTOTPDisable() {
         if (this.twoFactorLoading) {
             return
@@ -106,11 +109,13 @@ class AccountPassword extends Vue {
         await this.loadTOTP()
     }
 
+    // 复制两步验证密钥
     async copyTOTPSecret() {
         const ok = await copyToClipboard(this.totpSetup.secret)
         this.portal.showNotification(ok ? 'success' : 'error', ok ? this.$t('密钥已复制到剪贴板') : this.$t('复制失败，请手动复制'))
     }
 
+    // 校验长度后修改密码。
     async handleChangePassword() {
         if (!this.canSavePassword) {
             return
@@ -131,6 +136,11 @@ class AccountPassword extends Vue {
         } finally {
             this.passwordLoading = false
         }
+    }
+
+    // ─── 生命周期 ───
+    async mounted() {
+        await this.loadTOTP()
     }
 }
 

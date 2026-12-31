@@ -53,9 +53,9 @@ interface RouteGroup {
 })
 class MemberEditModal extends Vue {
     portal = usePortal()
+    // ─── 数据属性 ───
     @Setup(useId) readonly formId!: string
 
-    // ─── 数据属性 ───
     isOpen = false
     modalLoading = false
     routesLoading = false
@@ -76,15 +76,23 @@ class MemberEditModal extends Vue {
     }
 
     // ─── 计算属性 ───
+    // 是否为编辑模式
     get isEdit() {
         return this.originalUsername !== ''
     }
 
+    // 弹窗标题
     get title() {
         return this.isEdit ? this.$t('编辑成员') : this.$t('新建成员')
     }
 
+    // 全部可授权的接口
+    get routes() {
+        return this.routeGroups.flatMap(group => group.routes)
+    }
+
     // ─── 方法 ───
+    // 加载权限路由并按模块分组，无需授权的路由自动勾选且不可取消。
     async loadRoutes() {
         if (this.routeGroups.length > 0) {
             return
@@ -129,6 +137,7 @@ class MemberEditModal extends Vue {
         }
     }
 
+    // 打开成员弹窗，未传成员时为新建。
     async show(member: MemberInfo | null = null) {
         if (member) {
             this.originalUsername = member.username
@@ -163,6 +172,7 @@ class MemberEditModal extends Vue {
         return this.autoPerms.has(key)
     }
 
+    // 切换单个接口权限，自动授予的权限不可取消
     togglePerm(key: string) {
         if (this.autoPerms.has(key)) {
             return
@@ -176,14 +186,12 @@ class MemberEditModal extends Vue {
         }
     }
 
-    get routes() {
-        return this.routeGroups.flatMap(group => group.routes)
-    }
-
+    // 可批量授权的接口，排除需要单独授予的
     bulkRouteKeys(routes: Route[]) {
         return routes.filter(route => route.access === RouteAccessPerm && !route.explicitGrant).map(route => route.key)
     }
 
+    // 用快捷选择替换当前权限，可保留单独授予的权限
     applyRouteShortcut(keys: string[], preserveExplicit = false) {
         const replaced = preserveExplicit
             ? this.bulkRouteKeys(this.routes)
@@ -194,29 +202,25 @@ class MemberEditModal extends Vue {
         this.permSet = new Set(this.formData.permissions)
     }
 
-    selectAllRoutes() {
-        this.applyRouteShortcut(this.bulkRouteKeys(this.routes), true)
-    }
-
+    // 只选择查询接口
     selectReadOnlyRoutes() {
         this.applyRouteShortcut(this.bulkRouteKeys(this.routes).filter(key => this.methodOf(key) === 'GET'))
     }
 
-    clearRoutes() {
-        this.applyRouteShortcut([])
-    }
-
+    // 分组内是否全部选中
     isGroupAllChecked(routes: Route[]): boolean {
         const keys = this.bulkRouteKeys(routes)
         return keys.length > 0 && keys.every(key => this.permSet.has(key))
     }
 
+    // 分组内是否部分选中
     isGroupPartialChecked(routes: Route[]): boolean {
         const keys = this.bulkRouteKeys(routes)
         const checked = keys.filter(key => this.permSet.has(key)).length
         return checked > 0 && checked < keys.length
     }
 
+    // 全选或取消整个分组
     toggleGroup(routes: Route[]) {
         const keys = this.bulkRouteKeys(routes)
         if (keys.every(key => this.permSet.has(key))) {
@@ -227,14 +231,17 @@ class MemberEditModal extends Vue {
         this.formData.permissions = [...this.permSet]
     }
 
+    // 权限标识中的请求方法
     methodOf(key: string): string {
         return key.split(' ')[0]
     }
 
+    // 权限标识中的接口路径
     pathOf(key: string): string {
         return key.split(' ')[1]
     }
 
+    // 创建或更新成员，新建时必须填写密码。
     async handleConfirm() {
         if (this.modalLoading || !this.formData.username?.trim()) {
             return
@@ -301,9 +308,9 @@ export default toNative(MemberEditModal)
         <div class="flex items-center gap-2 mb-2">
           <label class="form-label">{{ $t('路由权限') }}</label>
           <div class="action-group-sm ml-auto">
-            <button type="button" class="btn btn-secondary btn-sm" @click="selectAllRoutes">{{ $t('全选') }}</button>
+            <button type="button" class="btn btn-secondary btn-sm" @click="applyRouteShortcut(bulkRouteKeys(routes), true)">{{ $t('全选') }}</button>
             <button type="button" class="btn btn-secondary btn-sm" @click="selectReadOnlyRoutes">{{ $t('只读') }}</button>
-            <button type="button" class="btn btn-ghost btn-sm" @click="clearRoutes">{{ $t('清空') }}</button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="applyRouteShortcut([])">{{ $t('清空') }}</button>
           </div>
         </div>
         <div class="space-y-2">
@@ -340,7 +347,7 @@ export default toNative(MemberEditModal)
                 <span :class="['inline-block w-14 text-center text-xs font-mono font-semibold rounded px-1 py-0.5 flex-shrink-0', methodColor[methodOf(item.key)] || 'bg-slate-100 text-slate-600']">
                   {{ methodOf(item.key) }}
                 </span>
-                <span class="min-w-0 flex-1 flex items-center gap-2">
+                <span class="inline-info flex-1">
                   <span class="text-xs text-slate-700 truncate">{{ $t(item.label || item.key) }}</span>
                   <code class="hidden sm:inline text-xs text-slate-400 font-mono truncate">{{ pathOf(item.key) }}</code>
                 </span>

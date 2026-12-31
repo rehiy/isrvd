@@ -24,8 +24,8 @@ vi.mock('@/service/api', () => ({
         accountLogin: vi.fn(),
         accountPasskeyLoginBegin: vi.fn(),
         accountPasskeyLoginFinish: vi.fn(),
-        accountPasskeyCredentialList: vi.fn(),
-        accountPasskeyCredentialNameUpdate: vi.fn(),
+        accountPasskeyList: vi.fn(),
+        accountPasskeyRename: vi.fn(),
         accountPasswordChange: vi.fn(),
         accountTwoFactorStatus: vi.fn(),
         accountTOTPBegin: vi.fn(),
@@ -204,11 +204,11 @@ describe('views/account', () => {
     it('keeps the Passkey rename draft after a failed request and allows retrying', async () => {
         const pinia = createPinia()
         usePortal(pinia).permissions = ['GET /api/account/passkey/credentials', 'PUT /api/account/passkey/credential/:id']
-        vi.mocked(api.accountPasskeyCredentialList).mockResolvedValueOnce({ success: true, payload: [{
+        vi.mocked(api.accountPasskeyList).mockResolvedValueOnce({ success: true, payload: [{
             idBase64: 'fixture-id', aaguidBase64: '', signCount: 0, displayName: 'Old name', addedAt: '2026-01-01T00:00:00Z'
         }] })
         const failure = new Error('request failed')
-        const rename = vi.mocked(api.accountPasskeyCredentialNameUpdate).mockRejectedValueOnce(failure).mockResolvedValueOnce({ success: true })
+        const rename = vi.mocked(api.accountPasskeyRename).mockRejectedValueOnce(failure).mockResolvedValueOnce({ success: true })
         const errorHandler = vi.fn()
         const wrapper = mount(AccountPasskeys, {
             attachTo: document.body,

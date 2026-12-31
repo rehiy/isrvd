@@ -5,15 +5,22 @@ import { withLocalStorage } from '@/helper/dom'
 
 import BaseModal from '@/component/modal.vue'
 
+// 保存最高分的键
 const HI_KEY = 'isrvd-runner-hi'
+// 画布宽高（像素）
 const STAGE_W = 680
 const STAGE_H = 220
+// 地面高度位置
 const GROUND_Y = 178
+// 角色的水平位置与宽高
 const RUNNER_X = 64
 const RUNNER_W = 58
 const RUNNER_H = 30
+// 重力加速度
 const GRAVITY = 2150
+// 起跳初速度，向上为负
 const JUMP_VY = -700
+// 空中下蹲时的重力加速度
 const FAST_FALL_G = 4600
 
 interface Obstacle {
@@ -41,17 +48,20 @@ interface SpeedLine {
     alpha: number
 }
 
+// 浅色主题配色
 const LIGHT_PALETTE = {
     ground: 'rgb(100 116 139 / 28%)', tick: 'rgb(148 163 184 / 38%)', dust: 'rgb(100 116 139 / 35%)', streak: '#0ea5e9',
     drone: '#ea580c', window: '#ffedd5', rotor: '#475569', rack: '#334155', led: '#7dd3fc',
     crate: '#0284c7', stripe: 'rgb(255 255 255 / 38%)', leg: '#475569'
 }
+// 深色主题配色
 const DARK_PALETTE = {
     ground: 'rgb(148 163 184 / 34%)', tick: 'rgb(148 163 184 / 22%)', dust: 'rgb(148 163 184 / 45%)', streak: '#7dd3fc',
     drone: '#fb923c', window: '#fed7aa', rotor: '#cbd5e1', rack: '#475569', led: '#38bdf8',
     crate: '#3b82f6', stripe: 'rgb(255 255 255 / 28%)', leg: '#94a3b8'
 }
 
+// 当前主题的配色
 function runnerPalette() {
     return document.documentElement.classList.contains('dark') ? DARK_PALETTE : LIGHT_PALETTE
 }
@@ -88,21 +98,14 @@ class LoginRunner extends Vue {
     private particles: DustParticle[] = []
     private speedLines: SpeedLine[] = []
 
+    // 补零后的当前分数
     get formattedScore() {
         return String(Math.floor(this.score)).padStart(5, '0')
     }
 
+    // 补零后的最高分
     get formattedHighScore() {
         return String(Math.floor(this.highScore)).padStart(5, '0')
-    }
-
-    mounted() {
-        window.addEventListener('keydown', this.onTrigger)
-    }
-
-    unmounted() {
-        window.removeEventListener('keydown', this.onTrigger)
-        this.stop()
     }
 
     // 页面空白处按空格打开；表单、IME、组合键和已打开的弹窗不触发。
@@ -121,6 +124,7 @@ class LoginRunner extends Vue {
         void this.open()
     }
 
+    // 打开小游戏，读取最高分并跟随主题切换配色。
     async open() {
         const saved = withLocalStorage(storage => Number(storage.getItem(HI_KEY) || '0'))
         this.highScore = saved && Number.isFinite(saved) && saved > 0 ? Math.floor(saved) : 0
@@ -140,11 +144,13 @@ class LoginRunner extends Vue {
         this.startGame(true)
     }
 
+    // 停止并关闭游戏
     close() {
         this.stop()
         this.active = false
     }
 
+    // 停止动画与主题监听
     private stop() {
         this.themeObserver?.disconnect()
         this.themeObserver = undefined
@@ -152,6 +158,7 @@ class LoginRunner extends Vue {
         this.running = false
     }
 
+    // 重置状态并开始一局。
     startGame(initialJump = false) {
         cancelAnimationFrame(this.rafId)
         // 点击重玩时按钮将被移除，先将焦点交回游戏区。
@@ -180,6 +187,7 @@ class LoginRunner extends Vue {
         this.rafId = requestAnimationFrame(now => this.tick(now))
     }
 
+    // 起跳；游戏结束后按下则重新开始
     jump() {
         if (this.gameOver) {
             this.startGame(true)
@@ -194,10 +202,7 @@ class LoginRunner extends Vue {
         this.emitDust(RUNNER_X + 16, GROUND_Y, 6)
     }
 
-    handleCanvasAction() {
-        this.jump()
-    }
-
+    // 处理跳跃、下蹲和重新开始的按键。
     onKeyDown(event: KeyboardEvent) {
         if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
             return
@@ -221,12 +226,14 @@ class LoginRunner extends Vue {
         }
     }
 
+    // 松开按键后结束下蹲
     onKeyUp(event: KeyboardEvent) {
         if (event.key === 'ArrowDown' || event.key === 's' || event.key === 'S') {
             this.ducking = false
         }
     }
 
+    // 在指定位置生成尘土粒子
     private emitDust(x: number, y: number, count: number) {
         for (let i = 0; i < count; i++) {
             this.particles.push({
@@ -241,6 +248,7 @@ class LoginRunner extends Vue {
         }
     }
 
+    // 随机生成一个障碍物，分数足够后才会出现无人机。
     private spawnObstacle() {
         const allowDrone = this.score > 140 && Math.random() < 0.28
         if (allowDrone) {
@@ -266,6 +274,7 @@ class LoginRunner extends Vue {
         })
     }
 
+    // 每帧更新并绘制，限制单帧时长以免切回页面时跳变
     private tick(now: number) {
         // 第一帧的时间戳可能早于 startGame 中的 performance.now()。
         const dt = Math.max(0, Math.min((now - this.lastTime) / 1000, 0.05))
@@ -281,6 +290,7 @@ class LoginRunner extends Vue {
         }
     }
 
+    // 推进一帧的速度、角色、障碍物和粒子状态，并检测碰撞。
     private update(dt: number) {
         // 随奔跑距离平滑加速，进入「狂奔」节奏
         this.speed = Math.min(760, this.speed + dt * 15)
@@ -362,6 +372,7 @@ class LoginRunner extends Vue {
         }
     }
 
+    // 结束游戏并保存最高分
     private finishRun() {
         this.gameOver = true
         this.running = false
@@ -372,6 +383,7 @@ class LoginRunner extends Vue {
         }
     }
 
+    // 按设备像素比绘制当前帧。
     private drawFrame() {
         const canvas = this.canvasRef
         if (!canvas) {
@@ -442,6 +454,7 @@ class LoginRunner extends Vue {
         ctx.restore()
     }
 
+    // 绘制单个障碍物。
     private drawObstacle(ctx: CanvasRenderingContext2D, obs: Obstacle) {
         if (obs.kind === 'drone') {
             ctx.fillStyle = this.palette.drone
@@ -483,6 +496,7 @@ class LoginRunner extends Vue {
         ctx.fillRect(obs.x + 4, obs.y + 10, obs.w - 8, 3)
     }
 
+    // 绘制角色，姿态随奔跑、跳跃和下蹲变化。
     private drawRunner(ctx: CanvasRenderingContext2D) {
         const duck = this.ducking && this.grounded
         const h = duck ? 20 : RUNNER_H
@@ -543,6 +557,15 @@ class LoginRunner extends Vue {
 
         ctx.restore()
     }
+
+    mounted() {
+        window.addEventListener('keydown', this.onTrigger)
+    }
+
+    unmounted() {
+        window.removeEventListener('keydown', this.onTrigger)
+        this.stop()
+    }
 }
 
 export default toNative(LoginRunner)
@@ -567,7 +590,7 @@ export default toNative(LoginRunner)
     </div>
     <div
       ref="stageRef"
-      class="relative cursor-pointer select-none overflow-hidden rounded-xl border border-slate-200 bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+      class="relative cursor-pointer select-none panel-frame bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
       tabindex="0"
       role="group"
       :aria-label="$t('iSrvd 跑酷')"
@@ -575,7 +598,7 @@ export default toNative(LoginRunner)
       @keydown.self="onKeyDown"
       @keyup.self="onKeyUp"
       @blur="ducking = false"
-      @click="handleCanvasAction"
+      @click="jump"
     >
       <canvas ref="canvasRef" class="block h-auto w-full aspect-[680/220]"></canvas>
       <div v-if="gameOver" class="absolute inset-0 flex flex-col items-center justify-center rounded-xl translucent-surface">

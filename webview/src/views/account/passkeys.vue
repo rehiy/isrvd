@@ -11,9 +11,10 @@ import { registerPasskey, isWebAuthnSupported, PasskeyLocalError } from '@/helpe
 
 import BaseModal from '@/component/modal.vue'
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 @Component({
-    components: { BaseModal, PageSearch }
+    components: { BaseModal, PageSearch, PageState }
 })
 class AccountPasskeys extends Vue {
     portal = usePortal()
@@ -35,14 +36,19 @@ class AccountPasskeys extends Vue {
     renameLoading = false
 
     // ─── 权限 ───
+    // 是否可查看 Passkey
     get canView() { return this.portal.hasPerm('GET /api/account/passkey/credentials') }
+    // 是否可注册 Passkey
     get canRegister() {
         return this.portal.hasPerm('POST /api/account/passkey/register/begin')
             && this.portal.hasPerm('POST /api/account/passkey/register/finish')
     }
+    // 是否可重命名 Passkey
     get canRename() { return this.portal.hasPerm('PUT /api/account/passkey/credential/:id') }
+    // 是否可删除 Passkey
     get canDelete() { return this.portal.hasPerm('DELETE /api/account/passkey/credential/:id') }
 
+    // 按搜索词过滤后的凭据
     get filteredCredentials() {
         const keyword = this.searchText.trim().toLowerCase()
         return this.passkeyCredentials.filter(cred =>
@@ -50,16 +56,12 @@ class AccountPasskeys extends Vue {
         )
     }
 
+    // 凭据的显示名称，未命名时使用 ID 前缀
     credentialName(cred: PasskeyCredential) {
         return cred.displayName || `Passkey #${cred.idBase64.slice(0, 8)}`
     }
 
-    mounted() {
-        if (this.canView) {
-            this.loadPasskeyCredentials()
-        }
-    }
-
+    // 加载当前账号的 Passkey。
     async loadPasskeyCredentials() {
         if (this.passkeyLoading) {
             return
@@ -67,7 +69,7 @@ class AccountPasskeys extends Vue {
         this.passkeyLoading = true
         this.loadFailed = false
         try {
-            const { payload } = await api.accountPasskeyCredentialList()
+            const { payload } = await api.accountPasskeyList()
             this.passkeyCredentials = payload || []
         } catch (error) {
             this.loadFailed = true
@@ -77,6 +79,7 @@ class AccountPasskeys extends Vue {
         }
     }
 
+    // 打开注册弹窗，浏览器不支持时提示
     openRegisterDialog() {
         if (!isWebAuthnSupported()) {
             this.portal.showNotification('error', this.$t('当前浏览器或环境不支持 Passkey（需要 HTTPS 且浏览器支持 WebAuthn）'))
@@ -86,11 +89,13 @@ class AccountPasskeys extends Vue {
         this.showRegisterDialog = true
     }
 
+    // 关闭注册弹窗
     closeRegisterDialog() {
         this.showRegisterDialog = false
         this.registerDisplayName = ''
     }
 
+    // 注册新的 Passkey 并刷新列表。
     async handleRegisterPasskey() {
         if (this.registerLoading) {
             return
@@ -112,6 +117,7 @@ class AccountPasskeys extends Vue {
     }
 
     // ─── 重命名 ───
+    // 开始编辑凭据名称
     startRename(cred: PasskeyCredential) {
         if (this.renameLoading) {
             return
@@ -120,6 +126,7 @@ class AccountPasskeys extends Vue {
         this.renameValue = cred.displayName || ''
     }
 
+    // 取消编辑凭据名称
     cancelRename() {
         if (this.renameLoading) {
             return
@@ -128,6 +135,7 @@ class AccountPasskeys extends Vue {
         this.renameValue = ''
     }
 
+    // 保存 Passkey 名称，名称为空或未变化时直接退出编辑。
     async confirmRename() {
         const cred = this.passkeyCredentials.find(item => item.idBase64 === this.renamingCredId)
         if (this.renameLoading || !cred) {
@@ -140,7 +148,7 @@ class AccountPasskeys extends Vue {
         }
         this.renameLoading = true
         try {
-            await api.accountPasskeyCredentialNameUpdate(cred.idBase64, name)
+            await api.accountPasskeyRename(cred.idBase64, name)
             cred.displayName = name
             this.portal.showNotification('success', this.$t('凭证已重命名'))
         } finally {
@@ -150,6 +158,7 @@ class AccountPasskeys extends Vue {
     }
 
     // ─── 删除 ───
+    // 确认后删除 Passkey。
     handleDeletePasskey(credentialId: string) {
         this.portal.showConfirm({
             title: this.$t('删除 Passkey'),
@@ -159,11 +168,18 @@ class AccountPasskeys extends Vue {
             confirmText: this.$t('确认删除'),
             danger: true,
             onConfirm: async () => {
-                await api.accountPasskeyCredentialDelete(credentialId)
+                await api.accountPasskeyDelete(credentialId)
                 this.portal.showNotification('success', this.$t('Passkey 凭证已删除'))
                 await this.loadPasskeyCredentials()
             }
         })
+    }
+
+    // ─── 生命周期 ───
+    mounted() {
+        if (this.canView) {
+            this.loadPasskeyCredentials()
+        }
     }
 }
 
@@ -211,29 +227,13 @@ export default toNative(AccountPasskeys)
     </div>
 
     <template v-if="canView">
-      <div v-if="passkeyLoading" class="card-body">
-        <div class="empty-state">
-          <div class="spinner-lg"></div>
-          <p class="text-slate-500">{{ $t('加载中...') }}</p>
-        </div>
-      </div>
-      <div v-else-if="loadFailed && passkeyCredentials.length === 0" class="card-body">
-        <div class="empty-state" role="status">
-          <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
-          <p class="empty-state-title mb-2">{{ $t('加载失败') }}</p>
-          <button type="button" class="btn btn-secondary" @click="loadPasskeyCredentials"><i class="fas fa-rotate" aria-hidden="true"></i>{{ $t('重试') }}</button>
-        </div>
-      </div>
-      <div v-else-if="filteredCredentials.length === 0" class="card-body">
-        <div class="empty-state">
-          <div class="empty-state-icon">
-            <i class="fas fa-fingerprint text-4xl text-slate-300"></i>
-          </div>
-          <p class="empty-state-title">{{ passkeyCredentials.length ? $t('未找到匹配凭据') : $t('暂无 Passkey') }}</p>
-          <p v-if="passkeyCredentials.length" class="empty-state-description">{{ $t('尝试更换关键词或清空搜索条件') }}</p>
-          <p v-else-if="canRegister" class="empty-state-description">{{ $t('点击上方「绑定新 Passkey」开始设置') }}</p>
-        </div>
-      </div>
+      <PageState v-if="passkeyLoading" loading />
+      <PageState v-else-if="loadFailed && passkeyCredentials.length === 0" failed :retry="loadPasskeyCredentials" />
+      <PageState
+        v-else-if="filteredCredentials.length === 0" icon="fa-fingerprint"
+        :title="passkeyCredentials.length ? $t('未找到匹配凭据') : $t('暂无 Passkey')"
+        :description="passkeyCredentials.length ? $t('尝试更换关键词或清空搜索条件') : canRegister ? $t('点击上方「绑定新 Passkey」开始设置') : ''"
+      />
       <template v-else>
         <div class="card-table card-table-desktop">
           <table class="data-table">

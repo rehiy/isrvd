@@ -7,11 +7,12 @@ import api from '@/service/api'
 import type { MemberInfo } from '@/service/types'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import MemberEditModal from './widget/member-edit-modal.vue'
 
 @Component({
-    components: { PageSearch, MemberEditModal }
+    components: { MemberEditModal, PageSearch, PageState }
 })
 class Members extends Vue {
     portal = usePortal()
@@ -25,6 +26,7 @@ class Members extends Vue {
     loadFailed = false
     searchText = ''
 
+    // 按搜索词过滤后的成员
     get filteredMembers() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -39,6 +41,7 @@ class Members extends Vue {
     }
 
     // ─── 方法 ───
+    // 加载成员列表。
     async loadMembers() {
         if (this.loading) {
             return
@@ -56,14 +59,7 @@ class Members extends Vue {
         }
     }
 
-    openCreateMember() {
-        this.memberEditModalRef?.show(null)
-    }
-
-    openEditMember(m: MemberInfo) {
-        this.memberEditModalRef?.show(m)
-    }
-
+    // 确认后删除成员，不删除其家目录。
     handleDeleteMember(m: MemberInfo) {
         this.portal.showConfirm({
             title: this.$t('删除成员'),
@@ -109,7 +105,7 @@ export default toNative(Members)
           <button type="button" class="btn btn-secondary" @click="loadMembers">
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/account/member')" type="button" class="btn btn-blue" @click="openCreateMember">
+          <button v-if="portal.hasPerm('POST /api/account/member')" type="button" class="btn btn-blue" @click="memberEditModalRef?.show(null)">
             <i class="fas fa-user-plus"></i>{{ $t('新建用户') }}
           </button>
         </div>
@@ -129,7 +125,7 @@ export default toNative(Members)
           <button type="button" class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadMembers">
             <i class="fas fa-rotate text-sm"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/account/member')" type="button" class="btn btn-blue btn-square" :title="$t('新建用户')" @click="openCreateMember">
+          <button v-if="portal.hasPerm('POST /api/account/member')" type="button" class="btn btn-blue btn-square" :title="$t('新建用户')" @click="memberEditModalRef?.show(null)">
             <i class="fas fa-user-plus text-sm"></i>
           </button>
         </div>
@@ -140,31 +136,12 @@ export default toNative(Members)
     </div>
 
     <!-- Loading -->
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
     <!-- Empty -->
-    <div v-else-if="loadFailed && members.length === 0" class="card-body">
-      <div class="empty-state" role="status">
-        <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
-        <p class="empty-state-title mb-2">{{ $t('加载失败') }}</p>
-        <button type="button" class="btn btn-secondary" @click="loadMembers"><i class="fas fa-rotate" aria-hidden="true"></i>{{ $t('重试') }}</button>
-      </div>
-    </div>
+    <PageState v-else-if="loadFailed && members.length === 0" failed :retry="loadMembers" />
 
-    <div v-else-if="filteredMembers.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-users text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ members.length === 0 ? $t('暂无成员') : $t('未找到匹配成员') }}</p>
-        <p class="empty-state-description">{{ members.length === 0 ? $t('点击「新建用户」创建成员') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredMembers.length === 0" icon="fa-users" :title="members.length === 0 ? $t('暂无成员') : $t('未找到匹配成员')" :description="members.length === 0 ? $t('点击「新建用户」创建成员') : $t('尝试更换关键词或清空搜索条件')" />
 
     <!-- Table -->
     <template v-else>
@@ -202,7 +179,7 @@ export default toNative(Members)
               </td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="!m.founder && portal.hasPerm('PUT /api/account/member/:username')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditMember(m)">
+                  <button v-if="!m.founder && portal.hasPerm('PUT /api/account/member/:username')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="memberEditModalRef?.show(m)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
                   <button v-if="!m.founder && portal.hasPerm('DELETE /api/account/member/:username')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="handleDeleteMember(m)">
@@ -219,15 +196,13 @@ export default toNative(Members)
       <div class="card-list-mobile">
         <div v-for="m in filteredMembers" :key="m.username" class="card-interactive">
           <!-- 顶部：用户信息 -->
-          <div class="flex items-center justify-between mb-3">
-            <div class="title-group flex-1">
-              <div class="list-icon bg-blue-500">
-                <i class="fas fa-user text-white text-base"></i>
-              </div>
-              <div class="min-w-0">
-                <span class="item-title-sm">{{ m.username }}</span>
-                <span v-if="m.description" class="item-subtitle">{{ m.description }}</span>
-              </div>
+          <div class="card-info-row">
+            <div class="list-icon bg-blue-500">
+              <i class="fas fa-user text-white text-base"></i>
+            </div>
+            <div class="min-w-0">
+              <span class="item-title-sm">{{ m.username }}</span>
+              <span v-if="m.description" class="item-subtitle">{{ m.description }}</span>
             </div>
           </div>
           <!-- 创始人标识 -->
@@ -238,7 +213,7 @@ export default toNative(Members)
           <!-- 家目录 -->
           <div class="card-prop-row-start">
             <span class="prop-label-start">{{ $t('家目录') }}</span>
-            <code class="text-xs bg-slate-100 px-2 py-0.5 rounded break-all">{{ m.homeDirectory }}</code>
+            <code class="code-chip bg-slate-100">{{ m.homeDirectory }}</code>
           </div>
           <!-- 路由权限 -->
           <div class="card-prop-row">
@@ -248,7 +223,7 @@ export default toNative(Members)
           </div>
           <!-- 底部：操作按鈕 -->
           <div class="card-actions">
-            <button v-if="!m.founder && portal.hasPerm('PUT /api/account/member/:username')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditMember(m)">
+            <button v-if="!m.founder && portal.hasPerm('PUT /api/account/member/:username')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="memberEditModalRef?.show(m)">
               <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
             </button>
             <button v-if="!m.founder && portal.hasPerm('DELETE /api/account/member/:username')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleDeleteMember(m)">

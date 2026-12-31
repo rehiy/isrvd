@@ -7,7 +7,11 @@ import api from '@/service/api'
 
 import { copyToClipboard } from '@/helper/dom'
 
-@Component
+import PageState from '@/component/page-state.vue'
+
+@Component({
+    components: { PageState }
+})
 class AccountTokens extends Vue {
     portal = usePortal()
 
@@ -24,10 +28,12 @@ class AccountTokens extends Vue {
         { label: '365 天', value: 31536000 }
     ]
 
+    // 是否可创建令牌
     get canCreateToken() {
         return this.portal.hasPerm('POST /api/account/token')
     }
 
+    // 创建 API 令牌并展示结果。
     async handleCreateToken() {
         if (this.tokenLoading) {
             return
@@ -48,6 +54,7 @@ class AccountTokens extends Vue {
         }
     }
 
+    // 复制令牌
     async copyToken(token: string) {
         const ok = await copyToClipboard(token)
         this.portal.showNotification(ok ? 'success' : 'error', ok ? this.$t('令牌已复制到剪贴板') : this.$t('复制失败，请手动复制'))
@@ -155,14 +162,6 @@ export default toNative(AccountTokens)
       </div>
     </div>
 
-    <div v-else class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-lock text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ $t('无权限创建 API 令牌') }}</p>
-        <p class="empty-state-description">{{ $t('请联系管理员调整账号权限') }}</p>
-      </div>
-    </div>
+    <PageState v-else icon="fa-lock" :title="$t('无权限创建 API 令牌')" :description="$t('请联系管理员调整账号权限')" />
   </div>
 </template>

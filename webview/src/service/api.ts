@@ -337,15 +337,15 @@ class ApiService {
         return http.post<PasskeyLoginResult>(`account/passkey/login/finish?sessionId=${encodeURIComponent(sessionId)}`, credential)
     }
 
-    accountPasskeyCredentialList() {
+    accountPasskeyList() {
         return http.get<PasskeyCredential[]>('account/passkey/credentials')
     }
 
-    accountPasskeyCredentialNameUpdate(credentialId: string, displayName: string) {
+    accountPasskeyRename(credentialId: string, displayName: string) {
         return http.put<void>(`account/passkey/credential/${credentialId}`, { displayName })
     }
 
-    accountPasskeyCredentialDelete(credentialId: string) {
+    accountPasskeyDelete(credentialId: string) {
         return http.delete<void>(`account/passkey/credential/${credentialId}`)
     }
 
