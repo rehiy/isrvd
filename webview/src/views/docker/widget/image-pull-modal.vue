@@ -174,14 +174,14 @@ export default toNative(ImagePullModal)
               <div class="flex items-center justify-between gap-3">
                 <div class="inline-info">
                   <i v-if="item.isOfficial" class="fas fa-certificate text-slate-400 text-xs flex-shrink-0" :title="$t('官方镜像')"></i>
-                  <span class="text-sm font-medium text-slate-800 truncate">{{ item.name }}</span>
+                  <span class="item-title-sm">{{ item.name }}</span>
                 </div>
                 <div class="action-group">
-                  <span v-if="item.isOfficial" class="badge-xs bg-slate-100 text-slate-600">{{ $t('官方') }}</span>
+                  <span v-if="item.isOfficial" class="badge-xs badge-muted">{{ $t('官方') }}</span>
                   <span class="text-xs text-slate-400"><i class="fas fa-star text-slate-400 mr-0.5"></i>{{ item.starCount }}</span>
                 </div>
               </div>
-              <p v-if="item.description" class="text-xs text-slate-500 mt-1 truncate">{{ item.description }}</p>
+              <p v-if="item.description" class="subtitle-truncate mt-1">{{ item.description }}</p>
             </button>
           </div>
         </div>

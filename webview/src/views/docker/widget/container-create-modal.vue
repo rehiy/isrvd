@@ -329,7 +329,7 @@ export default toNative(ContainerCreateModal)
       <!-- 高级选项 -->
       <div>
         <button type="button" class="form-disclosure" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
-          <i class="fas fa-sliders w-4 shrink-0 text-center" aria-hidden="true"></i>
+          <i class="fas fa-sliders" aria-hidden="true"></i>
           <span>{{ $t('高级选项') }}</span>
           <i class="fas fa-chevron-down" aria-hidden="true"></i>
         </button>
@@ -390,9 +390,9 @@ export default toNative(ContainerCreateModal)
       <!-- 安全配置 -->
       <div>
         <button type="button" class="form-disclosure" :aria-expanded="showSecurity" @click="showSecurity = !showSecurity">
-          <i class="fas fa-shield-halved w-4 shrink-0 text-center" aria-hidden="true"></i>
+          <i class="fas fa-shield-halved" aria-hidden="true"></i>
           <span>{{ $t('安全配置') }}</span>
-          <span v-if="formData.privileged || formData.capAdd?.length || formData.capDrop?.length" class="badge-xs bg-amber-100 text-amber-700">
+          <span v-if="formData.privileged || formData.capAdd?.length || formData.capDrop?.length" class="badge-xs badge-warning">
             {{ [formData.privileged ? $t('特权') : '', formData.capAdd?.length ? `+${formData.capAdd.length}` : '', formData.capDrop?.length ? `-${formData.capDrop.length}` : ''].filter(Boolean).join(' ') }}
           </span>
           <i class="fas fa-chevron-down" aria-hidden="true"></i>

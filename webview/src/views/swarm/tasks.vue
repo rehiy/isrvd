@@ -126,7 +126,7 @@ export default toNative(Tasks)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-cyan-500">
             <i class="fas fa-list-check text-white"></i>
           </div>
@@ -161,7 +161,7 @@ export default toNative(Tasks)
           <i class="fas fa-rotate text-sm"></i>
         </button>
       </div>
-      <div class="mobile-search inline-info -mx-4 -mb-3 border-b-0">
+      <div class="mobile-search inline-info">
         <PageSearch v-model="searchText" class="min-w-0 flex-1" search-key="swarm-tasks" :placeholder="$t('请输入搜索关键词...')" width-class="w-full" focus-color="cyan" />
         <select v-model="selectedServiceId" :aria-label="$t('服务')" class="w-28 select-sm">
           <option value="">{{ $t('全部服务') }}</option>
@@ -191,21 +191,21 @@ export default toNative(Tasks)
           </thead>
           <tbody class="data-table-body">
             <tr v-for="t in filteredTasks" :key="t.id" class="data-table-row">
-              <td class="px-4 py-3"><code class="text-xs text-slate-600 font-mono">{{ t.id.slice(0, 12) }}</code></td>
-              <td class="px-4 py-3">
+              <td class="td"><code class="text-xs text-slate-600 font-mono">{{ t.id.slice(0, 12) }}</code></td>
+              <td class="td">
                 <button class="text-xs text-emerald-600 hover:text-emerald-700 hover:underline" @click="goServiceDetail(t.serviceID)">
                   {{ t.serviceName || t.serviceID?.slice(0, 12) }}
                 </button>
               </td>
               <td class="td-text">{{ t.slot || '-' }}</td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <span :class="taskStateClass(t.state)" class="text-sm capitalize">{{ t.state }}</span>
               </td>
-              <td class="px-4 py-3 text-xs text-slate-500">
+              <td class="td-text text-xs text-slate-500">
                 <span v-if="t.err" class="text-red-500">{{ t.err }}</span>
                 <span v-else>{{ t.message || '-' }}</span>
               </td>
-              <td class="px-4 py-3 whitespace-nowrap">
+              <td class="td whitespace-nowrap">
                 <button v-if="t.nodeID" class="text-xs text-blue-600 hover:text-blue-700 hover:underline" @click="goNodeDetail(t.nodeID)">
                   {{ t.nodeName || t.nodeID.slice(0, 12) }}
                 </button>
@@ -238,7 +238,7 @@ export default toNative(Tasks)
             </button>
             <span class="text-xs text-slate-300">|</span>
             <span class="prop-label">Slot</span>
-            <span class="text-xs text-slate-500">{{ t.slot || '-' }}</span>
+            <span class="prop-value">{{ t.slot || '-' }}</span>
           </div>
           <!-- 节点（独立） -->
           <div class="card-prop">
@@ -256,7 +256,7 @@ export default toNative(Tasks)
           <!-- 更新时间（最后） -->
           <div class="card-prop">
             <span class="prop-label">{{ $t('更新') }}</span>
-            <span class="text-xs text-slate-500">{{ formatTime(t.updatedAt) }}</span>
+            <span class="prop-value">{{ formatTime(t.updatedAt) }}</span>
           </div>
         </div>
       </div>

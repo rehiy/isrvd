@@ -116,7 +116,7 @@ export default toNative(Registries)
       <div class="page-toolbar">
         <!-- 桌面端 -->
         <div class="toolbar-desktop">
-          <div class="flex items-center gap-3">
+          <div class="title-group">
             <div class="page-icon bg-purple-500">
               <i class="fas fa-warehouse text-white"></i>
             </div>
@@ -195,7 +195,7 @@ export default toNative(Registries)
                     </div>
                   </div>
                 </td>
-                <td class="px-4 py-3">
+                <td class="td">
                   <div class="flex flex-col gap-1">
                     <code class="code-chip bg-slate-100 self-start">{{ indexServerAddress || 'https://index.docker.io/v1/' }}</code>
                     <template v-if="daemonMirrors.length > 0">
@@ -208,7 +208,7 @@ export default toNative(Registries)
                 <td class="td-text">
                   <i class="fas fa-lock-open text-slate-400 mr-1"></i>{{ $t('匿名') }}
                 </td>
-                <td class="px-4 py-3 text-right text-xs text-slate-400">—</td>
+                <td class="td-text text-right text-xs text-slate-400">—</td>
               </tr>
               <!-- 私有仓库行 -->
               <tr v-for="reg in filteredRegistries" :key="reg.url" class="data-table-row">
@@ -223,7 +223,7 @@ export default toNative(Registries)
                     </div>
                   </div>
                 </td>
-                <td class="px-4 py-3"><code class="code-chip bg-slate-100">{{ reg.url }}</code></td>
+                <td class="td"><code class="code-chip bg-slate-100">{{ reg.url }}</code></td>
                 <td class="td-text">
                   <template v-if="reg.username">
                     <i class="fas fa-user text-slate-400 mr-1"></i>{{ reg.username }}
@@ -232,7 +232,7 @@ export default toNative(Registries)
                     <i class="fas fa-lock-open text-slate-400 mr-1"></i>{{ $t('匿名') }}
                   </template>
                 </td>
-                <td class="px-4 py-3">
+                <td class="td">
                   <div class="table-actions">
                     <button v-if="portal.hasPerm('PUT /api/docker/registry')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(reg)">
                       <i class="fas fa-pen text-xs"></i>
@@ -266,8 +266,8 @@ export default toNative(Registries)
               <code class="code-chip bg-slate-100 text-slate-600">{{ indexServerAddress || 'https://index.docker.io/v1/' }}</code>
             </div>
             <template v-if="daemonMirrors.length > 0">
-              <div v-for="mirror in daemonMirrors" :key="mirror" class="card-prop">
-                <span class="prop-label">{{ $t('加速') }}</span>
+              <div v-for="mirror in daemonMirrors" :key="mirror" class="card-prop-start">
+                <span class="prop-label-start">{{ $t('加速') }}</span>
                 <code class="code-chip bg-slate-100 text-slate-700 truncate flex items-center gap-1">
                   <i class="fas fa-bolt text-sky-400 text-xs"></i>{{ mirror }}
                 </code>
@@ -275,7 +275,7 @@ export default toNative(Registries)
             </template>
             <div class="card-prop">
               <span class="prop-label">{{ $t('认证') }}</span>
-              <span class="text-xs text-slate-500"><i class="fas fa-lock-open text-slate-400 mr-1"></i>{{ $t('匿名') }}</span>
+              <span class="prop-value"><i class="fas fa-lock-open text-slate-400 mr-1"></i>{{ $t('匿名') }}</span>
             </div>
           </div>
 
@@ -297,7 +297,7 @@ export default toNative(Registries)
             </div>
             <div class="card-prop">
               <span class="prop-label">{{ $t('认证') }}</span>
-              <span class="text-xs text-slate-500">
+              <span class="prop-value">
                 <template v-if="reg.username"><i class="fas fa-user text-slate-400 mr-1"></i>{{ reg.username }}</template>
                 <template v-else><i class="fas fa-lock-open text-slate-400 mr-1"></i>{{ $t('匿名') }}</template>
               </span>

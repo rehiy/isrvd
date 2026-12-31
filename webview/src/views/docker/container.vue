@@ -156,8 +156,8 @@ export default toNative(ContainerDetail)
       <!-- 端口映射 -->
       <div>
         <h2 class="section-title section-title-table">{{ $t('端口映射') }}</h2>
-        <div v-if="portEntries.length" class="border-x border-b border-slate-200 rounded-b-xl overflow-hidden">
-          <table class="w-full">
+        <div v-if="portEntries.length" class="panel-frame border-t-0 rounded-t-none">
+          <table class="data-table">
             <thead>
               <tr class="data-table-head">
                 <th class="th-sm">{{ $t('主机端口') }}</th>
@@ -166,8 +166,8 @@ export default toNative(ContainerDetail)
             </thead>
             <tbody class="data-table-body">
               <tr v-for="[host, target] in portEntries" :key="host" class="data-table-row">
-                <td class="px-3 py-2 font-mono text-xs text-slate-700">{{ host }}</td>
-                <td class="px-3 py-2 font-mono text-xs text-slate-700">{{ target }}</td>
+                <td class="td-sm font-mono text-xs text-slate-700">{{ host }}</td>
+                <td class="td-sm font-mono text-xs text-slate-700">{{ target }}</td>
               </tr>
             </tbody>
           </table>
@@ -205,8 +205,8 @@ export default toNative(ContainerDetail)
       <!-- Labels -->
       <div>
         <h2 class="section-title section-title-table">Labels</h2>
-        <div v-if="labelEntries.length" class="border-x border-b border-slate-200 rounded-b-xl overflow-hidden">
-          <table class="w-full">
+        <div v-if="labelEntries.length" class="panel-frame border-t-0 rounded-t-none">
+          <table class="data-table">
             <thead>
               <tr class="data-table-head">
                 <th class="th-sm">Key</th>
@@ -215,8 +215,8 @@ export default toNative(ContainerDetail)
             </thead>
             <tbody class="data-table-body">
               <tr v-for="[key, value] in labelEntries" :key="key" class="data-table-row">
-                <td class="px-3 py-2 font-mono text-xs text-slate-500">{{ key }}</td>
-                <td class="px-3 py-2 font-mono text-xs text-slate-700">{{ value }}</td>
+                <td class="td-sm font-mono text-xs text-slate-500">{{ key }}</td>
+                <td class="td-sm font-mono text-xs text-slate-700">{{ value }}</td>
               </tr>
             </tbody>
           </table>

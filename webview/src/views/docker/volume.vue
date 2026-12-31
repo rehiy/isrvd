@@ -99,8 +99,8 @@ export default toNative(VolumeDetail)
           {{ $t('使用此卷的容器') }}
           <span v-if="detailData.usedBy" class="text-slate-400 normal-case font-normal ml-1">({{ detailData.usedBy.length }})</span>
         </h2>
-        <div v-if="detailData.usedBy && detailData.usedBy.length > 0" class="border-x border-b border-slate-200 rounded-b-xl overflow-hidden">
-          <table class="w-full">
+        <div v-if="detailData.usedBy && detailData.usedBy.length > 0" class="panel-frame border-t-0 rounded-t-none">
+          <table class="data-table">
             <thead>
               <tr class="data-table-head">
                 <th class="th-sm">{{ $t('名称') }}</th>
@@ -110,7 +110,7 @@ export default toNative(VolumeDetail)
             </thead>
             <tbody class="data-table-body">
               <tr v-for="ct in detailData.usedBy" :key="ct.id" class="data-table-row">
-                <td class="px-3 py-2">
+                <td class="td-sm">
                   <div class="flex items-center gap-1.5">
                     <div class="card-icon bg-amber-100">
                       <i class="fas fa-box text-amber-500 text-xs"></i>
@@ -118,13 +118,13 @@ export default toNative(VolumeDetail)
                     <span class="text-sm text-slate-800">{{ ct.name || ct.id }}</span>
                   </div>
                 </td>
-                <td class="px-3 py-2 font-mono text-xs text-slate-600">{{ ct.mountPath }}</td>
-                <td class="px-3 py-2 text-xs text-slate-600">{{ ct.readOnly ? $t('只读') : $t('读写') }}</td>
+                <td class="td-sm font-mono text-xs text-slate-600">{{ ct.mountPath }}</td>
+                <td class="td-sm text-xs text-slate-600">{{ ct.readOnly ? $t('只读') : $t('读写') }}</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div v-else class="detail-value text-slate-400 py-8 text-center rounded-xl">
+        <div v-else class="empty-note">
           {{ $t('暂无容器使用此数据卷') }}
         </div>
       </div>

@@ -195,7 +195,7 @@ export default toNative(CapSelect)
             </span>
             <div class="flex-1 min-w-0">
               <div class="text-sm font-medium" :class="isSelected(cap.name) ? 'text-slate-800' : 'text-slate-700'">{{ cap.name }}</div>
-              <div class="text-xs text-slate-400 truncate">{{ $t(cap.desc) }}</div>
+              <div class="item-subtitle">{{ $t(cap.desc) }}</div>
             </div>
           </button>
         </div>

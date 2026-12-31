@@ -162,7 +162,7 @@ export default toNative(ServiceInfo)
             <div v-if="updateStatus" class="col-span-2">
               <label class="form-label">{{ $t('更新状态') }}</label>
               <div class="detail-value" :class="updateStatus.tone">{{ updateStatus.text }}</div>
-              <p v-if="serviceData.updateMessage" class="text-xs text-slate-500">{{ serviceData.updateMessage }}</p>
+              <p v-if="serviceData.updateMessage" class="subtitle">{{ serviceData.updateMessage }}</p>
             </div>
           </div>
         </div>

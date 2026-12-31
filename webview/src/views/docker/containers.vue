@@ -184,7 +184,7 @@ export default toNative(Containers)
       <div class="page-toolbar">
         <!-- 桌面端 -->
         <div class="toolbar-desktop flex-wrap gap-3">
-          <div class="flex items-center gap-3">
+          <div class="title-group">
             <div class="page-icon bg-emerald-500">
               <i class="fas fa-cube text-white"></i>
             </div>
@@ -281,17 +281,17 @@ export default toNative(Containers)
                     </div>
                   </div>
                 </td>
-                <td class="px-4 py-3">
+                <td class="td">
                   <span class="text-sm" :class="containerStateTextClass(ct.state)" :title="ct.status">{{ ct.state }}</span>
                 </td>
-                <td class="px-4 py-3 font-mono text-xs text-slate-600">
+                <td class="td-text font-mono text-xs">
                   <template v-if="ct.ports && ct.ports.length > 0">
                     <div v-for="port in ct.ports" :key="port">{{ port }}</div>
                   </template>
                   <template v-else><span class="text-slate-400">-</span></template>
                 </td>
                 <td class="td-text whitespace-nowrap">{{ formatTime(new Date(ct.created * 1000).toISOString()) }}</td>
-                <td class="px-4 py-3">
+                <td class="td">
                   <div class="table-actions">
                     <button v-if="portal.hasPerm('GET /api/docker/container/:id')" class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="$router.push({ path: '/docker/container/' + ct.id })">
                       <i class="fas fa-circle-info text-xs"></i>
@@ -352,14 +352,14 @@ export default toNative(Containers)
             <!-- 创建时间 -->
             <div class="card-prop">
               <span class="prop-label">{{ $t('创建时间') }}</span>
-              <span class="text-xs text-slate-500">{{ formatTime(new Date(ct.created * 1000).toISOString()) }}</span>
+              <span class="prop-value">{{ formatTime(new Date(ct.created * 1000).toISOString()) }}</span>
             </div>
 
             <!-- 端口信息 -->
             <div v-if="ct.ports && ct.ports.length > 0" class="card-prop-start">
               <span class="prop-label-start">{{ $t('端口') }}</span>
               <div class="flex flex-wrap gap-1">
-                <code v-for="port in ct.ports" :key="port" class="badge-xs font-mono bg-slate-100 text-slate-600">{{ port }}</code>
+                <code v-for="port in ct.ports" :key="port" class="badge-xs badge-muted font-mono">{{ port }}</code>
               </div>
             </div>
 

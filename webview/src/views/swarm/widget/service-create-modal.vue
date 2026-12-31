@@ -171,7 +171,7 @@ export default toNative(ServiceCreateModal)
       <!-- 高级选项 -->
       <div>
         <button type="button" class="form-disclosure" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
-          <i class="fas fa-sliders w-4 shrink-0 text-center" aria-hidden="true"></i>
+          <i class="fas fa-sliders" aria-hidden="true"></i>
           <span>{{ $t('高级选项') }}</span>
           <i class="fas fa-chevron-down" aria-hidden="true"></i>
         </button>

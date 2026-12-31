@@ -210,7 +210,7 @@ export default toNative(ImageDetail)
           <div v-if="repoTags.length" class="space-y-2">
             <code v-for="tag in repoTags" :key="tag" class="detail-value-mono">{{ tag }}</code>
           </div>
-          <div v-else class="detail-value text-slate-400 text-sm">{{ $t('无标签') }}</div>
+          <div v-else class="empty-note">{{ $t('无标签') }}</div>
         </div>
 
         <div>
@@ -218,7 +218,7 @@ export default toNative(ImageDetail)
           <div v-if="repoDigests.length" class="space-y-2">
             <code v-for="digest in repoDigests" :key="digest" class="detail-value-mono" :title="digest">{{ formatDigest(digest) }}</code>
           </div>
-          <div v-else class="detail-value text-slate-400 text-sm">{{ $t('无 Digest') }}</div>
+          <div v-else class="empty-note">{{ $t('无 Digest') }}</div>
         </div>
       </div>
 
@@ -251,7 +251,7 @@ export default toNative(ImageDetail)
         <div v-if="envList.length" class="space-y-2">
           <code v-for="env in envList" :key="env" class="detail-value-mono">{{ env }}</code>
         </div>
-        <div v-else class="detail-value text-slate-400 text-sm">{{ $t('无环境变量') }}</div>
+        <div v-else class="empty-note">{{ $t('无环境变量') }}</div>
       </div>
 
       <!-- Labels -->
@@ -262,7 +262,7 @@ export default toNative(ImageDetail)
             <span class="text-slate-500">{{ key }}</span><span class="text-slate-300 mx-1">=</span><span class="text-slate-700">{{ value }}</span>
           </div>
         </div>
-        <div v-else class="detail-value text-slate-400 text-sm">{{ $t('无标签') }}</div>
+        <div v-else class="empty-note">{{ $t('无标签') }}</div>
       </div>
 
       <!-- 层信息 -->
@@ -271,8 +271,8 @@ export default toNative(ImageDetail)
           {{ $t('层信息') }}
           <span class="text-slate-400 normal-case font-normal ml-1">（ {{ inspectData.layers }} {{ $t('个实际层，共') }} {{ layerDetails.length }} {{ $t('步）') }}</span>
         </h2>
-        <div v-if="layerDetails.length" class="border-x border-b border-slate-200 rounded-b-xl overflow-hidden">
-          <table class="w-full">
+        <div v-if="layerDetails.length" class="panel-frame border-t-0 rounded-t-none">
+          <table class="data-table">
             <thead>
               <tr class="data-table-head">
                 <th class="th-sm w-10">#</th>
@@ -283,17 +283,17 @@ export default toNative(ImageDetail)
             </thead>
             <tbody class="data-table-body">
               <tr v-for="(layer, idx) in layerDetails" :key="idx" class="data-table-row" :class="layer.empty ? 'opacity-50' : ''">
-                <td class="px-3 py-2 text-center">
+                <td class="td-sm text-center">
                   <span class="text-xs font-bold" :class="layer.empty ? 'text-slate-400' : 'text-slate-600'">{{ layerDetails.length - idx }}</span>
                 </td>
-                <td class="px-3 py-2 text-right">
+                <td class="td-sm text-right">
                   <span v-if="!layer.empty" class="text-xs text-slate-500 tabular-nums">{{ formatFileSize(layer.size) }}</span>
                   <span v-else class="text-xs text-slate-400">{{ $t('空层') }}</span>
                 </td>
-                <td class="px-3 py-2">
+                <td class="td-sm">
                   <code class="text-xs font-mono text-slate-700 truncate block max-w-xs">{{ layer.createdBy || $t('(无命令)') }}</code>
                 </td>
-                <td class="px-3 py-2 text-right">
+                <td class="td-sm text-right">
                   <code v-if="!layer.empty && layer.digest" class="text-xs font-mono text-slate-400 truncate block" :title="layer.digest">{{ formatDigest(layer.digest) }}</code>
                   <span v-else class="text-xs text-slate-300">-</span>
                 </td>
@@ -301,7 +301,7 @@ export default toNative(ImageDetail)
             </tbody>
           </table>
         </div>
-        <div v-else class="detail-value text-slate-400 text-sm">{{ $t('无层信息') }}</div>
+        <div v-else class="empty-note">{{ $t('无层信息') }}</div>
       </div>
     </div>
 

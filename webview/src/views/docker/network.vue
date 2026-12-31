@@ -98,8 +98,8 @@ export default toNative(NetworkDetail)
           {{ $t('已连接容器') }}
           <span v-if="detailData.containers" class="text-slate-400 normal-case font-normal ml-1">({{ detailData.containers.length }})</span>
         </h2>
-        <div v-if="detailData.containers && detailData.containers.length > 0" class="border-x border-b border-slate-200 rounded-b-xl overflow-hidden">
-          <table class="w-full">
+        <div v-if="detailData.containers && detailData.containers.length > 0" class="panel-frame border-t-0 rounded-t-none">
+          <table class="data-table">
             <thead>
               <tr class="data-table-head">
                 <th class="th-sm">{{ $t('名称') }}</th>
@@ -109,7 +109,7 @@ export default toNative(NetworkDetail)
             </thead>
             <tbody class="data-table-body">
               <tr v-for="ct in detailData.containers" :key="ct.id" class="data-table-row">
-                <td class="px-3 py-2">
+                <td class="td-sm">
                   <div class="flex items-center gap-1.5">
                     <div class="card-icon bg-purple-100">
                       <i class="fas fa-box text-purple-500 text-xs"></i>
@@ -117,13 +117,13 @@ export default toNative(NetworkDetail)
                     <span class="text-sm text-slate-800">{{ ct.name || ct.id }}</span>
                   </div>
                 </td>
-                <td class="px-3 py-2 font-mono text-xs text-slate-600">{{ ct.ipv4 || '-' }}</td>
-                <td class="px-3 py-2 font-mono text-xs text-slate-600">{{ ct.macAddress || '-' }}</td>
+                <td class="td-sm font-mono text-xs text-slate-600">{{ ct.ipv4 || '-' }}</td>
+                <td class="td-sm font-mono text-xs text-slate-600">{{ ct.macAddress || '-' }}</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div v-else class="detail-value text-slate-400 py-8 text-center rounded-xl">
+        <div v-else class="empty-note">
           {{ $t('暂无容器连接到此网络') }}
         </div>
       </div>

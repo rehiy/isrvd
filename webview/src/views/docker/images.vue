@@ -240,7 +240,7 @@ export default toNative(Images)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop flex-wrap gap-3">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-blue-500">
             <i class="fas fa-layer-group text-white"></i>
           </div>
@@ -350,7 +350,7 @@ export default toNative(Images)
                   </div>
                 </div>
               </td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div v-if="img.repoTags && img.repoTags.length > 0" class="flex flex-wrap gap-1">
                   <span v-for="(tag, idx) in img.repoTags" :key="idx" class="badge-xs font-mono bg-blue-50 text-blue-600">{{ tag }}</span>
                 </div>
@@ -358,7 +358,7 @@ export default toNative(Images)
               </td>
               <td class="td-text">{{ formatFileSize(img.size) }}</td>
               <td class="td-text whitespace-nowrap">{{ formatTime(new Date(img.created * 1000).toISOString()) }}</td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('GET /api/docker/image/:id')" class="btn-icon btn-icon-slate" :title="$t('查看详情')" :aria-label="$t('查看详情')" @click="$router.push('/docker/image/' + img.id)">
                     <i class="fas fa-circle-info text-xs"></i>
@@ -408,12 +408,12 @@ export default toNative(Images)
           <!-- 创建时间 -->
           <div class="card-prop">
             <span class="prop-label">{{ $t('创建时间') }}</span>
-            <span class="text-xs text-slate-500">{{ formatTime(new Date(img.created * 1000).toISOString()) }}</span>
+            <span class="prop-value">{{ formatTime(new Date(img.created * 1000).toISOString()) }}</span>
           </div>
           <!-- 大小 -->
           <div class="card-prop">
             <span class="prop-label">{{ $t('大小') }}</span>
-            <span class="text-xs text-slate-500">{{ formatFileSize(img.size) }}</span>
+            <span class="prop-value">{{ formatFileSize(img.size) }}</span>
           </div>
         
           <!-- 底部：操作按钮 -->
@@ -456,7 +456,7 @@ export default toNative(Images)
     <div class="space-y-4">
       <p class="text-sm text-slate-600">{{ $t('将清理未被任何容器使用的悬空镜像层，不会删除正在被容器使用的镜像') }}</p>
       <ToggleCard v-model="pruneAll" :label="$t('同时清理有标签但未被使用的镜像')">
-        <template #desc>{{ $t('等同于') }} <code class="font-mono bg-slate-100 px-1 rounded">docker image prune -a</code>{{ $t('，会删除更多空间') }}</template>
+        <template #desc>{{ $t('等同于') }} <code class="code-inline">docker image prune -a</code>{{ $t('，会删除更多空间') }}</template>
       </ToggleCard>
     </div>
   </Modal>

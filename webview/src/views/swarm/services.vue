@@ -116,7 +116,7 @@ export default toNative(Services)
       <div class="page-toolbar">
         <!-- 桌面端 -->
         <div class="toolbar-desktop">
-          <div class="flex items-center gap-3">
+          <div class="title-group">
             <div class="page-icon bg-emerald-500">
               <i class="fas fa-cubes text-white"></i>
             </div>
@@ -196,14 +196,14 @@ export default toNative(Services)
                   <span class="text-emerald-600 font-medium">{{ svc.runningTasks }}</span>
                   <span v-if="svc.mode === 'replicated'" class="text-slate-400"> / {{ svc.replicas ?? '?' }}</span>
                 </td>
-                <td class="px-4 py-3 font-mono text-xs text-slate-500">
+                <td class="td-text font-mono text-xs text-slate-500">
                   <template v-if="svc.ports && svc.ports.length">
                     <div v-for="p in svc.ports" :key="p.publishedPort">{{ p.publishedPort }}:{{ p.targetPort }}/{{ p.protocol }}</div>
                   </template>
                   <template v-else>-</template>
                 </td>
                 <td class="td-text">{{ svc.updatedAt?.slice(0, 16).replace('T', ' ') }}</td>
-                <td class="px-4 py-3">
+                <td class="td">
                   <div class="table-actions">
                     <button v-if="portal.hasPerm('GET /api/swarm/service/:id')" class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="$router.push({ name: 'swarm-service', params: { id: svc.id } })"><i class="fas fa-circle-info text-xs"></i></button>
                     <button v-if="portal.hasPerm('GET /api/swarm/service/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('日志')" :aria-label="$t('日志')" @click="$router.push({ name: 'swarm-service-logs', params: { id: svc.id } })"><i class="fas fa-file-lines text-xs"></i></button>
@@ -236,13 +236,13 @@ export default toNative(Services)
             <!-- 模式 -->
             <div class="card-prop">
               <span class="prop-label">{{ $t('模式') }}</span>
-              <span class="text-xs text-slate-500 capitalize">{{ svc.mode }}</span>
+              <span class="prop-value capitalize">{{ svc.mode }}</span>
             </div>
 
             <!-- 副本数 -->
             <div class="card-prop">
               <span class="prop-label">{{ $t('副本') }}</span>
-              <span class="text-xs text-slate-500">
+              <span class="prop-value">
                 <span class="text-emerald-600 font-medium">{{ svc.runningTasks }}</span>
                 <span v-if="svc.mode === 'replicated'" class="text-slate-400"> / {{ svc.replicas ?? '?' }}</span>
               </span>
@@ -251,7 +251,7 @@ export default toNative(Services)
             <!-- 端口信息 -->
             <div v-if="svc.ports && svc.ports.length" class="card-prop-start">
               <span class="prop-label-start">{{ $t('端口') }}</span>
-              <div class="font-mono text-xs text-slate-500">
+              <div class="prop-value font-mono">
                 <div v-for="p in svc.ports" :key="p.publishedPort">{{ p.publishedPort }}:{{ p.targetPort }}/{{ p.protocol }}</div>
               </div>
             </div>
@@ -259,7 +259,7 @@ export default toNative(Services)
             <!-- 更新时间 -->
             <div class="card-prop">
               <span class="prop-label">{{ $t('更新') }}</span>
-              <span class="text-xs text-slate-500">{{ svc.updatedAt?.slice(0, 16).replace('T', ' ') }}</span>
+              <span class="prop-value">{{ svc.updatedAt?.slice(0, 16).replace('T', ' ') }}</span>
             </div>
             
             <!-- 底部：操作按钮 -->

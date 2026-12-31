@@ -176,7 +176,7 @@ export default toNative(Nodes)
       <div class="page-toolbar">
         <!-- 桌面端 -->
         <div class="toolbar-desktop">
-          <div class="flex items-center gap-3">
+          <div class="title-group">
             <div class="page-icon bg-blue-500">
               <i class="fas fa-server text-white"></i>
             </div>
@@ -252,18 +252,18 @@ export default toNative(Nodes)
                     </div>
                   </div>
                 </td>
-                <td class="px-4 py-3 text-xs capitalize">
+                <td class="td-text text-xs capitalize">
                   <span :class="n.role === 'manager' ? 'text-indigo-600 font-medium' : 'text-slate-500'" class="whitespace-nowrap">{{ n.role }}</span>
                 </td>
-                <td class="px-4 py-3 text-xs capitalize">
+                <td class="td-text text-xs capitalize">
                   <span :class="n.state === 'ready' ? 'text-emerald-600 font-medium' : n.state === 'down' ? 'text-red-500 font-medium' : 'text-slate-500'">{{ n.state }}</span>
                 </td>
-                <td class="px-4 py-3 text-xs capitalize">
+                <td class="td-text text-xs capitalize">
                   <span :class="availabilityClass(n.availability)">{{ n.availability }}</span>
                 </td>
-                <td class="px-4 py-3 font-mono text-xs text-slate-500">{{ n.addr || '-' }}</td>
-                <td class="px-4 py-3 text-xs text-slate-500">{{ n.engineVersion || '-' }}</td>
-                <td class="px-4 py-3">
+                <td class="td-text font-mono text-xs text-slate-500">{{ n.addr || '-' }}</td>
+                <td class="td-text text-xs text-slate-500">{{ n.engineVersion || '-' }}</td>
+                <td class="td">
                   <div class="table-actions">
                     <button v-if="portal.hasPerm('GET /api/swarm/node/:id')" class="btn-icon btn-icon-slate" :title="$t('查看详情')" :aria-label="$t('查看详情')" @click="$router.push(`/swarm/node/${n.id}`)"><i class="fas fa-circle-info text-xs"></i></button>
                     <button v-if="canEditLabels" type="button" class="btn-icon btn-icon-blue" :title="$t('编辑标签')" :aria-label="$t('编辑标签')" @click="handleLabelEdit(n)"><i class="fas fa-pen text-xs"></i></button>
@@ -294,11 +294,11 @@ export default toNative(Nodes)
             </div>
             
             <!-- 角色 | 状态（关联：节点身份与健康） -->
-            <div class="flex items-center gap-1.5 mb-3 flex-nowrap">
-              <span class="text-xs text-slate-400 flex-shrink-0">{{ $t('角色') }}</span>
+            <div class="card-prop gap-1.5">
+              <span class="prop-label">{{ $t('角色') }}</span>
               <span :class="n.role === 'manager' ? 'text-indigo-600 font-medium' : 'text-slate-600'" class="text-xs capitalize whitespace-nowrap flex-shrink-0">{{ n.role }}</span>
               <span class="text-xs text-slate-200">|</span>
-              <span class="text-xs text-slate-400">{{ $t('状态') }}</span>
+              <span class="prop-label">{{ $t('状态') }}</span>
               <span :class="n.state === 'ready' ? 'text-emerald-600 font-medium' : n.state === 'down' ? 'text-red-500 font-medium' : 'text-slate-500'" class="text-xs capitalize">{{ n.state }}</span>
             </div>
             <!-- 可用性（调度状态，独立） -->
@@ -314,7 +314,7 @@ export default toNative(Nodes)
             <!-- 引擎版本（独立） -->
             <div class="card-prop">
               <span class="prop-label">{{ $t('引擎版本') }}</span>
-              <span class="text-xs text-slate-500">{{ n.engineVersion || '-' }}</span>
+              <span class="prop-value">{{ n.engineVersion || '-' }}</span>
             </div>
             
             <!-- 底部：操作按钮 -->

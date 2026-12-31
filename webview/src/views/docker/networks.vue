@@ -105,7 +105,7 @@ export default toNative(Networks)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-purple-500">
             <i class="fas fa-network-wired text-white"></i>
           </div>
@@ -183,10 +183,10 @@ export default toNative(Networks)
                   </div>
                 </div>
               </td>
-              <td class="px-4 py-3"><span class="badge-sm bg-purple-50 text-purple-700">{{ net.driver }}</span></td>
+              <td class="td"><span class="badge-sm bg-purple-50 text-purple-700">{{ net.driver }}</span></td>
               <td class="td-text font-mono">{{ net.subnet || '-' }}</td>
               <td class="td-text">{{ net.scope }}</td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('GET /api/docker/network/:id')" class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="viewNetworkDetail(net)">
                     <i class="fas fa-circle-info text-xs"></i>
@@ -223,12 +223,12 @@ export default toNative(Networks)
           </div>
           <div class="card-prop">
             <span class="prop-label">{{ $t('范围') }}</span>
-            <span class="text-xs text-slate-500">{{ net.scope }}</span>
+            <span class="prop-value">{{ net.scope }}</span>
           </div>
 
           <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('子网') }}</span>
-            <code class="font-mono text-xs text-slate-500">{{ net.subnet || '-' }}</code>
+            <code class="prop-value font-mono">{{ net.subnet || '-' }}</code>
           </div>
           
           <!-- 底部：操作按钮 -->

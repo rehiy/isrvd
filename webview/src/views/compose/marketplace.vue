@@ -146,12 +146,12 @@ export default toNative(ComposeMarketplace)
 </script>
 
 <template>
-  <div class="page flex flex-col h-[calc(100dvh-4rem)]">
+  <div class="page page-viewport">
     <!-- Toolbar -->
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-amber-500"><i class="fas fa-store text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('应用市场') }}</h1>

@@ -90,7 +90,7 @@ export default toNative(Volumes)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-amber-500">
             <i class="fas fa-database text-white"></i>
           </div>
@@ -167,9 +167,9 @@ export default toNative(Volumes)
                   </div>
                 </div>
               </td>
-              <td class="px-4 py-3 font-mono text-xs text-slate-500 truncate max-w-xs" :title="vol.mountpoint">{{ vol.mountpoint }}</td>
+              <td class="td-text font-mono text-xs text-slate-500 truncate max-w-xs" :title="vol.mountpoint">{{ vol.mountpoint }}</td>
               <td class="td-text whitespace-nowrap">{{ formatTime(vol.createdAt) }}</td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('GET /api/docker/volume/:name')" class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="viewVolumeDetail(vol)">
                     <i class="fas fa-circle-info text-xs"></i>
@@ -202,13 +202,13 @@ export default toNative(Volumes)
           <!-- 挂载点 -->
           <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('挂载点') }}</span>
-            <code class="font-mono text-xs text-slate-500 break-all" :title="vol.mountpoint">{{ vol.mountpoint }}</code>
+            <code class="prop-value font-mono break-all" :title="vol.mountpoint">{{ vol.mountpoint }}</code>
           </div>
 
           <!-- 创建时间 -->
           <div class="card-prop">
             <span class="prop-label">{{ $t('创建时间') }}</span>
-            <span class="text-xs text-slate-500">{{ formatTime(vol.createdAt) }}</span>
+            <span class="prop-value">{{ formatTime(vol.createdAt) }}</span>
           </div>
           
           <!-- 底部：操作按钮 -->

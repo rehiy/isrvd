@@ -137,7 +137,7 @@ export default toNative(NodeDetail)
         <h2 class="section-title" :class="{ 'section-title-table': labelRows.length > 0 }">{{ $t('节点标签') }}</h2>
         <p v-if="labelRows.length === 0" class="empty-note">{{ $t('暂无节点标签') }}</p>
         <div v-else class="panel-frame border-t-0 rounded-t-none">
-          <table class="w-full table-fixed">
+          <table class="data-table table-fixed">
             <thead>
               <tr class="data-table-head">
                 <th class="th-sm">{{ $t('标签键') }}</th>
@@ -146,8 +146,8 @@ export default toNative(NodeDetail)
             </thead>
             <tbody class="data-table-body">
               <tr v-for="([key, value]) in labelRows" :key="key" class="data-table-row">
-                <td class="px-3 py-2 font-mono text-xs text-blue-600 break-all">{{ key }}</td>
-                <td class="px-3 py-2 font-mono text-xs text-slate-600 break-all" :class="{ 'text-slate-400': !value }">{{ value || '—' }}</td>
+                <td class="td-sm font-mono text-xs text-blue-600 break-all">{{ key }}</td>
+                <td class="td-sm font-mono text-xs text-slate-600 break-all" :class="{ 'text-slate-400': !value }">{{ value || '—' }}</td>
               </tr>
             </tbody>
           </table>
@@ -179,12 +179,12 @@ export default toNative(NodeDetail)
 
       <div v-if="portal.hasPerm('GET /api/swarm/node/:id/services')">
         <h2 class="section-title">{{ $t('运行中的服务（{0}）', services.length) }}</h2>
-        <p class="text-xs text-slate-500 mb-3">{{ $t('运行副本仅统计当前节点。') }}</p>
+        <p class="subtitle mb-3">{{ $t('运行副本仅统计当前节点。') }}</p>
         <p v-if="servicesError" class="empty-note">{{ $t('加载失败，请刷新重试') }}</p>
         <p v-else-if="services.length === 0" class="empty-note">{{ $t('当前节点暂无运行中的服务') }}</p>
         <template v-else>
           <div class="card-table card-table-desktop">
-            <table class="w-full">
+            <table class="data-table">
               <thead>
                 <tr class="data-table-head">
                   <th class="th">{{ $t('服务') }}</th>
@@ -216,12 +216,12 @@ export default toNative(NodeDetail)
                 </div>
               </div>
               <div class="card-prop">
-                <span class="text-xs text-slate-400">{{ $t('模式') }}</span>
-                <span class="text-xs text-slate-500 capitalize">{{ svc.mode }}</span>
+                <span class="prop-label">{{ $t('模式') }}</span>
+                <span class="prop-value capitalize">{{ svc.mode }}</span>
               </div>
               <div class="card-prop">
-                <span class="text-xs text-slate-400">{{ $t('本节点运行副本') }}</span>
-                <span class="text-xs text-slate-500">{{ svc.runningTasks }}</span>
+                <span class="prop-label">{{ $t('本节点运行副本') }}</span>
+                <span class="prop-value">{{ svc.runningTasks }}</span>
               </div>
             </div>
           </div>

@@ -87,69 +87,67 @@ export default toNative(ContainerTerminal)
 </script>
 
 <template>
-  <div class="h-[calc(100dvh-4rem)]">
-    <div class="h-full page flex flex-col overflow-hidden">
-      <!-- Toolbar -->
-      <div class="page-toolbar page-toolbar-static">
-        <div class="toolbar-desktop">
-          <div class="flex items-center gap-3">
-            <div :class="['page-icon', container?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
-              <i class="fas fa-terminal text-white text-sm"></i>
-            </div>
-            <div>
-              <h1 class="title-text">{{ $t('容器终端') }}</h1>
-              <p class="subtitle-truncate font-mono max-w-xs">{{ containerLabel }}</p>
-            </div>
+  <div class="page page-viewport overflow-hidden">
+    <!-- Toolbar -->
+    <div class="page-toolbar page-toolbar-static">
+      <div class="toolbar-desktop">
+        <div class="title-group">
+          <div :class="['page-icon', container?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
+            <i class="fas fa-terminal text-white text-sm"></i>
           </div>
-          <div class="flex items-center gap-2">
-            <select v-model="shell" :aria-label="$t('Shell 终端')" :disabled="connected" class="w-28 select-sm">
-              <option value="/bin/sh">/bin/sh</option>
-              <option value="/bin/bash">/bin/bash</option>
-              <option value="/bin/ash">/bin/ash</option>
-            </select>
-            <button v-if="!connected" type="button" class="btn btn-emerald" @click="handleConnect()">
-              <i class="fas fa-plug"></i>{{ $t('连接') }}
-            </button>
-            <button v-else type="button" class="btn btn-secondary" @click="handleDisconnect()">
-              <i class="fas fa-plug-circle-xmark"></i>{{ $t('断开') }}
-            </button>
+          <div>
+            <h1 class="title-text">{{ $t('容器终端') }}</h1>
+            <p class="subtitle-truncate font-mono max-w-xs">{{ containerLabel }}</p>
           </div>
         </div>
-        <div class="toolbar-mobile">
-          <div class="title-group flex-1">
-            <div :class="['page-icon', container?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
-              <i class="fas fa-terminal text-white text-sm"></i>
-            </div>
-            <div class="min-w-0">
-              <h1 class="title-text">{{ $t('容器终端') }}</h1>
-              <p class="subtitle-truncate font-mono">{{ containerLabel }}</p>
-            </div>
-          </div>
-          <div class="action-group-sm">
-            <select v-model="shell" :aria-label="$t('Shell 终端')" :disabled="connected" class="w-24 select-sm">
-              <option value="/bin/sh">/bin/sh</option>
-              <option value="/bin/bash">/bin/bash</option>
-              <option value="/bin/ash">/bin/ash</option>
-            </select>
-            <button v-if="!connected" type="button" class="btn btn-emerald btn-square" :title="$t('连接')" @click="handleConnect()">
-              <i class="fas fa-plug text-sm"></i>
-            </button>
-            <button v-else type="button" class="btn btn-secondary btn-square" :title="$t('断开')" @click="handleDisconnect()">
-              <i class="fas fa-plug-circle-xmark text-sm"></i>
-            </button>
-          </div>
+        <div class="action-group">
+          <select v-model="shell" :aria-label="$t('Shell 终端')" :disabled="connected" class="w-28 select-sm">
+            <option value="/bin/sh">/bin/sh</option>
+            <option value="/bin/bash">/bin/bash</option>
+            <option value="/bin/ash">/bin/ash</option>
+          </select>
+          <button v-if="!connected" type="button" class="btn btn-emerald" @click="handleConnect()">
+            <i class="fas fa-plug"></i>{{ $t('连接') }}
+          </button>
+          <button v-else type="button" class="btn btn-secondary" @click="handleDisconnect()">
+            <i class="fas fa-plug-circle-xmark"></i>{{ $t('断开') }}
+          </button>
         </div>
       </div>
-
-      <!-- 主内容区：终端 + 分隔条 + 文件管理 -->
-      <TerminalFileLayout>
-        <template #terminal>
-          <TerminalPanel v-if="adapter" :adapter="adapter" />
-        </template>
-        <template #files>
-          <ContainerFilePanel :container-id="containerId" />
-        </template>
-      </TerminalFileLayout>
+      <div class="toolbar-mobile">
+        <div class="title-group flex-1">
+          <div :class="['page-icon', container?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
+            <i class="fas fa-terminal text-white text-sm"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="title-text">{{ $t('容器终端') }}</h1>
+            <p class="subtitle-truncate font-mono">{{ containerLabel }}</p>
+          </div>
+        </div>
+        <div class="action-group-sm">
+          <select v-model="shell" :aria-label="$t('Shell 终端')" :disabled="connected" class="w-24 select-sm">
+            <option value="/bin/sh">/bin/sh</option>
+            <option value="/bin/bash">/bin/bash</option>
+            <option value="/bin/ash">/bin/ash</option>
+          </select>
+          <button v-if="!connected" type="button" class="btn btn-emerald btn-square" :title="$t('连接')" @click="handleConnect()">
+            <i class="fas fa-plug text-sm"></i>
+          </button>
+          <button v-else type="button" class="btn btn-secondary btn-square" :title="$t('断开')" @click="handleDisconnect()">
+            <i class="fas fa-plug-circle-xmark text-sm"></i>
+          </button>
+        </div>
+      </div>
     </div>
+
+    <!-- 主内容区：终端 + 分隔条 + 文件管理 -->
+    <TerminalFileLayout>
+      <template #terminal>
+        <TerminalPanel v-if="adapter" :adapter="adapter" />
+      </template>
+      <template #files>
+        <ContainerFilePanel :container-id="containerId" />
+      </template>
+    </TerminalFileLayout>
   </div>
 </template>

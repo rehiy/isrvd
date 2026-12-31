@@ -96,7 +96,7 @@ describe('views/docker', () => {
             expect(rows).toHaveLength(2)
             expect(cards).toHaveLength(2)
             for (const item of [rows[0], cards[0]]) {
-                const badge = item.get('.badge-xs.badge-muted')
+                const badge = item.get('span.badge-xs.badge-muted')
                 expect(badge.text()).toBe('Compose')
                 expect(badge.attributes('title')).toBe('Compose: sample-project / web')
                 expect(badge.classes()).toContain('shrink-0')
@@ -110,12 +110,12 @@ describe('views/docker', () => {
             expect(rows[0].findAll('td')[1].text()).toBe('running')
             expect(cards[0].get('.mb-3').text()).toBe('running')
             for (const item of [rows[1], cards[1]]) {
-                expect(item.find('.badge-xs.badge-muted').exists()).toBe(false)
+                expect(item.find('span.badge-xs.badge-muted').exists()).toBe(false)
             }
             compose.labels = { [COMPOSE_PROJECT_LABEL]: 'sample-project' }
             wrapper.vm.containers = [compose]
             await wrapper.vm.$nextTick()
-            expect(wrapper.findAll('.badge-muted').map(badge => badge.attributes('title'))).toEqual(['Compose: sample-project', 'Compose: sample-project'])
+            expect(wrapper.findAll('span.badge-muted').map(badge => badge.attributes('title'))).toEqual(['Compose: sample-project', 'Compose: sample-project'])
             wrapper.vm.searchText = 'sample-project'
             expect(wrapper.vm.filteredContainers).toHaveLength(1)
             wrapper.vm.searchText = 'missing-project'

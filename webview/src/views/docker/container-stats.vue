@@ -488,7 +488,7 @@ export default toNative(ContainerStats)
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <!-- CPU 使用率 -->
           <div class="metric-card min-w-0">
-            <div class="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-blue-400 to-transparent"></div>
+            <div class="metric-accent from-blue-400"></div>
             <div class="metric-header">
               <div class="metric-heading">
                 <div class="metric-icon">
@@ -515,7 +515,7 @@ export default toNative(ContainerStats)
 
           <!-- 内存使用 -->
           <div class="metric-card min-w-0">
-            <div class="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-indigo-400 to-transparent"></div>
+            <div class="metric-accent from-indigo-400"></div>
             <div class="metric-header">
               <div class="metric-heading">
                 <div class="metric-icon">
@@ -523,7 +523,7 @@ export default toNative(ContainerStats)
                 </div>
                 <div class="min-w-0 flex-1">
                   <p class="metric-title">{{ $t('内存使用') }}</p>
-                  <p class="break-words text-xs text-slate-400" :title="$t('内存') + ' / ' + $t('限制')">{{ formatMonitorBytes(statsData.memoryUsage) }} / {{ formatMonitorBytes(statsData.memoryLimit) }}</p>
+                  <p class="metric-desc" :title="$t('内存') + ' / ' + $t('限制')">{{ formatMonitorBytes(statsData.memoryUsage) }} / {{ formatMonitorBytes(statsData.memoryLimit) }}</p>
                 </div>
               </div>
               <span :class="['metric-value ml-auto whitespace-nowrap text-right', semanticColor(statsData.memoryPercent)]">{{ statsData.memoryPercent }}%</span>
@@ -538,7 +538,7 @@ export default toNative(ContainerStats)
         <div class="grid grid-cols-1 gap-4">
           <!-- 硬盘 I/O -->
           <div class="metric-card min-w-0">
-            <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-amber-400 to-transparent"></div>
+            <div class="metric-accent from-amber-400"></div>
             <div class="metric-header">
               <div class="metric-heading">
                 <div class="metric-icon">
@@ -546,7 +546,7 @@ export default toNative(ContainerStats)
                 </div>
                 <div class="min-w-0 flex-1">
                   <p class="metric-title">{{ $t('硬盘') }}</p>
-                  <p v-if="statsData.blockDetail" class="break-words text-xs text-slate-400">{{ $t('设备') }} <span class="tabular-nums">{{ Object.keys(statsData.blockDetail).length }} {{ $t('个') }}</span></p>
+                  <p v-if="statsData.blockDetail" class="metric-desc">{{ $t('设备') }} <span class="tabular-nums">{{ Object.keys(statsData.blockDetail).length }} {{ $t('个') }}</span></p>
                 </div>
               </div>
               <div class="metric-summary">
@@ -564,7 +564,7 @@ export default toNative(ContainerStats)
 
           <!-- 网络 I/O -->
           <div class="metric-card min-w-0">
-            <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-cyan-400 to-transparent"></div>
+            <div class="metric-accent from-cyan-400"></div>
             <div class="metric-header">
               <div class="metric-heading">
                 <div class="metric-icon">
@@ -572,7 +572,7 @@ export default toNative(ContainerStats)
                 </div>
                 <div class="min-w-0 flex-1">
                   <p class="metric-title">{{ $t('网络') }}</p>
-                  <p v-if="statsData.networkDetail" class="break-words text-xs text-slate-400">{{ $t('网卡') }} <span class="tabular-nums">{{ Object.keys(statsData.networkDetail).length }} {{ $t('块') }}</span></p>
+                  <p v-if="statsData.networkDetail" class="metric-desc">{{ $t('网卡') }} <span class="tabular-nums">{{ Object.keys(statsData.networkDetail).length }} {{ $t('块') }}</span></p>
                 </div>
               </div>
               <div class="metric-summary">
@@ -591,7 +591,7 @@ export default toNative(ContainerStats)
 
         <!-- 进程信息 -->
         <div class="metric-card min-w-0">
-          <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-rose-400 to-transparent"></div>
+          <div class="metric-accent from-rose-400"></div>
           <div class="metric-header">
             <div class="metric-heading">
               <div class="metric-icon">
@@ -619,7 +619,7 @@ export default toNative(ContainerStats)
             </div>
           </div>
           <div v-if="statsData.processList && statsData.processList.processes && statsData.processList.processes.length > 0" class="max-h-[50dvh] overflow-auto overscroll-contain">
-            <table class="w-full text-xs">
+            <table class="data-table text-xs">
               <thead class="sticky top-0 z-10 bg-slate-100">
                 <tr>
                   <th v-for="title in statsData.processList.titles" :key="title" class="th-sm whitespace-nowrap">
