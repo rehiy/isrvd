@@ -577,8 +577,7 @@ def check_shared_template_classes(filepath, lines, tmpl, tmpl_line0):
         if tag == 'th' and any(re.fullmatch(r'w-(\d+|\[.+\])', name) for name in classes):
             report(filepath, line, 'WARN', '表头不写固定宽度，列宽由内容决定，长内容列用 .td-wrap')
         if tag == 'td' and 'td-actions' not in classes and any(
-                child['tag'] in {'NodeActions', 'PortMapActions', 'nodeactions', 'portmapactions'}
-                or 'table-actions' in (child['attrs'].get('class') or '').split() for child in node['children']):
+                'table-actions' in (child['attrs'].get('class') or '').split() for child in node['children']):
             report(filepath, line, 'WARN', '操作列单元格应使用 .td-actions，表头配对使用 .th-actions')
         if tag == 'td' and {'text-sm', 'text-slate-500'} <= classes:
             report(filepath, line, 'WARN', '桌面端数据列应使用 .td-text（text-slate-600）')

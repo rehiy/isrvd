@@ -98,7 +98,7 @@ export default toNative(NetworkDetail)
           {{ $t('已连接容器') }}
           <span v-if="detailData.containers" class="text-slate-400 normal-case font-normal ml-1">({{ detailData.containers.length }})</span>
         </h2>
-        <div v-if="detailData.containers && detailData.containers.length > 0" class="panel-frame overflow-x-auto border-t-0 rounded-t-none">
+        <div v-if="detailData.containers && detailData.containers.length > 0" class="panel-frame border-t-0 rounded-t-none">
           <table class="data-table">
             <thead>
               <tr class="data-table-head">

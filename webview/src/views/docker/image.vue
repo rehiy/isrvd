@@ -271,7 +271,7 @@ export default toNative(ImageDetail)
           {{ $t('层信息') }}
           <span class="text-slate-400 normal-case font-normal ml-1">（ {{ inspectData.layers }} {{ $t('个实际层，共') }} {{ layerDetails.length }} {{ $t('步）') }}</span>
         </h2>
-        <div v-if="layerDetails.length" class="panel-frame overflow-x-auto border-t-0 rounded-t-none">
+        <div v-if="layerDetails.length" class="panel-frame border-t-0 rounded-t-none">
           <table class="data-table">
             <thead>
               <tr class="data-table-head">

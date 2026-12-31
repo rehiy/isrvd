@@ -156,7 +156,7 @@ export default toNative(ContainerDetail)
       <!-- 端口映射 -->
       <div>
         <h2 class="section-title section-title-table">{{ $t('端口映射') }}</h2>
-        <div v-if="portEntries.length" class="panel-frame overflow-x-auto border-t-0 rounded-t-none">
+        <div v-if="portEntries.length" class="panel-frame border-t-0 rounded-t-none">
           <table class="data-table">
             <thead>
               <tr class="data-table-head">
@@ -205,7 +205,7 @@ export default toNative(ContainerDetail)
       <!-- Labels -->
       <div>
         <h2 class="section-title section-title-table">Labels</h2>
-        <div v-if="labelEntries.length" class="panel-frame overflow-x-auto border-t-0 rounded-t-none">
+        <div v-if="labelEntries.length" class="panel-frame border-t-0 rounded-t-none">
           <table class="data-table">
             <thead>
               <tr class="data-table-head">

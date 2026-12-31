@@ -136,7 +136,7 @@ export default toNative(NodeDetail)
       <div>
         <h2 class="section-title" :class="{ 'section-title-table': labelRows.length > 0 }">{{ $t('节点标签') }}</h2>
         <p v-if="labelRows.length === 0" class="empty-note">{{ $t('暂无节点标签') }}</p>
-        <div v-else class="panel-frame overflow-x-auto border-t-0 rounded-t-none">
+        <div v-else class="panel-frame border-t-0 rounded-t-none">
           <table class="data-table">
             <thead>
               <tr class="data-table-head">

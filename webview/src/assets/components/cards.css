@@ -51,4 +51,5 @@
   }
 
   .panel-frame { @apply rounded-xl border border-slate-200 overflow-hidden; }
+  .panel-frame:has(> .data-table) { @apply overflow-x-auto; }
 }

@@ -99,7 +99,7 @@ export default toNative(VolumeDetail)
           {{ $t('使用此卷的容器') }}
           <span v-if="detailData.usedBy" class="text-slate-400 normal-case font-normal ml-1">({{ detailData.usedBy.length }})</span>
         </h2>
-        <div v-if="detailData.usedBy && detailData.usedBy.length > 0" class="panel-frame overflow-x-auto border-t-0 rounded-t-none">
+        <div v-if="detailData.usedBy && detailData.usedBy.length > 0" class="panel-frame border-t-0 rounded-t-none">
           <table class="data-table">
             <thead>
               <tr class="data-table-head">

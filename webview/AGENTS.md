@@ -232,7 +232,7 @@ webview/src/
 
 **列宽与横向滚动（强制）**：
 
-- 单元格默认不换行，列宽由内容决定；总宽超出时由外层横向滚动，不压缩或逐字换行。列表页外层用 `.card-table`，详情页内嵌表格在 `.panel-frame` 上加 `overflow-x-auto`
+- 单元格默认不换行，列宽由内容决定；总宽超出时由外层横向滚动，不压缩或逐字换行。列表页外层用 `.card-table`，详情页内嵌表格直接放在 `.panel-frame` 内
 - 多值标签、多个域名或路径、描述和消息等长内容列叠加 `.td-wrap`，在 224–384px（手机上 128–384px）内换行
 - 只需单行展示的长串（URI、挂载点、命令）在 `<td>` 设 `max-w-60`，内容用 `truncate` 并以 `:title` 提供全文
 - 操作列的表头用 `.th-actions`、单元格用 `.td-actions`，必须成对使用且放在最后一列，横向滚动时固定在右侧；数量等右对齐数值列用 `.th-right`；勾选列用 `w-px`
@@ -243,7 +243,7 @@ webview/src/
 - 数据列：`.td-text`；小字号数据用 `td-text text-xs`，需要弱化时再加 `text-slate-500`
 - 详情页内嵌表格：表头用 `.th-sm`，单元格用 `.td-sm`，字号与颜色按内容追加
 - 副信息行：`.item-subtitle`
-- 操作按钮列：`<td class="td-actions">` 内用 `.table-actions` 排列按钮
+- 操作按钮列：`.td-actions` 内用 `.table-actions` 排列按钮
 - badge 形状：`rounded-lg`（禁止 `rounded-full`/`rounded-md`）
 
 ```html
@@ -540,7 +540,7 @@ try { await api.xxx() } catch { /* ... */ }
 | `.card-info` | 移动端卡片主信息行（图标+文字） | `flex items-center gap-3 min-w-0 flex-1 mb-3` |
 | `.card-prop` | 移动端卡片属性行（标签+纯文本值） | `flex items-center gap-2 mb-3` |
 | `.card-prop-start` | 移动端卡片属性行（标签+badge/code，值换行对齐） | `flex items-start gap-2 mb-3` |
-| `.panel-frame` | 轻量边框面板及代码编辑器外框；接在 `.section-title-table` 下方时加 `border-t-0 rounded-t-none` | `rounded-xl border border-slate-200 overflow-hidden` |
+| `.panel-frame` | 轻量边框面板及代码编辑器外框，直接包裹 `.data-table` 时可横向滚动；接在 `.section-title-table` 下方时加 `border-t-0 rounded-t-none` | `rounded-xl border border-slate-200 overflow-hidden` |
 
 **3. 文字与属性值（`text.css`）**
 
@@ -628,7 +628,7 @@ try { await api.xxx() } catch { /* ... */ }
 | `.th` | th 单元格（左对齐） | `text-left px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider` |
 | `.th-sm` | th 单元格（紧凑型） | `text-left px-3 py-2 text-xs font-semibold text-slate-600 uppercase tracking-wider` |
 | `.th-right` | th 单元格（右对齐，数量等数值列），宽度收紧到内容；操作列用 `.th-actions` | `w-px text-right px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider` |
-| `.th-actions` / `.td-actions` | 操作列的表头与单元格，横向滚动时固定在右侧，底色不透明并随行悬停变化 | `sticky right-0` 与手写单元格底色 |
+| `.th-actions` / `.td-actions` | 操作列的表头与单元格，横向滚动时固定在右侧，底色继承所在行 | `sticky right-0` 与手写单元格底色 |
 | `.td` | 内容自定样式的单元格（徽章、图标、多行内容），只含内边距 | `px-4 py-3` |
 | `.td-text` | 普通数据单元格 | `px-4 py-3 text-sm text-slate-600` |
 | `.td-sm` | 紧凑数据单元格，与 `.th-sm` 配对，只含内边距 | `px-3 py-2` |
