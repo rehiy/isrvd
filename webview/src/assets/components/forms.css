@@ -67,8 +67,19 @@
   .option-card-icon     { @apply w-8 h-8 rounded-lg flex items-center justify-center; }
 
   /* 页面搜索框 */
+  .page-search {
+    @apply relative;
+  }
+
   .search-input {
     @apply h-9 pl-8 pr-3 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:border-transparent;
+  }
+
+  /* 工具栏较窄时收起空搜索框；仅视觉隐藏，保证键入和 Tab 仍可聚焦并展开 */
+  @container page-toolbar (width < 56rem) {
+    .page-search-collapsible:not(:focus-within) {
+      @apply sr-only;
+    }
   }
 
   /* 移动端搜索栏容器（桌面端隐藏） */

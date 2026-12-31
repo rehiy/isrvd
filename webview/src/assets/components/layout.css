@@ -11,6 +11,7 @@
     @apply sticky top-16 z-30 backdrop-blur-xl border-b px-4 py-3;
     background-color: var(--toolbar-surface-background, rgb(248 250 252 / 82%));
     border-color: var(--shell-border-color, rgb(226 232 240 / 70%));
+    container: page-toolbar / inline-size;
   }
 
   /* 内嵌面板工具栏：不参与页面吸顶 */
