@@ -650,21 +650,6 @@
     @apply hover:border-slate-300;
   }
 
-  .input.secret-masked {
-    -webkit-text-security: disc;
-  }
-
-  @supports not (-webkit-text-security: disc) {
-    .input.secret-masked {
-      color: transparent;
-      caret-color: var(--color-slate-700);
-    }
-
-    .input.secret-masked::selection {
-      color: transparent;
-    }
-  }
-
   /* 标准单行表单尺寸；多行输入以及紧凑工具栏控件不在此列。 */
   :where(input.input, select.input, .form-disclosure, .form-control),
   input.input + .btn {

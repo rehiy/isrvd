@@ -15,12 +15,14 @@ interface CaddyCertSourceCard {
     icon: string
 }
 
+// 可选的证书来源
 const SOURCE_CARDS: CaddyCertSourceCard[] = [
     { value: 'file', title: '磁盘文件', desc: '从本地磁盘路径加载证书和私钥文件', icon: 'fa-file-shield' },
     { value: 'pem', title: '内联 PEM', desc: '直接将证书和私钥的 PEM 内容写入配置', icon: 'fa-key' },
     { value: 'automate', title: '自动签发', desc: '由 Caddy 通过 ACME 协议自动申请和续签证书', icon: 'fa-bolt' }
 ]
 
+// 表单初始值
 const defaultFormData = () => ({
     source: 'file' as CaddyCertSource,
     certificate: '',
@@ -42,20 +44,20 @@ class CertEditModal extends Vue {
     modalLoading = false
     isEditMode = false
     editingKey = ''
-    keyVisible = false
 
     formData = defaultFormData()
 
     readonly sourceCards = SOURCE_CARDS
 
+    // 关闭时清除私钥
     @Watch('isOpen')
     onOpenChange(open: boolean) {
         if (!open) {
             this.formData.keyContent = ''
-            this.keyVisible = false
         }
     }
 
+    // 来源卡片的样式
     sourceCardClass(item: CaddyCertSourceCard) {
         const active = this.formData.source === item.value
         // 编辑模式不允许切换 source（避免跨数组删改混乱）
@@ -65,22 +67,23 @@ class CertEditModal extends Vue {
         return `option-card ${active ? 'border-cyan-300 bg-cyan-50 text-cyan-700' : 'option-card-inactive'}`
     }
 
+    // 来源卡片图标的样式
     sourceCardIconClass(item: CaddyCertSourceCard) {
         const active = this.formData.source === item.value
         return `option-card-icon ${active ? 'bg-cyan-100' : 'bg-slate-100'}`
     }
 
+    // 切换证书来源，编辑时不可修改
     setSource(source: CaddyCertSource) {
         if (this.isEditMode) {
             return
         }
         this.formData.source = source
-        this.keyVisible = false
     }
 
+    // 打开证书弹窗，未传证书时为新建。
     show(cert: CaddyCert | null) {
         Object.assign(this.formData, defaultFormData())
-        this.keyVisible = false
         if (cert) {
             this.isEditMode = true
             this.editingKey = cert.key || ''
@@ -96,6 +99,7 @@ class CertEditModal extends Vue {
         this.isOpen = true
     }
 
+    // 按证书来源校验并构造请求，校验失败时提示并返回 null。
     buildPayload(): CaddyCert | null {
         const f = this.formData
         const tags = f.tags.split(/[,\s]+/).map(s => s.trim()).filter(Boolean)
@@ -150,6 +154,7 @@ class CertEditModal extends Vue {
         return cert
     }
 
+    // 创建或更新证书。
     async handleConfirm() {
         if (this.modalLoading) {
             return
@@ -241,13 +246,10 @@ export default toNative(CertEditModal)
           <p class="form-help">{{ $t('格式：-----BEGIN CERTIFICATE----- ... -----END CERTIFICATE-----') }}</p>
         </div>
         <div>
-          <div class="flex items-center justify-between gap-2 mb-1">
-            <label class="form-label !mb-0">{{ $t('私钥 PEM') }} <span v-if="!isEditMode" class="text-red-500">*</span></label>
-            <button type="button" class="btn-icon btn-icon-slate" :title="keyVisible ? $t('隐藏私钥') : $t('显示私钥')" :aria-label="keyVisible ? $t('隐藏私钥') : $t('显示私钥')" :aria-pressed="keyVisible" @click="keyVisible = !keyVisible">
-              <i class="fas" :class="keyVisible ? 'fa-eye-slash' : 'fa-eye'"></i>
-            </button>
-          </div>
-          <textarea v-model="formData.keyContent" rows="6" class="input font-mono text-xs leading-5" :class="{ 'secret-masked': !keyVisible }" autocomplete="new-password" autocapitalize="off" :spellcheck="false" :aria-label="$t('私钥 PEM')" :placeholder="isEditMode ? $t('留空则保持不变') : $t('请输入私钥 PEM 内容')"></textarea>
+          <label class="block">
+            <span class="form-label">{{ $t('私钥 PEM') }} <span v-if="!isEditMode" class="text-red-500">*</span></span>
+            <textarea v-model="formData.keyContent" rows="6" class="input font-mono text-xs leading-5" autocomplete="new-password" autocapitalize="off" :spellcheck="false" :placeholder="isEditMode ? $t('留空则保持不变') : $t('请输入私钥 PEM 内容')"></textarea>
+          </label>
           <p class="form-help">{{ isEditMode ? $t('响应不返回私钥；编辑时留空表示保持原值') : $t('格式：-----BEGIN PRIVATE KEY----- ... -----END PRIVATE KEY-----') }}</p>
         </div>
         <div>
