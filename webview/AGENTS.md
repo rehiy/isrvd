@@ -636,6 +636,7 @@ try { await api.xxx() } catch { /* ... */ }
 | `.form-control` | 自定义单行控件及并排操作的标准高度，由 `--form-control-height` 统一管理；多选和开关标题行只用该值作为最小高度 | `h-[46px]` |
 | `.form-disclosure` | 表单分组的折叠标题按钮，使用标准表单高度；首个图标的宽度与居中由该类统一 | 手写等价折叠按钮样式及图标宽度 |
 | `input.input + .btn` | 原生输入框后紧跟的按钮等高处理 | 手写固定高度 |
+| `.page-search` / `.page-search-collapsed` / `.page-search-icon` / `.page-search-toggle` | `PageSearch` 内部结构；工具栏窄于 56rem 时桌面端空搜索框收成按钮，点击、键入或聚焦后展开，失焦且点击完成后收起 | 页面单独控制搜索框显隐 |
 | `.search-input` | 页面搜索框的固定尺寸和焦点基础样式 | `h-9 pl-8 pr-3 text-xs border border-slate-200 rounded-lg` |
 | `.mobile-search` | 移动端搜索栏容器（桌面端隐藏）；作为 `.page-toolbar` 直接子元素时自动贴边并去掉下边框 | `md:hidden px-4 py-2 border-b border-slate-100` |
 | `.check-label` | checkbox/radio label 包裹层 | `flex items-center gap-2 cursor-pointer select-none w-fit` |

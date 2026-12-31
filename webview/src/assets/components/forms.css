@@ -73,12 +73,28 @@
 
   .search-input {
     @apply h-9 pl-8 pr-3 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:border-transparent;
+    /* 覆盖全局 input 的 transition-all，收起和展开时尺寸直接切换 */
+    @apply transition-[color,background-color,border-color,box-shadow];
   }
 
-  /* 工具栏较窄时收起空搜索框；仅视觉隐藏，保证键入和 Tab 仍可聚焦并展开 */
+  /* 收起态的入口按钮，仅在工具栏较窄时出现 */
+  .page-search > .page-search-toggle {
+    @apply hidden;
+  }
+
+  /* 工具栏较窄时空搜索框收成按钮；输入框仅视觉隐藏，保证键入和 Tab 仍可聚焦并展开 */
   @container page-toolbar (width < 56rem) {
-    .page-search-collapsible:not(:focus-within) {
-      @apply sr-only;
+    .page-search-collapsed > .search-input {
+      @apply sr-only max-w-px;
+    }
+
+    /* 图标字体自带 display，不受 hidden 影响，改用 visibility 隐藏 */
+    .page-search-collapsed > .page-search-icon {
+      @apply invisible;
+    }
+
+    .page-search-collapsed > .page-search-toggle {
+      @apply inline-flex;
     }
   }
 

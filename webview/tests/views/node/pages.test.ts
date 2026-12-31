@@ -46,7 +46,7 @@ describe('views/node', () => {
             expect(wrapper.find('node-upgrade-modal-stub').exists()).toBe(true)
             const desktop = wrapper.get('.toolbar-desktop .action-group')
             const mobile = wrapper.get('.toolbar-mobile .action-group-sm')
-            const desktopOrder = desktop.findAll('input, button').map(control => control.element.tagName === 'INPUT' ? '搜索' : control.text())
+            const desktopOrder = desktop.findAll('input, button:not(.page-search-toggle)').map(control => control.element.tagName === 'INPUT' ? '搜索' : control.text())
             expect(desktopOrder).toEqual(['搜索', '刷新', '节点更新', '接入节点'])
             expect(mobile.findAll('button').map(button => button.attributes('title'))).toEqual(['刷新', '节点更新', '接入节点'])
             portal.permissions = ['GET /api/node/nodes', 'POST /api/overview/upgrade']
