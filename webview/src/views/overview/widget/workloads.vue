@@ -39,26 +39,32 @@ class WorkloadsOverview extends Vue {
     private sampleRequest: AbortController | null = null
     private pendingReadings = new Map<string, ContainerReading>()
 
+    // 是否正在加载
     get loading() {
         return this.listRequest !== null
     }
 
+    // 是否可查看容器用量
     get canMonitor() {
         return this.portal.hasPerm('GET /api/monitor/container') || this.portal.hasPerm('GET /api/monitor/containers')
     }
 
+    // 是否可打开容器详情
     get canInspect() {
         return this.portal.hasPerm('GET /api/docker/container/:id')
     }
 
+    // 运行中的容器
     get runningContainers() {
         return (this.containers ?? []).filter(container => container.state === 'running')
     }
 
+    // 运行中的容器 ID
     get runningIDs() {
         return new Set(this.runningContainers.map(container => container.id))
     }
 
+    // 已取得用量的容器
     get sampledContainers() {
         if (!this.canMonitor || this.failed) {
             return []
@@ -69,10 +75,12 @@ class WorkloadsOverview extends Vue {
         })
     }
 
+    // 已取得内存用量的容器
     get memorySamples() {
         return this.sampledContainers.filter(container => container.memoryUsage !== null)
     }
 
+    // 总内存用量，数据不完整时为空
     get totalMemory() {
         if (!this.runningContainers.length || this.memorySamples.length !== this.runningContainers.length) {
             return null
@@ -80,6 +88,7 @@ class WorkloadsOverview extends Vue {
         return this.memorySamples.reduce((total, container) => total + (container.memoryUsage ?? 0), 0)
     }
 
+    // 异常容器数，健康状态未知时为空
     get anomalyCount() {
         if (this.unhealthyIDs === null) {
             return null
@@ -90,6 +99,7 @@ class WorkloadsOverview extends Vue {
         ).length
     }
 
+    // 说明内存总量的统计口径，或无法统计的原因。
     get memoryHint() {
         if (!this.canMonitor) {
             return '无容器监控权限'
@@ -106,6 +116,7 @@ class WorkloadsOverview extends Vue {
         return this.memorySamples.length ? '采集不完整，未计算总量' : '暂无监控数据'
     }
 
+    // 容器状态统计
     get summaryCards() {
         return [
             { label: '运行中', icon: 'fa-play', value: this.runningContainers.length, hint: '' },
@@ -115,12 +126,14 @@ class WorkloadsOverview extends Vue {
         ]
     }
 
+    // 按当前指标排序的容器
     get rankingSamples() {
         const field = this.ranking === 'cpu' ? 'cpuPercent' : 'memoryUsage'
         return this.sampledContainers.filter(container => container[field] !== null)
             .sort((a, b) => (b[field] ?? 0) - (a[field] ?? 0) || (a.name || a.id).localeCompare(b.name || b.id))
     }
 
+    // 用量最高的三个容器
     get topContainers() {
         return this.rankingSamples.slice(0, 3).map(container => ({
             ...container,
@@ -129,14 +142,16 @@ class WorkloadsOverview extends Vue {
         }))
     }
 
+    // 已暂停的容器数
     get pausedCount() {
         return (this.containers ?? []).filter(container => container.state === 'paused').length
     }
 
+    // 加载不健康的容器，读取失败时视为未知。
     async loadHealth(signal: AbortSignal) {
         this.healthLoading = true
         try {
-            const { payload } = await api.dockerUnhealthyContainers(signal)
+            const { payload } = await api.dockerUnhealthyList(signal)
             if (!signal.aborted) {
                 this.unhealthyIDs = Array.isArray(payload) ? new Set(payload.map(container => container.id)) : null
             }
@@ -151,6 +166,7 @@ class WorkloadsOverview extends Vue {
         }
     }
 
+    // 取消采样并丢弃未完成的结果
     private stopSampling() {
         this.sampleRequest?.abort()
         this.sampleRequest = null
@@ -158,6 +174,7 @@ class WorkloadsOverview extends Vue {
         this.sampling = false
     }
 
+    // 刷新容器指标，优先读取快照，不可用时逐个采集。
     async loadReadings() {
         const containers = this.runningContainers
         if (!this.canMonitor || !containers.length) {
@@ -210,11 +227,12 @@ class WorkloadsOverview extends Vue {
         this.pendingReadings.clear()
     }
 
+    // 读取容器指标快照，无权限或未启用监控时返回 null。
     private async loadSnapshotReadings(containers: DockerContainerInfo[], signal: AbortSignal) {
         if (!this.portal.hasPerm('GET /api/monitor/containers')) {
             return null
         }
-        const { payload } = await api.monitorContainerSnapshotInspect(signal)
+        const { payload } = await api.monitorContainerList(signal)
         if (signal.aborted) {
             return new Map<string, ContainerReading>()
         }
@@ -249,6 +267,7 @@ class WorkloadsOverview extends Vue {
         return readings
     }
 
+    // 以有限并发逐个采集容器指标，单个失败不影响其他容器。
     private async loadLiveReadings(containers: DockerContainerInfo[], signal: AbortSignal) {
         if (!this.portal.hasPerm('GET /api/monitor/container')) {
             return
@@ -278,10 +297,12 @@ class WorkloadsOverview extends Vue {
         }))
     }
 
+    // 刷新容器列表，进行中的请求不重复发起
     load() {
         return this.listRequest ??= this.loadList().finally(() => { this.listRequest = null })
     }
 
+    // 加载容器列表，并触发健康状态和指标刷新。
     private async loadList() {
         const { signal } = this.lifetime
         this.clock = performance.now()
@@ -313,6 +334,7 @@ class WorkloadsOverview extends Vue {
         }
     }
 
+    // 页面隐藏时停止采样，恢复显示后刷新
     handleVisibilityChange() {
         this.clock = performance.now()
         if (document.hidden) {

@@ -41,23 +41,29 @@ class SwarmOverview extends Vue {
         { key: 'tasks', label: '任务总数', icon: 'fa-tasks' },
     ] as const
 
+    // ─── 计算属性 ───
+    // 集群创建日期
     get createdDate() {
         const date = new Date(this.swarmInfo?.createdAt ?? '')
         return Number.isFinite(date.getTime()) ? date.toLocaleDateString(displayLocale()) : ''
     }
 
+    // 是否可查看服务用量
     get canMonitor() {
         return this.portal.hasPerm('GET /api/monitor/swarm') && this.portal.hasPerm('GET /api/swarm/tasks')
     }
 
+    // 是否有任务缺少用量数据
     get partial() {
         return this.services.some(service => service.latest.cpuSamples !== service.running || service.latest.memorySamples !== service.running)
     }
 
+    // 最新样本的时间
     get trendEnd() {
         return this.services.reduce((end, service) => Math.max(end, service.latest.ts), 0)
     }
 
+    // 用量最高的服务
     get topServices() {
         const cpu = this.ranking === 'cpu'
         const samples = cpu ? 'cpuSamples' : 'memorySamples'
@@ -67,30 +73,27 @@ class SwarmOverview extends Vue {
             .slice(0, 3).map(service => ({ ...service, points: swarmTrendPoints(service) }))
     }
 
-    mounted() {
-        this.load()
-        document.addEventListener('visibilitychange', this.handleVisibilityChange)
-        this.timer = setInterval(() => {
-            if (!document.hidden && !this.trendLoading) {
-                this.loadTrends(this.trendFailed ? this.range : 0)
-            }
-        }, POLL_INTERVAL * 6)
+    // 是否正在加载
+    get loading() {
+        return this.infoRequest !== null
     }
 
-    beforeUnmount() {
-        this.request?.abort()
-        document.removeEventListener('visibilitychange', this.handleVisibilityChange)
-        if (this.timer) {
-            clearInterval(this.timer)
-        }
+    // ─── 监听器 ───
+    // 切换时间范围后重新加载趋势
+    @Watch('range')
+    loadHistory() {
+        return this.loadTrends(this.range)
     }
 
+    // ─── 方法 ───
+    // 页面恢复显示后刷新趋势
     handleVisibilityChange() {
         if (!document.hidden) {
             this.loadTrends(this.range)
         }
     }
 
+    // 刷新集群信息与趋势，进行中的请求不重复发起
     load() {
         if (!this.trendLoading) {
             void this.loadTrends(this.range)
@@ -98,11 +101,7 @@ class SwarmOverview extends Vue {
         return this.infoRequest ??= this.loadInfo().finally(() => { this.infoRequest = null })
     }
 
-    @Watch('range')
-    loadHistory() {
-        return this.loadTrends(this.range)
-    }
-
+    // 以有限并发读取各节点的 Swarm 指标，忽略失败的节点。
     async readSources(targets: string[], since: number, signal: AbortSignal) {
         const sources: (SwarmResourcesResult & { target: string })[] = []
         const concurrency = 4
@@ -120,6 +119,7 @@ class SwarmOverview extends Vue {
         return sources
     }
 
+    // 加载各节点的实时指标并按需补齐历史，合并为服务趋势。
     async loadTrends(since: number) {
         if (!this.canMonitor) {
             return
@@ -179,10 +179,7 @@ class SwarmOverview extends Vue {
         }
     }
 
-    get loading() {
-        return this.infoRequest !== null
-    }
-
+    // 加载集群信息，失败时显示空状态
     private async loadInfo() {
         try {
             if (!this.portal.hasPerm('GET /api/swarm/info')) {
@@ -193,6 +190,25 @@ class SwarmOverview extends Vue {
             this.swarmInfo = payload && Object.keys(payload).length ? { ...payload } : null
         } catch {
             this.swarmInfo = null
+        }
+    }
+
+    // ─── 生命周期 ───
+    mounted() {
+        this.load()
+        document.addEventListener('visibilitychange', this.handleVisibilityChange)
+        this.timer = setInterval(() => {
+            if (!document.hidden && !this.trendLoading) {
+                this.loadTrends(this.trendFailed ? this.range : 0)
+            }
+        }, POLL_INTERVAL * 6)
+    }
+
+    beforeUnmount() {
+        this.request?.abort()
+        document.removeEventListener('visibilitychange', this.handleVisibilityChange)
+        if (this.timer) {
+            clearInterval(this.timer)
         }
     }
 }

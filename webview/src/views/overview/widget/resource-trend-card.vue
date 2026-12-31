@@ -21,6 +21,7 @@ class ResourceTrendCard extends Vue {
     readonly cpuColor = '#0284c7'
     readonly memoryColor = '#7c3aed'
 
+    // 绘制 CPU 和内存趋势，孤立的采样点以圆点显示。
     @Watch('range')
     @Watch('points')
     draw() {
@@ -78,7 +79,7 @@ export default toNative(ResourceTrendCard)
 
 <template>
   <article class="metric-card min-w-0 h-full space-y-3" :aria-label="name" :aria-busy="loading">
-    <div class="flex min-w-0 items-center justify-between gap-3">
+    <div class="title-group justify-between">
       <h3 class="item-title-sm min-w-0" :title="name">
         <span class="mr-1 font-semibold tabular-nums">TOP{{ rank }}:</span>
         <RouterLink v-if="path" :to="path" class="hover:text-primary-600">{{ name }}</RouterLink>

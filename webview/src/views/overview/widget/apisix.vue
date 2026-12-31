@@ -11,19 +11,18 @@ import HttpMonitor from './http-monitor.vue'
 @Component({ components: { HttpMonitor } })
 class ApisixOverview extends Vue {
     portal = usePortal()
+
+    // ─── Props ───
     @Prop({ type: Number, required: true }) readonly range!: number
+
+    // ─── Refs ───
     @Ref readonly monitorRef!: InstanceType<typeof HttpMonitor>
 
-    readonly inspectMonitor = api.monitorApisixInspect
-    readonly connectionValue = (reading: ApisixMonitorValues) => reading.activeConnections
-
     // ─── 数据属性 ───
+    readonly inspectMonitor = api.monitorApisixInspect
+
     info: Partial<ApisixInfo> | null = null
     private infoRequest: Promise<void> | null = null
-
-    get loading() {
-        return this.infoRequest !== null
-    }
 
     readonly statCards = [
         { key: 'routes', permission: 'GET /api/apisix/routes', label: '路由总数', icon: 'fa-route' },
@@ -38,11 +37,21 @@ class ApisixOverview extends Vue {
         { key: 'whitelist', permission: 'GET /api/apisix/whitelist', label: '访问授权', icon: 'fa-shield-halved' },
     ]
 
+    // ─── 计算属性 ───
+    // 是否正在加载
+    get loading() {
+        return this.infoRequest !== null
+    }
+
+    // 有权查看的统计项
     get visibleStatCards() {
         return this.statCards.filter(card => this.portal.hasPerm(card.permission))
     }
 
     // ─── 方法 ───
+    readonly connectionValue = (reading: ApisixMonitorValues) => reading.activeConnections
+
+    // 刷新统计，进行中的请求不重复发起
     load(refreshMonitor = true) {
         if (refreshMonitor) {
             void this.monitorRef?.load()
@@ -53,6 +62,7 @@ class ApisixOverview extends Vue {
         return this.infoRequest ??= this.loadInfo().finally(() => { this.infoRequest = null })
     }
 
+    // 按权限统计 APISIX 各类资源数量，部分失败时展示其余结果。
     private async loadInfo() {
         try {
             const signal = AbortSignal.timeout(10_000)

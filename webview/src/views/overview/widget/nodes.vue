@@ -21,16 +21,19 @@ interface NodeMetric {
 
 @Component
 class NodeResources extends Vue {
-    resourceMeterWidth = resourceMeterWidth
     portal = usePortal()
+
     @Prop({ default: undefined }) readonly currentReading?: MonitorHostRecord | null
     @Prop({ default: null }) readonly network!: { received: string; sent: string; receivedShare: number | null } | null
+
+    resourceMeterWidth = resourceMeterWidth
 
     nodeStatus = nodeStatus
     readings = new Map<string, MonitorHostRecord | null>()
     private request: AbortController | null = null
     private timer: ReturnType<typeof setInterval> | null = null
 
+    // 返回中控和已激活节点，当前节点排在首位。
     get nodes() {
         const system = this.reading('')?.data.system
         const nodes = [
@@ -49,18 +52,22 @@ class NodeResources extends Vue {
         return [selected, ...nodes.filter(node => node.id !== id)]
     }
 
+    // 在线节点数
     get onlineCount() {
         return this.nodes.filter(node => node.online).length
     }
 
+    // 节点的最新用量
     reading(id: string) {
         return id === this.portal.currentNodeId ? this.currentReading : this.readings.get(id)
     }
 
+    // 节点概览页地址
     nodeOverviewPath(id: string) {
         return nodePath(id) + '#/overview'
     }
 
+    // 返回节点的资源指标，仅当前节点包含磁盘和网络。
     metricValues(node: Pick<NodeInfo, 'id' | 'online'>) {
         const selected = node.id === this.portal.currentNodeId
         const system = node.online || selected ? this.reading(node.id)?.data.system : undefined
@@ -89,6 +96,7 @@ class NodeResources extends Vue {
         }))
     }
 
+    // 刷新节点列表，并以有限并发采集其他在线节点的指标。
     async load() {
         if (this.request) {
             return
@@ -116,6 +124,7 @@ class NodeResources extends Vue {
         }
     }
 
+    // 加载单个节点的用量
     async loadSample(id: string, signal: AbortSignal) {
         let record: MonitorHostRecord | null
         try {
@@ -129,6 +138,7 @@ class NodeResources extends Vue {
         }
     }
 
+    // 页面恢复显示后刷新
     handleVisibilityChange() {
         if (!document.hidden) {
             this.load()
@@ -182,7 +192,7 @@ export default toNative(NodeResources)
               {{ node.name }}
             </a>
             <span v-else class="item-title-sm font-semibold" :title="node.name">{{ node.name }}</span>
-            <p v-if="node.hostname || node.os || node.arch" class="truncate text-xs text-slate-500">{{ [node.hostname, node.os, node.arch].filter(Boolean).join(' · ') }}</p>
+            <p v-if="node.hostname || node.os || node.arch" class="title-subtitle-truncate">{{ [node.hostname, node.os, node.arch].filter(Boolean).join(' · ') }}</p>
           </div>
           <span v-if="index === 0" class="badge-sm badge-primary shrink-0">{{ $t('当前节点') }}</span>
           <span v-else :class="['inline-flex items-center gap-1.5 shrink-0 text-xs', nodeStatus(node).cls]">

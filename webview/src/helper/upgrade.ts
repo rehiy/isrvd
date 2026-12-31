@@ -1,11 +1,14 @@
 import { isAxiosError } from 'axios'
 
-import api, { isUpgradeDisconnect, isUpgradeSubmitDisconnect } from '@/service/api'
+import api, { isUpgradeDisconnect, isSubmitDisconnect } from '@/service/api'
 import type { DockerContainerCreate } from '@/service/types'
 
+// 升级容器使用的镜像
 const updaterImage = 'rehiy/docker-updater:latest'
+// 中国大陆使用的升级镜像
 const updaterImageCN = 'docker.cnb.cool/rehiy/docker-updater:latest'
 
+// 构造用于升级指定容器的一次性更新器容器配置。
 export function updaterSpec(name: string, image?: string, autoRemove = true): DockerContainerCreate {
     return {
         image: image || updaterImage,
@@ -25,6 +28,7 @@ export interface UpgradeCheck {
     container?: { id: string; name: string; image: string }
 }
 
+// 提取升级失败的 HTTP 状态和简短原因，非 HTTP 错误返回空。
 export function upgradeErrorDetail(error: unknown): string {
     if (!isAxiosError<{ message?: string }>(error) || !error.response) {
         return ''
@@ -34,6 +38,7 @@ export function upgradeErrorDetail(error: unknown): string {
     return ['HTTP ' + error.response.status, reason].filter(Boolean).join(' · ')
 }
 
+// 去除版本号前缀 v
 const versionNumber = (version: string) => version.trim().replace(/^v/, '')
 
 // 每次只读取指定目标的部署信息。Docker 探活成功时必须完成自身容器检查，查询失败不能改走二进制。
@@ -83,18 +88,6 @@ export async function inspectUpgrade(id: string, signal: AbortSignal, hasRouteGr
     return { current, latest, status: hasRouteGrant('POST /api/overview/upgrade') ? 'ready' : 'denied' }
 }
 
-function pollDelay(signal: AbortSignal, milliseconds: number) {
-    return new Promise<void>(resolve => {
-        const finish = () => {
-            clearTimeout(timer)
-            signal.removeEventListener('abort', finish)
-            resolve()
-        }
-        const timer = setTimeout(finish, milliseconds)
-        signal.addEventListener('abort', finish, { once: true })
-    })
-}
-
 export type UpgradeResult = 'done' | 'changed' | 'failed' | 'timeout' | 'stopped'
 
 // 逐台执行时再次检查，避免等待期间目标被重建或新版本发生变化。中断后只读版本，不重发写请求。
@@ -127,7 +120,7 @@ export async function runNodeUpgrade(id: string, plan: UpgradeCheck, signal: Abo
             return 'failed'
         }
     } catch (error) {
-        if (!isUpgradeSubmitDisconnect(error)) {
+        if (!isSubmitDisconnect(error)) {
             throw error
         }
     }
@@ -164,4 +157,19 @@ export async function runNodeUpgrade(id: string, plan: UpgradeCheck, signal: Abo
         }
     }
     return signal.aborted ? 'stopped' : 'timeout'
+}
+
+// ─── 辅助函数 ───
+
+// 等待指定时长，取消时立即结束。
+function pollDelay(signal: AbortSignal, milliseconds: number) {
+    return new Promise<void>(resolve => {
+        const finish = () => {
+            clearTimeout(timer)
+            signal.removeEventListener('abort', finish)
+            resolve()
+        }
+        const timer = setTimeout(finish, milliseconds)
+        signal.addEventListener('abort', finish, { once: true })
+    })
 }

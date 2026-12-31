@@ -15,7 +15,7 @@ vi.mock('@/stores', () => ({
 vi.mock('@/service/api', () => ({
     default: {
         apisixRouteList: vi.fn(), apisixConsumerList: vi.fn(), caddyInfoInspect: vi.fn(),
-        dockerInfo: vi.fn(), dockerContainerList: vi.fn(), dockerUnhealthyContainers: vi.fn(), monitorContainerSnapshotInspect: vi.fn(),
+        dockerInfo: vi.fn(), dockerContainerList: vi.fn(), dockerUnhealthyList: vi.fn(), monitorContainerList: vi.fn(),
     }
 }))
 
@@ -29,8 +29,8 @@ describe('views/overview', () => {
         const list = vi.mocked(api.dockerContainerList)
             .mockReturnValueOnce(new Promise(resolve => { finishList = resolve }))
             .mockResolvedValue({ success: true, payload: [] })
-        const health = vi.mocked(api.dockerUnhealthyContainers).mockImplementation(() => new Promise(() => {}))
-        const metrics = vi.mocked(api.monitorContainerSnapshotInspect).mockImplementation(() => new Promise(() => {}))
+        const health = vi.mocked(api.dockerUnhealthyList).mockImplementation(() => new Promise(() => {}))
+        const metrics = vi.mocked(api.monitorContainerList).mockImplementation(() => new Promise(() => {}))
         let reject!: (reason: Error) => void
         const pending = new Promise<void>((_, fail) => { reject = fail })
         const load = vi.fn().mockReturnValueOnce(pending).mockResolvedValue(undefined)

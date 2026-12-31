@@ -20,10 +20,6 @@ import WorkloadsOverview from './widget/workloads.vue'
 })
 class Overview extends Vue {
     portal = usePortal()
-    selfContainer: DockerContainerInfo | null = null
-    readonly monitorRanges = [{ label: '5分钟', seconds: 300 }, { label: '1小时', seconds: 3600 }, { label: '6小时', seconds: 21600 }]
-    apisixRange = 300
-    caddyRange = 300
 
     // ─── Refs ───
     @Ref readonly systemRef!: InstanceType<typeof SystemOverview>
@@ -34,7 +30,16 @@ class Overview extends Vue {
     @Ref readonly nodesRef!: InstanceType<typeof NodeResources>
     @Ref readonly workloadsRef!: InstanceType<typeof WorkloadsOverview>
 
+    // ─── 数据属性 ───
+    selfContainer: DockerContainerInfo | null = null
+    readonly monitorRanges = [{ label: '5分钟', seconds: 300 }, { label: '1小时', seconds: 3600 }, { label: '6小时', seconds: 21600 }]
+    apisixRange = 300
+    caddyRange = 300
+
+    refreshing = false
+
     // ─── 计算属性 ───
+    // 是否显示 APISIX 概览
     get canViewApisix() {
         return [
             'GET /api/monitor/apisix',
@@ -47,22 +52,27 @@ class Overview extends Vue {
         ].some(permission => this.portal.hasPerm(permission))
     }
 
+    // 是否显示主机监控
     get canViewHost() {
         return this.portal.hasPerm('GET /api/monitor/host')
     }
 
+    // 是否显示容器负载
     get canViewWorkloads() {
         return this.portal.hasPerm('GET /api/docker/containers')
     }
 
+    // 是否显示节点概览
     get canViewNodes() {
         return this.portal.initialized && this.portal.hasPerm(NODE_LIST_PERM)
     }
 
+    // 是否显示 Caddy 概览
     get canViewCaddy() {
         return this.portal.hasPerm('GET /api/caddy/info') || this.portal.hasPerm('GET /api/monitor/caddy')
     }
 
+    // 是否有可显示的内容
     get hasAnyBlock() {
         return (
             this.canViewApisix ||
@@ -75,8 +85,7 @@ class Overview extends Vue {
     }
 
     // ─── 方法 ───
-    refreshing = false
-
+    // 刷新概览的全部卡片，不等待较慢的节点数据。
     async refreshAll() {
         if (this.refreshing) {
             return
@@ -187,7 +196,7 @@ export default toNative(Overview)
     </div>
 
     <!-- 无可查看模块时的空状态 -->
-    <div v-if="!hasAnyBlock" class="flex flex-col items-center justify-center py-16 text-slate-400">
+    <div v-if="!hasAnyBlock" class="empty-state py-16 text-slate-400">
       <i class="fas fa-lock text-4xl mb-4"></i>
       <p class="text-sm font-medium">{{ $t('暂无可查看的模块') }}</p>
     </div>

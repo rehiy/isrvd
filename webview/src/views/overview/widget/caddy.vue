@@ -11,19 +11,18 @@ import HttpMonitor from './http-monitor.vue'
 @Component({ components: { HttpMonitor } })
 class CaddyOverview extends Vue {
     portal = usePortal()
+
+    // ─── Props ───
     @Prop({ type: Number, required: true }) readonly range!: number
+
+    // ─── Refs ───
     @Ref readonly monitorRef!: InstanceType<typeof HttpMonitor>
 
-    readonly inspectMonitor = api.monitorCaddyInspect
-    readonly connectionValue = (reading: CaddyMonitorValues) => reading.inFlightRequests
-
     // ─── 数据属性 ───
+    readonly inspectMonitor = api.monitorCaddyInspect
+
     info: CaddyInfo | null = null
     private infoRequest: Promise<void> | null = null
-
-    get loading() {
-        return this.infoRequest !== null
-    }
 
     readonly statCards: { key: Exclude<keyof CaddyInfo, 'available'>; label: string; icon: string }[] = [
         { key: 'routes', label: '路由总数', icon: 'fa-route' },
@@ -32,7 +31,16 @@ class CaddyOverview extends Vue {
         { key: 'hasTls', label: 'TLS 启用', icon: 'fa-certificate' },
     ]
 
+    // ─── 计算属性 ───
+    // 是否正在加载
+    get loading() {
+        return this.infoRequest !== null
+    }
+
     // ─── 方法 ───
+    readonly connectionValue = (reading: CaddyMonitorValues) => reading.inFlightRequests
+
+    // 刷新统计，进行中的请求不重复发起
     load(refreshMonitor = true) {
         if (refreshMonitor) {
             void this.monitorRef?.load()
@@ -40,6 +48,7 @@ class CaddyOverview extends Vue {
         return this.infoRequest ??= this.loadInfo().finally(() => { this.infoRequest = null })
     }
 
+    // 加载 Caddy 信息，失败时显示空状态
     private async loadInfo() {
         try {
             if (!this.portal.hasPerm('GET /api/caddy/info')) {
@@ -53,6 +62,7 @@ class CaddyOverview extends Vue {
         }
     }
 
+    // 统计项的显示值
     cardValue(key: Exclude<keyof CaddyInfo, 'available'>): string | number {
         const value = this.info?.[key]
         return typeof value === 'boolean' ? (value ? 'Y' : 'N') : value ?? 0

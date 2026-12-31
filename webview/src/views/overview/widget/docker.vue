@@ -9,15 +9,13 @@ import type { DockerInfo } from '@/service/types'
 @Component
 class DockerOverview extends Vue {
     portal = usePortal()
+
+    // ─── Props ───
     @Prop({ default: false }) readonly compact!: boolean
 
     // ─── 数据属性 ───
     info: DockerInfo | null = null
     private infoRequest: Promise<void> | null = null
-
-    get loading() {
-        return this.infoRequest !== null
-    }
 
     readonly statCards: { key: keyof DockerInfo; label: string; icon: string }[] = [
         { key: 'containersRunning', label: '运行中容器', icon: 'fa-play' },
@@ -29,15 +27,24 @@ class DockerOverview extends Vue {
         { key: 'registryMirrors', label: '镜像源', icon: 'fa-gauge-high' },
     ]
 
+    // ─── 计算属性 ───
+    // 是否正在加载
+    get loading() {
+        return this.infoRequest !== null
+    }
+
+    // 紧凑模式下不重复显示容器数量
     get visibleStatCards() {
         return this.statCards.filter(card => !this.compact || !card.key.startsWith('containers'))
     }
 
     // ─── 方法 ───
+    // 刷新统计，进行中的请求不重复发起
     load() {
         return this.infoRequest ??= this.loadInfo().finally(() => { this.infoRequest = null })
     }
 
+    // 加载 Docker 信息，失败时显示空状态
     private async loadInfo() {
         try {
             if (!this.portal.hasPerm('GET /api/docker/info')) {
@@ -51,6 +58,7 @@ class DockerOverview extends Vue {
         }
     }
 
+    // 统计项的显示值
     cardValue(key: keyof DockerInfo): string | number {
         if (!this.info) {
             return 0

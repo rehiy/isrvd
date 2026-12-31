@@ -192,7 +192,7 @@ export const isUpgradeDisconnect = (error: unknown): boolean => {
     return [502, 503, 504, 524].includes(response.status)
 }
 
-export const isUpgradeSubmitDisconnect = (error: unknown): boolean => {
+export const isSubmitDisconnect = (error: unknown): boolean => {
     const response = isAxiosError<{ success?: boolean }>(error) ? error.response : undefined
     const rejected = response && [502, 503].includes(response.status) && response.data?.success === false
     return !rejected && isUpgradeDisconnect(error)
@@ -225,7 +225,7 @@ class ApiService {
             timeout: 10_000,
             signal,
             ...upgradeTarget(nodeId),
-            silentError: isUpgradeSubmitDisconnect,
+            silentError: isSubmitDisconnect,
         })
     }
 
@@ -662,7 +662,7 @@ class ApiService {
         })
     }
 
-    dockerUnhealthyContainers(signal: AbortSignal) {
+    dockerUnhealthyList(signal: AbortSignal) {
         return http.get<DockerContainerInfo[]>('docker/containers', {
             params: { all: true, filters: JSON.stringify({ health: ['unhealthy'] }) },
             signal, timeout: MONITOR_TIMEOUT, inlineErrors: true,
@@ -688,7 +688,7 @@ class ApiService {
             timeout: 120_000,
             signal,
             ...upgradeTarget(nodeId),
-            silentError: duringUpgrade ? isUpgradeSubmitDisconnect : undefined,
+            silentError: duringUpgrade ? isSubmitDisconnect : undefined,
         })
     }
 
@@ -980,7 +980,7 @@ class ApiService {
         })
     }
 
-    monitorContainerSnapshotInspect(signal: AbortSignal) {
+    monitorContainerList(signal: AbortSignal) {
         return http.get<ContainerSnapshotResult>('monitor/containers', { signal, timeout: 10_000, inlineErrors: true })
     }
 

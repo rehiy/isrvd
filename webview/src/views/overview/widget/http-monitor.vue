@@ -18,6 +18,7 @@ class HttpMonitor extends Vue {
     @Prop({ type: Function, required: true }) readonly connectionValue!: (values: HttpMonitorValues) => number | undefined
     @Prop({ type: Function, required: true }) readonly inspect!: (since: number, signal: AbortSignal) => Promise<{ payload?: HttpMonitorResult }>
     @Prop({ type: Number, required: true }) readonly range!: number
+
     @Ref readonly requestChartRef!: InstanceType<typeof MonitorLineChart>
     @Ref readonly trafficChartRef!: InstanceType<typeof MonitorLineChart>
 
@@ -29,23 +30,19 @@ class HttpMonitor extends Vue {
     private request: AbortController | null = null
     private timer: ReturnType<typeof setTimeout> | null = null
     private destroyed = false
-    private readonly visibilityHandler = () => {
-        if (document.hidden) {
-            this.stopTimer()
-            this.request?.abort()
-        } else {
-            this.load()
-        }
-    }
 
+    // 是否正在加载
     get loading() {
         return this.request !== null
     }
 
+    // 有效的最新样本，数据过期或采集停止时为空
     get reading(): HttpMonitorValues {
         return this.response && this.response.interval > 0 && ['ready', 'partial', 'warming'].includes(this.response.state) && !this.response.stale && !this.failed
             ? this.response.latest?.data ?? {} : {}
     }
+
+    // 指标卡片
     get cards() {
         const values = this.reading
         return [
@@ -55,10 +52,28 @@ class HttpMonitor extends Vue {
             { label: this.connectionLabel, value: this.number(this.connectionValue(values), 0), unit: '', icon: 'fa-network-wired' },
         ]
     }
+
+    // 切换时间范围后重新加载
+    @Watch('range')
+    onRangeChange() {
+        this.load()
+    }
+
+    private readonly visibilityHandler = () => {
+        if (document.hidden) {
+            this.stopTimer()
+            this.request?.abort()
+        } else {
+            this.load()
+        }
+    }
+
+    // 格式化数值，无数据时显示占位符
     number(value: number | undefined, digits = 1) {
         return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—'
     }
 
+    // 加载 HTTP 指标；历史读取失败时退回实时数据，最新点与同一时间桶的历史点合并。
     async load(history = true) {
         this.stopTimer()
         this.request?.abort()
@@ -113,16 +128,13 @@ class HttpMonitor extends Vue {
         }
     }
 
-    @Watch('range')
-    onRangeChange() {
-        this.load()
-    }
-
+    // 切换图表指标
     selectMetric(metric: 'requests' | 'latency') {
         this.metric = metric
         this.draw()
     }
 
+    // 绘制请求和流量图，服务重启或采样中断处断开折线。
     draw() {
         this.$nextTick(() => {
             if (this.destroyed) {
@@ -156,6 +168,7 @@ class HttpMonitor extends Vue {
         })
     }
 
+    // 安排下次刷新，未启用采集时降低频率
     schedule() {
         this.stopTimer()
         if (this.destroyed || document.hidden) {
@@ -167,6 +180,7 @@ class HttpMonitor extends Vue {
         this.timer = setTimeout(() => this.load(history), delay)
     }
 
+    // 取消下次刷新
     stopTimer() {
         if (this.timer !== null) {
             clearTimeout(this.timer)

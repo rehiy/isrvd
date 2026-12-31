@@ -16,10 +16,13 @@ import SystemUpdater from './updater.vue'
 
 @Component({ components: { SystemUpdater } })
 class SystemOverview extends Vue {
-    resourceMeterWidth = resourceMeterWidth
     portal = usePortal()
 
     @Prop({ default: null }) readonly selfContainer!: DockerContainerInfo | null
+
+    @Ref readonly canvas!: HTMLCanvasElement
+
+    resourceMeterWidth = resourceMeterWidth
 
     readonly ranges = [
         { label: '5分钟', seconds: 300 },
@@ -42,12 +45,12 @@ class SystemOverview extends Vue {
     private refreshRequest: Promise<PromiseSettledResult<void>[]> | null = null
     private sampling = false
 
-    @Ref readonly canvas!: HTMLCanvasElement
-
+    // 最新的主机用量
     get system() {
         return this.latest?.data.system
     }
 
+    // 运行时长
     get uptime() {
         const seconds = this.system?.uptime
         if (seconds === undefined) {
@@ -59,6 +62,7 @@ class SystemOverview extends Vue {
         return days ? `${days}d ${hours}h` : `${hours}h ${minutes}m`
     }
 
+    // 由最近两次采样计算网络速率，忽略计数器回退的网卡。
     get networkRates() {
         const latest = this.latest
         if (!latest) {
@@ -93,6 +97,7 @@ class SystemOverview extends Vue {
         } : null
     }
 
+    // 返回概览的资源指标卡片。
     get statCards() {
         const system = this.system
         const memory = monitorCapacity(system?.memoryUsed, system?.memoryTotal)
@@ -122,80 +127,7 @@ class SystemOverview extends Vue {
         }]
     }
 
-    load() {
-        return this.refreshRequest ??= Promise.allSettled([this.loadHistory(), this.sample(), this.loadVersion()])
-            .finally(() => { this.refreshRequest = null })
-    }
-
-    async loadHistory() {
-        this.historyRequest?.abort()
-        const request = new AbortController()
-        this.historyRequest = request
-        this.historyState = 'loading'
-        let records: MonitorHostRecord[]
-        try {
-            const { payload } = await api.monitorHostInspect({ since: this.range }, request.signal)
-            records = payload ?? []
-        } catch {
-            if (!request.signal.aborted) {
-                this.historyState = 'failed'
-            }
-            return
-        }
-        if (!request.signal.aborted) {
-            this.historyState = 'ready'
-            this.storeRecords([...records, ...this.records])
-        }
-    }
-
-    async sample() {
-        if (this.sampling) {
-            return
-        }
-        const { signal } = this.lifetime
-        this.sampling = true
-        let reading: MonitorHostRecord | null
-        try {
-            const { payload } = await api.monitorHostInspect({ since: 0 }, signal)
-            reading = payload?.data?.system ? payload : null
-        } catch {
-            reading = null
-        } finally {
-            this.sampling = false
-        }
-        if (signal.aborted) {
-            return
-        }
-        this.currentReading = reading
-        if (reading) {
-            this.latest = reading
-            this.storeRecords([...this.records, reading])
-        }
-    }
-
-    async loadVersion() {
-        if (this.portal.hasPerm('GET /api/overview/version')) {
-            const { payload } = await api.overviewCurrentVersion(this.lifetime.signal)
-            this.version = payload?.current ?? ''
-        }
-    }
-
-    storeRecords(records: MonitorHostRecord[]) {
-        const distinct = new Map(records.filter(record => record.data?.system).map(record => [record.ts, record]))
-        const sorted = [...distinct.values()].sort((a, b) => a.ts - b.ts)
-        const cutoff = (sorted[sorted.length - 1]?.ts ?? 0) - this.range
-        this.records = sorted.filter(record => record.ts >= cutoff)
-        this.drawChart()
-    }
-
-    async switchRange(seconds: number) {
-        if (this.range !== seconds) {
-            this.range = seconds
-            this.storeRecords(this.records)
-            await this.loadHistory()
-        }
-    }
-
+    // 刷新 CPU 和内存图表，切换语言时同步更新图例。
     @Watch('portal.locale')
     drawChart() {
         const chart = this.chart
@@ -221,6 +153,87 @@ class SystemOverview extends Vue {
         chart.update('none')
     }
 
+    // 刷新历史、实时数据与版本，进行中的请求不重复发起
+    load() {
+        return this.refreshRequest ??= Promise.allSettled([this.loadHistory(), this.sample(), this.loadVersion()])
+            .finally(() => { this.refreshRequest = null })
+    }
+
+    // 加载所选范围的历史数据，与已有采样合并。
+    async loadHistory() {
+        this.historyRequest?.abort()
+        const request = new AbortController()
+        this.historyRequest = request
+        this.historyState = 'loading'
+        let records: MonitorHostRecord[]
+        try {
+            const { payload } = await api.monitorHostInspect({ since: this.range }, request.signal)
+            records = payload ?? []
+        } catch {
+            if (!request.signal.aborted) {
+                this.historyState = 'failed'
+            }
+            return
+        }
+        if (!request.signal.aborted) {
+            this.historyState = 'ready'
+            this.storeRecords([...records, ...this.records])
+        }
+    }
+
+    // 采集一次实时数据并追加到历史。
+    async sample() {
+        if (this.sampling) {
+            return
+        }
+        const { signal } = this.lifetime
+        this.sampling = true
+        let reading: MonitorHostRecord | null
+        try {
+            const { payload } = await api.monitorHostInspect({ since: 0 }, signal)
+            reading = payload?.data?.system ? payload : null
+        } catch {
+            reading = null
+        } finally {
+            this.sampling = false
+        }
+        if (signal.aborted) {
+            return
+        }
+        this.currentReading = reading
+        if (reading) {
+            this.latest = reading
+            this.storeRecords([...this.records, reading])
+        }
+    }
+
+    // 加载当前版本
+    async loadVersion() {
+        if (this.portal.hasPerm('GET /api/overview/version')) {
+            const { payload } = await api.overviewCurrentVersion(this.lifetime.signal)
+            this.version = payload?.current ?? ''
+        }
+    }
+
+    // 去重并按时间保存记录
+    storeRecords(records: MonitorHostRecord[]) {
+        const distinct = new Map(records.filter(record => record.data?.system).map(record => [record.ts, record]))
+        const sorted = [...distinct.values()].sort((a, b) => a.ts - b.ts)
+        const cutoff = (sorted[sorted.length - 1]?.ts ?? 0) - this.range
+        this.records = sorted.filter(record => record.ts >= cutoff)
+        this.drawChart()
+    }
+
+    // 切换时间范围，先显示已有数据再加载
+    async switchRange(seconds: number) {
+        if (this.range !== seconds) {
+            this.range = seconds
+            this.storeRecords(this.records)
+            await this.loadHistory()
+        }
+    }
+
+    // 页面恢复显示后刷新
     handleVisibilityChange() {
         if (!document.hidden) {
             this.load()

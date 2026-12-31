@@ -19,6 +19,7 @@ interface RankedContainer extends ContainerSample {
     path?: string
 }
 
+// 将容器样本换算为占总量的百分比，数据缺失时为空
 function trendPoint({ ts, cpuPercent, cpuCores, memoryUsage, memoryLimit }: ContainerSample) {
     return {
         ts,
@@ -37,10 +38,12 @@ class WorkloadTrend extends Vue {
     private samples = new Map<number, ReturnType<typeof trendPoint>>()
     private request: AbortController | null = null
 
+    // 按时间排列的样本
     get points() {
         return [...this.samples.values()]
     }
 
+    // 加载容器历史并与已有的实时采样合并。
     @Watch('range')
     async load() {
         if (!usePortal().hasPerm('GET /api/monitor/container')) {
@@ -74,6 +77,7 @@ class WorkloadTrend extends Vue {
         }
     }
 
+    // 追加最新样本
     @Watch('container')
     updateSample() {
         const latest = trendPoint(this.container)

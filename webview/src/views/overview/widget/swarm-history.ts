@@ -11,29 +11,10 @@ export interface SwarmServiceTrend {
     liveHistory: Map<number, ServicePoint>
 }
 
+// 没有样本时的数据点
 const emptyPoint = (ts = 0): ServicePoint => ({ ts, cpuCores: 0, memoryBytes: 0, cpuSamples: 0, memorySamples: 0, cpuTasks: [], memoryTasks: [] })
 
-function addPoint(total: ServicePoint, sample: SwarmResourcePoint, expected?: Set<string>) {
-    const canAdd = (ids: string[], count: number, seen: string[]) => {
-        const used = new Set(seen)
-        return Array.isArray(ids) && ids.length === count && count > 0 && new Set(ids).size === count
-            && ids.every(id => typeof id === 'string' && id && !used.has(id) && (!expected || expected.has(id)))
-    }
-
-    if (sample.cpuTasks && canAdd(sample.cpuTasks, sample.cpuSamples, total.cpuTasks)) {
-        total.cpuCores += sample.cpuCores
-        total.cpuSamples += sample.cpuSamples
-        total.cpuTasks.push(...sample.cpuTasks)
-        total.ts = Math.max(total.ts, sample.ts)
-    }
-    if (sample.memoryTasks && canAdd(sample.memoryTasks, sample.memorySamples, total.memoryTasks)) {
-        total.memoryBytes += sample.memoryBytes
-        total.memorySamples += sample.memorySamples
-        total.memoryTasks.push(...sample.memoryTasks)
-        total.ts = Math.max(total.ts, sample.ts)
-    }
-}
-
+// 按 Docker 节点去重监控来源。
 export function uniqueSwarmSources<T extends SwarmResourcesResult>(sources: T[]) {
     // 一个 Docker 引擎可由中控与多个 Agent 访问，优先保留有更多有效采样的来源。
     const coverage = (source: T) => source.services.reduce((sum, { latest }) => sum + latest.cpuSamples + latest.memorySamples, 0)
@@ -46,6 +27,7 @@ export function uniqueSwarmSources<T extends SwarmResourcesResult>(sources: T[])
     return byNode
 }
 
+// 将各节点的采样合并为服务趋势，只累加不重复的任务样本。
 export function mergeSwarmHistory(
     tasks: SwarmTask[], live: Iterable<SwarmResourcesResult>, history: Iterable<SwarmResourcesResult>, previous: SwarmServiceTrend[], range: number,
     clusterNodes: Set<string>,
@@ -112,6 +94,7 @@ interface SwarmTrendPoint {
     memory?: number | null
 }
 
+// 将服务采样转为趋势点，任务构成变化处插入断点。
 export function swarmTrendPoints(service: SwarmServiceTrend) {
     const samples = [...new Map([...service.liveHistory, ...service.history]).values()].sort((a, b) => a.ts - b.ts)
     const points: SwarmTrendPoint[] = []
@@ -138,6 +121,31 @@ export function swarmTrendPoints(service: SwarmServiceTrend) {
     return points
 }
 
+// ─── 辅助函数 ───
+
+// 将节点采样累加到服务，任务重复或不符合预期时忽略该样本。
+function addPoint(total: ServicePoint, sample: SwarmResourcePoint, expected?: Set<string>) {
+    const canAdd = (ids: string[], count: number, seen: string[]) => {
+        const used = new Set(seen)
+        return Array.isArray(ids) && ids.length === count && count > 0 && new Set(ids).size === count
+            && ids.every(id => typeof id === 'string' && id && !used.has(id) && (!expected || expected.has(id)))
+    }
+
+    if (sample.cpuTasks && canAdd(sample.cpuTasks, sample.cpuSamples, total.cpuTasks)) {
+        total.cpuCores += sample.cpuCores
+        total.cpuSamples += sample.cpuSamples
+        total.cpuTasks.push(...sample.cpuTasks)
+        total.ts = Math.max(total.ts, sample.ts)
+    }
+    if (sample.memoryTasks && canAdd(sample.memoryTasks, sample.memorySamples, total.memoryTasks)) {
+        total.memoryBytes += sample.memoryBytes
+        total.memorySamples += sample.memorySamples
+        total.memoryTasks.push(...sample.memoryTasks)
+        total.ts = Math.max(total.ts, sample.ts)
+    }
+}
+
+// 判断两组任务是否相同，忽略顺序。
 function sameTasks(a: string[], b: string[]) {
     const ids = new Set(b)
     return a.length === b.length && a.every(id => ids.has(id))

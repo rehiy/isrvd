@@ -4,7 +4,7 @@ import { Component, Prop, Setup, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
 
-import api, { isUpgradeDisconnect, isUpgradeSubmitDisconnect } from '@/service/api'
+import api, { isUpgradeDisconnect, isSubmitDisconnect } from '@/service/api'
 import type { APIResponse } from '@/service/client'
 import type { DockerContainerInfo, SystemVersionInfo } from '@/service/types'
 
@@ -20,6 +20,7 @@ class SystemUpdater extends Vue {
     portal = usePortal()
 
     @Prop({ default: null }) readonly selfContainer!: DockerContainerInfo | null
+
     @Setup(useId) readonly formId!: string
 
     version: SystemVersionInfo | null = null
@@ -32,17 +33,17 @@ class SystemUpdater extends Vue {
     pollController: AbortController | null = null
     refreshTimer: ReturnType<typeof setTimeout> | null = null
 
-    unmounted() {
-        this.pollController?.abort()
-        if (this.refreshTimer) {
-            clearTimeout(this.refreshTimer)
-        }
+    // 本服务所在容器的名称
+    get selfContainerName() {
+        return this.selfContainer?.name ?? ''
     }
 
-    mounted() {
-        return this.loadVersionInfo()
+    // 是否正在升级
+    get upgradeBusy() {
+        return this.deploying || this.upgrading
     }
 
+    // 查询是否有新版本
     async loadVersionInfo() {
         if (!this.portal.hasPerm('GET /api/overview/version')) {
             return
@@ -55,14 +56,7 @@ class SystemUpdater extends Vue {
         }
     }
 
-    get selfContainerName() {
-        return this.selfContainer?.name ?? ''
-    }
-
-    get upgradeBusy() {
-        return this.deploying || this.upgrading
-    }
-
+    // 打开容器升级弹窗
     openUpdaterModal() {
         if (this.upgradeBusy) {
             return
@@ -90,10 +84,12 @@ class SystemUpdater extends Vue {
         })
     }
 
+    // 以替换程序文件的方式升级
     async handleBinaryUpgrade() {
         await this.startUpgrade(api.overviewUpgrade)
     }
 
+    // 提交升级并等待新版本；服务重启导致的断连不视为失败。
     async startUpgrade(submit: (signal: AbortSignal) => Promise<APIResponse>) {
         if (this.upgradeBusy || !this.version?.current) {
             return
@@ -112,7 +108,7 @@ class SystemUpdater extends Vue {
             if (controller.signal.aborted) {
                 return
             }
-            if (!isUpgradeSubmitDisconnect(error)) {
+            if (!isSubmitDisconnect(error)) {
                 this.finishUpgrade()
                 return
             }
@@ -125,6 +121,7 @@ class SystemUpdater extends Vue {
         await this.waitForNewVersion(controller, oldVersion)
     }
 
+    // 结束升级并提示结果，成功后刷新页面
     finishUpgrade(message?: string, type: 'error' | 'success' = 'error') {
         this.deploying = false
         this.pollController = null
@@ -138,6 +135,7 @@ class SystemUpdater extends Vue {
         }
     }
 
+    // 轮询版本号直到变化，5 分钟后超时。
     async waitForNewVersion(controller: AbortController, oldVersion: string) {
         const deadline = Date.now() + 300_000
         this.upgrading = true
@@ -174,6 +172,17 @@ class SystemUpdater extends Vue {
         if (!controller.signal.aborted) {
             this.finishUpgrade(this.$t('升级超时，请手动检查服务状态'))
         }
+    }
+
+    unmounted() {
+        this.pollController?.abort()
+        if (this.refreshTimer) {
+            clearTimeout(this.refreshTimer)
+        }
+    }
+
+    mounted() {
+        return this.loadVersionInfo()
     }
 }
 
