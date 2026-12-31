@@ -3,10 +3,12 @@
 前端 Vue 样式辅助检查及静态路由组件文件存在性核对，基于 webview/AGENTS.md。
 仅检查、不修改文件；ERROR 返回 1，WARN 返回 0 并需人工确认。
 用法（webview 目录）：python3 scripts/review-style.py
+深入扫描：加 --scan 列出重复的工具类组合和未引用的组件类，仅供人工判断，不影响返回值。
 用法（仓库根目录）：python3 webview/scripts/review-style.py
 """
 
 import argparse
+import itertools
 import re
 import sys
 from html.parser import HTMLParser
@@ -15,6 +17,7 @@ from collections import defaultdict
 
 SRC_DIR = Path(__file__).parent.parent / "src"
 SCAN_DIRS = [SRC_DIR]
+CSS_DIR = SRC_DIR / "assets" / "components"
 
 RED    = "\033[31m"
 YELLOW = "\033[33m"
@@ -42,19 +45,6 @@ def find_line(lines: list[str], text: str) -> int:
 
 def has_toolbar(tmpl: str) -> bool:
     return bool(re.search(r'class="[^"]*\bpage-toolbar\b', tmpl))
-
-def mobile_card_start(tmpl: str, offset: int = 0) -> int:
-    match = re.search(r'\b(?:card-list-mobile|md:hidden space-y-3)\b', tmpl[offset:])
-    return offset + match.start() if match else -1
-
-
-def has_card_list(tmpl: str) -> bool:
-    """判断是否是有移动端卡片列表的页面。"""
-    pos = mobile_card_start(tmpl)
-    if pos == -1:
-        return False
-    section = tmpl[pos:pos+500]
-    return 'card-interactive' in section or 'rounded-xl border border-slate-200 bg-white p-4' in section
 
 # ─── 检查函数 ────────
 
@@ -89,302 +79,14 @@ def check_toolbar_icon(filepath, lines, tmpl, tmpl_line0):
             report(filepath, line, "WARN", "page-icon 不应覆盖公共尺寸或圆角")
 
 
-def check_empty_state(filepath, lines, tmpl, tmpl_line0):
-    """6.6 列表页空状态必须有主标题+副标题两行"""
-    if not has_toolbar(tmpl):
-        return
-    tmpl_lines = tmpl.splitlines()
-    i = 0
-    while i < len(tmpl_lines):
-        line = tmpl_lines[i]
-        if 'py-20' not in line or 'spinner' in line:
-            i += 1
-            continue
-        depth, block_lines, j = 0, [], i
-        while j < len(tmpl_lines):
-            bl = tmpl_lines[j]
-            block_lines.append(bl)
-            depth += bl.count('<div') - bl.count('</div')
-            if j > i and depth <= 0:
-                break
-            j += 1
-        block = '\n'.join(block_lines)
-        if 'spinner' in block or '未找到' in block or '详情' in block:
-            i = j + 1
-            continue
-        p_count = len(re.findall(r'<p\b', block))
-        if p_count < 2:
-            report(filepath, tmpl_line0 + i, "WARN",
-                   f"空状态只有 {p_count} 行文字，应有主标题+副标题两行")
-        i = j + 1
-
-
-def check_mobile_card_container(filepath, lines, tmpl, tmpl_line0):
-    """6.7 移动端卡片容器必须有 p-4"""
-    for m in re.finditer(r'class="([^"]*md:hidden[^"]*space-y-3[^"]*)"', tmpl):
-        cls = m.group(1)
-        after = tmpl[m.end():m.end() + 400]
-        if 'rounded-xl border border-slate-200 bg-white p-4' not in after:
-            continue
-        if 'p-4' not in cls.split():
-            lineno = tmpl_line0 + tmpl[:m.start()].count('\n')
-            report(filepath, lineno, "ERROR",
-                   f"移动端卡片容器缺少 p-4: class=\"{cls[:80]}\"")
-
-
-def check_mobile_card_hover(filepath, lines, tmpl, tmpl_line0):
-    """6.7 移动端卡片应有 transition-all hover:shadow-sm"""
-    if not has_card_list(tmpl):
-        return
-    mobile_start = mobile_card_start(tmpl)
-    base_lineno = tmpl_line0 + tmpl[:mobile_start].count('\n')
-    for i, line in enumerate(tmpl[mobile_start:].splitlines()):
-        stripped = line.strip()
-        if 'rounded-xl border border-slate-200 bg-white p-4' in stripped:
-            if 'hover:shadow-sm' not in stripped:
-                report(filepath, base_lineno + i + 1, "WARN",
-                       f"移动端卡片缺少 hover:shadow-sm: {stripped[:80]}")
-            if 'transition-all' not in stripped:
-                report(filepath, base_lineno + i + 1, "WARN",
-                       f"移动端卡片缺少 transition-all: {stripped[:80]}")
-
-
-def check_mobile_card_top(filepath, lines, tmpl, tmpl_line0):
-    """
-    6.7 移动端卡片顶部：
-    - 图标 flex-shrink-0，w-10 h-10 rounded-lg
-    - 文字容器 min-w-0
-    - 主名称 truncate block（不得用额外 flex 包裹）
-    - 副信息 truncate block mt-0.5
-    """
-    if not has_card_list(tmpl):
-        return
-    mobile_start = mobile_card_start(tmpl)
-    mobile_section = tmpl[mobile_start:]
-    base_lineno = tmpl_line0 + tmpl[:mobile_start].count('\n')
-    mobile_lines = mobile_section.splitlines()
-
-    for i, line in enumerate(mobile_lines):
-        stripped = line.strip()
-        # 找卡片顶部容器（mb-3 且后面有 w-10 h-10 图标）
-        if not ('mb-3' in stripped and 'flex' in stripped and stripped.startswith('<div')):
-            continue
-        if 'gap-3' not in stripped and 'justify-between' not in stripped:
-            continue
-        snippet = '\n'.join(mobile_lines[i:i+15])
-        if 'w-10 h-10' not in snippet:
-            continue
-
-        lineno = base_lineno + i + 1
-
-        # 图标 flex-shrink-0
-        if 'flex-shrink-0' not in snippet:
-            report(filepath, lineno, "WARN", "移动端卡片顶部图标缺少 flex-shrink-0")
-
-        # 文字容器 min-w-0
-        text_snippet = '\n'.join(mobile_lines[i+2:i+10])
-        if 'min-w-0' not in text_snippet:
-            report(filepath, lineno, "WARN", "移动端卡片顶部文字容器缺少 min-w-0")
-
-        # 主名称 truncate block（不得用 flex 包裹）
-        for nl in mobile_lines[i:i+10]:
-            if 'font-medium' in nl and 'text-slate-800' in nl:
-                if 'truncate' not in nl:
-                    report(filepath, lineno, "WARN",
-                           f"移动端卡片主名称缺少 truncate: {nl.strip()[:80]}")
-                # 检查是否被 flex 包裹（主名称行本身不应有 flex）
-                if 'flex items-center' in nl and 'gap-2' in nl:
-                    report(filepath, lineno, "WARN",
-                           f"移动端卡片主名称不得用额外 flex 包裹: {nl.strip()[:80]}")
-                break
-
-        # 副信息 mt-0.5
-        for nl in mobile_lines[i:i+10]:
-            if 'text-xs text-slate-400' in nl and 'truncate block' in nl and 'mt-0.5' not in nl and 'font-semibold' not in nl:
-                report(filepath, lineno, "WARN",
-                       f"移动端卡片副信息缺少 mt-0.5: {nl.strip()[:80]}")
-                break
-
-
-def check_mobile_card_rows(filepath, lines, tmpl, tmpl_line0):
-    """
-    6.8 移动端卡片属性行：
-    - 行间距统一 mb-3（不得用 mb-2）
-    - badge/code(py-0.5/py-1) 行：items-start，标签 mt-0.5/mt-1
-    - 纯文本值：text-slate-500（不得用 text-slate-600）
-    - badge 形状：rounded 或 rounded-lg（不得用 rounded-full）
-    """
-    if not has_card_list(tmpl):
-        return
-    mobile_start = mobile_card_start(tmpl)
-    mobile_end = len(tmpl)
-    for marker in ['hidden md:block']:
-        pos = tmpl.find(marker, mobile_start)
-        if pos != -1 and pos < mobile_end:
-            mobile_end = pos
-
-    mobile_section = tmpl[mobile_start:mobile_end]
-    base_lineno = tmpl_line0 + tmpl[:mobile_start].count('\n')
-    mobile_lines = mobile_section.splitlines()
-
-    for i, line in enumerate(mobile_lines):
-        stripped = line.strip()
-        if not (stripped.startswith('<div') and 'flex' in stripped and 'gap-2' in stripped):
-            continue
-        # 跳过操作按钮区、顶部区域、卡片容器
-        if any(x in stripped for x in ['pt-2', 'border-t', 'gap-3', 'justify-between',
-                                        'rounded-xl', 'space-y-3', 'justify-center']):
-            continue
-        if 'min-w-0' in stripped and 'flex-1' in stripped:
-            continue
-        indent = len(line) - len(line.lstrip())
-        if indent < 12:
-            continue
-
-        lineno = base_lineno + i + 1
-
-        # mb-3 检查
-        if 'mb-3' not in stripped:
-            report(filepath, lineno, "WARN",
-                   f"移动端属性行缺少 mb-3: {stripped[:80]}")
-            continue
-
-        # 检查下一行值的类型
-        next_lines = mobile_lines[i+1:i+4]
-        for nl in next_lines:
-            nls = nl.strip()
-            if not nls or nls.startswith('<!--'):
-                continue
-            has_py05 = 'py-0.5' in nls
-            has_py1 = bool(re.search(r'\bpy-1\b', nls))
-            has_flex_wrap = 'flex-wrap' in nls
-            needs_start = has_py05 or has_py1 or has_flex_wrap
-
-            if needs_start and 'items-center' in stripped and 'items-start' not in stripped:
-                report(filepath, lineno, "WARN",
-                       f"属性行值为 badge/code，容器应用 items-start: {stripped[:80]}")
-
-            # badge rounded-full 检查
-            if (has_py05 or has_py1) and 'rounded-full' in nls and 'w-' not in nls:
-                report(filepath, lineno + 1, "WARN",
-                       f"属性行 badge 应用 rounded 或 rounded-lg，不得用 rounded-full: {nls[:80]}")
-
-            # 纯文本值颜色检查
-            if (not has_py05 and not has_py1 and not has_flex_wrap
-                    and nls.startswith('<span') and 'text-slate-600' in nls
-                    and 'font-medium' not in nls and 'px-' not in nls):
-                report(filepath, lineno + 1, "WARN",
-                       f"移动端属性行纯文本值应用 text-slate-500 而非 text-slate-600: {nls[:80]}")
-            break
-
-
-def check_table_first_col(filepath, lines, tmpl, tmpl_line0):
-    """6.9 表格第一列布局"""
-    desktop_start = tmpl.find('hidden md:block overflow-x-auto')
-    if desktop_start == -1:
-        return
-    desktop_end = mobile_card_start(tmpl, desktop_start)
-    if desktop_end == -1:
-        desktop_end = len(tmpl)
-    desktop_section = tmpl[desktop_start:desktop_end]
-    base_lineno = tmpl_line0 + tmpl[:desktop_start].count('\n')
-
-    for i, line in enumerate(desktop_section.splitlines()):
-        stripped = line.strip()
-        if not (stripped.startswith('<td') and 'px-4 py-3' in stripped and 'max-w-[280px]' in stripped):
-            continue
-        snippet = '\n'.join(desktop_section.splitlines()[i:i+12])
-        if 'w-8 h-8' not in snippet:
-            continue  # 不是有图标的第一列
-        lineno = base_lineno + i + 1
-        if 'min-w-0' not in snippet:
-            report(filepath, lineno, "WARN", "表格第一列缺少 min-w-0")
-        if 'flex-shrink-0' not in snippet:
-            report(filepath, lineno, "WARN", "表格第一列图标缺少 flex-shrink-0")
-        if 'truncate block' not in snippet:
-            report(filepath, lineno, "WARN", "表格第一列主名称缺少 truncate block")
-
-
-def check_table_icon_size(filepath, lines, tmpl, tmpl_line0):
-    """6.9 桌面端表格图标应为 w-8 h-8，移动端卡片图标应为 w-10 h-10"""
-    desktop_start = tmpl.find('hidden md:block overflow-x-auto')
-    if desktop_start != -1:
-        desktop_end = mobile_card_start(tmpl, desktop_start)
-        if desktop_end == -1:
-            desktop_end = len(tmpl)
-        desktop_section = tmpl[desktop_start:desktop_end]
-        base_lineno = tmpl_line0 + tmpl[:desktop_start].count('\n')
-        for i, line in enumerate(desktop_section.splitlines()):
-            stripped = line.strip()
-            if not (stripped.startswith('<div') and 'rounded-lg' in stripped
-                    and 'flex items-center justify-center' in stripped and 'flex-shrink-0' in stripped):
-                continue
-            w_m = re.search(r'\bw-(\d+)\b', stripped)
-            h_m = re.search(r'\bh-(\d+)\b', stripped)
-            if w_m and h_m and (w_m.group(1) != '8' or h_m.group(1) != '8'):
-                report(filepath, base_lineno + i + 1, "WARN",
-                       f"桌面端表格图标应为 w-8 h-8，当前为 w-{w_m.group(1)} h-{h_m.group(1)}")
-
-    mobile_start = mobile_card_start(tmpl)
-    if mobile_start != -1 and has_card_list(tmpl):
-        mobile_section = tmpl[mobile_start:]
-        base_lineno = tmpl_line0 + tmpl[:mobile_start].count('\n')
-        for i, line in enumerate(mobile_section.splitlines()):
-            stripped = line.strip()
-            if not (stripped.startswith('<div') and 'rounded-lg' in stripped
-                    and 'flex items-center justify-center' in stripped and 'flex-shrink-0' in stripped):
-                continue
-            w_m = re.search(r'\bw-(\d+)\b', stripped)
-            h_m = re.search(r'\bh-(\d+)\b', stripped)
-            if w_m and h_m and (w_m.group(1) != '10' or h_m.group(1) != '10'):
-                report(filepath, base_lineno + i + 1, "WARN",
-                       f"移动端卡片图标应为 w-10 h-10，当前为 w-{w_m.group(1)} h-{h_m.group(1)}")
-
-
-def check_table_text_colors(filepath, lines, tmpl, tmpl_line0):
-    """6.9 桌面端表格时间列/普通列应用 text-slate-600，不得用 text-slate-500"""
-    desktop_start = tmpl.find('hidden md:block overflow-x-auto')
-    if desktop_start == -1:
-        return
-    desktop_end = mobile_card_start(tmpl, desktop_start)
-    if desktop_end == -1:
-        desktop_end = len(tmpl)
-    desktop_section = tmpl[desktop_start:desktop_end]
-    base_lineno = tmpl_line0 + tmpl[:desktop_start].count('\n')
-
-    for i, line in enumerate(desktop_section.splitlines()):
-        stripped = line.strip()
-        if not stripped.startswith('<td'):
-            continue
-        # 时间列（whitespace-nowrap）
-        if 'whitespace-nowrap' in stripped and 'text-slate-500' in stripped:
-            report(filepath, base_lineno + i + 1, "WARN",
-                   f"桌面端时间列应用 text-slate-600 而非 text-slate-500: {stripped[:80]}")
-        # 普通数据列（text-sm text-slate-500）
-        if 'text-sm text-slate-500' in stripped:
-            report(filepath, base_lineno + i + 1, "WARN",
-                   f"桌面端数据列应用 text-slate-600 而非 text-slate-500: {stripped[:80]}")
-
-
-def check_desktop_action_gap(filepath, lines, tmpl, tmpl_line0):
-    """6.9 桌面端操作按钮列 gap 必须是 gap-1"""
-    for i, line in enumerate(lines, 1):
-        if 'flex justify-end items-center' in line:
-            gap_m = re.search(r'gap-([\d.]+)', line)
-            if gap_m and gap_m.group(1) != '1':
-                report(filepath, i, "WARN",
-                       f"桌面端操作按钮列 gap 应为 gap-1，当前为 gap-{gap_m.group(1)}")
-
-
-def check_mobile_action_gap(filepath, lines, tmpl, tmpl_line0):
-    """6.10 移动端操作按钮区 gap 必须是 gap-1.5"""
-    for i, line in enumerate(lines, 1):
-        if 'flex flex-wrap' in line and 'pt-2' in line and 'border-t' in line:
-            if 'gap-1.5' not in line:
-                gap_m = re.search(r'gap-[\d.]+', line)
-                gap_val = gap_m.group(0) if gap_m else '无 gap'
-                report(filepath, i, "WARN",
-                       f"移动端操作按钮区 gap 应为 gap-1.5，当前为 {gap_val}")
+def check_action_gap(filepath, lines, tmpl, tmpl_line0):
+    """1.9 / 1.10 操作区间距由 .table-actions 与 .card-actions 统一，不得覆盖。"""
+    for match in re.finditer(r'class="([^"]*)"', tmpl):
+        classes = match.group(1).split()
+        shared = {'table-actions', 'card-actions'} & set(classes)
+        if shared and any(re.search(r'(?:^|:)!?gap-', token) for token in classes):
+            line = tmpl_line0 + tmpl[:match.start()].count('\n')
+            report(filepath, line, "WARN", f".{shared.pop()} 不应覆盖公共间距")
 
 
 def check_action_buttons(filepath, lines, tmpl, tmpl_line0):
@@ -416,25 +118,6 @@ def check_action_buttons(filepath, lines, tmpl, tmpl_line0):
     walk(parser.root)
 
 
-def check_desktop_badge_shape(filepath, lines, tmpl, tmpl_line0):
-    """桌面端表格状态列 badge 不得用 rounded-full（应用 rounded 或 rounded-lg）"""
-    desktop_start = tmpl.find('hidden md:block overflow-x-auto')
-    if desktop_start == -1:
-        return
-    desktop_end = mobile_card_start(tmpl, desktop_start)
-    if desktop_end == -1:
-        desktop_end = len(tmpl)
-    desktop_section = tmpl[desktop_start:desktop_end]
-    base_lineno = tmpl_line0 + tmpl[:desktop_start].count('\n')
-
-    for i, line in enumerate(desktop_section.splitlines()):
-        stripped = line.strip()
-        if ('rounded-full' in stripped and ('py-0.5' in stripped or re.search(r'\bpy-1\b', stripped))
-                and 'px-2' in stripped and 'w-' not in stripped):
-            report(filepath, base_lineno + i + 1, "WARN",
-                   f"桌面端 badge 应用 rounded 或 rounded-lg，不得用 rounded-full: {stripped[:80]}")
-
-
 def check_h_tags_in_mobile(filepath, lines, tmpl, tmpl_line0):
     """移动端卡片内不应使用 h2-h6 标签"""
     parser = FormTemplateParser()
@@ -442,7 +125,7 @@ def check_h_tags_in_mobile(filepath, lines, tmpl, tmpl_line0):
 
     def walk(node, in_mobile=False):
         classes = set((node['attrs'].get('class') or '').split())
-        in_mobile = in_mobile or {'md:hidden', 'space-y-3'} <= classes
+        in_mobile = in_mobile or 'card-list-mobile' in classes
         if in_mobile and node['tag'] in {'h2', 'h3', 'h4', 'h5', 'h6'}:
             lineno = tmpl_line0 + node['line'] - 1
             report(filepath, lineno, "WARN",
@@ -453,7 +136,7 @@ def check_h_tags_in_mobile(filepath, lines, tmpl, tmpl_line0):
     walk(parser.root)
 
 
-# 6.9.1 状态关键词
+# 1.9.1 状态关键词
 _STATE_POSITIVE = re.compile(r'\b(running|ready|active|enabled|healthy)\b', re.I)
 _STATE_NEGATIVE = re.compile(r'\b(stopped|down|error|failed|unhealthy|exited)\b', re.I)
 _STATE_WARNING  = re.compile(r'\b(drain|paused|warning|degraded|pending)\b', re.I)
@@ -464,7 +147,7 @@ _BADGE_BG = re.compile(r'bg-(?:emerald|green|red|rose|amber|yellow|orange|slate|
 
 def check_status_uses_text_color(filepath, lines, tmpl, tmpl_line0):
     """
-    6.9.1 状态值应优先用文字颜色区分，不应用 badge 背景色。
+    1.9.1 状态值应优先用文字颜色区分，不应用 badge 背景色。
     检测：:class 绑定中同时出现状态关键词 + badge 背景色（bg-xxx-100/50）
     仅检查 :class=（动态绑定），排除 v-if/v-show 条件判断行。
     """
@@ -481,9 +164,6 @@ def check_status_uses_text_color(filepath, lines, tmpl, tmpl_line0):
             continue
         # 跳过图标容器（bg-xxx-400 是图标背景）
         if re.search(r'bg-\w+-400', stripped):
-            continue
-        # 跳过空状态图标容器
-        if 'justify-center' in stripped and re.search(r'\bw-20\b', stripped):
             continue
         # 跳过图标容器（w-8/w-10 + justify-center）
         if re.search(r'\bw-(?:8|9|10)\b', stripped) and 'justify-center' in stripped:
@@ -504,7 +184,7 @@ def check_status_uses_text_color(filepath, lines, tmpl, tmpl_line0):
 
 def check_status_text_color_values(filepath, lines, tmpl, tmpl_line0):
     """
-    6.9.1 状态文字颜色值规范：
+    1.9.1 状态文字颜色值规范：
     - 正常/运行/就绪 → text-emerald-600 font-medium
     - 异常/停止/下线 → text-red-500 font-medium（注意是 red-500 不是 red-600）
     - 警告/排空/暂停 → text-amber-600 font-medium
@@ -542,7 +222,7 @@ def check_status_text_color_values(filepath, lines, tmpl, tmpl_line0):
 
 def check_enum_badge_rounded(filepath, lines, tmpl, tmpl_line0):
     """
-    6.9.2 枚举 badge（驱动、类型等）形状应用 rounded 或 rounded-lg，不得用 rounded-full。
+    1.9.2 枚举 badge（驱动、类型等）形状应用 rounded 或 rounded-lg，不得用 rounded-full。
     覆盖桌面端和移动端。
     """
     for i, line in enumerate(lines, 1):
@@ -582,10 +262,52 @@ def check_checkbox_with_description(filepath, lines, tmpl, tmpl_line0):
 
 # ─── 主流程 ──────────
 
+def normalize_class(token):
+    return 'shrink-0' if token == 'flex-shrink-0' else token
+
+
+def load_component_classes():
+    """读取组件类及其 @apply 的工具类；只取单类选择器，忽略 @media 等条件块内的规则。"""
+    defs = defaultdict(set)
+    for css_file in sorted(CSS_DIR.glob('*.css')):
+        css = re.sub(r'/\*.*?\*/', '', css_file.read_text(encoding='utf-8'), flags=re.DOTALL)
+        stack, start = [], 0
+        for match in re.finditer(r'[{};]', css):
+            text = css[start:match.start()].strip()
+            start = match.end()
+            if match.group() == '{':
+                stack.append(text)
+                continue
+            if stack and text.startswith('@apply ') and all(item == '@layer components' for item in stack[:-1]):
+                for selector in stack[-1].split(','):
+                    if re.fullmatch(r'\.[\w-]+', selector.strip()):
+                        defs[selector.strip()[1:]].update(normalize_class(token) for token in text.split()[1:])
+            if match.group() == '}' and stack:
+                stack.pop()
+    return defs
+
+
+COMPONENT_CLASSES = load_component_classes()
+
+
+def class_token_sets(node):
+    """返回元素可能同时出现的类集合：静态类，以及静态类与 :class 中每个字符串的组合。"""
+    attrs = node['attrs']
+    static = set((attrs.get('class') or '').split())
+    bound = attrs.get(':class') or attrs.get('v-bind:class') or ''
+    variants = [static] + [static | set(m[1].split()) for m in re.finditer(r"'([^']*)'", bound)]
+    return [{normalize_class(token) for token in tokens} for tokens in variants]
+
+
 def check_redundant_component_classes(filepath, lines, tmpl, tmpl_line0):
-    """已有组件类时，避免继续手写等价 Tailwind。"""
+    """已有组件类时，避免继续手写等价 Tailwind；按类集合比对，与书写顺序无关。"""
     patterns = [
         ("w-9 h-9 !px-0", "btn-square"),
+        ("w-10 h-10 rounded-lg flex items-center justify-center", "list-icon"),
+        ("w-9 h-9 rounded-lg flex items-center justify-center", "page-icon"),
+        ("w-8 h-8 rounded-lg flex items-center justify-center", "row-icon"),
+        ("w-6 h-6 rounded-md flex items-center justify-center", "card-icon"),
+        ("px-1 bg-slate-100 rounded", "code-inline"),
         ("w-12 h-12 spinner mb-3", "spinner-lg"),
         ("w-8 h-8 spinner mr-2", "spinner-md"),
         ("text-lg font-semibold text-slate-800 truncate", "title-text"),
@@ -597,6 +319,10 @@ def check_redundant_component_classes(filepath, lines, tmpl, tmpl_line0):
         ("flex items-center gap-2 flex-shrink-0", "action-group"),
         ("flex items-center gap-1 flex-shrink-0", "action-group-sm"),
         ("flex justify-end items-center gap-1", "table-actions"),
+        ("flex flex-wrap gap-1.5 pt-2 border-t border-slate-100", "card-actions"),
+        ("mt-1 ml-4 pl-3 border-l-2 border-slate-200 space-y-1", "nav-submenu"),
+        ("flex w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2", "select-item"),
+        ("border-x border-b border-slate-200 rounded-b-xl overflow-hidden", "panel-frame border-t-0 rounded-t-none"),
         ("bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden flex flex-col", "dropdown-panel"),
         ("h-9 pl-8 pr-3 text-xs border border-slate-200 rounded-lg", "search-input"),
         ("font-medium text-slate-800 text-sm truncate block", "item-title-sm"),
@@ -614,10 +340,17 @@ def check_redundant_component_classes(filepath, lines, tmpl, tmpl_line0):
         ("bg-slate-50 rounded-xl p-4 md:p-5 border border-slate-200/60 relative overflow-hidden", "metric-card"),
         ("flex items-center justify-center py-10", "stat-loading"),
         ("flex items-center gap-3 py-6 px-4 rounded-xl bg-slate-50", "stat-empty"),
-        ("grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4", "stat-summary"),
+        ("grid grid-cols-2 gap-x-10 gap-y-3 sm:grid-cols-4", "stat-summary"),
         ("bg-blue-50 text-blue-700 hover:bg-blue-100", "nav-link-active"),
         ("flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50", "form-disclosure"),
         ("flex w-full cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50", "form-disclosure"),
+        ("flex items-center gap-2 mb-3", "card-prop"),
+        ("flex items-start gap-2 mb-3", "card-prop-start"),
+        ("text-sm font-medium text-slate-800 truncate", "item-title-sm"),
+        ("text-xs text-slate-500 truncate", "subtitle-truncate"),
+        ("text-xs font-mono px-2 py-0.5 rounded-lg", "code-chip"),
+        ("text-xs px-2 py-0.5 rounded-lg", "badge-sm"),
+        ("text-xs px-1.5 py-0.5 rounded-lg", "badge-xs"),
         ("border-t border-slate-200 pt-6", "form-divider（用同级分隔线与父容器间距保持上下对称）"),
     ]
     if "/local/monitor/" in str(filepath) or str(filepath).endswith("/docker/container-stats.vue"):
@@ -626,27 +359,51 @@ def check_redundant_component_classes(filepath, lines, tmpl, tmpl_line0):
             ("mb-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2", "metric-header"),
             ("flex min-w-0 flex-1 basis-40 items-center gap-2", "metric-heading"),
             ("truncate text-sm font-semibold text-slate-700", "metric-title"),
+            ("break-words text-xs text-slate-400", "metric-desc"),
+            ("absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r to-transparent", "metric-accent"),
             ("text-lg font-semibold tabular-nums", "metric-value"),
             ("inline-flex flex-wrap items-center justify-end gap-1.5", "metric-series"),
             ("h-1.5 w-1.5 shrink-0 rounded-full", "metric-dot"),
         ])
-    for i, line in enumerate(tmpl.splitlines(), 1):
-        for pattern, cls in patterns:
-            if pattern in line:
-                report(filepath, tmpl_line0 + i - 1, "WARN", f"应使用 {cls}，避免手写等价 Tailwind")
+    rules = [({normalize_class(token) for token in pattern.split()}, cls) for pattern, cls in patterns]
+    parser = FormTemplateParser()
+    parser.feed(tmpl)
+
+    def walk(node):
+        found = {}
+        for tokens in class_token_sets(node):
+            for expected, cls in rules:
+                # 已使用该类时，其余工具类视为有意保留的差异；td 的字号由 .td-text 决定，不套用副标题类。
+                if expected <= tokens and cls.split()[0] not in tokens and not (node['tag'] == 'td' and cls == 'subtitle-truncate'):
+                    found[cls] = expected
+        for cls, expected in found.items():
+            # 同时命中多个类时只提示最具体的一个。
+            if not any(expected < other for other in found.values()):
+                report(filepath, tmpl_line0 + node['line'] - 1, 'WARN', f'应使用 {cls}，避免手写等价 Tailwind')
+        for child in node['children']:
+            walk(child)
+
+    walk(parser.root)
 
 
-def check_redundant_badge_classes(filepath, lines, tmpl, tmpl_line0):
-    """已有 badge-sm/badge-xs 时，避免继续手写等价小号 badge。"""
-    patterns = [
-        ("inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium", "badge-sm"),
-        ("inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-xs font-medium", "badge-sm gap-1.5"),
-        ("inline-flex items-center px-1.5 py-0.5 rounded-lg text-xs font-medium", "badge-xs"),
-    ]
-    for i, line in enumerate(tmpl.splitlines(), 1):
-        for pattern, cls in patterns:
-            if pattern in line:
-                report(filepath, tmpl_line0 + i - 1, "WARN", f"小号 badge 应使用 {cls}，避免手写等价 Tailwind")
+def check_repeated_component_utilities(filepath, lines, tmpl, tmpl_line0):
+    """语义类已包含的工具类不再重复书写，定义取自 assets/components。"""
+    parser = FormTemplateParser()
+    parser.feed(tmpl)
+
+    def walk(node):
+        repeated = set()
+        for tokens in class_token_sets(node):
+            for cls in tokens & COMPONENT_CLASSES.keys():
+                extra = (tokens - {cls}) & COMPONENT_CLASSES[cls]
+                if extra:
+                    repeated.add(f".{cls} 已包含 {' '.join(sorted(extra))}，不要重复书写")
+        for message in sorted(repeated):
+            report(filepath, tmpl_line0 + node['line'] - 1, 'WARN', message)
+        for child in node['children']:
+            walk(child)
+
+    walk(parser.root)
 
 
 def check_code_editor_height(filepath, lines, tmpl, tmpl_line0):
@@ -792,25 +549,39 @@ def check_shared_template_classes(filepath, lines, tmpl, tmpl_line0):
     parser = FormTemplateParser()
     parser.feed(tmpl)
     fixed = {
-        'table': {'w-full border-collapse': 'data-table'},
+        'table': {'w-full border-collapse': 'data-table', 'w-full': 'data-table'},
         'tr': {'bg-slate-100 border-b border-slate-200': 'data-table-head',
                'hover:bg-slate-50 transition-colors': 'data-table-row'},
         'tbody': {'divide-y divide-slate-100': 'data-table-body'},
-        'td': {'px-4 py-3 max-w-[280px]': 'td-resource'},
+        'td': {'px-4 py-3 max-w-[280px]': 'td-resource',
+               'px-4 py-3 text-xs': 'td-text text-xs',
+               'px-4 py-3': 'td',
+               'px-3 py-2': 'td-sm'},
         'div': {'card-body md:hidden space-y-3': 'card-list-mobile',
                 'card-table hidden md:block': 'card-table card-table-desktop'},
     }
     form = '/widget/' in filepath or '/views/system/config/' in filepath or filepath.endswith('/views/caddy/global.vue')
 
-    def walk(node, in_empty=False, in_props=False, after_title=False):
+    def walk(node, in_empty=False, in_props=False, after_title=False, is_first=False):
         attrs = node['attrs']
         classes = set((attrs.get('class') or '').split())
         tag = node['tag']
         line = tmpl_line0 + node['line'] - 1
         for inline, shared in fixed.get(tag, {}).items():
             expected = set(inline.split())
+            if shared == 'td' and {'text-sm', 'text-slate-600'} <= classes:
+                continue  # 由 .td-text 规则提示
             if (tag == 'table' and expected == classes) or (tag != 'table' and expected <= classes):
                 report(filepath, line, 'WARN', f'应使用 {shared}，避免手写等价 Tailwind')
+                break
+        if tag == 'td' and {'text-sm', 'text-slate-500'} <= classes:
+            report(filepath, line, 'WARN', '桌面端数据列应使用 .td-text（text-slate-600）')
+        if {'flex', 'items-center', 'gap-3'} <= classes and any(
+                'page-icon' in (child['attrs'].get('class') or '').split() for child in node['children']):
+            report(filepath, line, 'WARN', '工具栏图标与标题组应使用 .title-group')
+        if 'card-prop' in classes and any(
+                {'badge', 'badge-sm', 'badge-xs', 'code-chip'} & set((child['attrs'].get('class') or '').split()) for child in node['children']):
+            report(filepath, line, 'WARN', '属性值为 badge/code 时应使用 .card-prop-start 与 .prop-label-start')
         if attrs.get('style'):
             report(filepath, line, 'ERROR', '静态内联 style 应移到样式表；运行时值才使用 :style')
         if classes & {'app-header', 'login-toolbar'} and 'translucent-surface' not in classes:
@@ -829,13 +600,20 @@ def check_shared_template_classes(filepath, lines, tmpl, tmpl_line0):
                 report(filepath, line, 'WARN', '空状态标题应使用 .empty-state-title')
             if classes == {'text-sm', 'text-slate-400'}:
                 report(filepath, line, 'WARN', '空状态说明应使用 .empty-state-desc')
-        if in_props and tag == 'span' and classes == {'text-xs', 'text-slate-400', 'flex-shrink-0'}:
+        if in_props and is_first and tag == 'span' and {'text-xs', 'text-slate-400'} <= classes:
             report(filepath, line, 'WARN', '移动卡片属性标签应使用 .prop-label')
+        if in_props and {'text-xs', 'text-slate-500'} <= classes:
+            report(filepath, line, 'WARN', '移动卡片属性值应使用 .prop-value')
+        if classes & {'badge', 'badge-sm', 'badge-xs'}:
+            for colors, badge in (('bg-slate-100 text-slate-600', 'badge-muted'), ('bg-primary-100 text-primary-700', 'badge-primary'),
+                                  ('bg-emerald-100 text-emerald-700', 'badge-success'), ('bg-amber-100 text-amber-700', 'badge-warning')):
+                if set(colors.split()) <= classes:
+                    report(filepath, line, 'WARN', f'徽章配色应使用 .{badge}')
         if after_title and tag == 'p' and classes in ({'text-xs', 'text-slate-500'}, {'text-xs', 'text-slate-500', 'truncate'}):
             report(filepath, line, 'WARN', '工具栏副标题应使用 .subtitle 或截断变体')
         previous_is_title = False
-        for child in node['children']:
-            walk(child, in_empty or 'empty-state' in classes, bool({'card-prop', 'card-prop-start'} & classes), previous_is_title)
+        for index, child in enumerate(node['children']):
+            walk(child, in_empty or 'empty-state' in classes, bool({'card-prop', 'card-prop-start'} & classes), previous_is_title, index == 0)
             previous_is_title = child['tag'] in {'h1', 'h2'} and 'title-text' in (child['attrs'].get('class') or '').split()
 
     walk(parser.root)
@@ -881,26 +659,16 @@ CHECKS = [
     check_code_editor_height,
     check_toolbar_layout,
     check_toolbar_icon,
-    check_empty_state,
-    check_mobile_card_container,
-    check_mobile_card_hover,
-    check_mobile_card_top,
-    check_mobile_card_rows,
-    check_table_first_col,
-    check_table_icon_size,
-    check_table_text_colors,
-    check_desktop_action_gap,
-    check_mobile_action_gap,
+    check_action_gap,
     check_action_buttons,
-    check_desktop_badge_shape,
     check_h_tags_in_mobile,
-    # 6.9.1 状态文字颜色
+    # 1.9.1 状态文字颜色
     check_status_uses_text_color,
     check_status_text_color_values,
-    # 6.9.2 枚举 badge 形状
+    # 1.9.2 枚举 badge 形状
     check_enum_badge_rounded,
     check_redundant_component_classes,
-    check_redundant_badge_classes,
+    check_repeated_component_utilities,
     # 1.11 Checkbox 与 Toggle 的使用边界
     check_checkbox_with_description,
 ]
@@ -939,14 +707,61 @@ def check_route_components():
             report(str(route_file), line, "ERROR", f"路由引用不存在的页面: {match.group(1)}")
 
 
+def scan_repeats(files):
+    """列出可抽取或可复用的线索：重复出现的工具类组合、没有被引用的组件类。"""
+    places = defaultdict(set)
+    for vue_file in files:
+        content = vue_file.read_text(encoding='utf-8')
+        tmpl_line0 = find_line(content.splitlines(), '<template>')
+        parser = FormTemplateParser()
+        parser.feed(get_template(content))
+        rel = str(vue_file.relative_to(SRC_DIR))
+
+        def walk(node):
+            place = (rel, tmpl_line0 + node['line'] - 1)
+            for tokens in class_token_sets(node):
+                utilities = sorted(token for token in tokens if token not in COMPONENT_CLASSES and not token.startswith('fa'))
+                for size in range(3, 7):
+                    # 类过多时组合数会激增，跳过。
+                    if len(utilities) <= 14:
+                        for combo in itertools.combinations(utilities, size):
+                            places[combo].add(place)
+            for child in node['children']:
+                walk(child)
+
+        walk(parser.root)
+
+    # 出现位置完全相同的组合只保留类最多的一个。
+    largest = {}
+    for combo, found in places.items():
+        if len(found) >= 5 and len({path for path, _ in found}) >= 3:
+            key = frozenset(found)
+            if len(combo) > len(largest.get(key, ())):
+                largest[key] = combo
+    print(f"{BOLD}重复的工具类组合（≥5 处且涉及 ≥3 个文件，按 处数×类数 排序）{RESET}")
+    for found, combo in sorted(largest.items(), key=lambda item: (-len(item[0]) * len(item[1]), item[1]))[:60]:
+        samples = ', '.join(f'{path}:{line}' for path, line in sorted(found)[:3])
+        print(f"  {len(found):>3} 处  {' '.join(combo)}  {samples}")
+
+    source = '\n'.join(path.read_text(encoding='utf-8') for path in SRC_DIR.rglob('*') if path.suffix in {'.vue', '.ts'})
+    unused = [cls for cls in sorted(COMPONENT_CLASSES) if not re.search(rf'(?<![\w-]){re.escape(cls)}(?![\w-])', source)]
+    print(f"\n{BOLD}未在源码中直接出现的组件类（可能由脚本拼接，删除前需确认）{RESET}")
+    print('  ' + (', '.join(unused) or '无'))
+
+
 def main():
-    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--scan', action='store_true', help='深入扫描重复的工具类组合和未引用的组件类')
+    options = parser.parse_args()
     issues.clear()
     if not SRC_DIR.is_dir():
         raise ValueError(f'扫描目录不存在：{SRC_DIR}')
     files = collect_files()
     if not files:
         raise ValueError('未找到 Vue 文件，未执行样式检查')
+    if options.scan:
+        scan_repeats(files)
+        return 0
     check_route_components()
     print(f"{BOLD}{CYAN}=== 前端样式 Review ==={RESET}")
     print("扫描目录：" + ", ".join(str(p) for p in SCAN_DIRS))
