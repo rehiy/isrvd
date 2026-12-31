@@ -153,7 +153,7 @@ export default toNative(Members)
               <th class="th">{{ $t('用户名') }}</th>
               <th class="th">{{ $t('家目录') }}</th>
               <th class="th">{{ $t('权限') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -177,7 +177,7 @@ export default toNative(Members)
                 <template v-else-if="m.permissions && m.permissions.length > 0"><i class="fas fa-key text-amber-400 mr-1"></i>{{ m.permissions.length }} {{ $t('条') }}</template>
                 <span v-else class="text-slate-400">-</span>
               </td>
-              <td class="td">
+              <td class="td-actions">
                 <div class="table-actions">
                   <button v-if="!m.founder && portal.hasPerm('PUT /api/account/member/:username')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="memberEditModalRef?.show(m)">
                     <i class="fas fa-pen text-xs"></i>

@@ -166,7 +166,7 @@ export default toNative(Networks)
               <th class="th">{{ $t('驱动') }}</th>
               <th class="th">{{ $t('子网') }}</th>
               <th class="th">{{ $t('范围') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -186,7 +186,7 @@ export default toNative(Networks)
               <td class="td"><span class="badge-sm bg-purple-50 text-purple-700">{{ net.driver }}</span></td>
               <td class="td-text font-mono">{{ net.subnet || '-' }}</td>
               <td class="td-text">{{ net.scope }}</td>
-              <td class="td">
+              <td class="td-actions">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('GET /api/docker/network/:id')" class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="viewNetworkDetail(net)">
                     <i class="fas fa-circle-info text-xs"></i>

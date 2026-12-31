@@ -154,7 +154,7 @@ export default toNative(PluginConfigs)
               <th class="th">{{ $t('配置') }}</th>
               <th class="th">{{ $t('插件') }}</th>
               <th class="th">{{ $t('创建时间') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -177,7 +177,7 @@ export default toNative(PluginConfigs)
                 <span v-else class="text-xs text-slate-400">{{ $t('未配置') }}</span>
               </td>
               <td class="td-text">{{ formatTs(config.create_time) }}</td>
-              <td class="td">
+              <td class="td-actions">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PUT /api/apisix/plugin-config/:id')" class="btn-icon btn-icon-rose" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(config)">
                     <i class="fas fa-pen text-xs"></i>

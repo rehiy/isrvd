@@ -373,7 +373,7 @@ export default toNative(CaddyRoutes)
               <th class="th">Method</th>
               <th class="th">{{ $t('类型') }}</th>
               <th class="th">{{ $t('处理器') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -404,7 +404,7 @@ export default toNative(CaddyRoutes)
                 <td class="td"><span class="text-xs text-slate-600">{{ getRouteMethods(row.route) }}</span></td>
                 <td class="td"><span :class="getHandlerTagClass(row.route)" class="badge-sm">{{ getHandlerKindLabel(getTerminalHandler(row.route)?.handler as string) }}</span></td>
                 <td class="td td-wrap"><code class="text-xs font-mono text-slate-700">{{ getHandlerSummary(row.route) }}</code></td>
-                <td class="td">
+                <td class="td-actions">
                   <div class="table-actions">
                     <template v-if="viewMode === 'order' && portal.hasPerm('PUT /api/caddy/route/:index/position')">
                       <button class="btn-icon btn-icon-slate" :disabled="!canMove(row.route, -1)" :aria-busy="isMovingRoute(row.route, -1)" :title="$t('上移')" :aria-label="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas text-xs" :class="isMovingRoute(row.route, -1) ? 'fa-spinner fa-spin' : 'fa-arrow-up'" aria-hidden="true"></i></button>

@@ -178,7 +178,7 @@ export default toNative(Registries)
                 <th class="th">{{ $t('名称') }}</th>
                 <th class="th">{{ $t('地址') }}</th>
                 <th class="th">{{ $t('认证') }}</th>
-                <th class="th-right">{{ $t('操作') }}</th>
+                <th class="th-actions">{{ $t('操作') }}</th>
               </tr>
             </thead>
             <tbody class="data-table-body">
@@ -208,7 +208,7 @@ export default toNative(Registries)
                 <td class="td-text">
                   <i class="fas fa-lock-open text-slate-400 mr-1"></i>{{ $t('匿名') }}
                 </td>
-                <td class="td-text text-right text-xs text-slate-400">—</td>
+                <td class="td-actions text-right text-xs text-slate-400">—</td>
               </tr>
               <!-- 私有仓库行 -->
               <tr v-for="reg in filteredRegistries" :key="reg.url" class="data-table-row">
@@ -232,7 +232,7 @@ export default toNative(Registries)
                     <i class="fas fa-lock-open text-slate-400 mr-1"></i>{{ $t('匿名') }}
                   </template>
                 </td>
-                <td class="td">
+                <td class="td-actions">
                   <div class="table-actions">
                     <button v-if="portal.hasPerm('PUT /api/docker/registry')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(reg)">
                       <i class="fas fa-pen text-xs"></i>

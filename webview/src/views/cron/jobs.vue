@@ -240,7 +240,7 @@ export default toNative(CronJobs)
               <th class="th">{{ $t('状态') }}</th>
               <th class="th">{{ $t('下次执行') }}</th>
               <th class="th">{{ $t('上次执行') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -267,7 +267,7 @@ export default toNative(CronJobs)
               </td>
               <td class="td-text text-xs">{{ formatTime(job.nextRun) }}</td>
               <td class="td-text text-xs">{{ formatTime(job.lastRun) }}</td>
-              <td class="td">
+              <td class="td-actions">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" type="button" class="btn-icon" :class="job.enabled ? 'btn-icon-amber' : 'btn-icon-emerald'" :title="job.enabled ? $t('禁用') : $t('启用')" :aria-label="job.enabled ? $t('禁用') : $t('启用')" :disabled="togglingJobs.has(job.id)" :aria-busy="togglingJobs.has(job.id)" @click="toggleEnabled(job)">
                     <i class="fas text-xs" :class="togglingJobs.has(job.id) ? 'fa-spinner fa-spin' : (job.enabled ? 'fa-toggle-off' : 'fa-toggle-on')" aria-hidden="true"></i>

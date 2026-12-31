@@ -163,7 +163,7 @@ export default toNative(NodePortMaps)
               <th class="th">{{ $t('协议') }}</th>
               <th class="th">{{ $t('节点') }}</th>
               <th class="th">{{ $t('目标地址') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -187,7 +187,7 @@ export default toNative(NodePortMaps)
                 <span class="text-xs mt-0.5 block" :class="nodeStatusClass(item)">{{ nodeStatusText(item) }}</span>
               </td>
               <td class="td-text font-mono">{{ item.target }}</td>
-              <td class="td">
+              <td class="td-actions">
                 <PortMapActions :item="item" compact @edit="portmapModalRef?.show(portal.nodes, $event)" @success="portal.nodeRefreshAfterWrite()" />
               </td>
             </tr>

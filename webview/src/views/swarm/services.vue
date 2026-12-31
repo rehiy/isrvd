@@ -174,7 +174,7 @@ export default toNative(Services)
                 <th class="th">{{ $t('副本') }}</th>
                 <th class="th">{{ $t('端口') }}</th>
                 <th class="th">{{ $t('更新时间') }}</th>
-                <th class="th-right">{{ $t('操作') }}</th>
+                <th class="th-actions">{{ $t('操作') }}</th>
               </tr>
             </thead>
             <tbody class="data-table-body">
@@ -203,7 +203,7 @@ export default toNative(Services)
                   <template v-else>-</template>
                 </td>
                 <td class="td-text">{{ svc.updatedAt?.slice(0, 16).replace('T', ' ') }}</td>
-                <td class="td">
+                <td class="td-actions">
                   <div class="table-actions">
                     <button v-if="portal.hasPerm('GET /api/swarm/service/:id')" class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="$router.push({ name: 'swarm-service', params: { id: svc.id } })"><i class="fas fa-circle-info text-xs"></i></button>
                     <button v-if="portal.hasPerm('GET /api/swarm/service/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('日志')" :aria-label="$t('日志')" @click="$router.push({ name: 'swarm-service-logs', params: { id: svc.id } })"><i class="fas fa-file-lines text-xs"></i></button>

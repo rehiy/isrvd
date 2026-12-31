@@ -151,7 +151,7 @@ export default toNative(SSHCredentials)
               <th class="th">{{ $t('凭据名称') }}</th>
               <th class="th">{{ $t('用户名') }}</th>
               <th class="th">{{ $t('认证方式') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -177,7 +177,7 @@ export default toNative(SSHCredentials)
                 </span>
                 <span v-else class="text-xs text-slate-400">{{ $t('未设置') }}</span>
               </td>
-              <td class="td">
+              <td class="td-actions">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PUT /api/ssh/credential/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(cred)">
                     <i class="fas fa-pen text-xs"></i>

@@ -180,7 +180,7 @@ export default toNative(Consumers)
               <th class="th">{{ $t('插件配置') }}</th>
               <th v-if="showWhitelist" class="th">{{ $t('授权路由') }}</th>
               <th class="th">{{ $t('创建时间') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -211,7 +211,7 @@ export default toNative(Consumers)
               <td class="td-text">
                 {{ formatTs(consumer.create_time) }}
               </td>
-              <td class="td">
+              <td class="td-actions">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PUT /api/apisix/consumer/:username')" class="btn-icon btn-icon-violet" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(consumer)">
                     <i class="fas fa-pen text-xs"></i>

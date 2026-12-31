@@ -235,7 +235,7 @@ webview/src/
 - 单元格默认不换行，列宽由内容决定；总宽超出时由外层横向滚动，不压缩或逐字换行。列表页外层用 `.card-table`，详情页内嵌表格在 `.panel-frame` 上加 `overflow-x-auto`
 - 多值标签、多个域名或路径、描述和消息等长内容列叠加 `.td-wrap`，在 224–384px（手机上 128–384px）内换行
 - 只需单行展示的长串（URI、挂载点、命令）在 `<td>` 设 `max-w-60`，内容用 `truncate` 并以 `:title` 提供全文
-- 操作列与数量等右对齐列用 `.th-right`，宽度自动收紧到内容；勾选列用 `w-px`
+- 操作列的表头用 `.th-actions`、单元格用 `.td-actions`，必须成对使用且放在最后一列，横向滚动时固定在右侧；数量等右对齐数值列用 `.th-right`；勾选列用 `w-px`
 - 表头不写 `w-*` 固定宽度；仅定时刷新的数值列可用 `min-w-*` 避免列宽跳动
 
 **桌面端表格文字颜色规范**：
@@ -243,7 +243,7 @@ webview/src/
 - 数据列：`.td-text`；小字号数据用 `td-text text-xs`，需要弱化时再加 `text-slate-500`
 - 详情页内嵌表格：表头用 `.th-sm`，单元格用 `.td-sm`，字号与颜色按内容追加
 - 副信息行：`.item-subtitle`
-- 操作按钮列：`.table-actions`
+- 操作按钮列：`<td class="td-actions">` 内用 `.table-actions` 排列按钮
 - badge 形状：`rounded-lg`（禁止 `rounded-full`/`rounded-md`）
 
 ```html
@@ -627,7 +627,8 @@ try { await api.xxx() } catch { /* ... */ }
 | --- | --- | --- |
 | `.th` | th 单元格（左对齐） | `text-left px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider` |
 | `.th-sm` | th 单元格（紧凑型） | `text-left px-3 py-2 text-xs font-semibold text-slate-600 uppercase tracking-wider` |
-| `.th-right` | th 单元格（右对齐，用于操作列与数量等数值列），宽度收紧到内容 | `w-px text-right px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider` |
+| `.th-right` | th 单元格（右对齐，数量等数值列），宽度收紧到内容；操作列用 `.th-actions` | `w-px text-right px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider` |
+| `.th-actions` / `.td-actions` | 操作列的表头与单元格，横向滚动时固定在右侧，底色不透明并随行悬停变化 | `sticky right-0` 与手写单元格底色 |
 | `.td` | 内容自定样式的单元格（徽章、图标、多行内容），只含内边距 | `px-4 py-3` |
 | `.td-text` | 普通数据单元格 | `px-4 py-3 text-sm text-slate-600` |
 | `.td-sm` | 紧凑数据单元格，与 `.th-sm` 配对，只含内边距 | `px-3 py-2` |
@@ -741,7 +742,7 @@ try { await api.xxx() } catch { /* ... */ }
 - **toolbar 下拉框**：使用 `.select-sm`（固定 `h-9`），禁止手写等价的 inline Tailwind
 - **toolbar 操作按钮**：使用 `.btn-icon-{color}` 语义类，禁止手写 `text-{color}-600 hover:bg-{color}-50`
 - **移动端搜索**：使用 `.mobile-search` 类，禁止手写 `md:hidden px-4 py-2 border-b ...`
-- **表格骨架**：使用 `.data-table`、`.data-table-head`、`.data-table-body`、`.data-table-row`，默认资源信息列用 `.td-resource`；表头单元格仍用 `.th` / `.th-sm` / `.th-right`，数据单元格用 `.td` / `.td-text` / `.td-sm`。仅桌面显示的表格外层用 `.card-table.card-table-desktop`，对应移动端卡片列表用 `.card-list-mobile`。
+- **表格骨架**：使用 `.data-table`、`.data-table-head`、`.data-table-body`、`.data-table-row`，默认资源信息列用 `.td-resource`；表头单元格仍用 `.th` / `.th-sm` / `.th-right`，数据单元格用 `.td` / `.td-text` / `.td-sm`，操作列用 `.th-actions` / `.td-actions`。仅桌面显示的表格外层用 `.card-table.card-table-desktop`，对应移动端卡片列表用 `.card-list-mobile`。
 - **标题与空状态**：副标题用 `.subtitle`，需单行截断时用 `.subtitle-truncate`；空状态用 `.empty-state-title` / `.empty-state-desc`。移动卡片属性用 `.prop-label` + `.prop-value`，与换行值顶部对齐时标签用 `.prop-label-start`。
 - **标签与代码片段**：文字标签用 `.badge-sm` / `.badge-xs`，等宽内容用 `.code-chip`；中性、成功、警告、主色徽章用 `.badge-muted` / `.badge-success` / `.badge-warning` / `.badge-primary`，枚举配色按 1.9.2 追加
 - **语义类与工具类组合**：语义类写在前面，之后只追加差异，不重复它已包含的工具类；工具类优先级更高，可直接覆盖字号、颜色和间距。不要在同一元素叠加两个会设置相同属性的语义类（如 `.td-text` 与 `.subtitle-truncate`），结果取决于引入顺序

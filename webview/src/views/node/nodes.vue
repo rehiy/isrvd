@@ -188,7 +188,7 @@ export default toNative(NodeManage)
               <th class="th">{{ $t('版本') }}</th>
               <th class="th">{{ $t('延迟') }}</th>
               <th class="th">{{ $t('创建时间') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -214,7 +214,7 @@ export default toNative(NodeManage)
               </td>
               <td class="td-text">{{ node.latency }}</td>
               <td class="td-text">{{ node.createdAt }}</td>
-              <td class="td">
+              <td class="td-actions">
                 <NodeActions v-if="node.managed || node.upgradable" :node="node.managed" :upgradable="node.upgradable" compact @edit="editModalRef.show($event)" @upgrade="upgradeModalRef.show(node.id)" @success="portal.nodeRefreshAfterWrite()" />
               </td>
             </tr>

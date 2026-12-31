@@ -192,7 +192,7 @@ export default toNative(CaddyServers)
               <th class="th">{{ $t('协议') }}</th>
               <th class="th">{{ $t('自动 HTTPS') }}</th>
               <th class="th">{{ $t('路由') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -216,7 +216,7 @@ export default toNative(CaddyServers)
               </td>
               <td class="td-text"><span :class="autoHTTPSClass(server)">{{ autoHTTPSLabel(server) }}</span></td>
               <td class="td-text"><span class="text-emerald-600 font-medium">{{ server.routeCount }}</span></td>
-              <td class="td">
+              <td class="td-actions">
                 <div class="table-actions">
                   <button
                     v-if="canEditServer"

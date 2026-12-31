@@ -172,7 +172,7 @@ export default toNative(SSLs)
               <th class="th">SNI</th>
               <th class="th">{{ $t('状态') }}</th>
               <th class="th">{{ $t('更新时间') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -192,7 +192,7 @@ export default toNative(SSLs)
                 <span :class="getStatusClass(ssl)" class="text-sm">{{ getStatusText(ssl) }}</span>
               </td>
               <td class="td-text">{{ formatTs(ssl.update_time || ssl.create_time) }}</td>
-              <td class="td">
+              <td class="td-actions">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PUT /api/apisix/ssl/:id')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(ssl)">
                     <i class="fas fa-pen text-xs"></i>

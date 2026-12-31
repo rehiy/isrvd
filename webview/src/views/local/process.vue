@@ -409,7 +409,7 @@ export default toNative(SystemProcessInfoView)
               <th class="th min-w-36">I/O</th>
               <th v-if="showGPUColumn" class="th">GPU</th>
               <th class="th">{{ $t('启动时间') }}</th>
-              <th v-if="canKill" class="th-right">{{ $t('操作') }}</th>
+              <th v-if="canKill" class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -448,7 +448,7 @@ export default toNative(SystemProcessInfoView)
                 <span class="block text-xs text-slate-400 truncate" :title="formatGPUDetail(row.process)">{{ formatGPUDetail(row.process) }}</span>
               </td>
               <td class="td-text">{{ formatStartTime(row.process.createTime) }}</td>
-              <td v-if="canKill" class="td">
+              <td v-if="canKill" class="td-actions">
                 <div class="table-actions">
                   <button class="btn-icon btn-icon-amber" :title="$t('终止进程')" :aria-label="$t('终止进程')" @click="openKill(row.process)">
                     <i class="fas fa-stop text-xs"></i>

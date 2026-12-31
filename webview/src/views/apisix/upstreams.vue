@@ -181,7 +181,7 @@ export default toNative(Upstreams)
               <th class="th">{{ $t('策略') }}</th>
               <th class="th">{{ $t('节点') }}</th>
               <th class="th">{{ $t('创建时间') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -203,7 +203,7 @@ export default toNative(Upstreams)
               </td>
               <td class="td-text td-wrap text-xs">{{ getUpstreamNodes(upstream) }}</td>
               <td class="td-text">{{ formatTs(upstream.create_time) }}</td>
-              <td class="td">
+              <td class="td-actions">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PUT /api/apisix/upstream/:id')" class="btn-icon btn-icon-emerald" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(upstream)">
                     <i class="fas fa-pen text-xs"></i>

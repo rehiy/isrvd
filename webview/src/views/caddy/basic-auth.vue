@@ -301,7 +301,7 @@ export default toNative(CaddyBasicAuth)
               <th class="th">{{ $t('转发头') }}</th>
               <th class="th">{{ $t('账号') }}</th>
               <th class="th-right">{{ $t('数量') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -345,7 +345,7 @@ export default toNative(CaddyBasicAuth)
                 </div>
               </td>
               <td class="td-text text-right">{{ route.users.length }}</td>
-              <td class="td">
+              <td class="td-actions">
                 <div class="table-actions">
                   <button
                     v-if="portal.hasPerm('PUT /api/caddy/basic-auth/:index/config')"

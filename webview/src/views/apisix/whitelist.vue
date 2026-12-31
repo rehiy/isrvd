@@ -209,7 +209,7 @@ export default toNative(Whitelist)
               <th class="th">{{ $t('描述') }}</th>
               <th class="th">{{ $t('授权用户') }}</th>
               <th class="th-right">{{ $t('用户数') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -235,7 +235,7 @@ export default toNative(Whitelist)
                 </div>
               </td>
               <td class="td-text text-right">{{ (route.consumers || []).length }}</td>
-              <td class="td">
+              <td class="td-actions">
                 <div class="table-actions">
                   <button
                     v-if="portal.hasPerm('POST /api/apisix/whitelist')"

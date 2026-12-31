@@ -173,7 +173,7 @@ export default toNative(CaddyCerts)
               <th class="th">{{ $t('签发机构') }}</th>
               <th class="th">{{ $t('有效期') }}</th>
               <th class="th">{{ $t('标签') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -196,7 +196,7 @@ export default toNative(CaddyCerts)
                 <span v-if="!cert.tags || cert.tags.length === 0" class="text-xs text-slate-400">-</span>
                 <span v-for="tag in cert.tags" v-else :key="tag" class="badge-sm badge-muted mr-1">{{ tag }}</span>
               </td>
-              <td class="td">
+              <td class="td-actions">
                 <div class="table-actions">
                   <button class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="detailModalRef?.show(cert)"><i class="fas fa-circle-info text-xs"></i></button>
                   <button v-if="cert.source !== 'cached' && portal.hasPerm('PUT /api/caddy/cert/:key')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(cert)"><i class="fas fa-pen text-xs"></i></button>

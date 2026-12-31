@@ -158,7 +158,7 @@ export default toNative(SSHHosts)
               <th class="th">{{ $t('地址') }}</th>
               <th class="th">{{ $t('用户名') }}</th>
               <th class="th">{{ $t('认证方式') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -186,7 +186,7 @@ export default toNative(SSHHosts)
                   <i class="fas fa-key text-slate-400"></i>{{ $t('手动认证') }}
                 </span>
               </td>
-              <td class="td">
+              <td class="td-actions">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('GET /api/ssh/host/:id')" class="btn-icon btn-icon-teal" :title="$t('打开 SSH/SFTP')" :aria-label="$t('打开 SSH/SFTP')" @click="openTerminal(host)">
                     <i class="fas fa-terminal text-xs"></i>

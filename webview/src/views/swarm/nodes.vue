@@ -235,7 +235,7 @@ export default toNative(Nodes)
                 <th class="th">{{ $t('可用性') }}</th>
                 <th class="th">{{ $t('IP 地址') }}</th>
                 <th class="th">{{ $t('引擎版本') }}</th>
-                <th class="th-right">{{ $t('操作') }}</th>
+                <th class="th-actions">{{ $t('操作') }}</th>
               </tr>
             </thead>
             <tbody class="data-table-body">
@@ -263,7 +263,7 @@ export default toNative(Nodes)
                 </td>
                 <td class="td-text font-mono text-xs text-slate-500">{{ n.addr || '-' }}</td>
                 <td class="td-text text-xs text-slate-500">{{ n.engineVersion || '-' }}</td>
-                <td class="td">
+                <td class="td-actions">
                   <div class="table-actions">
                     <button v-if="portal.hasPerm('GET /api/swarm/node/:id')" class="btn-icon btn-icon-slate" :title="$t('查看详情')" :aria-label="$t('查看详情')" @click="$router.push(`/swarm/node/${n.id}`)"><i class="fas fa-circle-info text-xs"></i></button>
                     <button v-if="canEditLabels" type="button" class="btn-icon btn-icon-blue" :title="$t('编辑标签')" :aria-label="$t('编辑标签')" @click="handleLabelEdit(n)"><i class="fas fa-pen text-xs"></i></button>

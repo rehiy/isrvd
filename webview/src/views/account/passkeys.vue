@@ -241,7 +241,7 @@ export default toNative(AccountPasskeys)
               <tr class="data-table-head">
                 <th class="th">{{ $t('凭证名称') }}</th>
                 <th class="th">{{ $t('创建时间') }}</th>
-                <th v-if="canRename || canDelete" class="th-right">{{ $t('操作') }}</th>
+                <th v-if="canRename || canDelete" class="th-actions">{{ $t('操作') }}</th>
               </tr>
             </thead>
             <tbody class="data-table-body">
@@ -255,7 +255,7 @@ export default toNative(AccountPasskeys)
                   </div>
                 </td>
                 <td class="td-text">{{ new Date(cred.addedAt).toLocaleDateString() }}</td>
-                <td v-if="canRename || canDelete" class="td">
+                <td v-if="canRename || canDelete" class="td-actions">
                   <div class="table-actions">
                     <button v-if="canRename" type="button" class="btn-icon btn-icon-blue" :title="$t('重命名')" :aria-label="$t('重命名')" @click="startRename(cred)">
                       <i class="fas fa-pen-to-square text-xs" aria-hidden="true"></i>

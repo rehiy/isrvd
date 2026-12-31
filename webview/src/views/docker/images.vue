@@ -333,7 +333,7 @@ export default toNative(Images)
               <th class="th">{{ $t('标签') }}</th>
               <th class="th">{{ $t('大小') }}</th>
               <th class="th">{{ $t('创建时间') }}</th>
-              <th class="th-right">{{ $t('操作') }}</th>
+              <th class="th-actions">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -358,7 +358,7 @@ export default toNative(Images)
               </td>
               <td class="td-text">{{ formatFileSize(img.size) }}</td>
               <td class="td-text">{{ formatTime(new Date(img.created * 1000).toISOString()) }}</td>
-              <td class="td">
+              <td class="td-actions">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('GET /api/docker/image/:id')" class="btn-icon btn-icon-slate" :title="$t('查看详情')" :aria-label="$t('查看详情')" @click="$router.push('/docker/image/' + img.id)">
                     <i class="fas fa-circle-info text-xs"></i>

@@ -494,7 +494,7 @@ export default toNative(ExplorerPanel)
                 <th class="th">{{ $t('大小') }}</th>
                 <th class="th">{{ $t('权限') }}</th>
                 <th class="th">{{ $t('修改时间') }}</th>
-                <th class="th-right">{{ $t('操作') }}</th>
+                <th class="th-actions">{{ $t('操作') }}</th>
               </tr>
             </thead>
             <tbody class="data-table-body">
@@ -531,7 +531,7 @@ export default toNative(ExplorerPanel)
                 <td class="td">
                   <span class="text-sm text-slate-600">{{ formatModTime(file.modTime) }}</span>
                 </td>
-                <td class="td">
+                <td class="td-actions">
                   <div class="table-actions">
                     <template v-if="file.isDir">
                       <button v-if="can.list" class="btn-icon btn-icon-slate" :title="$t('进入目录')" :aria-label="$t('进入目录')" @click="navigate(fileOpenPath(file))">
