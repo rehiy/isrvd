@@ -8,11 +8,12 @@ import type { CaddyBasicAuthRoute, CaddyServerInfo } from '@/service/types'
 
 import BaseModal from '@/component/modal.vue'
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import BasicAuthEditModal from './widget/basic-auth-edit-modal.vue'
 
 @Component({
-    components: { BaseModal, BasicAuthEditModal, PageSearch }
+    components: { BaseModal, BasicAuthEditModal, PageSearch, PageState }
 })
 class CaddyBasicAuth extends Vue {
     portal = usePortal()
@@ -32,38 +33,47 @@ class CaddyBasicAuth extends Vue {
     deleteAcknowledged = false
     pendingDelete: { route: CaddyBasicAuthRoute; username: string; server: string } | null = null
 
+    // 是否正在加载服务或路由
     get loading() {
         return this.loadingServers || this.loadingRoutes
     }
 
+    // 是否可删除认证账号
     get canDelete() {
         return this.portal.hasPerm('DELETE /api/caddy/basic-auth/:index/users/:username')
     }
 
+    // 删除弹窗标题
     get deleteTitle() {
         return this.deleteStage === 2 ? this.$t('解除路由认证') : this.$t('删除认证账号')
     }
 
+    // 删除按钮文案
     get deleteConfirmText() {
         return this.deleteStage === 2 ? this.$t('删除账号并解除认证') : this.$t('删除')
     }
 
+    // 是否不可删除；删除最后一个账号前须确认解除认证
     get deleteDisabled() {
         return !this.canDelete || !this.pendingDelete?.route.revision || (this.deleteStage === 2 && !this.deleteAcknowledged)
     }
 
+    // 是否可查询 Caddy 服务列表
     get canListServers() {
         return this.portal.hasPerm('GET /api/caddy/servers')
     }
 
+    // 是否显示服务选择
     get showServerSelect() {
         return this.canListServers && this.servers.length > 0
     }
 
+    // 当前服务名称
     get selectedServerName() {
         return this.servers.find(server => server.id === this.selectedServer)?.name || 'srv0'
     }
 
+    // 按搜索词过滤后的认证路由
     get filteredRoutes() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -75,6 +85,13 @@ class CaddyBasicAuth extends Vue {
         )
     }
 
+    // 切换服务后重新加载
+    @Watch('selectedServer')
+    onSelectedServerChange() {
+        this.load()
+    }
+
+    // 加载所选服务的认证路由，只采用最近一次请求的结果。
     async load() {
         const requestID = ++this.loadRequestID
         this.loadingRoutes = true
@@ -91,6 +108,7 @@ class CaddyBasicAuth extends Vue {
         }
     }
 
+    // 加载服务列表并选定有效服务，再加载其认证路由。
     async loadServers() {
         if (this.loadingServers) {
             return
@@ -121,15 +139,12 @@ class CaddyBasicAuth extends Vue {
         }
     }
 
-    @Watch('selectedServer')
-    onSelectedServerChange() {
-        this.load()
-    }
-
+    // 路由名称，未命名时使用序号
     getRouteName(r: CaddyBasicAuthRoute) {
         return r.name || this.$t('路由 #{0}', r.index)
     }
 
+    // 路由处理方式的简要说明
     getRouteDesc(r: CaddyBasicAuthRoute) {
         const proxy = r.handlers?.find(h => h.handler === 'reverse_proxy')
         if (proxy) {
@@ -143,6 +158,7 @@ class CaddyBasicAuth extends Vue {
         return r.handlers?.map(h => h.handler).join(', ') || '—'
     }
 
+    // 打开添加认证弹窗
     openCreateModal() {
         if (this.loading || this.deleteOpen || this.deleteLoading) {
             return
@@ -150,6 +166,7 @@ class CaddyBasicAuth extends Vue {
         this.editModalRef?.showSetup()
     }
 
+    // 打开编辑认证弹窗
     openEditModal(route: CaddyBasicAuthRoute) {
         if (this.loading || this.deleteOpen || this.deleteLoading) {
             return
@@ -157,6 +174,7 @@ class CaddyBasicAuth extends Vue {
         this.editModalRef?.showEdit(route)
     }
 
+    // 打开添加账号弹窗
     openAddUserModal(route: CaddyBasicAuthRoute) {
         if (this.loading || this.deleteOpen || this.deleteLoading) {
             return
@@ -164,6 +182,7 @@ class CaddyBasicAuth extends Vue {
         this.editModalRef?.showAddUser(route)
     }
 
+    // 打开删除账号弹窗，并记录当时的配置版本
     openDeleteUser(route: CaddyBasicAuthRoute, username: string) {
         if (this.loading || this.deleteOpen || this.deleteLoading || !this.canDelete || !route.revision) {
             return
@@ -174,6 +193,7 @@ class CaddyBasicAuth extends Vue {
         this.deleteOpen = true
     }
 
+    // 删除账号；删除路由的最后一个账号会解除认证，需要二次确认。
     async confirmDeleteUser() {
         const pending = this.pendingDelete
         if (!pending || !this.deleteOpen || this.deleteLoading || this.deleteDisabled) {
@@ -265,27 +285,10 @@ export default toNative(CaddyBasicAuth)
     </div>
 
     <!-- Loading -->
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
     <!-- Empty -->
-    <div v-else-if="filteredRoutes.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-lock text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">
-          {{ routes.length === 0 ? $t('暂无基础认证') : $t('未找到匹配路由') }}
-        </p>
-        <p class="empty-state-description">
-          {{ routes.length === 0 ? $t('点击「配置认证」为任意路由启用 HTTP Basic 认证') : $t('尝试更换关键词或清空搜索条件') }}
-        </p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredRoutes.length === 0" icon="fa-lock" :title="routes.length === 0 ? $t('暂无基础认证') : $t('未找到匹配路由')" :description="routes.length === 0 ? $t('点击「配置认证」为任意路由启用 HTTP Basic 认证') : $t('尝试更换关键词或清空搜索条件')" />
 
     <!-- 列表 -->
     <template v-else>
@@ -384,7 +387,7 @@ export default toNative(CaddyBasicAuth)
 
           <div v-if="route.forwardHeader" class="card-prop-row-start">
             <span class="prop-label-start">{{ $t('转发头') }}</span>
-            <code class="text-xs bg-slate-100 px-2 py-0.5 rounded-lg text-slate-600 font-mono break-all">{{ route.forwardHeader }}</code>
+            <code class="code-chip bg-slate-100 text-slate-600">{{ route.forwardHeader }}</code>
           </div>
 
           <div class="card-prop-row-start">

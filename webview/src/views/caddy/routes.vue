@@ -7,9 +7,11 @@ import api from '@/service/api'
 import type { CaddyHandler, CaddyRoute, CaddyRouteSnapshot, CaddyServerInfo } from '@/service/types'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import RouteEditModal from './widget/route-edit-modal.vue'
 
+// 处理器类型名称
 const handlerLabels = new Map([
     ['reverse_proxy', '反向代理'],
     ['file_server', '文件服务'],
@@ -18,6 +20,7 @@ const handlerLabels = new Map([
     ['raw', '原始 JSON']
 ])
 
+// 转义用户数据，用于拼接确认框内容
 const escapeHTML = (value: string) => value.replace(/[&<>"']/g, char => ({
     '&': '&amp;',
     '<': '&lt;',
@@ -36,7 +39,7 @@ type RouteWithServer = CaddyRoute & {
 }
 
 @Component({
-    components: { PageSearch, RouteEditModal }
+    components: { PageSearch, PageState, RouteEditModal }
 })
 class CaddyRoutes extends Vue {
     portal = usePortal()
@@ -54,14 +57,17 @@ class CaddyRoutes extends Vue {
     viewMode = 'order'
     movingRoute: { serverName: string; index: number; offset: number } | null = null
 
+    // 是否正在调整路由顺序
     get moving() {
         return this.movingRoute !== null
     }
 
+    // 是否可查询 Caddy 服务列表
     get canListServers() {
         return this.portal.hasPerm('GET /api/caddy/servers')
     }
 
+    // 可筛选的服务
     get routeServerOptions() {
         if (this.servers.length > 0) {
             return this.servers.map(server => ({ id: server.id, name: server.name }))
@@ -69,6 +75,7 @@ class CaddyRoutes extends Vue {
         return [{ id: 'srv0', name: 'srv0' }]
     }
 
+    // 返回匹配搜索词的路由。
     get filteredRoutes() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -89,6 +96,7 @@ class CaddyRoutes extends Vue {
         })
     }
 
+    // 生成列表行：按执行顺序平铺，或按域名分组；含多个域名的路由会出现在每个分组。
     get routeListRows(): RouteListRow[] {
         if (this.viewMode === 'order') {
             return this.filteredRoutes.map(route => ({
@@ -125,6 +133,7 @@ class CaddyRoutes extends Vue {
         return rows
     }
 
+    // 加载各服务的路由快照，单个服务失败不影响其他服务。
     async loadRoutes() {
         const requestID = ++this.loadRequestID
         this.loading = true
@@ -171,20 +180,14 @@ class CaddyRoutes extends Vue {
         }
     }
 
-    openCreateModal() {
-        this.editModalRef?.show(null)
-    }
-
+    // 展开或收起域名分组
     toggleHost(host: string) {
         this.collapsedHosts = this.collapsedHosts.includes(host)
             ? this.collapsedHosts.filter(item => item !== host)
             : [...this.collapsedHosts, host]
     }
 
-    openEditModal(route: RouteWithServer) {
-        this.editModalRef?.show(route, route.serverName, this.snapshots[route.serverName]?.revision)
-    }
-
+    // 判断路由能否上移或下移，仅在顺序视图且未搜索时可用
     canMove(route: RouteWithServer, offset: number) {
         const snapshot = this.snapshots[route.serverName]
         const target = route.index + offset
@@ -192,11 +195,13 @@ class CaddyRoutes extends Vue {
             !!snapshot?.revision && target >= 0 && target < snapshot.routes.length
     }
 
+    // 判断是否为正在移动的路由
     isMovingRoute(route: RouteWithServer, offset: number) {
         const move = this.movingRoute
         return move?.serverName === route.serverName && move.index === route.index && move.offset === offset
     }
 
+    // 调整路由的执行顺序，并携带版本号防止覆盖并发修改。
     async moveRoute(route: RouteWithServer, offset: number) {
         if (!this.canMove(route, offset)) {
             return
@@ -213,31 +218,37 @@ class CaddyRoutes extends Vue {
         }
     }
 
+    // 路由匹配的域名
     getRouteHosts(r: CaddyRoute) {
         const hosts = r.match?.[0]?.host || []
         return hosts.length ? hosts.join(', ') : '*'
     }
 
+    // 路由分组使用的域名
     getRouteGroupHosts(r: CaddyRoute) {
         const hosts = r.match?.[0]?.host || []
         return hosts.length ? [...new Set(hosts)] : ['*']
     }
 
+    // 路由匹配的路径
     getRoutePaths(r: CaddyRoute) {
         const paths = r.match?.[0]?.path || []
         return paths.length ? paths.join(', ') : '/*'
     }
 
+    // 路由匹配的请求方法
     getRouteMethods(r: CaddyRoute) {
         const methods = r.match?.[0]?.method || []
         return methods.length ? methods.join(' ') : 'ANY'
     }
 
+    // 处理器类型名称
     getHandlerKindLabel(kind?: string) {
         const label = handlerLabels.get(kind || '')
         return label ? this.$t(label) : kind || '-'
     }
 
+    // 路由中最后执行的处理器
     getTerminalHandler(r: CaddyRoute): CaddyHandler | undefined {
         if (!r.handle?.length) {
             return undefined
@@ -245,6 +256,7 @@ class CaddyRoutes extends Vue {
         return r.handle[r.handle.length - 1]
     }
 
+    // 返回终端处理器的目标摘要。
     getHandlerSummary(r: CaddyRoute) {
         const h = this.getTerminalHandler(r)
         if (!h) {
@@ -261,6 +273,7 @@ class CaddyRoutes extends Vue {
         return this.$t('(自定义)')
     }
 
+    // 处理器标签的配色
     getHandlerTagClass(r: CaddyRoute) {
         const kind = this.getTerminalHandler(r)?.handler
         if (kind === 'reverse_proxy') {
@@ -272,6 +285,7 @@ class CaddyRoutes extends Vue {
         return 'bg-slate-100 text-slate-500'
     }
 
+    // 确认后删除路由，并携带版本号防止误删已变化的路由。
     deleteRoute(route: RouteWithServer) {
         const serverName = escapeHTML(route.serverName)
         const revision = this.snapshots[route.serverName]?.revision
@@ -314,7 +328,7 @@ export default toNative(CaddyRoutes)
             <option value="host">{{ $t('按域名分组') }}</option>
           </select>
           <button class="btn btn-secondary" :disabled="loading || moving" :aria-busy="loading" @click="loadRoutes()"><i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('刷新') }}</button>
-          <button v-if="portal.hasPerm('POST /api/caddy/route')" class="btn btn-indigo" :disabled="loading || moving" @click="openCreateModal()"><i class="fas fa-plus"></i>{{ $t('新建路由') }}</button>
+          <button v-if="portal.hasPerm('POST /api/caddy/route')" class="btn btn-indigo" :disabled="loading || moving" @click="editModalRef?.show(null)"><i class="fas fa-plus"></i>{{ $t('新建路由') }}</button>
         </div>
       </div>
       <!-- 移动端 -->
@@ -330,7 +344,7 @@ export default toNative(CaddyRoutes)
           <button class="btn btn-secondary btn-square" :disabled="loading || moving" :aria-busy="loading" :title="$t('刷新')" @click="loadRoutes()">
             <i class="fas text-sm" :class="loading ? 'fa-spinner fa-spin' : 'fa-rotate'" aria-hidden="true"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/caddy/route')" class="btn btn-indigo btn-square" :disabled="loading || moving" :title="$t('新建路由')" @click="openCreateModal()">
+          <button v-if="portal.hasPerm('POST /api/caddy/route')" class="btn btn-indigo btn-square" :disabled="loading || moving" :title="$t('新建路由')" @click="editModalRef?.show(null)">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>
@@ -344,16 +358,8 @@ export default toNative(CaddyRoutes)
       </div>
     </div>
     <p v-if="failedServers.length" role="status" class="px-4 py-2 text-sm text-amber-700">{{ $t('以下服务的路由加载失败') }} · {{ failedServers.join(', ') }}</p>
-    <div v-if="loading" class="card-body">
-      <div class="empty-state"><div class="spinner-lg"></div><p class="text-slate-500">{{ $t('加载中...') }}</p></div>
-    </div>
-    <div v-else-if="filteredRoutes.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon"><i class="fas fa-route text-4xl text-slate-300"></i></div>
-        <p class="empty-state-title">{{ routes.length === 0 ? $t('暂无路由') : $t('未找到匹配路由') }}</p>
-        <p class="empty-state-description">{{ routes.length === 0 ? $t('点击「新建路由」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
+    <PageState v-else-if="filteredRoutes.length === 0" icon="fa-route" :title="routes.length === 0 ? $t('暂无路由') : $t('未找到匹配路由')" :description="routes.length === 0 ? $t('点击「新建路由」开始创建') : $t('尝试更换关键词或清空搜索条件')" />
     <template v-else>
       <!-- 桌面端表格 -->
       <div class="card-table card-table-desktop">
@@ -404,7 +410,7 @@ export default toNative(CaddyRoutes)
                       <button class="btn-icon btn-icon-slate" :disabled="!canMove(row.route, -1)" :aria-busy="isMovingRoute(row.route, -1)" :title="$t('上移')" :aria-label="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas text-xs" :class="isMovingRoute(row.route, -1) ? 'fa-spinner fa-spin' : 'fa-arrow-up'" aria-hidden="true"></i></button>
                       <button class="btn-icon btn-icon-slate" :disabled="!canMove(row.route, 1)" :aria-busy="isMovingRoute(row.route, 1)" :title="$t('下移')" :aria-label="$t('下移')" @click="moveRoute(row.route, 1)"><i class="fas text-xs" :class="isMovingRoute(row.route, 1) ? 'fa-spinner fa-spin' : 'fa-arrow-down'" aria-hidden="true"></i></button>
                     </template>
-                    <button v-if="portal.hasPerm('PUT /api/caddy/route/:index')" class="btn-icon btn-icon-indigo" :disabled="moving" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(row.route)"><i class="fas fa-pen text-xs"></i></button>
+                    <button v-if="portal.hasPerm('PUT /api/caddy/route/:index')" class="btn-icon btn-icon-indigo" :disabled="moving" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(row.route, row.route.serverName, snapshots[row.route.serverName]?.revision)"><i class="fas fa-pen text-xs"></i></button>
                     <button v-if="portal.hasPerm('DELETE /api/caddy/route/:index')" class="btn-icon btn-icon-red" :disabled="moving" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteRoute(row.route)"><i class="fas fa-trash text-xs"></i></button>
                   </div>
                 </td>
@@ -461,7 +467,7 @@ export default toNative(CaddyRoutes)
                 <button class="btn-icon btn-icon-slate" :disabled="!canMove(row.route, -1)" :aria-busy="isMovingRoute(row.route, -1)" :title="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas text-xs" :class="isMovingRoute(row.route, -1) ? 'fa-spinner fa-spin' : 'fa-arrow-up'" aria-hidden="true"></i><span class="text-xs ml-1">{{ $t('上移') }}</span></button>
                 <button class="btn-icon btn-icon-slate" :disabled="!canMove(row.route, 1)" :aria-busy="isMovingRoute(row.route, 1)" :title="$t('下移')" @click="moveRoute(row.route, 1)"><i class="fas text-xs" :class="isMovingRoute(row.route, 1) ? 'fa-spinner fa-spin' : 'fa-arrow-down'" aria-hidden="true"></i><span class="text-xs ml-1">{{ $t('下移') }}</span></button>
               </template>
-              <button v-if="portal.hasPerm('PUT /api/caddy/route/:index')" class="btn-icon btn-icon-indigo" :disabled="moving" :title="$t('编辑')" @click="openEditModal(row.route)">
+              <button v-if="portal.hasPerm('PUT /api/caddy/route/:index')" class="btn-icon btn-icon-indigo" :disabled="moving" :title="$t('编辑')" @click="editModalRef?.show(row.route, row.route.serverName, snapshots[row.route.serverName]?.revision)">
                 <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
               </button>
               <button v-if="portal.hasPerm('DELETE /api/caddy/route/:index')" class="btn-icon btn-icon-red" :disabled="moving" :title="$t('删除')" @click="deleteRoute(row.route)">

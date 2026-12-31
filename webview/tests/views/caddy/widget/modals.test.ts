@@ -20,7 +20,7 @@ import { expectVueComponents } from '../../../support/component'
 vi.mock('@/service/api', () => ({
     default: {
         caddyBasicAuthUserCreate: vi.fn(),
-        caddyBasicAuthConfigUpdate: vi.fn(),
+        caddyBasicAuthUpdate: vi.fn(),
         caddyBasicAuthSnapshot: vi.fn(),
         caddyRouteCreate: vi.fn(),
         caddyRouteSnapshot: vi.fn(),
@@ -100,7 +100,7 @@ describe('views/caddy/widget', () => {
     ] as const)('retains the %s draft on retryable errors and invalidates it on a marked %i', async (mode, status, code) => {
         const pinia = createPinia()
         vi.spyOn(usePortal(pinia), 'hasPerm').mockReturnValue(true)
-        const submit = vi.mocked(mode === 'edit' ? api.caddyBasicAuthConfigUpdate : api.caddyBasicAuthUserCreate)
+        const submit = vi.mocked(mode === 'edit' ? api.caddyBasicAuthUpdate : api.caddyBasicAuthUserCreate)
         const retryable = [
             Object.assign(new AxiosError(), { response: { status: mode === 'edit' ? 503 : 400 } }),
             Object.assign(new AxiosError(), { response: { status, data: { success: false, message: 'upstream rejection' } } }),

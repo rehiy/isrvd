@@ -7,11 +7,12 @@ import api from '@/service/api'
 import type { CaddyServerInfo } from '@/service/types'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import ServerEditModal from './widget/server-edit-modal.vue'
 
 @Component({
-    components: { PageSearch, ServerEditModal }
+    components: { PageSearch, PageState, ServerEditModal }
 })
 class CaddyServers extends Vue {
     portal = usePortal()
@@ -24,6 +25,7 @@ class CaddyServers extends Vue {
     editingServer = ''
     loadRequestID = 0
 
+    // 按搜索词过滤后的服务
     get filteredServers() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -34,6 +36,18 @@ class CaddyServers extends Vue {
         )
     }
 
+    // 是否可编辑服务
+    get canEditServer() {
+        return this.portal.hasPerm('GET /api/caddy/server/:name') &&
+            this.portal.hasPerm('PUT /api/caddy/server/:name')
+    }
+
+    // 是否有删除服务的权限
+    get canDeleteServers() {
+        return this.portal.hasPerm('DELETE /api/caddy/server/:name')
+    }
+
+    // 加载服务列表，忽略过期的响应
     async loadServers() {
         const requestID = ++this.loadRequestID
         this.loading = true
@@ -49,24 +63,12 @@ class CaddyServers extends Vue {
         }
     }
 
-    openCreateModal() {
-        this.editModalRef?.show(null)
-    }
-
-    get canEditServer() {
-        return this.portal.hasPerm('GET /api/caddy/server/:name') &&
-            this.portal.hasPerm('PUT /api/caddy/server/:name')
-    }
-
-    get canDeleteServers() {
-        return this.portal.hasPerm('DELETE /api/caddy/server/:name')
-    }
-
+    // 读取服务详情后打开编辑弹窗。
     async openEditModal(server: CaddyServerInfo) {
         if (this.editingServer) {
             return
         }
-        const id = this.serverID(server)
+        const id = server.id
         this.editingServer = id
         try {
             const detail = (await api.caddyServerInspect(id)).payload
@@ -80,22 +82,22 @@ class CaddyServers extends Vue {
         }
     }
 
-    serverID(server: CaddyServerInfo) {
-        return server.id
-    }
-
+    // 判断是否为默认服务
     isDefaultServer(server: CaddyServerInfo) {
         return server.name === 'srv0'
     }
 
+    // 判断服务能否删除：默认服务与唯一的服务不可删除
     canDeleteServer(server: CaddyServerInfo) {
         return !this.isDefaultServer(server) && this.servers.length > 1
     }
 
+    // 不可删除的原因
     deleteDisabledTitle(server: CaddyServerInfo) {
         return this.isDefaultServer(server) ? this.$t('srv0 是结构化 API 的默认服务，不可删除') : this.$t('至少保留一个服务')
     }
 
+    // 自动 HTTPS 状态文案
     autoHTTPSLabel(server: CaddyServerInfo) {
         if (!server.automatic_https) {
             return this.$t('默认')
@@ -103,6 +105,7 @@ class CaddyServers extends Vue {
         return server.automatic_https.disable ? this.$t('已禁用') : this.$t('已启用')
     }
 
+    // 自动 HTTPS 状态样式
     autoHTTPSClass(server: CaddyServerInfo) {
         if (!server.automatic_https) {
             return 'text-slate-500'
@@ -110,11 +113,12 @@ class CaddyServers extends Vue {
         return server.automatic_https.disable ? 'text-red-500 font-medium' : 'text-emerald-600 font-medium'
     }
 
+    // 确认后删除服务及其全部路由。
     deleteServer(server: CaddyServerInfo) {
         if (!this.canDeleteServer(server)) {
             return
         }
-        const id = this.serverID(server)
+        const id = server.id
         this.portal.showConfirm({
             title: this.$t('删除服务'),
             message: this.$t('确定删除这个服务吗？其下全部路由也会被删除。'),
@@ -152,7 +156,7 @@ export default toNative(CaddyServers)
         <div class="action-group">
           <PageSearch v-model="searchText" search-key="caddy-servers" :placeholder="$t('搜索名称、监听或协议...')" focus-color="rose" type-to-search />
           <button class="btn btn-secondary" :disabled="loading" @click="loadServers()"><i class="fas fa-rotate"></i>{{ $t('刷新') }}</button>
-          <button v-if="portal.hasPerm('POST /api/caddy/server')" class="btn btn-rose" @click="openCreateModal()"><i class="fas fa-plus"></i>{{ $t('新建服务') }}</button>
+          <button v-if="portal.hasPerm('POST /api/caddy/server')" class="btn btn-rose" @click="editModalRef?.show(null)"><i class="fas fa-plus"></i>{{ $t('新建服务') }}</button>
         </div>
       </div>
 
@@ -166,7 +170,7 @@ export default toNative(CaddyServers)
         </div>
         <div class="action-group-sm">
           <button class="btn btn-secondary btn-square" :disabled="loading" :title="$t('刷新')" @click="loadServers()"><i class="fas fa-rotate text-sm"></i></button>
-          <button v-if="portal.hasPerm('POST /api/caddy/server')" class="btn btn-rose btn-square" :title="$t('新建服务')" @click="openCreateModal()"><i class="fas fa-plus text-sm"></i></button>
+          <button v-if="portal.hasPerm('POST /api/caddy/server')" class="btn btn-rose btn-square" :title="$t('新建服务')" @click="editModalRef?.show(null)"><i class="fas fa-plus text-sm"></i></button>
         </div>
       </div>
     </div>
@@ -175,20 +179,9 @@ export default toNative(CaddyServers)
       <PageSearch v-model="searchText" search-key="caddy-servers" :placeholder="$t('搜索名称、监听或协议...')" width-class="w-full" focus-color="rose" />
     </div>
 
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
-    <div v-else-if="filteredServers.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon"><i class="fas fa-server text-4xl text-slate-300"></i></div>
-        <p class="empty-state-title">{{ servers.length === 0 ? $t('暂无服务') : $t('未找到匹配服务') }}</p>
-        <p class="empty-state-description">{{ servers.length === 0 ? $t('点击「新建服务」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredServers.length === 0" icon="fa-server" :title="servers.length === 0 ? $t('暂无服务') : $t('未找到匹配服务')" :description="servers.length === 0 ? $t('点击「新建服务」开始创建') : $t('尝试更换关键词或清空搜索条件')" />
 
     <template v-else>
       <div class="card-table card-table-desktop">
@@ -203,7 +196,7 @@ export default toNative(CaddyServers)
             </tr>
           </thead>
           <tbody class="data-table-body">
-            <tr v-for="server in filteredServers" :key="serverID(server)" class="data-table-row">
+            <tr v-for="server in filteredServers" :key="server.id" class="data-table-row">
               <td class="td-resource">
                 <div class="inline-info">
                   <div class="row-icon bg-rose-400">
@@ -229,12 +222,12 @@ export default toNative(CaddyServers)
                     v-if="canEditServer"
                     class="btn-icon btn-icon-blue"
                     :disabled="Boolean(editingServer)"
-                    :aria-busy="editingServer === serverID(server)"
+                    :aria-busy="editingServer === server.id"
                     :title="$t('编辑')"
                     :aria-label="$t('编辑')"
                     @click="openEditModal(server)"
                   >
-                    <i :class="['fas text-xs', editingServer === serverID(server) ? 'fa-spinner fa-spin' : 'fa-pen']"></i>
+                    <i :class="['fas text-xs', editingServer === server.id ? 'fa-spinner fa-spin' : 'fa-pen']"></i>
                   </button>
                   <button v-if="canDeleteServer(server) && canDeleteServers" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteServer(server)">
                     <i class="fas fa-trash text-xs"></i>
@@ -252,7 +245,7 @@ export default toNative(CaddyServers)
       </div>
 
       <div class="card-list-mobile">
-        <div v-for="server in filteredServers" :key="serverID(server)" class="card-interactive">
+        <div v-for="server in filteredServers" :key="server.id" class="card-interactive">
           <div class="card-info-row">
             <div class="list-icon bg-rose-400">
               <i class="fas fa-server text-white text-base"></i>
@@ -284,11 +277,11 @@ export default toNative(CaddyServers)
               v-if="canEditServer"
               class="btn-icon btn-icon-blue"
               :disabled="Boolean(editingServer)"
-              :aria-busy="editingServer === serverID(server)"
+              :aria-busy="editingServer === server.id"
               :title="$t('编辑')"
               @click="openEditModal(server)"
             >
-              <i :class="['fas text-xs', editingServer === serverID(server) ? 'fa-spinner fa-spin' : 'fa-pen']"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
+              <i :class="['fas text-xs', editingServer === server.id ? 'fa-spinner fa-spin' : 'fa-pen']"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
             </button>
             <button v-if="canDeleteServer(server) && canDeleteServers" class="btn-icon btn-icon-red" :title="$t('删除')" @click="deleteServer(server)">
               <i class="fas fa-trash text-xs"></i><span class="text-xs ml-1">{{ $t('删除') }}</span>

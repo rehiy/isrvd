@@ -8,7 +8,7 @@ import api from '@/service/api'
 import type { CaddyRoute, CaddyRouteSnapshot, CaddyRouteUpsert } from '@/service/types'
 
 import { formatHostPort, isValidPort, parseHostPort } from '@/helper/format'
-import { defaultPortForHost, findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
+import { defaultPortForHost, findTargetPortsByHost, UpstreamTargetLoader } from '@/helper/upstream-targets'
 import type { UpstreamTarget } from '@/helper/upstream-targets'
 
 import CodeEditor from '@/component/coder'
@@ -29,6 +29,7 @@ interface CaddyHandlerKindCard {
     tone: 'indigo' | 'emerald' | 'amber' | 'violet' | 'rose' | 'slate'
 }
 
+// 可选的路由配置方式
 const HANDLER_KIND_CARDS: CaddyHandlerKindCard[] = [
     { value: 'reverse_proxy', title: '反向代理', desc: '将请求转发到一个或多个上游服务器', icon: 'fa-diagram-project', tone: 'indigo' },
     { value: 'file_server', title: '静态文件服务', desc: '提供本地目录中的静态文件访问', icon: 'fa-folder-open', tone: 'emerald' },
@@ -37,6 +38,7 @@ const HANDLER_KIND_CARDS: CaddyHandlerKindCard[] = [
     { value: 'raw', title: '自定义 JSON', desc: '直接编辑 Caddy 原生 JSON，适用于复杂场景', icon: 'fa-code', tone: 'slate' }
 ]
 
+// 选中卡片的边框与背景
 const TONE_CARD_ACTIVE: Record<string, string> = {
     indigo: 'border-indigo-300 bg-indigo-50 text-indigo-700',
     emerald: 'border-emerald-300 bg-emerald-50 text-emerald-700',
@@ -45,6 +47,7 @@ const TONE_CARD_ACTIVE: Record<string, string> = {
     rose: 'border-rose-300 bg-rose-50 text-rose-700',
     slate: 'border-slate-300 bg-slate-50 text-slate-700'
 }
+// 选中卡片的图标背景
 const TONE_ICON_ACTIVE: Record<string, string> = {
     indigo: 'bg-indigo-100', emerald: 'bg-emerald-100', amber: 'bg-amber-100', violet: 'bg-violet-100', rose: 'bg-rose-100', slate: 'bg-slate-200'
 }
@@ -62,91 +65,22 @@ interface RouteServerOption {
 class RouteEditModal extends Vue {
     portal = usePortal()
 
+    // ─── Props ───
     @Prop({ type: Array, default: () => [{ id: 'srv0', name: 'srv0' }] }) readonly servers!: RouteServerOption[]
 
+    // ─── 数据属性 ───
     isOpen = false
     modalLoading = false
     isEditMode = false
     editingIndex = -1
     editingRevision = ''
     targetServer = 'srv0'
-    upstreamTargets: UpstreamTarget[] = []
-    gatewayKey = ''
-    remoteTargetsLoading = false
+    targetLoader = new UpstreamTargetLoader()
     selectedTargetKey = ''
     routeSnapshot: CaddyRouteSnapshot | null = null
     positionsLoading = false
     positionsRequestID = 0
     insertPosition: 'recommended' | 'append' | number = 'recommended'
-
-    private targetsAbort: AbortController | null = null
-    private targetVersion = 0
-
-    @Watch('isOpen')
-    onOpenChange(open: boolean) {
-        if (!open) {
-            this.abortTargets()
-        }
-    }
-
-    beforeUnmount() {
-        this.abortTargets()
-    }
-
-    private abortTargets() {
-        this.targetsAbort?.abort()
-        this.targetsAbort = null
-        this.remoteTargetsLoading = false
-    }
-
-    get recommendedPosition() {
-        if (!this.routeSnapshot || this.formData.kind === 'raw') {
-            return undefined
-        }
-        const route = this.buildStructuredRoute()
-        return route ? caddyRouteInsertionIndex(route, this.routeSnapshot.routes) : undefined
-    }
-
-    get routePlacement() {
-        if (this.positionsLoading || !this.routeSnapshot?.revision) {
-            return undefined
-        }
-        const recommended = this.insertPosition === 'recommended' ? this.recommendedPosition : undefined
-        const index = typeof this.insertPosition === 'number' ? this.insertPosition : recommended ?? this.routeSnapshot.routes.length
-        return { index, revision: this.routeSnapshot.revision }
-    }
-
-    async loadRoutePositions() {
-        const requestID = ++this.positionsRequestID
-        this.routeSnapshot = null
-        this.positionsLoading = true
-        this.insertPosition = 'recommended'
-        try {
-            const snapshot = (await api.caddyRouteSnapshot(this.targetServer)).payload
-            if (requestID === this.positionsRequestID) {
-                this.routeSnapshot = snapshot || null
-            }
-        } finally {
-            if (requestID === this.positionsRequestID) {
-                this.positionsLoading = false
-            }
-        }
-    }
-
-    positionLabel(route: CaddyRoute) {
-        const hosts = route.match?.flatMap(match => match.host || []) || []
-        return this.$t('在第 {0} 条路由前插入：{1}', route.index + 1, hosts.join(', ') || '*')
-    }
-
-    get canLoadUpstreamTargets() {
-        return this.portal.hasPerm('GET /api/docker/containers') ||
-            this.portal.hasPerm('GET /api/swarm/services') ||
-            this.portal.hasPerm('GET /api/node/nodes')
-    }
-
-    get defaultServerName() {
-        return this.servers.find(server => server.name === 'srv0')?.name || this.servers[0]?.name || 'srv0'
-    }
 
     // 匹配请求头多行编辑列表
     matchHeaderList: MatchHeader[] = []
@@ -161,108 +95,37 @@ class RouteEditModal extends Vue {
 
     readonly handlerKindCards = HANDLER_KIND_CARDS
 
-    // ─── 模式卡片样式 ───
-    modeCardClass(item: CaddyHandlerKindCard) {
-        const active = this.formData.kind === item.value
-        if (this.formData.kind === 'raw' && this.rawDirty && item.value !== 'raw') {
-            return 'option-card option-card-disabled'
+    // ─── 计算属性 ───
+    // 按匹配范围推荐的插入位置
+    get recommendedPosition() {
+        if (!this.routeSnapshot || this.formData.kind === 'raw') {
+            return undefined
         }
-        return `option-card ${active ? TONE_CARD_ACTIVE[item.tone] : 'option-card-inactive'}`
+        const route = this.buildStructuredRoute()
+        return route ? caddyRouteInsertionIndex(route, this.routeSnapshot.routes) : undefined
     }
 
-    modeCardIconClass(item: CaddyHandlerKindCard) {
-        const active = this.formData.kind === item.value
-        return `option-card-icon ${active ? TONE_ICON_ACTIVE[item.tone] : 'bg-slate-100'}`
+    // 提交用的插入位置与列表版本
+    get routePlacement() {
+        if (this.positionsLoading || !this.routeSnapshot?.revision) {
+            return undefined
+        }
+        const recommended = this.insertPosition === 'recommended' ? this.recommendedPosition : undefined
+        const index = typeof this.insertPosition === 'number' ? this.insertPosition : recommended ?? this.routeSnapshot.routes.length
+        return { index, revision: this.routeSnapshot.revision }
     }
 
-    setKind(kind: CaddyHandlerKind) {
-        if (this.modalLoading || (this.formData.kind === 'raw' && this.rawDirty && kind !== 'raw')) {
-            return
-        }
-        if (kind === 'raw' && this.formData.kind !== 'raw') {
-            const route = this.buildStructuredRoute() || { match: this.formMatch, handle: [] }
-            this.rawJson = JSON.stringify(route, null, 2)
-        }
-        this.formData.kind = kind
+    // 默认服务名称
+    get defaultServerName() {
+        return this.servers.find(server => server.name === 'srv0')?.name || this.servers[0]?.name || 'srv0'
     }
 
+    // 表单对应的匹配条件
     get formMatch() {
         return buildRouteMatch(this.formData, this.matchHeaderList)
     }
 
-    buildStructuredRoute(): CaddyRouteUpsert | null {
-        return buildStructuredRoute(this.formData, this.formMatch)
-    }
-
-    addMatchHeaderRow() {
-        this.matchHeaderList.push({ key: '', value: '' })
-    }
-
-    removeMatchHeaderRow(idx: number) {
-        this.matchHeaderList.splice(idx, 1)
-    }
-
-    onToggleMatchHeaders(enabled: boolean) {
-        if (!enabled) {
-            this.matchHeaderList = []
-        } else if (!this.matchHeaderList.length) {
-            this.addMatchHeaderRow()
-        }
-    }
-    // ─── 请求头/响应头中间件操作 ───
-    addHeaderOp(target: 'request' | 'response') {
-        const list = target === 'request' ? this.formData.requestHeaders : this.formData.responseHeaders
-        list.push({ op: 'set', field: '', value: '' })
-    }
-
-    removeHeaderOp(target: 'request' | 'response', idx: number) {
-        const list = target === 'request' ? this.formData.requestHeaders : this.formData.responseHeaders
-        list.splice(idx, 1)
-    }
-
-    getPortOptions(host: string) {
-        return findTargetPortsByHost(this.upstreamTargets, host, this.selectedTargetKey)
-    }
-
-    syncSelectedUpstream() {
-        // 清空时保留第一行的位置，避免重新选择后覆盖备用上游。
-        const lines = this.formData.upstreams.split('\n')
-        lines[0] = formatHostPort(this.formData.upstreamHost, this.formData.upstreamPort)
-        this.formData.upstreams = lines.join('\n')
-    }
-
-    selectUpstreamTarget(target: UpstreamTarget) {
-        this.selectedTargetKey = target.key
-        this.formData.upstreamHost = target.host
-        this.formData.upstreamPort = target.defaultPort
-        this.syncSelectedUpstream()
-    }
-
-    setUpstreamHost(host: string) {
-        this.selectedTargetKey = ''
-        this.formData.upstreamHost = host
-        const port = defaultPortForHost(this.upstreamTargets, host)
-        if (port || !host.trim()) {
-            this.formData.upstreamPort = port
-        }
-        this.syncSelectedUpstream()
-    }
-
-    setUpstreamPort(port: string) {
-        this.formData.upstreamPort = port
-        this.syncSelectedUpstream()
-    }
-
-    syncSelectedFromText() {
-        const first = this.formData.upstreams.split('\n', 1)[0]
-        const { host, port } = parseHostPort(first)
-        if (host !== this.formData.upstreamHost) {
-            this.selectedTargetKey = ''
-        }
-        this.formData.upstreamHost = host
-        this.formData.upstreamPort = port
-    }
-
+    // 检查每行上游的端口，返回首个错误，通过时为空。
     get upstreamPortError() {
         if (this.formData.kind !== 'reverse_proxy') {
             return ''
@@ -285,28 +148,150 @@ class RouteEditModal extends Vue {
         return ''
     }
 
-    loadTargets() {
-        this.upstreamTargets = []
-        this.gatewayKey = ''
-        this.abortTargets()
-        if (!this.canLoadUpstreamTargets) {
-            return
+    // ─── 监听器 ───
+    // 关闭时取消目标加载
+    @Watch('isOpen')
+    onOpenChange(open: boolean) {
+        if (!open) {
+            this.targetLoader.abort()
         }
-        const version = ++this.targetVersion
-        const controller = new AbortController()
-        this.targetsAbort = controller
-        void loadUpstreamTargets({
-            signal: controller.signal,
-            onUpdate: catalog => {
-                if (version !== this.targetVersion || !this.isOpen || controller.signal.aborted) {
-                    return
-                }
-                this.upstreamTargets = catalog.targets
-                this.remoteTargetsLoading = catalog.remoteLoading
-            },
-        })
     }
 
+    // ─── 方法 ───
+    // 加载现有路由，用于选择新路由的插入位置。
+    async loadRoutePositions() {
+        const requestID = ++this.positionsRequestID
+        this.routeSnapshot = null
+        this.positionsLoading = true
+        this.insertPosition = 'recommended'
+        try {
+            const snapshot = (await api.caddyRouteSnapshot(this.targetServer)).payload
+            if (requestID === this.positionsRequestID) {
+                this.routeSnapshot = snapshot || null
+            }
+        } finally {
+            if (requestID === this.positionsRequestID) {
+                this.positionsLoading = false
+            }
+        }
+    }
+
+    // 插入位置选项的显示文本
+    positionLabel(route: CaddyRoute) {
+        const hosts = route.match?.flatMap(match => match.host || []) || []
+        return this.$t('在第 {0} 条路由前插入：{1}', route.index + 1, hosts.join(', ') || '*')
+    }
+
+    // ─── 模式卡片样式 ───
+    // 配置方式卡片的样式
+    modeCardClass(item: CaddyHandlerKindCard) {
+        const active = this.formData.kind === item.value
+        if (this.formData.kind === 'raw' && this.rawDirty && item.value !== 'raw') {
+            return 'option-card option-card-disabled'
+        }
+        return `option-card ${active ? TONE_CARD_ACTIVE[item.tone] : 'option-card-inactive'}`
+    }
+
+    // 配置方式卡片图标的样式
+    modeCardIconClass(item: CaddyHandlerKindCard) {
+        const active = this.formData.kind === item.value
+        return `option-card-icon ${active ? TONE_ICON_ACTIVE[item.tone] : 'bg-slate-100'}`
+    }
+
+    // 切换配置方式；切到 JSON 时带入当前表单，JSON 有修改后不可切回
+    setKind(kind: CaddyHandlerKind) {
+        if (this.modalLoading || (this.formData.kind === 'raw' && this.rawDirty && kind !== 'raw')) {
+            return
+        }
+        if (kind === 'raw' && this.formData.kind !== 'raw') {
+            const route = this.buildStructuredRoute() || { match: this.formMatch, handle: [] }
+            this.rawJson = JSON.stringify(route, null, 2)
+        }
+        this.formData.kind = kind
+    }
+
+    // 由表单生成路由配置
+    buildStructuredRoute(): CaddyRouteUpsert | null {
+        return buildStructuredRoute(this.formData, this.formMatch)
+    }
+
+    // 添加请求头匹配条件
+    addMatchHeaderRow() {
+        this.matchHeaderList.push({ key: '', value: '' })
+    }
+
+    // 开关请求头匹配
+    onToggleMatchHeaders(enabled: boolean) {
+        if (!enabled) {
+            this.matchHeaderList = []
+        } else if (!this.matchHeaderList.length) {
+            this.addMatchHeaderRow()
+        }
+    }
+
+    // ─── 请求头/响应头中间件操作 ───
+    // 添加请求头或响应头操作
+    addHeaderOp(target: 'request' | 'response') {
+        const list = target === 'request' ? this.formData.requestHeaders : this.formData.responseHeaders
+        list.push({ op: 'set', field: '', value: '' })
+    }
+
+    // 移除请求头或响应头操作
+    removeHeaderOp(target: 'request' | 'response', idx: number) {
+        const list = target === 'request' ? this.formData.requestHeaders : this.formData.responseHeaders
+        list.splice(idx, 1)
+    }
+
+    // 主机可用的端口
+    getPortOptions(host: string) {
+        return findTargetPortsByHost(this.targetLoader.targets, host, this.selectedTargetKey)
+    }
+
+    // 将首个上游的主机与端口写回文本
+    syncSelectedUpstream() {
+        // 清空时保留第一行的位置，避免重新选择后覆盖备用上游。
+        const lines = this.formData.upstreams.split('\n')
+        lines[0] = formatHostPort(this.formData.upstreamHost, this.formData.upstreamPort)
+        this.formData.upstreams = lines.join('\n')
+    }
+
+    // 将所选目标填入首个上游
+    selectUpstreamTarget(target: UpstreamTarget) {
+        this.selectedTargetKey = target.key
+        this.formData.upstreamHost = target.host
+        this.formData.upstreamPort = target.defaultPort
+        this.syncSelectedUpstream()
+    }
+
+    // 手动修改主机，并填入对应的默认端口
+    setUpstreamHost(host: string) {
+        this.selectedTargetKey = ''
+        this.formData.upstreamHost = host
+        const port = defaultPortForHost(this.targetLoader.targets, host)
+        if (port || !host.trim()) {
+            this.formData.upstreamPort = port
+        }
+        this.syncSelectedUpstream()
+    }
+
+    // 修改首个上游的端口
+    setUpstreamPort(port: string) {
+        this.formData.upstreamPort = port
+        this.syncSelectedUpstream()
+    }
+
+    // 从文本中读取首个上游的主机与端口
+    syncSelectedFromText() {
+        const first = this.formData.upstreams.split('\n', 1)[0]
+        const { host, port } = parseHostPort(first)
+        if (host !== this.formData.upstreamHost) {
+            this.selectedTargetKey = ''
+        }
+        this.formData.upstreamHost = host
+        this.formData.upstreamPort = port
+    }
+
+    // 打开路由弹窗；表单无法表达的路由以原始 JSON 编辑。
     show(route: CaddyRoute | null, server = '', revision = '') {
         this.targetServer = server || this.defaultServerName
         this.editingRevision = revision
@@ -316,7 +301,7 @@ class RouteEditModal extends Vue {
         this.enableMatchHeaders = false
         this.rawJson = ''
         this.rawDirty = false
-        this.loadTargets()
+        this.targetLoader.load()
         if (route) {
             this.positionsRequestID++
             this.routeSnapshot = null
@@ -345,6 +330,7 @@ class RouteEditModal extends Vue {
         this.isOpen = true
     }
 
+    // 由表单或原始 JSON 构造路由，校验失败时提示并返回 null。
     buildPayload(): CaddyRouteUpsert | null {
         // raw 模式：直接解析用户编辑的 JSON
         if (this.formData.kind === 'raw') {
@@ -378,6 +364,7 @@ class RouteEditModal extends Vue {
         return route
     }
 
+    // 保存路由；新建时路由列表已变化则刷新位置，由用户重新确认。
     async handleConfirm() {
         const { isEditMode, routePlacement } = this
         if (this.modalLoading || (!isEditMode && !routePlacement)) {
@@ -408,6 +395,11 @@ class RouteEditModal extends Vue {
         } finally {
             this.modalLoading = false
         }
+    }
+
+    // ─── 生命周期 ───
+    beforeUnmount() {
+        this.targetLoader.abort()
     }
 }
 
@@ -503,7 +495,7 @@ export default toNative(RouteEditModal)
             <div v-for="(entry, idx) in matchHeaderList" :key="idx" class="flex gap-2 items-center">
               <input v-model="entry.key" type="text" class="input font-mono text-sm flex-1" :placeholder="$t('请求头名称')" />
               <input v-model="entry.value" type="text" class="input font-mono text-sm flex-1" :placeholder="$t('值')" />
-              <button type="button" class="btn-icon btn-icon-red shrink-0" :title="$t('删除')" :aria-label="$t('删除')" @click="removeMatchHeaderRow(idx)"><i class="fas fa-trash text-sm"></i></button>
+              <button type="button" class="btn-icon btn-icon-red shrink-0" :title="$t('删除')" :aria-label="$t('删除')" @click="matchHeaderList.splice(idx, 1)"><i class="fas fa-trash text-sm"></i></button>
             </div>
             <button type="button" class="btn-add-row" @click="addMatchHeaderRow">
               <i class="fas fa-plus text-xs"></i>{{ $t('添加匹配请求头') }}
@@ -529,13 +521,13 @@ export default toNative(RouteEditModal)
 
         <!-- reverse_proxy -->
         <div v-if="formData.kind === 'reverse_proxy'" class="space-y-4">
-          <div v-if="canLoadUpstreamTargets">
+          <div v-if="targetLoader.available">
             <label class="form-label">{{ $t('选择上游目标与端口') }}</label>
             <div class="form-grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(9rem,1fr)]">
               <UpstreamTargetSelect
-                v-model:gateway-key="gatewayKey" gateway="caddy"
-                :model-value="formData.upstreamHost" :port="formData.upstreamPort" :targets="upstreamTargets"
-                :selected-key="selectedTargetKey" :remote-loading="remoteTargetsLoading"
+                v-model:gateway-key="targetLoader.gatewayKey" gateway="caddy"
+                :model-value="formData.upstreamHost" :port="formData.upstreamPort" :targets="targetLoader.targets"
+                :selected-key="selectedTargetKey" :remote-loading="targetLoader.remoteLoading"
                 @update:model-value="setUpstreamHost" @select-target="selectUpstreamTarget"
               />
               <label>

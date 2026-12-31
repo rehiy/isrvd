@@ -13,12 +13,14 @@ import ToggleCard from '@/component/toggle-card.vue'
 
 type Mode = 'setup' | 'edit' | 'addUser'
 
+// 判断错误是否因配置已被他人修改
 function isStaleDraftError(error: unknown) {
     const response = isAxiosError<{ payload?: { code?: string } }>(error) ? error.response : undefined
     const code = response?.data?.payload?.code
     return (response?.status === 409 && code === 'revision_conflict') || (response?.status === 404 && code === 'target_not_found')
 }
 
+// 表单初始值
 const defaultForm = () => ({
     routeIndex: -1,
     username: '',
@@ -48,31 +50,27 @@ class BasicAuthEditModal extends Vue {
     form = defaultForm()
     revision = ''
 
+    // 是否可添加认证账号
     get canCreate() {
         return this.portal.hasPerm('POST /api/caddy/basic-auth/:index/users')
     }
 
+    // 是否可修改认证配置
     get canUpdate() {
         return this.portal.hasPerm('PUT /api/caddy/basic-auth/:index/config')
     }
 
+    // 是否可删除认证账号
     get canDelete() {
         return this.portal.hasPerm('DELETE /api/caddy/basic-auth/:index/users/:username')
     }
 
+    // 是否不可提交
     get confirmDisabled() {
         return !this.revision || (this.mode === 'edit' ? !this.canUpdate : !this.canCreate)
     }
 
-    invalidateDraft() {
-        this.resetForm()
-        this.authRoutes = []
-        this.routes = []
-        this.revision = ''
-        this.isOpen = false
-        this.$emit('refresh')
-    }
-
+    // 弹窗标题
     get title() {
         if (this.mode === 'edit') {
             return this.$t('编辑认证配置')
@@ -83,6 +81,7 @@ class BasicAuthEditModal extends Vue {
         return this.$t('添加认证配置')
     }
 
+    // 确认按钮文案
     get confirmText() {
         return this.mode === 'edit' ? this.$t('保存') : this.$t('添加')
     }
@@ -92,14 +91,17 @@ class BasicAuthEditModal extends Vue {
         return this.mode === 'edit' ? this.$t('留空将清空 Realm') : this.$t('留空则不设置 Realm')
     }
 
+    // 已配置认证的路由下标
     get authRouteIndexSet() {
         return new Set(this.authRoutes.map(route => route.index))
     }
 
+    // 尚未配置认证的路由
     get unauthRoutes() {
         return this.routes.filter(route => !this.authRouteIndexSet.has(route.index))
     }
 
+    // 正在编辑的认证路由
     get editingRoute() {
         return this.authRoutes.find(route => route.index === this.form.routeIndex) || null
     }
@@ -110,10 +112,22 @@ class BasicAuthEditModal extends Vue {
         return forwardUser ? (forwardHeader.trim() || 'X-Remote-User') : ''
     }
 
+    // 配置已被他人修改时关闭弹窗并刷新
+    invalidateDraft() {
+        this.resetForm()
+        this.authRoutes = []
+        this.routes = []
+        this.revision = ''
+        this.isOpen = false
+        this.$emit('refresh')
+    }
+
+    // 恢复表单初始值
     resetForm() {
         Object.assign(this.form, defaultForm())
     }
 
+    // 打开认证配置弹窗；认证与路由快照版本不一致时要求刷新。
     async showSetup() {
         if (this.modalLoading || !this.canCreate) {
             return
@@ -149,6 +163,7 @@ class BasicAuthEditModal extends Vue {
         }
     }
 
+    // 打开已有认证的编辑弹窗。
     showEdit(route: CaddyBasicAuthRoute) {
         if (this.modalLoading || !this.canUpdate) {
             return
@@ -187,6 +202,7 @@ class BasicAuthEditModal extends Vue {
         this.isOpen = true
     }
 
+    // 路由选项的显示文本
     getRouteLabel(route: CaddyRoute) {
         const name = route['@id'] || this.$t('路由 #{0}', route.index)
         const hosts = route.match?.flatMap(m => m.host || []).join(', ')
@@ -195,18 +211,22 @@ class BasicAuthEditModal extends Vue {
         return suffix ? `${name}  (${suffix})` : name
     }
 
+    // 认证路由名称，未命名时使用序号
     getAuthRouteName(route: CaddyBasicAuthRoute) {
         return route.name || this.$t('路由 #{0}', route.index)
     }
 
+    // 账号标签的配色
     userTagClass() {
         return 'bg-cyan-50 text-cyan-700 border border-cyan-200'
     }
 
+    // 是否不可移除账号，至少保留一个
     userTagDisabled() {
         return !this.canDelete || this.form.users.length <= 1
     }
 
+    // 搜索已移除、可重新选回的账号
     filteredEditingUsers(query: string) {
         const q = query.toLowerCase()
         return (this.editingRoute?.users || [])
@@ -214,6 +234,7 @@ class BasicAuthEditModal extends Vue {
             .filter(user => !q || user.username.toLowerCase().includes(q))
     }
 
+    // 更新保留的账号，只接受原有账号
     updateEditingUsers(value: string | string[]) {
         const route = this.editingRoute
         if (!route || !Array.isArray(value) || this.modalLoading || !this.canDelete) {
@@ -228,6 +249,7 @@ class BasicAuthEditModal extends Vue {
         this.form.users = users
     }
 
+    // 按当前模式保存，成功后关闭弹窗。
     async handleConfirm() {
         if (this.modalLoading || this.confirmDisabled || !this.isOpen) {
             return
@@ -249,6 +271,7 @@ class BasicAuthEditModal extends Vue {
         }
     }
 
+    // 创建账号；配置模式下同时为所选路由启用认证。
     private async handleCreateUser(setup: boolean) {
         const { routeIndex, username, password, realm } = this.form
         if (setup && routeIndex < 0) {
@@ -272,6 +295,7 @@ class BasicAuthEditModal extends Vue {
         return true
     }
 
+    // 更新认证配置并移除取消勾选的账号，至少保留一个账号。
     private async handleEdit() {
         const route = this.editingRoute
         if (!route) {
@@ -286,7 +310,7 @@ class BasicAuthEditModal extends Vue {
             return this.portal.showNotification('error', this.$t('请至少保留一个账号；解除认证请使用账号删除操作'))
         }
 
-        await api.caddyBasicAuthConfigUpdate(routeIndex, {
+        await api.caddyBasicAuthUpdate(routeIndex, {
             realm,
             forwardHeader: this.forwardHeaderValue,
             revision: this.revision,
@@ -380,7 +404,7 @@ export default toNative(BasicAuthEditModal)
           </template>
 
           <template #empty>
-            <div class="py-8 text-center text-sm text-slate-400">{{ $t('已选择全部账号') }}</div>
+            <div class="select-empty text-sm text-slate-400">{{ $t('已选择全部账号') }}</div>
           </template>
         </Combobox>
         <p v-if="canDelete" class="form-help">{{ $t('点击账号标签上的 × 标记移除，保存后生效') }}</p>

@@ -644,7 +644,7 @@ class ApiService {
         })
     }
 
-    caddyBasicAuthConfigUpdate(routeIndex: number, data: CaddyBasicAuthConfigUpdate, server?: string) {
+    caddyBasicAuthUpdate(routeIndex: number, data: CaddyBasicAuthConfigUpdate, server?: string) {
         return http.put<void>(`caddy/basic-auth/${routeIndex}/config`, data, { params: server ? { server } : {} })
     }
 

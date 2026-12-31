@@ -8,9 +8,10 @@ import type { CaddyGlobal } from '@/service/types'
 
 import { caddyConfigReloadConfirm } from '@/helper/caddy'
 
+import PageState from '@/component/page-state.vue'
 import ToggleCard from '@/component/toggle-card.vue'
 
-@Component({ components: { ToggleCard } })
+@Component({ components: { PageState, ToggleCard } })
 class CaddyGlobalConfig extends Vue {
     portal = usePortal()
 
@@ -29,11 +30,7 @@ class CaddyGlobalConfig extends Vue {
     onDemandAsk   = ''
     gracePeriod   = ''
 
-    // ─── 生命周期 ───
-    mounted() {
-        this.load()
-    }
-
+    // 表单对应的全局配置
     get draft(): CaddyGlobal {
         return {
             logLevel:      this.logLevel      || undefined,
@@ -47,12 +44,14 @@ class CaddyGlobalConfig extends Vue {
         }
     }
 
+    // 是否可保存，需先成功加载
     get canSave() {
         return this.loaded && !this.loading && !this.saving &&
             this.portal.hasPerm('GET /api/caddy/global') &&
             this.portal.hasPerm('PUT /api/caddy/global')
     }
 
+    // 重新加载；有未保存的修改时先确认
     async load() {
         if (this.loading || this.saving) {
             return
@@ -64,6 +63,7 @@ class CaddyGlobalConfig extends Vue {
         await this.fetchConfig()
     }
 
+    // 加载全局选项到表单。
     async fetchConfig() {
         if (this.loading || !this.portal.hasPerm('GET /api/caddy/global')) {
             return
@@ -91,6 +91,7 @@ class CaddyGlobalConfig extends Vue {
         }
     }
 
+    // 保存全局选项并更新未修改基准。
     async save() {
         if (!this.canSave) {
             return
@@ -105,6 +106,11 @@ class CaddyGlobalConfig extends Vue {
         } finally {
             this.saving = false
         }
+    }
+
+    // ─── 生命周期 ───
+    mounted() {
+        this.load()
     }
 }
 
@@ -160,18 +166,9 @@ export default toNative(CaddyGlobalConfig)
     </div>
 
     <!-- 内容区 -->
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
-    <div v-else-if="!loaded" class="card-body">
-      <div class="empty-state">
-        <p class="text-slate-500">{{ portal.hasPerm('GET /api/caddy/global') ? $t('加载失败，请刷新重试') : $t('没有权限') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="!loaded" :title="portal.hasPerm('GET /api/caddy/global') ? $t('加载失败，请刷新重试') : $t('没有权限')" />
     <fieldset v-else class="card-body max-w-4xl" :disabled="saving || !portal.hasPerm('PUT /api/caddy/global')">
       <div class="space-y-6">
         <!-- 证书签发 -->
@@ -217,7 +214,7 @@ export default toNative(CaddyGlobalConfig)
             <h2 class="config-section-title">{{ $t('系统') }}</h2>
             <p class="config-section-description">{{ $t('配置日志级别、输出格式与优雅关闭等待时间') }}</p>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="form-grid md:grid-cols-3">
             <div>
               <label class="block">
                 <span class="form-label">{{ $t('日志级别') }}</span>

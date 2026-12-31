@@ -16,18 +16,23 @@ class CertDetailModal extends Vue {
     isOpen = false
     cert: CaddyCert | null = null
 
+    certSummary = caddyCertSummary
+
+    expireLabel = caddyCertExpireLabel
+
+    // 打开弹窗显示证书
     show(cert: CaddyCert) {
         this.cert = cert
         this.isOpen = true
     }
 
+    // 证书来源名称
     sourceLabel(source?: string) {
         const map: Record<string, string> = { file: this.$t('磁盘文件'), pem: this.$t('内联 PEM'), automate: this.$t('自动签发'), cached: this.$t('已签发缓存') }
         return source ? map[source] || source : '-'
     }
 
-    certSummary = caddyCertSummary
-
+    // 格式化日期，无法解析时显示原文
     formatDate(value?: string) {
         if (!value) {
             return '-'
@@ -39,6 +44,7 @@ class CertDetailModal extends Vue {
         return formatLocalDateTime(date, { hour12: false })
     }
 
+    // 到期时间的颜色
     expireClass(notAfter?: string) {
         if (!notAfter) {
             return 'text-slate-400'
@@ -53,8 +59,7 @@ class CertDetailModal extends Vue {
         return 'text-emerald-600 font-medium'
     }
 
-    expireLabel = caddyCertExpireLabel
-
+    // 证书内容预览，PEM 只显示前几行
     certificatePreview(cert: CaddyCert) {
         const text = cert.certificate || ''
         if (!text) {
@@ -66,6 +71,7 @@ class CertDetailModal extends Vue {
         return text
     }
 
+    // 证书来源说明
     sourceDescription(cert: CaddyCert) {
         const map: Record<string, string> = {
             file: this.$t('从磁盘路径加载证书和私钥，适合宿主机或容器内已有证书文件。'),
@@ -169,7 +175,7 @@ export default toNative(CertDetailModal)
           <div v-if="cert.tags && cert.tags.length">
             <label class="form-label">{{ $t('标签') }}</label>
             <div class="flex flex-wrap gap-1.5">
-              <span v-for="tag in cert.tags" :key="tag" class="inline-flex items-center px-2 py-0.5 rounded-lg text-xs bg-slate-100 text-slate-600">{{ tag }}</span>
+              <span v-for="tag in cert.tags" :key="tag" class="badge-sm bg-slate-100 text-slate-600">{{ tag }}</span>
             </div>
           </div>
         </div>

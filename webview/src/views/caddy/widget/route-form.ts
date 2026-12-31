@@ -15,6 +15,7 @@ export interface MatchHeader {
     value: string
 }
 
+// 返回新建路由的表单初始值。
 export const defaultFormData = () => ({
     kind: 'reverse_proxy' as CaddyHandlerKind,
     hosts: '',
@@ -52,6 +53,7 @@ export const defaultFormData = () => ({
 
 type RouteForm = ReturnType<typeof defaultFormData>
 
+// 由表单和匹配条件构造路由，处理器配置不完整时返回 null。
 export function buildStructuredRoute(form: RouteForm, match: CaddyRouteUpsert['match']): CaddyRouteUpsert | null {
     const handle = buildHandlers(form)
     if (!handle) {
@@ -60,6 +62,7 @@ export function buildStructuredRoute(form: RouteForm, match: CaddyRouteUpsert['m
     return match ? { match, handle } : { handle }
 }
 
+// 将路由还原为表单，无法完整表达时返回 null。
 export function readStructuredRoute(nativeRoute: CaddyRouteUpsert) {
     if (!caddyRouteSupportsForm(nativeRoute)) {
         return null
@@ -147,6 +150,7 @@ export function readStructuredRoute(nativeRoute: CaddyRouteUpsert) {
     return caddyRouteFormMatches(nativeRoute, generated) ? { form, matchHeaders } : null
 }
 
+// 由表单构造匹配条件，没有条件时返回 undefined。
 export function buildRouteMatch(form: RouteForm, matchHeaders: MatchHeader[]): CaddyRouteUpsert['match'] {
     const hosts = form.hosts.split('\n').map(t => t.trim()).filter(Boolean)
     const paths = form.paths.split('\n').map(t => t.trim()).filter(Boolean)
@@ -172,6 +176,7 @@ export function buildRouteMatch(form: RouteForm, matchHeaders: MatchHeader[]): C
     return Object.keys(matchSet).length ? [matchSet] : undefined
 }
 
+// 由表单构造处理器链，必填项缺失时返回 null。
 function buildHandlers(f: RouteForm): CaddyHandler[] | null {
     let terminalHandler: CaddyHandler | null = null
     switch (f.kind) {
@@ -296,6 +301,7 @@ function buildHandlers(f: RouteForm): CaddyHandler[] | null {
     return handles
 }
 
+// 构造反向代理的重写规则，未启用时返回 null。
 function buildProxyRewrite(f: RouteForm): Record<string, unknown> | null {
     if (!f.proxyRewriteEnabled) {
         return null
@@ -319,6 +325,7 @@ function buildProxyRewrite(f: RouteForm): Record<string, unknown> | null {
     return Object.keys(rewrite).length ? rewrite : null
 }
 
+// 将请求头字典展开为表单行。
 function headersToList(headers: Record<string, string[]> | undefined): MatchHeader[] {
     const rows: MatchHeader[] = []
     for (const [k, vals] of Object.entries(headers || {})) {
@@ -333,6 +340,7 @@ function headersToList(headers: Record<string, string[]> | undefined): MatchHead
     return rows
 }
 
+// 将表单行合并为请求头字典，忽略空键。
 function listToHeaders(list: MatchHeader[]): Record<string, string[]> | undefined {
     const headers: Record<string, string[]> = Object.create(null)
     for (const row of list) {
@@ -376,15 +384,21 @@ function parseHeadersOps(m: Record<string, unknown>): CaddyHeaderOp[] {
     return ops
 }
 
+// 判断是否为普通对象
 const isObject = (value: unknown): value is Record<string, unknown> =>
     value !== null && typeof value === 'object' && !Array.isArray(value)
 
+// 判断对象自身是否有该字段
 const hasOwn = (value: object, key: string): boolean => Object.prototype.hasOwnProperty.call(value, key)
+// 判断是否为字符串数组
 const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string')
+// 判断对象是否只含指定字段，用于识别表单不支持的配置
 const hasOnlyKeys = (value: unknown, keys: string[]): value is Record<string, unknown> =>
     isObject(value) && Object.keys(value).every(key => keys.includes(key))
+// 判断指定字段未设置或均为字符串
 const hasStringFields = (value: Record<string, unknown>, keys: string[]): boolean =>
     keys.every(key => !hasOwn(value, key) || typeof value[key] === 'string')
+// 判断是否为请求头字典
 const isHeaderDictionary = (value: unknown): boolean => isObject(value) && Object.values(value).every(isStringArray)
 
 // 列表附加字段仅用于定位；原生扩展字段必须原样保留。
@@ -408,6 +422,7 @@ export const caddyRouteJSONError = (value: unknown): string | undefined => {
     return undefined
 }
 
+// 判断重写规则能否由表单完整表达。
 const isFormRewrite = (value: unknown, proxy: boolean): boolean => {
     const fields = ['uri', 'strip_path_prefix', 'strip_path_suffix', ...(proxy ? ['method'] : [])]
     if (!hasOnlyKeys(value, [...fields, 'uri_substring']) || !hasStringFields(value, fields)) {
@@ -417,6 +432,7 @@ const isFormRewrite = (value: unknown, proxy: boolean): boolean => {
         value.uri_substring.every(item => hasOnlyKeys(item, ['find', 'replace']) && hasStringFields(item, ['find', 'replace'])))
 }
 
+// 判断请求头操作能否由表单完整表达。
 const isFormHeaderOps = (value: unknown): boolean => {
     if (!hasOnlyKeys(value, ['set', 'add', 'delete'])) {
         return false
@@ -427,6 +443,7 @@ const isFormHeaderOps = (value: unknown): boolean => {
         (!hasOwn(value, 'delete') || isStringArray(value.delete))
 }
 
+// 判断处理器能否由表单完整表达。
 const isFormHandler = (value: unknown): boolean => {
     if (!isObject(value)) {
         return false
@@ -549,6 +566,7 @@ const hostCovers = (pattern: string, host: string): boolean => {
     return labels.length === target.length && labels.every((label, index) => label === '*' || label === target[index])
 }
 
+// 推荐新路由的插入位置，避免被更宽泛的路由遮挡；无法安全判断时返回 undefined。
 export const caddyRouteInsertionIndex = (route: CaddyRouteUpsert, routes: CaddyRouteUpsert[]): number | undefined => {
     const hosts = simpleHosts(route)
     if (!hosts?.length || hosts.some(host => host.includes('*'))) {

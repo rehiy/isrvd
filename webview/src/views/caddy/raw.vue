@@ -8,9 +8,10 @@ import api from '@/service/api'
 import { caddyConfigReloadConfirm } from '@/helper/caddy'
 
 import CodeEditor from '@/component/coder'
+import PageState from '@/component/page-state.vue'
 
 @Component({
-    components: { CodeEditor }
+    components: { CodeEditor, PageState }
 })
 class CaddyRaw extends Vue {
     portal = usePortal()
@@ -21,12 +22,14 @@ class CaddyRaw extends Vue {
     loaded = false
     loadedRaw = ''
 
+    // 是否可保存，需先成功加载
     get canSave() {
         return this.loaded && !this.loading && !this.saving &&
             this.portal.hasPerm('GET /api/caddy/config') &&
             this.portal.hasPerm('POST /api/caddy/config')
     }
 
+    // 重新加载；有未保存的修改时先确认
     async load() {
         if (this.loading || this.saving) {
             return
@@ -38,6 +41,7 @@ class CaddyRaw extends Vue {
         await this.fetchConfig()
     }
 
+    // 加载完整的 Caddy 配置。
     async fetchConfig() {
         if (this.loading || !this.portal.hasPerm('GET /api/caddy/config')) {
             return
@@ -58,6 +62,7 @@ class CaddyRaw extends Vue {
         }
     }
 
+    // 校验 JSON 并在确认后整体替换运行配置。
     async save() {
         if (!this.canSave) {
             return
@@ -138,12 +143,8 @@ export default toNative(CaddyRaw)
       </div>
     </div>
 
-    <div v-if="loading" class="card-body"><div class="empty-state"><div class="spinner-lg"></div><p class="text-slate-500">{{ $t('加载中...') }}</p></div></div>
-    <div v-else-if="!loaded" class="card-body">
-      <div class="empty-state">
-        <p class="text-slate-500">{{ portal.hasPerm('GET /api/caddy/config') ? $t('加载失败，请刷新重试') : $t('没有权限') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
+    <PageState v-else-if="!loaded" :title="portal.hasPerm('GET /api/caddy/config') ? $t('加载失败，请刷新重试') : $t('没有权限')" />
     <div v-else class="card-body gap-3">
       <div class="flex min-h-min flex-1 flex-col">
         <CodeEditor v-model="raw" language="json" :label="$t('原始配置')" height="100%" :line-wrapping="false" :disabled="saving" />

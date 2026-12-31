@@ -9,12 +9,13 @@ import type { CaddyCert } from '@/service/types'
 import { caddyCertExpireLabel, caddyCertSummary } from '@/helper/caddy'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import CertDetailModal from './widget/cert-detail-modal.vue'
 import CertEditModal from './widget/cert-edit-modal.vue'
 
 @Component({
-    components: { PageSearch, CertDetailModal, CertEditModal }
+    components: { CertDetailModal, CertEditModal, PageSearch, PageState }
 })
 class CaddyCerts extends Vue {
     portal = usePortal()
@@ -28,6 +29,11 @@ class CaddyCerts extends Vue {
     searchText = ''
     loadRequestID = 0
 
+    certSummary = caddyCertSummary
+
+    certExpireLabel = caddyCertExpireLabel
+
+    // 按搜索词过滤后的证书
     get filteredCerts() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -41,6 +47,7 @@ class CaddyCerts extends Vue {
         )
     }
 
+    // 加载证书列表。
     async loadCerts() {
         const requestID = ++this.loadRequestID
         this.loading = true
@@ -57,23 +64,13 @@ class CaddyCerts extends Vue {
         }
     }
 
-    openCreateModal() {
-        this.editModalRef?.show(null)
-    }
-
-    openEditModal(cert: CaddyCert) {
-        this.editModalRef?.show(cert)
-    }
-
-    openDetailModal(cert: CaddyCert) {
-        this.detailModalRef?.show(cert)
-    }
-
+    // 证书来源名称
     sourceLabel(source: string) {
         const map: Record<string, string> = { file: this.$t('磁盘文件'), pem: this.$t('内联 PEM'), automate: this.$t('自动签发'), cached: this.$t('已签发') }
         return map[source] || source
     }
 
+    // 证书来源标签的配色
     sourceTagClass(source: string) {
         const map: Record<string, string> = {
             file: 'bg-cyan-50 text-cyan-700',
@@ -84,8 +81,7 @@ class CaddyCerts extends Vue {
         return map[source] || 'bg-slate-100 text-slate-500'
     }
 
-    certSummary = caddyCertSummary
-
+    // 证书到期时间的颜色
     certExpireClass(notAfter?: string) {
         if (!notAfter) {
             return 'text-slate-400'
@@ -100,8 +96,7 @@ class CaddyCerts extends Vue {
         return 'text-emerald-600'
     }
 
-    certExpireLabel = caddyCertExpireLabel
-
+    // 确认后删除证书。
     deleteCert(cert: CaddyCert) {
         if (!cert.key) {
             return
@@ -140,7 +135,7 @@ export default toNative(CaddyCerts)
         <div class="action-group">
           <PageSearch v-model="searchText" search-key="caddy-certs" :placeholder="$t('请输入搜索关键词...')" focus-color="cyan" type-to-search />
           <button class="btn btn-secondary" :disabled="loading" @click="loadCerts()"><i class="fas fa-rotate"></i>{{ $t('刷新') }}</button>
-          <button v-if="portal.hasPerm('POST /api/caddy/cert')" class="btn btn-cyan" @click="openCreateModal()"><i class="fas fa-plus"></i>{{ $t('新建证书') }}</button>
+          <button v-if="portal.hasPerm('POST /api/caddy/cert')" class="btn btn-cyan" @click="editModalRef?.show(null)"><i class="fas fa-plus"></i>{{ $t('新建证书') }}</button>
         </div>
       </div>
       <!-- 移动端 -->
@@ -156,7 +151,7 @@ export default toNative(CaddyCerts)
           <button class="btn btn-secondary btn-square" :disabled="loading" :title="$t('刷新')" @click="loadCerts()">
             <i class="fas fa-rotate text-sm"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/caddy/cert')" class="btn btn-cyan btn-square" :title="$t('新建证书')" @click="openCreateModal()">
+          <button v-if="portal.hasPerm('POST /api/caddy/cert')" class="btn btn-cyan btn-square" :title="$t('新建证书')" @click="editModalRef?.show(null)">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>
@@ -166,9 +161,7 @@ export default toNative(CaddyCerts)
     <div class="mobile-search">
       <PageSearch v-model="searchText" search-key="caddy-certs" :placeholder="$t('请输入搜索关键词...')" width-class="w-full" focus-color="cyan" />
     </div>
-    <div v-if="loading" class="card-body">
-      <div class="empty-state"><div class="spinner-lg"></div><p class="text-slate-500">{{ $t('加载中...') }}</p></div>
-    </div>
+    <PageState v-if="loading" loading />
     <template v-else-if="filteredCerts.length">
       <!-- 桌面端表格 -->
       <div class="card-table card-table-desktop">
@@ -205,8 +198,8 @@ export default toNative(CaddyCerts)
               </td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="openDetailModal(cert)"><i class="fas fa-circle-info text-xs"></i></button>
-                  <button v-if="cert.source !== 'cached' && portal.hasPerm('PUT /api/caddy/cert/:key')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(cert)"><i class="fas fa-pen text-xs"></i></button>
+                  <button class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="detailModalRef?.show(cert)"><i class="fas fa-circle-info text-xs"></i></button>
+                  <button v-if="cert.source !== 'cached' && portal.hasPerm('PUT /api/caddy/cert/:key')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(cert)"><i class="fas fa-pen text-xs"></i></button>
                   <button v-if="cert.source !== 'cached' && portal.hasPerm('DELETE /api/caddy/cert/:key')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteCert(cert)"><i class="fas fa-trash text-xs"></i></button>
                   <span v-if="cert.source === 'cached'" class="text-xs text-slate-400 pr-1">{{ $t('只读') }}</span>
                 </div>
@@ -245,27 +238,23 @@ export default toNative(CaddyCerts)
           </div>
 
           <div class="card-actions">
-            <button class="btn-icon btn-icon-slate" :title="$t('详情')" @click="openDetailModal(cert)">
+            <button class="btn-icon btn-icon-slate" :title="$t('详情')" @click="detailModalRef?.show(cert)">
               <i class="fas fa-circle-info text-xs"></i><span class="text-xs ml-1">{{ $t('详情') }}</span>
             </button>
-            <button v-if="cert.source !== 'cached' && portal.hasPerm('PUT /api/caddy/cert/:key')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" @click="openEditModal(cert)">
+            <button v-if="cert.source !== 'cached' && portal.hasPerm('PUT /api/caddy/cert/:key')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" @click="editModalRef?.show(cert)">
               <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
             </button>
             <button v-if="cert.source !== 'cached' && portal.hasPerm('DELETE /api/caddy/cert/:key')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="deleteCert(cert)">
               <i class="fas fa-trash text-xs"></i><span class="text-xs ml-1">{{ $t('删除') }}</span>
             </button>
-            <span v-if="cert.source === 'cached'" class="inline-flex items-center px-2 py-0.5 rounded-lg text-xs text-slate-400 bg-slate-100">{{ $t('只读') }}</span>
+            <span v-if="cert.source === 'cached'" class="badge-sm text-slate-400 bg-slate-100">{{ $t('只读') }}</span>
           </div>
         </div>
       </div>
     </template>
-    <div v-else class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon"><i class="fas fa-certificate text-4xl text-slate-300" aria-hidden="true"></i></div>
-        <p class="empty-state-title">{{ certs.length === 0 ? $t('暂无证书') : $t('未找到匹配证书') }}</p>
-        <p class="empty-state-description" :role="emptyStateWarning ? 'status' : undefined">{{ emptyStateWarning || (certs.length === 0 ? $t('点击「新建证书」开始创建') : $t('尝试更换关键词或清空搜索条件')) }}</p>
-      </div>
-    </div>
+    <PageState v-else icon="fa-certificate" :title="certs.length === 0 ? $t('暂无证书') : $t('未找到匹配证书')">
+      <p class="empty-state-description" :role="emptyStateWarning ? 'status' : undefined">{{ emptyStateWarning || (certs.length === 0 ? $t('点击「新建证书」开始创建') : $t('尝试更换关键词或清空搜索条件')) }}</p>
+    </PageState>
   </div>
 
   <CertDetailModal ref="detailModalRef" />

@@ -1,5 +1,6 @@
 import type { CaddyCert } from '@/service/types'
 
+// 返回证书的展示名称。
 export function caddyCertSummary(cert: CaddyCert, t: (key: string) => string): string {
     if (cert.subject) {
         return cert.subject
@@ -10,6 +11,7 @@ export function caddyCertSummary(cert: CaddyCert, t: (key: string) => string): s
     return cert.certificate?.split('\n')[0].trim() || t('(空)')
 }
 
+// 返回证书到期提示。
 export function caddyCertExpireLabel(notAfter: string | undefined, t: (key: string, ...args: unknown[]) => string): string {
     if (!notAfter) {
         return '-'
@@ -24,6 +26,7 @@ export function caddyCertExpireLabel(notAfter: string | undefined, t: (key: stri
     return t('{0} 天后到期', days)
 }
 
+// 构造重新加载前放弃修改的确认框参数。
 export function caddyConfigReloadConfirm(t: (key: string) => string, onConfirm: () => Promise<void>) {
     const title = t('放弃修改并重新加载')
     return {

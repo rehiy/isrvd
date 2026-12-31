@@ -10,6 +10,7 @@ import BaseModal from '@/component/modal.vue'
 import OptionMultiSelect from '@/component/option-multi-select.vue'
 import ToggleCard from '@/component/toggle-card.vue'
 
+// 可选的 HTTP 协议
 const protocolOptions = [
     { value: 'h1', label: 'H1' },
     { value: 'h2', label: 'H2' },
@@ -19,6 +20,7 @@ const protocolOptions = [
 
 type StrictSNIHostMode = 'auto' | 'enabled' | 'disabled'
 
+// 返回新建服务的表单初始值。
 const defaultFormData = () => ({
     name: '',
     listen: '',
@@ -51,10 +53,12 @@ class ServerEditModal extends Vue {
 
     readonly protocolOptions = protocolOptions
 
+    // 是否为编辑模式
     get isEditMode() {
         return Boolean(this.editingID)
     }
 
+    // 打开服务弹窗，未传服务时为新建。
     show(server: CaddyServerDetail | null) {
         this.formData = defaultFormData()
         this.editingID = server?.id || ''
@@ -79,10 +83,12 @@ class ServerEditModal extends Vue {
         this.isOpen = true
     }
 
+    // 去除只读字段，得到可提交的服务配置
     serverConfig(server: CaddyServerDetail): CaddyServerUpdate {
         return Object.fromEntries(Object.entries(server).filter(([key]) => !['id', 'name', 'routeCount', 'trustedProxiesCustom'].includes(key))) as CaddyServerUpdate
     }
 
+    // 校验表单并构造请求，保留原配置中表单未覆盖的字段。
     buildPayload(): CaddyServerUpdate | null {
         if (!this.formData.name) {
             this.portal.showNotification('error', this.$t('请输入服务名称'))
@@ -138,6 +144,7 @@ class ServerEditModal extends Vue {
         return payload
     }
 
+    // 创建或更新服务。
     async handleConfirm() {
         if (this.modalLoading) {
             return
@@ -222,7 +229,7 @@ export default toNative(ServerEditModal)
         <p v-if="formData.trustedProxiesCustom" class="modal-warning">{{ $t('此服务使用自定义可信代理来源，请在原始配置中维护；保存其他选项不会覆盖它') }}</p>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="form-grid md:grid-cols-3">
         <div>
           <label class="block">
             <span class="form-label">{{ $t('空闲超时') }}</span>
