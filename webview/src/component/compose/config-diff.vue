@@ -61,7 +61,7 @@ export default toNative(ConfigDiff)
     </div>
     <p v-if="!diff" class="border-t border-slate-200 px-3 py-3 text-sm text-slate-600">{{ $t('改动过多，无法在此显示差异。仍可继续编辑或提交') }}</p>
     <div v-else class="overflow-x-auto border-t border-slate-200" tabindex="0" role="region" :aria-label="filename">
-      <table class="w-full border-collapse whitespace-pre font-mono text-xs leading-6 tabular-nums" :aria-label="$t('文件差异')">
+      <table class="data-table whitespace-pre font-mono text-xs leading-6 tabular-nums" :aria-label="$t('文件差异')">
         <thead class="sr-only">
           <tr>
             <th scope="col">{{ $t('原行号') }}</th>

@@ -429,16 +429,16 @@ export default toNative(UpstreamTargetSelect)
               :disabled="disabled"
               @click="handleSelect(target, select)"
             >
-              <div class="row-icon select-item-icon shrink-0">
+              <div class="row-icon select-item-icon">
                 <i class="fas text-xs" :class="iconFor(target.kind)" aria-hidden="true"></i>
               </div>
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="text-sm font-medium text-slate-700 truncate" :title="target.title">{{ target.title }}</span>
+                  <span class="item-title-sm" :title="target.title">{{ target.title }}</span>
                   <span v-if="target.kind === 'swarm_service'" class="badge-xs badge-primary shrink-0">Swarm</span>
                   <span v-if="hasNameConflict(target)" class="badge-xs badge-warning shrink-0">{{ $t('同名冲突') }}</span>
                 </div>
-                <div class="text-xs text-slate-400 truncate" :title="target.subtitle">
+                <div class="item-subtitle" :title="target.subtitle">
                   <i v-if="target.state === 'running'" class="fas fa-circle text-[6px] mr-1 text-emerald-500" aria-hidden="true"></i>
                   <span>{{ target.subtitle }}</span>
                   <span v-if="target.state && target.networks?.length"> · {{ target.networks.join(', ') }}</span>
@@ -474,12 +474,12 @@ export default toNative(UpstreamTargetSelect)
               disabled
               class="select-item opacity-60 cursor-not-allowed"
             >
-              <div class="row-icon bg-slate-100 text-slate-400 shrink-0">
+              <div class="row-icon bg-slate-100 text-slate-400">
                 <i class="fas fa-cube text-xs" aria-hidden="true"></i>
               </div>
               <div class="flex-1 min-w-0">
                 <div class="text-sm font-medium text-slate-500 truncate">{{ target.title }}</div>
-                <div class="text-xs text-slate-400 truncate">{{ target.subtitle }}</div>
+                <div class="item-subtitle">{{ target.subtitle }}</div>
               </div>
               <span v-if="target.disabledReason" class="badge-xs badge-muted shrink-0">{{ $t(target.disabledReason) }}</span>
             </button>
@@ -501,11 +501,11 @@ export default toNative(UpstreamTargetSelect)
             <i class="fas fa-spinner fa-spin text-[10px]" aria-hidden="true"></i>
             {{ $t('正在加载其他节点...') }}
           </span>
-          <span v-else-if="compareNetworks" class="text-xs text-slate-500">{{ gatewayContainer ? $t('仅比对网络，未测试连通性') : $t('未确认网关网络') }}</span>
+          <span v-else-if="compareNetworks" class="subtitle">{{ gatewayContainer ? $t('仅比对网络，未测试连通性') : $t('未确认网关网络') }}</span>
         </div>
       </template>
     </Combobox>
-    <p v-if="selectedHint" role="status" class="mt-1 text-xs wrap-anywhere" :class="selectedHint.warning ? 'text-amber-700' : 'text-slate-500'">
+    <p v-if="selectedHint" role="status" class="form-help wrap-anywhere" :class="{ 'text-amber-700': selectedHint.warning }">
       <i class="fas mr-1" :class="selectedHint.warning ? 'fa-triangle-exclamation' : 'fa-circle-info'" aria-hidden="true"></i>
       {{ selectedHint.text }}
     </p>

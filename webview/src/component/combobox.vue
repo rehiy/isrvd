@@ -448,7 +448,7 @@ export default toNative(Combobox)
         />
       </div>
       <div v-if="filterQuery && allowCustom" class="px-3 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
-        <span class="text-xs text-slate-500">
+        <span class="subtitle">
           <template v-if="multiple">{{ $t('按 Enter 添加:') }} </template>
           <template v-else>{{ $t('使用:') }} </template>
           <code class="bg-slate-200 px-1.5 py-0.5 rounded text-slate-700">{{ filterQuery }}</code>

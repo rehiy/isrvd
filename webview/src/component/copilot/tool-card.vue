@@ -276,7 +276,7 @@ function formatValue(value: unknown): string {
         :aria-controls="bodyID"
         @click="toggleExpanded"
       >
-        <span class="inline-info min-w-0 flex-1">
+        <span class="inline-info flex-1">
           <span class="card-icon" :class="waitingApproval ? 'bg-amber-100 text-amber-600' : 'bg-primary-100 text-primary-600'">
             <i class="fas" :class="waitingApproval ? 'fa-shield-halved' : 'fa-terminal'" aria-hidden="true"></i>
           </span>

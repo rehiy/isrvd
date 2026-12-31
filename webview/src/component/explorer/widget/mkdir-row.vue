@@ -31,7 +31,7 @@ export default toNative(MkdirRow)
 
 <template>
   <form class="card-body flex flex-wrap items-center gap-2" @submit.prevent="handleConfirm" @keydown.esc.prevent="handleCancel">
-    <div class="row-icon bg-amber-400 flex-shrink-0">
+    <div class="row-icon bg-amber-400">
       <i class="fas fa-folder text-white text-sm" aria-hidden="true"></i>
     </div>
     <input

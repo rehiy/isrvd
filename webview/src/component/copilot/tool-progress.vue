@@ -32,7 +32,7 @@ export default toNative(ToolProgress)
 
 <template>
   <div class="py-1.5 text-xs text-slate-500">
-    <div class="inline-info min-w-0">
+    <div class="inline-info">
       <i class="fas w-4 text-center flex-shrink-0" :class="error ? 'fa-circle-exclamation text-red-500' : status === 'complete' ? 'fa-check text-slate-400' : 'fa-circle-notch fa-spin'" aria-hidden="true"></i>
       <span class="flex-shrink-0">{{ $t(label) }}</span>
       <span v-if="target" class="truncate text-slate-400">{{ target }}</span>

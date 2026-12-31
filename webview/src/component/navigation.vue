@@ -208,9 +208,9 @@ export default toNative(NavigationBar)
           <button type="button" class="nav-link w-full" :class="{ 'nav-link-active': isMenuActive('local') }" @click.stop="toggleMenu('local')">
             <i class="fas fa-computer"></i>
             <span>{{ $t('本机管理') }}</span>
-            <i class="fas fa-chevron-down ml-auto text-xs transition-transform duration-200" :class="{ 'rotate-180': expanded.has('local') }"></i>
+            <i class="fas fa-chevron-down nav-link-caret" :class="{ 'rotate-180': expanded.has('local') }"></i>
           </button>
-          <div v-show="expanded.has('local')" class="mt-1 ml-4 pl-3 border-l-2 border-slate-200 space-y-1">
+          <div v-show="expanded.has('local')" class="nav-submenu">
             <router-link v-if="portal.hasPerm('GET /api/monitor/host')" to="/local/monitor" class="nav-link" :class="{ 'nav-link-active': isActive('/local/monitor') }">
               <i class="fas fa-desktop"></i>
               <span>{{ $t('系统监控') }}</span>
@@ -239,9 +239,9 @@ export default toNative(NavigationBar)
           <button type="button" class="nav-link w-full" :class="{ 'nav-link-active': isMenuActive('ssh') }" @click.stop="toggleMenu('ssh')">
             <i class="fas fa-server"></i>
             <span>SSH / SFTP</span>
-            <i class="fas fa-chevron-down ml-auto text-xs transition-transform duration-200" :class="{ 'rotate-180': expanded.has('ssh') }"></i>
+            <i class="fas fa-chevron-down nav-link-caret" :class="{ 'rotate-180': expanded.has('ssh') }"></i>
           </button>
-          <div v-show="expanded.has('ssh')" class="mt-1 ml-4 pl-3 border-l-2 border-slate-200 space-y-1">
+          <div v-show="expanded.has('ssh')" class="nav-submenu">
             <router-link v-if="portal.hasPerm('GET /api/ssh/hosts')" to="/ssh/hosts" class="nav-link" :class="{ 'nav-link-active': isActive('/ssh/hosts') || isActive('/ssh/host/') }">
               <i class="fas fa-server"></i>
               <span>{{ $t('主机连接') }}</span>
@@ -265,9 +265,9 @@ export default toNative(NavigationBar)
           <button type="button" class="nav-link w-full" :class="{ 'nav-link-active': isMenuActive('apisix') }" @click.stop="toggleMenu('apisix')">
             <i class="fas fa-cloud"></i>
             <span>{{ $t('APISIX 网关') }}</span>
-            <i class="fas fa-chevron-down ml-auto text-xs transition-transform duration-200" :class="{ 'rotate-180': expanded.has('apisix') }"></i>
+            <i class="fas fa-chevron-down nav-link-caret" :class="{ 'rotate-180': expanded.has('apisix') }"></i>
           </button>
-          <div v-show="expanded.has('apisix')" class="mt-1 ml-4 pl-3 border-l-2 border-slate-200 space-y-1">
+          <div v-show="expanded.has('apisix')" class="nav-submenu">
             <router-link v-for="link in apisixLinks" :key="link.path" :to="link.path" class="nav-link" :class="{ 'nav-link-active': isActive(link.path) }">
               <i :class="['fas', link.icon]"></i>
               <span>{{ $t(link.label) }}</span>
@@ -285,9 +285,9 @@ export default toNative(NavigationBar)
           <button type="button" class="nav-link w-full" :class="{ 'nav-link-active': isMenuActive('caddy') }" @click.stop="toggleMenu('caddy')">
             <i class="fas fa-shield"></i>
             <span>{{ $t('Caddy 网关') }}</span>
-            <i class="fas fa-chevron-down ml-auto text-xs transition-transform duration-200" :class="{ 'rotate-180': expanded.has('caddy') }"></i>
+            <i class="fas fa-chevron-down nav-link-caret" :class="{ 'rotate-180': expanded.has('caddy') }"></i>
           </button>
-          <div v-show="expanded.has('caddy')" class="mt-1 ml-4 pl-3 border-l-2 border-slate-200 space-y-1">
+          <div v-show="expanded.has('caddy')" class="nav-submenu">
             <router-link
               v-if="portal.hasPerm('GET /api/caddy/routes')"
               to="/caddy/routes"
@@ -336,9 +336,9 @@ export default toNative(NavigationBar)
           <button type="button" class="nav-link w-full" :class="{ 'nav-link-active': isMenuActive('docker') }" @click.stop="toggleMenu('docker')">
             <i class="fab fa-docker"></i>
             <span>{{ $t('Docker 服务') }}</span>
-            <i class="fas fa-chevron-down ml-auto text-xs transition-transform duration-200" :class="{ 'rotate-180': expanded.has('docker') }"></i>
+            <i class="fas fa-chevron-down nav-link-caret" :class="{ 'rotate-180': expanded.has('docker') }"></i>
           </button>
-          <div v-show="expanded.has('docker')" class="mt-1 ml-4 pl-3 border-l-2 border-slate-200 space-y-1">
+          <div v-show="expanded.has('docker')" class="nav-submenu">
             <router-link
               v-if="portal.hasPerm('GET /api/docker/containers')"
               to="/docker/containers"
@@ -399,9 +399,9 @@ export default toNative(NavigationBar)
           <button type="button" class="nav-link w-full" :class="{ 'nav-link-active': isMenuActive('swarm') }" @click.stop="toggleMenu('swarm')">
             <i class="fas fa-circle-nodes"></i>
             <span>{{ $t('Swarm 集群') }}</span>
-            <i class="fas fa-chevron-down ml-auto text-xs transition-transform duration-200" :class="{ 'rotate-180': expanded.has('swarm') }"></i>
+            <i class="fas fa-chevron-down nav-link-caret" :class="{ 'rotate-180': expanded.has('swarm') }"></i>
           </button>
-          <div v-show="expanded.has('swarm')" class="mt-1 ml-4 pl-3 border-l-2 border-slate-200 space-y-1">
+          <div v-show="expanded.has('swarm')" class="nav-submenu">
             <router-link v-if="portal.hasPerm('GET /api/swarm/nodes')" to="/swarm/nodes" class="nav-link" :class="{ 'nav-link-active': isActive('/swarm/node') }">
               <i class="fas fa-server"></i>
               <span>{{ $t('节点') }}</span>
@@ -436,9 +436,9 @@ export default toNative(NavigationBar)
           <button type="button" class="nav-link w-full" :class="{ 'nav-link-active': isMenuActive('compose') }" :aria-expanded="expanded.has('compose')" @click.stop="toggleMenu('compose')">
             <i class="fas fa-file-code"></i>
             <span>{{ $t('Compose 部署') }}</span>
-            <i class="fas fa-chevron-down ml-auto text-xs transition-transform duration-200" :class="{ 'rotate-180': expanded.has('compose') }"></i>
+            <i class="fas fa-chevron-down nav-link-caret" :class="{ 'rotate-180': expanded.has('compose') }"></i>
           </button>
-          <div v-show="expanded.has('compose')" class="mt-1 ml-4 pl-3 border-l-2 border-slate-200 space-y-1">
+          <div v-show="expanded.has('compose')" class="nav-submenu">
             <router-link
               v-if="composeDeployVisible"
               to="/compose/docker"
@@ -492,9 +492,9 @@ export default toNative(NavigationBar)
           <button type="button" class="nav-link w-full" :class="{ 'nav-link-active': isMenuActive('node') }" @click.stop="toggleMenu('node')">
             <i class="fas fa-sitemap"></i>
             <span>{{ $t('集中管控') }}</span>
-            <i class="fas fa-chevron-down ml-auto text-xs transition-transform duration-200" :class="{ 'rotate-180': expanded.has('node') }"></i>
+            <i class="fas fa-chevron-down nav-link-caret" :class="{ 'rotate-180': expanded.has('node') }"></i>
           </button>
-          <div v-show="expanded.has('node')" class="mt-1 ml-4 pl-3 border-l-2 border-slate-200 space-y-1">
+          <div v-show="expanded.has('node')" class="nav-submenu">
             <router-link to="/node/access" class="nav-link" :class="{ 'nav-link-active': isActive('/node/access') }">
               <i class="fas fa-server"></i>
               <span>{{ $t('节点管理') }}</span>
@@ -517,9 +517,9 @@ export default toNative(NavigationBar)
           <button type="button" class="nav-link w-full" :class="{ 'nav-link-active': isMenuActive('config') }" @click.stop="toggleMenu('config')">
             <i class="fas fa-gear"></i>
             <span>{{ $t('系统配置') }}</span>
-            <i class="fas fa-chevron-down ml-auto text-xs transition-transform duration-200" :class="{ 'rotate-180': expanded.has('config') }"></i>
+            <i class="fas fa-chevron-down nav-link-caret" :class="{ 'rotate-180': expanded.has('config') }"></i>
           </button>
-          <div v-show="expanded.has('config')" class="mt-1 ml-4 pl-3 border-l-2 border-slate-200 space-y-1">
+          <div v-show="expanded.has('config')" class="nav-submenu">
             <router-link
               v-for="item in configGroups"
               :key="item.id"

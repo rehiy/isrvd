@@ -255,7 +255,7 @@ export default toNative(App)
             :aria-expanded="portal.copilot.sidebarOpen"
             :disabled="loadingAssistant || (!!assistant && !portal.copilot.sidebarReady)"
             :aria-busy="loadingAssistant"
-            class="btn btn-ghost px-4 py-2 text-sm gap-2"
+            class="btn btn-ghost px-4 py-2 gap-2"
             :class="portal.copilot.sidebarOpen
               ? 'text-primary-600 bg-primary-50 hover:bg-primary-100'
               : 'text-slate-600 hover:text-primary-600 hover:bg-primary-50'"

@@ -88,7 +88,7 @@ export default toNative(ChmodModal)
           >
             <span class="flex flex-1 items-baseline justify-between gap-2 sm:flex-col sm:items-start sm:gap-0.5">
               <span class="text-sm font-semibold text-slate-800">{{ preset.mode }}</span>
-              <span class="text-xs text-slate-500">{{ preset.symbolic }}</span>
+              <span class="subtitle">{{ preset.symbolic }}</span>
             </span>
             <i class="fas fa-check invisible w-3 shrink-0 text-xs text-primary-700 group-data-[selected=true]:visible" aria-hidden="true"></i>
           </button>

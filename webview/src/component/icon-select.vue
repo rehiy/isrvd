@@ -138,7 +138,7 @@ export default toNative(IconSelect)
     <button
       :id="id"
       type="button"
-      class="input form-control flex items-center gap-2 cursor-pointer hover:border-primary-400 transition-colors min-w-0"
+      class="input form-control inline-info cursor-pointer hover:border-primary-400 transition-colors"
       :disabled="disabled"
       :title="$t(modelValue || placeholder)"
       @click="openModal"

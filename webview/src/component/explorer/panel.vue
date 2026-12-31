@@ -499,7 +499,7 @@ export default toNative(ExplorerPanel)
             </thead>
             <tbody class="data-table-body">
               <tr v-for="file in filteredFiles" :key="file.path" class="data-table-row">
-                <td v-if="canSelect" class="px-4 py-3 w-12">
+                <td v-if="canSelect" class="td w-12">
                   <label class="check-label" :title="$t('选择 {0}', file.name)">
                     <input type="checkbox" class="rounded border-slate-300 text-primary-500 focus:ring-primary-500" :aria-label="$t('选择 {0}', file.name)" :checked="isSelected(file)" @change="toggleFileSelection(file)" />
                   </label>
@@ -518,20 +518,20 @@ export default toNative(ExplorerPanel)
                     </div>
                   </div>
                 </td>
-                <td class="px-4 py-3">
+                <td class="td">
                   <span v-if="!file.isDir" class="text-sm text-slate-600">{{ formatFileSize(file.size) }}</span>
                   <button v-else-if="adapter.dirSize" type="button" class="btn btn-ghost btn-sm" :title="$t('计算大小')" :disabled="calculatingDirs.has(fileOpenPath(file))" :aria-busy="calculatingDirs.has(fileOpenPath(file))" @click="calcDirSize(file)">
                     <i v-if="calculatingDirs.has(fileOpenPath(file))" class="fas fa-spinner fa-spin" aria-hidden="true"></i>{{ $t('计算大小') }}
                   </button>
                   <span v-if="file.isDir && calculatedDirs.has(fileOpenPath(file))" class="block text-sm text-slate-600">{{ formatFileSize(file.size) }}</span>
                 </td>
-                <td class="px-4 py-3">
+                <td class="td">
                   <code class="px-2 py-1 bg-slate-100 rounded-lg text-xs text-slate-700 font-mono">{{ file.mode }}</code>
                 </td>
-                <td class="px-4 py-3">
+                <td class="td">
                   <span class="text-sm text-slate-600 whitespace-nowrap">{{ formatModTime(file.modTime) }}</span>
                 </td>
-                <td class="px-4 py-3">
+                <td class="td">
                   <div class="table-actions">
                     <template v-if="file.isDir">
                       <button v-if="can.list" class="btn-icon btn-icon-slate" :title="$t('进入目录')" :aria-label="$t('进入目录')" @click="navigate(fileOpenPath(file))">
@@ -590,11 +590,11 @@ export default toNative(ExplorerPanel)
             </div>
             <div class="card-prop">
               <span class="prop-label">{{ $t('修改时间') }}</span>
-              <span class="text-xs text-slate-500">{{ formatModTime(file.modTime) }}</span>
+              <span class="prop-value">{{ formatModTime(file.modTime) }}</span>
             </div>
             <div class="card-prop-start">
               <span class="prop-label-start">{{ $t('权限') }}</span>
-              <code class="text-xs bg-slate-100 px-2 py-0.5 rounded-lg font-mono text-slate-700">{{ file.mode }}</code>
+              <code class="code-chip bg-slate-100 text-slate-700">{{ file.mode }}</code>
             </div>
             <div v-if="file.isDir && adapter.dirSize" class="card-prop-start">
               <span class="prop-label-start">{{ $t('大小') }}</span>

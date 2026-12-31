@@ -132,7 +132,7 @@ export default toNative(RenameModal)
           >
         </div>
         <p class="form-help">
-          {{ $t('以') }} <code class="bg-slate-100 px-1 rounded">/</code> {{ $t('结尾 → 移入该目录并保持原名；否则 → 完整目标路径（仅单文件）') }}
+          {{ $t('以') }} <code class="code-inline">/</code> {{ $t('结尾 → 移入该目录并保持原名；否则 → 完整目标路径（仅单文件）') }}
           {{ $t('例如：') }}<code>{{ files.length > 1 ? '/backup/' : 'new.txt, /backup/new.txt, /backup/' }}</code>
         </p>
       </div>

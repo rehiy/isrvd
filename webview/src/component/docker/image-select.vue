@@ -167,8 +167,8 @@ export default toNative(ImageSelect)
               <i class="text-xs" :class="domainIcon(group.domain)"></i>
             </div>
             <div class="flex-1 min-w-0">
-              <div class="text-sm font-medium text-slate-700 truncate">{{ img.repoTags?.[0] || img.shortId }}</div>
-              <div class="text-xs text-slate-400">{{ img.shortId }} · {{ formatSize(img.size) }}</div>
+              <div class="item-title-sm">{{ img.repoTags?.[0] || img.shortId }}</div>
+              <div class="item-subtitle">{{ img.shortId }} · {{ formatSize(img.size) }}</div>
             </div>
             <i v-if="isSelected(selectableTag(img))" class="fas fa-check text-primary-500 text-xs" aria-hidden="true"></i>
           </button>

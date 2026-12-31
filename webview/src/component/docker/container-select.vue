@@ -88,8 +88,8 @@ export default toNative(ContainerSelect)
               <i class="fas fa-cube text-xs"></i>
             </div>
             <div class="flex-1 min-w-0">
-              <div class="text-sm font-medium text-slate-700 truncate">{{ c.name }}</div>
-              <div class="text-xs text-slate-400 truncate">
+              <div class="item-title-sm">{{ c.name }}</div>
+              <div class="item-subtitle">
                 <i :class="['fas fa-circle text-[6px] mr-1', stateColor(c.state)]"></i>
                 {{ c.state }} · {{ c.id }}
               </div>

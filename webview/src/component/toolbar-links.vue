@@ -20,7 +20,7 @@ export default toNative(ToolbarLinks)
 <template>
   <!-- 桌面端：横向按钮列表 -->
   <div class="hidden md:flex items-center gap-2 overflow-x-auto ml-auto mr-2">
-    <a v-for="link in portal.toolbarLinks" :key="link.url" :href="link.url" target="_blank" rel="noopener noreferrer" class="btn btn-ghost px-4 py-2 text-sm gap-2 whitespace-nowrap">
+    <a v-for="link in portal.toolbarLinks" :key="link.url" :href="link.url" target="_blank" rel="noopener noreferrer" class="btn btn-ghost px-4 py-2 gap-2 whitespace-nowrap">
       <i v-if="link.icon" :class="link.icon.includes(' ') ? link.icon : `fas ${link.icon}`"></i>
       <span class="whitespace-nowrap">{{ $t(link.label) }}</span>
     </a>
