@@ -39,6 +39,7 @@ class UploadZone extends Vue {
         }
     }
 
+    // 拖入时显示提示；用计数忽略子元素之间的切换
     onDragEnter(e: DragEvent) {
         if (!this.enabled) {
             return
@@ -48,6 +49,7 @@ class UploadZone extends Vue {
         this.dragOver = true
     }
 
+    // 允许在此处放下文件
     onDragOver(e: DragEvent) {
         if (!this.enabled) {
             return
@@ -55,6 +57,7 @@ class UploadZone extends Vue {
         e.preventDefault()
     }
 
+    // 完全离开区域后隐藏提示
     onDragLeave(e: DragEvent) {
         if (!this.enabled) {
             return
@@ -67,6 +70,7 @@ class UploadZone extends Vue {
         }
     }
 
+    // 收集拖入的文件和目录并交给上传组件。
     async onDrop(e: DragEvent) {
         if (!this.enabled) {
             return

@@ -22,6 +22,7 @@ class LocaleSwitch extends Vue {
     get currentLabel() { return this.portal.localeMeta.label }
 
     // ─── 方法 ───
+    // 切换界面语言
     async select(code: string) {
         this.open = false
         if (!await this.portal.setLocale(code)) {

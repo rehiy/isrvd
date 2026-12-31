@@ -18,6 +18,7 @@ class PageSearch extends Vue {
 
     private unbindTypeToSearchFocus: (() => void) | null = null
 
+    // 搜索词，写入时通知父组件
     get value() {
         return this.modelValue
     }
@@ -26,6 +27,7 @@ class PageSearch extends Vue {
         this.$emit('update:modelValue', value)
     }
 
+    // 组合搜索框样式，聚焦边框随主题色变化。
     get inputClass() {
         const focusClass = {
             primary: 'focus:ring-primary-500',
@@ -42,6 +44,7 @@ class PageSearch extends Vue {
         return [this.widthClass, focusClass]
     }
 
+    // 供快捷键定位搜索框的标记
     get searchAttr() {
         return this.searchKey || undefined
     }

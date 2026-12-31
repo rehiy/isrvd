@@ -20,14 +20,17 @@ class NodeSwitcher extends Vue {
 
     // ─── 计算属性 ───
 
+    // 可切换的节点
     get activeNodes() {
         return this.portal.nodes.filter(n => n.status === 'active')
     }
 
+    // 当前是否在查看子节点
     get viewingNode() {
         return this.portal.currentNodeId !== ''
     }
 
+    // 当前节点的显示名称
     get label() {
         if (!this.viewingNode) {
             return this.$t('中控')
@@ -36,6 +39,7 @@ class NodeSwitcher extends Vue {
     }
 
     // ─── 监听器 ───
+    // 展开时刷新节点列表
     @Watch('menuOpen')
     onMenuOpenChange(open: boolean) {
         if (open) {
@@ -43,11 +47,8 @@ class NodeSwitcher extends Vue {
         }
     }
 
-    mounted() {
-        this.portal.nodeLoad(true)
-    }
-
     // ─── 方法 ───
+    // 切换节点；详情页或目标节点无权访问的页面回到概览
     select(id: string) {
         this.menuOpen = false
         if (id === this.portal.currentNodeId) {
@@ -57,6 +58,11 @@ class NodeSwitcher extends Vue {
         const resetPage = Object.keys(this.$route.params).length > 0 || !canAccessRoute(this.$route, undefined, id)
         const hash = resetPage ? '#/overview' : window.location.hash
         switchNode(id, hash)
+    }
+
+    // ─── 生命周期 ───
+    mounted() {
+        this.portal.nodeLoad(true)
     }
 }
 

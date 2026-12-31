@@ -25,6 +25,7 @@ export function remoteListResult(payload?: RemoteListPayload | null): ListResult
     }
 }
 
+// 将 rwx 形式的权限字符串转换为八进制表示。
 function modeToOctal(mode: string): string {
     if (mode.length < 10) {
         return ''

@@ -5,6 +5,7 @@ import { configGroups, usePortal } from '@/stores'
 
 import { canAccessRoute } from '@/router'
 
+// 各菜单对应的路径前缀
 const MENU_PREFIXES = {
     local: '/local/',
     apisix: '/apisix/',
@@ -18,6 +19,7 @@ const MENU_PREFIXES = {
 } as const
 
 type Menu = keyof typeof MENU_PREFIXES
+// 可展开的菜单
 const menus = Object.keys(MENU_PREFIXES) as Menu[]
 
 @Component({
@@ -25,20 +27,31 @@ const menus = Object.keys(MENU_PREFIXES) as Menu[]
 })
 class NavigationBar extends Vue {
     portal = usePortal()
+
+    // ─── Props ───
     @Prop({ type: Boolean, default: false }) readonly collapsed!: boolean
     @Prop({ type: Boolean, default: false }) readonly mobileOpen!: boolean
+
+    // ─── Refs ───
     @Ref readonly mobileCloseRef!: HTMLButtonElement
 
+    // ─── 数据属性 ───
     isDesktop = window.innerWidth >= 1024
 
+    expanded = new Set<Menu>()
+
+    // ─── 计算属性 ───
+    // 桌面端侧栏是否收起
     get desktopCollapsed() {
         return this.isDesktop && this.collapsed
     }
 
+    // 有权查看的配置分组
     get configGroups() {
         return configGroups.filter(item => this.canView(`/system/config/${item.id}`))
     }
 
+    // 有权查看的 APISIX 菜单
     get apisixLinks() {
         const links = [
             { path: '/apisix/routes', label: '路由', icon: 'fa-route' },
@@ -51,24 +64,23 @@ class NavigationBar extends Vue {
         return links.filter(link => this.canView(link.path))
     }
 
-    expanded = new Set<Menu>()
-
-    canView(path: string) {
-        return canAccessRoute(this.$router.resolve(path), this.portal.hasPerm)
-    }
-
+    // 是否显示单机部署入口
     get composeDeployVisible() {
         return this.portal.hasPerm('POST /api/compose/docker')
     }
 
+    // 是否显示 Swarm 部署入口
     get composeSwarmVisible() {
         return this.portal.hasPerm('POST /api/compose/swarm')
     }
 
+    // 是否显示 Compose 菜单
     get composeVisible() {
         return this.composeDeployVisible || this.composeSwarmVisible
     }
 
+    // ─── 监听器 ───
+    // 进入某个模块时展开对应菜单
     @Watch('$route.path', { immediate: true })
     onRoutePathChange(path: string, previousPath = '') {
         if (this.desktopCollapsed) {
@@ -82,14 +94,31 @@ class NavigationBar extends Vue {
         }
     }
 
+    // 移动端菜单打开后聚焦关闭按钮
+    @Watch('mobileOpen')
+    onMobileOpenChange(open: boolean) {
+        if (open) {
+            void this.$nextTick(() => this.mobileCloseRef?.focus({ preventScroll: true }))
+        }
+    }
+
+    // ─── 方法 ───
+    // 判断是否有权访问指定路径
+    canView(path: string) {
+        return canAccessRoute(this.$router.resolve(path), this.portal.hasPerm)
+    }
+
+    // 当前路径是否属于指定前缀
     isActive(prefix: string) {
         return this.$route.path.startsWith(prefix)
     }
 
+    // 当前页面是否属于指定菜单
     isMenuActive(menu: Menu) {
         return this.isActive(MENU_PREFIXES[menu])
     }
 
+    // 展开或收起菜单；侧栏收起时先展开侧栏
     toggleMenu(menu: Menu) {
         if (this.desktopCollapsed) {
             this.$emit('update:collapsed', false)
@@ -101,19 +130,14 @@ class NavigationBar extends Vue {
         }
     }
 
-    @Watch('mobileOpen')
-    onMobileOpenChange(open: boolean) {
-        if (open) {
-            void this.$nextTick(() => this.mobileCloseRef?.focus({ preventScroll: true }))
-        }
-    }
-
+    // 关闭移动端侧栏
     closeMobileSidebar() {
         if (this.mobileOpen) {
             this.$emit('update:mobileOpen', false)
         }
     }
 
+    // 窗口变化时更新布局，切换到桌面端后关闭移动端侧栏
     handleResize() {
         this.isDesktop = window.innerWidth >= 1024
         if (this.isDesktop) {

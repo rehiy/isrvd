@@ -19,6 +19,7 @@ class CopilotRoot extends Vue {
     @Setup(() => ({ default: new HttpAgent({ url: absUrl('copilot/agui') }) }))
     readonly agents!: { default: HttpAgent }
 
+    // 对话请求的语言与认证头
     requestHeaders(): Record<string, string> {
         const headers: Record<string, string> = { 'Accept-Language': this.portal.locale }
         if (this.portal.token) {
@@ -27,6 +28,7 @@ class CopilotRoot extends Vue {
         return headers
     }
 
+    // 记录并提示对话错误
     onError(event: { error: Error }) {
         console.error('[copilot]', event.error)
         this.portal.showNotification('error', this.portal.t('Copilot 未能生成回复，请检查模型配置或稍后再试。'))

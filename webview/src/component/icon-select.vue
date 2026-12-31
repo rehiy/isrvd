@@ -18,6 +18,7 @@ interface IconCategory {
     count: number
 }
 
+// 图标列表及分类，加载组件时整理一次
 const { ALL_ICONS, CATEGORIES } = (() => {
     // 构建图标名→分类映射
     const iconCategoryMap = new Map<string, string>()
@@ -68,18 +69,17 @@ class IconSelect extends Vue {
     activeCategory = ''
     categoryExpanded = false
 
-    get categories(): IconCategory[] {
-        return CATEGORIES
-    }
-
+    // 当前显示的分类，收起时只显示前几个
     get visibleCategories(): IconCategory[] {
         return this.categoryExpanded ? CATEGORIES : CATEGORIES.slice(0, 7)
     }
 
+    // 是否还有未显示的分类
     get hasMoreCategories(): boolean {
         return CATEGORIES.length > 7
     }
 
+    // 返回匹配搜索词或当前分类的图标。
     get filteredIcons(): FaIcon[] {
         const q = this.searchQuery.trim().toLowerCase()
         let result = ALL_ICONS
@@ -97,6 +97,7 @@ class IconSelect extends Vue {
         return result
     }
 
+    // 禁用时关闭弹窗
     @Watch('disabled')
     onDisabledChange(disabled: boolean) {
         if (disabled) {
@@ -104,6 +105,7 @@ class IconSelect extends Vue {
         }
     }
 
+    // 重置筛选条件并打开弹窗
     openModal() {
         this.searchQuery = ''
         this.activeCategory = ''
@@ -111,11 +113,13 @@ class IconSelect extends Vue {
         this.isOpen = true
     }
 
+    // 选中图标并关闭弹窗
     selectIcon(icon: FaIcon) {
         this.$emit('update:modelValue', icon.name)
         this.isOpen = false
     }
 
+    // 切换分类，再次点击取消筛选
     setCategory(key: string) {
         if (this.activeCategory === key) {
             this.activeCategory = ''

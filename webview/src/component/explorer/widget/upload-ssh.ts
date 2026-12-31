@@ -47,6 +47,7 @@ export const shouldIgnoreUploadEntry = (name: string): boolean => {
     return false
 }
 
+// 排除已取消的空节点
 const isUploadNode = (node: UploadNode | null): node is UploadNode => node !== null
 
 /** 递归收集 FileSystemEntry，构建上传树（不创建服务器目录） */

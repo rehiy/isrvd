@@ -21,6 +21,7 @@ import UserMenu from '@/component/user-menu.vue'
 
 import AuthLogin from '@/views/account/login.vue'
 
+// 按需加载节点切换组件
 const NodeSwitcher = defineAsyncComponent(() => import('@/component/node-switcher.vue'))
 
 @Component({
@@ -28,10 +29,78 @@ const NodeSwitcher = defineAsyncComponent(() => import('@/component/node-switche
 })
 class App extends Vue {
     portal = usePortal()
+
+    @Ref readonly headerRef!: HTMLElement
+    @Ref readonly mobileMenuButton!: HTMLButtonElement
+
     sidebarCollapsed = false
     mobileMenuOpen = false
     retrying = false
 
+    assistant: typeof import('@/component/copilot/index.vue')['default'] | null = null
+    loadingAssistant = false
+
+    // 浏览器标签页标题，登录前不显示站点名称
+    get browserTitle() {
+        if (!this.portal.username || !this.portal.permissionsLoaded) {
+            return 'iSrvd'
+        }
+        const title = this.portal.title.trim() || 'iSrvd'
+        const page = this.$route.meta.title
+        return typeof page === 'string' && page ? `${title} · ${this.$t(page)}` : title
+    }
+
+    // 是否可使用 AI 助手
+    get hasCopilot() {
+        return !!this.portal.username && this.portal.permissionsLoaded
+            && this.portal.hasPerm('POST /api/copilot/agui')
+    }
+
+    // 是否可切换节点
+    get canSwitchNodes() {
+        return this.portal.permissionsLoaded && this.portal.hasPerm(NODE_LIST_PERM)
+    }
+
+    // 当前页面是否已无权访问
+    get shouldRedirect() {
+        return this.portal.permissionsLoaded && !canAccessRoute(this.$route, this.portal.hasPerm)
+    }
+
+    // 同步浏览器标签页标题
+    @Watch('browserTitle', { immediate: true })
+    onBrowserTitleChange(title: string) {
+        document.title = title
+    }
+
+    // 切换账号或权限变化后卸载 AI 助手
+    @Watch('portal.sessionVersion')
+    @Watch('hasCopilot')
+    resetAssistant() {
+        this.assistant = null
+        this.loadingAssistant = false
+    }
+
+    // 无权访问当前页面时返回概览
+    @Watch('shouldRedirect', { immediate: true })
+    async redirectIfForbidden(shouldRedirect: boolean) {
+        if (shouldRedirect) {
+            await this.$router.replace('/overview')
+        }
+    }
+
+    // 移动端菜单关闭后把焦点还给菜单按钮
+    @Watch('mobileMenuOpen')
+    onMobileMenuChange(open: boolean) {
+        if (!open) {
+            void this.$nextTick(() => {
+                if (this.mobileMenuButton?.getClientRects().length) {
+                    this.mobileMenuButton.focus({ preventScroll: true })
+                }
+            })
+        }
+    }
+
+    // 启动数据加载失败后重试
     async retryBootstrap() {
         if (this.retrying) {
             return
@@ -44,38 +113,7 @@ class App extends Vue {
         }
     }
 
-    @Ref readonly headerRef!: HTMLElement
-    @Ref readonly mobileMenuButton!: HTMLButtonElement
-
-    get browserTitle() {
-        if (!this.portal.username || !this.portal.permissionsLoaded) {
-            return 'iSrvd'
-        }
-        const title = this.portal.title.trim() || 'iSrvd'
-        const page = this.$route.meta.title
-        return typeof page === 'string' && page ? `${title} · ${this.$t(page)}` : title
-    }
-
-    @Watch('browserTitle', { immediate: true })
-    onBrowserTitleChange(title: string) {
-        document.title = title
-    }
-
-    get hasCopilot() {
-        return !!this.portal.username && this.portal.permissionsLoaded
-            && this.portal.hasPerm('POST /api/copilot/agui')
-    }
-
-    assistant: typeof import('@/component/copilot/index.vue')['default'] | null = null
-    loadingAssistant = false
-
-    @Watch('portal.sessionVersion')
-    @Watch('hasCopilot')
-    resetAssistant() {
-        this.assistant = null
-        this.loadingAssistant = false
-    }
-
+    // 切换 Copilot 侧栏；首次使用时才加载组件，会话变化后丢弃加载结果。
     async toggleAssistant() {
         if (!this.hasCopilot || this.loadingAssistant) {
             return
@@ -102,21 +140,7 @@ class App extends Vue {
         }
     }
 
-    get canSwitchNodes() {
-        return this.portal.permissionsLoaded && this.portal.hasPerm(NODE_LIST_PERM)
-    }
-
-    get shouldRedirect() {
-        return this.portal.permissionsLoaded && !canAccessRoute(this.$route, this.portal.hasPerm)
-    }
-
-    @Watch('shouldRedirect', { immediate: true })
-    async redirectIfForbidden(shouldRedirect: boolean) {
-        if (shouldRedirect) {
-            await this.$router.replace('/overview')
-        }
-    }
-
+    // 打开移动端菜单，并收起 AI 助手侧栏
     openMobileMenu() {
         if (this.portal.copilot.sidebarOpen) {
             this.portal.copilot.toggleSidebar()
@@ -124,17 +148,7 @@ class App extends Vue {
         this.mobileMenuOpen = true
     }
 
-    @Watch('mobileMenuOpen')
-    onMobileMenuChange(open: boolean) {
-        if (!open) {
-            void this.$nextTick(() => {
-                if (this.mobileMenuButton?.getClientRects().length) {
-                    this.mobileMenuButton.focus({ preventScroll: true })
-                }
-            })
-        }
-    }
-
+    // 键盘聚焦到被顶栏或工具栏遮挡的控件时，滚动页面使其露出。
     keepFocusVisible(event: FocusEvent) {
         const target = event.target
         const main = event.currentTarget

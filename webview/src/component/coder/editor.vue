@@ -15,6 +15,7 @@ import { EditorView } from 'codemirror'
 import { Codemirror } from 'vue-codemirror'
 import { Component, Prop, Vue, toNative } from 'vue-facing-decorator'
 
+// 各语言的语法支持
 const LANGUAGE_EXTENSIONS = {
     css: css(),
     go: go(),
@@ -31,6 +32,7 @@ const LANGUAGE_EXTENSIONS = {
     yaml: yaml(),
 }
 
+// 文件扩展名对应的语言
 const FILE_LANGUAGES: Record<string, keyof typeof LANGUAGE_EXTENSIONS> = {
     css: 'css',
     go: 'go',
@@ -56,6 +58,7 @@ const FILE_LANGUAGES: Record<string, keyof typeof LANGUAGE_EXTENSIONS> = {
     yml: 'yaml',
 }
 
+// 语法高亮配色
 const SYNTAX_HIGHLIGHTING = syntaxHighlighting(HighlightStyle.define([
     { tag: [tags.meta, tags.comment], color: 'var(--syntax-muted, #64748b)' },
     { tag: tags.keyword, color: 'var(--syntax-keyword, #7e22ce)' },
@@ -86,6 +89,7 @@ class CodeEditor extends Vue {
     @Prop({ type: Boolean, default: false }) readonly disabled!: boolean
     @Prop({ type: Boolean, default: true }) readonly lineWrapping!: boolean
 
+    // 编辑器内容，写入时通知父组件
     get content() {
         return this.modelValue
     }
@@ -94,6 +98,7 @@ class CodeEditor extends Vue {
         this.$emit('update:modelValue', value)
     }
 
+    // 按显式语言或文件后缀组装 CodeMirror 扩展。
     get extensions() {
         const suffix = this.filename.toLowerCase().split('.').pop() || ''
         const language = this.language || (Object.prototype.hasOwnProperty.call(FILE_LANGUAGES, suffix) ? FILE_LANGUAGES[suffix] : '')

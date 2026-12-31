@@ -15,6 +15,7 @@ class LogControls extends Vue {
         { value: '1000', label: '显示 1000 行', short: '1000 行' },
     ]
 
+    // 连接按钮的文案
     get connectionAction() {
         return this.active ? '停止' : '连接'
     }

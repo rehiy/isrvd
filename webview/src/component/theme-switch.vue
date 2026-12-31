@@ -19,6 +19,7 @@ class ThemeSwitch extends Vue {
     modes = THEME_MODES.map(code => ({ code, ...THEME_META[code] }))
 
     // ─── 方法 ───
+    // 切换主题
     select(mode: ThemeMode) {
         setThemeMode(mode)
         this.mode = mode

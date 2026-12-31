@@ -22,6 +22,7 @@ import { useTerminalTool } from '@/component/copilot/terminal-tool'
 import ToolCard from '@/component/copilot/tool-card.vue'
 import ToolProgress from '@/component/copilot/tool-progress.vue'
 
+// 注册 Copilot 的页面上下文、系统提示和前端工具。
 function useChatTools() {
     const portal = usePortal()
     const { t } = portal
@@ -81,6 +82,7 @@ function useChatTools() {
 
     const apiApprovalPreviews = new Map<string, ReturnType<typeof buildAPICardPreview>>()
 
+    // 生成接口调用卡片的目标、参数与提示
     function buildAPICardPreview(args: Partial<CopilotAPIArgs> | undefined, approval: boolean) {
         const preview = previewCopilotAPICall(args ?? {})
         const node = portal.currentNodeId
@@ -97,6 +99,7 @@ function useChatTools() {
         }
     }
 
+    // 渲染接口调用卡片；待确认的调用固定使用首次预览，避免确认前内容变化
     function renderAPICard({ args, status, result, respond, toolCallId }: {
         args?: Partial<CopilotAPIArgs>
         status: string
@@ -164,49 +167,32 @@ function useChatTools() {
     expose: [],
 })
 class CopilotChat extends Vue {
-    @Prop({ type: Boolean, default: false }) readonly defaultOpen!: boolean
     @Setup(useChatTools) readonly portal!: ReturnType<typeof usePortal>
+
+    @Prop({ type: Boolean, default: false }) readonly defaultOpen!: boolean
+
+    @Ref readonly host!: HTMLElement
+
     // 整个侧栏避让软键盘，避免消息被输入区盖住。
     @Setup(() => {
         const { isKeyboardOpen, keyboardHeight } = useKeyboardHeight()
         return computed(() => isKeyboardOpen.value ? keyboardHeight.value : 0)
     }) readonly keyboardOffset!: number
-    @Ref readonly host!: HTMLElement
     draft = ''
 
+    // 当前页面标题，显示在助手顶部
     get pageTitle() {
         const title = this.$route.meta.title
         return typeof title === 'string' && title ? this.$t(title) : 'iSrvd'
     }
 
+    // 按权限筛选的建议问题
     get prompts() {
         return [
             { icon: 'fa-regular fa-compass', text: '这个页面可以做什么？' },
             { icon: 'fas fa-chart-line', text: '查看服务器的资源占用', permission: 'GET /api/monitor/host' },
             { icon: 'fas fa-cubes', text: '检查有没有异常的容器', permission: 'GET /api/docker/containers' },
         ].filter(item => !item.permission || this.portal.hasPerm(item.permission))
-    }
-
-    async insertPrompt(text: string) {
-        this.draft = this.draft ? `${this.draft}\n${text}` : text
-        await this.$nextTick()
-        this.host.querySelector('textarea')?.focus()
-    }
-
-    // SDK 通过监听器判断操作是否可用，欢迎页即使未启用附件或语音也会提供回调。
-    inputEvents(input: CopilotSidebarWelcomeScreenInputSlotProps) {
-        return {
-            'onUpdate:modelValue': input.onUpdateModelValue,
-            onSubmitMessage: input.onSubmitMessage,
-            onStop: input.canStop ? input.onStop : undefined,
-            onAddFile: input.canAddFile ? input.onAddFile : undefined,
-            ...(input.canTranscribe && {
-                onStartTranscribe: input.onStartTranscribe,
-                onCancelTranscribe: input.onCancelTranscribe,
-                onFinishTranscribe: input.onFinishTranscribe,
-                onFinishTranscribeWithAudio: input.onFinishTranscribeWithAudio,
-            }),
-        }
     }
 
     // SDK 将 labels 声明为英文字面量，运行时接受本地化字符串。
@@ -237,6 +223,29 @@ class CopilotChat extends Vue {
             sidebarLabel: t('AI 助手'),
             modalHeaderTitle: `iSrvd ${t('AI 助手')}`,
         } as unknown as Partial<CopilotChatLabels>
+    }
+
+    // 将建议问题填入输入框并聚焦
+    async insertPrompt(text: string) {
+        this.draft = this.draft ? `${this.draft}\n${text}` : text
+        await this.$nextTick()
+        this.host.querySelector('textarea')?.focus()
+    }
+
+    // SDK 通过监听器判断操作是否可用，欢迎页即使未启用附件或语音也会提供回调。
+    inputEvents(input: CopilotSidebarWelcomeScreenInputSlotProps) {
+        return {
+            'onUpdate:modelValue': input.onUpdateModelValue,
+            onSubmitMessage: input.onSubmitMessage,
+            onStop: input.canStop ? input.onStop : undefined,
+            onAddFile: input.canAddFile ? input.onAddFile : undefined,
+            ...(input.canTranscribe && {
+                onStartTranscribe: input.onStartTranscribe,
+                onCancelTranscribe: input.onCancelTranscribe,
+                onFinishTranscribe: input.onFinishTranscribe,
+                onFinishTranscribeWithAudio: input.onFinishTranscribeWithAudio,
+            }),
+        }
     }
 
     unmounted() {

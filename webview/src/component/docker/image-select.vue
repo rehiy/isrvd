@@ -25,6 +25,7 @@ class ImageSelect extends Vue {
 
     domainColor = stringColor
 
+    // 从镜像名称中取仓库域名
     domainOf(repoTag: string) {
         if (!repoTag) {
             return this.$t('本地镜像')
@@ -39,6 +40,7 @@ class ImageSelect extends Vue {
         return 'docker.io'
     }
 
+    // 返回镜像仓库域名对应的图标。
     domainIcon(domain: string) {
         if (domain === 'docker.io') {
             return 'fa-docker fab'
@@ -64,6 +66,7 @@ class ImageSelect extends Vue {
         return 'fa-server fas'
     }
 
+    // 返回镜像仓库域名的显示名称，未知域名原样返回。
     domainLabel(domain: string) {
         if (domain === 'docker.io') {
             return 'Docker Hub'
@@ -86,6 +89,7 @@ class ImageSelect extends Vue {
         return domain
     }
 
+    // 格式化镜像大小
     formatSize(bytes: number) {
         if (!bytes) {
             return ''
@@ -99,10 +103,12 @@ class ImageSelect extends Vue {
         return (bytes / (1024 * 1024 * 1024)).toFixed(1) + ' GB'
     }
 
+    // 按标签搜索镜像
     matchingImages(query: string) {
         return query ? this.images.filter(img => img.repoTags?.some(t => t.toLowerCase().includes(query))) : this.images
     }
 
+    // 按仓库域名分组匹配的镜像，Docker Hub 排在最前。
     groupedBy(query: string): ImageGroup[] {
         const groups: Record<string, ImageGroup> = Object.create(null)
         for (const img of this.matchingImages(query)) {
@@ -126,6 +132,7 @@ class ImageSelect extends Vue {
         })
     }
 
+    // 镜像的首个有效标签，没有时不可选
     selectableTag(image: DockerImageInfo) {
         const tag = image.repoTags?.[0]
         return tag && tag !== '<none>:<none>' ? tag : null

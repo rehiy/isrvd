@@ -18,20 +18,25 @@ class DeleteModal extends Vue {
     adapter: ExplorerAdapter | null = null
     files: FileInfo[] = []
 
+    // 待删除项中是否包含目录
     get hasDir() { return this.files.some(f => f.isDir) }
+    // 删除对象的说明
     get targetText() {
         return this.files.length > 1
             ? this.$t('选中的 {0} 项', this.files.length)
             : (this.files[0]?.name || '')
     }
+    // 待删除的文件名列表
     get previewText() { return this.files.map(f => f.name).join('、') }
 
+    // 打开弹窗，支持单个或多个文件
     show(adapter: ExplorerAdapter, target: FileInfo | FileInfo[]) {
         this.adapter = adapter
         this.files = Array.isArray(target) ? target : [target]
         this.isOpen = true
     }
 
+    // 分批删除文件
     async handleConfirm() {
         if (this.modalLoading || this.files.length === 0 || !this.adapter) {
             return

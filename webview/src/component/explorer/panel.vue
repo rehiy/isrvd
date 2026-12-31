@@ -39,6 +39,8 @@ import UploadZone from './widget/upload-zone.vue'
 import Upload from './widget/upload.vue'
 import ZipModal from './widget/zip-modal.vue'
 
+import PageState from '@/component/page-state.vue'
+
 @Component({
     expose: ['refresh', 'navigate'],
     emits: ['path-change'],
@@ -46,17 +48,18 @@ import ZipModal from './widget/zip-modal.vue'
         Upload, ChmodModal, RenameModal, ModifyModal,
         PreviewModal, DeleteModal, CreateModal,
         ZipModal, UnzipModal, MkdirRow, UploadZone, PageSearch,
+        PageState
     },
 })
 class ExplorerPanel extends Vue {
+    portal = usePortal()
+
     @Prop({ required: true }) adapter!: ExplorerAdapter
     @Prop({ default: '/' }) initialPath!: string
     @Prop({ default: false }) stickyToolbar!: boolean
     @Prop({ default: false }) showSearch!: boolean
     @Prop({ default: false }) showBatchOps!: boolean
     @Prop({ default: false }) showMobileView!: boolean
-
-    portal = usePortal()
 
     @Ref readonly uploadRef!: InstanceType<typeof Upload>
     @Ref readonly uploadZoneRef!: InstanceType<typeof UploadZone>
@@ -89,10 +92,7 @@ class ExplorerPanel extends Vue {
     isEditableFile = isEditableFile
     isPreviewableFile = isPreviewableFile
 
-    formatModTime(modTime: string | number): string {
-        return typeof modTime === 'number' ? formatUnixTime(modTime) : formatTime(modTime)
-    }
-
+    // 按搜索词过滤后的文件
     get filteredFiles(): FileInfo[] {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -105,6 +105,7 @@ class ExplorerPanel extends Vue {
         )
     }
 
+    // 当前路径的面包屑
     get pathParts(): { label: string; path: string }[] {
         if (!this.currentPath || this.currentPath === '/') {
             return []
@@ -115,30 +116,37 @@ class ExplorerPanel extends Vue {
         }))
     }
 
+    // 当前后端支持的操作
     get can() { return this.adapter.can ?? {} }
+
+    // 是否提供批量选择
     get canSelect(): boolean { return !!(this.showBatchOps && (this.can.remove || this.can.rename)) }
+
+    // 已选路径集合，便于快速查找
     private get selectedPathSet() { return new Set(this.selectedPaths) }
+
+    // 当前可见文件是否全部选中
     get allVisibleSelected(): boolean {
         return this.filteredFiles.length > 0 && this.filteredFiles.every(f => this.selectedPathSet.has(f.path))
     }
+
+    // 当前可见文件是否部分选中
     get partiallyVisibleSelected(): boolean {
         return !this.allVisibleSelected && this.filteredFiles.some(f => this.selectedPathSet.has(f.path))
     }
+
+    // 已选中的文件
     get selectedFiles(): FileInfo[] { return this.files.filter(f => this.selectedPathSet.has(f.path)) }
+
+    // 已选中的文件数
     get selectedCount(): number { return this.selectedPaths.length }
 
-    mounted() {
-        this.currentPath = this.initialPath || '/'
-        this.loadFiles()
+    // 格式化修改时间，兼容时间戳与字符串
+    formatModTime(modTime: string | number): string {
+        return typeof modTime === 'number' ? formatUnixTime(modTime) : formatTime(modTime)
     }
 
-    unmounted() {
-        this.loadGeneration++
-        if (this.refreshDebounceTimer) {
-            clearTimeout(this.refreshDebounceTimer)
-        }
-    }
-
+    // 加载目录并按目录优先、名称升序排列，只采用最近一次请求的结果。
     async loadFiles(path?: string) {
         const generation = ++this.loadGeneration
         const target = path ?? this.currentPath
@@ -170,11 +178,13 @@ class ExplorerPanel extends Vue {
         }
     }
 
+    // 清空选择并重新加载当前目录
     refresh() {
         this.clearSelection()
         this.loadFiles()
     }
 
+    // 上传到当前目录或其子目录后合并刷新，期间切换目录则放弃。
     debouncedLoadFiles(destination: string) {
         const visiblePath = this.currentPath
         const path = visiblePath.replace(/\/+$/, '')
@@ -193,31 +203,39 @@ class ExplorerPanel extends Vue {
         }, 300)
     }
 
+    // 进入指定目录
     navigate(path: string) {
         this.cancelMkdir()
         this.clearSelection()
         this.loadFiles(path)
     }
+    // 打开文件时使用的路径，符号链接指向目标
     fileOpenPath(file: FileInfo): string { return file.openPath || resolveLinkOpenPath(file) }
+    // 以实际打开路径构造文件信息
     openFile(file: FileInfo): FileInfo {
         const openPath = this.fileOpenPath(file)
         return openPath === file.path ? file : { ...file, path: openPath }
     }
 
+    // 判断文件是否已选中
     isSelected(file: FileInfo) { return this.selectedPathSet.has(file.path) }
+    // 切换单个文件的选中状态
     toggleFileSelection(file: FileInfo) {
         this.selectedPaths = this.isSelected(file)
             ? this.selectedPaths.filter(p => p !== file.path)
             : [...this.selectedPaths, file.path]
     }
+    // 全选或取消全选当前可见文件
     toggleAllVisible() {
         const paths = new Set(this.filteredFiles.map(f => f.path))
         this.selectedPaths = this.allVisibleSelected
             ? this.selectedPaths.filter(p => !paths.has(p))
             : Array.from(new Set([...this.selectedPaths, ...paths]))
     }
+    // 清空选择
     clearSelection() { this.selectedPaths = [] }
 
+    // 按需计算目录大小，同一目录不重复发起。
     async calcDirSize(file: FileInfo) {
         const openPath = this.fileOpenPath(file)
         if (!file.isDir || !this.adapter.dirSize || this.calculatingDirs.has(openPath)) {
@@ -235,6 +253,7 @@ class ExplorerPanel extends Vue {
         }
     }
 
+    // 下载文件，同一时间只处理一个
     async download(file: FileInfo) {
         if (this.downloadingFile) {
             return
@@ -247,19 +266,22 @@ class ExplorerPanel extends Vue {
         }
     }
 
-    startDelete(file: FileInfo) { this.deleteModalRef?.show(this.adapter, file) }
+    // 打开批量删除弹窗
     startBatchDelete() {
         if (this.selectedCount > 0) {
             this.deleteModalRef?.show(this.adapter, this.selectedFiles)
         }
     }
 
+    // 显示新建目录输入行
     startMkdir() { this.mkdirMode = true }
+    // 收起新建目录输入行，提交中不可取消
     cancelMkdir() {
         if (!this.mkdirLoading) {
             this.mkdirMode = false
         }
     }
+    // 在当前目录下新建文件夹。
     async confirmMkdir(name: string) {
         const dirName = name.trim()
         if (this.mkdirLoading || !dirName) {
@@ -276,21 +298,29 @@ class ExplorerPanel extends Vue {
         }
     }
 
-    startRename(file: FileInfo) { this.renameModalRef?.show(this.adapter, file) }
+    // 打开批量移动弹窗
     startBatchMove() {
         if (this.selectedCount > 0) {
             this.renameModalRef?.show(this.adapter, this.selectedFiles)
         }
     }
-    startChmod(file: FileInfo) { this.chmodModalRef?.show(this.adapter, file) }
-    startModify(file: FileInfo) { this.modifyModalRef?.show(this.adapter, this.openFile(file)) }
-    startPreview(file: FileInfo) { this.previewModalRef?.show(this.adapter, this.openFile(file)) }
+    // 打开新建文件弹窗
     startCreate() { this.createModalRef?.show(this.adapter, this.currentPath) }
-    startZip(file: FileInfo) { this.zipModalRef?.show(this.adapter, file) }
-    startUnzip(file: FileInfo) { this.unzipModalRef?.show(this.adapter, file) }
-    triggerUpload() { this.uploadRef?.triggerFileSelect() }
+
+    mounted() {
+        this.currentPath = this.initialPath || '/'
+        this.loadFiles()
+    }
+
+    unmounted() {
+        this.loadGeneration++
+        if (this.refreshDebounceTimer) {
+            clearTimeout(this.refreshDebounceTimer)
+        }
+    }
 }
 
+// 解析符号链接的目标路径
 function resolveLinkOpenPath(file: FileInfo): string {
     if (!file.isLink || !file.linkTarget) {
         return file.path
@@ -302,6 +332,7 @@ function resolveLinkOpenPath(file: FileInfo): string {
     return normalizeExplorerPath(`${parent}/${file.linkTarget}`)
 }
 
+// 规范化路径，消除空段、. 和 ..。
 function normalizeExplorerPath(path: string): string {
     const absolute = path.startsWith('/')
     const parts: string[] = []
@@ -378,7 +409,7 @@ export default toNative(ExplorerPanel)
             <button v-if="can.createFile" class="btn btn-secondary" @click="startCreate()">
               <i class="fas fa-file-circle-plus"></i><span>{{ $t('新建文件') }}</span>
             </button>
-            <button v-if="can.upload" class="btn btn-teal" @click="triggerUpload()">
+            <button v-if="can.upload" class="btn btn-teal" @click="uploadRef?.triggerFileSelect()">
               <i class="fas fa-upload"></i><span>{{ $t('上传文件') }}</span>
             </button>
           </template>
@@ -404,7 +435,7 @@ export default toNative(ExplorerPanel)
             <button v-if="can.createFile" class="btn btn-secondary btn-square" :title="$t('新建文件')" @click="startCreate()">
               <i class="fas fa-file-circle-plus text-sm"></i>
             </button>
-            <button v-if="can.upload" class="btn btn-teal btn-square" :title="$t('上传文件')" @click="triggerUpload()">
+            <button v-if="can.upload" class="btn btn-teal btn-square" :title="$t('上传文件')" @click="uploadRef?.triggerFileSelect()">
               <i class="fas fa-upload text-sm"></i>
             </button>
           </template>
@@ -439,32 +470,13 @@ export default toNative(ExplorerPanel)
     <div class="flex-1 overflow-y-auto min-h-0">
       <MkdirRow v-if="mkdirMode" :loading="mkdirLoading" @confirm="confirmMkdir" @cancel="cancelMkdir" />
       <!-- ─── 加载中 ──────────────────────────────────────────────────────────── -->
-      <div v-if="loading" class="card-body">
-        <div class="empty-state">
-          <div class="spinner-lg"></div>
-          <p class="text-slate-500">{{ $t('加载中...') }}</p>
-        </div>
-      </div>
+      <PageState v-if="loading" loading />
 
       <!-- ─── 错误 ────────────────────────────────────────────────────────────── -->
-      <div v-else-if="error" class="card-body">
-        <div class="empty-state">
-          <div class="empty-state-icon">
-            <i class="fas fa-triangle-exclamation text-4xl text-slate-300"></i>
-          </div>
-          <p class="empty-state-title">{{ $t('加载失败') }}</p>
-          <p class="empty-state-description">{{ $t('请检查网络或权限后刷新重试') }}</p>
-        </div>
-      </div>
+      <PageState v-else-if="error" failed :description="$t('请检查网络或权限后刷新重试')" />
 
       <!-- ─── 空目录 ──────────────────────────────────────────────────────────── -->
-      <div v-else-if="filteredFiles.length === 0" class="card-body pointer-events-none">
-        <div class="empty-state">
-          <div class="empty-state-icon"><i class="fas fa-folder-open text-4xl text-slate-300"></i></div>
-          <p class="empty-state-title">{{ files.length === 0 ? $t('此目录为空') : $t('未找到匹配文件') }}</p>
-          <p class="empty-state-description">{{ files.length === 0 ? $t('上传文件或创建新目录开始使用') : $t('尝试更换关键词或清空搜索条件') }}</p>
-        </div>
-      </div>
+      <PageState v-else-if="filteredFiles.length === 0" class="pointer-events-none" icon="fa-folder-open" :title="files.length === 0 ? $t('此目录为空') : $t('未找到匹配文件')" :description="files.length === 0 ? $t('上传文件或创建新目录开始使用') : $t('尝试更换关键词或清空搜索条件')" />
 
       <!-- ─── 文件列表 ────────────────────────────────────────────────────────── -->
       <template v-else>
@@ -498,7 +510,7 @@ export default toNative(ExplorerPanel)
                       <i :class="getFileIcon(file)" class="text-white text-sm"></i>
                     </div>
                     <div class="min-w-0">
-                      <button v-if="file.isDir" type="button" class="font-medium text-slate-800 hover:text-primary-600 transition-colors truncate block text-left" @click="navigate(fileOpenPath(file))">
+                      <button v-if="file.isDir" type="button" class="item-title hover:text-primary-600 transition-colors text-left" @click="navigate(fileOpenPath(file))">
                         {{ file.name }}
                       </button>
                       <span v-else class="item-title">{{ file.name }}</span>
@@ -525,7 +537,7 @@ export default toNative(ExplorerPanel)
                       <button v-if="can.list" class="btn-icon btn-icon-slate" :title="$t('进入目录')" :aria-label="$t('进入目录')" @click="navigate(fileOpenPath(file))">
                         <i class="fas fa-folder-open text-xs"></i>
                       </button>
-                      <button v-if="can.zip" class="btn-icon btn-icon-amber" :title="$t('压缩')" :aria-label="$t('压缩')" @click="startZip(file)">
+                      <button v-if="can.zip" class="btn-icon btn-icon-amber" :title="$t('压缩')" :aria-label="$t('压缩')" @click="zipModalRef?.show(adapter, file)">
                         <i class="fas fa-file-zipper text-xs"></i>
                       </button>
                     </template>
@@ -533,23 +545,23 @@ export default toNative(ExplorerPanel)
                       <button v-if="can.download" class="btn-icon btn-icon-slate" :title="$t('下载')" :aria-label="$t('下载')" :disabled="!!downloadingFile" :aria-busy="downloadingFile === file.name" @click="download(file)">
                         <i class="fas text-xs" :class="downloadingFile === file.name ? 'fa-spinner fa-spin' : 'fa-download'"></i>
                       </button>
-                      <button v-if="can.preview && isPreviewableFile(file.name)" class="btn-icon btn-icon-slate" :title="$t('预览')" :aria-label="$t('预览')" @click="startPreview(file)">
+                      <button v-if="can.preview && isPreviewableFile(file.name)" class="btn-icon btn-icon-slate" :title="$t('预览')" :aria-label="$t('预览')" @click="previewModalRef?.show(adapter, openFile(file))">
                         <i class="fas fa-eye text-xs"></i>
                       </button>
-                      <button v-if="can.unzip && file.name.endsWith('.zip')" class="btn-icon btn-icon-amber" :title="$t('解压')" :aria-label="$t('解压')" @click="startUnzip(file)">
+                      <button v-if="can.unzip && file.name.endsWith('.zip')" class="btn-icon btn-icon-amber" :title="$t('解压')" :aria-label="$t('解压')" @click="unzipModalRef?.show(adapter, file)">
                         <i class="fas fa-box-open text-xs"></i>
                       </button>
-                      <button v-if="can.readFile && can.writeFile && isEditableFile(file.name, file.size, portal.maxEditSize)" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="startModify(file)">
+                      <button v-if="can.readFile && can.writeFile && isEditableFile(file.name, file.size, portal.maxEditSize)" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="modifyModalRef?.show(adapter, openFile(file))">
                         <i class="fas fa-pen text-xs"></i>
                       </button>
                     </template>
-                    <button v-if="can.rename" class="btn-icon btn-icon-blue" :title="$t('重命名 / 移动')" :aria-label="$t('重命名 / 移动')" @click="startRename(file)">
+                    <button v-if="can.rename" class="btn-icon btn-icon-blue" :title="$t('重命名 / 移动')" :aria-label="$t('重命名 / 移动')" @click="renameModalRef?.show(adapter, file)">
                       <i class="fas fa-pen-to-square text-xs" aria-hidden="true"></i>
                     </button>
-                    <button v-if="can.chmod" class="btn-icon btn-icon-slate" :title="$t('权限')" :aria-label="$t('权限')" @click="startChmod(file)">
+                    <button v-if="can.chmod" class="btn-icon btn-icon-slate" :title="$t('权限')" :aria-label="$t('权限')" @click="chmodModalRef?.show(adapter, file)">
                       <i class="fas fa-key text-xs"></i>
                     </button>
-                    <button v-if="can.remove" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="startDelete(file)">
+                    <button v-if="can.remove" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteModalRef?.show(adapter, file)">
                       <i class="fas fa-trash text-xs"></i>
                     </button>
                   </div>
@@ -570,7 +582,7 @@ export default toNative(ExplorerPanel)
                 <i :class="getFileIcon(file)" class="text-white text-base"></i>
               </div>
               <div class="min-w-0">
-                <button v-if="file.isDir" type="button" class="font-medium text-slate-800 hover:text-primary-600 transition-colors text-sm truncate block text-left" @click="navigate(fileOpenPath(file))">{{ file.name }}</button>
+                <button v-if="file.isDir" type="button" class="item-title-sm hover:text-primary-600 transition-colors text-left" @click="navigate(fileOpenPath(file))">{{ file.name }}</button>
                 <span v-else class="item-title-sm">{{ file.name }}</span>
                 <span v-if="file.isLink && file.linkTarget" class="item-subtitle">{{ file.linkTarget }}</span>
                 <span v-else-if="!file.isDir" class="item-subtitle">{{ formatFileSize(file.size) }}</span>
@@ -596,17 +608,17 @@ export default toNative(ExplorerPanel)
             <div class="card-actions">
               <template v-if="file.isDir">
                 <button v-if="can.list" class="btn-icon btn-icon-slate" @click="navigate(fileOpenPath(file))"><i class="fas fa-folder-open text-xs"></i><span class="text-xs ml-1">{{ $t('进入') }}</span></button>
-                <button v-if="can.zip" class="btn-icon btn-icon-amber" @click="startZip(file)"><i class="fas fa-file-zipper text-xs"></i><span class="text-xs ml-1">{{ $t('压缩') }}</span></button>
+                <button v-if="can.zip" class="btn-icon btn-icon-amber" @click="zipModalRef?.show(adapter, file)"><i class="fas fa-file-zipper text-xs"></i><span class="text-xs ml-1">{{ $t('压缩') }}</span></button>
               </template>
               <template v-else>
                 <button v-if="can.download" class="btn-icon btn-icon-slate" :title="$t('下载')" :disabled="!!downloadingFile" :aria-busy="downloadingFile === file.name" @click="download(file)"><i class="fas text-xs" :class="downloadingFile === file.name ? 'fa-spinner fa-spin' : 'fa-download'"></i><span class="text-xs ml-1">{{ $t('下载') }}</span></button>
-                <button v-if="can.preview && isPreviewableFile(file.name)" class="btn-icon btn-icon-slate" @click="startPreview(file)"><i class="fas fa-eye text-xs"></i><span class="text-xs ml-1">{{ $t('预览') }}</span></button>
-                <button v-if="can.unzip && file.name.endsWith('.zip')" class="btn-icon btn-icon-amber" @click="startUnzip(file)"><i class="fas fa-box-open text-xs"></i><span class="text-xs ml-1">{{ $t('解压') }}</span></button>
-                <button v-if="can.readFile && can.writeFile && isEditableFile(file.name, file.size, portal.maxEditSize)" class="btn-icon btn-icon-blue" @click="startModify(file)"><i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span></button>
+                <button v-if="can.preview && isPreviewableFile(file.name)" class="btn-icon btn-icon-slate" @click="previewModalRef?.show(adapter, openFile(file))"><i class="fas fa-eye text-xs"></i><span class="text-xs ml-1">{{ $t('预览') }}</span></button>
+                <button v-if="can.unzip && file.name.endsWith('.zip')" class="btn-icon btn-icon-amber" @click="unzipModalRef?.show(adapter, file)"><i class="fas fa-box-open text-xs"></i><span class="text-xs ml-1">{{ $t('解压') }}</span></button>
+                <button v-if="can.readFile && can.writeFile && isEditableFile(file.name, file.size, portal.maxEditSize)" class="btn-icon btn-icon-blue" @click="modifyModalRef?.show(adapter, openFile(file))"><i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span></button>
               </template>
-              <button v-if="can.rename" class="btn-icon btn-icon-blue" @click="startRename(file)"><i class="fas fa-pen-to-square text-xs" aria-hidden="true"></i><span class="text-xs ml-1">{{ $t('重命名 / 移动') }}</span></button>
-              <button v-if="can.chmod" class="btn-icon btn-icon-slate" @click="startChmod(file)"><i class="fas fa-key text-xs"></i><span class="text-xs ml-1">{{ $t('权限') }}</span></button>
-              <button v-if="can.remove" class="btn-icon btn-icon-red" @click="startDelete(file)"><i class="fas fa-trash text-xs"></i><span class="text-xs ml-1">{{ $t('删除') }}</span></button>
+              <button v-if="can.rename" class="btn-icon btn-icon-blue" @click="renameModalRef?.show(adapter, file)"><i class="fas fa-pen-to-square text-xs" aria-hidden="true"></i><span class="text-xs ml-1">{{ $t('重命名 / 移动') }}</span></button>
+              <button v-if="can.chmod" class="btn-icon btn-icon-slate" @click="chmodModalRef?.show(adapter, file)"><i class="fas fa-key text-xs"></i><span class="text-xs ml-1">{{ $t('权限') }}</span></button>
+              <button v-if="can.remove" class="btn-icon btn-icon-red" @click="deleteModalRef?.show(adapter, file)"><i class="fas fa-trash text-xs"></i><span class="text-xs ml-1">{{ $t('删除') }}</span></button>
             </div>
           </div>
         </div>

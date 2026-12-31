@@ -18,6 +18,8 @@ import BaseModal from '@/component/modal.vue'
     emits: ['success']
 })
 class RedeployModal extends Vue {
+    portal = usePortal()
+
     @Prop({ type: String, required: true }) readonly target!: ComposeDeployTarget
     @Prop({ type: String, required: true }) readonly resourceName!: string
     @Prop({ type: String, required: true }) readonly title!: string
@@ -25,7 +27,6 @@ class RedeployModal extends Vue {
     @Prop({ type: String, required: true }) readonly refreshTitle!: string
     @Prop({ type: String, required: true }) readonly successMessage!: string
 
-    portal = usePortal()
     isOpen = false
     modalLoading = false
     composeContent = ''
@@ -50,36 +51,32 @@ class RedeployModal extends Vue {
     lastLoad = { force: false, revision: '' }
     loadGeneration = 0
 
-    @Watch('isOpen')
-    onOpenChange(open: boolean) {
-        if (!open) {
-            this.loadGeneration++
-            this.modalLoading = false
-            this.historyLoading = false
-            this.submitting = false
-        }
-    }
-
+    // 是否可查看部署历史
     get canReadHistory() {
         return this.portal.hasPerm(`GET /api/compose/${this.target}/:name/history`)
     }
 
+    // 是否正在加载或提交
     get busy() {
         return this.modalLoading || this.submitting
     }
 
+    // 是否正在强制刷新配置
     get refreshing() {
         return this.modalLoading && this.lastLoad.force
     }
 
+    // 内容是否相对加载时有修改
     get dirty() {
         return this.composeContent !== this.loadedContent || this.envContent !== this.loadedEnv
     }
 
+    // 需要提交的 .env 内容，未修改时不提交
     get envContentToSubmit() {
         return this.loadedRevision || this.envContent !== this.loadedEnv ? this.envContent : undefined
     }
 
+    // 当前配置与待提交内容的差异文件
     get diffFiles() {
         const current = this.currentConfig
         if (!current) {
@@ -93,14 +90,17 @@ class RedeployModal extends Vue {
         return files.filter(file => file.before !== file.after)
     }
 
+    // 是否有内容可提交
     get canSubmit() {
         return !!this.composeContent.trim() && (this.dirty || !!this.loadedRevision || this.applyRuntimeConfig)
     }
 
+    // 已载入的历史版本是否已不在列表中
     get loadedVersionMissing() {
         return this.loadedRevision && !this.history.some(record => record.id === this.loadedRevision)
     }
 
+    // 确认按钮文案
     get confirmText() {
         if (this.target === 'swarm') {
             return this.loadedRevision ? this.$t('使用此配置更新') : this.$t('提交更新')
@@ -108,29 +108,45 @@ class RedeployModal extends Vue {
         return this.loadedRevision ? this.$t('使用此配置重建') : this.$t('更新并重建')
     }
 
-    historyLabel(record: ComposeHistoryInfo) {
-        const actions = { snapshot: this.$t('变更前'), deploy: this.$t('部署'), redeploy: this.$t('重部署') }
-        return `${new Date(record.time).toLocaleString(this.portal.localeMeta.tag, { hour12: false })} · ${actions[record.action]} · ${record.success ? this.$t('成功') : this.$t('失败')}${record.hasSnapshot ? '' : this.$t(' · 无快照')}`
-    }
-
+    // 配置文件的更新时间说明
     get configDetails() {
         return this.composeFileModTime
             ? this.$t('文件更新时间：{0}', new Date(this.composeFileModTime * 1000).toLocaleString(this.portal.localeMeta.tag, { hour12: false }))
             : ''
     }
 
+    // 版本列表中当前配置的名称
     get currentConfigLabel() {
         const time = this.currentConfig?.fileModTime
         const label = this.$t('当前配置')
         return time ? `${label} · ${new Date(time * 1000).toLocaleString(this.portal.localeMeta.tag, { hour12: false })}` : label
     }
 
+    // 提交前的影响说明
     get configWarning() {
         return this.loadedRevision
             ? this.$t('历史配置将替换当前配置并重建实例；数据卷与数据库内容不会恢复')
             : this.$t(this.target === 'docker' ? '重建将停止并替换关联容器' : '更新将替换运行中的服务实例')
     }
 
+    // 关闭时作废未完成的请求
+    @Watch('isOpen')
+    onOpenChange(open: boolean) {
+        if (!open) {
+            this.loadGeneration++
+            this.modalLoading = false
+            this.historyLoading = false
+            this.submitting = false
+        }
+    }
+
+    // 历史版本的显示名称
+    historyLabel(record: ComposeHistoryInfo) {
+        const actions = { snapshot: this.$t('变更前'), deploy: this.$t('部署'), redeploy: this.$t('重部署') }
+        return `${new Date(record.time).toLocaleString(this.portal.localeMeta.tag, { hour12: false })} · ${actions[record.action]} · ${record.success ? this.$t('成功') : this.$t('失败')}${record.hasSnapshot ? '' : this.$t(' · 无快照')}`
+    }
+
+    // 重置状态并打开弹窗，依次加载当前配置和部署记录。
     async show() {
         const generation = ++this.loadGeneration
         this.resolvedName = this.resourceName
@@ -159,6 +175,7 @@ class RedeployModal extends Vue {
         }
     }
 
+    // 从接口错误中提取提示，没有具体信息时使用默认说明
     private readErrorMessage(error: unknown, label: string) {
         if (!isAxiosError<APIResponse>(error)) {
             return label
@@ -174,6 +191,7 @@ class RedeployModal extends Vue {
         return label
     }
 
+    // 加载部署记录，弹窗关闭或重新打开后丢弃旧结果。
     async loadHistory() {
         if (this.busy || this.historyLoading) {
             return
@@ -197,6 +215,7 @@ class RedeployModal extends Vue {
         }
     }
 
+    // 加载待编辑配置：指定 revision 取历史版本，force 则从运行态重新反推。
     async loadCompose(force = false, revision = '') {
         const generation = this.loadGeneration
         this.modalLoading = true
@@ -253,6 +272,7 @@ class RedeployModal extends Vue {
         }
     }
 
+    // 切换配置来源，存在未提交修改时先请求确认。
     async requestLoad(force = false, revision = '') {
         if (this.busy) {
             return
@@ -273,6 +293,7 @@ class RedeployModal extends Vue {
         await this.loadCompose(force, revision)
     }
 
+    // 提交重建；关闭后重新打开的弹窗不受上一次提交结果影响。
     async handleConfirm() {
         if (!this.isOpen || this.busy || !this.canSubmit) {
             return
@@ -308,7 +329,7 @@ export default toNative(RedeployModal)
 <template>
   <BaseModal v-model="isOpen" :title="title" :loading="busy" :confirm-loading="submitting" :confirm-disabled="!canSubmit" body-class="px-4 py-4 sm:px-6 overflow-y-auto space-y-4" confirm-class="btn-blue" :footer-note-tone="loadedRevision ? 'warning' : 'info'" @confirm="handleConfirm">
     <section class="space-y-2" :aria-label="$t('配置版本')">
-      <h2 class="text-sm font-semibold text-slate-700">{{ $t('配置版本') }}</h2>
+      <h2 class="config-section-title">{{ $t('配置版本') }}</h2>
       <div class="compose-version-toolbar">
         <select v-if="canReadHistory" v-model="selectedRevision" class="input compose-version-select" :aria-label="$t('配置版本')" :title="configDetails" :disabled="busy || historyLoading" @change="requestLoad(false, selectedRevision)">
           <option value="">{{ currentConfigLabel }}</option>
@@ -335,7 +356,7 @@ export default toNative(RedeployModal)
     <section class="space-y-3" :aria-label="$t('配置文件')" :aria-busy="modalLoading">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="inline-info flex-wrap">
-          <h2 class="text-sm font-semibold text-slate-700">{{ $t('配置文件') }}</h2>
+          <h2 class="config-section-title">{{ $t('配置文件') }}</h2>
           <span v-if="modalLoading" class="text-xs text-slate-500" role="status" :aria-label="$t('正在读取配置...')"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i></span>
           <span v-if="dirty" class="text-xs text-amber-600" role="status">{{ $t('未提交修改') }}</span>
         </div>

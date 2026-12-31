@@ -16,12 +16,14 @@ class ZipModal extends Vue {
     adapter: ExplorerAdapter | null = null
     file: FileInfo | null = null
 
+    // 打开弹窗
     show(adapter: ExplorerAdapter, file: FileInfo) {
         this.adapter = adapter
         this.file = file
         this.isOpen = true
     }
 
+    // 压缩文件
     async handleConfirm() {
         if (this.modalLoading || !this.file || !this.adapter) {
             return

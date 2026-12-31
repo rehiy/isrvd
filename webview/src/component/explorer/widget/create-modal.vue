@@ -21,6 +21,7 @@ class CreateModal extends Vue {
     currentPath = '/'
     formData = { name: '', content: '' }
 
+    // 打开弹窗，在指定目录新建文件
     show(adapter: ExplorerAdapter, currentPath: string) {
         this.adapter = adapter
         this.currentPath = currentPath
@@ -28,6 +29,7 @@ class CreateModal extends Vue {
         this.isOpen = true
     }
 
+    // 创建文件
     async handleConfirm() {
         if (this.modalLoading || !this.formData.name.trim() || !this.adapter) {
             return

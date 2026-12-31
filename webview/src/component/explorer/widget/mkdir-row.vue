@@ -9,6 +9,7 @@ class MkdirRow extends Vue {
 
     name = ''
 
+    // 提交目录名，空名称不提交
     handleConfirm() {
         const trimmed = this.name.trim()
         if (this.loading || !trimmed) {
@@ -17,6 +18,7 @@ class MkdirRow extends Vue {
         this.$emit('confirm', trimmed)
     }
 
+    // 取消新建，提交中不可取消
     handleCancel() {
         if (!this.loading) {
             this.$emit('cancel')

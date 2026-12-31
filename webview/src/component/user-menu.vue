@@ -16,11 +16,6 @@ class UserMenu extends Vue {
 
   // Passkey 入口：功能已启用且具备查看权限时显示
   get showPasskeyEntry() { return this.portal.passkeyEnabled && this.portal.hasPerm('GET /api/account/passkey/credentials') }
-
-  // ─── 方法 ───
-  handleLogout() {
-    void this.portal.logout()
-  }
 }
 
 export default toNative(UserMenu)
@@ -65,7 +60,7 @@ export default toNative(UserMenu)
     <div class="border-t border-slate-100 my-1"></div>
 
     <!-- 注销选项 -->
-    <button class="dropdown-item dropdown-item-danger" @click="handleLogout">
+    <button class="dropdown-item dropdown-item-danger" @click="portal.logout()">
       <i class="fas fa-sign-out-alt"></i>
       {{ $t('退出') }}
     </button>

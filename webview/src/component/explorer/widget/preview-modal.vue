@@ -7,12 +7,13 @@ import { getPreviewMimeType, getPreviewType } from '@/helper/file'
 import type { PreviewFileType } from '@/helper/file'
 
 import BaseModal from '@/component/modal.vue'
+import PageState from '@/component/page-state.vue'
 
 import type { FileInfo, ExplorerAdapter } from '../types'
 
 @Component({
     expose: ['show'],
-    components: { BaseModal },
+    components: { BaseModal, PageState },
 })
 class PreviewModal extends Vue {
     portal = usePortal()
@@ -25,6 +26,7 @@ class PreviewModal extends Vue {
     loading = false
     error = ''
 
+    // 关闭后停止加载并清空内容
     @Watch('isOpen')
     onOpenChange(value: boolean) {
         if (!value) {
@@ -32,6 +34,7 @@ class PreviewModal extends Vue {
         }
     }
 
+    // 打开弹窗并加载预览
     show(adapter: ExplorerAdapter, file: FileInfo) {
         this.resetPreview()
         this.filename = file.name
@@ -44,17 +47,21 @@ class PreviewModal extends Vue {
         this.isOpen = true
     }
 
+    // 关闭弹窗并清空预览
     close() {
         this.isOpen = false
         this.resetPreview()
     }
 
+    // 预览内容加载完成
     handleLoaded() { this.loading = false }
+    // 预览内容加载失败
     handleError() {
         this.loading = false
         this.error = this.$t('文件加载失败')
     }
 
+    // 清空预览状态
     resetPreview() {
         this.previewUrl = ''
         this.previewType = ''
@@ -75,10 +82,7 @@ export default toNative(PreviewModal)
     :body-class="previewType === 'pdf' ? 'flex flex-col p-0 overflow-hidden' : undefined"
     @cancel="close"
   >
-    <div v-if="loading" class="empty-state">
-      <div class="spinner-lg"></div>
-      <span class="text-sm text-slate-500">{{ $t('加载中...') }}</span>
-    </div>
+    <PageState v-if="loading" embedded loading />
 
     <div v-if="error" class="empty-state">
       <div class="empty-state-icon bg-red-100">

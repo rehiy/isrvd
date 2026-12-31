@@ -12,14 +12,17 @@ class MessageList extends Vue {
     @Prop({ type: Array, required: true }) readonly messages!: Message[]
     @Prop({ type: Boolean, required: true }) readonly isRunning!: boolean
 
+    // 按回复分组的执行过程
     get processes() {
         return groupAssistantProcesses(this.messages, this.isRunning)
     }
 
+    // 各工具调用的结果
     get toolResults() {
         return toolMessageResults(this.messages)
     }
 
+    // 是否有尚未给出回答的执行过程
     get showingProgress() {
         return [...this.processes.values()].some(process => process.active && !process.hasAnswer)
     }

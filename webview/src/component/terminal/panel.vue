@@ -24,6 +24,35 @@ class TerminalPanel extends Vue {
 
     private resizeObserver: ResizeObserver | null = null
 
+    // 切换终端时断开旧连接并重新连接
+    @Watch('adapter')
+    onAdapterChange(next: TerminalAdapter, prev: TerminalAdapter) {
+        if (next === prev) {
+            return
+        }
+        prev.disconnect()
+        this.$nextTick(() => this.connect())
+    }
+
+    // 会话进行中关闭/刷新页面时，请浏览器弹出离开确认，避免误中断正在执行的命令
+    onBeforeUnload = (event: BeforeUnloadEvent) => {
+        if (!this.adapter.active) {
+            return
+        }
+        event.preventDefault()
+        event.returnValue = ''
+    }
+
+    // 将适配器连接到终端
+    connect() {
+        this.adapter.connect(this.xtermRef)
+    }
+
+    // 断开终端
+    disconnect() {
+        this.adapter.disconnect()
+    }
+
     mounted() {
         window.addEventListener('beforeunload', this.onBeforeUnload)
         this.connect()
@@ -37,32 +66,6 @@ class TerminalPanel extends Vue {
         this.resizeObserver?.disconnect()
         this.resizeObserver = null
         this.disconnect()
-    }
-
-    // 会话进行中关闭/刷新页面时，请浏览器弹出离开确认，避免误中断正在执行的命令
-    onBeforeUnload = (event: BeforeUnloadEvent) => {
-        if (!this.adapter.active) {
-            return
-        }
-        event.preventDefault()
-        event.returnValue = ''
-    }
-
-    @Watch('adapter')
-    onAdapterChange(next: TerminalAdapter, prev: TerminalAdapter) {
-        if (next === prev) {
-            return
-        }
-        prev.disconnect()
-        this.$nextTick(() => this.connect())
-    }
-
-    connect() {
-        this.adapter.connect(this.xtermRef)
-    }
-
-    disconnect() {
-        this.adapter.disconnect()
     }
 }
 

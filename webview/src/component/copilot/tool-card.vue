@@ -35,8 +35,9 @@ class ToolCard extends Vue {
     @Prop({ type: Function }) readonly onApprove?: () => void | Promise<void>
     @Prop({ type: Function }) readonly onCancel?: () => void | Promise<void>
 
-    @Setup(useId) readonly bodyID!: string
     @Ref readonly cardRef?: HTMLElement
+
+    @Setup(useId) readonly bodyID!: string
 
     pendingAction: ApprovalAction | null = null
     responded = false
@@ -45,35 +46,18 @@ class ToolCard extends Vue {
     private manuallyExpanded = false
     private unbindAutoCollapse?: () => void
 
-    mounted() {
-        if (!this.cardRef) {
-            return
-        }
-        this.unbindAutoCollapse = bindCardAutoCollapse(
-            this.cardRef,
-            () => this.status === 'complete' && this.expanded && !this.manuallyExpanded,
-            () => { this.expanded = false },
-        )
-    }
-
-    unmounted() {
-        this.unbindAutoCollapse?.()
-    }
-
-    toggleExpanded() {
-        this.expanded = !this.expanded
-        this.manuallyExpanded = this.expanded
-    }
-
+    // 是否正在等待用户确认
     get waitingApproval() {
         return this.status === 'executing' && !!this.onCancel
     }
 
+    // 请求方法标签的配色
     get badgeClass() {
         return this.badge === 'DELETE' ? 'bg-red-50 text-red-700'
             : this.waitingApproval ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700'
     }
 
+    // 按执行状态和结果选择卡片标题。
     get cardTitle() {
         if (this.waitingApproval) {
             return '等待确认'
@@ -96,32 +80,39 @@ class ToolCard extends Vue {
         return this.resultSuccess ? '操作完成' : '操作失败'
     }
 
+    // 解析后的工具结果
     private get parsedResult() {
         return parseResult(this.result)
     }
 
+    // 对象形式的工具结果
     private get resultRecord() {
         const result = this.parsedResult
         return isRecord(result) ? result : null
     }
 
+    // 工具是否执行成功
     get resultSuccess() {
         return this.resultRecord?.success !== false
     }
 
+    // 用户是否取消了执行
     get resultCanceled() {
         return this.resultRecord?.canceled === true
     }
 
+    // 命令已发送但未取得执行结果
     get resultUntracked() {
         return this.resultRecord?.untracked === true
     }
 
+    // 工具结果中的提示信息
     get resultMessage() {
         const message = this.resultRecord?.message
         return typeof message === 'string' ? message : ''
     }
 
+    // 脱敏后的结果数据
     get payload() {
         const result = this.resultRecord
         if (!result) {
@@ -137,6 +128,7 @@ class ToolCard extends Vue {
         return Object.keys(rest).length ? sanitizeValue(rest) : null
     }
 
+    // 列表结果的前几项摘要
     get resourceItems(): ResourceItem[] {
         const payload = this.payload
         if (!Array.isArray(payload)) {
@@ -145,6 +137,7 @@ class ToolCard extends Vue {
         return payload.slice(0, 6).map((item, index) => formatResourceItem(item, index))
     }
 
+    // 对象结果的前几个字段
     get resourceRows(): ResourceRow[] {
         const payload = this.payload
         if (!isRecord(payload)) {
@@ -156,6 +149,7 @@ class ToolCard extends Vue {
         }))
     }
 
+    // 单值结果的文本
     get resourceText() {
         const payload = this.payload
         if (payload === null || payload === undefined || Array.isArray(payload) || isRecord(payload)) {
@@ -164,19 +158,29 @@ class ToolCard extends Vue {
         return formatValue(payload)
     }
 
+    // 命令输出，已脱敏
     get output() {
         const output = this.resultRecord?.output
         return typeof output === 'string' ? String(sanitizeValue(output)) : undefined
     }
 
+    // 是否不可取消
     get cancelDisabled() {
         return !this.waitingApproval || !!this.pendingAction || this.responded
     }
 
+    // 是否不可确认
     get approveDisabled() {
         return this.cancelDisabled || !!this.previewError || !this.onApprove
     }
 
+    // 切换展开，并记住用户的选择
+    toggleExpanded() {
+        this.expanded = !this.expanded
+        this.manuallyExpanded = this.expanded
+    }
+
+    // 执行批准或取消操作，批准后不允许在同一卡片重复执行。
     async submit(action: ApprovalAction) {
         const handler = action === 'approve' ? this.onApprove : this.onCancel
         if (!handler || (action === 'approve' ? this.approveDisabled : this.cancelDisabled)) {
@@ -195,10 +199,26 @@ class ToolCard extends Vue {
             this.pendingAction = null
         }
     }
+
+    mounted() {
+        if (!this.cardRef) {
+            return
+        }
+        this.unbindAutoCollapse = bindCardAutoCollapse(
+            this.cardRef,
+            () => this.status === 'complete' && this.expanded && !this.manuallyExpanded,
+            () => { this.expanded = false },
+        )
+    }
+
+    unmounted() {
+        this.unbindAutoCollapse?.()
+    }
 }
 
 export default toNative(ToolCard)
 
+// 解析 JSON 结果，无法解析时返回原文
 function parseResult(value: unknown): unknown {
     if (typeof value !== 'string') {
         return value
@@ -210,10 +230,12 @@ function parseResult(value: unknown): unknown {
     }
 }
 
+// 判断是否为普通对象
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+// 生成列表项的标题与摘要
 function formatResourceItem(value: unknown, index: number): ResourceItem {
     if (!isRecord(value)) {
         return { title: `#${index + 1}`, subtitle: formatValue(value) }
@@ -229,6 +251,7 @@ function formatResourceItem(value: unknown, index: number): ResourceItem {
     return { title, subtitle }
 }
 
+// 将值转为简短文本
 function formatValue(value: unknown): string {
     if (value === null || value === undefined || value === '') {
         return '-'

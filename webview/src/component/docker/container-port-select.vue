@@ -13,10 +13,12 @@ class ContainerPortSelect extends Vue {
     @Prop({ type: String, default: '80' }) readonly placeholder!: string
     @Setup(useId) readonly listId!: string
 
+    // 是否有可选的端口映射
     get showSuggestions() {
         return this.portOptions.some(item => item.forwardName !== undefined)
     }
 
+    // 去重并排序后的端口
     get ports() {
         // 不同节点的转发可能共用同一监听地址和端口。
         const seen = new Set<string>()

@@ -18,37 +18,12 @@ interface TerminalApproval {
     cancel: () => void
 }
 
+// 确认执行终端命令时的提示
 const terminalApprovalNotice = '请确认终端空闲，无未提交输入。'
 
 type TerminalToolArgs = { target: string; command?: string; commands?: string[] }
 
-function requestedCommands({ command, commands }: Partial<TerminalToolArgs>): string[] | undefined {
-    if (commands !== undefined) {
-        return command === undefined && Array.isArray(commands) && commands.length > 0 && commands.length <= 10 && commands.every(isTerminalCommand) ? commands : undefined
-    }
-    return isTerminalCommand(command) ? [command] : undefined
-}
-
-function terminalCardResultProps(result: string | undefined, t: (key: string) => string) {
-    if (!result) {
-        return {}
-    }
-    try {
-        const { success, canceled, untracked, message, output, exitCode } = JSON.parse(result) as {
-            success?: boolean; canceled?: boolean; untracked?: boolean; message?: string; output?: string; exitCode?: number
-        }
-        const observed = untracked === true && typeof output === 'string' && output.length > 0
-        const summary = observed ? t('本次未追踪退出码。') : untracked ? t('执行结果未知。') : message
-        return {
-            // 卡片只接收摘要；脱敏回显仍通过工具结果返回给助手。
-            result: { success, canceled, untracked, message: summary },
-            resultTitle: observed ? '已收集回显' : Number.isInteger(exitCode) ? '命令已结束' : undefined,
-        }
-    } catch {
-        return { result: { success: false } }
-    }
-}
-
+// 注册终端命令工具，命令仅在当前页面的终端可用时经用户确认后执行。
 export function useTerminalTool() {
     const portal = usePortal()
     const t = portal.t
@@ -64,6 +39,7 @@ export function useTerminalTool() {
     watch(current, cancel, { flush: 'sync' })
     onUnmounted(cancel)
 
+    // 等待用户确认，请求中断时视为拒绝
     function confirm(id: string, signal: AbortSignal) {
         return new Promise<boolean>(resolve => {
             const finish = (approved: boolean) => {
@@ -180,4 +156,35 @@ export function useTerminalTool() {
             })
         },
     })
+}
+
+// ─── 辅助函数 ───
+
+// 从工具参数取出待执行命令，参数不合法时返回 undefined。
+function requestedCommands({ command, commands }: Partial<TerminalToolArgs>): string[] | undefined {
+    if (commands !== undefined) {
+        return command === undefined && Array.isArray(commands) && commands.length > 0 && commands.length <= 10 && commands.every(isTerminalCommand) ? commands : undefined
+    }
+    return isTerminalCommand(command) ? [command] : undefined
+}
+
+// 将工具返回的 JSON 转为结果卡片的展示属性。
+function terminalCardResultProps(result: string | undefined, t: (key: string) => string) {
+    if (!result) {
+        return {}
+    }
+    try {
+        const { success, canceled, untracked, message, output, exitCode } = JSON.parse(result) as {
+            success?: boolean; canceled?: boolean; untracked?: boolean; message?: string; output?: string; exitCode?: number
+        }
+        const observed = untracked === true && typeof output === 'string' && output.length > 0
+        const summary = observed ? t('本次未追踪退出码。') : untracked ? t('执行结果未知。') : message
+        return {
+            // 卡片只接收摘要；脱敏回显仍通过工具结果返回给助手。
+            result: { success, canceled, untracked, message: summary },
+            resultTitle: observed ? '已收集回显' : Number.isInteger(exitCode) ? '命令已结束' : undefined,
+        }
+    } catch {
+        return { result: { success: false } }
+    }
 }

@@ -27,6 +27,7 @@ export interface TerminalAdapter {
     readOutput(): string | undefined
 }
 
+// 判断是否为可提交的单行命令，拒绝空白、超长和含控制字符的内容。
 export function isTerminalCommand(command: unknown): command is string {
     return typeof command === 'string' && command.length <= 4096 && !!command.trim() && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(command)
 }
@@ -49,24 +50,29 @@ export class WsTerminal implements TerminalAdapter {
     private onShellMarker?: (data: string) => void
     private onSocketOutput?: () => void
 
+    // 当前 Shell 是否支持命令边界标记，支持时才能获取退出码。
     get tracksCommands(): boolean {
         return this.shellProtocol !== undefined
     }
 
+    // 输入版本号，用于判断命令发出后终端是否又有新输入。
     get inputRevision(): number {
         return this.revision
     }
 
+    // 连接是否正在建立或已建立。
     get connected(): boolean {
         return this.socket?.readyState === WebSocket.CONNECTING || this.socket?.readyState === WebSocket.OPEN
     }
 
+    // 连接是否已建立并可收发数据。
     get active(): boolean {
         return this.socket?.readyState === WebSocket.OPEN
     }
 
     constructor(private wsUrl: string, private readonly shellIntegration = false) {}
 
+    // 监听 OSC 133 和 633 标记，识别 Shell 提示符与命令的开始、结束。
     private registerShellIntegration(term: Terminal): void {
         for (const protocol of [133, 633]) {
             term.parser.registerOscHandler(protocol, data => {
@@ -95,6 +101,7 @@ export class WsTerminal implements TerminalAdapter {
         }
     }
 
+    // 创建终端并建立 WebSocket 连接，已有连接会先断开。
     connect(el: HTMLElement): void {
         if (!el) {
             return
@@ -184,6 +191,7 @@ export class WsTerminal implements TerminalAdapter {
         term.focus()
     }
 
+    // 返回可接受命令的终端；未就绪、全屏程序运行中或已有命令执行时返回 undefined。
     private commandTerminal(command: string): Terminal | undefined {
         const term = this.term
         if (term && this.ready && this.active && !this.cancelCommand && !term.options.disableStdin
@@ -193,6 +201,7 @@ export class WsTerminal implements TerminalAdapter {
         return undefined
     }
 
+    // 向终端写入命令并回车，支持括号粘贴模式时整体粘贴。
     private submitCommand(term: Terminal, line: string): void {
         const text = term.modes.bracketedPasteMode && !term.options.ignoreBracketedPasteMode ? `\x1b[200~${line}\x1b[201~` : line
         // 回车在括号粘贴序列之外，且与命令同批发送，避免其他输入插入。
@@ -239,6 +248,7 @@ export class WsTerminal implements TerminalAdapter {
         return { mark, read, finish, cancel }
     }
 
+    // 执行命令并在输出静默后返回内容，用于无法追踪退出码的 Shell。
     executeCommandAndObserve(command: string, signal: AbortSignal): Promise<string | undefined> | undefined {
         const term = this.commandTerminal(command)
         if (!term || signal.aborted) {
@@ -270,6 +280,7 @@ export class WsTerminal implements TerminalAdapter {
         })
     }
 
+    // 执行命令并等待结束标记，返回输出和退出码；期间出现其他输入则放弃。
     executeCommandAndWait(command: string, signal: AbortSignal): Promise<CommandResult | undefined> | undefined {
         const term = this.commandTerminal(command)
         if (!this.tracksCommands || !term || signal.aborted) {
@@ -315,6 +326,7 @@ export class WsTerminal implements TerminalAdapter {
         })
     }
 
+    // 读取终端光标之前的最近输出，终端不可用时返回 undefined。
     readOutput(): string | undefined {
         if (!this.term || !this.ready || !this.active) {
             return undefined
@@ -323,6 +335,7 @@ export class WsTerminal implements TerminalAdapter {
         return this.readLines(this.term, 0, Math.min(buffer.length - 1, buffer.baseY + buffer.cursorY))
     }
 
+    // 读取缓冲区指定范围末尾的文本，限制行数和长度并去除控制字符。
     private readLines(term: Terminal, start: number, end: number, startCol = 0, endCol?: number): string {
         const buffer = term.buffer.active
         const lines: string[] = []
@@ -332,6 +345,7 @@ export class WsTerminal implements TerminalAdapter {
         return lines.map(line => line.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '')).join('\n').trim().slice(-4000)
     }
 
+    // 断开连接并释放终端，可重复调用。
     disconnect(): void {
         this.revision++
         this.cancelCommand?.()
@@ -353,6 +367,7 @@ export class WsTerminal implements TerminalAdapter {
         term?.dispose()
     }
 
+    // 按容器尺寸调整终端，并同步到服务端。
     fit(): void {
         if (!this.term || !this.fitAddon) {
             return
@@ -361,6 +376,7 @@ export class WsTerminal implements TerminalAdapter {
         this.sendResize()
     }
 
+    // 向服务端发送终端行列数，尺寸未变时跳过。
     private sendResize(force = false): void {
         if (!this.term || !this.socket || this.socket.readyState !== WebSocket.OPEN) {
             return

@@ -20,6 +20,7 @@ class UnzipModal extends Vue {
     file: FileInfo | null = null
     targetDir = ''
 
+    // 打开弹窗
     show(adapter: ExplorerAdapter, file: FileInfo) {
         this.adapter = adapter
         this.file = file
@@ -27,6 +28,7 @@ class UnzipModal extends Vue {
         this.isOpen = true
     }
 
+    // 解压文件，未填目录时解压到当前位置
     async handleConfirm() {
         if (this.modalLoading || !this.file || !this.adapter) {
             return

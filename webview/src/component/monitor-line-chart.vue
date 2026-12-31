@@ -16,6 +16,7 @@ class MonitorLineChart extends Vue {
     private chart: Chart<'line', MonitorLinePoint[], string> | null = null
     waiting = true
 
+    // 更新或创建图表；复制数据后再交给 Chart.js，避免与响应式数据互相影响。
     flush(data: ChartData<'line', MonitorLinePoint[], string>, options: ChartOptions<'line'>) {
         if (!this.canvasRef?.isConnected) {
             return
@@ -36,6 +37,7 @@ class MonitorLineChart extends Vue {
         )
     }
 
+    // 销毁图表并恢复等待状态
     clear() {
         this.chart?.destroy()
         this.chart = null

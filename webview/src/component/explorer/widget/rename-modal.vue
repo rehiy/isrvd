@@ -22,8 +22,47 @@ class RenameModal extends Vue {
     files: FileInfo[] = []
     input = ''
 
+    // 去除首尾空格的输入
     get trimmedInput() { return this.input.trim() }
+
+    // 输入是否指定了目标目录
     get inputIsDir() { return this.trimmedInput.endsWith('/') }
+
+    // 校验目标路径；多选只能移动到目录，单选不能与原路径相同。
+    get isValidInput() {
+        const v = this.trimmedInput
+        if (!v || v.includes('\\')) {
+            return false
+        }
+        if (this.files.length > 1 && !this.inputIsDir) {
+            return false
+        }
+        if (this.files.length === 1) {
+            const file = this.files[0]
+            if (file) {
+                const dst = this.toAbs(this.resolveTarget(file), file)
+                if (dst && dst === file.path) {
+                    return false
+                }
+            }
+        }
+        return true
+    }
+
+    // 弹窗标题
+    get title() {
+        return this.files.length > 1
+            ? this.$t('重命名 / 移动 {0} 项', this.files.length)
+            : this.$t('重命名 / 移动')
+    }
+
+    // 各文件移动前后的路径
+    get previewTargets(): { src: string; abs: string }[] {
+        return this.files.map(f => ({
+            src: f.path,
+            abs: this.isValidInput ? this.toAbs(this.resolveTarget(f), f) : '',
+        }))
+    }
 
     // 计算单个文件的目标路径
     resolveTarget(file: FileInfo): string {
@@ -45,39 +84,7 @@ class RenameModal extends Vue {
         return dir === '/' ? `/${target}` : `${dir}/${target}`
     }
 
-    get isValidInput() {
-        const v = this.trimmedInput
-        if (!v || v.includes('\\')) {
-            return false
-        }
-        if (this.files.length > 1 && !this.inputIsDir) {
-            return false
-        }
-        if (this.files.length === 1) {
-            const file = this.files[0]
-            if (file) {
-                const dst = this.toAbs(this.resolveTarget(file), file)
-                if (dst && dst === file.path) {
-                    return false
-                }
-            }
-        }
-        return true
-    }
-
-    get title() {
-        return this.files.length > 1
-            ? this.$t('重命名 / 移动 {0} 项', this.files.length)
-            : this.$t('重命名 / 移动')
-    }
-
-    get previewTargets(): { src: string; abs: string }[] {
-        return this.files.map(f => ({
-            src: f.path,
-            abs: this.isValidInput ? this.toAbs(this.resolveTarget(f), f) : '',
-        }))
-    }
-
+    // 打开弹窗，单个文件时填入原名称
     show(adapter: ExplorerAdapter, target: FileInfo | FileInfo[]) {
         this.adapter = adapter
         this.files = Array.isArray(target) ? target : [target]
@@ -85,6 +92,7 @@ class RenameModal extends Vue {
         this.isOpen = true
     }
 
+    // 分批重命名或移动文件
     async handleConfirm() {
         if (this.modalLoading || !this.isValidInput || this.files.length === 0 || !this.adapter) {
             return

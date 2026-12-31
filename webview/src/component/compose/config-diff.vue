@@ -8,6 +8,7 @@ class ConfigDiff extends Vue {
     @Prop({ type: String, required: true }) readonly before!: string
     @Prop({ type: String, required: true }) readonly after!: string
 
+    // 计算两份配置的逐行差异；内容过大或差异过多时返回 null，不再渲染明细。
     get diff() {
         if (this.before.length + this.after.length > 512 * 1024) {
             return null

@@ -25,6 +25,7 @@ class UploadNodeItem extends Vue {
     @Prop({ type: Object, required: true }) readonly node!: UploadNode
     @Prop({ type: Number, default: 0 }) readonly depth!: number
 
+    // 递归渲染上传树节点，包括进度、状态和操作按钮。
     render(): VNodeChild {
         const t = this.$t
         const { node, depth } = this
@@ -132,6 +133,7 @@ class UploadNodeItem extends Vue {
     }
 }
 
+// 递归显示上传树的组件
 const UploadNodeItemView = toNative(UploadNodeItem)
 
 // ─── 上传主组件 ────────────────────────────────────────────────────────────────
@@ -142,13 +144,14 @@ const UploadNodeItemView = toNative(UploadNodeItem)
     emits: ['done', 'refresh'],
 })
 class Upload extends Vue {
+    portal = usePortal()
+
     @Prop({ required: true }) adapter!: ExplorerAdapter
     @Prop({ required: true }) currentPath!: string
     @Prop({ default: 3 }) concurrency!: number
 
     @Ref readonly fileInput!: HTMLInputElement
 
-    portal = usePortal()
     private readonly session = this.portal.sessionVersion
     private disposed = false
 
@@ -158,23 +161,15 @@ class Upload extends Vue {
     private pendingBatches = 0
     private clearTimer: ReturnType<typeof setTimeout> | null = null
 
+    // 是否有上传任务
     get hasNodes() { return this.uploadNodes.length > 0 }
 
+    // 组件与登录会话是否仍有效
     private get sessionActive() {
         return !this.disposed && this.session === this.portal.sessionVersion
     }
 
-    beforeUnmount() {
-        this.disposed = true
-        this.uploadNodes.forEach(node => this.markNodeCancelled(node))
-        if (this.clearTimer) {
-            clearTimeout(this.clearTimer)
-            this.clearTimer = null
-        }
-    }
-
     // ─── 公开方法 ─────────────────────────────────────────────────────────────
-
     /** 点击上传按钮时调用：打开文件多选框 */
     triggerFileSelect() {
         this.fileInput?.click()
@@ -189,7 +184,7 @@ class Upload extends Vue {
     }
 
     // ─── 文件选择处理 ─────────────────────────────────────────────────────────
-
+    // 将选择的文件转为上传节点，并清空输入框以便重复选择同一文件。
     onFileInputChange(e: Event) {
         const files = (e.target as HTMLInputElement).files
         if (!files || files.length === 0) {
@@ -212,7 +207,7 @@ class Upload extends Vue {
     }
 
     // ─── 内部上传入口 ─────────────────────────────────────────────────────────
-
+    // 将节点加入串行上传队列，忽略已在队列中的同名项。
     private startUpload(nodes: UploadNode[]) {
         if (!this.sessionActive || nodes.length === 0) {
             return
@@ -234,11 +229,11 @@ class Upload extends Vue {
         }
         this.uploadNodes = [...this.uploadNodes, ...newNodes]
         this.pendingBatches++
-        this.uploadQueue = this.uploadQueue.then(() => this.doUpload(newNodes))
+        this.uploadQueue = this.uploadQueue.then(() => this.doUploadFiles(flattenUploadTree(newNodes), newNodes))
     }
 
     // ─── 上传核心逻辑 ─────────────────────────────────────────────────────────
-
+    // 汇总全部文件的完成与失败情况
     private getUploadState() {
         const files = flattenUploadTree(this.uploadNodes)
         const allDone = files.every(f => f.done || f.cancelled)
@@ -246,6 +241,7 @@ class Upload extends Vue {
         return { files, allDone, hasFailed }
     }
 
+    // 收集未取消目录的目标路径，用于上传前创建。
     private collectDirs(nodes: UploadNode[]): string[] {
         const dirs = new Set<string>()
         const walk = (items: UploadNode[]) => {
@@ -263,6 +259,7 @@ class Upload extends Vue {
         return [...dirs]
     }
 
+    // 判断节点是否已取消；目录需全部子项取消
     private isNodeCancelled(node: UploadNode): boolean {
         if (node.type === 'file') {
             return node.cancelled
@@ -270,6 +267,7 @@ class Upload extends Vue {
         return node.cancelled || (node.children.length > 0 && node.children.every(child => this.isNodeCancelled(child)))
     }
 
+    // 判断整批上传是否已取消
     private isBatchCancelled(files: UploadFileNode[], nodesForDirs?: UploadNode[]): boolean {
         if (!this.sessionActive) {
             return true
@@ -280,6 +278,7 @@ class Upload extends Vue {
         return files.length > 0 && files.every(f => f.cancelled)
     }
 
+    // 取消节点及其子项，并中断进行中的请求
     private markNodeCancelled(node: UploadNode) {
         if (node.type === 'file') {
             if (!node.done) {
@@ -294,6 +293,7 @@ class Upload extends Vue {
         }
     }
 
+    // 延迟清空上传列表，仅在全部批次结束且没有失败项时生效。
     private scheduleClear(delay: number) {
         if (this.clearTimer) {
             clearTimeout(this.clearTimer)
@@ -312,6 +312,7 @@ class Upload extends Vue {
         }, delay)
     }
 
+    // 一批上传结束；全部完成后通知刷新，并定时清空列表
     private finishBatch() {
         this.pendingBatches = Math.max(0, this.pendingBatches - 1)
         if (!this.sessionActive || this.pendingBatches !== 0) {
@@ -326,6 +327,7 @@ class Upload extends Vue {
         this.scheduleClear(hasFailed ? 5000 : 1500)
     }
 
+    // 重置失败文件的状态并重新排队上传。
     private retryFiles(files: UploadFileNode[]) {
         if (!this.sessionActive) {
             return
@@ -350,6 +352,7 @@ class Upload extends Vue {
         this.uploadQueue = this.uploadQueue.then(() => this.doUploadFiles(failed))
     }
 
+    // 移除节点中已取消的部分
     private pruneCancelledFromNode(node: UploadNode): UploadNode[] {
         if (node.type === 'file') {
             return node.cancelled ? [] : [node]
@@ -358,6 +361,7 @@ class Upload extends Vue {
         return node.children.length > 0 ? [node] : []
     }
 
+    // 移除节点后更新完成状态与自动清理计时
     private cleanupAfterPrune() {
         if (this.uploadNodes.length === 0) {
             if (this.clearTimer) {
@@ -372,10 +376,7 @@ class Upload extends Vue {
         }
     }
 
-    private async doUpload(nodes: UploadNode[]) {
-        await this.doUploadFiles(flattenUploadTree(nodes), nodes)
-    }
-
+    // 先创建缺失目录，再上传一批文件并汇总失败和取消数量。
     private async doUploadFiles(files: UploadFileNode[], nodesForDirs?: UploadNode[]) {
         let failCount = 0, cancelCount = 0
 
@@ -466,6 +467,7 @@ class Upload extends Vue {
         this.finishBatch()
     }
 
+    // 取消上传节点
     cancelNode(node: UploadNode) {
         this.markNodeCancelled(node)
         this.uploadNodes = [...this.uploadNodes]
@@ -479,15 +481,26 @@ class Upload extends Vue {
         }
     }
 
+    // 重试节点中的文件
     retryNode(node: UploadNode) {
         const files = node.type === 'file' ? [node as UploadFileNode] : flattenUploadTree((node as UploadDirNode).children)
         this.retryFiles(files)
     }
 
+    // 从列表中移除已取消的节点
     clearCancelledNode(node: UploadNode) {
         this.uploadNodes = this.uploadNodes.flatMap(item => item === node ? this.pruneCancelledFromNode(item) : [item])
         this.uploadVersion++
         this.cleanupAfterPrune()
+    }
+
+    beforeUnmount() {
+        this.disposed = true
+        this.uploadNodes.forEach(node => this.markNodeCancelled(node))
+        if (this.clearTimer) {
+            clearTimeout(this.clearTimer)
+            this.clearTimer = null
+        }
     }
 }
 

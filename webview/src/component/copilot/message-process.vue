@@ -7,6 +7,7 @@ import { Component, Prop, Setup, Vue, toNative } from 'vue-facing-decorator'
 import { toolResultFailed } from '@/helper/copilot/messages'
 import type { AssistantProcess } from '@/helper/copilot/messages'
 
+// 执行前需要用户确认的工具
 const approvalTools = new Set(['isrvd_mutation', 'isrvd_terminal'])
 
 @Component({ components: { CopilotChatAssistantMessage }, expose: [] })
@@ -14,36 +15,39 @@ class MessageProcess extends Vue {
     @Prop({ type: Object, required: true }) readonly process!: AssistantProcess
     @Prop({ type: Array, required: true }) readonly messages!: Message[]
     @Prop({ type: Map, required: true }) readonly results!: ReadonlyMap<string, ToolMessage>
+
     @Setup(() => useCopilotKit().executingToolCallIds) readonly executingToolCallIds!: ReadonlySet<string>
     @Setup(useId) readonly detailsID!: string
 
     expanded = false
 
-    private pendingApproval(call: ToolCall) {
-        return approvalTools.has(call.function.name) && !this.results.has(call.id)
-    }
-
+    // 本次执行过程中的全部工具调用
     get calls() {
         return this.process.messages.flatMap(message => message.toolCalls ?? [])
     }
 
+    // 是否仍在执行
     get running() {
         return (this.process.active && !this.process.hasAnswer) || this.calls.some(call => this.executingToolCallIds.has(call.id))
     }
 
+    // 工具已全部返回，正在等待模型回答
     get processingResults() {
         return this.process.active && !this.process.hasAnswer && this.calls.length > 0
             && this.calls.every(call => this.results.has(call.id))
     }
 
+    // 是否有调用正在等待用户确认
     get waitingApproval() {
         return this.calls.some(call => this.executingToolCallIds.has(call.id) && this.pendingApproval(call))
     }
 
+    // 是否有调用失败
     get hasFailure() {
         return this.calls.some(call => toolResultFailed(this.results.get(call.id)))
     }
 
+    // 执行过程的状态文案与图标
     get status() {
         if (this.waitingApproval) {
             return { label: '等待确认', icon: 'fa-shield-halved text-amber-600' }
@@ -57,6 +61,12 @@ class MessageProcess extends Vue {
         return { label: '流程已结束', icon: 'fa-list-check' }
     }
 
+    // 判断调用是否需要确认且尚未处理
+    private pendingApproval(call: ToolCall) {
+        return approvalTools.has(call.function.name) && !this.results.has(call.id)
+    }
+
+    // 收起时只保留最新消息与待处理的调用
     isVisible(message: AssistantMessage): boolean {
         return this.expanded
             || (!this.process.hasAnswer && message.id === this.process.messages[this.process.messages.length - 1]?.id)

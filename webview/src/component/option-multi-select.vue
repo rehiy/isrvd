@@ -23,6 +23,7 @@ class OptionMultiSelect extends Vue {
     @Prop({ type: Boolean, default: false }) readonly disabled!: boolean
     @Prop({ type: Boolean, default: false }) readonly compact!: boolean
 
+    // 已选值，写入时通知父组件
     get selection() {
         return this.modelValue
     }
@@ -31,6 +32,7 @@ class OptionMultiSelect extends Vue {
         this.$emit('update:modelValue', value)
     }
 
+    // 已选项的摘要文案
     get selectionSummary() {
         if (this.modelValue.length === 1) {
             return this.labelFor(this.modelValue[0])
@@ -41,22 +43,27 @@ class OptionMultiSelect extends Vue {
         return this.$t(this.placeholder)
     }
 
+    // 按值索引的选项
     get optionsByValue() {
         return new Map(this.options.map(option => [option.value, option]))
     }
 
+    // 选项的显示名称
     labelFor(value: string) {
         return this.optionsByValue.get(value)?.label ?? value
     }
 
+    // 判断选项是否不可修改
     isOptionDisabled(value: string) {
         return Boolean(this.optionsByValue.get(value)?.disabled)
     }
 
+    // 已选项中是否有可清除的
     hasClearableSelection(selected: string[]) {
         return selected.some(value => !this.isOptionDisabled(value))
     }
 
+    // 按名称或值搜索选项
     filteredOptions(query: string) {
         if (!query) {
             return this.options

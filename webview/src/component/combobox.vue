@@ -9,6 +9,7 @@ import Dropdown from '@/component/dropdown.vue'
     emits: ['update:modelValue']
 })
 class Combobox extends Vue {
+    // ─── Props ───
     @Prop({ type: [String, Array], default: '' }) readonly modelValue!: string | string[]
     @Prop({ type: Boolean, default: false }) readonly multiple!: boolean
     @Prop({ type: String, default: undefined }) readonly selectionSummary!: string | undefined
@@ -23,10 +24,13 @@ class Combobox extends Vue {
     @Prop({ type: Number, default: 0 }) readonly minWidth!: number
     @Prop({ type: String, default: '320px' }) readonly maxHeight!: string
     @Prop({ type: String, default: 'match' }) readonly align!: 'left' | 'right' | 'match' | 'match-right'
+
     @Prop({ type: Function, default: () => 'bg-slate-100 text-slate-700 border border-slate-200' })
     readonly tagClass!: (val: string) => string
+
     @Prop({ type: Function, default: () => false }) readonly tagDisabled!: (val: string) => boolean
-    @Setup(useId) readonly optionsId!: string
+
+    // ─── Refs ───
     @Ref readonly optionsRef!: HTMLDivElement
     @Ref readonly filtersRef!: HTMLDivElement | undefined
     @Ref readonly inputRef!: HTMLInputElement | undefined
@@ -34,6 +38,8 @@ class Combobox extends Vue {
     @Ref readonly compactFooter!: HTMLDivElement | undefined
 
     // ─── 数据属性 ───
+    @Setup(useId) readonly optionsId!: string
+
     dropdownOpen = false
     searchQuery = ''
     queryEdited = false
@@ -41,6 +47,7 @@ class Combobox extends Vue {
     activeOptionId = ''
 
     // ─── 计算属性 ───
+    // 多选模式下的已选值
     get selected(): string[] {
         if (!this.multiple) {
             return []
@@ -48,6 +55,7 @@ class Combobox extends Vue {
         return Array.isArray(this.modelValue) ? this.modelValue : []
     }
 
+    // 单选模式下的当前值
     get singleValue(): string {
         if (this.multiple) {
             return ''
@@ -55,22 +63,27 @@ class Combobox extends Vue {
         return typeof this.modelValue === 'string' ? this.modelValue : ''
     }
 
+    // 是否为紧凑模式：只显示摘要按钮，展开后再搜索
     get compact() {
         return this.selectionSummary !== undefined
     }
 
+    // 实际用于筛选的搜索词；首次展开且未编辑时可显示全部选项
     get filterQuery(): string {
         return this.showAllOnOpen && !this.queryEdited ? '' : this.searchQuery.trim()
     }
 
+    // 传给选项插槽的小写搜索词
     get optionQuery() {
         return this.filterQuery.toLowerCase()
     }
 
+    // 紧凑模式搜索框的无障碍名称
     get compactSearchLabel() {
         return this.$t(this.searchPlaceholder || '搜索选项')
     }
 
+    // 输入框的 combobox 无障碍属性
     get inputAttrs() {
         return {
             type: 'text',
@@ -83,6 +96,7 @@ class Combobox extends Vue {
         } as const
     }
 
+    // 多选且已有选中项时改用搜索提示
     get effectivePlaceholder(): string {
         if (!this.multiple) {
             return this.placeholder
@@ -93,14 +107,9 @@ class Combobox extends Vue {
         return this.searchPlaceholder || this.$t('搜索...')
     }
 
-    // ─── 生命周期 ───
-    mounted() {
-        if (!this.multiple) {
-            this.searchQuery = this.singleValue
-        }
-    }
-
+    // ─── 监听器 ───
     // ─── 监听器（仅单选需要回填） ───
+    // 单选值被外部修改时同步输入框
     @Watch('modelValue')
     onModelValueChange() {
         if (this.multiple) {
@@ -111,6 +120,7 @@ class Combobox extends Vue {
         }
     }
 
+    // 下拉关闭时清理搜索状态；单选未确认选择则恢复原值。
     @Watch('dropdownOpen')
     onDropdownOpenChange(open: boolean) {
         this.activeOptionId = ''
@@ -132,11 +142,13 @@ class Combobox extends Vue {
         }
     }
 
+    // 搜索词变化后清除键盘高亮项
     @Watch('searchQuery')
     onSearchQueryChange() {
         this.activeOptionId = ''
     }
 
+    // 禁用时收起下拉框
     @Watch('disabled')
     onDisabledChange(disabled: boolean) {
         if (disabled) {
@@ -145,10 +157,12 @@ class Combobox extends Vue {
     }
 
     // ─── 方法 ───
+    // 判断选项是否已选中
     isSelected(value: string | null) {
         return value !== null && (this.multiple ? this.selected.includes(value) : this.singleValue === value)
     }
 
+    // 选项的无障碍属性
     optionAttrs(value: string | null, key = value ?? '') {
         const id = this.optionsId + '-' + encodeURIComponent(key)
         return {
@@ -160,6 +174,7 @@ class Combobox extends Vue {
         }
     }
 
+    // 选中或取消选项；单选直接赋值，多选切换该项。
     select(value: string) {
         if (this.disabled) {
             return
@@ -185,6 +200,7 @@ class Combobox extends Vue {
         this.dropdownOpen = false
     }
 
+    // 移除一个已选标签
     removeTag(value: string) {
         if (!this.multiple || this.disabled || this.tagDisabled(value)) {
             return
@@ -192,6 +208,7 @@ class Combobox extends Vue {
         this.$emit('update:modelValue', this.selected.filter(x => x !== value))
     }
 
+    // 清空多选结果，保留不可移除的标签。
     async clearAll() {
         if (!this.multiple || this.disabled) {
             return
@@ -208,6 +225,7 @@ class Combobox extends Vue {
         }
     }
 
+    // 处理输入：单选模式直接作为当前值，并展开下拉框
     handleInput() {
         if (this.disabled) {
             return
@@ -221,6 +239,7 @@ class Combobox extends Vue {
         }
     }
 
+    // 提交输入框内容：多选追加自定义值，单选直接采用。
     handleEnter() {
         if (this.disabled) {
             return
@@ -243,6 +262,7 @@ class Combobox extends Vue {
         this.select(v)
     }
 
+    // 处理输入框的选项导航、确认、关闭和 Tab 焦点流转。
     async handleKeydown(event: KeyboardEvent) {
         if (this.disabled || event.isComposing) {
             return
@@ -292,6 +312,7 @@ class Combobox extends Vue {
         }
     }
 
+    // 紧凑模式下展开并聚焦搜索框
     async openCompact() {
         this.dropdownOpen = true
         await this.$nextTick()
@@ -300,6 +321,7 @@ class Combobox extends Vue {
         }
     }
 
+    // 聚焦输入框并展开选项
     focusInput() {
         if (this.disabled) {
             return
@@ -308,11 +330,13 @@ class Combobox extends Vue {
         this.dropdownOpen = true
     }
 
+    // 收起下拉框，焦点回到触发按钮
     closeDropdown() {
         this.dropdownOpen = false
         this.compactTrigger?.focus({ preventScroll: true })
     }
 
+    // 处理底部控件的键盘操作，使焦点可返回输入框或随 Tab 离开。
     handleFooterKeydown(event: KeyboardEvent) {
         if (event.isComposing) {
             return
@@ -330,9 +354,17 @@ class Combobox extends Vue {
         }
     }
 
+    // 收起选项但保留输入焦点
     closeFilters() {
         this.focusInput()
         this.dropdownOpen = false
+    }
+
+    // ─── 生命周期 ───
+    mounted() {
+        if (!this.multiple) {
+            this.searchQuery = this.singleValue
+        }
     }
 }
 

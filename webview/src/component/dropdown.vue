@@ -25,6 +25,7 @@ class Dropdown extends Vue {
     panelTarget: HTMLElement | string = 'body'
 
     // ─── 计算属性 ───
+    // 展开状态，写入时通知父组件
     get isOpen() {
         return this.open
     }
@@ -34,6 +35,7 @@ class Dropdown extends Vue {
     }
 
     // ─── 监听器 ───
+    // 展开时计算位置，收起时清除样式
     @Watch('open')
     onOpenChange(val: boolean) {
         if (val) {
@@ -44,6 +46,7 @@ class Dropdown extends Vue {
     }
 
     // ─── 方法 ───
+    // 按视口剩余空间计算面板的展开方向、位置和最大高度。
     async computePlacement() {
         await nextTick()
         if (!this.isOpen || !this.containerRef || !this.panelRef) {
@@ -105,6 +108,7 @@ class Dropdown extends Vue {
         this.panelStyle = { ...style, left: Math.max(gutter, Math.min(left, viewportWidth - gutter - width)) + 'px' }
     }
 
+    // 点击组件外部时收起
     handleClickOutside(e: MouseEvent) {
         if (!this.containerRef) {
             return
@@ -116,6 +120,7 @@ class Dropdown extends Vue {
         }
     }
 
+    // 页面滚动时收起，面板内部滚动除外
     handleScroll(e: Event) {
         // 如果滚动发生在面板内部，不关闭
         if (e.target instanceof Node && this.panelRef?.contains(e.target)) {

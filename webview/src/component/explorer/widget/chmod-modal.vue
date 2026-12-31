@@ -25,15 +25,18 @@ class ChmodModal extends Vue {
     adapter: ExplorerAdapter | null = null
     formData = { path: '', mode: '' }
 
+    // 权限值是否为三到四位八进制数
     get validMode() {
         return /^[0-7]{3,4}$/.test(this.formData.mode)
     }
 
+    // 用于匹配预设的权限值，忽略前导零
     get selectedPresetMode() {
         const mode = this.formData.mode
         return mode.length === 4 && mode.startsWith('0') ? mode.slice(1) : mode
     }
 
+    // 打开弹窗并载入文件当前权限
     show(adapter: ExplorerAdapter, file: FileInfo) {
         this.adapter = adapter
         this.formData.path = file.path
@@ -41,6 +44,7 @@ class ChmodModal extends Vue {
         this.isOpen = true
     }
 
+    // 提交权限修改
     async handleConfirm() {
         if (this.modalLoading || !this.validMode || !this.adapter) {
             return

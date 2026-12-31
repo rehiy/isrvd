@@ -1,7 +1,11 @@
 <script lang="ts">
 import { Component, Prop, Ref, Vue, Watch, toNative } from 'vue-facing-decorator'
 
-@Component
+import PageState from '@/component/page-state.vue'
+
+@Component({
+    components: { PageState }
+})
 class LogOutput extends Vue {
     @Prop({ type: String, required: true }) readonly content!: string
     @Prop({ type: Boolean, required: true }) readonly active!: boolean
@@ -11,6 +15,7 @@ class LogOutput extends Vue {
     private followFrame: number | null = null
     private lastFollowTop: number | null = null
 
+    // 日志追加时跟随到底部，用户上翻后停止跟随。
     @Watch('content')
     onContentChange(content: string, previous: string) {
         if (!content || this.followFrame !== null) {
@@ -50,12 +55,5 @@ export default toNative(LogOutput)
     <span v-if="truncated" class="badge badge-warning mt-4">{{ $t('日志过长，仅显示最新内容') }}</span>
   </p>
   <pre v-if="content || active" ref="outputRef" tabindex="0" class="terminal-surface log-output m-4">{{ content || $t('等待日志输出...') }}</pre>
-  <div v-else class="card-body">
-    <div class="empty-state">
-      <div class="empty-state-icon">
-        <i class="fas fa-file-lines text-2xl text-slate-300"></i>
-      </div>
-      <p class="text-slate-500 text-sm">{{ $t('暂无日志') }}</p>
-    </div>
-  </div>
+  <PageState v-else icon="fa-file-lines" :title="$t('暂无日志')" />
 </template>

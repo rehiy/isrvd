@@ -10,14 +10,17 @@ class ToggleCard extends Vue {
   @Prop({ type: Boolean, default: false }) disabled!: boolean
   @Prop({ type: Boolean, default: false }) alwaysExpanded!: boolean
 
+  // 是否有展开内容
   get hasBody(): boolean {
     return !!this.$slots.default
   }
 
+  // 是否有说明
   get hasDesc(): boolean {
     return !!this.$slots.desc || !!this.desc
   }
 
+  // 切换开关
   toggle() {
     if (this.disabled) {
       return

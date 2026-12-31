@@ -11,6 +11,7 @@ class NotificationManager extends Vue {
     portal = usePortal()
 
     // ─── 方法 ───
+    // 通知类型对应的图标
     notificationIcon(type: string) {
         return ICONS[type] ?? 'fa-circle-check'
     }

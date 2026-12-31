@@ -8,10 +8,12 @@ class ToolProgress extends Vue {
     @Prop({ type: String, default: 'inProgress' }) readonly status!: string
     @Prop({ type: null, default: undefined }) readonly result?: unknown
 
+    // 工具正在处理的对象
     get target() {
         return this.args?.path || this.args?.tag || this.args?.q
     }
 
+    // 工具返回的错误信息
     get error() {
         try {
             const result: unknown = typeof this.result === 'string' ? JSON.parse(this.result) : this.result

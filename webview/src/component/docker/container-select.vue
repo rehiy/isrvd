@@ -24,6 +24,7 @@ class ContainerSelect extends Vue {
 
     networkColor = stringColor
 
+    // 容器状态对应的颜色
     stateColor(state: string) {
         if (state === 'running') {
             return 'text-emerald-500'
@@ -34,10 +35,12 @@ class ContainerSelect extends Vue {
         return 'text-slate-400'
     }
 
+    // 按名称搜索容器
     matchingContainers(query: string) {
         return query ? this.containers.filter(c => c.name.toLowerCase().includes(query)) : this.containers
     }
 
+    // 按网络分组匹配的容器，加入多个网络的容器会出现在每个分组中。
     groupedBy(query: string): HostGroup[] {
         const groups: Record<string, HostGroup> = Object.create(null)
         for (const c of this.matchingContainers(query)) {

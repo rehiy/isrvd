@@ -1,7 +1,9 @@
 <script lang="ts">
 import { Component, Vue, toNative } from 'vue-facing-decorator'
 
+// 调试面板的元素名
 const inspectorSelector = 'cpk-web-inspector'
+// 隐藏悬浮按钮的样式 ID，避免重复注入
 const launcherStyleID = 'isrvd-copilot-inspector-launcher'
 
 type InspectorElement = HTMLElement & {
@@ -16,6 +18,43 @@ class InspectorButton extends Vue {
     private shadowObserver?: MutationObserver
     private observedRoot?: ShadowRoot
 
+    // 打开调试面板
+    openInspector() {
+        this.inspector()?.openInspector?.('floating_button')
+    }
+
+    // 查找调试面板元素
+    private inspector(): InspectorElement | null {
+        return document.querySelector<InspectorElement>(inspectorSelector)
+    }
+
+    // 隐藏调试面板自带的悬浮按钮
+    private hideFloatingLauncher() {
+        const root = this.inspector()?.shadowRoot
+        if (!root || root.getElementById(launcherStyleID)) {
+            return
+        }
+
+        const style = document.createElement('style')
+        style.id = launcherStyleID
+        style.textContent = '.console-button-wrapper { display: none !important; }'
+        root.append(style)
+    }
+
+    // 监听调试面板重新渲染，持续隐藏悬浮按钮
+    private observeInspector() {
+        const root = this.inspector()?.shadowRoot
+        if (!root || root === this.observedRoot) {
+            return
+        }
+
+        this.shadowObserver?.disconnect()
+        this.observedRoot = root
+        this.shadowObserver = new MutationObserver(this.hideFloatingLauncher)
+        this.shadowObserver.observe(root, { childList: true })
+        this.hideFloatingLauncher()
+    }
+
     mounted() {
         if (!this.enabled) {
             return
@@ -29,39 +68,6 @@ class InspectorButton extends Vue {
     unmounted() {
         this.documentObserver?.disconnect()
         this.shadowObserver?.disconnect()
-    }
-
-    openInspector() {
-        this.inspector()?.openInspector?.('floating_button')
-    }
-
-    private inspector(): InspectorElement | null {
-        return document.querySelector<InspectorElement>(inspectorSelector)
-    }
-
-    private hideFloatingLauncher() {
-        const root = this.inspector()?.shadowRoot
-        if (!root || root.getElementById(launcherStyleID)) {
-            return
-        }
-
-        const style = document.createElement('style')
-        style.id = launcherStyleID
-        style.textContent = '.console-button-wrapper { display: none !important; }'
-        root.append(style)
-    }
-
-    private observeInspector() {
-        const root = this.inspector()?.shadowRoot
-        if (!root || root === this.observedRoot) {
-            return
-        }
-
-        this.shadowObserver?.disconnect()
-        this.observedRoot = root
-        this.shadowObserver = new MutationObserver(this.hideFloatingLauncher)
-        this.shadowObserver.observe(root, { childList: true })
-        this.hideFloatingLauncher()
     }
 }
 

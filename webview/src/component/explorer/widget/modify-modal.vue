@@ -23,6 +23,7 @@ class ModifyModal extends Vue {
     adapter: ExplorerAdapter | null = null
     formData = { filename: '', content: '', path: '' }
 
+    // 打开编辑弹窗并读取文件内容，读取失败则关闭。
     async show(adapter: ExplorerAdapter, file: FileInfo) {
         if (this.saving) {
             return
@@ -50,11 +51,13 @@ class ModifyModal extends Vue {
         }
     }
 
+    // 关闭时作废未完成的读取
     handleCancel() {
         this.loadGeneration++
         this.modalLoading = false
     }
 
+    // 将编辑内容写回文件。
     async handleConfirm() {
         if (this.modalLoading || !this.isOpen || !this.adapter) {
             return

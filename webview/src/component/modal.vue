@@ -1,11 +1,13 @@
 <script lang="ts">
 import { Component, Prop, Ref, Vue, Watch, toNative } from 'vue-facing-decorator'
 
+// 已打开的弹窗，最后一项位于最上层
 const openDialogs: HTMLDivElement[] = []
 
 // 弹窗层级栈：后打开的弹窗压在前一个之上，避免嵌套弹窗（如确认框）被遮住
 const modalLayers: number[] = []
 
+// 返回最上层弹窗
 function topDialog() {
     return openDialogs[openDialogs.length - 1]
 }
@@ -15,6 +17,7 @@ function topDialog() {
     emits: ['update:modelValue', 'confirm', 'cancel', 'refresh']
 })
 class BaseModal extends Vue {
+    // ─── Props ───
     @Prop({ type: Boolean, default: false }) readonly modelValue!: boolean
     @Prop({ type: String, default: '' }) readonly title!: string
     @Prop({ type: String, default: '' }) readonly subtitle!: string
@@ -43,6 +46,8 @@ class BaseModal extends Vue {
     private activeDialog: HTMLDivElement | null = null
     private previousFocus: HTMLElement | null = null
 
+    // ─── 计算属性 ───
+    // 底部提示的图标与颜色
     get footerNoteStyle() {
         switch (this.footerNoteTone) {
             case 'danger': return { icon: 'fa-triangle-exclamation', color: 'text-red-600' }
@@ -51,92 +56,39 @@ class BaseModal extends Vue {
         }
     }
 
+    // 确认操作是否进行中
     get confirmBusy() {
         return this.confirmLoading ?? this.loading
     }
 
+    // 是否不可确认
     get confirmBlocked() {
         return this.loading || this.confirmDisabled || this.confirmBusy
     }
 
+    // 是否不可关闭
     get cancelBlocked() {
         return this.confirmBusy && !this.allowCloseWhileLoading
     }
 
+    // 是否不可刷新
     get refreshBlocked() {
         return this.refreshLoading || this.loading || this.confirmBusy
     }
 
+    // 刷新按钮文案
     get refreshText() {
         return this.refreshLabel || this.$t('刷新')
     }
 
     // ─── 监听器 ───
+    // 同步父组件传入的开关状态
     @Watch('modelValue')
     onModelValueChange(val: boolean) {
         this.isOpen = val
     }
 
-    // ─── 方法 ───
-    open() {
-        this.isOpen = true
-        this.$emit('update:modelValue', true)
-    }
-
-    close() {
-        this.isOpen = false
-        this.$emit('update:modelValue', false)
-    }
-
-    // ─── 层级 ───
-    private acquireLayer() {
-        if (this.layerAcquired) {
-            return
-        }
-        this.layer = (modalLayers[modalLayers.length - 1] ?? -1) + 1
-        modalLayers.push(this.layer)
-        this.layerAcquired = true
-    }
-
-    private releaseLayer() {
-        if (!this.layerAcquired) {
-            return
-        }
-        const index = modalLayers.indexOf(this.layer)
-        if (index >= 0) {
-            modalLayers.splice(index, 1)
-        }
-        this.layerAcquired = false
-    }
-
-    handleConfirm() {
-        if (this.confirmForm || this.confirmBlocked || !this.showConfirm) {
-            return
-        }
-        this.$emit('confirm')
-    }
-
-    handleCancel() {
-        if (this.cancelBlocked) {
-            return
-        }
-        this.$emit('cancel')
-        this.close()
-    }
-
-    handleBackdropMouseDown(e: MouseEvent) {
-        this.mouseDownTarget = e.target
-    }
-
-    handleBackdropClick(e: MouseEvent) {
-        // 只有 mousedown 和 mouseup 都落在遮罩层本身时才关闭
-        // 防止在表单内拖拽选中文字后鼠标松开偏移到遮罩层触发误关闭
-        if (e.target === this.modalRef && this.mouseDownTarget === this.modalRef) {
-            this.handleCancel()
-        }
-        this.mouseDownTarget = null
-    }
-
+    // 随弹窗开关登记或释放层级，并接管、归还焦点。
     @Watch('isOpen')
     onOpenChange(open: boolean) {
         if (!open) {
@@ -161,6 +113,75 @@ class BaseModal extends Vue {
         })
     }
 
+    // ─── 方法 ───
+    // 打开弹窗
+    open() {
+        this.isOpen = true
+        this.$emit('update:modelValue', true)
+    }
+
+    // 关闭弹窗
+    close() {
+        this.isOpen = false
+        this.$emit('update:modelValue', false)
+    }
+
+    // ─── 层级 ───
+    // 占用一个层级，使后打开的弹窗位于上方
+    private acquireLayer() {
+        if (this.layerAcquired) {
+            return
+        }
+        this.layer = (modalLayers[modalLayers.length - 1] ?? -1) + 1
+        modalLayers.push(this.layer)
+        this.layerAcquired = true
+    }
+
+    // 释放占用的层级
+    private releaseLayer() {
+        if (!this.layerAcquired) {
+            return
+        }
+        const index = modalLayers.indexOf(this.layer)
+        if (index >= 0) {
+            modalLayers.splice(index, 1)
+        }
+        this.layerAcquired = false
+    }
+
+    // 触发确认；使用表单提交时由表单处理
+    handleConfirm() {
+        if (this.confirmForm || this.confirmBlocked || !this.showConfirm) {
+            return
+        }
+        this.$emit('confirm')
+    }
+
+    // 取消并关闭弹窗
+    handleCancel() {
+        if (this.cancelBlocked) {
+            return
+        }
+        this.$emit('cancel')
+        this.close()
+    }
+
+    // 记录按下位置，避免拖选文字到遮罩时误关闭
+    handleBackdropMouseDown(e: MouseEvent) {
+        this.mouseDownTarget = e.target
+    }
+
+    // 按下与松开都在遮罩上时才关闭
+    handleBackdropClick(e: MouseEvent) {
+        // 只有 mousedown 和 mouseup 都落在遮罩层本身时才关闭
+        // 防止在表单内拖拽选中文字后鼠标松开偏移到遮罩层触发误关闭
+        if (e.target === this.modalRef && this.mouseDownTarget === this.modalRef) {
+            this.handleCancel()
+        }
+        this.mouseDownTarget = null
+    }
+
+    // 将弹窗移出栈并恢复焦点；仅栈顶弹窗关闭时才移动焦点。
     deactivateDialog() {
         const dialog = this.activeDialog
         const previousFocus = this.previousFocus
@@ -189,6 +210,7 @@ class BaseModal extends Vue {
         })
     }
 
+    // 焦点移出最上层弹窗时将其移回
     handleFocusIn(event: FocusEvent) {
         const dialog = this.activeDialog
         if (this.isOpen && dialog && topDialog() === dialog && event.target instanceof Node && !dialog.contains(event.target)) {
@@ -196,6 +218,7 @@ class BaseModal extends Vue {
         }
     }
 
+    // 栈顶弹窗响应 Escape 关闭，并把 Tab 焦点限制在弹窗内。
     handleKeydown(event: KeyboardEvent) {
         const dialog = this.activeDialog
         if (!this.isOpen || !dialog || topDialog() !== dialog || event.defaultPrevented) {

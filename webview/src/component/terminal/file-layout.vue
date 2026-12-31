@@ -13,29 +13,27 @@ class TerminalFileLayout extends Vue {
     private observer: ResizeObserver | null = null
     private drag: { pointerId: number; startY: number; startHeight: number } | null = null
 
+    // 上下两个区域各自的最小高度
     get minimumHeight() {
         return Math.min(120, this.availableHeight / 2)
     }
 
+    // 文件区域的最大高度
     get maximumHeight() {
         return this.availableHeight - this.minimumHeight
     }
 
+    // 是否正在拖动分隔条
     get dragging() {
         return this.drag !== null
     }
 
+    // 设置文件区域高度，限制在允许范围内
     setFileHeight(height: number) {
         this.fileHeight = Math.min(Math.max(height, this.minimumHeight), this.maximumHeight)
     }
 
-    mounted() {
-        this.measure()
-        this.observer = new ResizeObserver(() => this.measure())
-        this.observer.observe(this.contentRef)
-        this.observer.observe(this.dividerRef)
-    }
-
+    // 容器尺寸变化后重新计算高度
     measure() {
         this.stopDrag()
         this.availableHeight = Math.max(0, this.contentRef.clientHeight - this.dividerRef.offsetHeight)
@@ -44,6 +42,7 @@ class TerminalFileLayout extends Vue {
         }
     }
 
+    // 开始拖动分隔条
     startDrag(event: PointerEvent) {
         if (!event.isPrimary || event.button !== 0 || this.drag) {
             return
@@ -54,12 +53,14 @@ class TerminalFileLayout extends Vue {
         document.body.classList.add('drag-resizing')
     }
 
+    // 拖动时更新高度
     moveDivider(event: PointerEvent) {
         if (this.drag?.pointerId === event.pointerId) {
             this.setFileHeight(this.drag.startHeight + this.drag.startY - event.clientY)
         }
     }
 
+    // 结束拖动
     stopDrag(event?: PointerEvent) {
         if (!this.drag || (event && event.pointerId !== this.drag.pointerId)) {
             return
@@ -72,6 +73,7 @@ class TerminalFileLayout extends Vue {
         document.body.classList.remove('drag-resizing')
     }
 
+    // 支持用方向键、Home 和 End 调整文件区高度。
     resizeWithKeyboard(event: KeyboardEvent) {
         let height = this.fileHeight ?? 0
         switch (event.key) {
@@ -92,6 +94,13 @@ class TerminalFileLayout extends Vue {
         }
         event.preventDefault()
         this.setFileHeight(height)
+    }
+
+    mounted() {
+        this.measure()
+        this.observer = new ResizeObserver(() => this.measure())
+        this.observer.observe(this.contentRef)
+        this.observer.observe(this.dividerRef)
     }
 
     beforeUnmount() {
