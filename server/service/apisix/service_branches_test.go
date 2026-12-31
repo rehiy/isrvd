@@ -426,7 +426,7 @@ func TestNewServiceUsesCurrentSnapshot(t *testing.T) {
 	}
 	configured.Apisix = apisixCfg
 	config.Publish(&configured)
-	s, err := NewService(t.Context())
+	s, err := NewService(t.Context(), config.Current().Apisix)
 	if err != nil || !s.CheckAvailability(t.Context()) {
 		t.Fatalf("NewService = %+v (%v)", s, err)
 	}
@@ -434,7 +434,7 @@ func TestNewServiceUsesCurrentSnapshot(t *testing.T) {
 	unconfigured := *baseline
 	unconfigured.Apisix = &config.ApisixConfig{}
 	config.Publish(&unconfigured)
-	if _, err := NewService(t.Context()); err == nil || !strings.Contains(err.Error(), "Apisix 未配置") {
+	if _, err := NewService(t.Context(), config.Current().Apisix); err == nil || !strings.Contains(err.Error(), "Apisix 未配置") {
 		t.Fatalf("unconfigured NewService = %v", err)
 	}
 }

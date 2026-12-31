@@ -60,7 +60,7 @@ func TestConsumerKeyPermissionsResponsesAndAudit(t *testing.T) {
 	}
 	config.Publish(&cfg)
 	t.Cleanup(func() { config.Publish(previous) })
-	svc, err := apisix.NewService(t.Context())
+	svc, err := apisix.NewService(t.Context(), config.Current().Apisix)
 	if err != nil {
 		t.Fatal(err)
 	}

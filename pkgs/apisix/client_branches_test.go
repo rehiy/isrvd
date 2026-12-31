@@ -70,7 +70,7 @@ func TestApisixPluginHelperBranches(t *testing.T) {
 		{"consumer-restriction": "not a map"},
 		{"consumer-restriction": map[string]any{"whitelist": "not a list"}},
 	} {
-		if got := pluginConsumerRestrictionWhitelist(plugins); len(got) != 0 {
+		if got := pluginWhitelist(plugins); len(got) != 0 {
 			t.Fatalf("whitelist = %v", got)
 		}
 	}
@@ -85,7 +85,7 @@ func TestApisixConsumerKeyMalformedAuth(t *testing.T) {
 	}))
 	defer upstream.Close()
 	client := NewClient(upstream.URL, "")
-	if _, err := client.ConsumerKeyInspect(t.Context(), "alice"); !errors.Is(err, ErrConsumerResponseInvalid) {
+	if _, err := client.ConsumerKeyInspect(t.Context(), "alice"); !errors.Is(err, ErrConsumerResponse) {
 		t.Fatalf("malformed key-auth plugin = %v", err)
 	}
 }

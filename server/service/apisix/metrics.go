@@ -14,7 +14,8 @@ import (
 // metricsRuleID 由 isrvd 管理的指标全局规则 ID
 const metricsRuleID = "isrvd-metrics"
 
-var ErrMetricsExternallyManaged = errors.New("指标由其他全局规则开启，请在 APISIX 中关闭")
+// ErrMetricsExternal 表示指标由非本系统创建的全局规则开启，不能在此关闭。
+var ErrMetricsExternal = errors.New("指标由其他全局规则开启，请在 APISIX 中关闭")
 
 // MetricsURL 返回 APISIX 指标抓取地址：优先使用显式配置；否则取 Admin URL 的主机加默认导出端口 9091。
 // 未配置 Admin URL 或无法解析时返回空串。
@@ -66,7 +67,7 @@ func (s *Service) MetricsUpdate(ctx context.Context, enabled bool) error {
 			return nil
 		}
 		if !enabled && hasMetrics && rule.ID != metricsRuleID {
-			return ErrMetricsExternallyManaged
+			return ErrMetricsExternal
 		}
 		if rule.ID == metricsRuleID && rule.Plugins != nil {
 			plugins = rule.Plugins
@@ -106,6 +107,7 @@ func (s *Service) MetricsUpdate(ctx context.Context, enabled bool) error {
 
 // ─── 辅助函数 ───
 
+// metricsPluginEnabled 判断 prometheus 插件是否存在且未被禁用。
 func metricsPluginEnabled(plugins map[string]any) bool {
 	plugin, exists := plugins["prometheus"]
 	if !exists {

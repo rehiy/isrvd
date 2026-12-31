@@ -9,6 +9,7 @@ import (
 
 // ─── 辅助函数 ───
 
+// resourceValue 是 Admin API 单个资源响应的外层结构。
 type resourceValue[T any] struct {
 	Value T `json:"value"`
 }
@@ -37,6 +38,7 @@ func (c *Client) requestResource[T any](ctx context.Context, method, path string
 	return &raw.Value, nil
 }
 
+// requestJSON 发送请求并解析 JSON 响应，解析失败时附加 parseError。
 func (c *Client) requestJSON(ctx context.Context, method, path string, body, result any, parseError string) error {
 	data, err := c.doRequest(ctx, method, path, body)
 	if err != nil {

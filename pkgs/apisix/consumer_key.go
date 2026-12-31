@@ -14,12 +14,13 @@ import (
 	"unicode/utf8"
 )
 
+// 消费者及其 key-auth Token 操作的错误，供上层用 errors.Is 映射状态码。
 var (
-	ErrConsumerNotFound        = errors.New("消费者不存在")
-	ErrConsumerExists          = errors.New("消费者已存在")
-	ErrConsumerKeyMissing      = errors.New("消费者未配置 key-auth Token")
-	ErrConsumerKeyInvalid      = errors.New("消费者账号或 Token 参数无效")
-	ErrConsumerResponseInvalid = errors.New("消费者响应无效")
+	ErrConsumerNotFound   = errors.New("消费者不存在")
+	ErrConsumerExists     = errors.New("消费者已存在")
+	ErrConsumerKeyMissing = errors.New("消费者未配置 key-auth Token")
+	ErrConsumerKeyInvalid = errors.New("消费者账号或 Token 参数无效")
+	ErrConsumerResponse   = errors.New("消费者响应无效")
 )
 
 // ConsumerKey 消费者完整 key-auth Token 信息（仅含已授权的 key-auth 凭据，不暴露其他插件密钥）
@@ -59,13 +60,13 @@ func (c *Client) ConsumerKeyUpdate(ctx context.Context, username, key string, de
 	}
 	if rawDesc := value["desc"]; rawDesc != nil {
 		if _, ok := rawDesc.(string); !ok {
-			return nil, ErrConsumerResponseInvalid
+			return nil, ErrConsumerResponse
 		}
 	}
 	plugins, ok := value["plugins"].(map[string]any)
 	if !ok {
 		if value["plugins"] != nil {
-			return nil, ErrConsumerResponseInvalid
+			return nil, ErrConsumerResponse
 		}
 		plugins = map[string]any{}
 		value["plugins"] = plugins
@@ -73,7 +74,7 @@ func (c *Client) ConsumerKeyUpdate(ctx context.Context, username, key string, de
 	auth, ok := plugins["key-auth"].(map[string]any)
 	if !ok {
 		if plugins["key-auth"] != nil {
-			return nil, ErrConsumerResponseInvalid
+			return nil, ErrConsumerResponse
 		}
 		auth = map[string]any{}
 		plugins["key-auth"] = auth
@@ -107,8 +108,7 @@ func ValidConsumerName(username string) bool {
 		!strings.ContainsFunc(username, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) })
 }
 
-// ─── 辅助函数 ───
-
+// consumerKeyValue 读取消费者原始数据，保留未识别的字段。
 func (c *Client) consumerKeyValue(ctx context.Context, username string) (map[string]any, error) {
 	if !ValidConsumerName(username) {
 		return nil, ErrConsumerKeyInvalid
@@ -130,38 +130,41 @@ func (c *Client) consumerKeyValue(ctx context.Context, username string) (map[str
 		return nil, fmt.Errorf("解析 Consumer 失败: %w", err)
 	}
 	if err := dec.Decode(new(any)); !errors.Is(err, io.EOF) {
-		return nil, ErrConsumerResponseInvalid
+		return nil, ErrConsumerResponse
 	}
 	if raw.Value == nil || raw.Value["username"] != username {
-		return nil, ErrConsumerResponseInvalid
+		return nil, ErrConsumerResponse
 	}
 	return raw.Value, nil
 }
 
+// ─── 辅助函数 ───
+
+// consumerKey 从消费者原始数据提取 key-auth 凭据与状态。
 func consumerKey(value map[string]any) (*ConsumerKey, error) {
 	username, ok := value["username"].(string)
 	if !ok || username == "" {
-		return nil, ErrConsumerResponseInvalid
+		return nil, ErrConsumerResponse
 	}
 	desc := ""
 	if rawDesc := value["desc"]; rawDesc != nil {
 		desc, ok = rawDesc.(string)
 		if !ok {
-			return nil, ErrConsumerResponseInvalid
+			return nil, ErrConsumerResponse
 		}
 	}
 	var plugins map[string]any
 	if rawPlugins := value["plugins"]; rawPlugins != nil {
 		plugins, ok = rawPlugins.(map[string]any)
 		if !ok {
-			return nil, ErrConsumerResponseInvalid
+			return nil, ErrConsumerResponse
 		}
 	}
 	var auth map[string]any
 	if rawAuth := plugins["key-auth"]; rawAuth != nil {
 		auth, ok = rawAuth.(map[string]any)
 		if !ok {
-			return nil, ErrConsumerResponseInvalid
+			return nil, ErrConsumerResponse
 		}
 	}
 	disabled, err := pluginDisabled(auth)
@@ -175,14 +178,14 @@ func consumerKey(value map[string]any) (*ConsumerKey, error) {
 	if rawKey := auth["key"]; rawKey != nil {
 		key, ok = rawKey.(string)
 		if !ok {
-			return nil, ErrConsumerResponseInvalid
+			return nil, ErrConsumerResponse
 		}
 	}
 	if key == "" {
 		return nil, ErrConsumerKeyMissing
 	}
 	if strings.Contains(key, "******") {
-		return nil, ErrConsumerResponseInvalid
+		return nil, ErrConsumerResponse
 	}
 	created, err := jsonTimestamp(value["create_time"])
 	if err != nil {
@@ -201,6 +204,7 @@ func consumerKey(value map[string]any) (*ConsumerKey, error) {
 	}, nil
 }
 
+// pluginDisabled 判断插件是否被禁用，元数据类型异常时返回错误。
 func pluginDisabled(plugin map[string]any) (bool, error) {
 	if plugin == nil {
 		return false, nil
@@ -211,7 +215,7 @@ func pluginDisabled(plugin map[string]any) (bool, error) {
 	}
 	meta, ok := rawMeta.(map[string]any)
 	if !ok {
-		return false, ErrConsumerResponseInvalid
+		return false, ErrConsumerResponse
 	}
 	rawDisable, exists := meta["disable"]
 	if !exists || rawDisable == nil {
@@ -219,11 +223,12 @@ func pluginDisabled(plugin map[string]any) (bool, error) {
 	}
 	disabled, ok := rawDisable.(bool)
 	if !ok {
-		return false, ErrConsumerResponseInvalid
+		return false, ErrConsumerResponse
 	}
 	return disabled, nil
 }
 
+// jsonTimestamp 将 JSON 数值解析为时间戳，缺失时为 0。
 func jsonTimestamp(raw any) (int64, error) {
 	switch v := raw.(type) {
 	case nil:
@@ -234,7 +239,7 @@ func jsonTimestamp(raw any) (int64, error) {
 		}
 		f, err := v.Float64()
 		if err != nil {
-			return 0, ErrConsumerResponseInvalid
+			return 0, ErrConsumerResponse
 		}
 		return int64(f), nil
 	case float64:
@@ -242,16 +247,18 @@ func jsonTimestamp(raw any) (int64, error) {
 	case int64:
 		return v, nil
 	default:
-		return 0, ErrConsumerResponseInvalid
+		return 0, ErrConsumerResponse
 	}
 }
 
+// validConsumerKey 校验密钥长度与字符，并拒绝脱敏占位值。
 func validConsumerKey(key string) bool {
 	return key != "" && len(key) <= 4096 && utf8.ValidString(key) &&
 		!strings.Contains(key, "******") &&
 		!strings.ContainsFunc(key, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) })
 }
 
+// validConsumerDesc 校验描述编码，允许换行与制表符。
 func validConsumerDesc(desc *string) bool {
 	if desc == nil {
 		return true

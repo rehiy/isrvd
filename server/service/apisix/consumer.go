@@ -138,6 +138,7 @@ func (s *Service) rlockConsumer(username string) func() {
 	return lock.RUnlock
 }
 
+// consumerMutex 返回用户名对应的分片锁。
 func (s *Service) consumerMutex(username string) *sync.RWMutex {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(username))

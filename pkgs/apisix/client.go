@@ -20,20 +20,6 @@ type Client struct {
 	httpClient *http.Client
 }
 
-// APIError 表示 Apisix Admin API 返回的非 2xx 响应。
-// 涉及消费者凭据或证书私钥的请求不保留错误响应体。
-type APIError struct {
-	StatusCode int
-	Body       string
-}
-
-func (e *APIError) Error() string {
-	if e.Body == "" {
-		return fmt.Sprintf("Apisix 返回错误状态码 %d", e.StatusCode)
-	}
-	return fmt.Sprintf("Apisix 返回错误状态码 %d: %s", e.StatusCode, e.Body)
-}
-
 // NewClient 创建 Apisix Admin API 客户端
 func NewClient(baseURL, adminKey string) *Client {
 	return &Client{
@@ -43,6 +29,21 @@ func NewClient(baseURL, adminKey string) *Client {
 			Timeout: 30 * time.Second,
 		},
 	}
+}
+
+// APIError 表示 Apisix Admin API 返回的非 2xx 响应。
+// 涉及消费者凭据或证书私钥的请求不保留错误响应体。
+type APIError struct {
+	StatusCode int
+	Body       string
+}
+
+// Error 实现 error，响应体为空时只给出状态码。
+func (e *APIError) Error() string {
+	if e.Body == "" {
+		return fmt.Sprintf("Apisix 返回错误状态码 %d", e.StatusCode)
+	}
+	return fmt.Sprintf("Apisix 返回错误状态码 %d: %s", e.StatusCode, e.Body)
 }
 
 // doRequest 发送请求到 Apisix Admin API，支持 context 取消和超时

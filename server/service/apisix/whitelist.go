@@ -34,29 +34,6 @@ func (s *Service) inspectRouteAuth(ctx context.Context, routeID string) (*apisix
 	return route, info, nil
 }
 
-// requireKeyAuth 校验 Consumer 已配置 key-auth；认证由别处管理时所需认证方式未知，不做限制
-func requireKeyAuth(c apisix.Consumer, info *apisix.RouteAuthInfo) error {
-	if _, ok := c.Plugins["key-auth"]; !ok && !info.ManagedElsewhere {
-		return fmt.Errorf("消费者 %s 未配置 key-auth", c.Username)
-	}
-	return nil
-}
-
-// validateKeyAuth 校验写入路由的 key-auth 配置；认证由别处管理时不会写入，无需校验
-func validateKeyAuth(keyAuth map[string]any, info *apisix.RouteAuthInfo) error {
-	if info.ManagedElsewhere {
-		return nil
-	}
-	if len(keyAuth) == 0 {
-		return fmt.Errorf("key-auth 配置不能为空")
-	}
-	header, _ := keyAuth["header"].(string)
-	if strings.TrimSpace(header) == "" {
-		return fmt.Errorf("key-auth 请求头名称不能为空")
-	}
-	return nil
-}
-
 // WhitelistCreate 为已有路由配置 Consumer 访问授权。
 // 仅当 consumers 显式传入空数组时视为删除授权（移除 consumer-restriction 和 key-auth 插件）；
 // 字段缺失或为 null 视为参数错误，避免漏传字段时误将路由变为公开。
@@ -76,7 +53,7 @@ func (s *Service) WhitelistCreate(ctx context.Context, req WhitelistCreateReques
 
 	// 编辑场景：consumers 为空数组 → 删除授权
 	if len(req.Consumers) == 0 {
-		if err := s.client.RouteConsumerRestrictionUpdate(ctx, route, info, nil, nil); err != nil {
+		if err := s.client.RouteWhitelistUpdate(ctx, route, info, nil, nil); err != nil {
 			return nil, fmt.Errorf("删除访问授权失败: %w", err)
 		}
 		return s.RouteInspect(ctx, routeID)
@@ -120,7 +97,7 @@ func (s *Service) WhitelistCreate(ctx context.Context, req WhitelistCreateReques
 			return nil, err
 		}
 	}
-	if err := s.client.RouteConsumerRestrictionUpdate(ctx, route, info, consumers, req.KeyAuth); err != nil {
+	if err := s.client.RouteWhitelistUpdate(ctx, route, info, consumers, req.KeyAuth); err != nil {
 		return nil, fmt.Errorf("配置访问授权失败: %w", err)
 	}
 	return s.RouteInspect(ctx, routeID)
@@ -190,7 +167,7 @@ func (s *Service) WhitelistUserCreate(ctx context.Context, req WhitelistUserCrea
 
 	// 步骤二：将 Consumer 加入路由访问授权，失败时回滚本次新建的 Consumer
 	consumers = append(consumers, username)
-	if err := s.client.RouteConsumerRestrictionUpdate(ctx, route, info, consumers, req.KeyAuth); err != nil {
+	if err := s.client.RouteWhitelistUpdate(ctx, route, info, consumers, req.KeyAuth); err != nil {
 		if !exists {
 			checkCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 			defer cancel()
@@ -215,4 +192,29 @@ func (s *Service) WhitelistList(ctx context.Context) ([]apisix.Route, error) {
 		return nil, fmt.Errorf("获取访问授权失败: %w", err)
 	}
 	return list, nil
+}
+
+// ─── 辅助函数 ───
+
+// requireKeyAuth 校验 Consumer 已配置 key-auth；认证由别处管理时所需认证方式未知，不做限制
+func requireKeyAuth(c apisix.Consumer, info *apisix.RouteAuthInfo) error {
+	if _, ok := c.Plugins["key-auth"]; !ok && !info.ManagedElsewhere {
+		return fmt.Errorf("消费者 %s 未配置 key-auth", c.Username)
+	}
+	return nil
+}
+
+// validateKeyAuth 校验写入路由的 key-auth 配置；认证由别处管理时不会写入，无需校验
+func validateKeyAuth(keyAuth map[string]any, info *apisix.RouteAuthInfo) error {
+	if info.ManagedElsewhere {
+		return nil
+	}
+	if len(keyAuth) == 0 {
+		return fmt.Errorf("key-auth 配置不能为空")
+	}
+	header, _ := keyAuth["header"].(string)
+	if strings.TrimSpace(header) == "" {
+		return fmt.Errorf("key-auth 请求头名称不能为空")
+	}
+	return nil
 }

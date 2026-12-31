@@ -59,6 +59,7 @@ func (app *App) defineApisixRoutes() []Route {
 	}
 }
 
+// apisixMetricsUpdate 开关 APISIX 指标
 func (app *App) apisixMetricsUpdate(c *gin.Context) {
 	var req struct {
 		Enabled *bool `json:"enabled" binding:"required"` // true 开启，false 关闭
@@ -67,19 +68,22 @@ func (app *App) apisixMetricsUpdate(c *gin.Context) {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	respondMetricsToggled(c, *req.Enabled, app.availability.Load().apisixSvc.MetricsUpdate(c.Request.Context(), *req.Enabled), apisix.ErrMetricsExternallyManaged)
+	respondMetricsToggled(c, *req.Enabled, app.availability.Load().apisixSvc.MetricsUpdate(c.Request.Context(), *req.Enabled), apisix.ErrMetricsExternal)
 }
 
+// apisixRouteList 查询 APISIX 路由列表
 func (app *App) apisixRouteList(c *gin.Context) {
 	result, err := app.availability.Load().apisixSvc.RouteList(c.Request.Context())
 	respondResult(c, result, err)
 }
 
+// apisixRouteInspect 获取 APISIX 路由详情
 func (app *App) apisixRouteInspect(c *gin.Context) {
 	result, err := app.availability.Load().apisixSvc.RouteInspect(c.Request.Context(), c.Param("id"))
 	respondResult(c, result, err)
 }
 
+// apisixRouteCreate 创建 APISIX 路由
 func (app *App) apisixRouteCreate(c *gin.Context) {
 	var req pkgApisix.Route
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -90,6 +94,7 @@ func (app *App) apisixRouteCreate(c *gin.Context) {
 	respondResultMsg(c, "路由创建成功", result, err)
 }
 
+// apisixRouteUpdate 更新 APISIX 路由
 func (app *App) apisixRouteUpdate(c *gin.Context) {
 	var req pkgApisix.Route
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -100,6 +105,7 @@ func (app *App) apisixRouteUpdate(c *gin.Context) {
 	respondResultMsg(c, "路由更新成功", result, err)
 }
 
+// apisixRouteStatusPatch 切换 APISIX 路由状态
 func (app *App) apisixRouteStatusPatch(c *gin.Context) {
 	var req struct {
 		Status int `json:"status"` // 路由状态：1 启用，0 禁用
@@ -112,16 +118,19 @@ func (app *App) apisixRouteStatusPatch(c *gin.Context) {
 	respondResultMsg(c, "路由状态更新成功", nil, err)
 }
 
+// apisixRouteDelete 删除 APISIX 路由
 func (app *App) apisixRouteDelete(c *gin.Context) {
 	err := app.availability.Load().apisixSvc.RouteDelete(c.Request.Context(), c.Param("id"))
 	respondResultMsg(c, "路由删除成功", nil, err)
 }
 
+// apisixConsumerList 查询 APISIX 消费者列表
 func (app *App) apisixConsumerList(c *gin.Context) {
 	result, err := app.availability.Load().apisixSvc.ConsumerList(c.Request.Context())
 	respondResult(c, result, err)
 }
 
+// apisixConsumerCreate 创建 APISIX 消费者
 func (app *App) apisixConsumerCreate(c *gin.Context) {
 	var req struct {
 		Username string         `json:"username" binding:"required"` // 消费者用户名
@@ -144,6 +153,7 @@ func (app *App) apisixConsumerCreate(c *gin.Context) {
 	respondResultMsg(c, "消费者创建成功", result, err)
 }
 
+// apisixConsumerKeyInspect 读取 APISIX 消费者完整 Token
 func (app *App) apisixConsumerKeyInspect(c *gin.Context) {
 	c.Header("Cache-Control", "private, no-store")
 	result, err := app.availability.Load().apisixSvc.ConsumerKeyInspect(c.Request.Context(), c.Param("username"))
@@ -155,17 +165,18 @@ func (app *App) apisixConsumerKeyInspect(c *gin.Context) {
 	respondSuccess(c, "", result)
 }
 
+// apisixConsumerKeyUpdate 签发 APISIX 消费者 Token
 func (app *App) apisixConsumerKeyUpdate(c *gin.Context) {
 	c.Header("Cache-Control", "private, no-store")
 	raw, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10))
 	if err != nil || !json.Valid(raw) {
-		respondConsumerKeyBindError(c, err)
+		respondConsumerKeyError(c, err)
 		return
 	}
 	c.Request.Body = io.NopCloser(bytes.NewReader(raw))
 	var req apisix.ConsumerKeyUpdateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		respondConsumerKeyBindError(c, err)
+		respondConsumerKeyError(c, err)
 		return
 	}
 	result, err := app.availability.Load().apisixSvc.ConsumerKeyUpdate(c.Request.Context(), c.Param("username"), req)
@@ -177,6 +188,7 @@ func (app *App) apisixConsumerKeyUpdate(c *gin.Context) {
 	respondSuccess(c, "", result)
 }
 
+// apisixConsumerUpdate 更新 APISIX 消费者
 func (app *App) apisixConsumerUpdate(c *gin.Context) {
 	username := c.Param("username")
 	var req struct {
@@ -194,16 +206,19 @@ func (app *App) apisixConsumerUpdate(c *gin.Context) {
 	respondSuccess(c, "消费者更新成功", gin.H{"username": username, "desc": req.Desc})
 }
 
+// apisixConsumerDelete 删除 APISIX 消费者
 func (app *App) apisixConsumerDelete(c *gin.Context) {
 	err := app.availability.Load().apisixSvc.ConsumerDelete(c.Request.Context(), c.Param("username"))
 	respondResultMsg(c, "消费者删除成功", nil, err)
 }
 
+// apisixWhitelistInspect 查询 APISIX 访问授权
 func (app *App) apisixWhitelistInspect(c *gin.Context) {
 	result, err := app.availability.Load().apisixSvc.WhitelistList(c.Request.Context())
 	respondResult(c, result, err)
 }
 
+// apisixWhitelistCreate 配置 APISIX 路由访问授权
 func (app *App) apisixWhitelistCreate(c *gin.Context) {
 	var req apisix.WhitelistCreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -214,6 +229,7 @@ func (app *App) apisixWhitelistCreate(c *gin.Context) {
 	respondResultMsg(c, "访问授权配置成功", result, err)
 }
 
+// apisixWhitelistUserCreate 新建用户并加入 APISIX 访问授权
 func (app *App) apisixWhitelistUserCreate(c *gin.Context) {
 	var req apisix.WhitelistUserCreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -224,16 +240,19 @@ func (app *App) apisixWhitelistUserCreate(c *gin.Context) {
 	respondResultMsg(c, "用户创建并加入访问授权成功", result, err)
 }
 
+// apisixPluginConfigList 查询 APISIX 插件配置列表
 func (app *App) apisixPluginConfigList(c *gin.Context) {
 	result, err := app.availability.Load().apisixSvc.PluginConfigList(c.Request.Context())
 	respondResult(c, result, err)
 }
 
+// apisixPluginConfigInspect 获取 APISIX 插件配置详情
 func (app *App) apisixPluginConfigInspect(c *gin.Context) {
 	result, err := app.availability.Load().apisixSvc.PluginConfigInspect(c.Request.Context(), c.Param("id"))
 	respondResult(c, result, err)
 }
 
+// apisixPluginConfigCreate 创建 APISIX 插件配置
 func (app *App) apisixPluginConfigCreate(c *gin.Context) {
 	var req pkgApisix.PluginConfig
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -244,6 +263,7 @@ func (app *App) apisixPluginConfigCreate(c *gin.Context) {
 	respondResultMsg(c, "插件配置创建成功", result, err)
 }
 
+// apisixPluginConfigUpdate 更新 APISIX 插件配置
 func (app *App) apisixPluginConfigUpdate(c *gin.Context) {
 	var req pkgApisix.PluginConfig
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -254,21 +274,25 @@ func (app *App) apisixPluginConfigUpdate(c *gin.Context) {
 	respondResultMsg(c, "插件配置更新成功", result, err)
 }
 
+// apisixPluginConfigDelete 删除 APISIX 插件配置
 func (app *App) apisixPluginConfigDelete(c *gin.Context) {
 	err := app.availability.Load().apisixSvc.PluginConfigDelete(c.Request.Context(), c.Param("id"))
 	respondResultMsg(c, "插件配置删除成功", nil, err)
 }
 
+// apisixUpstreamList 查询 APISIX 上游列表
 func (app *App) apisixUpstreamList(c *gin.Context) {
 	result, err := app.availability.Load().apisixSvc.UpstreamList(c.Request.Context())
 	respondResult(c, result, err)
 }
 
+// apisixUpstreamInspect 获取 APISIX 上游详情
 func (app *App) apisixUpstreamInspect(c *gin.Context) {
 	result, err := app.availability.Load().apisixSvc.UpstreamInspect(c.Request.Context(), c.Param("id"))
 	respondResult(c, result, err)
 }
 
+// apisixUpstreamCreate 创建 APISIX 上游
 func (app *App) apisixUpstreamCreate(c *gin.Context) {
 	var req pkgApisix.Upstream
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -279,6 +303,7 @@ func (app *App) apisixUpstreamCreate(c *gin.Context) {
 	respondResultMsg(c, "上游创建成功", result, err)
 }
 
+// apisixUpstreamUpdate 更新 APISIX 上游
 func (app *App) apisixUpstreamUpdate(c *gin.Context) {
 	var req pkgApisix.Upstream
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -289,21 +314,25 @@ func (app *App) apisixUpstreamUpdate(c *gin.Context) {
 	respondResultMsg(c, "上游更新成功", result, err)
 }
 
+// apisixUpstreamDelete 删除 APISIX 上游
 func (app *App) apisixUpstreamDelete(c *gin.Context) {
 	err := app.availability.Load().apisixSvc.UpstreamDelete(c.Request.Context(), c.Param("id"))
 	respondResultMsg(c, "上游删除成功", nil, err)
 }
 
+// apisixSSLList 查询 APISIX 证书列表
 func (app *App) apisixSSLList(c *gin.Context) {
 	result, err := app.availability.Load().apisixSvc.SSLList(c.Request.Context())
 	respondResult(c, result, err)
 }
 
+// apisixSSLInspect 获取 APISIX 证书详情
 func (app *App) apisixSSLInspect(c *gin.Context) {
 	result, err := app.availability.Load().apisixSvc.SSLInspect(c.Request.Context(), c.Param("id"))
 	respondResult(c, result, err)
 }
 
+// apisixSSLCreate 创建 APISIX 证书
 func (app *App) apisixSSLCreate(c *gin.Context) {
 	var req pkgApisix.SSL
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -314,6 +343,7 @@ func (app *App) apisixSSLCreate(c *gin.Context) {
 	respondResultMsg(c, "证书创建成功", result, err)
 }
 
+// apisixSSLUpdate 更新 APISIX 证书
 func (app *App) apisixSSLUpdate(c *gin.Context) {
 	var req pkgApisix.SSL
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -324,11 +354,13 @@ func (app *App) apisixSSLUpdate(c *gin.Context) {
 	respondResultMsg(c, "证书更新成功", result, err)
 }
 
+// apisixSSLDelete 删除 APISIX 证书
 func (app *App) apisixSSLDelete(c *gin.Context) {
 	err := app.availability.Load().apisixSvc.SSLDelete(c.Request.Context(), c.Param("id"))
 	respondResultMsg(c, "证书删除成功", nil, err)
 }
 
+// apisixPluginList 查询 APISIX 插件列表
 func (app *App) apisixPluginList(c *gin.Context) {
 	result, err := app.availability.Load().apisixSvc.PluginList(c.Request.Context())
 	respondResult(c, result, err)
@@ -336,7 +368,8 @@ func (app *App) apisixPluginList(c *gin.Context) {
 
 // ─── 辅助函数 ───
 
-func respondConsumerKeyBindError(c *gin.Context, err error) {
+// respondConsumerKeyError 返回凭据请求的绑定错误，不回显可能含密钥的原始错误。
+func respondConsumerKeyError(c *gin.Context, err error) {
 	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 		respondError(c, http.StatusRequestEntityTooLarge, "请求体过大")
 		return
@@ -344,6 +377,7 @@ func respondConsumerKeyBindError(c *gin.Context, err error) {
 	respondError(c, http.StatusBadRequest, "请求体格式错误")
 }
 
+// consumerKeyError 将消费者凭据错误映射为 HTTP 状态码与可公开的提示。
 func consumerKeyError(err error) (int, string) {
 	switch {
 	case errors.Is(err, pkgApisix.ErrConsumerNotFound):
@@ -352,7 +386,7 @@ func consumerKeyError(err error) (int, string) {
 		return http.StatusConflict, err.Error()
 	case errors.Is(err, pkgApisix.ErrConsumerKeyInvalid):
 		return http.StatusBadRequest, err.Error()
-	case errors.Is(err, pkgApisix.ErrConsumerResponseInvalid):
+	case errors.Is(err, pkgApisix.ErrConsumerResponse):
 		return http.StatusBadGateway, err.Error()
 	}
 	if apiErr, ok := errors.AsType[*pkgApisix.APIError](err); ok {

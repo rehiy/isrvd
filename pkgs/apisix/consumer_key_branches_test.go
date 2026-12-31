@@ -91,10 +91,10 @@ func TestConsumerKeyUpdateBranches(t *testing.T) {
 		wantWrites int
 	}{
 		{name: "not found creates consumer", status: http.StatusNotFound, wantWrites: 1},
-		{name: "bad desc type", response: `{"value":{"username":"alice","desc":1}}`, want: ErrConsumerResponseInvalid},
-		{name: "bad plugins type", response: `{"value":{"username":"alice","plugins":"bad"}}`, want: ErrConsumerResponseInvalid},
-		{name: "bad key-auth type", response: `{"value":{"username":"alice","plugins":{"key-auth":"bad"}}}`, want: ErrConsumerResponseInvalid},
-		{name: "bad disable type", response: `{"value":{"username":"alice","plugins":{"key-auth":{"_meta":{"disable":"yes"}}}}}`, want: ErrConsumerResponseInvalid},
+		{name: "bad desc type", response: `{"value":{"username":"alice","desc":1}}`, want: ErrConsumerResponse},
+		{name: "bad plugins type", response: `{"value":{"username":"alice","plugins":"bad"}}`, want: ErrConsumerResponse},
+		{name: "bad key-auth type", response: `{"value":{"username":"alice","plugins":{"key-auth":"bad"}}}`, want: ErrConsumerResponse},
+		{name: "bad disable type", response: `{"value":{"username":"alice","plugins":{"key-auth":{"_meta":{"disable":"yes"}}}}}`, want: ErrConsumerResponse},
 		{name: "put fails", response: `{"value":{"username":"alice","plugins":{"key-auth":{"key":"old"}}}}`, putStatus: http.StatusInternalServerError, wantWrites: 1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

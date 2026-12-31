@@ -16,13 +16,8 @@ type Service struct {
 	consumerLocks [64]sync.RWMutex
 }
 
-// NewService 创建 Apisix 业务服务
-func NewService(ctx context.Context) (*Service, error) {
-	return NewServiceWithConfig(ctx, config.Current().Apisix)
-}
-
-// NewServiceWithConfig 使用装配方选定的配置创建并探测客户端。
-func NewServiceWithConfig(ctx context.Context, cfg *config.ApisixConfig) (*Service, error) {
+// NewService 使用装配方选定的配置创建并探测客户端。
+func NewService(ctx context.Context, cfg *config.ApisixConfig) (*Service, error) {
 	if cfg.AdminURL == "" {
 		return nil, fmt.Errorf("Apisix 未配置")
 	}

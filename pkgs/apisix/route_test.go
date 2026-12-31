@@ -181,13 +181,13 @@ func TestRouteWhitelistInspectAndAuth(t *testing.T) {
 	}
 }
 
-func TestRouteConsumerRestrictionUpdate(t *testing.T) {
+func TestRouteWhitelistUpdate(t *testing.T) {
 	f := newRouteFixture(t, 0)
 	route := &Route{ID: "1", Plugins: map[string]any{
 		"key-auth":             map[string]any{"key": "old"},
 		"consumer-restriction": map[string]any{"whitelist": []any{"old"}},
 	}}
-	if err := f.client.RouteConsumerRestrictionUpdate(t.Context(), route, &RouteAuthInfo{}, nil, nil); err != nil {
+	if err := f.client.RouteWhitelistUpdate(t.Context(), route, &RouteAuthInfo{}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	last := (*f.calls)[len(*f.calls)-1]
@@ -195,17 +195,17 @@ func TestRouteConsumerRestrictionUpdate(t *testing.T) {
 		t.Fatalf("delete patch = %+v", last)
 	}
 	before := len(*f.calls)
-	if err := f.client.RouteConsumerRestrictionUpdate(t.Context(), &Route{ID: "1"}, &RouteAuthInfo{}, nil, nil); err != nil || len(*f.calls) != before {
+	if err := f.client.RouteWhitelistUpdate(t.Context(), &Route{ID: "1"}, &RouteAuthInfo{}, nil, nil); err != nil || len(*f.calls) != before {
 		t.Fatalf("no-op patch made a request: %v", err)
 	}
-	if err := f.client.RouteConsumerRestrictionUpdate(t.Context(), route, &RouteAuthInfo{}, []string{"alice"}, map[string]any{"key": "new"}); err != nil {
+	if err := f.client.RouteWhitelistUpdate(t.Context(), route, &RouteAuthInfo{}, []string{"alice"}, map[string]any{"key": "new"}); err != nil {
 		t.Fatal(err)
 	}
 	last = (*f.calls)[len(*f.calls)-1]
 	if !strings.Contains(last.body, `"key-auth"`) || !strings.Contains(last.body, `"whitelist":["alice"]`) || !strings.Contains(last.body, `"key":"new"`) {
 		t.Fatalf("update patch = %+v", last)
 	}
-	if err := f.client.RouteConsumerRestrictionUpdate(t.Context(), route, &RouteAuthInfo{ManagedElsewhere: true}, []string{"bob"}, map[string]any{"key": "ignored"}); err != nil {
+	if err := f.client.RouteWhitelistUpdate(t.Context(), route, &RouteAuthInfo{ManagedElsewhere: true}, []string{"bob"}, map[string]any{"key": "ignored"}); err != nil {
 		t.Fatal(err)
 	}
 	last = (*f.calls)[len(*f.calls)-1]

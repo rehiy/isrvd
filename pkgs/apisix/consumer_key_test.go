@@ -108,12 +108,12 @@ func TestConsumerKeyRejectsUpstreamFailures(t *testing.T) {
 		{"forbidden", http.StatusForbidden, "secret-fixture", nil},
 		{"unavailable", http.StatusServiceUnavailable, "secret-fixture", nil},
 		{"bad-json", http.StatusOK, "secret-fixture", nil},
-		{"null-value", http.StatusOK, `{"value":null}`, ErrConsumerResponseInvalid},
-		{"trailing-json", http.StatusOK, `{"value":{"username":"alice","plugins":{"key-auth":{"key":"secret-fixture"}}}}{}`, ErrConsumerResponseInvalid},
-		{"wrong-account", http.StatusOK, `{"value":{"username":"bob","plugins":{"key-auth":{"key":"secret-fixture"}}}}`, ErrConsumerResponseInvalid},
-		{"masked", http.StatusOK, `{"value":{"username":"alice","plugins":{"key-auth":{"key":"abcde******xyz"}}}}`, ErrConsumerResponseInvalid},
-		{"bad-plugins-type", http.StatusOK, `{"value":{"username":"alice","plugins":"invalid"}}`, ErrConsumerResponseInvalid},
-		{"bad-meta-type", http.StatusOK, `{"value":{"username":"alice","plugins":{"key-auth":{"key":"secret-fixture","_meta":"invalid"}}}}`, ErrConsumerResponseInvalid},
+		{"null-value", http.StatusOK, `{"value":null}`, ErrConsumerResponse},
+		{"trailing-json", http.StatusOK, `{"value":{"username":"alice","plugins":{"key-auth":{"key":"secret-fixture"}}}}{}`, ErrConsumerResponse},
+		{"wrong-account", http.StatusOK, `{"value":{"username":"bob","plugins":{"key-auth":{"key":"secret-fixture"}}}}`, ErrConsumerResponse},
+		{"masked", http.StatusOK, `{"value":{"username":"alice","plugins":{"key-auth":{"key":"abcde******xyz"}}}}`, ErrConsumerResponse},
+		{"bad-plugins-type", http.StatusOK, `{"value":{"username":"alice","plugins":"invalid"}}`, ErrConsumerResponse},
+		{"bad-meta-type", http.StatusOK, `{"value":{"username":"alice","plugins":{"key-auth":{"key":"secret-fixture","_meta":"invalid"}}}}`, ErrConsumerResponse},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			writes := 0

@@ -97,7 +97,7 @@ func RouteWhitelist(route *Route) []string {
 	if route == nil {
 		return []string{}
 	}
-	return pluginConsumerRestrictionWhitelist(route.Plugins)
+	return pluginWhitelist(route.Plugins)
 }
 
 // RouteWhitelistInspect 获取所有路由的 consumer-restriction 白名单
@@ -108,7 +108,7 @@ func (c *Client) RouteWhitelistInspect(ctx context.Context) ([]Route, error) {
 	}
 	result := make([]Route, 0, len(routes))
 	for _, v := range routes {
-		consumers := pluginConsumerRestrictionWhitelist(v.Plugins)
+		consumers := pluginWhitelist(v.Plugins)
 		if len(consumers) == 0 {
 			continue
 		}
@@ -170,10 +170,10 @@ func (c *Client) RouteAuthInspect(ctx context.Context, route *Route) (*RouteAuth
 	return info, nil
 }
 
-// RouteConsumerRestrictionUpdate 更新路由的 consumer-restriction 白名单；consumers 为空表示删除授权。
+// RouteWhitelistUpdate 更新路由的 consumer-restriction 白名单；consumers 为空表示删除授权。
 // route 与 info 来自 RouteInspect 和 RouteAuthInspect，调用方需先拒绝 info.ACLInherited 的路由。
 // 使用 PATCH 局部更新，只改动 key-auth 与 consumer-restriction，避免整条路由 GET+PUT 的覆盖问题。
-func (c *Client) RouteConsumerRestrictionUpdate(ctx context.Context, route *Route, info *RouteAuthInfo, consumers []string, keyAuth map[string]any) error {
+func (c *Client) RouteWhitelistUpdate(ctx context.Context, route *Route, info *RouteAuthInfo, consumers []string, keyAuth map[string]any) error {
 	base := "/routes/" + url.PathEscape(route.ID)
 	if len(consumers) == 0 {
 		// 合并 PATCH 中值为 null 表示删除该插件；对不存在的插件置 null 会被 APISIX 判为非法配置（400），

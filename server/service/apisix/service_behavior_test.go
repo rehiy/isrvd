@@ -191,7 +191,7 @@ func newApisixAdminFake(t *testing.T) (*Service, *apisixAdminFake) {
 		_ = json.NewEncoder(w).Encode(resp)
 	}))
 	t.Cleanup(upstream.Close)
-	s, err := NewServiceWithConfig(t.Context(), &config.ApisixConfig{AdminURL: upstream.URL, AdminKey: "admin-fixture"})
+	s, err := NewService(t.Context(), &config.ApisixConfig{AdminURL: upstream.URL, AdminKey: "admin-fixture"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -336,12 +336,12 @@ func (f *apisixAdminFake) setFailedPatchPlugins(plugins map[string]any) {
 }
 
 func TestApisixServiceLifecycleAndCRUD(t *testing.T) {
-	if _, err := NewServiceWithConfig(t.Context(), &config.ApisixConfig{}); err == nil || !strings.Contains(err.Error(), "Apisix 未配置") {
+	if _, err := NewService(t.Context(), &config.ApisixConfig{}); err == nil || !strings.Contains(err.Error(), "Apisix 未配置") {
 		t.Fatalf("missing admin URL = %v", err)
 	}
 	closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	closed.Close()
-	if _, err := NewServiceWithConfig(t.Context(), &config.ApisixConfig{AdminURL: closed.URL}); err == nil || !strings.Contains(err.Error(), "Apisix 不可达") {
+	if _, err := NewService(t.Context(), &config.ApisixConfig{AdminURL: closed.URL}); err == nil || !strings.Contains(err.Error(), "Apisix 不可达") {
 		t.Fatalf("unreachable admin = %v", err)
 	}
 	s, _ := newApisixAdminFake(t)

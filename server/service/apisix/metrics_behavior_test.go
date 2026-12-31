@@ -116,7 +116,7 @@ func TestMetricsStatusAndUpdate(t *testing.T) {
 	// 第三方规则启用时拒绝关闭，且重复开启不改动。
 	f.clearGlobalRule(metricsRuleID)
 	f.setGlobalRule("external", map[string]any{"prometheus": map[string]any{"prefer_name": true}})
-	if err := s.MetricsUpdate(t.Context(), false); !errors.Is(err, ErrMetricsExternallyManaged) {
+	if err := s.MetricsUpdate(t.Context(), false); !errors.Is(err, ErrMetricsExternal) {
 		t.Fatalf("external disable = %v", err)
 	}
 	before := f.savesCount()
