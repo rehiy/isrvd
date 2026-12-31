@@ -15,7 +15,6 @@ import type { LanguageModule } from '../types'
 
 const messages: Record<string, string> = {
     '需单独勾选': '個別に選択',
-    '获取网关监控失败': 'ゲートウェイ監視の取得に失敗しました',
     '监控历史存储异常，实时采样仍可用；请检查数据目录与磁盘空间。': '監視履歴の保存に失敗しています。リアルタイムのサンプルは利用可能です。データディレクトリとディスク容量を確認してください。',
     '代理请求速率': 'プロキシリクエストレート',
     '请求速率': 'リクエストレート',
@@ -23,7 +22,6 @@ const messages: Record<string, string> = {
     '平均请求耗时': '平均リクエスト時間',
     '在途请求': '処理中のリクエスト',
     '活动连接': 'アクティブ接続',
-    '未配置网关监控来源': 'ゲートウェイ監視元が未設定です',
     '监控历史采集未开启': '監視データの収集は無効です',
     '采集状态': '収集状態',
     '采集器不可用': 'コレクターを利用できません',
@@ -35,21 +33,15 @@ const messages: Record<string, string> = {
     '等待监控采样': '監視サンプルを待機中',
     '监控正常': '監視は正常です',
     '部分监控指标暂不可用': '一部の監視指標を取得できません',
-    '未发现所需业务指标': '必要な HTTP 指標が見つかりません',
-    '网关指标抓取失败': 'ゲートウェイ指標の収集に失敗しました',
-    '网关指标解析失败': 'ゲートウェイ指標の解析に失敗しました',
     '监控数据已过期': '監視データが古くなっています',
     'P95 请求耗时': 'P95 リクエスト時間',
     '请求流量': 'リクエスト通信量',
     '响应流量': 'レスポンス通信量',
-    '采样时间': 'サンプル時刻',
     '时间范围': '時間範囲',
     '请求耗时趋势': 'リクエスト時間の推移',
     '请求速率趋势': 'リクエストレートの推移',
     '请求耗时': 'リクエスト時間',
     'HTTP 流量趋势': 'HTTP トラフィックの推移',
-    '可达': '到達可能',
-    '不可达': '到達不能',
     '健康上游': '正常なアップストリーム',
     '异常上游': '異常なアップストリーム',
     '请在系统配置中设置监控采集间隔；查询不会自动开启网关指标。': 'システム設定で監視データの収集間隔を設定してください。照会によってゲートウェイの指標を自動で有効にすることはありません。',
@@ -86,18 +78,12 @@ const messages: Record<string, string> = {
     '健康检查数据不可用': 'ヘルスチェックのデータを取得できません',
     '重启、终止或不健康': '再起動中・異常終了・ヘルスチェック失敗',
     '资源占用前三名': 'リソース使用量の上位3件',
-    '主机占比': 'ホスト比率',
-    '上限占比': '上限比率',
     '暂无运行中容器': '稼働中のコンテナはありません',
     '已采集 {0} / {1} 个运行中容器': '稼働中コンテナの計測済み件数：{0} / {1}',
     '未运行': '停止・未稼働',
     '获取容器列表失败': 'コンテナの一覧を取得できませんでした',
-    '已退出': '終了済み',
     '已暂停': '一時停止中',
     '已创建': '作成済み',
-    '重启中': '再起動中',
-    '删除中': '削除中',
-    '已终止': '異常終了',
 
     '以下服务的路由加载失败': '次のサーバーのルートを読み込めませんでした',
     // ─── 节点告警与 Swarm 配置 ───
@@ -138,8 +124,6 @@ const messages: Record<string, string> = {
     "自定义 CA 目录，如 ZeroSSL 或私有 ACME CA，留空则使用 Let's Encrypt": "ZeroSSL やプライベート ACME CA などの CA ディレクトリ。空欄の場合は Let's Encrypt を使用します",
     '配置 JSON 必须是对象': '設定 JSON はオブジェクトである必要があります',
     '路由列表已变化，请刷新后重试': 'ルート一覧が変更されました。更新して再試行してください。',
-    '隐藏私钥': '秘密鍵を隠す',
-    '显示私钥': '秘密鍵を表示',
     '从本地磁盘路径加载证书和私钥文件': 'ローカルディスクのパスから証明書と秘密鍵ファイルを読み込みます',
     '直接将证书和私钥的 PEM 内容写入配置': '証明書と秘密鍵の PEM 内容を設定に直接書き込みます',
     '由 Caddy 通过 ACME 协议自动申请和续签证书': 'Caddy が ACME で証明書を自動申請・更新します',
@@ -2570,8 +2554,6 @@ const messages: Record<string, string> = {
     '更新并重建': '更新と再構築',
     // Before Change
     '变更前': '変更前',
-    // This is derived from the running state, please review before submitting
-    '当前为运行态反推结果，建议核对后再提交': '現在の反転結果が実行状態になります。提出前に確認することをお勧めします。',
     // File updated at: {0}
     '文件更新时间：{0}': 'ファイル更新時間: {0}',
     // Compose config re-derived from the running state
@@ -2591,12 +2573,8 @@ const messages: Record<string, string> = {
     '当前配置': '現在の構成',
     // Loaded historical config
     '已加载的历史配置': 'ロードされた履歴構成',
-    // Loading deploy records...
-    '正在加载部署记录...': 'デプロイメントレコードをロードしています...',
     // Failed to load deploy records
     '部署记录加载失败': 'デプロイメントレコードのロードに失敗しました',
-    // No deploy records yet
-    '暂无部署记录': '導入実績はまだありません',
     // View Changes
     '查看改动': '変更を表示',
     // Back to Editing
@@ -2629,8 +2607,6 @@ const messages: Record<string, string> = {
     '切换配置': '構成を切り替える',
     // Retry loading config
     '重试加载配置': '構成のロードを再試行します',
-    // Rebuilding the application...
-    '正在重建应用...': 'アプリケーションを再構築しています...',
     // Loading configuration...
     '正在读取配置...': '構成を読み取り中...',
     // Scheduled
@@ -2661,10 +2637,6 @@ const messages: Record<string, string> = {
     '暂无计划任务': 'スケジュールされたタスクはまだありません',
     // Click "New Job" to create the first scheduled task
     '点击「新建任务」创建第一个定时任务': '「新しいタスク」をクリックして、最初のスケジュールされたタスクを作成します',
-    // Click to disable
-    '点击禁用': 'クリックして無効にします',
-    // Click to enable
-    '点击启用': 'クリックして有効にします',
     // Fill in the required fields: name, schedule, script content
     '请填写必填项：名称、执行计划、脚本内容': '必須フィールドに入力してください: 名前、実行計画、スクリプトの内容',
     // Enter the image name for the DOCKER image type
@@ -2829,8 +2801,6 @@ const messages: Record<string, string> = {
     // Manage container lifecycle
     '管理容器生命周期': 'コンテナのライフサイクルを管理する',
     // Search container name, image or port...
-    // Open Terminal
-    '登录终端': 'ターミナルにログインする',
     // No containers yet
     '暂无容器': 'まだコンテナがありません',
     // No matching container
@@ -3312,8 +3282,6 @@ const messages: Record<string, string> = {
     '累计分配': '累積配分',
     // Sys
     '系统申请': 'システムアプリケーション',
-    // Go Runtime
-    'Go 运行态': '実行状態に移行',
     // System Memory
     '系统内存': 'システムメモリ',
     '实际占用': '実使用量',
@@ -3405,12 +3373,6 @@ const messages: Record<string, string> = {
     '已停止容器': 'コンテナが停止しました',
     // Paused Containers
     '已暂停容器': 'コンテナが一時停止されました',
-    // Total Images
-    '镜像总数': '総イメージ数',
-    // Total Networks
-    '网络总数': 'ネットワークの総数',
-    // Total Volumes
-    '数据卷总数': 'データボリュームの総数',
     // Cannot get Docker info
     '无法获取 Docker 信息': 'Docker情報を取得できません',
     // Make sure the Docker service is running
@@ -3539,8 +3501,6 @@ const messages: Record<string, string> = {
     '暂无节点': 'まだノードがありません',
     // No node available in this cluster
     '当前集群没有可用节点': '現在のクラスターには使用可能なノードがありません',
-    // Node Role
-    '节点角色': 'ノードの役割',
     // Manager Address
     'Manager 地址': 'マネージャーの住所',
     // Enter the manager address
@@ -3616,16 +3576,10 @@ const messages: Record<string, string> = {
     '当前账号仅有查看权限，配置项不可修改': '現在のアカウントには表示権限のみがあり、構成項目は変更できません。',
     // View and search operation records of all users
     '查看和检索所有用户的操作记录': '全ユーザーの操作記録の閲覧・取得',
-    // AI assistant hidden
-    '已屏蔽 AI 助手': 'AIアシスタントがブロックされました',
     // Hide AI Assistant
     '不看 AI 助手': 'AIアシスタントを見ないでください',
     // View User Operation Records
     '查看用户操作记录': 'ユーザーの操作記録を閲覧する',
-    // Show /api/copilot/agui requests
-    '显示 /api/copilot/agui 请求': '/api/copilot/agui リクエストを表示',
-    // Hide /api/copilot/agui requests
-    '屏蔽 /api/copilot/agui 请求': '/api/copilot/agui リクエストをブロックする',
     // No audit logs yet
     '暂无审计日志': '監査ログはまだありません',
     // No matching log
@@ -4059,8 +4013,6 @@ const messages: Record<string, string> = {
     '如：杭州机房 web-01': '例: 杭州コンピューター室 web-01',
     // Click Add Node to generate a token, then start the managed host in agent mode
     '点击右上角「接入节点」生成令牌，并在受管机上以 agent 模式启动': '右上の「ノードを追加」をクリックしてトークンを生成し、管理対象ホストを agent モードで起動してください',
-    // Run mode
-    '运行模式': '実行モード',
     // Center mode
     '中控模式': 'コントローラーモード',
     // Configuration saved and loaded. Some settings still require a restart.
