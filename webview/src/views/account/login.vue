@@ -38,14 +38,17 @@ class Login extends Vue {
     twoFactorRequired = false
 
     // ─── 计算属性 ───
+    // 是否有登录正在进行
     get loginBusy() {
         return this.loading || this.passkeyLoading || this.oidcLoading
     }
 
+    // 是否可使用密码登录
     get passwordLogin() {
         return this.portal.passwordDisabled === false && !this.portal.headerMode
     }
 
+    // 是否可使用 OIDC 或 Passkey 登录
     get thirdPartyLogin() {
         return !this.portal.headerMode && (this.portal.oidcEnabled || this.portal.passkeyEnabled)
     }
@@ -64,6 +67,7 @@ class Login extends Vue {
     }
 
     // ─── 方法 ───
+    // 验证码输满六位后自动登录
     @Watch('totpForm.code')
     async onTOTPCodeChange(code: string) {
         if (this.twoFactorRequired && this.passwordLogin && this.loginForm.username && this.loginForm.password && /^\d{6}$/.test(code)) {
@@ -71,6 +75,7 @@ class Login extends Vue {
         }
     }
 
+    // 账号密码登录；需要二次验证时转入验证码输入，使用默认密码时引导修改。
     async handleLogin() {
         if (this.loginBusy) {
             return
@@ -113,23 +118,18 @@ class Login extends Vue {
         }
     }
 
+    // 清除两步验证状态
     resetTwoFactor() {
         this.twoFactorRequired = false
         this.totpForm.code = ''
     }
 
-    mounted() {
-        window.addEventListener('pageshow', this.resetOIDCLoading)
-    }
-
-    unmounted() {
-        window.removeEventListener('pageshow', this.resetOIDCLoading)
-    }
-
+    // 从登录页返回时恢复 OIDC 按钮
     resetOIDCLoading() {
         this.oidcLoading = false
     }
 
+    // 记录返回地址并跳转到 OIDC 登录。
     handleOIDCLogin() {
         if (this.loginBusy) {
             return
@@ -147,6 +147,7 @@ class Login extends Vue {
     }
 
     // ─── Passkey 登录 ───
+    // 使用 Passkey 登录，用户名可留空。
     async handlePasskeyLogin() {
         if (this.loginBusy) {
             return
@@ -164,6 +165,15 @@ class Login extends Vue {
         } finally {
             this.passkeyLoading = false
         }
+    }
+
+    // ─── 生命周期 ───
+    mounted() {
+        window.addEventListener('pageshow', this.resetOIDCLoading)
+    }
+
+    unmounted() {
+        window.removeEventListener('pageshow', this.resetOIDCLoading)
     }
 }
 
@@ -230,7 +240,7 @@ export default toNative(Login)
           <label for="password" class="form-label">
             {{ $t('密码') }}
           </label>
-          <div class="login-input-frame flex items-center gap-1">
+          <div class="login-input-frame">
             <div class="login-input-icon">
               <i class="fas fa-lock" aria-hidden="true"></i>
             </div>
@@ -245,13 +255,13 @@ export default toNative(Login)
               :spellcheck="false"
               :enterkeyhint="twoFactorRequired ? 'next' : 'done'"
               required
-              class="input min-w-0 pl-11"
+              class="input pl-11 pr-12 [&::-ms-reveal]:hidden"
               :placeholder="$t('请输入密码')"
               @input="resetTwoFactor"
             >
             <button
               type="button"
-              class="btn-icon btn-icon-slate size-11 shrink-0"
+              class="btn-icon btn-icon-slate absolute inset-y-1 right-1 w-9 rounded-lg"
               :aria-label="$t('显示密码')"
               :aria-pressed="passwordVisible"
               @click="passwordVisible = !passwordVisible"
