@@ -89,7 +89,7 @@ func newCaddyHandlerApp(t *testing.T) (*App, *caddy.Service, *caddyHandlerFake) 
 		}
 	}))
 	t.Cleanup(upstream.Close)
-	svc, err := caddy.NewServiceWithConfig(t.Context(), &config.CaddyConfig{AdminURL: upstream.URL})
+	svc, err := caddy.NewService(t.Context(), &config.CaddyConfig{AdminURL: upstream.URL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,14 +342,14 @@ func TestCaddyBasicAuthHandlerFlows(t *testing.T) {
 		{name: "user delete no revision", method: http.MethodDelete, target: "/api/caddy/basic-auth/0/users/bob", params: params, handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthUserDelete }, status: http.StatusPreconditionRequired},
 		{name: "user delete unknown user", method: http.MethodDelete, targetFn: func(revision string) string { return "/api/caddy/basic-auth/0/users/ghost?revision=" + revision }, params: append(append(gin.Params{}, params...), gin.Param{Key: "username", Value: "ghost"}), handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthUserDelete }, status: http.StatusBadRequest},
 		{name: "user delete success", method: http.MethodDelete, targetFn: func(revision string) string { return "/api/caddy/basic-auth/0/users/bob?revision=" + revision }, params: append(append(gin.Params{}, params...), gin.Param{Key: "username", Value: "bob"}), handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthUserDelete }, status: http.StatusOK, message: "账号删除成功"},
-		{name: "config update index bind", method: http.MethodPut, target: "/api/caddy/basic-auth/abc/config", params: gin.Params{{Key: "index", Value: "abc"}}, body: `{}`, handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthConfigUpdate }, status: http.StatusBadRequest},
-		{name: "config update body bind", method: http.MethodPut, target: "/api/caddy/basic-auth/0/config", params: params, body: `[1]`, handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthConfigUpdate }, status: http.StatusBadRequest},
-		{name: "config update no revision", method: http.MethodPut, target: "/api/caddy/basic-auth/0/config", params: params, body: `{"realm":"new"}`, handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthConfigUpdate }, status: http.StatusPreconditionRequired},
-		{name: "config update stale revision", method: http.MethodPut, target: "/api/caddy/basic-auth/0/config", params: params, body: `{"realm":"new","revision":"stale"}`, handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthConfigUpdate }, status: http.StatusConflict},
-		{name: "config update success", method: http.MethodPut, target: "/api/caddy/basic-auth/0/config", params: params, bodyFn: func(*caddy.Service) any { return map[string]string{"realm": "new", "revision": revision} }, handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthConfigUpdate }, status: http.StatusOK, message: "配置更新成功"},
+		{name: "config update index bind", method: http.MethodPut, target: "/api/caddy/basic-auth/abc/config", params: gin.Params{{Key: "index", Value: "abc"}}, body: `{}`, handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthUpdate }, status: http.StatusBadRequest},
+		{name: "config update body bind", method: http.MethodPut, target: "/api/caddy/basic-auth/0/config", params: params, body: `[1]`, handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthUpdate }, status: http.StatusBadRequest},
+		{name: "config update no revision", method: http.MethodPut, target: "/api/caddy/basic-auth/0/config", params: params, body: `{"realm":"new"}`, handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthUpdate }, status: http.StatusPreconditionRequired},
+		{name: "config update stale revision", method: http.MethodPut, target: "/api/caddy/basic-auth/0/config", params: params, body: `{"realm":"new","revision":"stale"}`, handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthUpdate }, status: http.StatusConflict},
+		{name: "config update success", method: http.MethodPut, target: "/api/caddy/basic-auth/0/config", params: params, bodyFn: func(*caddy.Service) any { return map[string]string{"realm": "new", "revision": revision} }, handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthUpdate }, status: http.StatusOK, message: "配置更新成功"},
 		{name: "config update forbidden removal", method: http.MethodPut, target: "/api/caddy/basic-auth/0/config", params: params, bodyFn: func(*caddy.Service) any {
 			return map[string]any{"revision": revision, "removeUsers": []string{"alice"}}
-		}, handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthConfigUpdate }, status: http.StatusForbidden},
+		}, handler: func(a *App) gin.HandlerFunc { return a.caddyBasicAuthUpdate }, status: http.StatusForbidden},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			snapshot, err := svc.BasicAuthSnapshot(t.Context(), "")

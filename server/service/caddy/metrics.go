@@ -65,8 +65,7 @@ func (s *Service) MetricsUpdate(ctx context.Context, enabled bool) error {
 	return err
 }
 
-// ─── 辅助函数 ───
-
+// metricsMutate 开启或关闭所有 HTTP 服务的指标；perHost 只作用于新启用的服务，已启用的保留原有选项。
 func (s *Service) metricsMutate(ctx context.Context, enabled, perHost bool) error {
 	return s.client.ConfigMutate(ctx, func(cfg *caddy.Config) error {
 		if cfg.Apps == nil || cfg.Apps.HTTP == nil || len(cfg.Apps.HTTP.Servers) == 0 {

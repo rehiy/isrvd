@@ -127,7 +127,7 @@ func TestConfigFailureBranches(t *testing.T) {
 		w.Header().Set("API-Version", "2.10.0")
 		_, _ = w.Write([]byte(`{}`))
 	}))
-	s, err := NewServiceWithConfig(t.Context(), &config.CaddyConfig{AdminURL: upstream.URL})
+	s, err := NewService(t.Context(), &config.CaddyConfig{AdminURL: upstream.URL})
 	if err != nil {
 		t.Fatal(err)
 	}

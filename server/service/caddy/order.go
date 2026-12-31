@@ -11,6 +11,7 @@ import (
 	"isrvd/pkgs/caddy"
 )
 
+// 调整路由顺序的错误。
 var (
 	ErrInvalidRoutePosition  = errors.New("路由位置超出范围")
 	ErrRouteRevisionRequired = errors.New("调整路由位置前请先获取路由列表版本")
@@ -46,8 +47,6 @@ func (s *Service) RouteMove(ctx context.Context, server string, index int, req R
 	})
 }
 
-// ─── 辅助函数 ───
-
 // routeMutate 在同一配置事务中校验路由版本、定位下标并执行修改。
 func (s *Service) routeMutate(ctx context.Context, server string, index int, revision string, requireRevision bool, edit func(*caddy.HTTPServer, *caddy.Route) error) error {
 	return s.serverMutate(ctx, server, func(srv *caddy.HTTPServer) error {
@@ -64,6 +63,8 @@ func (s *Service) routeMutate(ctx context.Context, server string, index int, rev
 	})
 }
 
+// ─── 辅助函数 ───
+
 // routeRevision 与列表来自同一快照，包含执行顺序及路由的全部原生字段。
 func routeRevision(routes []caddy.Route) (string, error) {
 	// 未配置 routes 和空数组都代表空列表。
@@ -77,6 +78,7 @@ func routeRevision(routes []caddy.Route) (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(raw)), nil
 }
 
+// checkRouteRevision 校验路由版本，缺失或已变更时返回对应错误。
 func checkRouteRevision(routes []caddy.Route, revision string) error {
 	if revision == "" {
 		return ErrRouteRevisionRequired

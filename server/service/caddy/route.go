@@ -9,6 +9,7 @@ import (
 	"isrvd/pkgs/caddy"
 )
 
+// ErrRouteNotFound 表示指定下标没有路由。
 var ErrRouteNotFound = errors.New("路由不存在")
 
 // ─── 路由 CRUD ───

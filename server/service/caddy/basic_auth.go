@@ -178,8 +178,8 @@ func (s *Service) BasicAuthUserDelete(ctx context.Context, server string, routeI
 	})
 }
 
-// BasicAuthConfigUpdate 原子更新认证配置和指定账号的移除，不允许清空最后账号。
-func (s *Service) BasicAuthConfigUpdate(ctx context.Context, server string, routeIndex int, realm, forwardHeader string, options ...BasicAuthConfigOptions) error {
+// BasicAuthUpdate 原子更新认证配置和指定账号的移除，不允许清空最后账号。
+func (s *Service) BasicAuthUpdate(ctx context.Context, server string, routeIndex int, realm, forwardHeader string, options ...BasicAuthConfigOptions) error {
 	server, err := normalizeServer(server)
 	if err != nil {
 		return err
@@ -216,6 +216,7 @@ func (s *Service) BasicAuthConfigUpdate(ctx context.Context, server string, rout
 
 // ─── 辅助函数 ───
 
+// optionalRevision 返回可选的版本参数，未传时为空。
 func optionalRevision(revisions []string) string {
 	if len(revisions) == 0 {
 		return ""
@@ -223,6 +224,7 @@ func optionalRevision(revisions []string) string {
 	return revisions[0]
 }
 
+// findAuthIndex 返回路由中 basic_auth 处理器的下标，不存在时为 -1。
 func findAuthIndex(route *caddy.Route) int {
 	return slices.IndexFunc(route.Handle, func(h caddy.Handler) bool {
 		_, _, ok := caddy.BasicAuthFromHandler(h)

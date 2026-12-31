@@ -1,13 +1,13 @@
 package caddy
 
 import (
-	"slices"
 	"strings"
 	"time"
 
 	"isrvd/pkgs/prometheus"
 )
 
+// MonitorValues 是一次采样得出的 Caddy 指标，无法计算的项为 nil。
 type MonitorValues struct {
 	RequestsPerSecond     *float64 `json:"requestsPerSecond,omitempty"`
 	IngressBytesPerSecond *float64 `json:"ingressBytesPerSecond,omitempty"`
@@ -18,27 +18,28 @@ type MonitorValues struct {
 	InFlightRequests      *float64 `json:"inFlightRequests,omitempty"`
 }
 
+// MonitorRecord 是一条 Caddy 监控历史记录。
 type MonitorRecord struct {
 	Ts    int64         `json:"ts"`
 	Epoch string        `json:"epoch"`
 	Data  MonitorValues `json:"data"`
 }
 
-// MonitorConverter contains only the source metric baseline, never history or scheduling.
+// MonitorConverter 仅保存源指标基线，不涉及历史记录和调度。
 type MonitorConverter struct {
 	baseline prometheus.Snapshot
 	maxGap   time.Duration
 }
 
-// NewMonitorConverter creates a converter with the maximum allowed scrape gap.
+// NewMonitorConverter 创建转换器，并指定允许的最大采集间隔。
 func NewMonitorConverter(maxGap time.Duration) *MonitorConverter {
 	return &MonitorConverter{maxGap: maxGap}
 }
 
-// Reset clears the metric baseline.
+// Reset 清除指标基线。
 func (m *MonitorConverter) Reset() { m.baseline.Reset() }
 
-// Sample converts one Prometheus text scrape into a monitor record and state label.
+// Sample 将一次 Prometheus 文本采集转换为监控记录和状态标签。
 func (m *MonitorConverter) Sample(text []byte, now time.Time) (*MonitorRecord, string, error) {
 	families, err := prometheus.DecodeMetrics(text, map[string]string{
 		"process_start_time_seconds": "gauge", "caddy_http_requests_total": "counter", "caddy_http_requests_in_flight": "gauge",
@@ -81,11 +82,9 @@ func (m *MonitorConverter) Sample(text []byte, now time.Time) (*MonitorRecord, s
 	}
 	deltas, period := m.baseline.Update(series, process, now, m.maxGap)
 	if period > 0 {
-		var requests, statusRequests, failures, ingress, egress, duration, count float64
+		var requests, statusRequests, failures, ingress, egress float64
 		var hasRequests, hasIngress, hasEgress bool
-		var bounds []float64
-		buckets := make(map[float64]float64)
-		compatible := true
+		var latency prometheus.HistogramSum
 		for _, delta := range deltas {
 			switch delta.Name {
 			case "caddy_http_requests_total":
@@ -98,21 +97,12 @@ func (m *MonitorConverter) Sample(text []byte, now time.Time) (*MonitorRecord, s
 				egress += delta.Values[0]
 				hasEgress = true
 			case "caddy_http_request_duration_seconds":
-				duration += delta.Values[0]
-				count += delta.Values[1]
+				latency.Add(delta)
 				if code := prometheus.Label(delta.Labels, "code"); code != "" {
 					statusRequests += delta.Values[1]
 					if strings.HasPrefix(code, "5") {
 						failures += delta.Values[1]
 					}
-				}
-				if bounds == nil {
-					bounds = delta.Bounds
-				} else if !slices.Equal(bounds, delta.Bounds) {
-					compatible = false
-				}
-				for i, bound := range delta.Bounds {
-					buckets[bound] += delta.Values[i+2]
 				}
 			}
 		}
@@ -128,12 +118,7 @@ func (m *MonitorConverter) Sample(text []byte, now time.Time) (*MonitorRecord, s
 		if statusRequests > 0 {
 			values.HTTP5xxPercent = prometheus.NonNegativeValue(failures / statusRequests * 100)
 		}
-		if count > 0 {
-			values.LatencyMs = prometheus.NonNegativeValue(duration / count)
-			if compatible {
-				values.P95LatencyMs = prometheus.Quantile95(bounds, buckets, count)
-			}
-		}
+		values.LatencyMs, values.P95LatencyMs = latency.Summary()
 	}
 	state := "ready"
 	if values.RequestsPerSecond == nil || values.IngressBytesPerSecond == nil || values.EgressBytesPerSecond == nil || values.LatencyMs == nil || values.HTTP5xxPercent == nil {
@@ -145,5 +130,5 @@ func (m *MonitorConverter) Sample(text []byte, now time.Time) (*MonitorRecord, s
 	return &MonitorRecord{Ts: now.Unix(), Epoch: m.baseline.Epoch(), Data: values}, state, nil
 }
 
-// SampleIdentity returns the timestamp and baseline epoch identifying a sample series.
+// SampleIdentity 返回用于标识采样序列的时间戳和基线纪元。
 func (r MonitorRecord) SampleIdentity() (int64, string) { return r.Ts, r.Epoch }

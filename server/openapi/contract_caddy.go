@@ -14,7 +14,7 @@ func (g *generator) completeBasicAuthContract(oa *OpenAPI, allSchemas map[string
 	for _, r := range g.routes {
 		handler := extractHandlerName(r.Handler)
 		switch handler {
-		case "caddyBasicAuthList", "caddyBasicAuthUserCreate", "caddyBasicAuthUserDelete", "caddyBasicAuthConfigUpdate":
+		case "caddyBasicAuthList", "caddyBasicAuthUserCreate", "caddyBasicAuthUserDelete", "caddyBasicAuthUpdate":
 		default:
 			continue
 		}
@@ -57,7 +57,7 @@ func (g *generator) completeBasicAuthContract(oa *OpenAPI, allSchemas map[string
 			http.StatusPreconditionRequired: "缺少路由快照 revision，不加载配置",
 			http.StatusConflict:             "服务路由快照已变化，不加载配置",
 		}
-		if handler == "caddyBasicAuthConfigUpdate" {
+		if handler == "caddyBasicAuthUpdate" {
 			errors[http.StatusForbidden] = "移除账号时缺少 DELETE 权限，不加载配置"
 		}
 		for status, description := range errors {

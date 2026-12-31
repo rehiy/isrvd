@@ -2171,7 +2171,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/caddy.caddyBasicAuthConfigUpdate"
+                "$ref": "#/components/schemas/caddy.caddyBasicAuthUpdate"
               }
             }
           },
@@ -10099,7 +10099,7 @@
         },
         "type": "object"
       },
-      "caddy.caddyBasicAuthConfigUpdate": {
+      "caddy.caddyBasicAuthUpdate": {
         "properties": {
           "forwardHeader": {
             "description": "认证成功后传递用户名的请求头；留空不转发",

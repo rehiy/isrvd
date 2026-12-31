@@ -56,6 +56,7 @@ func (s *Service) CertList(ctx context.Context) ([]CertForm, bool, error) {
 	return list, complete, ctx.Err()
 }
 
+// certListFromConfig 返回可展示的证书及列表是否完整，过滤没有到期时间的缓存证书。
 func (s *Service) certListFromConfig(ctx context.Context, cfg *caddy.Config) ([]CertForm, bool) {
 	all, complete := s.collectCerts(ctx, cfg)
 	return slices.DeleteFunc(all, func(form CertForm) bool {
@@ -75,6 +76,7 @@ func (s *Service) CertListForAlerts(ctx context.Context) ([]CertForm, bool, erro
 	}), complete, ctx.Err()
 }
 
+// collectCerts 汇总文件、PEM、自动管理与缓存证书，同时返回列表是否完整。
 func (s *Service) collectCerts(ctx context.Context, cfg *caddy.Config) ([]CertForm, bool) {
 	out := make([]CertForm, 0)
 	if cfg.Apps != nil && cfg.Apps.TLS != nil {
@@ -270,6 +272,7 @@ func scanCertCache(ctx context.Context, storage map[string]any) ([]CertForm, boo
 	return result, complete && err == nil
 }
 
+// pemIdentity 由证书主体名称生成稳定标识，续期后保持不变。
 func pemIdentity(parsed *x509.Certificate) string {
 	names := make([]string, 0, len(parsed.DNSNames))
 	for _, name := range parsed.DNSNames {
@@ -289,10 +292,12 @@ func pemIdentity(parsed *x509.Certificate) string {
 	return fmt.Sprintf("pem:%x", sha256.Sum256([]byte(identity)))
 }
 
+// buildCertKey 由来源与下标构造证书 key。
 func buildCertKey(source string, index int) string {
 	return fmt.Sprintf("%s-%d", source, index)
 }
 
+// parseCertKey 解析并校验 buildCertKey 生成的 key。
 func parseCertKey(key string) (string, int, error) {
 	source, indexText, ok := strings.Cut(key, "-")
 	if !ok {
@@ -338,6 +343,7 @@ func validateCertForm(req CertForm, create bool) error {
 	return nil
 }
 
+// ensureCerts 返回证书配置，缺失时创建。
 func ensureCerts(tls *caddy.TLSApp) *caddy.TLSCerts {
 	if tls.Certificates == nil {
 		tls.Certificates = &caddy.TLSCerts{}

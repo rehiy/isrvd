@@ -73,7 +73,7 @@ func newCaddyAdminFake(t *testing.T) (*Service, *caddyAdminFake) {
 		}
 	}))
 	t.Cleanup(upstream.Close)
-	s, err := NewServiceWithConfig(t.Context(), &config.CaddyConfig{AdminURL: upstream.URL})
+	s, err := NewService(t.Context(), &config.CaddyConfig{AdminURL: upstream.URL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,12 +81,12 @@ func newCaddyAdminFake(t *testing.T) (*Service, *caddyAdminFake) {
 }
 
 func TestCaddyServiceLifecycleAndConfig(t *testing.T) {
-	if _, err := NewServiceWithConfig(t.Context(), &config.CaddyConfig{}); err == nil || !strings.Contains(err.Error(), "Caddy 未配置") {
+	if _, err := NewService(t.Context(), &config.CaddyConfig{}); err == nil || !strings.Contains(err.Error(), "Caddy 未配置") {
 		t.Fatalf("missing admin URL = %v", err)
 	}
 	closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	closed.Close()
-	if _, err := NewServiceWithConfig(t.Context(), &config.CaddyConfig{AdminURL: closed.URL}); err == nil || !strings.Contains(err.Error(), "Caddy 不可达") {
+	if _, err := NewService(t.Context(), &config.CaddyConfig{AdminURL: closed.URL}); err == nil || !strings.Contains(err.Error(), "Caddy 不可达") {
 		t.Fatalf("unreachable admin = %v", err)
 	}
 	s, fake := newCaddyAdminFake(t)
@@ -307,7 +307,7 @@ func TestCaddyServiceCertsAndBasicAuth(t *testing.T) {
 	if err != nil || snapshot.Revision == "" || len(snapshot.Routes) != 1 {
 		t.Fatalf("BasicAuthSnapshot = %+v (%v)", snapshot, err)
 	}
-	if err := s.BasicAuthConfigUpdate(t.Context(), "", index, "new-realm", "X-Forwarded-User", BasicAuthConfigOptions{}); err != nil {
+	if err := s.BasicAuthUpdate(t.Context(), "", index, "new-realm", "X-Forwarded-User", BasicAuthConfigOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.BasicAuthUserCreate(t.Context(), "", index, "bob", "secret", "new-realm", ""); err != nil {

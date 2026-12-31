@@ -321,10 +321,10 @@ func TestCaddyMiscHelpers(t *testing.T) {
 	if err != nil || !strings.Contains(string(out), `"index":3`) || !strings.Contains(string(out), `"group":"g"`) {
 		t.Fatalf("RouteView = %s (%v)", out, err)
 	}
-	if hasUnmanagedAutomaticHTTPS(&caddy.AutomaticHTTPS{Disable: true}) {
+	if hasUnmanagedAutoHTTPS(&caddy.AutomaticHTTPS{Disable: true}) {
 		t.Fatal("managed fields only should not be reported as unmanaged")
 	}
-	if !hasUnmanagedAutomaticHTTPS(&caddy.AutomaticHTTPS{Skip: []string{"localhost"}}) {
+	if !hasUnmanagedAutoHTTPS(&caddy.AutomaticHTTPS{Skip: []string{"localhost"}}) {
 		t.Fatal("extra fields should be reported as unmanaged")
 	}
 
@@ -338,7 +338,7 @@ func TestCaddyMiscHelpers(t *testing.T) {
 	cfg.AdminURL = upstream.URL
 	snapshot.Caddy = &cfg
 	config.Publish(&snapshot)
-	if _, err := NewService(t.Context()); err != nil {
+	if _, err := NewService(t.Context(), config.Current().Caddy); err != nil {
 		t.Fatalf("NewService = %v", err)
 	}
 }

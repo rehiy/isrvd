@@ -30,13 +30,8 @@ type Service struct {
 	client *caddy.Client
 }
 
-// NewService 创建 Caddy 业务服务
-func NewService(ctx context.Context) (*Service, error) {
-	return NewServiceWithConfig(ctx, config.Current().Caddy)
-}
-
-// NewServiceWithConfig 使用装配方选定的配置创建并探测客户端。
-func NewServiceWithConfig(ctx context.Context, cfg *config.CaddyConfig) (*Service, error) {
+// NewService 使用装配方选定的配置创建并探测客户端。
+func NewService(ctx context.Context, cfg *config.CaddyConfig) (*Service, error) {
 	if cfg.AdminURL == "" {
 		return nil, fmt.Errorf("Caddy 未配置")
 	}
@@ -57,8 +52,7 @@ func (s *Service) CheckAvailability(ctx context.Context) bool {
 	return err == nil
 }
 
-// ─── 辅助函数 ───
-
+// serverConfig 读取指定服务的配置，不存在时返回 ErrServerNotFound。
 func (s *Service) serverConfig(ctx context.Context, name string) (*caddy.HTTPServer, error) {
 	cfg, err := s.client.ConfigAll(ctx)
 	if err != nil {
@@ -83,6 +77,9 @@ func (s *Service) serverMutate(ctx context.Context, name string, fn func(*caddy.
 	})
 }
 
+// ─── 辅助函数 ───
+
+// normalizeServer 校验服务名称，空值为默认服务。
 func normalizeServer(name string) (string, error) {
 	if name == "" {
 		return DefaultServerName, nil
@@ -98,6 +95,7 @@ func getServer(cfg *caddy.Config, name string) *caddy.HTTPServer {
 	return cfg.Apps.HTTP.Servers[name]
 }
 
+// getRoute 按下标返回路由，越界时返回 ErrRouteNotFound。
 func getRoute(srv *caddy.HTTPServer, index int) (*caddy.Route, error) {
 	if index < 0 || index >= len(srv.Routes) {
 		return nil, ErrRouteNotFound
@@ -105,6 +103,7 @@ func getRoute(srv *caddy.HTTPServer, index int) (*caddy.Route, error) {
 	return &srv.Routes[index], nil
 }
 
+// ensureTLS 返回 TLS 应用配置，缺失时创建。
 func ensureTLS(cfg *caddy.Config) *caddy.TLSApp {
 	if cfg.Apps == nil {
 		cfg.Apps = &caddy.AppsConfig{}

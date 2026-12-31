@@ -15,8 +15,10 @@ import (
 	"isrvd/pkgs/caddy"
 )
 
+// serverIDPrefix 标记经过编码的服务标识，用于名称不适合直接放入路径的服务。
 const serverIDPrefix = "~"
 
+// Caddy 服务操作的错误。
 var (
 	ErrServerNameInvalid   = errors.New("服务名称无效")
 	ErrServerConfigInvalid = errors.New("服务配置无效")
@@ -168,6 +170,7 @@ func (s *Service) ServerDelete(ctx context.Context, ref string) error {
 
 // ─── 辅助函数 ───
 
+// serverView 将服务配置转换为展示结构，切片与指针均为副本。
 func serverView(name string, srv *caddy.HTTPServer) ServerView {
 	view := ServerView{
 		ID:         encodeServerID(name),
@@ -196,6 +199,7 @@ func serverView(name string, srv *caddy.HTTPServer) ServerView {
 	return view
 }
 
+// applyServerForm 将表单写入服务配置，保留表单未管理的扩展字段。
 func applyServerForm(srv *caddy.HTTPServer, form ServerForm) error {
 	// 其他模块或带扩展字段的代理源不在表单管理范围；保存其他服务参数时保留其原始配置。
 	_, custom := serverTrustedProxies(srv.TrustedProxies)
@@ -236,7 +240,7 @@ func applyServerForm(srv *caddy.HTTPServer, form ServerForm) error {
 	if srv.AutomaticHTTPS != nil {
 		srv.AutomaticHTTPS.Disable = disable
 		srv.AutomaticHTTPS.DisableRedirects = disableRedirects
-		if !disable && !disableRedirects && !hasUnmanagedAutomaticHTTPS(srv.AutomaticHTTPS) {
+		if !disable && !disableRedirects && !hasUnmanagedAutoHTTPS(srv.AutomaticHTTPS) {
 			srv.AutomaticHTTPS = nil
 		}
 	} else if disable || disableRedirects {
@@ -272,7 +276,8 @@ func serverTrustedProxies(raw json.RawMessage) (*ServerTrustedProxiesForm, bool)
 	return &form, false
 }
 
-func hasUnmanagedAutomaticHTTPS(config *caddy.AutomaticHTTPS) bool {
+// hasUnmanagedAutoHTTPS 判断自动 HTTPS 是否含有表单未管理的选项。
+func hasUnmanagedAutoHTTPS(config *caddy.AutomaticHTTPS) bool {
 	clone := *config
 	clone.Disable = false
 	clone.DisableRedirects = false
@@ -280,6 +285,7 @@ func hasUnmanagedAutomaticHTTPS(config *caddy.AutomaticHTTPS) bool {
 	return err != nil || string(raw) != "{}"
 }
 
+// setServer 写入服务配置，逐级创建缺失的父节点。
 func setServer(cfg *caddy.Config, name string, srv *caddy.HTTPServer) {
 	if cfg.Apps == nil {
 		cfg.Apps = &caddy.AppsConfig{}
@@ -293,6 +299,7 @@ func setServer(cfg *caddy.Config, name string, srv *caddy.HTTPServer) {
 	cfg.Apps.HTTP.Servers[name] = srv
 }
 
+// normalizeServerForm 清理并校验服务表单，返回规范化副本。
 func normalizeServerForm(form ServerForm) (ServerForm, error) {
 	if len(form.Listen) == 0 {
 		return ServerForm{}, fmt.Errorf("%w: 至少需要一个监听地址", ErrServerConfigInvalid)
@@ -380,6 +387,7 @@ func normalizeServerForm(form ServerForm) (ServerForm, error) {
 	return form, nil
 }
 
+// validateServerName 校验服务名称非空且为有效 UTF-8。
 func validateServerName(name string) (string, error) {
 	if name == "" {
 		return "", fmt.Errorf("%w: 名称不能为空", ErrServerNameInvalid)
@@ -390,10 +398,12 @@ func validateServerName(name string) (string, error) {
 	return name, nil
 }
 
+// encodeServerID 将服务名称编码为可用于 URL 的 ID。
 func encodeServerID(name string) string {
 	return serverIDPrefix + base64.RawURLEncoding.EncodeToString([]byte(name))
 }
 
+// serverNameFromRef 将服务 ID 或名称还原为服务名称，空值为默认服务。
 func serverNameFromRef(ref string) (string, error) {
 	if ref == "" {
 		return DefaultServerName, nil
@@ -409,6 +419,7 @@ func serverNameFromRef(ref string) (string, error) {
 	return validateServerName(name)
 }
 
+// cloneBool 复制可选布尔值。
 func cloneBool(value *bool) *bool {
 	if value == nil {
 		return nil

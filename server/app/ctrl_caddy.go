@@ -43,7 +43,7 @@ func (app *App) defineCaddyRoutes() []Route {
 		{Method: "GET", Path: "/caddy/basic-auth", Handler: app.caddyBasicAuthList, Module: "caddy", Label: "查询 Caddy Basic Auth 路由列表"},
 		{Method: "POST", Path: "/caddy/basic-auth/:index/users", Handler: app.caddyBasicAuthUserCreate, Module: "caddy", Label: "添加 Caddy Basic Auth 账号"},
 		{Method: "DELETE", Path: "/caddy/basic-auth/:index/users/:username", Handler: app.caddyBasicAuthUserDelete, Module: "caddy", Label: "删除 Caddy Basic Auth 账号"},
-		{Method: "PUT", Path: "/caddy/basic-auth/:index/config", Handler: app.caddyBasicAuthConfigUpdate, Module: "caddy", Label: "更新 Caddy Basic Auth 配置"},
+		{Method: "PUT", Path: "/caddy/basic-auth/:index/config", Handler: app.caddyBasicAuthUpdate, Module: "caddy", Label: "更新 Caddy Basic Auth 配置"},
 		// SSL 证书 CRUD
 		{Method: "GET", Path: "/caddy/certs", Handler: app.caddyCertList, Module: "caddy", Label: "查询 Caddy SSL 证书列表"},
 		{Method: "POST", Path: "/caddy/cert", Handler: app.caddyCertCreate, Module: "caddy", Label: "创建 Caddy SSL 证书"},
@@ -52,6 +52,7 @@ func (app *App) defineCaddyRoutes() []Route {
 	}
 }
 
+// caddyMetricsUpdate 开关 Caddy 指标
 func (app *App) caddyMetricsUpdate(c *gin.Context) {
 	var req struct {
 		Enabled *bool `json:"enabled" binding:"required"` // true 开启，false 关闭
@@ -70,6 +71,7 @@ type caddyServerURI struct {
 	Name string `uri:"name" binding:"required"`
 }
 
+// caddyServerList 查询 Caddy 服务列表
 func (app *App) caddyServerList(c *gin.Context) {
 	result, err := app.availability.Load().caddySvc.ServerList(c.Request.Context())
 	if err != nil {
@@ -79,6 +81,7 @@ func (app *App) caddyServerList(c *gin.Context) {
 	respondSuccess(c, "", result)
 }
 
+// caddyServerInspect 获取 Caddy 服务详情
 func (app *App) caddyServerInspect(c *gin.Context) {
 	var uri caddyServerURI
 	if err := c.ShouldBindUri(&uri); err != nil {
@@ -93,6 +96,7 @@ func (app *App) caddyServerInspect(c *gin.Context) {
 	respondSuccess(c, "", result)
 }
 
+// caddyServerCreate 创建 Caddy 服务
 func (app *App) caddyServerCreate(c *gin.Context) {
 	var req caddy.ServerCreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -106,6 +110,7 @@ func (app *App) caddyServerCreate(c *gin.Context) {
 	respondSuccess(c, "Caddy 服务创建成功", nil)
 }
 
+// caddyServerUpdate 更新 Caddy 服务
 func (app *App) caddyServerUpdate(c *gin.Context) {
 	var uri caddyServerURI
 	if err := c.ShouldBindUri(&uri); err != nil {
@@ -124,6 +129,7 @@ func (app *App) caddyServerUpdate(c *gin.Context) {
 	respondSuccess(c, "Caddy 服务更新成功", nil)
 }
 
+// caddyServerDelete 删除 Caddy 服务
 func (app *App) caddyServerDelete(c *gin.Context) {
 	var uri caddyServerURI
 	if err := c.ShouldBindUri(&uri); err != nil {
@@ -139,11 +145,13 @@ func (app *App) caddyServerDelete(c *gin.Context) {
 
 // ─── 概览与原始配置 ───
 
+// caddyInfoInspect 查询 Caddy 概览
 func (app *App) caddyInfoInspect(c *gin.Context) {
 	result, err := app.availability.Load().caddySvc.Info(c.Request.Context())
 	respondResult(c, result, err)
 }
 
+// caddyConfigInspect 查询 Caddy 完整配置
 func (app *App) caddyConfigInspect(c *gin.Context) {
 	result, err := app.availability.Load().caddySvc.ConfigAll(c.Request.Context())
 	if err != nil {
@@ -153,6 +161,7 @@ func (app *App) caddyConfigInspect(c *gin.Context) {
 	respondSuccess(c, "", result)
 }
 
+// caddyConfigLoad 整体替换 Caddy 配置
 func (app *App) caddyConfigLoad(c *gin.Context) {
 	var req struct {
 		Config json.RawMessage `json:"config" binding:"required"` // 完整的 Caddy JSON 配置
@@ -170,6 +179,7 @@ func (app *App) caddyConfigLoad(c *gin.Context) {
 
 // ─── 全局选项 ───
 
+// caddyGlobalInspect 查询 Caddy 全局选项
 func (app *App) caddyGlobalInspect(c *gin.Context) {
 	result, err := app.availability.Load().caddySvc.Global(c.Request.Context())
 	if err != nil {
@@ -179,6 +189,7 @@ func (app *App) caddyGlobalInspect(c *gin.Context) {
 	respondSuccess(c, "", result)
 }
 
+// caddyGlobalUpdate 更新 Caddy 全局选项
 func (app *App) caddyGlobalUpdate(c *gin.Context) {
 	var req caddy.GlobalForm
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -194,6 +205,7 @@ func (app *App) caddyGlobalUpdate(c *gin.Context) {
 
 // ─── 路由 CRUD ───
 
+// caddyRouteList 查询 Caddy 路由列表
 func (app *App) caddyRouteList(c *gin.Context) {
 	var query struct {
 		Server   string `form:"server"`
@@ -215,6 +227,7 @@ func (app *App) caddyRouteList(c *gin.Context) {
 	respondSuccess(c, "", result)
 }
 
+// caddyRouteInspect 获取 Caddy 路由详情
 func (app *App) caddyRouteInspect(c *gin.Context) {
 	server := c.Query("server")
 	idx, err := strconv.Atoi(c.Param("index"))
@@ -230,6 +243,7 @@ func (app *App) caddyRouteInspect(c *gin.Context) {
 	respondSuccess(c, "", result)
 }
 
+// caddyRouteCreate 创建 Caddy 路由
 func (app *App) caddyRouteCreate(c *gin.Context) {
 	var query struct {
 		Server   string `form:"server"`
@@ -253,6 +267,7 @@ func (app *App) caddyRouteCreate(c *gin.Context) {
 	respondSuccess(c, "Caddy 路由创建成功", gin.H{"index": idx})
 }
 
+// caddyRouteUpdate 更新 Caddy 路由
 func (app *App) caddyRouteUpdate(c *gin.Context) {
 	server := c.Query("server")
 	idx, err := strconv.Atoi(c.Param("index"))
@@ -272,6 +287,7 @@ func (app *App) caddyRouteUpdate(c *gin.Context) {
 	respondSuccess(c, "Caddy 路由更新成功", nil)
 }
 
+// caddyRouteDelete 删除 Caddy 路由
 func (app *App) caddyRouteDelete(c *gin.Context) {
 	server := c.Query("server")
 	idx, err := strconv.Atoi(c.Param("index"))
@@ -286,6 +302,7 @@ func (app *App) caddyRouteDelete(c *gin.Context) {
 	respondSuccess(c, "Caddy 路由删除成功", nil)
 }
 
+// caddyRouteMove 调整 Caddy 路由顺序
 func (app *App) caddyRouteMove(c *gin.Context) {
 	idx, err := strconv.Atoi(c.Param("index"))
 	if err != nil {
@@ -306,6 +323,7 @@ func (app *App) caddyRouteMove(c *gin.Context) {
 
 // ─── Basic Auth 账号管理 ───
 
+// caddyBasicAuthList 查询 Caddy Basic Auth 路由列表
 func (app *App) caddyBasicAuthList(c *gin.Context) {
 	var query struct {
 		Server   string `form:"server"`
@@ -327,6 +345,7 @@ func (app *App) caddyBasicAuthList(c *gin.Context) {
 	respondSuccess(c, "", result.Routes)
 }
 
+// caddyBasicAuthUserCreate 添加 Caddy Basic Auth 账号
 func (app *App) caddyBasicAuthUserCreate(c *gin.Context) {
 	server := c.Query("server")
 	idx, err := strconv.Atoi(c.Param("index"))
@@ -356,6 +375,7 @@ func (app *App) caddyBasicAuthUserCreate(c *gin.Context) {
 	respondSuccess(c, "账号添加成功", nil)
 }
 
+// caddyBasicAuthUserDelete 删除 Caddy Basic Auth 账号
 func (app *App) caddyBasicAuthUserDelete(c *gin.Context) {
 	server := c.Query("server")
 	idx, err := strconv.Atoi(c.Param("index"))
@@ -375,7 +395,8 @@ func (app *App) caddyBasicAuthUserDelete(c *gin.Context) {
 	respondSuccess(c, "账号删除成功", nil)
 }
 
-func (app *App) caddyBasicAuthConfigUpdate(c *gin.Context) {
+// caddyBasicAuthUpdate 更新 Caddy Basic Auth 配置
+func (app *App) caddyBasicAuthUpdate(c *gin.Context) {
 	server := c.Query("server")
 	idx, err := strconv.Atoi(c.Param("index"))
 	if err != nil {
@@ -403,7 +424,7 @@ func (app *App) caddyBasicAuthConfigUpdate(c *gin.Context) {
 		}
 	}
 	options := caddy.BasicAuthConfigOptions{Revision: req.Revision, RemoveUsers: req.RemoveUsers}
-	if err := app.availability.Load().caddySvc.BasicAuthConfigUpdate(c.Request.Context(), server, idx, req.Realm, req.ForwardHeader, options); err != nil {
+	if err := app.availability.Load().caddySvc.BasicAuthUpdate(c.Request.Context(), server, idx, req.Realm, req.ForwardHeader, options); err != nil {
 		respondCaddyError(c, err, http.StatusBadRequest)
 		return
 	}
@@ -412,6 +433,7 @@ func (app *App) caddyBasicAuthConfigUpdate(c *gin.Context) {
 
 // ─── SSL 证书 CRUD ───
 
+// caddyCertList 查询 Caddy SSL 证书列表
 func (app *App) caddyCertList(c *gin.Context) {
 	result, complete, err := app.availability.Load().caddySvc.CertList(c.Request.Context())
 	if err != nil {
@@ -425,6 +447,7 @@ func (app *App) caddyCertList(c *gin.Context) {
 	respondSuccess(c, message, result)
 }
 
+// caddyCertCreate 创建 Caddy SSL 证书
 func (app *App) caddyCertCreate(c *gin.Context) {
 	var req caddy.CertForm
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -438,6 +461,7 @@ func (app *App) caddyCertCreate(c *gin.Context) {
 	respondSuccess(c, "Caddy SSL 证书创建成功", nil)
 }
 
+// caddyCertUpdate 更新 Caddy SSL 证书
 func (app *App) caddyCertUpdate(c *gin.Context) {
 	var req caddy.CertForm
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -451,6 +475,7 @@ func (app *App) caddyCertUpdate(c *gin.Context) {
 	respondSuccess(c, "Caddy SSL 证书更新成功", nil)
 }
 
+// caddyCertDelete 删除 Caddy SSL 证书
 func (app *App) caddyCertDelete(c *gin.Context) {
 	if err := app.availability.Load().caddySvc.CertDelete(c.Request.Context(), c.Param("key")); err != nil {
 		respondCaddyError(c, err, http.StatusBadRequest)
@@ -461,6 +486,7 @@ func (app *App) caddyCertDelete(c *gin.Context) {
 
 // ─── 辅助函数 ───
 
+// respondCaddyError 将 Caddy 业务与上游错误映射为 HTTP 状态码，未识别时使用 fallbackStatus。
 func respondCaddyError(c *gin.Context, err error, fallbackStatus ...int) {
 	status := http.StatusInternalServerError
 	if len(fallbackStatus) > 0 {

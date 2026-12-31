@@ -271,6 +271,7 @@ func formIssuer(issuers []map[string]any) (int, GlobalForm) {
 	return -1, GlobalForm{}
 }
 
+// updateIssuer 只更新表单管理的签发者，表单未变更时保留原始配置。
 func updateIssuer(issuers []map[string]any, req GlobalForm, desired map[string]any) []map[string]any {
 	index, previous := formIssuer(issuers)
 	if previous.LocalCerts == req.LocalCerts && previous.Email == req.Email && previous.AcmeCA == req.AcmeCA {

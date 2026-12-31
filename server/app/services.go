@@ -202,7 +202,7 @@ func (g *serviceGeneration) probeServices(available *availableServices) {
 	var wg sync.WaitGroup
 	var apisixErr, caddyErr, swarmErr error
 	wg.Go(func() { available.apisixSvc, apisixErr = apisix.NewService(ctx, g.cfg.Apisix) })
-	wg.Go(func() { available.caddySvc, caddyErr = caddy.NewServiceWithConfig(ctx, g.cfg.Caddy) })
+	wg.Go(func() { available.caddySvc, caddyErr = caddy.NewService(ctx, g.cfg.Caddy) })
 	if raw := g.dockerSvc.Raw(); raw != nil {
 		wg.Go(func() { g.swarmSvc, swarmErr = swarm.NewService(ctx, raw) })
 	}
@@ -242,7 +242,7 @@ func (g *serviceGeneration) retryGateways(ctx context.Context) {
 		wg.Go(func() { apisixSvc, _ = apisix.NewService(probeCtx, g.cfg.Apisix) })
 	}
 	if wantCaddy {
-		wg.Go(func() { caddySvc, _ = caddy.NewServiceWithConfig(probeCtx, g.cfg.Caddy) })
+		wg.Go(func() { caddySvc, _ = caddy.NewService(probeCtx, g.cfg.Caddy) })
 	}
 	wg.Wait()
 	if ctx.Err() != nil || apisixSvc == nil && caddySvc == nil {

@@ -83,7 +83,7 @@ func TestBasicAuthServiceBranches(t *testing.T) {
 	if err := s.BasicAuthUserDelete(ctx, "", 0, "", ""); err == nil || !strings.Contains(err.Error(), "用户名不能为空") {
 		t.Fatalf("empty username delete = %v", err)
 	}
-	if err := s.BasicAuthConfigUpdate(ctx, "!bad", 0, "", ""); err == nil {
+	if err := s.BasicAuthUpdate(ctx, "!bad", 0, "", ""); err == nil {
 		t.Fatal("invalid server config update accepted")
 	}
 
@@ -97,7 +97,7 @@ func TestBasicAuthServiceBranches(t *testing.T) {
 	if err := s.BasicAuthUserDelete(ctx, "", index, "alice", ""); err == nil || !strings.Contains(err.Error(), "未配置") {
 		t.Fatalf("delete without auth = %v", err)
 	}
-	if err := s.BasicAuthConfigUpdate(ctx, "", index, "realm", ""); err == nil || !strings.Contains(err.Error(), "未配置") {
+	if err := s.BasicAuthUpdate(ctx, "", index, "realm", ""); err == nil || !strings.Contains(err.Error(), "未配置") {
 		t.Fatalf("config update without auth = %v", err)
 	}
 
@@ -135,27 +135,27 @@ func TestBasicAuthServiceBranches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.BasicAuthConfigUpdate(ctx, "", index, "updated", "X-Updated", BasicAuthConfigOptions{Revision: current.Revision, RemoveUsers: []string{"ghost"}}); err == nil || !strings.Contains(err.Error(), "不存在") {
+	if err := s.BasicAuthUpdate(ctx, "", index, "updated", "X-Updated", BasicAuthConfigOptions{Revision: current.Revision, RemoveUsers: []string{"ghost"}}); err == nil || !strings.Contains(err.Error(), "不存在") {
 		t.Fatalf("unknown removal = %v", err)
 	}
 	current, err = s.BasicAuthSnapshot(ctx, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.BasicAuthConfigUpdate(ctx, "", index, "updated", "", BasicAuthConfigOptions{Revision: current.Revision, RemoveUsers: []string{"alice", "bob"}}); err == nil || !strings.Contains(err.Error(), "至少保留一个账号") {
+	if err := s.BasicAuthUpdate(ctx, "", index, "updated", "", BasicAuthConfigOptions{Revision: current.Revision, RemoveUsers: []string{"alice", "bob"}}); err == nil || !strings.Contains(err.Error(), "至少保留一个账号") {
 		t.Fatalf("remove all users = %v", err)
 	}
 	current, err = s.BasicAuthSnapshot(ctx, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.BasicAuthConfigUpdate(ctx, "", index, "updated", "X-Updated", BasicAuthConfigOptions{Revision: current.Revision, RemoveUsers: []string{"alice"}}); err != nil {
+	if err := s.BasicAuthUpdate(ctx, "", index, "updated", "X-Updated", BasicAuthConfigOptions{Revision: current.Revision, RemoveUsers: []string{"alice"}}); err != nil {
 		t.Fatalf("config update = %v", err)
 	}
 	if snapshot, err = s.BasicAuthSnapshot(ctx, ""); err != nil || snapshot.Routes[0].Realm != "updated" || snapshot.Routes[0].ForwardHeader != "X-Updated" {
 		t.Fatalf("snapshot after config update = %+v (%v)", snapshot, err)
 	}
-	if err := s.BasicAuthConfigUpdate(ctx, "", index, "plain-realm", ""); err != nil {
+	if err := s.BasicAuthUpdate(ctx, "", index, "plain-realm", ""); err != nil {
 		t.Fatalf("config update without options = %v", err)
 	}
 	if err := s.BasicAuthUserDelete(ctx, "", index, "ghost", ""); err == nil || !strings.Contains(err.Error(), "不存在") {
