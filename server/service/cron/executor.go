@@ -19,11 +19,13 @@ import (
 	"isrvd/pkgs/docker"
 )
 
+// jobOutputBuffer 是有上限的任务输出缓冲。
 type jobOutputBuffer struct {
 	buf       bytes.Buffer
 	truncated bool
 }
 
+// Write 超出上限后仍报告写入成功，避免中断任务。
 func (b *jobOutputBuffer) Write(p []byte) (int, error) {
 	remaining := maxStoredJobOutputBytes - b.buf.Len()
 	if remaining > 0 {
@@ -36,6 +38,7 @@ func (b *jobOutputBuffer) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// String 返回已保留的输出，发生截断时附加标记。
 func (b *jobOutputBuffer) String() string {
 	value := b.buf.String()
 	if b.truncated {
@@ -44,6 +47,7 @@ func (b *jobOutputBuffer) String() string {
 	return truncateJobOutput(value)
 }
 
+// taskKey 标识一个任务；不同数据库中的任务 ID 可能相同。
 type taskKey struct {
 	database string
 	id       string
@@ -103,6 +107,7 @@ func (s *Service) prepareRun(id string, entryID *cron.EntryID) (*jobRun, error) 
 	return run, nil
 }
 
+// finish 结束本次执行并释放任务占用。
 func (run *jobRun) finish() {
 	run.cancel()
 	s := run.executor
@@ -111,6 +116,7 @@ func (run *jobRun) finish() {
 	}
 }
 
+// execute 执行任务并记录日志。
 func (run *jobRun) execute() {
 	defer run.finish()
 	s, ctx, job := run.executor, run.ctx, run.job
@@ -178,6 +184,7 @@ func (s *Service) runDockerJob(ctx context.Context, job *Job) (string, error) {
 
 // ─── 辅助函数 ───
 
+// normalizeScriptContent 统一脚本换行符，Windows 使用 CRLF，其余使用 LF。
 func normalizeScriptContent(content string) string {
 	content = strings.ReplaceAll(content, "\r\n", "\n")
 	content = strings.ReplaceAll(content, "\r", "\n")
@@ -187,6 +194,7 @@ func normalizeScriptContent(content string) string {
 	return content
 }
 
+// runLocalJob 在本机执行脚本任务，超时后终止。
 func runLocalJob(parent context.Context, job *Job) (string, error) {
 	ctx := parent
 	var cancel context.CancelFunc
@@ -253,6 +261,7 @@ func runLocalJob(parent context.Context, job *Job) (string, error) {
 	return output.String(), err
 }
 
+// writeTempScript 将脚本写入临时文件并返回路径，由调用方删除。
 func writeTempScript(pattern, content string) (string, error) {
 	file, err := os.CreateTemp("", pattern)
 	if err != nil {

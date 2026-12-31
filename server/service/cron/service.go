@@ -21,7 +21,9 @@ import (
 )
 
 var (
-	logger        = logman.Named("cron")
+	// logger 输出计划任务日志。
+	logger = logman.Named("cron")
+	// ErrJobRunning 表示任务的上一次执行尚未结束。
 	ErrJobRunning = errors.New("任务正在运行")
 )
 
@@ -288,6 +290,7 @@ func (s *Service) JobUpdateFromRequest(ctx context.Context, id string, req JobUp
 	return job, nil
 }
 
+// jobFromRequest 将请求转换为任务，工作目录解析为绝对路径。
 func (s *Service) jobFromRequest(id string, req JobUpsertRequest) *Job {
 	workDir := config.PathToAbs(req.WorkDir, s.store.rootDir)
 	return &Job{
@@ -444,6 +447,7 @@ func (s *Service) register(job *Job) error {
 	return nil
 }
 
+// registerSchedule 注册任务调度，并记录调度条目。
 func (s *Service) registerSchedule(id string, schedule cron.Schedule) {
 	var entryID cron.EntryID
 	entryID = s.cron.Schedule(schedule, cron.FuncJob(func() { s.runJob(id, &entryID) }))
@@ -465,6 +469,7 @@ func (s *Service) persist(ctx context.Context) error {
 	return s.store.JobSave(ctx, jobs)
 }
 
+// validateJob 校验任务的必填项、调度表达式与类型。
 func (s *Service) validateJob(job *Job) error {
 	if job == nil {
 		return fmt.Errorf("job is nil")
@@ -505,6 +510,7 @@ func (s *Service) validateJob(job *Job) error {
 
 // ─── 辅助函数 ───
 
+// cloneJob 复制任务，避免外部修改存储中的对象。
 func cloneJob(job *Job) *Job {
 	if job == nil {
 		return nil

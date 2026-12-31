@@ -109,6 +109,7 @@ func ConvertHostStats(raw *HostStats) *HostStat {
 	}
 }
 
+// buildSystemGPUs 转换 GPU 统计数据，并附加稳定的设备标识。
 func buildSystemGPUs(deviceStats []*gpu.DeviceStat) []*SystemGPU {
 	if len(deviceStats) == 0 {
 		return nil
@@ -134,6 +135,7 @@ func buildSystemGPUs(deviceStats []*gpu.DeviceStat) []*SystemGPU {
 
 // ─── 辅助函数 ───
 
+// hostCPUPercent 返回各核心使用率的平均值，没有样本时为 -1。
 func hostCPUPercent(samples []float64) float64 {
 	if len(samples) == 0 {
 		return -1
@@ -145,6 +147,7 @@ func hostCPUPercent(samples []float64) float64 {
 	return total / float64(len(samples))
 }
 
+// resourcePercent 计算使用率，总量为 0 时返回 -1。
 func resourcePercent(used, total uint64) float64 {
 	if total == 0 {
 		return -1
@@ -152,6 +155,7 @@ func resourcePercent(used, total uint64) float64 {
 	return float64(used) / float64(total) * 100
 }
 
+// formatTimezone 格式化时区名称与 UTC 偏移。
 func formatTimezone(t time.Time) string {
 	name, offset := t.Zone()
 	sign := "+"
@@ -229,6 +233,7 @@ func filterDiskPartitions(partitions []psutil.DiskPartition, directories map[str
 	return
 }
 
+// buildGPUDeviceKey 优先用总线地址生成设备标识，缺失时使用名称与序号。
 func buildGPUDeviceKey(vendor, address, name string, index int) string {
 	address = strings.TrimSpace(strings.ToLower(address))
 	if address != "" {

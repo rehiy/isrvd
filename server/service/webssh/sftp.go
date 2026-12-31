@@ -90,6 +90,7 @@ func (s *Service) SFTPOpen(ctx context.Context, hostID, filePath string) (io.Rea
 	return &sftpFile{ReadCloser: file, closeConn: closeConn}, info.Size(), nil
 }
 
+// sftpFile 在关闭文件时一并断开所属的 SSH 连接。
 type sftpFile struct {
 	io.ReadCloser
 	closeConn func()
@@ -100,6 +101,7 @@ func (f *sftpFile) WriteTo(dst io.Writer) (int64, error) {
 	return io.Copy(dst, f.ReadCloser)
 }
 
+// Close 依次关闭文件与连接。
 func (f *sftpFile) Close() error {
 	// 先发送 SFTP 文件句柄关闭请求，再断开承载它的 SSH 连接。
 	err := f.ReadCloser.Close()
@@ -184,6 +186,7 @@ func (s *Service) SFTPCreateOnly(ctx context.Context, hostID, filePath, content 
 	return s.writeSFTPText(ctx, hostID, filePath, content, true)
 }
 
+// writeSFTPText 写入文本文件，createOnly 时不覆盖已有文件。
 func (s *Service) writeSFTPText(ctx context.Context, hostID, filePath, content string, createOnly bool) error {
 	return s.withSFTP(ctx, hostID, func(conn *sftp.Client) error {
 		return s.sftpWrite(ctx, hostID, conn, filePath, strings.NewReader(content), int64(len(content)), createOnly)

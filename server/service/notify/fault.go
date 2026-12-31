@@ -16,11 +16,16 @@ import (
 )
 
 const (
-	faultPollInterval           = 30 * time.Second
-	faultProbeTimeout           = 20 * time.Second
-	containerInspectTimeout     = 5 * time.Second
-	certificatePollInterval     = time.Hour
-	certificateReminderInterval = 24 * time.Hour
+	// faultPollInterval 是容器与服务故障的检查间隔。
+	faultPollInterval = 30 * time.Second
+	// faultProbeTimeout 是每类故障单轮检查的总超时。
+	faultProbeTimeout = 20 * time.Second
+	// containerInspectTimeout 是查询单个容器的超时。
+	containerInspectTimeout = 5 * time.Second
+	// certPollInterval 是证书到期的检查间隔。
+	certPollInterval = time.Hour
+	// certReminderInterval 是同一证书重复提醒的间隔。
+	certReminderInterval = 24 * time.Hour
 )
 
 // CaddyCert 是从 Caddy 获取的已解析证书状态。无法计算身份的 PEM 使用空 AlertKey。
@@ -46,10 +51,12 @@ type FaultSources struct {
 	Gateways func() (CaddyFaultSource, ApisixFaultSource) `json:"-"`
 }
 
+// CaddyFaultSource 提供 Caddy 证书信息。
 type CaddyFaultSource interface {
 	CertList(context.Context) ([]CaddyCert, bool, error)
 }
 
+// ApisixFaultSource 提供 APISIX 证书信息。
 type ApisixFaultSource interface {
 	SSLList(context.Context) ([]apisix.SSL, error)
 }
@@ -124,11 +131,11 @@ func (w *FaultWatcher) Start(ctx context.Context) {
 				}
 				if caddy != nil && !now.Before(nextCaddy) {
 					w.pollCaddyCertificates(ctx, now, caddy)
-					nextCaddy = now.Add(certificatePollInterval)
+					nextCaddy = now.Add(certPollInterval)
 				}
 				if apisix != nil && !now.Before(nextApisix) && ctx.Err() == nil {
 					w.pollApisixCertificates(ctx, now, apisix)
-					nextApisix = now.Add(certificatePollInterval)
+					nextApisix = now.Add(certPollInterval)
 				}
 			}
 			select {
@@ -143,8 +150,8 @@ func (w *FaultWatcher) Start(ctx context.Context) {
 	}()
 }
 
-// Wake makes newly available certificate sources visible without restarting the watcher.
-// Like Start and Stop, it is called by the serial service lifecycle.
+// Wake 让新可用的证书来源立即可见，无需重启监视器。
+// 与 Start、Stop 一样，由串行的服务生命周期调用。
 func (w *FaultWatcher) Wake() {
 	if w == nil || w.wake == nil {
 		return
@@ -164,6 +171,7 @@ func (w *FaultWatcher) Stop() {
 	}
 }
 
+// pollContainers 检查全部容器的故障，并清理已消失容器的状态。
 func (w *FaultWatcher) pollContainers(parent context.Context, now time.Time) {
 	ctx, cancel := context.WithTimeout(parent, faultProbeTimeout)
 	list, err := w.sources.Docker.ContainerList(ctx, true)
@@ -201,17 +209,20 @@ func (w *FaultWatcher) pollContainers(parent context.Context, now time.Time) {
 	}
 }
 
+// restartSample 是某一时刻观测到的重启次数。
 type restartSample struct {
 	at    time.Time
 	count int
 }
 
+// containerFaultState 保存一个容器的重启计数与告警状态。
 type containerFaultState struct {
 	lastRestarts int
 	restarts     []restartSample
 	firing       bool
 }
 
+// checkContainer 依据健康状态与重启次数更新单个容器的告警。
 func (w *FaultWatcher) checkContainer(id, name string, info container.InspectResponse, now time.Time) {
 	previous := w.containers[id]
 	if previous == nil {
@@ -273,6 +284,7 @@ func (w *FaultWatcher) checkContainer(id, name string, info container.InspectRes
 	sendTo(w.webhooks, "container:"+id, evt)
 }
 
+// pollCaddyCertificates 检查 Caddy 证书到期时间，查询失败时保留现有告警。
 func (w *FaultWatcher) pollCaddyCertificates(parent context.Context, now time.Time, source CaddyFaultSource) {
 	ctx, cancel := context.WithTimeout(parent, faultProbeTimeout)
 	list, complete, err := source.CertList(ctx)
@@ -300,6 +312,7 @@ func (w *FaultWatcher) pollCaddyCertificates(parent context.Context, now time.Ti
 	w.checkCertificates("caddy", certs, now, complete)
 }
 
+// pollApisixCertificates 检查 APISIX 证书到期时间，查询失败时保留现有告警。
 func (w *FaultWatcher) pollApisixCertificates(parent context.Context, now time.Time, source ApisixFaultSource) {
 	ctx, cancel := context.WithTimeout(parent, faultProbeTimeout)
 	list, err := source.SSLList(ctx)
@@ -325,6 +338,7 @@ func (w *FaultWatcher) pollApisixCertificates(parent context.Context, now time.T
 	w.checkCertificates("apisix", certs, now, true)
 }
 
+// certificateExpiry 是一张待检查证书的标识与到期时间。
 type certificateExpiry struct {
 	id       string
 	key      string // Caddy 去重标识独立于供 API 使用的列表下标
@@ -332,12 +346,14 @@ type certificateExpiry struct {
 	notAfter time.Time
 }
 
+// certificateFaultState 保存一张证书上次告警的级别与时间。
 type certificateFaultState struct {
 	notAfter time.Time
 	lastSent time.Time
 	level    string
 }
 
+// checkCertificates 更新证书到期告警；列表不完整时不把缺失的证书视为已移除。
 func (w *FaultWatcher) checkCertificates(provider string, certs []certificateExpiry, now time.Time, complete bool) {
 	// 同身份的多张证书按最早到期的一张判断，避免互相覆盖告警状态。
 	seen := make(map[string]certificateExpiry, len(certs))
@@ -379,7 +395,7 @@ func (w *FaultWatcher) checkCertificates(provider string, certs []certificateExp
 		if !cert.notAfter.After(now) {
 			level, description = "critical", "已过期"
 		}
-		if old != nil && old.notAfter.Equal(cert.notAfter) && old.level == level && now.Sub(old.lastSent) < certificateReminderInterval {
+		if old != nil && old.notAfter.Equal(cert.notAfter) && old.level == level && now.Sub(old.lastSent) < certReminderInterval {
 			continue
 		}
 		w.certificates[key] = &certificateFaultState{notAfter: cert.notAfter, lastSent: now, level: level}

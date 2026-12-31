@@ -6,16 +6,12 @@ import (
 	"strings"
 
 	"isrvd/pkgs/helper"
-	"isrvd/server/config"
 )
 
 // SSH 密码/私钥轻量落盘加密：密钥由 dataSecret 派生，仅防止文件被直接查看时泄露明文。
 // 无前缀的值视为历史明文，下次保存时自动加密。
 
-func secretAEAD() (cipher.AEAD, error) {
-	return helper.NewSecretAEAD("isrvd-webssh", config.Current().Server.DataSecret)
-}
-
+// sealSecret 加密敏感字段，空值不处理。
 func sealSecret(aead cipher.AEAD, plain string) (string, error) {
 	if plain == "" {
 		return "", nil
@@ -23,6 +19,7 @@ func sealSecret(aead cipher.AEAD, plain string) (string, error) {
 	return helper.SealSecret(aead, plain)
 }
 
+// openSecret 解密敏感字段，无加密前缀的历史明文原样返回。
 func openSecret(aead cipher.AEAD, value string) (string, error) {
 	if !strings.HasPrefix(value, helper.SecretPrefix) {
 		return value, nil

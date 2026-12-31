@@ -65,6 +65,7 @@ func (s *Service) RunTerminal(ctx context.Context, conn *websocket.ServerConn, s
 
 // ─── 辅助函数 ───
 
+// runWithPipe 以管道连接命令与 WebSocket，作为 PTY 不可用时的降级方式。
 func runWithPipe(ctx context.Context, conn *websocket.ServerConn, cmd *exec.Cmd) error {
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

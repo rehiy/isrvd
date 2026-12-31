@@ -11,12 +11,15 @@ type Credential struct {
 	PrivateKey  string `yaml:"privateKey,omitempty" json:"-"`                // 私钥（不序列化到 JSON）
 }
 
+// fields 返回 ID、密码与私钥的指针，供通用存储读写。
 func (c *Credential) fields() (*string, *string, *string) {
 	return &c.ID, &c.Password, &c.PrivateKey
 }
 
 // credentialStore 凭据存储
 type credentialStore = itemStore[Credential, *Credential]
+
+// ─── 辅助函数 ───
 
 // credentialPrepare 处理密码/私钥并据此计算认证类型
 func credentialPrepare(item, old *Credential) {

@@ -173,12 +173,8 @@ func buildChatRequest(input RunAgentInput, model string) ChatRequest {
 
 	for _, t := range input.Tools {
 		req.Tools = append(req.Tools, ChatTool{
-			Type: "function",
-			Function: ChatToolFunc{
-				Name:        t.Name,
-				Description: t.Description,
-				Parameters:  t.Parameters,
-			},
+			Type:     "function",
+			Function: ChatToolFunc(t),
 		})
 	}
 

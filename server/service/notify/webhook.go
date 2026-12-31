@@ -22,19 +22,28 @@ import (
 )
 
 const (
+	// maxWebhookSends 是同时进行的发送任务数上限。
 	maxWebhookSends = 128
-	webhookMaxAge   = 30 * time.Second
+	// webhookMaxAge 是通知从产生到投递的期限。
+	webhookMaxAge = 30 * time.Second
 )
 
 var (
-	sendsMu               sync.Mutex
-	sendsWG               = new(sync.WaitGroup)
-	sendsClosed           bool
-	sendsActive           int
-	sendQueues            = map[[2]string]chan webhookDelivery{}
+	// sendsMu 保护以下发送状态。
+	sendsMu sync.Mutex
+	// sendsWG 等待全部发送协程退出。
+	sendsWG = new(sync.WaitGroup)
+	// sendsClosed 表示已停止接收新通知。
+	sendsClosed bool
+	// sendsActive 是正在进行的发送任务数。
+	sendsActive int
+	// sendQueues 按告警与地址分别排队，每个队列只保留最新一条待发送通知。
+	sendQueues = map[[2]string]chan webhookDelivery{}
+	// sendsCtx 在停止时取消未完成的请求。
 	sendsCtx, sendsCancel = context.WithCancel(context.Background())
 )
 
+// webhookDelivery 是一条排队中的通知。
 type webhookDelivery struct {
 	hook     *config.WebhookConfig
 	event    Event
@@ -74,6 +83,9 @@ func Shutdown(ctx context.Context) bool {
 	}
 }
 
+// ─── 辅助函数 ───
+
+// sendTo 将事件异步投递到各 Webhook。同一 key 与地址串行发送，积压时只保留最新事件；并发达到上限时丢弃。
 func sendTo(hooks []*config.WebhookConfig, key string, evt *Event) {
 	if evt == nil || len(hooks) == 0 {
 		return
@@ -119,6 +131,7 @@ func sendTo(hooks []*config.WebhookConfig, key string, evt *Event) {
 	}
 }
 
+// sendQueued 发送事件及期间到达的后续事件，没有待发事件时释放发送名额。
 func sendQueued(queue [2]string, pending chan webhookDelivery, delivery webhookDelivery) {
 	for {
 		ctx, cancel := context.WithDeadline(sendsCtx, delivery.deadline)
@@ -180,8 +193,6 @@ func sendOne(ctx context.Context, hook *config.WebhookConfig, evt *Event) {
 	}
 }
 
-// ─── 辅助函数 ───
-
 // validateWebhookURL 仅做基本格式校验，不限制目标网段（Webhook 地址由管理员配置，可信）。
 func validateWebhookURL(rawURL string) (*url.URL, error) {
 	target, err := url.Parse(strings.TrimSpace(rawURL))
@@ -217,6 +228,7 @@ func renderBody(hook *config.WebhookConfig, evt *Event) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// templateJSON 将值编码为 JSON，供模板中嵌入字符串。
 func templateJSON(value any) (string, error) {
 	data, err := json.Marshal(value)
 	if err != nil {

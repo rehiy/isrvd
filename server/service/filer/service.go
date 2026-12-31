@@ -22,6 +22,13 @@ import (
 	"isrvd/server/config"
 )
 
+// 保护用户根目录的错误：不能越界访问，也不能删除、压缩或重命名根目录本身。
+var (
+	ErrPathOutsideHome = errors.New("路径越界，拒绝访问")
+	ErrHomeArchive     = errors.New("不允许删除或压缩文件管理根目录")
+	ErrHomeRename      = errors.New("不允许重命名文件管理根目录")
+)
+
 // Service 文件管理业务服务
 type Service struct{}
 
@@ -43,67 +50,9 @@ type FileInfo struct {
 	ModTime    time.Time `json:"modTime"`              // 最后修改时间
 }
 
-var (
-	ErrPathOutsideHome = errors.New("路径越界，拒绝访问")
-	ErrHomeArchive     = errors.New("不允许删除或压缩文件管理根目录")
-	ErrHomeRename      = errors.New("不允许重命名文件管理根目录")
-)
-
-func memberHome(username string) string {
-	snapshot := config.Current()
-	if username != "" {
-		if member, ok := snapshot.Members[username]; ok {
-			return filepath.Clean(member.HomeDirectory)
-		}
-	}
-	return filepath.Clean(filepath.Join(snapshot.Server.RootDirectory, "share"))
-}
-
 // AbsPath 解析用户相对路径为绝对路径，并防止目录遍历和符号链接逃逸。
 func (s *Service) AbsPath(username, path string) (string, error) {
 	return resolvePath(memberHome(username), username, path)
-}
-
-func resolvePath(home, username, path string) (string, error) {
-	// 构建请求的绝对路径
-	abs := filepath.Clean(filepath.Join(home, path))
-
-	// 解析 home 目录的符号链接（home 本身可能是符号链接）
-	homeReal, err := filepath.EvalSymlinks(home)
-	if err != nil {
-		homeReal = home // 如果 home 不存在，使用原始路径
-	}
-
-	// 尝试解析请求路径的符号链接
-	// 如果路径不存在，逐级向上查找存在的父目录并验证
-	realPath := abs
-	for {
-		real, err := filepath.EvalSymlinks(realPath)
-		if err == nil {
-			realPath = real
-			break
-		}
-		// 路径不存在，检查父目录
-		parent := filepath.Dir(realPath)
-		if parent == realPath {
-			// 已到达根目录，无法继续向上
-			break
-		}
-		realPath = parent
-	}
-
-	// 验证实际路径是否在 home 目录内
-	rel, err := filepath.Rel(homeReal, realPath)
-	if err != nil {
-		logman.Warn("Path escape attempt", "username", username, "path", path, "realPath", realPath, "error", err)
-		return "", ErrPathOutsideHome
-	}
-	if rel == ".." || filepath.IsAbs(rel) || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		logman.Warn("Path escape attempt", "username", username, "path", path, "realPath", realPath, "home", homeReal)
-		return "", ErrPathOutsideHome
-	}
-
-	return abs, nil
 }
 
 // FileList 列出目录下的文件
@@ -241,60 +190,9 @@ func (s *Service) FileMkdir(absPath string) error {
 	return os.Mkdir(absPath, 0755)
 }
 
-func scopedHome(username string) (string, error) {
-	member := config.Current().Members[username]
-	if member == nil || member.HomeDirectory == "" {
-		return "", ErrPathOutsideHome
-	}
-	return filepath.Clean(member.HomeDirectory), nil
-}
-
-func scopedPath(home, username, path string, rootErr error) (string, error) {
-	rel, err := filepath.Rel(home, filepath.Join(home, path))
-	if err != nil || !filepath.IsLocal(rel) {
-		return "", ErrPathOutsideHome
-	}
-	if rel == "." {
-		return "", rootErr
-	}
-	if _, err := resolvePath(home, username, rel); err != nil {
-		return "", err
-	}
-	homeReal, err := filepath.EvalSymlinks(home)
-	if err != nil {
-		return "", err
-	}
-
-	// os.Root 不跟随绝对符号链接。只解析已有的父目录，保留末级及待创建的路径分量。
-	parent, suffix := filepath.Dir(rel), filepath.Base(rel)
-	for {
-		resolved, err := filepath.EvalSymlinks(filepath.Join(homeReal, parent))
-		if err == nil {
-			dir, err := filepath.Rel(homeReal, resolved)
-			if err != nil || !filepath.IsLocal(dir) {
-				return "", ErrPathOutsideHome
-			}
-			return filepath.Join(dir, suffix), nil
-		}
-		if !errors.Is(err, os.ErrNotExist) || parent == "." {
-			return "", err
-		}
-		suffix = filepath.Join(filepath.Base(parent), suffix)
-		parent = filepath.Dir(parent)
-	}
-}
-
 // FileDelete 删除成员目录内的文件，不允许删除成员根目录。
 func (s *Service) FileDelete(username, path string) error {
-	home, err := scopedHome(username)
-	if err != nil {
-		return err
-	}
-	name, err := scopedPath(home, username, path, ErrHomeArchive)
-	if err != nil {
-		return err
-	}
-	root, err := os.OpenRoot(home)
+	root, name, err := openScoped(username, path)
 	if err != nil {
 		return err
 	}
@@ -366,15 +264,7 @@ func (s *Service) DirSize(ctx context.Context, absPath string) (int64, error) {
 
 // FileZip 在成员目录内创建压缩包，不允许压缩成员根目录。
 func (s *Service) FileZip(ctx context.Context, username, path string) error {
-	home, err := scopedHome(username)
-	if err != nil {
-		return err
-	}
-	name, err := scopedPath(home, username, path, ErrHomeArchive)
-	if err != nil {
-		return err
-	}
-	root, err := os.OpenRoot(home)
+	root, name, err := openScoped(username, path)
 	if err != nil {
 		return err
 	}
@@ -430,6 +320,120 @@ func (s *Service) PreviewContentType(ext string) string {
 
 // ─── 辅助函数 ───
 
+// memberHome 返回成员主目录，成员不存在时为公共 share 目录。
+func memberHome(username string) string {
+	snapshot := config.Current()
+	if username != "" {
+		if member, ok := snapshot.Members[username]; ok {
+			return filepath.Clean(member.HomeDirectory)
+		}
+	}
+	return filepath.Clean(filepath.Join(snapshot.Server.RootDirectory, "share"))
+}
+
+// resolvePath 将请求路径解析为主目录内的绝对路径，拒绝经符号链接越界。
+func resolvePath(home, username, path string) (string, error) {
+	// 构建请求的绝对路径
+	abs := filepath.Clean(filepath.Join(home, path))
+
+	// 解析 home 目录的符号链接（home 本身可能是符号链接）
+	homeReal, err := filepath.EvalSymlinks(home)
+	if err != nil {
+		homeReal = home // 如果 home 不存在，使用原始路径
+	}
+
+	// 尝试解析请求路径的符号链接
+	// 如果路径不存在，逐级向上查找存在的父目录并验证
+	realPath := abs
+	for {
+		real, err := filepath.EvalSymlinks(realPath)
+		if err == nil {
+			realPath = real
+			break
+		}
+		// 路径不存在，检查父目录
+		parent := filepath.Dir(realPath)
+		if parent == realPath {
+			// 已到达根目录，无法继续向上
+			break
+		}
+		realPath = parent
+	}
+
+	// 验证实际路径是否在 home 目录内
+	rel, err := filepath.Rel(homeReal, realPath)
+	if err != nil {
+		logman.Warn("Path escape attempt", "username", username, "path", path, "realPath", realPath, "error", err)
+		return "", ErrPathOutsideHome
+	}
+	if rel == ".." || filepath.IsAbs(rel) || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		logman.Warn("Path escape attempt", "username", username, "path", path, "realPath", realPath, "home", homeReal)
+		return "", ErrPathOutsideHome
+	}
+
+	return abs, nil
+}
+
+// openScoped 打开成员目录并返回目录内的相对路径，调用方负责关闭；不允许指向成员根目录。
+func openScoped(username, path string) (*os.Root, string, error) {
+	home, err := scopedHome(username)
+	if err != nil {
+		return nil, "", err
+	}
+	name, err := scopedPath(home, username, path, ErrHomeArchive)
+	if err != nil {
+		return nil, "", err
+	}
+	root, err := os.OpenRoot(home)
+	return root, name, err
+}
+
+// scopedHome 返回成员主目录，未配置时拒绝访问。
+func scopedHome(username string) (string, error) {
+	member := config.Current().Members[username]
+	if member == nil || member.HomeDirectory == "" {
+		return "", ErrPathOutsideHome
+	}
+	return filepath.Clean(member.HomeDirectory), nil
+}
+
+// scopedPath 返回相对主目录的安全路径，供 os.Root 使用；指向主目录本身时返回 rootErr。
+func scopedPath(home, username, path string, rootErr error) (string, error) {
+	rel, err := filepath.Rel(home, filepath.Join(home, path))
+	if err != nil || !filepath.IsLocal(rel) {
+		return "", ErrPathOutsideHome
+	}
+	if rel == "." {
+		return "", rootErr
+	}
+	if _, err := resolvePath(home, username, rel); err != nil {
+		return "", err
+	}
+	homeReal, err := filepath.EvalSymlinks(home)
+	if err != nil {
+		return "", err
+	}
+
+	// os.Root 不跟随绝对符号链接。只解析已有的父目录，保留末级及待创建的路径分量。
+	parent, suffix := filepath.Dir(rel), filepath.Base(rel)
+	for {
+		resolved, err := filepath.EvalSymlinks(filepath.Join(homeReal, parent))
+		if err == nil {
+			dir, err := filepath.Rel(homeReal, resolved)
+			if err != nil || !filepath.IsLocal(dir) {
+				return "", ErrPathOutsideHome
+			}
+			return filepath.Join(dir, suffix), nil
+		}
+		if !errors.Is(err, os.ErrNotExist) || parent == "." {
+			return "", err
+		}
+		suffix = filepath.Join(filepath.Base(parent), suffix)
+		parent = filepath.Dir(parent)
+	}
+}
+
+// resolveLinkInfo 返回路径是否为符号链接及其目标。
 func resolveLinkInfo(path string) (bool, string) {
 	info, err := os.Lstat(path)
 	if err != nil || info.Mode()&os.ModeSymlink == 0 {

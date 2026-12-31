@@ -24,12 +24,14 @@ var ErrProtectedProcess = errors.New("该进程受保护，不允许终止")
 // 采集需要遍历 /proc 或调用 nvidia-smi，缓存可避免每次轮询都重复执行
 const gpuProcessCacheTTL = 2 * time.Second
 
+// gpuProcessCache 短暂缓存进程的显存占用，避免频繁调用外部命令。
 var gpuProcessCache = struct {
 	sync.Mutex
 	at     time.Time
 	values map[int32]*gpu.ProcessStat
 }{}
 
+// processMetricSamples 保存各进程上一次的累计值，用于计算速率。
 var processMetricSamples = struct {
 	sync.Mutex
 	values map[int32]processMetricSample
@@ -37,6 +39,7 @@ var processMetricSamples = struct {
 	values: make(map[int32]processMetricSample),
 }
 
+// processMetricSample 是一个进程某一时刻的累计用量。
 type processMetricSample struct {
 	createTime   int64
 	cpuSeconds   float64
@@ -72,6 +75,7 @@ type ProcessInfo struct {
 	ioCollected    bool     // 本轮是否成功采集 I/O 计数
 }
 
+// processScans 合并同时发起的进程扫描。
 var processScans singleflight.Group
 
 // ProcessList 合并同时到达的只读请求，避免重复遍历和更新同一份速率基线。
@@ -97,6 +101,32 @@ func ProcessList(ctx context.Context) ([]*ProcessInfo, error) {
 	return nil, ctx.Err()
 }
 
+// ProcessKill 终止进程；force 为 true 时发送 SIGKILL，否则发送 SIGTERM
+func ProcessKill(pid int32, force bool) error {
+	// 保护 init 进程与 isrvd 自身，避免系统崩溃或面板自杀
+	if pid <= 1 || pid == int32(os.Getpid()) {
+		return ErrProtectedProcess
+	}
+
+	proc, err := process.NewProcess(pid)
+	if err != nil {
+		return err
+	}
+
+	if force {
+		err = proc.Kill()
+	} else {
+		err = proc.Terminate()
+	}
+	if err == nil {
+		processScans.Forget("local")
+	}
+	return err
+}
+
+// ─── 辅助函数 ───
+
+// collectProcesses 并发读取全部进程信息。
 func collectProcesses(ctx context.Context) ([]*ProcessInfo, error) {
 	procs, err := process.ProcessesWithContext(ctx)
 	if err != nil {
@@ -130,31 +160,6 @@ func collectProcesses(ctx context.Context) ([]*ProcessInfo, error) {
 
 	return list, nil
 }
-
-// ProcessKill 终止进程；force 为 true 时发送 SIGKILL，否则发送 SIGTERM
-func ProcessKill(pid int32, force bool) error {
-	// 保护 init 进程与 isrvd 自身，避免系统崩溃或面板自杀
-	if pid <= 1 || pid == int32(os.Getpid()) {
-		return ErrProtectedProcess
-	}
-
-	proc, err := process.NewProcess(pid)
-	if err != nil {
-		return err
-	}
-
-	if force {
-		err = proc.Kill()
-	} else {
-		err = proc.Terminate()
-	}
-	if err == nil {
-		processScans.Forget("local")
-	}
-	return err
-}
-
-// ─── 辅助函数 ───
 
 // collect 采集单个进程的字段；任一字段失败时降级为零值，而不是丢弃整个进程
 func collect(proc *process.Process) *ProcessInfo {
@@ -283,6 +288,7 @@ func gpuProcessStats(ctx context.Context) map[int32]*gpu.ProcessStat {
 	return values
 }
 
+// cpuRate 由累计 CPU 时间差计算使用率，计数回退时返回 false。
 func cpuRate(previous, current float64, elapsed time.Duration) (float64, bool) {
 	if current < previous || elapsed <= 0 {
 		return 0, false
@@ -290,6 +296,7 @@ func cpuRate(previous, current float64, elapsed time.Duration) (float64, bool) {
 	return (current - previous) / elapsed.Seconds() * 100, true
 }
 
+// ioRate 由累计字节差计算每秒速率，计数回退时返回 false。
 func ioRate(previous, current uint64, elapsed time.Duration) (uint64, bool) {
 	if current < previous || elapsed <= 0 {
 		return 0, false

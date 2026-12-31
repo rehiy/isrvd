@@ -12,8 +12,10 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
+// sftpConcurrentRequests 是单个文件传输的并发请求数。
 const sftpConcurrentRequests = 8
 
+// withSFTP 建立 SFTP 连接并执行 run，请求取消时优先返回取消原因。
 func (s *Service) withSFTP(ctx context.Context, hostID string, run func(*sftp.Client) error) error {
 	conn, closeConn, err := s.sftpConnect(ctx, hostID)
 	if err != nil {
@@ -93,11 +95,13 @@ type sftpTransport struct {
 	ready       atomic.Bool
 }
 
+// startIdleTimeout 握手完成后启用空闲超时，此后每次读写都会续期。
 func (c *sftpTransport) startIdleTimeout() error {
 	c.ready.Store(true)
 	return c.SetDeadline(time.Now().Add(c.idleTimeout))
 }
 
+// Read 就绪后每次读取前延长空闲超时。
 func (c *sftpTransport) Read(p []byte) (int, error) {
 	if c.ready.Load() {
 		if err := c.SetReadDeadline(time.Now().Add(c.idleTimeout)); err != nil {
@@ -107,6 +111,7 @@ func (c *sftpTransport) Read(p []byte) (int, error) {
 	return c.Conn.Read(p)
 }
 
+// Write 就绪后每次写入前延长空闲超时。
 func (c *sftpTransport) Write(p []byte) (int, error) {
 	if c.ready.Load() {
 		if err := c.SetWriteDeadline(time.Now().Add(c.idleTimeout)); err != nil {

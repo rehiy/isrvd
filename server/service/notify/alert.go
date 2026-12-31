@@ -95,7 +95,9 @@ func (a *HostAlerts) Check(usage *HostUsage) {
 		}
 		a.states[rule] = state
 		if event != "" {
-			sendTo(a.webhooks, "resource:"+alertRuleKey(&rule), buildEvent(event, &rule, value))
+			// 同一规则的告警和恢复使用相同的发送队列键
+			key := fmt.Sprintf("resource:%s:%g:%d", rule.Metric, rule.Threshold, rule.Duration)
+			sendTo(a.webhooks, key, buildEvent(event, &rule, value))
 		}
 	}
 }
@@ -129,11 +131,6 @@ func buildEvent(event string, rule *config.AlertRule, value float64) *Event {
 }
 
 // ─── 辅助函数 ───
-
-// alertRuleKey 为同一规则的告警和恢复生成发送队列键。
-func alertRuleKey(rule *config.AlertRule) string {
-	return fmt.Sprintf("%s:%g:%d", rule.Metric, rule.Threshold, rule.Duration)
-}
 
 // metricValue 取指定指标的当前值，未知指标返回 -1
 func metricValue(metric string, usage *HostUsage) float64 {

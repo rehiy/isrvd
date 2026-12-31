@@ -22,8 +22,12 @@ const (
 	cronLogChannel = 256
 	// maxStoredJobOutputBytes 单条任务输出的最大持久化字节数
 	maxStoredJobOutputBytes = 4 << 20
-	jobOutputTruncatedMark  = "\n[output truncated]\n"
+	// jobOutputTruncatedMark 输出超限时追加的截断标记
+	jobOutputTruncatedMark = "\n[output truncated]\n"
 )
+
+// cronLogNaming 日志文件命名规则：YYYY-MM-DD.jsonl
+var cronLogNaming = jsonl.Naming{Suffix: ".jsonl"}
 
 // JobLog 任务执行日志。
 type JobLog struct {
@@ -54,8 +58,10 @@ type Store struct {
 	closeErr  error
 }
 
+// taskFile 是任务定义在数据目录中的文件名。
 const taskFile = "cron.yml"
 
+// newStore 打开任务存储与执行日志。
 func newStore(rootDir string, runtime *Runtime) *Store {
 	ts, database, err := config.OpenDataWithIdentityAt[[]*Job](taskFile, rootDir)
 	if err != nil {
@@ -78,12 +84,14 @@ func newStore(rootDir string, runtime *Runtime) *Store {
 	return s
 }
 
+// sharedLogStore 是带引用计数的日志存储，供同一数据库的多个服务实例共用。
 type sharedLogStore struct {
 	store   *jsonl.Store
 	refs    int
 	closing chan struct{}
 }
 
+// acquireLogs 获取目录共享的日志存储并增加引用，正在关闭时等待其完成后重新打开。
 func (r *Runtime) acquireLogs(dir string) (*jsonl.Store, error) {
 	r.logsMu.Lock()
 	for shared := r.logs[dir]; shared != nil; shared = r.logs[dir] {
@@ -99,7 +107,7 @@ func (r *Runtime) acquireLogs(dir string) (*jsonl.Store, error) {
 		return shared.store, nil
 	}
 	defer r.logsMu.Unlock()
-	store, err := jsonl.New(dir, cronLogNaming(),
+	store, err := jsonl.New(dir, cronLogNaming,
 		jsonl.WithBufferSize(4096),
 		jsonl.WithFlushInterval(time.Second),
 		jsonl.WithAsync(cronLogChannel),
@@ -114,6 +122,7 @@ func (r *Runtime) acquireLogs(dir string) (*jsonl.Store, error) {
 	return store, nil
 }
 
+// releaseLogs 释放日志存储引用，最后一个引用释放时关闭。
 func (r *Runtime) releaseLogs(dir string) error {
 	r.logsMu.Lock()
 	shared := r.logs[dir]
@@ -218,7 +227,7 @@ func (s *Store) CleanOld() {
 	if s.logStore == nil {
 		return
 	}
-	if err := jsonl.CleanOlderThan(s.dataDir, cronLogNaming(), cronLogRetainDays); err != nil {
+	if err := jsonl.CleanOlderThan(s.dataDir, cronLogNaming, cronLogRetainDays); err != nil {
 		logger.Warn("清理计划任务日志失败", "error", err)
 	}
 }
@@ -235,6 +244,7 @@ func (s *Store) Close() error {
 
 // ─── 辅助函数 ───
 
+// truncateJobOutput 按字节上限截断任务输出，不切断 UTF-8 字符。
 func truncateJobOutput(value string) string {
 	value = strings.ToValidUTF8(value, "?")
 	if len(value) <= maxStoredJobOutputBytes {
@@ -245,9 +255,4 @@ func truncateJobOutput(value string) string {
 		end--
 	}
 	return value[:end] + jobOutputTruncatedMark
-}
-
-// cronLogNaming 日志文件命名规则：YYYY-MM-DD.jsonl
-func cronLogNaming() jsonl.Naming {
-	return jsonl.Naming{Suffix: ".jsonl"}
 }

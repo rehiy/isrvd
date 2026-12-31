@@ -13,6 +13,7 @@ import (
 // ErrOpenAPIUnavailable 嵌入的 OpenAPI 文档缺失或尚未加载
 var ErrOpenAPIUnavailable = errors.New("OpenAPI 文档不可用")
 
+// openAPIListLimit 是一次返回给模型的接口数上限。
 const openAPIListLimit = 40
 
 // OpenAPIQuery 查阅官方 OpenAPI 的过滤条件；均不传时返回模块目录
@@ -23,11 +24,13 @@ type OpenAPIQuery struct {
 	Q      string `form:"q" json:"q"`           // 关键词，匹配路径、摘要、operationId、tag
 }
 
+// openAPISpec 是解析后的接口文档。
 type openAPISpec struct {
 	schemas map[string]any
 	ops     []openAPIOp
 }
 
+// openAPIOp 是接口文档中的一个操作。
 type openAPIOp struct {
 	Method      string
 	Path        string
@@ -107,44 +110,7 @@ func (s *Service) OpenAPILookup(q OpenAPIQuery) (*OpenAPILookupResult, error) {
 	return s.spec.list(matched), nil
 }
 
-func parseOpenAPI(data []byte) (*openAPISpec, error) {
-	var doc struct {
-		Paths      map[string]map[string]json.RawMessage `json:"paths"`
-		Components struct {
-			Schemas map[string]any `json:"schemas"`
-		} `json:"components"`
-	}
-	if err := json.Unmarshal(data, &doc); err != nil {
-		return nil, fmt.Errorf("解析 OpenAPI 文档失败: %w", err)
-	}
-	if len(doc.Paths) == 0 {
-		return nil, fmt.Errorf("OpenAPI 文档不含任何路径")
-	}
-
-	spec := &openAPISpec{schemas: doc.Components.Schemas}
-	for path, methods := range doc.Paths {
-		for name, raw := range methods {
-			var op map[string]any
-			if err := json.Unmarshal(raw, &op); err != nil {
-				continue
-			}
-			spec.ops = append(spec.ops, openAPIOp{
-				Method:      strings.ToLower(name),
-				Path:        path,
-				Summary:     stringValue(op["summary"]),
-				Description: stringValue(op["description"]),
-				OperationID: stringValue(op["operationId"]),
-				Tag:         firstTag(op["tags"]),
-				Raw:         op,
-			})
-		}
-	}
-	slices.SortFunc(spec.ops, func(a, b openAPIOp) int {
-		return cmp.Or(strings.Compare(a.Path, b.Path), strings.Compare(a.Method, b.Method))
-	})
-	return spec, nil
-}
-
+// catalog 按标签汇总接口数量。
 func (spec *openAPISpec) catalog() *OpenAPILookupResult {
 	counts := map[string]int{}
 	for _, op := range spec.ops {
@@ -166,6 +132,7 @@ func (spec *openAPISpec) catalog() *OpenAPILookupResult {
 	}
 }
 
+// filter 按标签、方法、关键词与路径筛选接口，空条件不参与筛选。
 func (spec *openAPISpec) filter(tag, method, keyword, path string) []openAPIOp {
 	var out []openAPIOp
 	for _, op := range spec.ops {
@@ -186,6 +153,7 @@ func (spec *openAPISpec) filter(tag, method, keyword, path string) []openAPIOp {
 	return out
 }
 
+// list 返回接口摘要列表，超出上限时截断。
 func (spec *openAPISpec) list(ops []openAPIOp) *OpenAPILookupResult {
 	result := &OpenAPILookupResult{
 		Mode:  "list",
@@ -214,6 +182,7 @@ func (spec *openAPISpec) list(ops []openAPIOp) *OpenAPILookupResult {
 	return result
 }
 
+// detail 返回单个接口的参数、请求体与响应定义。
 func (spec *openAPISpec) detail(op openAPIOp) *OpenAPILookupResult {
 	return &OpenAPILookupResult{
 		Mode:                  "detail",
@@ -259,6 +228,7 @@ func (op openAPIOp) toolUnsupportedReason() string {
 	return ""
 }
 
+// matchesKeyword 判断路径、摘要、operationId 或标签是否包含小写关键词。
 func (op openAPIOp) matchesKeyword(keyword string) bool {
 	if strings.Contains(strings.ToLower(op.Path), keyword) {
 		return true
@@ -272,6 +242,7 @@ func (op openAPIOp) matchesKeyword(keyword string) bool {
 	return strings.Contains(strings.ToLower(op.Tag), keyword)
 }
 
+// collectParameters 提取接口参数定义。
 func (spec *openAPISpec) collectParameters(op map[string]any) []map[string]any {
 	raw, ok := op["parameters"].([]any)
 	if !ok {
@@ -299,6 +270,7 @@ func (spec *openAPISpec) collectParameters(op map[string]any) []map[string]any {
 	return out
 }
 
+// collectRequestBody 提取请求体 schema 并展开引用。
 func (spec *openAPISpec) collectRequestBody(op map[string]any) any {
 	body, ok := op["requestBody"].(map[string]any)
 	if !ok {
@@ -311,12 +283,7 @@ func (spec *openAPISpec) collectRequestBody(op map[string]any) any {
 	return spec.resolveSchema(schema, 0)
 }
 
-func successResponse(op map[string]any) map[string]any {
-	responses, _ := op["responses"].(map[string]any)
-	resp, _ := responses["200"].(map[string]any)
-	return resp
-}
-
+// collectResponse 提取成功响应的 schema 并展开引用。
 func (spec *openAPISpec) collectResponse(op map[string]any) any {
 	schema := mediaSchema(successResponse(op))
 	if schema == nil {
@@ -325,6 +292,7 @@ func (spec *openAPISpec) collectResponse(op map[string]any) any {
 	return spec.resolveSchema(schema, 0)
 }
 
+// resolveSchema 递归展开 $ref，限制深度以避免循环引用。
 func (spec *openAPISpec) resolveSchema(node any, depth int) any {
 	if depth > 5 {
 		return node
@@ -357,6 +325,53 @@ func (spec *openAPISpec) resolveSchema(node any, depth int) any {
 
 // ─── 辅助函数 ───
 
+// parseOpenAPI 解析 OpenAPI 文档并建立接口索引。
+func parseOpenAPI(data []byte) (*openAPISpec, error) {
+	var doc struct {
+		Paths      map[string]map[string]json.RawMessage `json:"paths"`
+		Components struct {
+			Schemas map[string]any `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, fmt.Errorf("解析 OpenAPI 文档失败: %w", err)
+	}
+	if len(doc.Paths) == 0 {
+		return nil, fmt.Errorf("OpenAPI 文档不含任何路径")
+	}
+
+	spec := &openAPISpec{schemas: doc.Components.Schemas}
+	for path, methods := range doc.Paths {
+		for name, raw := range methods {
+			var op map[string]any
+			if err := json.Unmarshal(raw, &op); err != nil {
+				continue
+			}
+			spec.ops = append(spec.ops, openAPIOp{
+				Method:      strings.ToLower(name),
+				Path:        path,
+				Summary:     stringValue(op["summary"]),
+				Description: stringValue(op["description"]),
+				OperationID: stringValue(op["operationId"]),
+				Tag:         firstTag(op["tags"]),
+				Raw:         op,
+			})
+		}
+	}
+	slices.SortFunc(spec.ops, func(a, b openAPIOp) int {
+		return cmp.Or(strings.Compare(a.Path, b.Path), strings.Compare(a.Method, b.Method))
+	})
+	return spec, nil
+}
+
+// successResponse 返回 200 响应定义，不存在时为 nil。
+func successResponse(op map[string]any) map[string]any {
+	responses, _ := op["responses"].(map[string]any)
+	resp, _ := responses["200"].(map[string]any)
+	return resp
+}
+
+// normalizeOpenAPIPath 统一 /api 前缀与路径参数写法，便于比较。
 func normalizeOpenAPIPath(path string) string {
 	path = strings.TrimSpace(path)
 	if path == "" {
@@ -375,6 +390,7 @@ func normalizeOpenAPIPath(path string) string {
 	return strings.TrimRight(strings.Join(parts, "/"), "/")
 }
 
+// mediaSchema 返回 JSON 或表单内容的 schema。
 func mediaSchema(node map[string]any) any {
 	content, ok := node["content"].(map[string]any)
 	if !ok {
@@ -390,6 +406,7 @@ func mediaSchema(node map[string]any) any {
 	return nil
 }
 
+// requestBodyRequired 判断请求体是否必填。
 func requestBodyRequired(op map[string]any) bool {
 	body, ok := op["requestBody"].(map[string]any)
 	if !ok {
@@ -399,6 +416,7 @@ func requestBodyRequired(op map[string]any) bool {
 	return required
 }
 
+// firstTag 返回接口的第一个标签。
 func firstTag(v any) string {
 	tags, ok := v.([]any)
 	if !ok || len(tags) == 0 {
@@ -407,6 +425,7 @@ func firstTag(v any) string {
 	return stringValue(tags[0])
 }
 
+// stringValue 返回字符串值，类型不符时为空。
 func stringValue(v any) string {
 	s, _ := v.(string)
 	return s

@@ -26,6 +26,7 @@ type ConfigView struct {
 	Links       []*config.LinkConfig      `json:"links"`       // 导航链接列表
 }
 
+// ServerConfigView 是服务配置的可展示内容。
 type ServerConfigView struct {
 	Title          string   `json:"title"`          // 浏览器标签页标题，仅登录后展示；留空使用 iSrvd
 	ListenAddr     string   `json:"listenAddr"`     // 监听地址（如 :8080）
@@ -37,6 +38,7 @@ type ServerConfigView struct {
 	Debug          bool     `json:"debug"`          // 是否启用调试模式
 }
 
+// OIDCConfigView 是 OIDC 配置的可展示内容，不含密钥原文。
 type OIDCConfigView struct {
 	Enabled       bool     `json:"enabled"`       // 是否启用 OIDC 登录
 	IssuerURL     string   `json:"issuerUrl"`     // OIDC 提供者 Issuer 地址
@@ -47,16 +49,19 @@ type OIDCConfigView struct {
 	LoginLabel    string   `json:"loginLabel"`    // OIDC 登录按钮自定义名称，留空时使用默认文案
 }
 
+// CopilotConfigView 是 AI 助手配置的可展示内容，不含密钥原文。
 type CopilotConfigView struct {
 	Model   string `json:"model"`   // 模型名称
 	BaseURL string `json:"baseUrl"` // LLM API 基础地址（OpenAI 兼容）
 }
 
+// ApisixConfigView 是 APISIX 配置的可展示内容，不含密钥原文。
 type ApisixConfigView struct {
 	AdminURL   string `json:"adminUrl"`             // APISIX Admin API 地址
 	MetricsURL string `json:"metricsUrl,omitempty"` // 指标地址；含凭据时显示 ******
 }
 
+// DockerConfigView 是 Docker 配置的可展示内容。
 type DockerConfigView struct {
 	Host          string                `json:"host"`                 // Docker 连接地址
 	TLS           *DockerTLSConfigView  `json:"tls,omitempty"`        // 远程 daemon 的 TLS 连接参数
@@ -64,6 +69,7 @@ type DockerConfigView struct {
 	Registries    []*DockerRegistryView `json:"registries,omitempty"` // 镜像仓库配置列表
 }
 
+// DockerTLSConfigView 是 Docker TLS 配置的可展示内容，不含客户端私钥。
 type DockerTLSConfigView struct {
 	Enabled    bool   `json:"enabled"`    // 是否启用 TLS（Host 必须为 tcp:// 地址）
 	SkipVerify bool   `json:"skipVerify"` // 不校验服务端证书，仅用于测试环境
@@ -71,6 +77,7 @@ type DockerTLSConfigView struct {
 	Cert       string `json:"cert"`       // 客户端证书（PEM）
 }
 
+// DockerRegistryView 是镜像仓库的可展示内容，不含密码原文。
 type DockerRegistryView struct {
 	Name        string `json:"name"`        // 仓库名称（用于显示）
 	Description string `json:"description"` // 仓库描述（可选）
@@ -78,12 +85,14 @@ type DockerRegistryView struct {
 	Username    string `json:"username"`    // 用户名（可选）
 }
 
+// NotifyConfigView 是通知配置的可展示内容。
 type NotifyConfigView struct {
 	Webhooks []*WebhookConfigView     `json:"webhooks"` // Webhook 通道列表
 	Rules    []*config.AlertRule      `json:"rules"`    // 资源告警规则
 	Events   *config.FaultAlertConfig `json:"events"`   // 应用故障告警配置
 }
 
+// WebhookConfigView 是 Webhook 通道的可展示内容。
 type WebhookConfigView struct {
 	Name     string `json:"name"`     // 通道名称
 	URL      string `json:"url"`      // 接收地址（现有表单支持编辑完整地址）
@@ -117,6 +126,7 @@ func ConfigStored(ctx context.Context) (*StoredConfigView, error) {
 
 // ─── 辅助函数 ───
 
+// projectConfig 将配置快照转换为接口视图，不返回敏感信息。
 func projectConfig(snapshot *config.Snapshot, agent bool) (*ConfigView, error) {
 	view := ConfigView{
 		Docker:      projectDocker(snapshot.Docker),
@@ -162,6 +172,7 @@ func projectConfig(snapshot *config.Snapshot, agent bool) (*ConfigView, error) {
 	return &detached, nil
 }
 
+// projectDocker 转换 Docker 配置视图，不返回仓库密码。
 func projectDocker(value *config.DockerConfig) *DockerConfigView {
 	if value == nil {
 		return nil
@@ -181,6 +192,7 @@ func projectDocker(value *config.DockerConfig) *DockerConfigView {
 	return view
 }
 
+// projectNotify 转换通知配置视图。
 func projectNotify(value *config.NotifyConfig) *NotifyConfigView {
 	if value == nil {
 		return nil

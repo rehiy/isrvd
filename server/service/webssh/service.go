@@ -12,6 +12,8 @@ import (
 	"github.com/rehiy/libgo/websocket"
 	"github.com/rehiy/libgo/webssh"
 
+	"isrvd/pkgs/helper"
+	"isrvd/server/config"
 	"isrvd/server/service/shell"
 )
 
@@ -30,7 +32,7 @@ type Service struct {
 
 // NewService 创建 WebSSH 业务服务
 func NewService() (*Service, error) {
-	aead, err := secretAEAD()
+	aead, err := helper.NewSecretAEAD("isrvd-webssh", config.Current().Server.DataSecret)
 	if err != nil {
 		return nil, fmt.Errorf("初始化 WebSSH 加密失败: %w", err)
 	}
@@ -177,6 +179,7 @@ func (s *Service) HostUpdate(ctx context.Context, id string, req *HostUpsertRequ
 	return s.HostInspect(id), nil
 }
 
+// hostFromRequest 将请求转换为主机；引用凭据时使用凭据的用户名，并清空主机自身的密码与私钥。
 func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 	h := &Host{
 		Name:         req.Name,
@@ -236,6 +239,7 @@ func (s *Service) RunTerminal(conn *websocket.ServerConn, hostID string) {
 
 // ─── 辅助函数 ───
 
+// credentialFromRequest 将请求转换为凭据。
 func credentialFromRequest(req *CredentialUpsertRequest) *Credential {
 	return &Credential{
 		Name:        req.Name,

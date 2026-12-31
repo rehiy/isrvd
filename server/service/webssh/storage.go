@@ -52,6 +52,7 @@ func newItemStore[T any, P storeItem[T]](ctx context.Context, file, label string
 	return &itemStore[T, P]{ts: ts, aead: aead, label: label, prepare: prepare, items: items}, nil
 }
 
+// list 返回全部条目的副本。
 func (s *itemStore[T, P]) list() []P {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -110,6 +111,7 @@ func (s *itemStore[T, P]) update(ctx context.Context, id string, item P) error {
 	return nil
 }
 
+// delete 删除条目并落盘，不存在时返回错误。
 func (s *itemStore[T, P]) delete(ctx context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -165,6 +167,7 @@ func keepSecrets[T any, P storeItem[T]](item, old P) {
 	}
 }
 
+// clone 复制条目，避免外部修改存储中的对象。
 func clone[T any, P storeItem[T]](item P) P {
 	c := *item
 	return &c

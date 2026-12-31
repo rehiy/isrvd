@@ -10,6 +10,7 @@ import (
 	"isrvd/server/config"
 )
 
+// redactedMetricsURL 代替含凭据的指标地址返回；原样提交表示不修改。
 const redactedMetricsURL = "******"
 
 // ConfigPatch 是系统配置的分区级写入补丁；nil 分区不更新，已有密钥留空时保留。

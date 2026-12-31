@@ -9,7 +9,6 @@ import (
 
 	"isrvd/pkgs/cstore"
 	"isrvd/pkgs/helper"
-	"isrvd/server/config"
 )
 
 func testAEAD(t *testing.T, material string) cipher.AEAD {
@@ -62,17 +61,6 @@ func TestSealOpenSecret(t *testing.T) {
 	}
 	if _, err := openSecret(testAEAD(t, "material-2"), sealed); err == nil || !strings.Contains(err.Error(), "数据加密密钥可能已变更") {
 		t.Fatalf("wrong key error = %v", err)
-	}
-
-	original := config.Current()
-	t.Cleanup(func() { config.Publish(original) })
-	snapshot := *original
-	server := *original.Server
-	server.DataSecret = "material-1"
-	snapshot.Server = &server
-	config.Publish(&snapshot)
-	if fromConfig, err := secretAEAD(); err != nil || fromConfig == nil {
-		t.Fatalf("secretAEAD = %v (%v)", fromConfig, err)
 	}
 }
 

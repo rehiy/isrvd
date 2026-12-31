@@ -41,16 +41,23 @@ type VersionInfo struct {
 }
 
 var (
+	// versionCacheMu 保护版本信息缓存。
 	versionCacheMu sync.Mutex
-	cachedVersion  VersionInfo
-	cacheTime      time.Time
-	cacheDuration  = 5 * time.Minute
+	// cachedVersion 是最近一次查询到的版本信息。
+	cachedVersion VersionInfo
+	// cacheTime 是版本信息的查询时间。
+	cacheTime time.Time
+	// cacheDuration 是版本信息的缓存时长。
+	cacheDuration = 5 * time.Minute
 )
 
 var (
-	countryCacheMu       sync.Mutex
-	cachedChina          bool
-	countryCacheTime     time.Time // 零值表示尚未探测成功
+	// countryCacheMu 保护地区判断缓存。
+	countryCacheMu sync.Mutex
+	// cachedChina 表示服务器是否位于中国大陆。
+	cachedChina      bool
+	countryCacheTime time.Time // 零值表示尚未探测成功
+	// countryCacheDuration 是地区判断的缓存时长。
 	countryCacheDuration = 6 * time.Hour
 )
 

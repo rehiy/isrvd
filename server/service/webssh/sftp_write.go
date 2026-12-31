@@ -14,6 +14,7 @@ import (
 	"github.com/rehiy/libgo/logman"
 )
 
+// sftpWrite 先写入临时文件再替换目标，避免中断后留下不完整文件。
 func (s *Service) sftpWrite(ctx context.Context, hostID string, conn *sftp.Client, name string, source io.Reader, size int64, createOnly bool) error {
 	existing, err := conn.Lstat(name)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -112,6 +113,7 @@ func (s *Service) sftpWrite(ctx context.Context, hostID string, conn *sftp.Clien
 	return nil
 }
 
+// removeSFTPTemp 删除临时文件，原连接不可用时另建连接清理。
 func (s *Service) removeSFTPTemp(ctx context.Context, hostID string, conn *sftp.Client, staged string) {
 	if ctx.Err() == nil {
 		if err := conn.Remove(staged); err == nil || errors.Is(err, os.ErrNotExist) {
