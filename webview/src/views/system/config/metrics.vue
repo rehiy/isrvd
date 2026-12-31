@@ -252,10 +252,10 @@ export default toNative(ConfigMetrics)
 <template>
   <div class="max-w-4xl space-y-6">
     <section v-if="canReadConfig" class="space-y-4" :aria-label="$t('系统与容器监控采集')">
-      <div class="config-section-heading">
+      <div class="form-header">
         <div>
-          <h2 class="config-section-title">{{ $t('监控日志') }}</h2>
-          <p class="config-section-description">{{ $t('系统与容器监控采集') }}</p>
+          <h2 class="form-title">{{ $t('监控日志') }}</h2>
+          <p class="form-desc">{{ $t('系统与容器监控采集') }}</p>
         </div>
       </div>
       <div>
@@ -272,10 +272,10 @@ export default toNative(ConfigMetrics)
     </section>
 
     <section class="space-y-4" :aria-label="$t('Prometheus 指标出口')">
-      <div class="config-section-heading flex items-start justify-between gap-3">
+      <div class="form-header flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <h2 class="config-section-title">{{ $t('Prometheus 指标出口') }}</h2>
-          <p class="config-section-description">{{ $t('主机、容器与网关的指标出口与开关') }}</p>
+          <h2 class="form-title">{{ $t('Prometheus 指标出口') }}</h2>
+          <p class="form-desc">{{ $t('主机、容器与网关的指标出口与开关') }}</p>
         </div>
         <button type="button" class="btn btn-secondary flex-shrink-0" :title="$t('刷新')" :aria-label="$t('刷新')" :disabled="!canReadStatus || loading || config.saving" :aria-busy="loading" @click="load()">
           <i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'"></i>

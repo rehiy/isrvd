@@ -69,7 +69,7 @@ describe('views/system', () => {
             expect(desktopTrigger.text()).toBe('不看 AI 助手')
 
             expect(option('不看 AI 助手').attributes('data-selected')).toBe('true')
-            expect(option('不看 AI 助手').find('.select-item-corner').exists()).toBe(true)
+            expect(option('不看 AI 助手').find('.select-corner').exists()).toBe(true)
             option('alice').element.click()
             await wrapper.vm.$nextTick()
             expect(uris()).toEqual(['/api/first'])

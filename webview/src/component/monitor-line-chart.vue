@@ -53,7 +53,7 @@ export default toNative(MonitorLineChart)
 </script>
 
 <template>
-  <div class="monitor-chart-box">
+  <div class="metric-chart">
     <canvas ref="canvasRef" class="w-full h-full" :role="label ? 'img' : undefined" :aria-label="label || undefined"></canvas>
     <div v-if="waiting" class="absolute inset-0 flex items-center justify-center">
       <span class="text-xs text-slate-300">{{ $t('等待数据...') }}</span>

@@ -50,7 +50,7 @@ async function open(id?: string) {
     onTestFinished(() => wrapper.unmount())
     await wrapper.vm.show(id)
     await flushPromises()
-    const submit = () => wrapper.get<HTMLButtonElement>('.modal-footer-actions .btn-primary')
+    const submit = () => wrapper.get<HTMLButtonElement>('.modal-actions .btn-primary')
     const select = async () => {
         for (const name of [...agents.map(agent => agent.name), '中控']) {
             await wrapper.get(`li input[aria-label="${name}"]`).setValue(true)
@@ -66,10 +66,10 @@ it('enables update after selection without a count or an extra confirmation chec
     expect(submit().element.disabled).toBe(false)
     expect(wrapper.find('header .item-subtitle').exists()).toBe(false)
     expect(api.overviewUpgrade).not.toHaveBeenCalled()
-    expect(wrapper.get('.modal-footer-note').text()).toBe('更新重启服务期间请保持本页打开')
+    expect(wrapper.get('.modal-note').text()).toBe('更新重启服务期间请保持本页打开')
     expect(wrapper.get('button[aria-label="重新检查"]').classes()).toContain('btn-icon-sm')
     expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(6)
-    expect(wrapper.findAll('li .select-item-corner')).toHaveLength(5)
+    expect(wrapper.findAll('li .select-corner')).toHaveLength(5)
 })
 
 it('toggles the corner checkmark by clicking the entire node row', async () => {
@@ -77,19 +77,19 @@ it('toggles the corner checkmark by clicking the entire node row', async () => {
     const row = () => wrapper.get<HTMLLabelElement>('li:first-child label.select-item-primary')
     const checkbox = () => row().get<HTMLInputElement>('input.sr-only')
 
-    expect(wrapper.find('.select-item-corner').exists()).toBe(false)
+    expect(wrapper.find('.select-corner').exists()).toBe(false)
     expect(row().attributes('data-selected')).toBe('false')
     row().element.click()
     await wrapper.vm.$nextTick()
     expect(checkbox().element.checked).toBe(true)
     expect(row().attributes('data-selected')).toBe('true')
     expect(submit().element.disabled).toBe(false)
-    expect(wrapper.get('.select-item-corner').attributes('aria-hidden')).toBe('true')
+    expect(wrapper.get('.select-corner').attributes('aria-hidden')).toBe('true')
 
     row().element.click()
     await wrapper.vm.$nextTick()
     expect(checkbox().element.checked).toBe(false)
-    expect(wrapper.find('.select-item-corner').exists()).toBe(false)
+    expect(wrapper.find('.select-corner').exists()).toBe(false)
     expect(submit().element.disabled).toBe(true)
 })
 
@@ -110,7 +110,7 @@ it('checks active online nodes only and waits for each target before updating th
     expect(wrapper.find('button[aria-label="重新检查"]').exists()).toBe(false)
     expect(wrapper.get<HTMLButtonElement>('button[aria-label="关闭"]').element.disabled).toBe(true)
     expect(wrapper.get('header .item-subtitle').text()).toBe('已更新 0 / 5 台')
-    expect(wrapper.get('.modal-footer-note').text()).not.toContain('已更新')
+    expect(wrapper.get('.modal-note').text()).not.toContain('已更新')
     for (const [index, id] of targets.entries()) {
         expect(vi.mocked(api.overviewUpgrade).mock.calls[index][1]).toBe(id)
         expect(api.overviewCurrentVersion).toHaveBeenCalledTimes(index)
@@ -120,7 +120,7 @@ it('checks active online nodes only and waits for each target before updating th
     expect(api.overviewUpgrade).toHaveBeenCalledTimes(5)
     expect(wrapper.get('header .item-subtitle').text()).toBe('已更新 5 / 5 台')
     expect(wrapper.get('.modal-card .btn-primary.btn-sm').text()).toBe('刷新页面')
-    expect(wrapper.find('.modal-footer-note').exists()).toBe(false)
+    expect(wrapper.find('.modal-note').exists()).toBe(false)
 })
 
 it('leaves later agents and the controller untouched after a failure', async () => {
@@ -135,7 +135,7 @@ it('leaves later agents and the controller untouched after a failure', async () 
     expect(vi.mocked(api.overviewUpgrade).mock.calls.map(call => call[1])).toEqual(targets.slice(0, 2))
     expect(wrapper.get('header .item-subtitle').text()).toBe('已更新 1 / 5 台')
     expect(wrapper.text()).toContain('更新已停止，请核实当前版本后重新检查。')
-    expect(wrapper.find('.modal-footer-note').exists()).toBe(false)
+    expect(wrapper.find('.modal-note').exists()).toBe(false)
     expect(wrapper.text()).toContain('更新失败')
     expect(wrapper.text()).toContain('HTTP 503 · 服务正在重载')
     expect(wrapper.get('li:first-child').text()).toContain('未执行')
@@ -148,8 +148,8 @@ it.each(['stop', 'logout'] as const)('cancels verification and no further writes
     await flushPromises()
     expect(api.overviewUpgrade).toHaveBeenCalledOnce()
     if (action === 'stop') {
-        const footerButton = () => wrapper.get<HTMLButtonElement>('.modal-footer-actions .btn-secondary')
-        expect(wrapper.findAll('.modal-footer-actions button')).toHaveLength(2)
+        const footerButton = () => wrapper.get<HTMLButtonElement>('.modal-actions .btn-secondary')
+        expect(wrapper.findAll('.modal-actions button')).toHaveLength(2)
         expect(wrapper.find('header .btn').exists()).toBe(false)
         expect(footerButton().text()).toBe('中止队列')
         expect(footerButton().element.disabled).toBe(false)
@@ -178,7 +178,7 @@ it.each(['', agents[1].id])('checks only the row requested, including the empty 
     await submit().trigger('click')
     await flushPromises()
     expect(api.overviewUpgrade).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal), id)
-    expect(wrapper.get('.modal-footer-actions .btn-secondary').text()).toBe('停止等待')
+    expect(wrapper.get('.modal-actions .btn-secondary').text()).toBe('停止等待')
 })
 
 it('rejects a mixed release selection and does not include a node already up to date', async () => {

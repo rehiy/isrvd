@@ -319,7 +319,7 @@ export default toNative(CaddyRoutes)
       <div class="toolbar-desktop flex-wrap gap-3">
         <div class="title-group">
           <div class="page-icon bg-indigo-500"><i class="fas fa-route text-white"></i></div>
-          <div class="min-w-0"><h1 class="title-text">{{ $t('路由') }}</h1><p class="title-subtitle-truncate">{{ $t('配置请求匹配规则与处理器，支持多种转发方式') }}</p></div>
+          <div class="min-w-0"><h1 class="title-text">{{ $t('路由') }}</h1><p class="subtitle-truncate">{{ $t('配置请求匹配规则与处理器，支持多种转发方式') }}</p></div>
         </div>
         <div class="action-group">
           <PageSearch v-model="searchText" search-key="caddy-routes" :placeholder="$t('请输入搜索关键词...')" focus-color="indigo" type-to-search />
@@ -337,7 +337,7 @@ export default toNative(CaddyRoutes)
           <div class="page-icon bg-indigo-500"><i class="fas fa-route text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('路由') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('配置匹配规则与处理器') }}</p>
+            <p class="subtitle-truncate">{{ $t('配置匹配规则与处理器') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -365,7 +365,7 @@ export default toNative(CaddyRoutes)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">Host</th>
               <th class="th">{{ $t('执行顺序') }}</th>
               <th class="th">{{ $t('服务') }}</th>
@@ -431,7 +431,7 @@ export default toNative(CaddyRoutes)
             <span class="ml-auto text-xs text-slate-400 whitespace-nowrap">{{ $t('共') }} <span class="font-medium text-slate-600">{{ row.count }}</span> {{ $t('条') }}</span>
           </button>
           <div v-else v-show="!row.grouped || !collapsedHosts.includes(row.host)" class="card-interactive">
-            <div class="card-info-row">
+            <div class="card-info">
               <div class="list-icon bg-indigo-400">
                 <i class="fas fa-route text-white text-base"></i>
               </div>
@@ -441,23 +441,23 @@ export default toNative(CaddyRoutes)
               </div>
             </div>
 
-            <div class="card-prop-row-start">
+            <div class="card-prop-start">
               <span class="prop-label-start">{{ $t('服务') }}</span>
               <code class="text-xs font-mono text-slate-700 break-all">{{ row.route.serverName }}</code>
             </div>
-            <div class="card-prop-row">
+            <div class="card-prop">
               <span class="prop-label">{{ $t('执行顺序') }}</span>
               <span class="text-xs text-slate-500">{{ row.route.index + 1 }}</span>
             </div>
-            <div class="card-prop-row-start">
+            <div class="card-prop-start">
               <span class="prop-label-start">Path</span>
               <code class="text-xs font-mono text-slate-700 break-all">{{ getRoutePaths(row.route) }}</code>
             </div>
-            <div class="card-prop-row">
+            <div class="card-prop">
               <span class="prop-label">Method</span>
               <span class="text-xs text-slate-500">{{ getRouteMethods(row.route) }}</span>
             </div>
-            <div class="card-prop-row-start">
+            <div class="card-prop-start">
               <span class="prop-label-start">{{ $t('后端') }}</span>
               <code :class="getHandlerTagClass(row.route)" class="code-chip">{{ getHandlerSummary(row.route) }}</code>
             </div>

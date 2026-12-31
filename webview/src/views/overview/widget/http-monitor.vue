@@ -208,18 +208,18 @@ export default toNative(HttpMonitor)
 
 <template>
   <div class="space-y-4" :aria-busy="loading">
-    <div class="overview-stat-grid">
+    <div class="stat-grid">
       <div v-for="card in cards" :key="card.label" class="stat-card min-w-0">
-        <div class="page-icon resource-service-icon"><i :class="['fas', card.icon]" aria-hidden="true"></i></div>
+        <div class="page-icon stat-icon"><i :class="['fas', card.icon]" aria-hidden="true"></i></div>
         <div class="min-w-0 flex-1">
-          <p class="resource-service-label">{{ $t(card.label) }}</p>
-          <p class="resource-service-value font-mono">{{ card.value }} <span v-if="card.value !== '—'" class="text-xs font-normal text-slate-400">{{ card.unit }}</span></p>
+          <p class="stat-label">{{ $t(card.label) }}</p>
+          <p class="stat-value font-mono">{{ card.value }} <span v-if="card.value !== '—'" class="text-xs font-normal text-slate-400">{{ card.unit }}</span></p>
         </div>
       </div>
     </div>
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
       <section class="metric-card min-w-0">
-        <div class="monitor-card-header">
+        <div class="metric-header">
           <h3 class="text-sm font-medium text-slate-600">{{ $t(metric === 'latency' ? '请求耗时趋势' : '请求速率趋势') }}</h3>
           <div class="tab-group ml-auto">
             <button type="button" :class="['tab-btn', metric === 'requests' ? 'tab-btn-active' : 'tab-btn-inactive']" :aria-pressed="metric === 'requests'" @click="selectMetric('requests')">{{ $t('请求速率') }}</button>
@@ -227,20 +227,20 @@ export default toNative(HttpMonitor)
           </div>
         </div>
         <MonitorLineChart ref="requestChartRef" :chart-key="chartPrefix + '-requests'" />
-        <div class="monitor-card-legend">
-          <span class="monitor-series"><i class="monitor-series-dot" :style="{ '--series-color': color }"></i>{{ $t(metric === 'latency' ? '平均请求耗时' : '请求速率') }}</span>
-          <span v-if="metric === 'latency'" class="monitor-series"><i class="monitor-series-dot bg-amber-500"></i>{{ $t('P95 请求耗时') }}</span>
+        <div class="metric-legend">
+          <span class="metric-series"><i class="metric-dot" :style="{ '--series-color': color }"></i>{{ $t(metric === 'latency' ? '平均请求耗时' : '请求速率') }}</span>
+          <span v-if="metric === 'latency'" class="metric-series"><i class="metric-dot bg-amber-500"></i>{{ $t('P95 请求耗时') }}</span>
         </div>
       </section>
       <section class="metric-card min-w-0">
-        <div class="monitor-card-header">
+        <div class="metric-header">
           <h3 class="text-sm font-medium text-slate-600">{{ $t('HTTP 流量趋势') }}</h3>
           <span class="ml-auto text-xs text-slate-400 font-mono">B/s</span>
         </div>
         <MonitorLineChart ref="trafficChartRef" :chart-key="chartPrefix + '-traffic'" />
-        <div class="monitor-card-legend">
-          <span class="monitor-series"><i class="monitor-series-dot bg-emerald-500"></i>{{ $t('请求流量') }}</span>
-          <span class="monitor-series"><i class="monitor-series-dot" :style="{ '--series-color': color }"></i>{{ $t('响应流量') }}</span>
+        <div class="metric-legend">
+          <span class="metric-series"><i class="metric-dot bg-emerald-500"></i>{{ $t('请求流量') }}</span>
+          <span class="metric-series"><i class="metric-dot" :style="{ '--series-color': color }"></i>{{ $t('响应流量') }}</span>
         </div>
       </section>
     </div>

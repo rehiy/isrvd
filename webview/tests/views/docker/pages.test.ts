@@ -89,7 +89,7 @@ describe('views/docker', () => {
             wrapper.vm.containers = [compose, standalone]
             await wrapper.vm.$nextTick()
             const table = wrapper.get('.card-table-desktop > .data-table')
-            expect(table.find('thead > .data-table-heading').exists()).toBe(true)
+            expect(table.find('thead > .data-table-head').exists()).toBe(true)
             const rows = table.findAll('.data-table-body > .data-table-row')
             expect(rows[0].find('td.td-resource').exists()).toBe(true)
             const cards = wrapper.findAll('.card-list-mobile > .card-interactive')

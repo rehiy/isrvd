@@ -67,7 +67,7 @@ export default toNative(SSHClientPage)
             </div>
             <div class="min-w-0">
               <h1 class="title-text">{{ host?.name || $t('SSH 终端') }}</h1>
-              <p class="title-subtitle-truncate">{{ host ? `${host.user} @ ${host.addr}` : $t('正在加载主机信息...') }}</p>
+              <p class="subtitle-truncate">{{ host ? `${host.user} @ ${host.addr}` : $t('正在加载主机信息...') }}</p>
             </div>
           </div>
           <div class="action-group">
@@ -86,7 +86,7 @@ export default toNative(SSHClientPage)
             </div>
             <div class="min-w-0">
               <h1 class="title-text">{{ host?.name || $t('SSH 终端') }}</h1>
-              <p class="title-subtitle-truncate">{{ host ? `${host.user} @ ${host.addr}` : $t('正在加载主机信息...') }}</p>
+              <p class="subtitle-truncate">{{ host ? `${host.user} @ ${host.addr}` : $t('正在加载主机信息...') }}</p>
             </div>
           </div>
           <div class="action-group-sm">

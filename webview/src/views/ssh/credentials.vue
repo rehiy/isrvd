@@ -95,7 +95,7 @@ export default toNative(SSHCredentials)
           </div>
           <div>
             <h1 class="title-text">{{ $t('认证凭据') }}</h1>
-            <p class="title-subtitle">{{ $t('管理 SSH 认证凭据，可被多台主机复用') }}</p>
+            <p class="subtitle">{{ $t('管理 SSH 认证凭据，可被多台主机复用') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -116,7 +116,7 @@ export default toNative(SSHCredentials)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('认证凭据') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('可被多台主机复用') }}</p>
+            <p class="subtitle-truncate">{{ $t('可被多台主机复用') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -147,7 +147,7 @@ export default toNative(SSHCredentials)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('凭据名称') }}</th>
               <th class="w-36 th">{{ $t('用户名') }}</th>
               <th class="th">{{ $t('认证方式') }}</th>
@@ -195,7 +195,7 @@ export default toNative(SSHCredentials)
       <!-- 移动端卡片 -->
       <div class="card-list-mobile">
         <div v-for="cred in filteredCredentials" :key="cred.id" class="card-interactive">
-          <div class="card-info-row">
+          <div class="card-info">
             <div class="list-icon bg-purple-400 flex-shrink-0">
               <i class="fas fa-id-card text-white text-base"></i>
             </div>
@@ -205,11 +205,11 @@ export default toNative(SSHCredentials)
             </div>
           </div>
 
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('用户') }}</span>
             <code class="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-lg break-all">{{ cred.user }}</code>
           </div>
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('认证') }}</span>
             <span class="text-xs text-slate-500">
               <span v-if="cred.authType === 'privateKey'"><i class="fas fa-key text-amber-400 mr-1"></i>{{ $t('私钥') }}</span>

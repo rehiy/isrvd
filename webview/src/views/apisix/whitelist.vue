@@ -152,7 +152,7 @@ export default toNative(Whitelist)
           </div>
           <div>
             <h1 class="title-text">{{ $t('访问授权') }}</h1>
-            <p class="title-subtitle">{{ $t('配置路由级别的 Consumer 访问授权') }}</p>
+            <p class="subtitle">{{ $t('配置路由级别的 Consumer 访问授权') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -173,7 +173,7 @@ export default toNative(Whitelist)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('访问授权') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('路由级 Consumer 访问授权') }}</p>
+            <p class="subtitle-truncate">{{ $t('路由级 Consumer 访问授权') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -204,7 +204,7 @@ export default toNative(Whitelist)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('路由') }}</th>
               <th class="th">{{ $t('描述') }}</th>
               <th class="th">{{ $t('授权用户') }}</th>
@@ -265,7 +265,7 @@ export default toNative(Whitelist)
       <!-- 移动端卡片 -->
       <div class="card-list-mobile">
         <div v-for="route in filteredWhitelist" :key="route.id" class="card-interactive">
-          <div class="card-info-row">
+          <div class="card-info">
             <div class="list-icon bg-amber-400">
               <i class="fas fa-shield-halved text-white text-base"></i>
             </div>
@@ -275,12 +275,12 @@ export default toNative(Whitelist)
             </div>
           </div>
 
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('描述') }}</span>
             <span class="text-xs text-slate-500">{{ route.name || route.id }}</span>
           </div>
 
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('用户') }}</span>
             <div class="flex flex-wrap gap-1.5">
               <span v-for="consumer in (route.consumers || [])" :key="consumer" class="badge bg-amber-50 text-amber-800 gap-1.5">

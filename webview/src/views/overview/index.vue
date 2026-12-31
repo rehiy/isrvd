@@ -107,7 +107,7 @@ export default toNative(Overview)
 </script>
 
 <template>
-  <div class="page resource-page">
+  <div class="page stat-page">
     <!-- 页面标题栏 -->
     <div class="page-toolbar">
       <!-- 桌面端 -->
@@ -118,7 +118,7 @@ export default toNative(Overview)
           </div>
           <div>
             <h1 class="title-text">{{ $t('资源概览') }}</h1>
-            <p class="title-subtitle">{{ $t('主机指标与容器运行状态') }}</p>
+            <p class="subtitle">{{ $t('主机指标与容器运行状态') }}</p>
           </div>
         </div>
         <button class="btn btn-secondary" :disabled="refreshing" :aria-busy="refreshing" @click="refreshAll">
@@ -133,7 +133,7 @@ export default toNative(Overview)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('资源概览') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('主机指标与容器运行状态') }}</p>
+            <p class="subtitle-truncate">{{ $t('主机指标与容器运行状态') }}</p>
           </div>
         </div>
         <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="refreshing" :aria-busy="refreshing" @click="refreshAll">
@@ -150,11 +150,11 @@ export default toNative(Overview)
         </template>
       </SystemOverview>
 
-      <section v-if="canViewWorkloads || portal.hasPerm('GET /api/docker/info')" class="card resource-panel resource-service-docker">
+      <section v-if="canViewWorkloads || portal.hasPerm('GET /api/docker/info')" class="card stat-panel stat-blue">
         <WorkloadsOverview v-if="canViewWorkloads" ref="workloadsRef" @self-container="selfContainer = $event" />
-        <div v-else class="resource-section-heading mb-4">
-          <span class="row-icon resource-service-icon"><i class="fab fa-docker"></i></span>
-          <h2 class="resource-section-title">{{ $t('Docker 服务') }}</h2>
+        <div v-else class="stat-heading mb-4">
+          <span class="row-icon stat-icon"><i class="fab fa-docker"></i></span>
+          <h2 class="stat-title">{{ $t('Docker 服务') }}</h2>
         </div>
         <div v-if="portal.hasPerm('GET /api/docker/info')" :class="{ 'mt-4 border-t border-slate-200/70 pt-3': canViewWorkloads }">
           <DockerOverview ref="dockerRef" :compact="canViewWorkloads" />
@@ -162,15 +162,15 @@ export default toNative(Overview)
       </section>
 
       <!-- Swarm 概览区块 -->
-      <section v-if="portal.hasPerm('GET /api/swarm/info')" class="card resource-panel resource-service-swarm">
+      <section v-if="portal.hasPerm('GET /api/swarm/info')" class="card stat-panel stat-cyan">
         <SwarmOverview ref="swarmRef" />
       </section>
 
       <!-- APISIX 概览区块 -->
-      <section v-if="canViewApisix" class="card resource-panel resource-service-apisix">
-        <div class="resource-section-heading mb-4 flex-wrap">
-          <span class="row-icon resource-service-icon"><i class="fas fa-route"></i></span>
-          <h2 class="resource-section-title">{{ $t('APISIX 网关') }}</h2>
+      <section v-if="canViewApisix" class="card stat-panel stat-orange">
+        <div class="stat-heading mb-4 flex-wrap">
+          <span class="row-icon stat-icon"><i class="fas fa-route"></i></span>
+          <h2 class="stat-title">{{ $t('APISIX 网关') }}</h2>
           <div v-if="portal.hasPerm('GET /api/monitor/apisix')" class="tab-group ml-auto shrink-0" role="group" :aria-label="$t('时间范围')">
             <button v-for="item in monitorRanges" :key="item.seconds" type="button" :class="['tab-btn', apisixRange === item.seconds ? 'tab-btn-active' : 'tab-btn-inactive']" :aria-pressed="apisixRange === item.seconds" @click="apisixRange = item.seconds">
               {{ $t(item.label) }}
@@ -181,10 +181,10 @@ export default toNative(Overview)
       </section>
 
       <!-- Caddy 概览区块 -->
-      <section v-if="canViewCaddy" class="card resource-panel resource-service-caddy">
-        <div class="resource-section-heading mb-4 flex-wrap">
-          <span class="row-icon resource-service-icon"><i class="fas fa-shield"></i></span>
-          <h2 class="resource-section-title">{{ $t('Caddy 网关') }}</h2>
+      <section v-if="canViewCaddy" class="card stat-panel stat-indigo">
+        <div class="stat-heading mb-4 flex-wrap">
+          <span class="row-icon stat-icon"><i class="fas fa-shield"></i></span>
+          <h2 class="stat-title">{{ $t('Caddy 网关') }}</h2>
           <div v-if="portal.hasPerm('GET /api/monitor/caddy')" class="tab-group ml-auto shrink-0" role="group" :aria-label="$t('时间范围')">
             <button v-for="item in monitorRanges" :key="item.seconds" type="button" :class="['tab-btn', caddyRange === item.seconds ? 'tab-btn-active' : 'tab-btn-inactive']" :aria-pressed="caddyRange === item.seconds" @click="caddyRange = item.seconds">
               {{ $t(item.label) }}

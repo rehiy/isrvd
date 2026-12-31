@@ -1,0 +1,192 @@
+/* AI 助手 */
+
+@layer components {
+  .copilot-tool-line {
+    @apply flex items-start gap-1.5 text-xs leading-relaxed text-slate-600;
+  }
+}
+
+/* 覆盖 Font Awesome 默认尺寸，让图标居中于提示文字的首行。 */
+.copilot-tool-line > .fas {
+  @apply w-4 shrink-0;
+  line-height: inherit;
+}
+
+/* 侧栏让位由 app.vue 对主内容区处理，抑制 Copilot 注入的 body margin 以免重复。 */
+@media (min-width: 768px) {
+  body {
+    margin-inline-end: 0 !important;
+  }
+}
+
+/* CopilotKit 的宿主样式保持在组件层外，以覆盖第三方样式。 */
+.copilot-host {
+  display: contents;
+}
+
+/* SDK 在每层消息上重新声明配色，统一映射到工作台的明暗主题。 */
+.copilot-host aside[data-copilot-sidebar],
+.copilot-host aside[data-copilot-sidebar] [data-copilotkit] {
+  --background: var(--shell-main-bg);
+  --foreground: var(--color-slate-800);
+  --muted: var(--color-slate-100);
+  --muted-foreground: var(--color-slate-500);
+  --border: var(--color-slate-200);
+}
+
+.copilot-host aside[data-copilot-sidebar] {
+  --chat-gutter: clamp(0.75rem, 4vw, 1.25rem);
+  top: 4rem;
+  height: calc(100vh - 4rem - var(--keyboard-offset));
+  height: calc(100dvh - 4rem - var(--keyboard-offset));
+}
+
+.copilot-host [data-sidebar-chat] {
+  container-type: size;
+}
+
+/* 欢迎页将示例和输入区放在一起。高度不足时，只有示例区滚动。 */
+.copilot-host [data-testid='copilot-sidebar-welcome-screen'] {
+  justify-content: center;
+
+  > :first-child {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    justify-content: safe center;
+  }
+
+  > :last-child {
+    padding: 0;
+    flex-shrink: 0;
+  }
+}
+
+.copilot-host [data-testid='copilot-chat-view-scroll'] > div,
+.copilot-host [data-testid='copilot-chat-input-container'] > div {
+  padding-inline: var(--chat-gutter);
+}
+
+.copilot-host [data-testid='copilot-chat-input-shell'] {
+  background: var(--card-surface);
+  border: 1px solid var(--color-slate-300);
+  border-radius: 1.125rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.copilot-host [data-testid='copilot-chat-input-shell']:focus-within {
+  border-color: var(--color-slate-400);
+  box-shadow: 0 0 0 2px var(--brand-accent-soft);
+}
+
+/* 输入占满首行，工具和发送按钮固定在第二行，避免 SDK 切换布局时跳动。 */
+.copilot-host [data-testid='copilot-chat-input-shell'] > [data-layout] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem;
+  padding: 0.5rem;
+
+  > :first-child {
+    grid-area: 2 / 1;
+    min-width: 0;
+  }
+
+  > :nth-child(2) {
+    grid-area: 1 / 1 / auto / -1;
+    min-height: 2.75rem;
+    /* 横屏或键盘弹起时，长草稿在文本框内滚动。 */
+    max-height: max(2.75rem, 30cqh);
+  }
+
+  > :last-child {
+    grid-area: 2 / 2;
+
+    > div { margin-right: 0; }
+  }
+}
+
+.copilot-host [data-testid='copilot-chat-input-textarea'] {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+  transition: none;
+}
+
+/* 输入框外壳已有圆角描边，聚焦时不叠加全局表单的边框与光晕。 */
+.copilot-host [data-testid='copilot-chat-input-shell'] textarea:focus {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.copilot-host [data-testid='copilot-chat-input-textarea']::placeholder {
+  color: var(--color-slate-500);
+}
+
+.copilot-host [data-testid='copilot-chat-input-send'] {
+  color: var(--color-white);
+  background: var(--color-slate-900);
+}
+
+.copilot-host [data-testid='copilot-chat-input-send']:disabled {
+  color: var(--color-slate-600);
+  background: var(--color-slate-200);
+  opacity: 1;
+}
+
+.copilot-host [data-testid='copilot-chat-input-disclaimer'] {
+  padding-block: 0.625rem;
+}
+
+.copilot-host [data-testid='copilot-user-message'] {
+  padding-top: 1.25rem;
+
+  > :last-child {
+    margin: 0;
+  }
+}
+
+.copilot-host [data-testid='copilot-user-message'] > :first-child,
+.copilot-host .copilot-chat-assistant-markdown {
+  color: var(--color-slate-800);
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.copilot-host .copilot-chat-assistant-markdown {
+  > :first-child { margin-top: 0; }
+  > :last-child { margin-bottom: 0.5rem; }
+
+  [data-streamdown='table'] {
+    margin-block: 0;
+  }
+
+  [data-streamdown='inline-code'] {
+    background: var(--color-slate-100);
+    padding-inline: 0.25em !important;
+    font-weight: normal;
+
+    &::before, &::after { content: none; }
+  }
+
+  [data-streamdown='code-block'] {
+    background: var(--card-surface);
+  }
+
+  [data-streamdown='code-block-header'] {
+    padding-block: 0.375rem;
+  }
+
+  [data-streamdown='code-body'] pre {
+    border-radius: 0;
+    padding-block: 0.75rem;
+  }
+
+  /* Shiki 已保留换行符，块级行会在每两行之间再插入空白。 */
+  pre.shiki [data-streamdown='code'] .line { display: inline; }
+}
+
+.copilot-process .copilot-chat-assistant-markdown {
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--color-slate-500);
+}

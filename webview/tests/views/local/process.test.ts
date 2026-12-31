@@ -65,13 +65,13 @@ it('warns before either process termination and closes the confirmation once on 
         for (const [force, confirmClass] of [[false, 'btn-amber'], [true, 'btn-danger']] as const) {
             page.vm.openKill(parent, force)
             await flushPromises()
-            const note = confirm.get('.modal-footer-note')
+            const note = confirm.get('.modal-note')
             expect(note.text()).toContain('此操作不可恢复')
             expect(note.classes()).toContain('text-red-600')
             expect(note.findAll('i.fa-triangle-exclamation')).toHaveLength(1)
             expect(confirm.find(`button.${confirmClass}`).exists()).toBe(true)
         }
-        await confirm.get('.modal-footer-actions .btn-secondary').trigger('click')
+        await confirm.get('.modal-actions .btn-secondary').trigger('click')
         expect(portal.confirm.show).toBe(false)
         expect(closeConfirm).toHaveBeenCalledOnce()
         expect(confirm.find('[role="dialog"]').exists()).toBe(false)

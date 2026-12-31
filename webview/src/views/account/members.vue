@@ -97,7 +97,7 @@ export default toNative(Members)
           </div>
           <div>
             <h1 class="title-text">{{ $t('用户管理') }}</h1>
-            <p class="title-subtitle">{{ $t('管理可登录系统的成员与权限') }}</p>
+            <p class="subtitle">{{ $t('管理可登录系统的成员与权限') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -118,7 +118,7 @@ export default toNative(Members)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('用户管理') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('管理可登录系统的成员与权限') }}</p>
+            <p class="subtitle-truncate">{{ $t('管理可登录系统的成员与权限') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -149,7 +149,7 @@ export default toNative(Members)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('用户名') }}</th>
               <th class="th">{{ $t('家目录') }}</th>
               <th class="th">{{ $t('权限') }}</th>
@@ -196,7 +196,7 @@ export default toNative(Members)
       <div class="card-list-mobile">
         <div v-for="m in filteredMembers" :key="m.username" class="card-interactive">
           <!-- 顶部：用户信息 -->
-          <div class="card-info-row">
+          <div class="card-info">
             <div class="list-icon bg-blue-500">
               <i class="fas fa-user text-white text-base"></i>
             </div>
@@ -206,17 +206,17 @@ export default toNative(Members)
             </div>
           </div>
           <!-- 创始人标识 -->
-          <div v-if="m.founder" class="card-prop-row">
+          <div v-if="m.founder" class="card-prop">
             <span class="prop-label">{{ $t('身份') }}</span>
             <span class="text-xs text-slate-500"><i class="fas fa-crown text-violet-400 mr-1"></i>{{ $t('创始人') }}</span>
           </div>
           <!-- 家目录 -->
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('家目录') }}</span>
             <code class="code-chip bg-slate-100">{{ m.homeDirectory }}</code>
           </div>
           <!-- 路由权限 -->
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('权限') }}</span>
             <span v-if="m.permissions && m.permissions.length > 0" class="text-xs text-slate-500"><i class="fas fa-key text-amber-400 mr-1"></i>{{ m.permissions.length }} {{ $t('条') }}</span>
             <span v-else class="text-xs text-slate-400">-</span>

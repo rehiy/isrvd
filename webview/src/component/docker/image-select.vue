@@ -150,7 +150,7 @@ export default toNative(ImageSelect)
 
     <template #default="{ query, select, isSelected, optionAttrs }">
       <div v-for="group in groupedBy(query)" :key="group.domain" class="select-group" :style="{ '--select-group-color': domainColor(group.domain) }">
-        <div class="select-search-header">
+        <div class="select-search">
           <i class="text-xs select-group-icon" :class="domainIcon(group.domain)"></i>
           <span class="text-xs font-semibold text-slate-600">{{ domainLabel(group.domain) }}</span>
           <span class="text-xs text-slate-400">{{ group.images.length }}</span>
@@ -179,7 +179,7 @@ export default toNative(ImageSelect)
     <template #empty="{ query }">
       <div v-if="matchingImages(query.toLowerCase()).length === 0" class="select-empty">
         <i class="fas fa-search select-empty-icon"></i>
-        <p class="empty-state-description">{{ images.length === 0 ? $t('无可用镜像') : $t('无匹配镜像') }}</p>
+        <p class="empty-state-desc">{{ images.length === 0 ? $t('无可用镜像') : $t('无匹配镜像') }}</p>
       </div>
     </template>
 

@@ -316,13 +316,13 @@ export default toNative(BaseModal)
 
           <!-- Footer -->
           <div class="modal-footer">
-            <div v-if="$slots['footer-note']" class="modal-footer-note" :class="footerNoteStyle.color" :inert="loading">
+            <div v-if="$slots['footer-note']" class="modal-note" :class="footerNoteStyle.color" :inert="loading">
               <i class="fas w-4 shrink-0 text-center" :class="footerNoteStyle.icon" aria-hidden="true"></i>
-              <div class="modal-footer-note-text">
+              <div class="modal-note-text">
                 <slot name="footer-note"></slot>
               </div>
             </div>
-            <div class="modal-footer-actions">
+            <div class="modal-actions">
               <slot name="cancel">
                 <button type="button" class="btn btn-secondary" :disabled="cancelBlocked" @click="handleCancel">
                   <slot name="cancel-text">{{ $t('取消') }}</slot>

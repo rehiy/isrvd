@@ -253,7 +253,7 @@ export default toNative(NodeUpgradeModal)
               <span v-if="row.detail" class="mt-1 block text-xs text-amber-700 wrap-anywhere">{{ row.detail }}</span>
             </span>
             <span class="badge-xs min-w-0 wrap-anywhere max-xs:col-start-2 max-xs:justify-self-start xs:max-w-1/3" :class="badge(row.status)" role="status">{{ $t(labels[row.status]) }}</span>
-            <span v-if="row.selected" class="select-item-corner" aria-hidden="true">
+            <span v-if="row.selected" class="select-corner" aria-hidden="true">
               <i class="fas fa-check"></i>
             </span>
           </label>

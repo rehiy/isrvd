@@ -246,7 +246,7 @@ export default toNative(Images)
           </div>
           <div>
             <h1 class="title-text">{{ $t('镜像') }}</h1>
-            <p class="title-subtitle">{{ $t('拉取、导入、导出和删除 Docker 镜像') }}</p>
+            <p class="subtitle">{{ $t('拉取、导入、导出和删除 Docker 镜像') }}</p>
           </div>
         </div>
         <div class="action-group max-w-full flex-wrap">
@@ -282,7 +282,7 @@ export default toNative(Images)
             </div>
             <div class="min-w-0">
               <h1 class="title-text">{{ $t('镜像') }}</h1>
-              <p class="title-subtitle-truncate">{{ $t('拉取与管理镜像') }}</p>
+              <p class="subtitle-truncate">{{ $t('拉取与管理镜像') }}</p>
             </div>
           </div>
           <div class="action-group-sm">
@@ -328,7 +328,7 @@ export default toNative(Images)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('镜像') }}</th>
               <th class="th">{{ $t('标签') }}</th>
               <th class="w-32 th">{{ $t('大小') }}</th>
@@ -386,7 +386,7 @@ export default toNative(Images)
       <div class="card-list-mobile">
         <div v-for="img in filteredImages" :key="img.id" class="card-interactive">
           <!-- 顶部：镜像信息和图标 -->
-          <div class="card-info-row">
+          <div class="card-info">
             <div class="list-icon bg-blue-400">
               <i class="fas fa-layer-group text-white text-base"></i>
             </div>
@@ -398,7 +398,7 @@ export default toNative(Images)
           </div>
 
           <!-- 标签 -->
-          <div v-if="img.repoTags && img.repoTags.length > 0" class="card-prop-row-start">
+          <div v-if="img.repoTags && img.repoTags.length > 0" class="card-prop-start">
             <span class="prop-label-start">{{ $t('标签') }}</span>
             <div class="flex flex-wrap gap-1">
               <span v-for="(tag, idx) in img.repoTags" :key="idx" class="badge-xs font-mono bg-blue-50 text-blue-600">{{ tag }}</span>
@@ -406,12 +406,12 @@ export default toNative(Images)
           </div>
 
           <!-- 创建时间 -->
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('创建时间') }}</span>
             <span class="text-xs text-slate-500">{{ formatTime(new Date(img.created * 1000).toISOString()) }}</span>
           </div>
           <!-- 大小 -->
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('大小') }}</span>
             <span class="text-xs text-slate-500">{{ formatFileSize(img.size) }}</span>
           </div>

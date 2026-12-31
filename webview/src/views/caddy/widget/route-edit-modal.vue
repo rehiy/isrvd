@@ -475,7 +475,7 @@ export default toNative(RouteEditModal)
                 v-for="proto in ['', 'http', 'https']"
                 :key="proto"
                 type="button"
-                :class="['btn-proto', formData.protocol === proto ? 'btn-proto-active' : 'btn-proto-inactive']"
+                :class="['btn-choice', formData.protocol === proto ? 'btn-choice-active' : 'btn-choice-inactive']"
                 @click="formData.protocol = proto"
               >
                 {{ proto === '' ? $t('不限') : proto.toUpperCase() }}

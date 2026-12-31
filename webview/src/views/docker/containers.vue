@@ -190,7 +190,7 @@ export default toNative(Containers)
             </div>
             <div>
               <h1 class="title-text">{{ $t('容器') }}</h1>
-              <p class="title-subtitle">{{ $t('管理 Docker 容器的生命周期与运行状态') }}</p>
+              <p class="subtitle">{{ $t('管理 Docker 容器的生命周期与运行状态') }}</p>
             </div>
           </div>
           <div class="action-group max-w-full flex-wrap">
@@ -220,7 +220,7 @@ export default toNative(Containers)
               </div>
               <div class="min-w-0">
                 <h1 class="title-text">{{ $t('容器') }}</h1>
-                <p class="title-subtitle-truncate">{{ $t('管理容器生命周期') }}</p>
+                <p class="subtitle-truncate">{{ $t('管理容器生命周期') }}</p>
               </div>
             </div>
             <div class="action-group-sm">
@@ -256,7 +256,7 @@ export default toNative(Containers)
         <div class="card-table card-table-desktop">
           <table class="data-table">
             <thead>
-              <tr class="data-table-heading">
+              <tr class="data-table-head">
                 <th class="th">{{ $t('名称') }}</th>
                 <th class="w-40 th">{{ $t('状态') }}</th>
                 <th class="w-48 th">{{ $t('端口') }}</th>
@@ -331,7 +331,7 @@ export default toNative(Containers)
         <div class="card-list-mobile">
           <div v-for="ct in filteredContainers" :key="ct.id" class="card-interactive">
             <!-- 顶部：名称和状态 -->
-            <div class="card-info-row">
+            <div class="card-info">
               <div :class="['list-icon', ct.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
                 <i class="fas fa-cube text-white text-base"></i>
               </div>
@@ -350,13 +350,13 @@ export default toNative(Containers)
               <span class="text-sm" :class="containerStateTextClass(ct.state)" :title="ct.status">{{ ct.state }}</span>
             </div>
             <!-- 创建时间 -->
-            <div class="card-prop-row">
+            <div class="card-prop">
               <span class="prop-label">{{ $t('创建时间') }}</span>
               <span class="text-xs text-slate-500">{{ formatTime(new Date(ct.created * 1000).toISOString()) }}</span>
             </div>
 
             <!-- 端口信息 -->
-            <div v-if="ct.ports && ct.ports.length > 0" class="card-prop-row-start">
+            <div v-if="ct.ports && ct.ports.length > 0" class="card-prop-start">
               <span class="prop-label-start">{{ $t('端口') }}</span>
               <div class="flex flex-wrap gap-1">
                 <code v-for="port in ct.ports" :key="port" class="badge-xs font-mono bg-slate-100 text-slate-600">{{ port }}</code>

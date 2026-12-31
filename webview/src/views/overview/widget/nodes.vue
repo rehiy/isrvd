@@ -164,20 +164,20 @@ export default toNative(NodeResources)
 </script>
 
 <template>
-  <section class="card resource-panel">
-    <div class="resource-section-header">
-      <div class="resource-section-heading">
-        <span class="row-icon resource-section-icon"><i class="fas fa-sitemap"></i></span>
-        <h2 class="resource-section-title">{{ $t('节点资源') }}</h2>
+  <section class="card stat-panel">
+    <div class="stat-header">
+      <div class="stat-heading">
+        <span class="row-icon stat-icon"><i class="fas fa-sitemap"></i></span>
+        <h2 class="stat-title">{{ $t('节点资源') }}</h2>
       </div>
       <span class="badge-sm badge-muted tabular-nums">{{ $t('{0} / {1} 在线', onlineCount, nodes.length) }}</span>
     </div>
     <p v-if="portal.nodesLoadFailed" class="mt-3 text-sm text-amber-700">{{ $t('加载失败，请刷新重试') }}</p>
     <p v-else-if="portal.nodesLoading" class="mt-3 text-sm text-slate-500">{{ $t('加载中...') }}</p>
-    <div class="mt-3 overview-stat-grid">
+    <div class="mt-3 stat-grid">
       <article
         v-for="(node, index) in nodes" :key="node.id"
-        class="resource-node"
+        class="node-card"
         :aria-current="index === 0 ? 'true' : undefined"
         :class="index !== 0 && node.online && 'transition-colors hover:border-primary-300 focus-within:ring-2 focus-within:ring-primary-500'"
       >
@@ -192,30 +192,30 @@ export default toNative(NodeResources)
               {{ node.name }}
             </a>
             <span v-else class="item-title-sm font-semibold" :title="node.name">{{ node.name }}</span>
-            <p v-if="node.hostname || node.os || node.arch" class="title-subtitle-truncate">{{ [node.hostname, node.os, node.arch].filter(Boolean).join(' · ') }}</p>
+            <p v-if="node.hostname || node.os || node.arch" class="subtitle-truncate">{{ [node.hostname, node.os, node.arch].filter(Boolean).join(' · ') }}</p>
           </div>
           <span v-if="index === 0" class="badge-sm badge-primary shrink-0">{{ $t('当前节点') }}</span>
           <span v-else :class="['inline-flex items-center gap-1.5 shrink-0 text-xs', nodeStatus(node).cls]">
             <span class="size-1.5 rounded-full bg-current"></span>{{ $t(nodeStatus(node).text) }}
           </span>
         </div>
-        <dl class="resource-node-metrics">
+        <dl class="node-metrics">
           <div v-for="metric in metricValues(node)" :key="metric.label" class="min-w-0" :title="metric.detail">
             <dt class="text-xs text-slate-500">{{ $t(metric.label) }}</dt>
-            <dd class="mt-0.5 text-base font-semibold tabular-nums text-slate-900" :class="{ 'resource-rate': metric.hasRates }">
-              <span v-if="metric.hasRates" class="resource-rate-arrow">↓</span>
+            <dd class="mt-0.5 text-base font-semibold tabular-nums text-slate-900" :class="{ 'stat-rate': metric.hasRates }">
+              <span v-if="metric.hasRates" class="stat-rate-arrow">↓</span>
               <span class="truncate">{{ metric.value }}</span>
             </dd>
             <dd
               v-if="index === 0 || metric.detail" class="min-h-4 truncate text-xs text-slate-500 tabular-nums"
-              :class="{ 'resource-rate': metric.hasRates }"
+              :class="{ 'stat-rate': metric.hasRates }"
             >
-              <span v-if="metric.hasRates" class="resource-rate-arrow">↑</span>
+              <span v-if="metric.hasRates" class="stat-rate-arrow">↑</span>
               <span class="truncate">{{ metric.detail }}</span>
             </dd>
             <div
               v-if="index === 0 || metric.percent !== null"
-              :class="['resource-meter mt-1.5', 'resource-metric-' + metric.level, { 'resource-meter-split': metric.receivedShare != null }]"
+              :class="['meter mt-1.5', 'level-' + metric.level, { 'meter-split': metric.receivedShare != null }]"
               :title="metric.receivedShare != null ? $t('深色为下行占比，浅色为上行占比') : undefined" aria-hidden="true"
             >
               <span :style="{ '--meter-width': resourceMeterWidth(metric.receivedShare ?? metric.percent) }"></span>

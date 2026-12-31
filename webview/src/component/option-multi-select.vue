@@ -112,7 +112,7 @@ export default toNative(OptionMultiSelect)
             :disabled="disabled || option.disabled"
           />
           <span class="item-title-sm min-w-0" :title="option.label">{{ option.label }}</span>
-          <span v-if="isSelected(option.value)" class="select-item-corner" aria-hidden="true">
+          <span v-if="isSelected(option.value)" class="select-corner" aria-hidden="true">
             <i class="fas fa-check"></i>
           </span>
         </label>

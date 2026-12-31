@@ -489,13 +489,13 @@ export default toNative(ContainerStats)
           <!-- CPU 使用率 -->
           <div class="metric-card min-w-0">
             <div class="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-blue-400 to-transparent"></div>
-            <div class="monitor-card-header">
-              <div class="monitor-card-heading">
-                <div class="monitor-card-icon">
+            <div class="metric-header">
+              <div class="metric-heading">
+                <div class="metric-icon">
                   <i class="fas fa-microchip text-sm"></i>
                 </div>
                 <div class="min-w-0 flex-1">
-                  <p class="monitor-card-title">{{ $t('CPU 使用率') }}</p>
+                  <p class="metric-title">{{ $t('CPU 使用率') }}</p>
                   <div v-if="statsData.cpuCores || statsData.cpuFreq || (statsData.cpuThrottled && statsData.cpuThrottled.throttledPeriods > 0)" class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
                     <span v-if="statsData.cpuCores">{{ $t('核心') }} <span class="tabular-nums">{{ statsData.cpuCores }} {{ $t('核') }}</span></span>
                     <span v-if="statsData.cpuFreq">{{ $t('频率') }} <span class="tabular-nums">{{ statsData.cpuFreq.toFixed(0) }} MHz</span></span>
@@ -506,9 +506,9 @@ export default toNative(ContainerStats)
                   <p v-else class="text-xs text-slate-300">—</p>
                 </div>
               </div>
-              <span :class="['monitor-card-value ml-auto whitespace-nowrap text-right', semanticColor(statsData.cpuPercent)]">{{ statsData.cpuPercent }}%</span>
+              <span :class="['metric-value ml-auto whitespace-nowrap text-right', semanticColor(statsData.cpuPercent)]">{{ statsData.cpuPercent }}%</span>
             </div>
-            <div class="monitor-chart-box">
+            <div class="metric-chart">
               <canvas ref="cpuRef" class="w-full h-full"></canvas>
             </div>
           </div>
@@ -516,19 +516,19 @@ export default toNative(ContainerStats)
           <!-- 内存使用 -->
           <div class="metric-card min-w-0">
             <div class="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-indigo-400 to-transparent"></div>
-            <div class="monitor-card-header">
-              <div class="monitor-card-heading">
-                <div class="monitor-card-icon">
+            <div class="metric-header">
+              <div class="metric-heading">
+                <div class="metric-icon">
                   <i class="fas fa-memory text-sm"></i>
                 </div>
                 <div class="min-w-0 flex-1">
-                  <p class="monitor-card-title">{{ $t('内存使用') }}</p>
+                  <p class="metric-title">{{ $t('内存使用') }}</p>
                   <p class="break-words text-xs text-slate-400" :title="$t('内存') + ' / ' + $t('限制')">{{ formatMonitorBytes(statsData.memoryUsage) }} / {{ formatMonitorBytes(statsData.memoryLimit) }}</p>
                 </div>
               </div>
-              <span :class="['monitor-card-value ml-auto whitespace-nowrap text-right', semanticColor(statsData.memoryPercent)]">{{ statsData.memoryPercent }}%</span>
+              <span :class="['metric-value ml-auto whitespace-nowrap text-right', semanticColor(statsData.memoryPercent)]">{{ statsData.memoryPercent }}%</span>
             </div>
-            <div class="monitor-chart-box">
+            <div class="metric-chart">
               <canvas ref="memRef" class="w-full h-full"></canvas>
             </div>
           </div>
@@ -539,52 +539,52 @@ export default toNative(ContainerStats)
           <!-- 硬盘 I/O -->
           <div class="metric-card min-w-0">
             <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-amber-400 to-transparent"></div>
-            <div class="monitor-card-header">
-              <div class="monitor-card-heading">
-                <div class="monitor-card-icon">
+            <div class="metric-header">
+              <div class="metric-heading">
+                <div class="metric-icon">
                   <i class="fas fa-hard-drive text-sm"></i>
                 </div>
                 <div class="min-w-0 flex-1">
-                  <p class="monitor-card-title">{{ $t('硬盘') }}</p>
+                  <p class="metric-title">{{ $t('硬盘') }}</p>
                   <p v-if="statsData.blockDetail" class="break-words text-xs text-slate-400">{{ $t('设备') }} <span class="tabular-nums">{{ Object.keys(statsData.blockDetail).length }} {{ $t('个') }}</span></p>
                 </div>
               </div>
-              <div class="monitor-card-metrics">
-                <span class="monitor-headline">{{ $t('吞吐') }} <span class="monitor-card-value text-slate-700">{{ formatMonitorBytes(blkRRate + blkWRate, true) }}</span></span>
+              <div class="metric-summary">
+                <span class="metric-headline">{{ $t('吞吐') }} <span class="metric-value text-slate-700">{{ formatMonitorBytes(blkRRate + blkWRate, true) }}</span></span>
               </div>
             </div>
-            <div class="monitor-chart-box">
+            <div class="metric-chart">
               <canvas ref="blkRef" class="w-full h-full"></canvas>
             </div>
-            <div class="monitor-card-legend">
-              <span class="monitor-series"><span class="monitor-series-dot bg-amber-500"></span>{{ $t('读取') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(blkRRate, true) }}</span> <span class="whitespace-nowrap">· {{ $t('累计读') }} <span class="tabular-nums">{{ formatMonitorBytes(statsData.blockRead) }}</span></span></span>
-              <span class="monitor-series"><span class="monitor-series-dot bg-violet-500"></span>{{ $t('写入') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(blkWRate, true) }}</span> <span class="whitespace-nowrap">· {{ $t('累计写') }} <span class="tabular-nums">{{ formatMonitorBytes(statsData.blockWrite) }}</span></span></span>
+            <div class="metric-legend">
+              <span class="metric-series"><span class="metric-dot bg-amber-500"></span>{{ $t('读取') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(blkRRate, true) }}</span> <span class="whitespace-nowrap">· {{ $t('累计读') }} <span class="tabular-nums">{{ formatMonitorBytes(statsData.blockRead) }}</span></span></span>
+              <span class="metric-series"><span class="metric-dot bg-violet-500"></span>{{ $t('写入') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(blkWRate, true) }}</span> <span class="whitespace-nowrap">· {{ $t('累计写') }} <span class="tabular-nums">{{ formatMonitorBytes(statsData.blockWrite) }}</span></span></span>
             </div>
           </div>
 
           <!-- 网络 I/O -->
           <div class="metric-card min-w-0">
             <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-cyan-400 to-transparent"></div>
-            <div class="monitor-card-header">
-              <div class="monitor-card-heading">
-                <div class="monitor-card-icon">
+            <div class="metric-header">
+              <div class="metric-heading">
+                <div class="metric-icon">
                   <i class="fas fa-network-wired text-sm"></i>
                 </div>
                 <div class="min-w-0 flex-1">
-                  <p class="monitor-card-title">{{ $t('网络') }}</p>
+                  <p class="metric-title">{{ $t('网络') }}</p>
                   <p v-if="statsData.networkDetail" class="break-words text-xs text-slate-400">{{ $t('网卡') }} <span class="tabular-nums">{{ Object.keys(statsData.networkDetail).length }} {{ $t('块') }}</span></p>
                 </div>
               </div>
-              <div class="monitor-card-metrics">
-                <span class="monitor-headline">{{ $t('吞吐') }} <span class="monitor-card-value text-slate-700">{{ formatMonitorBytes(netRxRate + netTxRate, true) }}</span></span>
+              <div class="metric-summary">
+                <span class="metric-headline">{{ $t('吞吐') }} <span class="metric-value text-slate-700">{{ formatMonitorBytes(netRxRate + netTxRate, true) }}</span></span>
               </div>
             </div>
-            <div class="monitor-chart-box">
+            <div class="metric-chart">
               <canvas ref="netRef" class="w-full h-full"></canvas>
             </div>
-            <div class="monitor-card-legend">
-              <span class="monitor-series"><span class="monitor-series-dot bg-emerald-500"></span>{{ $t('下行') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(netRxRate, true) }}</span> <span class="whitespace-nowrap">· {{ $t('累计收') }} <span class="tabular-nums">{{ formatMonitorBytes(statsData.networkRx) }}</span></span></span>
-              <span class="monitor-series"><span class="monitor-series-dot bg-blue-500"></span>{{ $t('上行') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(netTxRate, true) }}</span> <span class="whitespace-nowrap">· {{ $t('累计发') }} <span class="tabular-nums">{{ formatMonitorBytes(statsData.networkTx) }}</span></span></span>
+            <div class="metric-legend">
+              <span class="metric-series"><span class="metric-dot bg-emerald-500"></span>{{ $t('下行') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(netRxRate, true) }}</span> <span class="whitespace-nowrap">· {{ $t('累计收') }} <span class="tabular-nums">{{ formatMonitorBytes(statsData.networkRx) }}</span></span></span>
+              <span class="metric-series"><span class="metric-dot bg-blue-500"></span>{{ $t('上行') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(netTxRate, true) }}</span> <span class="whitespace-nowrap">· {{ $t('累计发') }} <span class="tabular-nums">{{ formatMonitorBytes(statsData.networkTx) }}</span></span></span>
             </div>
           </div>
         </div>
@@ -592,23 +592,23 @@ export default toNative(ContainerStats)
         <!-- 进程信息 -->
         <div class="metric-card min-w-0">
           <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-rose-400 to-transparent"></div>
-          <div class="monitor-card-header">
-            <div class="monitor-card-heading">
-              <div class="monitor-card-icon">
+          <div class="metric-header">
+            <div class="metric-heading">
+              <div class="metric-icon">
                 <i class="fas fa-list-ol text-sm"></i>
               </div>
-              <span class="min-w-0 flex-1 monitor-card-title">{{ $t('进程信息') }}</span>
+              <span class="min-w-0 flex-1 metric-title">{{ $t('进程信息') }}</span>
             </div>
-            <div class="monitor-card-metrics">
+            <div class="metric-summary">
               <span v-if="statsData.processList" class="inline-flex items-baseline gap-1.5 whitespace-nowrap">
                 <span class="text-xs text-slate-400">{{ $t('进程') }}</span>
-                <span class="monitor-card-value text-slate-700">{{ statsData.processList.processes?.length ?? 0 }}</span>
+                <span class="metric-value text-slate-700">{{ statsData.processList.processes?.length ?? 0 }}</span>
               </span>
               <span v-else class="text-xs text-slate-400">{{ $t('暂无进程信息') }}</span>
-              <div class="monitor-metrics-row">
+              <div class="metric-row">
                 <span>{{ $t('线程（含主线程）') }} <span class="tabular-nums text-slate-600">{{ statsData.pids }}</span></span>
                 <span v-if="statsData.pidsLimit > 0">{{ $t('限制') }} <span class="tabular-nums text-slate-600">{{ statsData.pidsLimit }}</span></span>
-                <div v-if="statsData.pidsLimit > 0" class="resource-meter h-1.5 w-20">
+                <div v-if="statsData.pidsLimit > 0" class="meter h-1.5 w-20">
                   <span
                     class="duration-500"
                     :class="statsData.pids / statsData.pidsLimit > 0.9 ? 'bg-red-500' : statsData.pids / statsData.pidsLimit > 0.7 ? 'bg-amber-500' : 'bg-emerald-500'"

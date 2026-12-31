@@ -598,7 +598,7 @@ def check_redundant_component_classes(filepath, lines, tmpl, tmpl_line0):
         ("flex items-center gap-1 flex-shrink-0", "action-group-sm"),
         ("flex justify-end items-center gap-1", "table-actions"),
         ("bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden flex flex-col", "dropdown-panel"),
-        ("h-9 pl-8 pr-3 text-xs border border-slate-200 rounded-lg", "page-search-input"),
+        ("h-9 pl-8 pr-3 text-xs border border-slate-200 rounded-lg", "search-input"),
         ("font-medium text-slate-800 text-sm truncate block", "item-title-sm"),
         ("font-medium text-slate-800 truncate block", "item-title"),
         ("text-xs text-slate-400 font-mono truncate block mt-0.5", "item-subtitle-mono"),
@@ -606,15 +606,15 @@ def check_redundant_component_classes(filepath, lines, tmpl, tmpl_line0):
         ("text-xs text-slate-400 flex-shrink-0 mt-0.5", "prop-label-start"),
         ("px-4 py-3 whitespace-nowrap text-sm text-slate-600", "td-text whitespace-nowrap"),
         ("px-4 py-3 text-sm text-slate-600", "td-text"),
-        ("relative h-28 bg-slate-50 rounded-lg overflow-hidden", "monitor-chart-box"),
+        ("relative h-28 bg-slate-50 rounded-lg overflow-hidden", "metric-chart"),
         ("inline-block text-xs px-2 py-0.5 rounded-lg font-mono break-all", "code-chip"),
         ("rounded-xl border border-slate-200 overflow-hidden", "panel-frame"),
         ("p-3 text-xs font-mono overflow-auto whitespace-pre-wrap break-all", "log-output overflow-auto"),
         ("text-sm text-slate-400 py-6 text-center bg-slate-50 rounded-xl", "empty-note"),
         ("bg-slate-50 rounded-xl p-4 md:p-5 border border-slate-200/60 relative overflow-hidden", "metric-card"),
-        ("flex items-center justify-center py-10", "overview-loading"),
-        ("flex items-center gap-3 py-6 px-4 rounded-xl bg-slate-50", "overview-unavailable"),
-        ("grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4", "resource-service-summary"),
+        ("flex items-center justify-center py-10", "stat-loading"),
+        ("flex items-center gap-3 py-6 px-4 rounded-xl bg-slate-50", "stat-empty"),
+        ("grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4", "stat-summary"),
         ("bg-blue-50 text-blue-700 hover:bg-blue-100", "nav-link-active"),
         ("flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50", "form-disclosure"),
         ("flex w-full cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50", "form-disclosure"),
@@ -622,13 +622,13 @@ def check_redundant_component_classes(filepath, lines, tmpl, tmpl_line0):
     ]
     if "/local/monitor/" in str(filepath) or str(filepath).endswith("/docker/container-stats.vue"):
         patterns.extend([
-            ("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500", "monitor-card-icon"),
-            ("mb-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2", "monitor-card-header"),
-            ("flex min-w-0 flex-1 basis-40 items-center gap-2", "monitor-card-heading"),
-            ("truncate text-sm font-semibold text-slate-700", "monitor-card-title"),
-            ("text-lg font-semibold tabular-nums", "monitor-card-value"),
-            ("inline-flex flex-wrap items-center justify-end gap-1.5", "monitor-series"),
-            ("h-1.5 w-1.5 shrink-0 rounded-full", "monitor-series-dot"),
+            ("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500", "metric-icon"),
+            ("mb-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2", "metric-header"),
+            ("flex min-w-0 flex-1 basis-40 items-center gap-2", "metric-heading"),
+            ("truncate text-sm font-semibold text-slate-700", "metric-title"),
+            ("text-lg font-semibold tabular-nums", "metric-value"),
+            ("inline-flex flex-wrap items-center justify-end gap-1.5", "metric-series"),
+            ("h-1.5 w-1.5 shrink-0 rounded-full", "metric-dot"),
         ])
     for i, line in enumerate(tmpl.splitlines(), 1):
         for pattern, cls in patterns:
@@ -793,7 +793,7 @@ def check_shared_template_classes(filepath, lines, tmpl, tmpl_line0):
     parser.feed(tmpl)
     fixed = {
         'table': {'w-full border-collapse': 'data-table'},
-        'tr': {'bg-slate-100 border-b border-slate-200': 'data-table-heading',
+        'tr': {'bg-slate-100 border-b border-slate-200': 'data-table-head',
                'hover:bg-slate-50 transition-colors': 'data-table-row'},
         'tbody': {'divide-y divide-slate-100': 'data-table-body'},
         'td': {'px-4 py-3 max-w-[280px]': 'td-resource'},
@@ -815,12 +815,12 @@ def check_shared_template_classes(filepath, lines, tmpl, tmpl_line0):
             report(filepath, line, 'ERROR', '静态内联 style 应移到样式表；运行时值才使用 :style')
         if classes & {'app-header', 'login-toolbar'} and 'translucent-surface' not in classes:
             report(filepath, line, 'ERROR', '工作台顶栏和登录工具条应复用 .translucent-surface')
-        if 'login-submit-btn' in classes and not {'btn', 'btn-primary'} <= classes:
-            report(filepath, line, 'ERROR', '.login-submit-btn 须与 .btn.btn-primary 一起使用')
-        if 'login-alt-btn' in classes and 'btn' not in classes:
-            report(filepath, line, 'ERROR', '.login-alt-btn 须与 .btn 一起使用')
-        if 'login-input-frame' in classes and {'overflow-hidden', 'overflow-clip'} & classes:
-            report(filepath, line, 'ERROR', '.login-input-frame 不得裁切输入框的焦点环')
+        if 'login-submit' in classes and not {'btn', 'btn-primary'} <= classes:
+            report(filepath, line, 'ERROR', '.login-submit 须与 .btn.btn-primary 一起使用')
+        if 'login-alt' in classes and 'btn' not in classes:
+            report(filepath, line, 'ERROR', '.login-alt 须与 .btn 一起使用')
+        if 'login-input' in classes and {'overflow-hidden', 'overflow-clip'} & classes:
+            report(filepath, line, 'ERROR', '.login-input 不得裁切输入框的焦点环')
         if form and {'grid', 'grid-cols-1'} <= classes and {'gap-3', 'gap-4'} & classes and {'sm:grid-cols-2', 'md:grid-cols-2'} & classes:
             if not filepath.endswith('/cert-detail-modal.vue'):
                 report(filepath, line, 'WARN', '双列表单应使用 .form-grid 及对应断点变体')
@@ -828,14 +828,14 @@ def check_shared_template_classes(filepath, lines, tmpl, tmpl_line0):
             if {'text-slate-600', 'font-medium'} <= classes and {'mb-1', 'mb-2'} & classes:
                 report(filepath, line, 'WARN', '空状态标题应使用 .empty-state-title')
             if classes == {'text-sm', 'text-slate-400'}:
-                report(filepath, line, 'WARN', '空状态说明应使用 .empty-state-description')
+                report(filepath, line, 'WARN', '空状态说明应使用 .empty-state-desc')
         if in_props and tag == 'span' and classes == {'text-xs', 'text-slate-400', 'flex-shrink-0'}:
             report(filepath, line, 'WARN', '移动卡片属性标签应使用 .prop-label')
         if after_title and tag == 'p' and classes in ({'text-xs', 'text-slate-500'}, {'text-xs', 'text-slate-500', 'truncate'}):
-            report(filepath, line, 'WARN', '工具栏副标题应使用 .title-subtitle 或截断变体')
+            report(filepath, line, 'WARN', '工具栏副标题应使用 .subtitle 或截断变体')
         previous_is_title = False
         for child in node['children']:
-            walk(child, in_empty or 'empty-state' in classes, bool({'card-prop-row', 'card-prop-row-start'} & classes), previous_is_title)
+            walk(child, in_empty or 'empty-state' in classes, bool({'card-prop', 'card-prop-start'} & classes), previous_is_title)
             previous_is_title = child['tag'] in {'h1', 'h2'} and 'title-text' in (child['attrs'].get('class') or '').split()
 
     walk(parser.root)
@@ -858,10 +858,10 @@ def check_overview_stat_grid(filepath, lines, tmpl, tmpl_line0):
                 classes.update((match[2] or match[3] or "").split())
         line = tmpl_line0 + node["line"] - 1
         if "stat-card" in classes and not in_grid:
-            report(filepath, line, "ERROR", "概览统计卡片须使用 .overview-stat-grid")
-        if "overview-stat-grid" in classes:
+            report(filepath, line, "ERROR", "概览统计卡片须使用 .stat-grid")
+        if "stat-grid" in classes:
             if any(re.search(r"(?:^|:)!?grid-cols-", token) for token in classes):
-                report(filepath, line, "ERROR", ".overview-stat-grid 不得用 grid-cols-* 覆盖列数")
+                report(filepath, line, "ERROR", ".stat-grid 不得用 grid-cols-* 覆盖列数")
             in_grid = True
         elif any(re.search(r"(?:^|:)!?(?:inline-)?grid!?$", token) for token in classes):
             in_grid = False

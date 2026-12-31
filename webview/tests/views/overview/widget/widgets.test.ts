@@ -58,7 +58,7 @@ describe('views/overview/widget', () => {
         try {
             await flushPromises()
             await wrapper.get('.btn-emerald').trigger('click')
-            const footer = wrapper.get('.modal-footer-note-text')
+            const footer = wrapper.get('.modal-note-text')
             expect(footer.get('code').text()).toBe(updaterImage)
             expect(footer.text()).toBe(`${translate('将通过', locale)} ${updaterImage} ${note}`)
         } finally {

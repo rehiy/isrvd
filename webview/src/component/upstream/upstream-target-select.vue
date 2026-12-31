@@ -367,14 +367,14 @@ export default toNative(UpstreamTargetSelect)
       </template>
 
       <template #filters>
-        <div v-if="visibleTabs.length || networkOptions.length || showGatewaySelect" class="select-search-header flex-col items-stretch">
+        <div v-if="visibleTabs.length || networkOptions.length || showGatewaySelect" class="select-search flex-col items-stretch">
           <div v-if="visibleTabs.length" role="group" :aria-label="$t('节点')" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto" @mousedown.prevent>
             <button
               v-for="tab in visibleTabs"
               :key="tab.value"
               type="button"
-              class="btn-proto inline-flex max-w-full items-center text-xs px-2 py-1"
-              :class="effectiveFilter === tab.value ? 'btn-proto-active' : 'btn-proto-inactive'"
+              class="btn-choice inline-flex max-w-full items-center text-xs px-2 py-1"
+              :class="effectiveFilter === tab.value ? 'btn-choice-active' : 'btn-choice-inactive'"
               :title="tab.label"
               :aria-pressed="effectiveFilter === tab.value"
               @click="selectSource(tab.value)"
@@ -414,7 +414,7 @@ export default toNative(UpstreamTargetSelect)
 
       <template #default="{ query, select, isSelected, optionAttrs }">
         <div v-for="group in groupedSelectable(query)" :key="group.key" class="select-group" :style="{ '--select-group-color': groupColor(group.key) }">
-          <div class="select-search-header">
+          <div class="select-search">
             <i class="fas text-xs select-group-icon" :class="group.icon" aria-hidden="true"></i>
             <span class="text-xs font-semibold text-slate-600 truncate" :title="group.label">{{ group.label }}</span>
             <span class="text-xs text-slate-400">{{ group.items.length }}</span>
@@ -445,7 +445,7 @@ export default toNative(UpstreamTargetSelect)
                 </div>
               </div>
               <span v-if="target.ports.length" class="shrink-0 font-mono text-xs text-slate-500">{{ portHint(target) }}</span>
-              <span v-if="isSelected(optionValue(target))" class="select-item-corner" aria-hidden="true">
+              <span v-if="isSelected(optionValue(target))" class="select-corner" aria-hidden="true">
                 <i class="fas fa-check"></i>
               </span>
             </button>
@@ -455,7 +455,7 @@ export default toNative(UpstreamTargetSelect)
         <div v-if="matchingUnreachable(query).length > 0" class="select-group">
           <button
             type="button"
-            class="select-search-header w-full text-left justify-between hover:bg-slate-100 transition-colors"
+            class="select-search w-full text-left justify-between hover:bg-slate-100 transition-colors"
             :aria-expanded="isUnreachableExpanded(query)"
             @mousedown.prevent
             @click="showUnreachable = !showUnreachable"
@@ -490,7 +490,7 @@ export default toNative(UpstreamTargetSelect)
       <template #empty="{ query }">
         <div v-if="matchingSelectable(query.toLowerCase()).length === 0 && matchingUnreachable(query.toLowerCase()).length === 0" class="select-empty">
           <i class="fas fa-search select-empty-icon" aria-hidden="true"></i>
-          <p class="empty-state-description">{{ selectableTargets.length === 0 ? $t('无可用上游目标') : $t('无匹配上游目标') }}</p>
+          <p class="empty-state-desc">{{ selectableTargets.length === 0 ? $t('无可用上游目标') : $t('无匹配上游目标') }}</p>
         </div>
       </template>
 

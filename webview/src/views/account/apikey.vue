@@ -73,8 +73,8 @@ export default toNative(AccountTokens)
         </div>
         <div class="min-w-0">
           <h1 class="title-text">{{ $t('API 令牌') }}</h1>
-          <p class="title-subtitle hidden md:flex">{{ $t('创建用于自动化调用的账号令牌') }}</p>
-          <p class="title-subtitle-truncate block md:hidden">{{ $t('自动化调用令牌') }}</p>
+          <p class="subtitle hidden md:flex">{{ $t('创建用于自动化调用的账号令牌') }}</p>
+          <p class="subtitle-truncate block md:hidden">{{ $t('自动化调用令牌') }}</p>
         </div>
       </div>
       <template v-if="canCreateToken">
@@ -106,9 +106,9 @@ export default toNative(AccountTokens)
     <div v-if="canCreateToken" class="card-body">
       <div class="max-w-4xl space-y-6">
         <section class="space-y-4">
-          <div class="config-section-heading">
-            <h2 class="config-section-title">{{ $t('生成令牌') }}</h2>
-            <p class="config-section-description">{{ $t('为自动化任务设置令牌名称和有效期') }}</p>
+          <div class="form-header">
+            <h2 class="form-title">{{ $t('生成令牌') }}</h2>
+            <p class="form-desc">{{ $t('为自动化任务设置令牌名称和有效期') }}</p>
           </div>
           <form id="apikey-form" class="space-y-4" @submit.prevent="handleCreateToken">
             <label class="block">
@@ -148,9 +148,9 @@ export default toNative(AccountTokens)
         </section>
 
         <section class="space-y-4">
-          <div class="config-section-heading">
-            <h2 class="config-section-title">{{ $t('调用方式') }}</h2>
-            <p class="config-section-description">{{ $t('在 Authorization 请求头中传入令牌') }}</p>
+          <div class="form-header">
+            <h2 class="form-title">{{ $t('调用方式') }}</h2>
+            <p class="form-desc">{{ $t('在 Authorization 请求头中传入令牌') }}</p>
           </div>
           <div>
             <pre class="detail-value-mono overflow-x-auto whitespace-pre"><code v-pre>curl \

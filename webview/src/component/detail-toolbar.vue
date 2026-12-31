@@ -25,7 +25,7 @@ export default toNative(DetailToolbar)
         </div>
         <div class="min-w-0">
           <h1 class="title-text">{{ title }}</h1>
-          <p class="title-subtitle-truncate font-mono">{{ subtitle }}</p>
+          <p class="subtitle-truncate font-mono">{{ subtitle }}</p>
         </div>
       </div>
       <div class="action-group">
@@ -45,7 +45,7 @@ export default toNative(DetailToolbar)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ title }}</h1>
-            <p class="title-subtitle-truncate font-mono">{{ subtitle }}</p>
+            <p class="subtitle-truncate font-mono">{{ subtitle }}</p>
           </div>
         </div>
         <div class="action-group-sm">

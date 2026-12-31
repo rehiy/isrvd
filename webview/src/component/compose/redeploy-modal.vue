@@ -329,9 +329,9 @@ export default toNative(RedeployModal)
 <template>
   <BaseModal v-model="isOpen" :title="title" :loading="busy" :confirm-loading="submitting" :confirm-disabled="!canSubmit" body-class="px-4 py-4 sm:px-6 overflow-y-auto space-y-4" confirm-class="btn-blue" :footer-note-tone="loadedRevision ? 'warning' : 'info'" @confirm="handleConfirm">
     <section class="space-y-2" :aria-label="$t('配置版本')">
-      <h2 class="config-section-title">{{ $t('配置版本') }}</h2>
-      <div class="compose-version-toolbar">
-        <select v-if="canReadHistory" v-model="selectedRevision" class="input compose-version-select" :aria-label="$t('配置版本')" :title="configDetails" :disabled="busy || historyLoading" @change="requestLoad(false, selectedRevision)">
+      <h2 class="form-title">{{ $t('配置版本') }}</h2>
+      <div class="compose-toolbar">
+        <select v-if="canReadHistory" v-model="selectedRevision" class="input compose-select" :aria-label="$t('配置版本')" :title="configDetails" :disabled="busy || historyLoading" @change="requestLoad(false, selectedRevision)">
           <option value="">{{ currentConfigLabel }}</option>
           <option v-if="loadedVersionMissing" :value="loadedRevision" disabled>{{ $t('已加载的历史配置') }}</option>
           <option v-for="record in history" :key="record.id" :value="record.id" :disabled="!record.hasSnapshot">{{ historyLabel(record) }}</option>
@@ -356,7 +356,7 @@ export default toNative(RedeployModal)
     <section class="space-y-3" :aria-label="$t('配置文件')" :aria-busy="modalLoading">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="inline-info flex-wrap">
-          <h2 class="config-section-title">{{ $t('配置文件') }}</h2>
+          <h2 class="form-title">{{ $t('配置文件') }}</h2>
           <span v-if="modalLoading" class="text-xs text-slate-500" role="status" :aria-label="$t('正在读取配置...')"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i></span>
           <span v-if="dirty" class="text-xs text-amber-600" role="status">{{ $t('未提交修改') }}</span>
         </div>
@@ -373,7 +373,7 @@ export default toNative(RedeployModal)
           <button type="button" class="tab-btn font-mono" :class="activeFile === 'compose.yml' ? 'tab-btn-active' : 'tab-btn-inactive'" :aria-pressed="activeFile === 'compose.yml'" :disabled="busy" @click="activeFile = 'compose.yml'">compose.yml</button>
           <button type="button" class="tab-btn font-mono" :class="activeFile === '.env' ? 'tab-btn-active' : 'tab-btn-inactive'" :aria-pressed="activeFile === '.env'" :disabled="busy" @click="activeFile = '.env'">.env</button>
         </div>
-        <div class="compose-editor-grid grid gap-4 lg:grid-cols-2">
+        <div class="compose-grid grid gap-4 lg:grid-cols-2">
           <div class="min-w-0" :class="activeFile === 'compose.yml' ? '' : 'hidden lg:block'" @focusin="activeFile = 'compose.yml'">
             <ComposeEditor v-model="composeContent" class="editor-file" :disabled="busy" :line-wrapping="false" height="clamp(220px, calc(100dvh - var(--compose-editor-offset)), 560px)" />
           </div>

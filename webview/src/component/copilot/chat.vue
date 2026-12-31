@@ -259,7 +259,7 @@ export default toNative(CopilotChat)
 <template>
   <div
     ref="host"
-    class="copilot-chat-host"
+    class="copilot-host"
     :inert="portal.copilot.sidebarReady && !portal.copilot.sidebarOpen"
     :style="{ '--keyboard-offset': keyboardOffset + 'px' }"
   >
@@ -297,7 +297,7 @@ export default toNative(CopilotChat)
             bottom-anchored
           >
             <template v-if="!input.canAddFile && !input.inputToolsMenu.length" #add-menu-button>
-              <span class="inline-info title-subtitle px-2" :title="pageTitle">
+              <span class="inline-info subtitle px-2" :title="pageTitle">
                 <i class="far fa-window-maximize" aria-hidden="true"></i>
                 <span class="truncate">{{ pageTitle }}</span>
               </span>

@@ -72,7 +72,7 @@ export default toNative(ContainerSelect)
 
     <template #default="{ query, select, isSelected, optionAttrs }">
       <div v-for="group in groupedBy(query)" :key="group.network" class="select-group" :style="{ '--select-group-color': networkColor(group.network) }">
-        <div class="select-search-header">
+        <div class="select-search">
           <i class="fas fa-network-wired text-xs select-group-icon"></i>
           <span class="text-xs font-semibold text-slate-600">{{ group.network }}</span>
           <span class="text-xs text-slate-400">{{ group.containers.length }}</span>
@@ -103,7 +103,7 @@ export default toNative(ContainerSelect)
     <template #empty="{ query }">
       <div v-if="matchingContainers(query.toLowerCase()).length === 0" class="select-empty">
         <i class="fas fa-search select-empty-icon"></i>
-        <p class="empty-state-description">{{ containers.length === 0 ? $t('无可用容器') : $t('无匹配容器') }}</p>
+        <p class="empty-state-desc">{{ containers.length === 0 ? $t('无可用容器') : $t('无匹配容器') }}</p>
       </div>
     </template>
 

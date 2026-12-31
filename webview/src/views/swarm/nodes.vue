@@ -182,7 +182,7 @@ export default toNative(Nodes)
             </div>
             <div>
               <h1 class="title-text">{{ $t('节点') }}</h1>
-              <p class="title-subtitle">{{ $t('管理 Swarm 集群节点') }}</p>
+              <p class="subtitle">{{ $t('管理 Swarm 集群节点') }}</p>
             </div>
           </div>
           <div class="action-group">
@@ -203,7 +203,7 @@ export default toNative(Nodes)
             </div>
             <div class="min-w-0">
               <h1 class="title-text">{{ $t('节点') }}</h1>
-              <p class="title-subtitle-truncate">{{ $t('管理 Swarm 集群节点') }}</p>
+              <p class="subtitle-truncate">{{ $t('管理 Swarm 集群节点') }}</p>
             </div>
           </div>
           <div class="action-group-sm">
@@ -228,7 +228,7 @@ export default toNative(Nodes)
         <div class="card-table card-table-desktop">
           <table class="data-table">
             <thead>
-              <tr class="data-table-heading">
+              <tr class="data-table-head">
                 <th class="th">{{ $t('主机名') }}</th>
                 <th class="w-24 th">{{ $t('角色') }}</th>
                 <th class="w-28 th">{{ $t('状态') }}</th>
@@ -282,7 +282,7 @@ export default toNative(Nodes)
         <div class="card-list-mobile">
           <div v-for="n in filteredNodes" :key="n.id" class="card-interactive">
             <!-- 顶部：主机名和图标 -->
-            <div class="card-info-row">
+            <div class="card-info">
               <div class="list-icon bg-blue-400">
                 <i class="fas fa-server text-white text-base"></i>
               </div>
@@ -302,17 +302,17 @@ export default toNative(Nodes)
               <span :class="n.state === 'ready' ? 'text-emerald-600 font-medium' : n.state === 'down' ? 'text-red-500 font-medium' : 'text-slate-500'" class="text-xs capitalize">{{ n.state }}</span>
             </div>
             <!-- 可用性（调度状态，独立） -->
-            <div class="card-prop-row">
+            <div class="card-prop">
               <span class="prop-label">{{ $t('可用性') }}</span>
               <span :class="availabilityClass(n.availability)" class="text-xs capitalize">{{ n.availability }}</span>
             </div>
             <!-- IP 地址（独立） -->
-            <div class="card-prop-row">
+            <div class="card-prop">
               <span class="prop-label">{{ $t('IP 地址') }}</span>
               <span class="text-xs text-slate-600 font-mono">{{ n.addr || '-' }}</span>
             </div>
             <!-- 引擎版本（独立） -->
-            <div class="card-prop-row">
+            <div class="card-prop">
               <span class="prop-label">{{ $t('引擎版本') }}</span>
               <span class="text-xs text-slate-500">{{ n.engineVersion || '-' }}</span>
             </div>
@@ -367,7 +367,7 @@ export default toNative(Nodes)
       <div class="space-y-3">
         <section v-for="role in joinRoles" :key="role.key" :aria-labelledby="`swarm-join-${role.key}`" class="space-y-1">
           <div class="flex items-center justify-between gap-3">
-            <h2 :id="`swarm-join-${role.key}`" class="config-section-title">{{ $t('{0} 加入命令', role.label) }}</h2>
+            <h2 :id="`swarm-join-${role.key}`" class="form-title">{{ $t('{0} 加入命令', role.label) }}</h2>
             <button
               type="button"
               class="btn-icon-sm shrink-0 bg-slate-50 enabled:not-data-success:text-slate-600"

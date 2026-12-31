@@ -159,7 +159,7 @@ export default toNative(ContainerDetail)
         <div v-if="portEntries.length" class="border-x border-b border-slate-200 rounded-b-xl overflow-hidden">
           <table class="w-full">
             <thead>
-              <tr class="data-table-heading">
+              <tr class="data-table-head">
                 <th class="th-sm">{{ $t('主机端口') }}</th>
                 <th class="th-sm">{{ $t('容器端口') }}</th>
               </tr>
@@ -208,7 +208,7 @@ export default toNative(ContainerDetail)
         <div v-if="labelEntries.length" class="border-x border-b border-slate-200 rounded-b-xl overflow-hidden">
           <table class="w-full">
             <thead>
-              <tr class="data-table-heading">
+              <tr class="data-table-head">
                 <th class="th-sm">Key</th>
                 <th class="th-sm">Value</th>
               </tr>

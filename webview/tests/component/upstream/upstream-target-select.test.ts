@@ -160,7 +160,7 @@ describe('component/upstream/upstream-target-select', () => {
         })
         try {
             await wrapper.get('input[role="combobox"]').trigger('focus')
-            expect(wrapper.findAll('button.btn-proto')).toHaveLength(0)
+            expect(wrapper.findAll('button.btn-choice')).toHaveLength(0)
         } finally {
             wrapper.unmount()
         }
@@ -275,7 +275,7 @@ describe('component/upstream/upstream-target-select', () => {
         })
         try {
             await wrapper.get('input[role="combobox"]').trigger('focus')
-            const tabs = wrapper.findAll('button.btn-proto')
+            const tabs = wrapper.findAll('button.btn-choice')
             expect(tabs.map(b => b.text())).toEqual(['全部', '本机 1', 'Swarm 1', '节点 B 2', '节点 C 1'])
             expect(wrapper.text()).toContain('同名冲突')
             await tabs[3].trigger('click')

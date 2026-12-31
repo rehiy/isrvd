@@ -118,7 +118,7 @@ export default toNative(Consumers)
           </div>
           <div>
             <h1 class="title-text">{{ $t('消费者') }}</h1>
-            <p class="title-subtitle">{{ $t('管理 APISIX Consumer 及其认证凭据') }}</p>
+            <p class="subtitle">{{ $t('管理 APISIX Consumer 及其认证凭据') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -139,7 +139,7 @@ export default toNative(Consumers)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('消费者') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('管理 Consumer 与凭据') }}</p>
+            <p class="subtitle-truncate">{{ $t('管理 Consumer 与凭据') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -175,7 +175,7 @@ export default toNative(Consumers)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('名称') }}</th>
               <th class="th">{{ $t('插件配置') }}</th>
               <th v-if="showWhitelist" class="th">{{ $t('授权路由') }}</th>
@@ -230,7 +230,7 @@ export default toNative(Consumers)
       <div class="card-list-mobile">
         <div v-for="consumer in filteredConsumers" :key="consumer.username" class="card-interactive">
           <!-- 顶部：消费者信息和图标 -->
-          <div class="card-info-row">
+          <div class="card-info">
             <div class="list-icon bg-violet-400 flex-shrink-0">
               <i class="fas fa-user text-white text-base"></i>
             </div>
@@ -241,12 +241,12 @@ export default toNative(Consumers)
           </div>
           
           <!-- 中间：API Key和创建时间 -->
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('创建') }}</span>
             <span class="text-xs text-slate-500">{{ formatTs(consumer.create_time) }}</span>
           </div>
           
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('插件') }}</span>
             <div v-if="Object.keys(consumer.plugins || {}).length > 0" class="flex flex-wrap gap-1">
               <span v-for="(_, name) in consumer.plugins" :key="name" class="badge-xs bg-blue-50 text-blue-700">{{ name }}</span>
@@ -255,7 +255,7 @@ export default toNative(Consumers)
           </div>
 
           <!-- 授权路由 -->
-          <div v-if="showWhitelist" class="card-prop-row-start">
+          <div v-if="showWhitelist" class="card-prop-start">
             <span class="prop-label-start">{{ $t('路由') }}</span>
             <div v-if="getConsumerRoutes(consumer.username).length > 0" class="flex flex-wrap gap-1">
               <span v-for="name in getConsumerRoutes(consumer.username)" :key="name" class="badge-xs bg-amber-50 text-amber-700">{{ name }}</span>

@@ -165,38 +165,38 @@ export default toNative(SystemCpuMem)
   <div v-if="current" class="grid grid-cols-1 gap-4 md:grid-cols-2">
     <div class="metric-card min-w-0">
       <div class="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-blue-400 to-transparent"></div>
-      <div class="monitor-card-header">
-        <div class="monitor-card-heading">
-          <div class="monitor-card-icon">
+      <div class="metric-header">
+        <div class="metric-heading">
+          <div class="metric-icon">
             <i class="fas fa-microchip text-sm"></i>
           </div>
           <div class="min-w-0 flex-1">
-            <p class="monitor-card-title">{{ $t('CPU 使用率') }}</p>
+            <p class="metric-title">{{ $t('CPU 使用率') }}</p>
             <p class="truncate text-xs text-slate-400" :title="cpuModel || undefined">{{ cpuModel || '—' }}</p>
           </div>
         </div>
-        <span :class="['monitor-card-value ml-auto whitespace-nowrap text-right', semanticColor(cpuVal)]">{{ cpuVal }}%</span>
+        <span :class="['metric-value ml-auto whitespace-nowrap text-right', semanticColor(cpuVal)]">{{ cpuVal }}%</span>
       </div>
-      <div class="monitor-chart-box">
+      <div class="metric-chart">
         <canvas ref="cpuCanvasRef" class="w-full h-full"></canvas>
       </div>
     </div>
 
     <div class="metric-card min-w-0">
       <div class="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-indigo-400 to-transparent"></div>
-      <div class="monitor-card-header">
-        <div class="monitor-card-heading">
-          <div class="monitor-card-icon">
+      <div class="metric-header">
+        <div class="metric-heading">
+          <div class="metric-icon">
             <i class="fas fa-memory text-sm"></i>
           </div>
           <div class="min-w-0 flex-1">
-            <p class="monitor-card-title">{{ $t('内存使用') }}</p>
+            <p class="metric-title">{{ $t('内存使用') }}</p>
             <p class="break-words text-xs text-slate-400">{{ formatMonitorBytes(memUsed) }} / {{ formatMonitorBytes(memTotal) }}</p>
           </div>
         </div>
-        <span :class="['monitor-card-value ml-auto whitespace-nowrap text-right', semanticColor(memVal)]">{{ memVal }}%</span>
+        <span :class="['metric-value ml-auto whitespace-nowrap text-right', semanticColor(memVal)]">{{ memVal }}%</span>
       </div>
-      <div class="monitor-chart-box">
+      <div class="metric-chart">
         <canvas ref="memCanvasRef" class="w-full h-full"></canvas>
       </div>
     </div>

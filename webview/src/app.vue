@@ -223,7 +223,7 @@ export default toNative(App)
 <template>
   <div class="app-shell">
     <!-- 加载状态 -->
-    <div v-if="!portal.initialized && !portal.permissionsLoaded && !retrying" class="app-boot-screen" role="status">
+    <div v-if="!portal.initialized && !portal.permissionsLoaded && !retrying" class="app-boot" role="status">
       <div class="spinner size-12 motion-reduce:animate-none"></div>
       <span class="absolute top-1/2 mt-10 text-sm text-slate-500">{{ $t('加载中...') }}</span>
     </div>

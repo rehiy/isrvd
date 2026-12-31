@@ -1,0 +1,43 @@
+/* 表格 */
+
+@layer components {
+  .data-table { @apply w-full border-collapse; }
+  .data-table-head { @apply border-b border-slate-200 bg-slate-100; }
+  .data-table-body { @apply divide-y divide-slate-100; }
+  .data-table-row { @apply transition-colors hover:bg-slate-50; }
+  .td-resource { @apply max-w-[280px] px-4 py-3; }
+  .tree-indent { margin-left: var(--tree-indent, 0); }
+
+  /* th 单元格（左对齐） */
+  .th {
+    @apply text-left px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider;
+  }
+
+  /* th 单元格（紧凑型，用于详情页内嵌表格） */
+  .th-sm {
+    @apply text-left px-3 py-2 text-xs font-semibold text-slate-600 uppercase tracking-wider;
+  }
+
+  /* th 单元格（右对齐，用于操作列） */
+  .th-right {
+    @apply text-right px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider;
+  }
+
+  /* 通用单元格：只含内边距，与 .th 配对 */
+  .td { @apply px-4 py-3; }
+
+  /* 表格普通数据单元格 */
+  .td-text { @apply px-4 py-3 text-sm text-slate-600; }
+
+  /* 紧凑数据单元格：与 .th-sm 配对，只含内边距 */
+  .td-sm { @apply px-3 py-2; }
+
+  /* 表格操作按钮列 */
+  .table-actions { @apply flex justify-end items-center gap-1; }
+
+  /* 路由列表的 Host 分组行：桌面端位于表格行内，移动端直接作为卡片列表的分隔行 */
+  .table-group { @apply flex w-full items-center gap-2 text-left; }
+  .card-list-mobile > .table-group { @apply border-y border-slate-100 bg-slate-50 px-3 py-2; }
+  .table-group > .fa-chevron-right { @apply text-xs text-slate-400 transition-transform; }
+  .table-group > .fa-globe { @apply text-xs text-teal-500; }
+}

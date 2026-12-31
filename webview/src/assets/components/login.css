@@ -1,0 +1,321 @@
+/* 登录入口 */
+
+@layer components {
+  .login-stage {
+    @apply relative flex min-h-dvh flex-col items-center p-4 sm:p-6;
+    background-color: var(--login-canvas);
+  }
+
+  .login-fusion {
+    @apply pointer-events-none fixed inset-0 overflow-hidden;
+  }
+
+  .login-blobs {
+    @apply absolute inset-0;
+    filter: blur(72px);
+  }
+
+  .login-orb {
+    @apply absolute rounded-full;
+  }
+
+  .login-orb-primary {
+    top: 14%;
+    left: 24%;
+    width: 30rem;
+    height: 30rem;
+    background: radial-gradient(circle, var(--login-orb-primary) 0%, transparent 70%);
+  }
+
+  .login-orb-secondary {
+    right: 22%;
+    bottom: 14%;
+    width: 32rem;
+    height: 28rem;
+    background: radial-gradient(circle, var(--login-orb-secondary) 0%, transparent 70%);
+  }
+
+  .login-orb-tertiary {
+    top: 38%;
+    right: 30%;
+    width: 24rem;
+    height: 24rem;
+    background: radial-gradient(circle, var(--login-orb-tertiary) 0%, transparent 72%);
+  }
+
+  .login-aura {
+    @apply absolute top-1/2 left-1/2 rounded-full;
+    transform: translate(-50%, -50%);
+    width: 28rem;
+    height: 28rem;
+    background: radial-gradient(circle, var(--brand-accent-soft) 0%, transparent 68%);
+    filter: blur(48px);
+    opacity: 0.7;
+  }
+
+  .login-stage:has(#username:focus) .login-aura {
+    transform: translate(-52%, -53%) scale(1.04);
+    opacity: 0.95;
+  }
+
+  .login-stage:has(#password:focus) .login-aura {
+    transform: translate(-48%, -47%) scale(1.05);
+    opacity: 1;
+  }
+
+  .login-stage:has(#totp-code:focus) .login-aura {
+    transform: translate(-50%, -44%) scale(1.06);
+    opacity: 1;
+  }
+
+  .login-grid {
+    @apply absolute inset-0;
+    background-image:
+      linear-gradient(to right, var(--login-grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--login-grid-line) 1px, transparent 1px);
+    background-size: 40px 40px;
+    mask-image: radial-gradient(ellipse 58% 52% at 50% 48%, transparent 22%, #000 86%);
+  }
+
+  /* 表单在视口内略偏上居中（视觉中心），页脚固定在视口底部 */
+  .login-shell {
+    @apply relative z-10 flex w-full max-w-[26rem] flex-1 flex-col justify-center gap-5 pb-12;
+  }
+
+  /* 窄屏时工具条占一行并随内容滚动，避免遮住验证码和登录方式。 */
+  .login-toolbar {
+    @apply relative z-20 mb-4 flex items-center self-end gap-0.5 rounded-xl p-1 md:absolute md:top-6 md:right-6 md:mb-0;
+    --translucent-surface-background: var(--login-toolbar-bg);
+    border: 1px solid var(--login-toolbar-border);
+    box-shadow: 0 4px 16px -6px rgb(15 23 42 / 8%);
+    backdrop-filter: blur(16px);
+  }
+
+  .login-divider {
+    @apply mx-0.5 h-4 w-px bg-slate-200;
+  }
+
+  .login-logo {
+    @apply mx-auto mb-4 w-36;
+  }
+
+  .login-logo svg {
+    @apply h-auto w-full;
+  }
+
+  /* 输入框快速搭建容器：聚焦柔和着色 + 进场淡雅细线扫过 */
+  .login-input {
+    @apply relative rounded-xl;
+  }
+
+  .login-icon {
+    @apply pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400 transition-colors duration-200;
+  }
+
+  .login-input:focus-within .login-icon {
+    color: var(--brand-accent);
+  }
+
+  .login-shell .login-input .input {
+    background-color: var(--login-input-bg);
+    border-color: var(--login-input-border);
+  }
+
+  .login-shell .login-input .input:focus {
+    background-color: var(--login-input-focus-bg);
+    border-color: var(--color-primary-400);
+  }
+
+  .login-shell .login-input .input:is(:-webkit-autofill, :autofill) {
+    box-shadow: 0 0 0 1000px var(--login-autofill-bg) inset;
+    -webkit-text-fill-color: var(--color-slate-800);
+  }
+
+  /* 登录页操作按钮：克制纯色主按钮，与工作台主色调完全一致 */
+  .login-shell .btn.login-submit {
+    @apply rounded-xl font-semibold transition-all duration-200;
+    height: var(--form-control-height);
+    background-color: var(--brand-cta-bg);
+    color: var(--brand-cta-text);
+    box-shadow: var(--brand-cta-shadow);
+  }
+
+  .login-shell .btn.login-submit:not(:disabled):hover {
+    background-color: var(--brand-cta-hover-bg);
+  }
+
+  .login-shell .btn.login-alt {
+    @apply h-auto min-w-0 rounded-xl py-2.5 font-medium whitespace-normal wrap-anywhere transition-colors duration-200;
+    min-height: var(--form-control-height);
+  }
+
+  .login-notice {
+    @apply rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3.5 text-center text-sm text-slate-500;
+  }
+
+  .login-footer {
+    @apply relative z-10 pt-4 pb-2 text-center text-xs text-slate-500;
+  }
+
+  .login-link {
+    @apply font-medium text-slate-600 transition-colors hover:text-primary-600;
+  }
+
+  /* 柔和展开 + 快速模块化搭建时序 */
+  .login-slot-1    { --slot-delay: 50ms; }
+  .login-slot-2    { --slot-delay: 110ms; }
+  .login-slot-3    { --slot-delay: 165ms; }
+  .login-slot-4    { --slot-delay: 220ms; }
+  .login-slot-5    { --slot-delay: 270ms; }
+  .login-slot-6    { --slot-delay: 320ms; }
+  .login-slot-totp { --slot-delay: 20ms; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .login-aura {
+      transition: transform 0.5s ease-out, opacity 0.5s ease-out;
+    }
+
+    .login-logo {
+      @apply transition-transform duration-300;
+    }
+
+    .login-logo:hover {
+      transform: scale(1.025);
+    }
+
+    .login-blobs {
+      animation: loginFusionConverge 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .login-orb-primary {
+      animation: loginOrbDriftA 18s ease-in-out infinite alternate;
+    }
+
+    .login-orb-secondary {
+      animation: loginOrbDriftB 22s ease-in-out infinite alternate;
+    }
+
+    .login-orb-tertiary {
+      animation: loginOrbDriftC 20s ease-in-out infinite alternate;
+    }
+
+    .login-slot {
+      animation: loginSlotAssemble 0.34s cubic-bezier(0.22, 1, 0.36, 1) var(--slot-delay, 0ms) backwards;
+    }
+
+    .login-slot:focus-within {
+      animation-delay: 0s;
+      animation-duration: 0s;
+    }
+
+    .login-slot .login-input::after {
+      content: '';
+      @apply pointer-events-none absolute inset-x-3 bottom-0 h-px;
+      background-image: var(--login-trace-color);
+      transform-origin: left center;
+      animation: loginInputTrace 0.46s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--slot-delay, 100ms) + 45ms) both;
+    }
+
+    /* iSrvd Logo 线条勾勒 → 色彩填充；各路径顺序与 logo.svg 一致，静态终态即完整彩标 */
+    .login-logo path {
+      stroke-dasharray: 100;
+      stroke-dashoffset: 100;
+      animation: loginLogoStrokeDraw 260ms cubic-bezier(0.22, 1, 0.36, 1) var(--draw-delay) forwards;
+    }
+
+    .login-logo path:nth-child(n+3) {
+      stroke-opacity: 1;
+      fill-opacity: 0;
+      animation:
+        loginLogoStrokeDraw 300ms cubic-bezier(0.22, 1, 0.36, 1) var(--draw-delay) forwards,
+        loginLogoGlyphFill 190ms ease-out calc(var(--draw-delay) + 160ms) forwards;
+    }
+
+    .login-logo path:nth-child(1) { --draw-delay: 55ms; }
+    .login-logo path:nth-child(2) { --draw-delay: 105ms; }
+    .login-logo path:nth-child(3) { --draw-delay: 200ms; }
+    .login-logo path:nth-child(4) { --draw-delay: 235ms; }
+    .login-logo path:nth-child(5) { --draw-delay: 270ms; }
+    .login-logo path:nth-child(6) { --draw-delay: 300ms; }
+    .login-logo path:nth-child(7) { --draw-delay: 165ms; }
+    .login-logo path:nth-child(8) { --draw-delay: 145ms; }
+  }
+}
+
+@media (forced-colors: active) {
+  .login-shell .btn.login-submit {
+    border: 1px solid ButtonText;
+  }
+}
+
+/* 登录柔雾融合、输入框快速搭建关键帧 */
+@keyframes loginFusionConverge {
+  0% {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes loginSlotAssemble {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes loginInputTrace {
+  0% {
+    opacity: 0.85;
+    transform: scaleX(0);
+  }
+  65% {
+    opacity: 0.7;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes loginOrbDriftA {
+  0% { transform: translate3d(-3%, -2%, 0) scale(1); }
+  50% { transform: translate3d(8%, 7%, 0) scale(1.06); }
+  100% { transform: translate3d(3%, 12%, 0) scale(0.98); }
+}
+
+@keyframes loginOrbDriftB {
+  0% { transform: translate3d(3%, -3%, 0) scale(1.02); }
+  50% { transform: translate3d(-9%, 8%, 0) scale(0.96); }
+  100% { transform: translate3d(-4%, 13%, 0) scale(1.05); }
+}
+
+@keyframes loginOrbDriftC {
+  0% { transform: translate3d(-2%, 3%, 0) scale(0.98); }
+  50% { transform: translate3d(8%, -7%, 0) scale(1.06); }
+  100% { transform: translate3d(4%, -3%, 0) scale(1); }
+}
+
+@keyframes loginLogoStrokeDraw {
+  0% { stroke-dashoffset: 102; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@keyframes loginLogoGlyphFill {
+  0% {
+    fill-opacity: 0;
+    stroke-opacity: 1;
+  }
+  100% {
+    fill-opacity: 1;
+    stroke-opacity: 0;
+  }
+}

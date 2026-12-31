@@ -9,28 +9,6 @@
   --color-primary-600: #0284c7;
   --color-primary-700: #0369a1;
 
-  /* 断点 */
-  --breakpoint-xs: 480px;
-  --breakpoint-sm: 640px;
-  --breakpoint-md: 768px;
-  --breakpoint-lg: 1024px;
-  --breakpoint-xl: 1280px;
-  --breakpoint-2xl: 1536px;
-
-  /* 字体 */
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: ui-monospace, Consolas, Monaco, 'Courier New', monospace;
-
-  /* 阴影 */
-  --shadow-soft: 0 2px 15px -3px rgba(0, 0, 0, 0.07), 0 10px 20px -2px rgba(0, 0, 0, 0.04);
-
-  /* 动画 */
-  --animate-fade-in: fadeIn 0.5s ease-out;
-  --animate-scale-in: scaleIn 0.2s ease-out;
-
-  /* 右侧面板宽度（AI 助手等）：面板与主内容区让位共用 */
-  --side-panel-width: 560px;
-
   /* 入口与工作台共享的低调冷灰-浅蓝配色（让彩色 Logo 成为唯一视觉焦点） */
   --brand-accent: #0284c7;
   --brand-accent-soft: rgb(14 165 233 / 10%);
@@ -58,7 +36,7 @@
   --shell-main-bg: #fcfdfe;
   --shell-ambient: radial-gradient(48rem 22rem at 50% -10%, rgb(14 165 233 / 4.5%), transparent 72%);
   --translucent-surface-background: rgb(248 250 252 / 84%);
-  --navigation-drawer-background: rgb(250 251 253 / 96%);
+  --nav-drawer-bg: rgb(250 251 253 / 96%);
   --toolbar-surface-background: rgb(246 248 251 / 86%);
   --shell-border-color: rgb(203 213 225 / 55%);
   --card-surface: #fff;
@@ -66,28 +44,13 @@
   --nav-active-hover-bg: rgb(14 165 233 / 14%);
   --nav-active-text: #0369a1;
   --nav-active-ring: rgb(14 165 233 / 18%);
-  --resource-page-bg:
+  --stat-page-bg:
     radial-gradient(52rem 24rem at 50% -8%, rgb(14 165 233 / 4%), transparent 72%),
     #f5f7fa;
 }
 
-/* 控件尺寸、实色按钮与浮层层级 */
+/* 实色按钮 */
 :root {
-  --form-control-height: 46px;
   --solid-button-text: #fff;
   --solid-button-hover-tint: #000;
-  /* 高于 Copilot 侧栏（1200），低于全局通知与加载遮罩。 */
-  --layer-dropdown: 1250;
-  --layer-modal: 1300;
-}
-
-/* 关键帧动画 */
-@keyframes fadeIn {
-  0% { opacity: 0; }
-  100% { opacity: 1; }
-}
-
-@keyframes scaleIn {
-  0% { transform: scale(0.95); opacity: 0; }
-  100% { transform: scale(1); opacity: 1; }
 }

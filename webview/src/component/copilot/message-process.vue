@@ -78,7 +78,7 @@ export default toNative(MessageProcess)
 </script>
 
 <template>
-  <section class="copilot-message-process my-3 min-w-0" :aria-label="$t('执行过程')">
+  <section class="copilot-process my-3 min-w-0" :aria-label="$t('执行过程')">
     <button
       type="button"
       class="flex items-center gap-2 w-full py-2 text-left text-xs text-slate-500 hover:text-slate-700 rounded-lg focus-visible:outline-2 focus-visible:outline-primary-500"

@@ -17,9 +17,9 @@ export default toNative(ConfigService)
 <template>
   <div class="max-w-4xl space-y-6">
     <section class="space-y-4">
-      <div class="config-section-heading">
-        <h2 class="config-section-title">{{ $t('基础服务') }}</h2>
-        <p class="config-section-description">{{ $t('页面标题、监听地址、目录、上传与跨域') }}</p>
+      <div class="form-header">
+        <h2 class="form-title">{{ $t('基础服务') }}</h2>
+        <p class="form-desc">{{ $t('页面标题、监听地址、目录、上传与跨域') }}</p>
       </div>
       <div>
         <label class="block">
@@ -59,9 +59,9 @@ export default toNative(ConfigService)
     </section>
 
     <section v-if="!portal.currentNodeId" class="space-y-4">
-      <div class="config-section-heading">
-        <h2 class="config-section-title">{{ $t('JWT 令牌') }}</h2>
-        <p class="config-section-description">{{ $t('令牌签名密钥与登录令牌有效期') }}</p>
+      <div class="form-header">
+        <h2 class="form-title">{{ $t('JWT 令牌') }}</h2>
+        <p class="form-desc">{{ $t('令牌签名密钥与登录令牌有效期') }}</p>
       </div>
       <div>
         <label class="block">
@@ -80,9 +80,9 @@ export default toNative(ConfigService)
     </section>
 
     <section class="space-y-4">
-      <div class="config-section-heading">
-        <h2 class="config-section-title">{{ $t('高级开关') }}</h2>
-        <p class="config-section-description">{{ $t('按需启用开发与调试功能') }}</p>
+      <div class="form-header">
+        <h2 class="form-title">{{ $t('高级开关') }}</h2>
+        <p class="form-desc">{{ $t('按需启用开发与调试功能') }}</p>
       </div>
       <ToggleCard v-if="!portal.currentNodeId" v-model="config.draft.server.openapi" :label="$t('API 文档')" :desc="$t('开启后对外提供 /openapi/ 接口文档页（含全部接口结构，建议生产环境关闭）')" />
       <ToggleCard v-model="config.draft.server.debug" :label="$t('Debug 模式')" :desc="$t('开启后输出详细调试日志')" />

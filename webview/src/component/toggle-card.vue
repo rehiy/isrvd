@@ -33,7 +33,7 @@ export default toNative(ToggleCard)
 </script>
 
 <template>
-  <div :class="hasBody ? ['toggle-expand-card', { 'toggle-expand-card-open': modelValue || alwaysExpanded }] : 'toggle-row'">
+  <div :class="hasBody ? ['toggle-card', { 'toggle-card-open': modelValue || alwaysExpanded }] : 'toggle-row'">
     <div :class="hasBody ? 'toggle-row' : 'contents'">
       <div class="min-w-0 flex-1">
         <slot name="label">
@@ -60,7 +60,7 @@ export default toNative(ToggleCard)
         </button>
       </slot>
     </div>
-    <div v-if="hasBody && (modelValue || alwaysExpanded)" class="toggle-expand-body">
+    <div v-if="hasBody && (modelValue || alwaysExpanded)" class="toggle-body">
       <slot />
     </div>
   </div>

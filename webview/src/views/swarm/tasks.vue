@@ -132,7 +132,7 @@ export default toNative(Tasks)
           </div>
           <div>
             <h1 class="title-text">{{ $t('任务') }}</h1>
-            <p class="title-subtitle">{{ $t('查看 Swarm 集群任务状态') }}</p>
+            <p class="subtitle">{{ $t('查看 Swarm 集群任务状态') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -154,7 +154,7 @@ export default toNative(Tasks)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('任务') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('查看 Swarm 集群任务状态') }}</p>
+            <p class="subtitle-truncate">{{ $t('查看 Swarm 集群任务状态') }}</p>
           </div>
         </div>
         <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadTasks()">
@@ -179,7 +179,7 @@ export default toNative(Tasks)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('任务 ID') }}</th>
               <th class="th">{{ $t('服务') }}</th>
               <th class="w-16 th">Slot</th>
@@ -221,7 +221,7 @@ export default toNative(Tasks)
       <div class="card-list-mobile">
         <div v-for="t in filteredTasks" :key="t.id" class="card-interactive">
           <!-- 顶部：图标 + ID -->
-          <div class="card-info-row">
+          <div class="card-info">
             <div :class="['list-icon', taskIconClass(t.state)]">
               <i class="fas fa-list-check text-white text-base"></i>
             </div>
@@ -231,7 +231,7 @@ export default toNative(Tasks)
             </div>
           </div>
           <!-- 服务 + Slot（关联：Slot 是服务副本编号） -->
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('服务') }}</span>
             <button class="text-xs text-emerald-600 hover:text-emerald-700 hover:underline truncate" @click="goServiceDetail(t.serviceID)">
               {{ t.serviceName || t.serviceID?.slice(0, 12) }}
@@ -241,7 +241,7 @@ export default toNative(Tasks)
             <span class="text-xs text-slate-500">{{ t.slot || '-' }}</span>
           </div>
           <!-- 节点（独立） -->
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('节点') }}</span>
             <button v-if="t.nodeID" class="text-xs text-blue-600 hover:text-blue-700 hover:underline" @click="goNodeDetail(t.nodeID)">
               {{ t.nodeName || t.nodeID.slice(0, 12) }}
@@ -249,12 +249,12 @@ export default toNative(Tasks)
             <span v-else class="text-xs text-slate-400">-</span>
           </div>
           <!-- 消息（与状态关联，紧跟） -->
-          <div v-if="t.err || t.message" class="card-prop-row-start">
+          <div v-if="t.err || t.message" class="card-prop-start">
             <span class="prop-label-start">{{ $t('消息') }}</span>
             <span class="text-xs break-words" :class="t.err ? 'text-red-500' : 'text-slate-500'">{{ t.err || t.message }}</span>
           </div>
           <!-- 更新时间（最后） -->
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('更新') }}</span>
             <span class="text-xs text-slate-500">{{ formatTime(t.updatedAt) }}</span>
           </div>

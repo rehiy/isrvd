@@ -139,7 +139,7 @@ export default toNative(NodeDetail)
         <div v-else class="panel-frame border-t-0 rounded-t-none">
           <table class="w-full table-fixed">
             <thead>
-              <tr class="data-table-heading">
+              <tr class="data-table-head">
                 <th class="th-sm">{{ $t('标签键') }}</th>
                 <th class="th-sm">{{ $t('标签值') }}</th>
               </tr>
@@ -186,7 +186,7 @@ export default toNative(NodeDetail)
           <div class="card-table card-table-desktop">
             <table class="w-full">
               <thead>
-                <tr class="data-table-heading">
+                <tr class="data-table-head">
                   <th class="th">{{ $t('服务') }}</th>
                   <th class="th">{{ $t('模式') }}</th>
                   <th class="th">{{ $t('本节点运行副本') }}</th>
@@ -207,7 +207,7 @@ export default toNative(NodeDetail)
           </div>
           <div class="card-list-mobile">
             <div v-for="svc in services" :key="svc.id" class="card-interactive">
-              <div class="card-info-row">
+              <div class="card-info">
                 <div class="list-icon bg-emerald-400"><i class="fas fa-cubes text-white text-base"></i></div>
                 <div class="min-w-0">
                   <router-link v-if="portal.hasPerm('GET /api/swarm/service/:id')" :to="{ name: 'swarm-service', params: { id: svc.id } }" class="item-title-sm hover:text-emerald-600">{{ svc.name }}</router-link>
@@ -215,11 +215,11 @@ export default toNative(NodeDetail)
                   <code class="item-subtitle-mono">{{ svc.image }}</code>
                 </div>
               </div>
-              <div class="card-prop-row">
+              <div class="card-prop">
                 <span class="text-xs text-slate-400">{{ $t('模式') }}</span>
                 <span class="text-xs text-slate-500 capitalize">{{ svc.mode }}</span>
               </div>
-              <div class="card-prop-row">
+              <div class="card-prop">
                 <span class="text-xs text-slate-400">{{ $t('本节点运行副本') }}</span>
                 <span class="text-xs text-slate-500">{{ svc.runningTasks }}</span>
               </div>

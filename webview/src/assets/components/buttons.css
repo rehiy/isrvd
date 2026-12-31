@@ -1,0 +1,145 @@
+/* 按钮 */
+
+@layer components {
+  /* 基础按钮 */
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3 text-sm font-medium rounded-md transition-colors;
+    @apply disabled:opacity-50;
+  }
+
+  .btn:focus-visible,
+  .btn-icon:focus-visible,
+  .btn-icon-sm:focus-visible,
+  .btn-tag-remove:focus-visible {
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: 2px;
+  }
+
+  .btn:disabled,
+  .btn-icon:disabled,
+  .btn-icon-sm:disabled {
+    @apply cursor-not-allowed;
+  }
+
+  /* 实色按钮前景独立于主题的卡片底色。 */
+  .btn-primary { --solid-button-bg: var(--color-primary-700); }
+  .btn-blue    { --solid-button-bg: var(--color-blue-700); }
+  .btn-cyan    { --solid-button-bg: var(--color-cyan-700); }
+  .btn-indigo  { --solid-button-bg: var(--color-indigo-700); }
+  .btn-teal    { --solid-button-bg: var(--color-teal-700); }
+  .btn-amber   { --solid-button-bg: var(--color-amber-700); }
+  .btn-emerald { --solid-button-bg: var(--color-emerald-700); }
+  .btn-danger  { --solid-button-bg: var(--color-red-700); }
+  .btn-rose    { --solid-button-bg: var(--color-rose-700); }
+  .btn-purple  { --solid-button-bg: var(--color-purple-700); }
+  .btn-violet  { --solid-button-bg: var(--color-violet-700); }
+  .btn-orange  { --solid-button-bg: var(--color-orange-700); }
+
+  :is(.btn-primary, .btn-blue, .btn-cyan, .btn-indigo, .btn-teal, .btn-amber, .btn-emerald, .btn-danger, .btn-rose, .btn-purple, .btn-violet, .btn-orange) {
+    background-color: var(--solid-button-bg);
+    color: var(--solid-button-text);
+    @variant not-disabled:hover {
+      background-color: color-mix(in oklab, var(--solid-button-bg), var(--solid-button-hover-tint) 14%);
+    }
+  }
+
+  .btn-secondary { @apply bg-white border border-slate-200 text-slate-600 not-disabled:hover:bg-slate-50 not-disabled:hover:border-slate-300; }
+
+  /* 紧凑文字按钮：表格字段和下拉面板中的辅助操作 */
+  .btn-sm { @apply h-8 px-2.5 text-xs; }
+
+  /* 方形按钮：toolbar 中仅显示图标的 36×36 按钮 */
+  .btn-square { @apply w-9 h-9 !px-0; }
+
+  .btn-ghost {
+    @apply bg-transparent text-slate-700 not-disabled:hover:bg-slate-100;
+  }
+
+  /* 头部工具按钮：与 btn btn-ghost 搭配，统一内边距、字号与悬停主色 */
+  .header-btn {
+    @apply px-2 py-2 text-sm gap-2 text-slate-600 hover:text-primary-600 not-disabled:hover:bg-primary-50;
+  }
+
+  /* 头部下拉指示箭头，展开时由调用处追加 rotate-180 */
+  .header-btn-caret {
+    @apply text-xs text-slate-400 transition-transform duration-200;
+  }
+
+  /* 行级按钮默认无底色，避免表格重复动作抢占视觉焦点。 */
+  .btn-icon {
+    @apply inline-flex min-h-8 min-w-8 items-center justify-center p-2 rounded-md bg-transparent transition-colors;
+    color: color-mix(in oklab, var(--icon-action-fg, var(--color-slate-600)) var(--icon-action-weight, 45%), var(--color-slate-600));
+  }
+
+  .btn-icon:not(:disabled):is(:hover, :focus-visible, :active) {
+    color: var(--icon-action-fg, var(--color-slate-700));
+    background-color: var(--icon-action-bg, var(--color-slate-100));
+  }
+
+  .btn-icon-slate   { --icon-action-fg: var(--color-slate-600); }
+  .btn-icon-blue    { --icon-action-fg: var(--color-blue-700);    --icon-action-bg: var(--color-blue-100); }
+  .btn-icon-indigo  { --icon-action-fg: var(--color-indigo-700);  --icon-action-bg: var(--color-indigo-100); }
+  .btn-icon-violet  { --icon-action-fg: var(--color-violet-700);  --icon-action-bg: var(--color-violet-100); }
+  .btn-icon-cyan    { --icon-action-fg: var(--color-cyan-700);    --icon-action-bg: var(--color-cyan-100); }
+  .btn-icon-teal    { --icon-action-fg: var(--color-teal-700);    --icon-action-bg: var(--color-teal-100); }
+  .btn-icon-emerald { --icon-action-fg: var(--color-emerald-700); --icon-action-bg: var(--color-emerald-100); }
+  .btn-icon-amber   { --icon-action-fg: var(--color-amber-700);   --icon-action-bg: var(--color-amber-100); }
+  .btn-icon-rose    { --icon-action-fg: var(--color-rose-700);    --icon-action-bg: var(--color-rose-100); }
+  .btn-icon-red     { --icon-action-fg: var(--color-red-700);     --icon-action-bg: var(--color-red-100); }
+
+  .btn-icon-emerald,
+  .btn-icon-amber,
+  .btn-icon-red {
+    --icon-action-weight: 85%;
+  }
+
+  /* 小型图标按钮：关闭/刷新等非行级操作 */
+  .btn-icon-sm {
+    @apply size-8 inline-flex items-center justify-center rounded-lg text-slate-400 not-disabled:hover:text-slate-600 not-disabled:hover:bg-slate-100 transition-colors;
+  }
+
+  .btn-icon-sm[data-success]:not(:disabled) {
+    @apply text-emerald-700 hover:text-emerald-700 hover:bg-emerald-50;
+  }
+
+  .btn-icon:disabled,
+  .btn-icon-sm:disabled {
+    @apply bg-transparent text-slate-300;
+  }
+
+  .btn-icon:disabled[aria-busy="true"],
+  .btn-icon-sm:disabled[aria-busy="true"] {
+    @apply text-slate-500;
+  }
+
+  /* 短选项按钮：协议、筛选条件等少量互斥选项 */
+  .btn-choice          { @apply px-3 py-2 rounded-lg text-sm font-medium border transition-colors; }
+  .btn-choice-sm       { @apply py-1.5 text-xs font-normal; }
+  .btn-choice-active   { @apply border-indigo-300 bg-indigo-50 text-indigo-700; }
+  .btn-choice-inactive { @apply border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50; }
+
+  /* 虚线添加行按钮（表格式编辑区底部） */
+  .btn-add-row {
+    @apply w-full flex items-center justify-center gap-2 py-3 rounded-lg border border-dashed border-slate-200;
+    @apply text-slate-400 text-sm transition-colors;
+    @apply hover:border-indigo-300 hover:text-indigo-500 hover:bg-indigo-50;
+  }
+
+  /* 多选标签的删除按钮（×） */
+  .btn-tag-remove {
+    @apply w-3.5 h-3.5 flex items-center justify-center rounded-full hover:bg-black/10 transition-colors;
+  }
+
+  /* 分类过滤标签 */
+  .btn-chip {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-medium transition-colors;
+  }
+
+  .btn-chip-active {
+    @apply bg-primary-100 text-primary-700 ring-1 ring-primary-300;
+  }
+
+  .btn-chip-inactive {
+    @apply bg-slate-100 text-slate-500 hover:bg-slate-200;
+  }
+}

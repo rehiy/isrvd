@@ -122,7 +122,7 @@ export default toNative(Registries)
             </div>
             <div>
               <h1 class="title-text">{{ $t('镜像仓库') }}</h1>
-              <p class="title-subtitle">{{ $t('管理私有镜像仓库认证信息与镜像加速器') }}</p>
+              <p class="subtitle">{{ $t('管理私有镜像仓库认证信息与镜像加速器') }}</p>
             </div>
           </div>
           <div class="action-group">
@@ -143,7 +143,7 @@ export default toNative(Registries)
             </div>
             <div class="min-w-0">
               <h1 class="title-text">{{ $t('镜像仓库') }}</h1>
-              <p class="title-subtitle-truncate">{{ $t('管理仓库账号与加速器') }}</p>
+              <p class="subtitle-truncate">{{ $t('管理仓库账号与加速器') }}</p>
             </div>
           </div>
           <div class="action-group-sm">
@@ -174,7 +174,7 @@ export default toNative(Registries)
         <div class="card-table card-table-desktop">
           <table class="data-table">
             <thead>
-              <tr class="data-table-heading">
+              <tr class="data-table-head">
                 <th class="th">{{ $t('名称') }}</th>
                 <th class="th">{{ $t('地址') }}</th>
                 <th class="w-28 th">{{ $t('认证') }}</th>
@@ -251,7 +251,7 @@ export default toNative(Registries)
         <div class="card-list-mobile">
           <!-- Docker Hub 卡片 -->
           <div v-if="showDockerHub" class="card-interactive">
-            <div class="card-info-row">
+            <div class="card-info">
               <div class="list-icon bg-purple-400">
                 <i class="fas fa-warehouse text-white text-base"></i>
               </div>
@@ -261,19 +261,19 @@ export default toNative(Registries)
               </div>
             </div>
 
-            <div class="card-prop-row-start">
+            <div class="card-prop-start">
               <span class="prop-label-start">{{ $t('地址') }}</span>
               <code class="code-chip bg-slate-100 text-slate-600">{{ indexServerAddress || 'https://index.docker.io/v1/' }}</code>
             </div>
             <template v-if="daemonMirrors.length > 0">
-              <div v-for="mirror in daemonMirrors" :key="mirror" class="card-prop-row">
+              <div v-for="mirror in daemonMirrors" :key="mirror" class="card-prop">
                 <span class="prop-label">{{ $t('加速') }}</span>
                 <code class="code-chip bg-slate-100 text-slate-700 truncate flex items-center gap-1">
                   <i class="fas fa-bolt text-sky-400 text-xs"></i>{{ mirror }}
                 </code>
               </div>
             </template>
-            <div class="card-prop-row">
+            <div class="card-prop">
               <span class="prop-label">{{ $t('认证') }}</span>
               <span class="text-xs text-slate-500"><i class="fas fa-lock-open text-slate-400 mr-1"></i>{{ $t('匿名') }}</span>
             </div>
@@ -281,7 +281,7 @@ export default toNative(Registries)
 
           <!-- 私有仓库卡片 -->
           <div v-for="reg in filteredRegistries" :key="reg.url" class="card-interactive">
-            <div class="card-info-row">
+            <div class="card-info">
               <div class="list-icon bg-purple-400">
                 <i class="fas fa-warehouse text-white text-base"></i>
               </div>
@@ -291,11 +291,11 @@ export default toNative(Registries)
               </div>
             </div>
 
-            <div class="card-prop-row-start">
+            <div class="card-prop-start">
               <span class="prop-label-start">{{ $t('地址') }}</span>
               <code class="code-chip bg-slate-100 text-slate-600 truncate">{{ reg.url }}</code>
             </div>
-            <div class="card-prop-row">
+            <div class="card-prop">
               <span class="prop-label">{{ $t('认证') }}</span>
               <span class="text-xs text-slate-500">
                 <template v-if="reg.username"><i class="fas fa-user text-slate-400 mr-1"></i>{{ reg.username }}</template>

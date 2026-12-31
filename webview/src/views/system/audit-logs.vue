@@ -177,7 +177,7 @@ export default toNative(AuditLogs)
           </div>
           <div>
             <h1 class="title-text">{{ $t('操作审计') }}</h1>
-            <p class="title-subtitle">{{ $t('查看和检索所有用户的操作记录') }}</p>
+            <p class="subtitle">{{ $t('查看和检索所有用户的操作记录') }}</p>
           </div>
         </div>
         <div class="action-group max-w-full flex-wrap">
@@ -198,7 +198,7 @@ export default toNative(AuditLogs)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('操作审计') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('查看用户操作记录') }}</p>
+            <p class="subtitle-truncate">{{ $t('查看用户操作记录') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -227,7 +227,7 @@ export default toNative(AuditLogs)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('用户') }}</th>
               <th class="w-20 th">{{ $t('方法') }}</th>
               <th class="th">URI</th>
@@ -303,13 +303,13 @@ export default toNative(AuditLogs)
           </div>
 
           <!-- 方法 + URI -->
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="badge-sm font-mono flex-shrink-0" :class="methodClass(log.method)">{{ log.method }}</span>
             <code class="text-xs text-slate-700 font-mono truncate">{{ log.uri }}</code>
           </div>
 
           <!-- Body -->
-          <div v-if="log.body" class="card-prop-row">
+          <div v-if="log.body" class="card-prop">
             <span class="prop-label">Body</span>
             <button type="button" class="btn-icon btn-icon-slate min-w-0 gap-1.5 text-left" :title="$t('查看详情')" @click="showDetail(log)">
               <i class="fas fa-circle-info text-xs shrink-0" aria-hidden="true"></i>

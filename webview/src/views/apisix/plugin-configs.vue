@@ -103,7 +103,7 @@ export default toNative(PluginConfigs)
           </div>
           <div>
             <h1 class="title-text">{{ $t('插件配置') }}</h1>
-            <p class="title-subtitle">{{ $t('管理可复用的插件集合，供路由引用') }}</p>
+            <p class="subtitle">{{ $t('管理可复用的插件集合，供路由引用') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -124,7 +124,7 @@ export default toNative(PluginConfigs)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('插件配置') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('管理可复用插件集合') }}</p>
+            <p class="subtitle-truncate">{{ $t('管理可复用插件集合') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -150,7 +150,7 @@ export default toNative(PluginConfigs)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('配置') }}</th>
               <th class="th">{{ $t('插件') }}</th>
               <th class="th">{{ $t('创建时间') }}</th>
@@ -194,7 +194,7 @@ export default toNative(PluginConfigs)
 
       <div class="card-list-mobile">
         <div v-for="config in filteredConfigs" :key="config.id" class="card-interactive">
-          <div class="card-info-row">
+          <div class="card-info">
             <div class="list-icon bg-rose-400">
               <i class="fas fa-puzzle-piece text-white text-base"></i>
             </div>
@@ -204,14 +204,14 @@ export default toNative(PluginConfigs)
             </div>
           </div>
 
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('插件') }}</span>
             <div v-if="getPluginNames(config).length > 0" class="flex flex-wrap gap-1">
               <span v-for="name in getPluginNames(config)" :key="name" class="badge-xs bg-rose-50 text-rose-700">{{ name }}</span>
             </div>
             <span v-else class="text-xs text-slate-400">{{ $t('未配置') }}</span>
           </div>
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('创建') }}</span>
             <span class="text-xs text-slate-500">{{ formatTs(config.create_time) }}</span>
           </div>

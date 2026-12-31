@@ -218,10 +218,10 @@ export default toNative(SwarmOverview)
 
 <template>
   <div>
-    <header class="resource-section-header mb-4">
-      <div class="resource-section-heading">
-        <span class="row-icon resource-service-icon"><i class="fas fa-circle-nodes" aria-hidden="true"></i></span>
-        <h2 class="resource-section-title">{{ $t('Swarm 集群') }}</h2>
+    <header class="stat-header mb-4">
+      <div class="stat-heading">
+        <span class="row-icon stat-icon"><i class="fas fa-circle-nodes" aria-hidden="true"></i></span>
+        <h2 class="stat-title">{{ $t('Swarm 集群') }}</h2>
       </div>
       <div v-if="canMonitor && services.length" class="ml-auto flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
         <div class="tab-group" :aria-label="$t('资源占用前三名')" role="group">
@@ -244,19 +244,19 @@ export default toNative(SwarmOverview)
         </div>
       </div>
     </header>
-    <div v-if="loading && !swarmInfo" class="overview-loading">
+    <div v-if="loading && !swarmInfo" class="stat-loading">
       <div class="spinner-md"></div>
       <span class="text-slate-400 text-sm">{{ $t('加载中...') }}</span>
     </div>
     <template v-else-if="swarmInfo">
-      <div class="overview-stat-grid">
+      <div class="stat-grid">
         <div v-for="card in statCards" :key="card.key" class="stat-card min-w-0">
-          <div class="page-icon resource-service-icon">
+          <div class="page-icon stat-icon">
             <i :class="['fas', card.icon]" aria-hidden="true"></i>
           </div>
           <div class="min-w-0 flex-1">
-            <p class="resource-service-label">{{ $t(card.label) }}</p>
-            <p class="resource-service-value">{{ card.key === 'roles' ? `${swarmInfo.managers} / ${swarmInfo.workers}` : swarmInfo[card.key] }}</p>
+            <p class="stat-label">{{ $t(card.label) }}</p>
+            <p class="stat-value">{{ card.key === 'roles' ? `${swarmInfo.managers} / ${swarmInfo.workers}` : swarmInfo[card.key] }}</p>
           </div>
         </div>
       </div>
@@ -277,7 +277,7 @@ export default toNative(SwarmOverview)
           </li>
         </ol>
       </section>
-      <dl v-if="swarmInfo.clusterID || createdDate" class="resource-service-summary mt-4 border-t border-slate-200/70 pt-3">
+      <dl v-if="swarmInfo.clusterID || createdDate" class="stat-summary mt-4 border-t border-slate-200/70 pt-3">
         <div v-if="swarmInfo.clusterID">
           <dt class="shrink-0 gap-1 whitespace-nowrap"><i class="fas fa-fingerprint" aria-hidden="true"></i>{{ $t('集群 ID') }}</dt>
           <dd class="min-w-0 shrink truncate font-mono max-sm:text-xs" :title="swarmInfo.clusterID">{{ swarmInfo.clusterID.slice(0, 12) }}</dd>
@@ -288,7 +288,7 @@ export default toNative(SwarmOverview)
         </div>
       </dl>
     </template>
-    <div v-else class="overview-unavailable">
+    <div v-else class="stat-empty">
       <i class="fas fa-circle-nodes text-2xl text-slate-300"></i>
       <div>
         <p class="text-sm font-medium text-slate-600">{{ $t('Swarm 集群未初始化') }}</p>

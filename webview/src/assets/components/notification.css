@@ -1,0 +1,53 @@
+/* 全局通知 */
+
+@layer components {
+  /* 全局提示容器：顶部水平居中，多条纵向堆叠；层级高于模态框 */
+  .notification-stack {
+    @apply fixed top-4 inset-x-4 z-[9999] mx-auto flex w-fit max-w-[calc(100vw-2rem)] flex-col items-center gap-3 sm:top-6 sm:max-w-lg;
+  }
+
+  /* 全局提示卡片（毛玻璃）：白底上模糊不可见，靠淡灰渐变与白边保持质感。
+     --notification-accent 为类型主色，默认成功态 */
+  .notification {
+    --notification-accent: var(--color-emerald-600);
+    @apply flex min-w-0 items-center gap-3 rounded-2xl border border-white/80 bg-linear-to-br from-white/55 to-slate-200/50 p-3 text-sm text-slate-800 shadow-xl ring-1 ring-slate-900/5 backdrop-blur-xl backdrop-saturate-150 sm:min-w-80;
+  }
+
+  /* 失败 / 警告态：仅替换类型主色变量 */
+  .notification[data-type="error"] { --notification-accent: var(--color-red-600); }
+  .notification[data-type="warning"] { --notification-accent: var(--color-amber-500); }
+
+  /* 类型图标块：实色底 + 白色图标 */
+  .notification .row-icon {
+    @apply text-white;
+    background-color: var(--notification-accent);
+  }
+
+  /* 提示正文：长文本任意位置换行，避免撑破容器 */
+  .notification-message {
+    @apply min-w-0 flex-1 font-medium leading-snug wrap-anywhere;
+  }
+
+  /* 图标容器：作为计数角标的定位参照 */
+  .notification-icon {
+    @apply relative shrink-0;
+  }
+
+  /* 重复提示合并后的计数：图标右上角的圆形徽标，不占文档流，出现时不会挤动正文 */
+  .notification-count {
+    @apply absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-bold leading-none shadow-sm ring-1;
+    color: var(--notification-accent);
+    --tw-ring-color: var(--notification-accent);
+  }
+
+  /* 进出场（TransitionGroup name="notification"）：从上方落下并淡入，离场时上移淡出；系统偏好减少动效时关闭 */
+  .notification-enter-active,
+  .notification-leave-active {
+    @apply transition duration-300 ease-out motion-reduce:transition-none;
+  }
+
+  .notification-enter-from,
+  .notification-leave-to {
+    @apply opacity-0 -translate-y-6;
+  }
+}

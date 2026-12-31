@@ -28,10 +28,10 @@ export default toNative(ConfigIntegrations)
   <div class="max-w-4xl space-y-6">
     <!-- AI 助手 -->
     <section v-if="!portal.currentNodeId" class="space-y-4">
-      <div class="config-section-heading">
+      <div class="form-header">
         <div>
-          <h2 class="config-section-title">{{ $t('AI 助手') }}</h2>
-          <p class="config-section-description">{{ $t('LLM 代理与模型改写') }}</p>
+          <h2 class="form-title">{{ $t('AI 助手') }}</h2>
+          <p class="form-desc">{{ $t('LLM 代理与模型改写') }}</p>
         </div>
       </div>
       <div>
@@ -59,10 +59,10 @@ export default toNative(ConfigIntegrations)
 
     <!-- 应用市场 -->
     <section class="space-y-4">
-      <div class="config-section-heading">
+      <div class="form-header">
         <div>
-          <h2 class="config-section-title">{{ $t('应用市场') }}</h2>
-          <p class="config-section-description">{{ $t('市场 iframe 站点地址') }}</p>
+          <h2 class="form-title">{{ $t('应用市场') }}</h2>
+          <p class="form-desc">{{ $t('市场 iframe 站点地址') }}</p>
         </div>
       </div>
       <div>
@@ -76,10 +76,10 @@ export default toNative(ConfigIntegrations)
 
     <!-- 导航链接 -->
     <section class="space-y-4">
-      <div class="config-section-heading">
+      <div class="form-header">
         <div>
-          <h2 class="config-section-title">{{ $t('导航链接') }}</h2>
-          <p class="config-section-description">{{ $t('顶部工具栏外部链接') }}</p>
+          <h2 class="form-title">{{ $t('导航链接') }}</h2>
+          <p class="form-desc">{{ $t('顶部工具栏外部链接') }}</p>
         </div>
       </div>
       <div v-if="config.draft.links.length === 0" class="empty-note">{{ $t('暂无链接，点击下方按钮添加') }}</div>
@@ -87,7 +87,7 @@ export default toNative(ConfigIntegrations)
         <div v-for="(link, index) in config.draft.links" :key="index" class="panel-frame">
           <div class="card-body space-y-4">
             <div class="flex items-center justify-between">
-              <span class="config-section-title">{{ $t('链接') }} {{ index + 1 }}</span>
+              <span class="form-title">{{ $t('链接') }} {{ index + 1 }}</span>
               <button type="button" class="btn-icon btn-icon-red" :title="$t('删除链接')" @click="config.draft.links.splice(index, 1)">
                 <i class="fas fa-trash text-xs"></i>
               </button>

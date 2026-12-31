@@ -168,7 +168,7 @@ export default toNative(CapSelect)
   >
     <template #default="{ query, select, selected, isSelected, optionAttrs }">
       <div v-for="cat in filteredCategories(query)" :key="cat.name" class="select-group">
-        <div class="select-search-header">
+        <div class="select-search">
           <i :class="['fas text-xs', cat.icon, iconColor(cat.tone)]"></i>
           <span class="text-xs font-semibold text-slate-600">{{ $t(cat.name) }}</span>
           <span class="text-xs text-slate-400">{{ selectedCountIn(cat, selected) }}/{{ cat.caps.length }}</span>
@@ -205,7 +205,7 @@ export default toNative(CapSelect)
     <template #empty="{ query }">
       <div v-if="filteredCategories(query.toLowerCase()).length === 0" class="select-empty">
         <i class="fas fa-search select-empty-icon"></i>
-        <p class="empty-state-description">{{ $t('未找到匹配的权限') }}</p>
+        <p class="empty-state-desc">{{ $t('未找到匹配的权限') }}</p>
         <p class="form-help">{{ $t('按 Enter 可添加自定义权限') }}</p>
       </div>
     </template>

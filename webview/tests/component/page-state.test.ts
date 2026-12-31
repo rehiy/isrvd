@@ -20,9 +20,9 @@ describe('component/page-state', () => {
         expect(wrapper.classes()).not.toContain('card-body')
         expect(wrapper.get('.empty-state-icon i').classes()).toEqual(expect.arrayContaining(['fab', 'fa-docker']))
         expect(wrapper.get('.empty-state-icon i').classes()).not.toContain('fas')
-        expect(wrapper.get('.empty-state-description').text()).toBe('说明')
+        expect(wrapper.get('.empty-state-desc').text()).toBe('说明')
         expect(wrapper.find('button').exists()).toBe(false)
-        expect(mountState(props, { default: '<em>自定义</em>' }).find('.empty-state-description').exists()).toBe(false)
+        expect(mountState(props, { default: '<em>自定义</em>' }).find('.empty-state-desc').exists()).toBe(false)
     })
 
     it('announces failures and retries on demand', async () => {

@@ -1,0 +1,20 @@
+/* 终端与日志 */
+
+@layer components {
+  .terminal-pane,
+  .terminal-surface {
+    background-color: #0f172a;
+  }
+
+  .terminal-pane {
+    @apply flex-1 p-2 md:p-3 overflow-hidden;
+  }
+
+  .terminal-surface {
+    color: #f1f5f9;
+  }
+
+  .log-output {
+    @apply p-3 text-xs font-mono leading-relaxed whitespace-pre-wrap break-all;
+  }
+}

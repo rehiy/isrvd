@@ -17,10 +17,10 @@ export default toNative(ConfigGateway)
   <div class="max-w-4xl space-y-6">
     <!-- APISIX -->
     <section class="space-y-4">
-      <div class="config-section-heading">
+      <div class="form-header">
         <div>
-          <h2 class="config-section-title">APISIX</h2>
-          <p class="config-section-description">{{ $t('Admin API 连接参数') }}</p>
+          <h2 class="form-title">APISIX</h2>
+          <p class="form-desc">{{ $t('Admin API 连接参数') }}</p>
         </div>
       </div>
       <div>
@@ -41,10 +41,10 @@ export default toNative(ConfigGateway)
 
     <!-- Caddy -->
     <section class="space-y-4">
-      <div class="config-section-heading">
+      <div class="form-header">
         <div>
-          <h2 class="config-section-title">Caddy</h2>
-          <p class="config-section-description">{{ $t('Admin API 连接参数') }}</p>
+          <h2 class="form-title">Caddy</h2>
+          <p class="form-desc">{{ $t('Admin API 连接参数') }}</p>
         </div>
       </div>
       <div>
@@ -58,10 +58,10 @@ export default toNative(ConfigGateway)
 
     <!-- Docker -->
     <section class="space-y-4">
-      <div class="config-section-heading">
+      <div class="form-header">
         <div>
-          <h2 class="config-section-title">Docker</h2>
-          <p class="config-section-description">{{ $t('引擎连接、TLS 证书与容器根目录') }}</p>
+          <h2 class="form-title">Docker</h2>
+          <p class="form-desc">{{ $t('引擎连接、TLS 证书与容器根目录') }}</p>
         </div>
       </div>
       <div>

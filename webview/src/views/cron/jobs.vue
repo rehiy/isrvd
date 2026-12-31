@@ -185,7 +185,7 @@ export default toNative(CronJobs)
           </div>
           <div>
             <h1 class="title-text">{{ $t('计划任务') }}</h1>
-            <p class="title-subtitle">{{ $t('按设定时间或周期自动执行脚本命令') }}</p>
+            <p class="subtitle">{{ $t('按设定时间或周期自动执行脚本命令') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -207,7 +207,7 @@ export default toNative(CronJobs)
             </div>
             <div class="min-w-0">
               <h1 class="title-text">{{ $t('计划任务') }}</h1>
-              <p class="title-subtitle-truncate">{{ $t('定时自动执行脚本') }}</p>
+              <p class="subtitle-truncate">{{ $t('定时自动执行脚本') }}</p>
             </div>
           </div>
           <div class="action-group-sm">
@@ -233,7 +233,7 @@ export default toNative(CronJobs)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('任务名称') }}</th>
               <th class="w-36 th">{{ $t('执行计划') }}</th>
               <th class="w-20 th">{{ $t('类型') }}</th>
@@ -307,23 +307,23 @@ export default toNative(CronJobs)
           </div>
 
           <div class="text-xs">
-            <div class="card-prop-row-start">
+            <div class="card-prop-start">
               <span class="w-20 flex-shrink-0 text-slate-400">{{ $t('执行计划') }}</span>
               <code class="min-w-0 text-slate-700 font-mono truncate">{{ job.schedule }}</code>
             </div>
-            <div class="card-prop-row-start">
+            <div class="card-prop-start">
               <span class="w-20 flex-shrink-0 text-slate-400">{{ $t('类型') }}</span>
               <span class="min-w-0 text-slate-600 font-mono truncate">{{ job.type }}</span>
             </div>
-            <div class="card-prop-row-start">
+            <div class="card-prop-start">
               <span class="w-20 flex-shrink-0 text-slate-400">{{ $t('下次执行') }}</span>
               <span class="min-w-0 text-slate-600 truncate">{{ formatTime(job.nextRun) }}</span>
             </div>
-            <div class="card-prop-row-start">
+            <div class="card-prop-start">
               <span class="w-20 flex-shrink-0 text-slate-400">{{ $t('上次执行') }}</span>
               <span class="min-w-0 text-slate-600 truncate">{{ formatTime(job.lastRun) }}</span>
             </div>
-            <div v-if="job.description" class="card-prop-row-start">
+            <div v-if="job.description" class="card-prop-start">
               <span class="w-20 flex-shrink-0 text-slate-400">{{ $t('描述') }}</span>
               <span class="min-w-0 text-slate-600 break-words">{{ job.description }}</span>
             </div>

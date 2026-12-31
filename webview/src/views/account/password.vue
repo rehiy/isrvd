@@ -156,8 +156,8 @@ export default toNative(AccountPassword)
         </div>
         <div class="min-w-0">
           <h1 class="title-text">{{ $t('账号安全') }}</h1>
-          <p class="title-subtitle hidden md:flex">{{ $t('更新登录密码，并管理密码登录的二次验证') }}</p>
-          <p class="title-subtitle-truncate block md:hidden">{{ $t('密码与二次验证') }}</p>
+          <p class="subtitle hidden md:flex">{{ $t('更新登录密码，并管理密码登录的二次验证') }}</p>
+          <p class="subtitle-truncate block md:hidden">{{ $t('密码与二次验证') }}</p>
         </div>
       </div>
       <button
@@ -176,9 +176,9 @@ export default toNative(AccountPassword)
     <div class="card-body">
       <div class="max-w-4xl space-y-6">
         <form id="account-password-form" class="space-y-4" @submit.prevent="handleChangePassword">
-          <div class="config-section-heading">
-            <h2 class="config-section-title">{{ $t('密码') }}</h2>
-            <p class="config-section-description">{{ $t('输入原密码并设置新的登录密码') }}</p>
+          <div class="form-header">
+            <h2 class="form-title">{{ $t('密码') }}</h2>
+            <p class="form-desc">{{ $t('输入原密码并设置新的登录密码') }}</p>
           </div>
           <label class="block">
             <span class="form-label">{{ $t('原密码') }}</span>
@@ -196,10 +196,10 @@ export default toNative(AccountPassword)
         </form>
 
         <section v-if="canViewTOTP" class="space-y-4">
-          <div class="config-section-heading flex flex-wrap items-center justify-between gap-2">
+          <div class="form-header flex flex-wrap items-center justify-between gap-2">
             <div class="min-w-0">
-              <h2 class="config-section-title">{{ $t('二次验证（TOTP）') }}</h2>
-              <p class="config-section-description">{{ $t('仅账号密码登录触发，不影响 Passkey、OIDC 和 API 令牌') }}</p>
+              <h2 class="form-title">{{ $t('二次验证（TOTP）') }}</h2>
+              <p class="form-desc">{{ $t('仅账号密码登录触发，不影响 Passkey、OIDC 和 API 令牌') }}</p>
             </div>
             <span v-if="twoFactorEnabled !== null" class="badge-sm" :class="twoFactorEnabled ? 'badge-success' : 'badge-muted'">
               {{ twoFactorEnabled ? $t('已启用') : $t('未启用') }}

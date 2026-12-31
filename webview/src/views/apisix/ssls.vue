@@ -121,7 +121,7 @@ export default toNative(SSLs)
           </div>
           <div>
             <h1 class="title-text">{{ $t('SSL 证书') }}</h1>
-            <p class="title-subtitle">{{ $t('管理 APISIX 的 SSL 证书绑定与 SNI 配置') }}</p>
+            <p class="subtitle">{{ $t('管理 APISIX 的 SSL 证书绑定与 SNI 配置') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -142,7 +142,7 @@ export default toNative(SSLs)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('SSL 证书') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('管理证书与 SNI 绑定') }}</p>
+            <p class="subtitle-truncate">{{ $t('管理证书与 SNI 绑定') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -168,7 +168,7 @@ export default toNative(SSLs)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">SNI</th>
               <th class="th">{{ $t('状态') }}</th>
               <th class="th">{{ $t('更新时间') }}</th>
@@ -210,7 +210,7 @@ export default toNative(SSLs)
       <div class="card-list-mobile">
         <div v-for="ssl in filteredSSLs" :key="ssl.id" class="card-interactive">
           <div class="flex items-center justify-between gap-3 mb-3">
-            <div class="card-info-row !mb-0">
+            <div class="card-info !mb-0">
               <div class="list-icon bg-cyan-400">
                 <i class="fas fa-certificate text-white text-base"></i>
               </div>
@@ -222,11 +222,11 @@ export default toNative(SSLs)
             <span :class="getStatusClass(ssl)" class="text-xs flex-shrink-0">{{ getStatusText(ssl) }}</span>
           </div>
 
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">SNI</span>
             <span class="text-xs text-slate-500 break-all">{{ getSNISummary(ssl) }}</span>
           </div>
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('更新') }}</span>
             <span class="text-xs text-slate-500">{{ formatTs(ssl.update_time || ssl.create_time) }}</span>
           </div>

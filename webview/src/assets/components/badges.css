@@ -1,0 +1,11 @@
+/* 徽章与标签 */
+
+@layer components {
+  .badge         { @apply inline-flex items-center px-3 py-1 rounded-lg text-xs font-medium; }
+  .badge-sm      { @apply inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-medium; }
+  .badge-xs      { @apply inline-flex items-center px-1.5 py-0.5 rounded-lg text-xs font-medium; }
+  .badge-primary { @apply bg-primary-100  text-primary-700;  }
+  .badge-success { @apply bg-emerald-100  text-emerald-700;  }
+  .badge-warning { @apply bg-amber-100    text-amber-700;    }
+  .badge-muted   { @apply bg-slate-100    text-slate-600;    }
+}

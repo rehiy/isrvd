@@ -39,7 +39,7 @@ describe('component/explorer', () => {
             expect(selectAll.element.indeterminate).toBe(false)
             await wrapper.findAll('.card-list-mobile input')[2].setValue(true)
             expect(selectAll.element.indeterminate).toBe(true)
-            const search = wrapper.get('.page-search-input')
+            const search = wrapper.get('.search-input')
             await search.setValue('.txt')
             expect(selectAll.element.indeterminate).toBe(false)
             await selectAll.setValue(true)

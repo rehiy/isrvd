@@ -374,10 +374,10 @@ export default toNative(WorkloadsOverview)
 
 <template>
   <div class="min-w-0">
-    <header class="resource-section-header mb-4">
-      <div class="resource-section-heading flex-wrap">
-        <span class="row-icon resource-service-icon"><i class="fab fa-docker" aria-hidden="true"></i></span>
-        <h2 class="resource-section-title">{{ $t('Docker 服务') }}</h2>
+    <header class="stat-header mb-4">
+      <div class="stat-heading flex-wrap">
+        <span class="row-icon stat-icon"><i class="fab fa-docker" aria-hidden="true"></i></span>
+        <h2 class="stat-title">{{ $t('Docker 服务') }}</h2>
         <span v-if="pausedCount" class="badge-sm badge-muted tabular-nums">{{ $t('暂停 {0}', pausedCount) }}</span>
         <span
           v-if="canMonitor && runningContainers.length && rankingSamples.length < runningContainers.length"
@@ -411,18 +411,18 @@ export default toNative(WorkloadsOverview)
       </div>
     </header>
     <p v-if="failed" class="mt-3 text-sm text-amber-700">{{ $t('获取容器列表失败') }}</p>
-    <div v-if="!containers && !failed" class="overview-loading">
+    <div v-if="!containers && !failed" class="stat-loading">
       <span class="spinner-md"></span><span class="text-sm text-slate-500">{{ $t('加载中...') }}</span>
     </div>
     <template v-else-if="containers">
-      <div class="overview-stat-grid">
+      <div class="stat-grid">
         <div v-for="card in summaryCards" :key="card.label" class="stat-card min-w-0">
-          <div class="page-icon resource-service-icon"><i :class="['fas', card.icon]"></i></div>
+          <div class="page-icon stat-icon"><i :class="['fas', card.icon]"></i></div>
           <div class="min-w-0 flex-1">
-            <p class="resource-service-label" :title="card.hint ? $t(card.hint) : undefined">
+            <p class="stat-label" :title="card.hint ? $t(card.hint) : undefined">
               {{ $t(card.label) }}<i v-if="card.value === '—'" class="fas fa-circle-info ml-1 text-slate-400" aria-hidden="true"></i>
             </p>
-            <p class="resource-service-value" :title="card.hint ? $t(card.hint) : String(card.value)">{{ card.value }}</p>
+            <p class="stat-value" :title="card.hint ? $t(card.hint) : String(card.value)">{{ card.value }}</p>
           </div>
         </div>
       </div>
@@ -432,7 +432,7 @@ export default toNative(WorkloadsOverview)
             <WorkloadTrend :container="container" :rank="index + 1" :range="trendRange" />
           </li>
         </ol>
-        <div v-else class="overview-unavailable text-sm text-slate-500" role="status">
+        <div v-else class="stat-empty text-sm text-slate-500" role="status">
           <i :class="['fas', canMonitor ? 'fa-chart-simple' : 'fa-lock']" class="text-slate-400" aria-hidden="true"></i>
           <p>{{ $t(!canMonitor ? '无容器监控权限' : !runningContainers.length ? '暂无运行中容器' : sampling ? '加载中...' : '暂无监控数据') }}</p>
         </div>

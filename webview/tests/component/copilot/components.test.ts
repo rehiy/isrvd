@@ -225,7 +225,7 @@ describe('component/copilot', () => {
             expect(executing.find('details').exists()).toBe(false)
             expect(executing.find('button[data-slot="suggestion-pill"]').exists()).toBe(false)
             expect(inputs).toHaveLength(1)
-            const progress = '.copilot-message-process [role="status"]'
+            const progress = '.copilot-process [role="status"]'
             expect(chat.find(progress).exists()).toBe(false)
             completeCommand({ exitCode: 0, output: '82G available' })
             await vi.waitFor(() => expect(chat.get(progress).isVisible()).toBe(true))
@@ -235,7 +235,7 @@ describe('component/copilot', () => {
             releaseAnswer()
             await vi.waitFor(() => expect(chat.text()).toContain('根分区还剩 82 GB 可用空间。'))
             expect(chat.find(progress).exists()).toBe(false)
-            expect(chat.get('.copilot-message-process > button').text()).toContain('流程已结束')
+            expect(chat.get('.copilot-process > button').text()).toContain('流程已结束')
             expect(inputs).toHaveLength(2)
             expect(inputs[1].threadId).toBe(inputs[0].threadId)
             const systemContext = inputs[1].context.find(item => item.description === 'iSrvd 助手系统提示')
@@ -262,7 +262,7 @@ describe('component/copilot', () => {
             expect(canceledCard.get('pre').text()).toBe('pwd')
             expect(canceledCard.text()).toContain('用户取消了操作')
             expect(canceledCard.isVisible()).toBe(true)
-            await vi.waitFor(() => expect(chat.findAll('.copilot-message-process > button').map(button => button.text())).toEqual([
+            await vi.waitFor(() => expect(chat.findAll('.copilot-process > button').map(button => button.text())).toEqual([
                 expect.stringContaining('流程已结束'), expect.stringContaining('含失败或取消记录'),
             ]))
             expect(track).toHaveBeenCalledTimes(1)

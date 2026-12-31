@@ -342,7 +342,7 @@ export default toNative(UpstreamEditModal)
       <div class="panel-frame">
         <div class="flex items-center justify-between bg-slate-50 px-4 py-3 border-b border-slate-200">
           <div>
-            <h2 class="config-section-title">{{ $t('节点配置') }}</h2>
+            <h2 class="form-title">{{ $t('节点配置') }}</h2>
           </div>
           <button type="button" class="btn btn-secondary btn-sm" @click="addNode()">
             <i class="fas fa-plus"></i>{{ $t('添加节点') }}

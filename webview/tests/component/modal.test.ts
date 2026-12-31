@@ -26,11 +26,11 @@ describe('component/modal', () => {
         try {
             await modal.setProps({ modelValue: true, showConfirm: false })
             const footer = modal.get('.modal-footer')
-            const note = footer.get('.modal-footer-note')
+            const note = footer.get('.modal-note')
             expect(note.text()).toBe('注意事项')
             expect(note.get('i.fa-circle-info').attributes('aria-hidden')).toBe('true')
             expect(note.attributes('tabindex')).toBeUndefined()
-            expect(note.element.nextElementSibling).toBe(footer.get('.modal-footer-actions').element)
+            expect(note.element.nextElementSibling).toBe(footer.get('.modal-actions').element)
             const actions = footer.findAll('button')
             expect(actions).toHaveLength(1)
             expect(actions[0].text()).toBe('取消')
@@ -48,7 +48,7 @@ describe('component/modal', () => {
         const modal = mountModal({ 'footer-note': '<p>操作风险</p>' })
         try {
             await modal.setProps({ modelValue: true, footerNoteTone })
-            const note = modal.get('.modal-footer-note')
+            const note = modal.get('.modal-note')
             expect(note.classes()).toContain(color)
             expect(note.findAll('i')).toHaveLength(1)
             expect(note.get('i.fa-triangle-exclamation').attributes('aria-hidden')).toBe('true')

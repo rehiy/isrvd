@@ -156,28 +156,28 @@ export default toNative(SystemNetwork)
     <div class="grid grid-cols-1 gap-4">
       <div v-for="ni in currentIfaces" :key="ni.name" class="metric-card min-w-0">
         <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-cyan-400 to-transparent"></div>
-        <div class="monitor-card-header">
-          <div class="monitor-card-heading">
-            <div class="monitor-card-icon">
+        <div class="metric-header">
+          <div class="metric-heading">
+            <div class="metric-icon">
               <i class="fas fa-network-wired text-sm"></i>
             </div>
             <div class="min-w-0 flex-1">
-              <p class="monitor-card-title" :title="`${$t('网络')} - ${ni.name}`">{{ $t('网络') }} - {{ ni.name }}</p>
+              <p class="metric-title" :title="`${$t('网络')} - ${ni.name}`">{{ $t('网络') }} - {{ ni.name }}</p>
             </div>
           </div>
-          <div class="monitor-card-metrics">
-            <span class="monitor-headline">{{ $t('吞吐') }} <span class="monitor-card-value text-slate-700">{{ totalRate(ni.name) === null ? '—' : formatMonitorBytes(totalRate(ni.name) ?? 0, true) }}</span></span>
+          <div class="metric-summary">
+            <span class="metric-headline">{{ $t('吞吐') }} <span class="metric-value text-slate-700">{{ totalRate(ni.name) === null ? '—' : formatMonitorBytes(totalRate(ni.name) ?? 0, true) }}</span></span>
           </div>
         </div>
         <MonitorLineChart ref="chartRefs" :chart-key="ni.name" />
-        <div class="monitor-card-legend">
-          <span class="monitor-series">
-            <span class="monitor-series-dot bg-emerald-500"></span>{{ $t('下行') }}
+        <div class="metric-legend">
+          <span class="metric-series">
+            <span class="metric-dot bg-emerald-500"></span>{{ $t('下行') }}
             <span class="tabular-nums text-slate-600">{{ currentRate(ni.name, 'recv') === null ? '—' : formatMonitorBytes(currentRate(ni.name, 'recv') ?? 0, true) }}</span>
             <span class="whitespace-nowrap">· {{ $t('累计收') }} <span class="tabular-nums">{{ formatMonitorBytes(ni.bytesRecv) }}</span></span>
           </span>
-          <span class="monitor-series">
-            <span class="monitor-series-dot bg-blue-500"></span>{{ $t('上行') }}
+          <span class="metric-series">
+            <span class="metric-dot bg-blue-500"></span>{{ $t('上行') }}
             <span class="tabular-nums text-slate-600">{{ currentRate(ni.name, 'sent') === null ? '—' : formatMonitorBytes(currentRate(ni.name, 'sent') ?? 0, true) }}</span>
             <span class="whitespace-nowrap">· {{ $t('累计发') }} <span class="tabular-nums">{{ formatMonitorBytes(ni.bytesSent) }}</span></span>
           </span>

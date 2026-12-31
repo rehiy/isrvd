@@ -1,0 +1,54 @@
+/* 卡片与面板 */
+
+@layer components {
+  /* 内容卡片 */
+  .card {
+    @apply rounded-xl shadow-soft border border-slate-200/60 overflow-hidden;
+    background-color: var(--card-surface, var(--color-white));
+  }
+
+  /* 列表中的交互式卡片：悬停阴影 */
+  .card-interactive {
+    @apply rounded-xl border border-slate-200 p-4 transition-all hover:shadow-sm;
+  }
+
+  /* 卡片标题栏（widget 小卡片内部头部） */
+  .card-header {
+    @apply px-4 py-3 border-b border-slate-100 flex items-center gap-2;
+  }
+
+  /* 卡片内容区（表单/详情/loading/empty/移动端卡片列表）：带内边距 */
+  .card-body {
+    @apply p-4;
+  }
+
+  /* 卡片表格区（桌面端表格列表）：无内边距，overflow 滚动，table 直接贴边 */
+  .card-table {
+    @apply overflow-x-auto;
+  }
+
+  .card-table-desktop { @apply hidden md:block; }
+  .card-list-mobile { @apply md:hidden space-y-3 p-4; }
+
+  /* 移动端卡片底部操作按钮栏 */
+  .card-actions {
+    @apply flex flex-wrap gap-1.5 pt-2 border-t border-slate-100;
+  }
+
+  /* 移动端卡片主信息行（图标 + 文字，带下间距） */
+  .card-info {
+    @apply flex items-center gap-3 min-w-0 flex-1 mb-3;
+  }
+
+  /* 移动端卡片属性行：纯文本值（标签 + 值，用于非主信息行） */
+  .card-prop {
+    @apply flex items-center gap-2 mb-3;
+  }
+
+  /* 移动端卡片属性行：带 badge/code（标签 + 值，值换行时对齐） */
+  .card-prop-start {
+    @apply flex items-start gap-2 mb-3;
+  }
+
+  .panel-frame { @apply rounded-xl border border-slate-200 overflow-hidden; }
+}

@@ -1,9 +1,34 @@
 @import "tailwindcss";
 
-/* 默认主题变量、全局基础和组件样式 */
+/* 共用变量与全局基础、默认浅色变量 */
+@import "./base.css";
 @import "./light.css";
-@import "./light_base.css";
-@import "./light_components.css";
+
+/* 组件样式：引入顺序决定同优先级规则的覆盖关系，不要按字母重排 */
+@import "./components/layout.css";
+@import "./components/cards.css";
+@import "./components/text.css";
+@import "./components/icons.css";
+@import "./components/states.css";
+@import "./components/buttons.css";
+@import "./components/tabs.css";
+@import "./components/navigation.css";
+@import "./components/dropdown.css";
+@import "./components/tables.css";
+@import "./components/forms.css";
+@import "./components/select.css";
+@import "./components/toggle.css";
+@import "./components/badges.css";
+@import "./components/monitor.css";
+@import "./components/overview.css";
+@import "./components/terminal.css";
+@import "./components/modal.css";
+@import "./components/notification.css";
+@import "./components/editor.css";
+@import "./components/compose.css";
+@import "./components/app.css";
+@import "./components/login.css";
+@import "./components/copilot.css";
 
 /* 深色主题变量与覆写 */
 @import "./dark.css";

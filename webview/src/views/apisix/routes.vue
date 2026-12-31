@@ -234,7 +234,7 @@ export default toNative(Routes)
       <div class="toolbar-desktop">
         <div class="flex items-center gap-3">
           <div class="page-icon bg-indigo-500"><i class="fas fa-route text-white"></i></div>
-          <div><h1 class="title-text">{{ $t('路由') }}</h1><p class="title-subtitle">{{ $t('管理 APISIX 路由，配置匹配规则、上游转发与插件') }}</p></div>
+          <div><h1 class="title-text">{{ $t('路由') }}</h1><p class="subtitle">{{ $t('管理 APISIX 路由，配置匹配规则、上游转发与插件') }}</p></div>
         </div>
         <div class="action-group">
           <PageSearch v-model="searchText" search-key="apisix-routes" :placeholder="$t('搜索路由、URI、上游...')" focus-color="indigo" type-to-search />
@@ -248,7 +248,7 @@ export default toNative(Routes)
           <div class="page-icon bg-indigo-500"><i class="fas fa-route text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('路由') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('配置匹配规则、上游与插件') }}</p>
+            <p class="subtitle-truncate">{{ $t('配置匹配规则、上游与插件') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -273,7 +273,7 @@ export default toNative(Routes)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('名称') }}</th>
               <th class="th">Host</th>
               <th class="th">URI</th>
@@ -344,7 +344,7 @@ export default toNative(Routes)
           </button>
           <div v-else v-show="!groupByHost || !collapsedHosts.includes(row.host)" class="card-interactive">
             <!-- 顶部：路由信息和状态 -->
-            <div class="card-info-row">
+            <div class="card-info">
               <div class="list-icon bg-indigo-400">
                 <i class="fas fa-route text-white text-base"></i>
               </div>
@@ -355,17 +355,17 @@ export default toNative(Routes)
             </div>
 
             <!-- 中间：URI和Host信息 -->
-            <div class="card-prop-row-start">
+            <div class="card-prop-start">
               <span class="prop-label-start">URI</span>
               <code class="text-xs font-mono text-slate-700 break-all">{{ formatRouteUri(row.route) }}</code>
             </div>
 
-            <div class="card-prop-row">
+            <div class="card-prop">
               <span class="prop-label">Host</span>
               <span :class="formatRouteHost(row.route) === '*' ? 'text-slate-400' : 'text-teal-600 font-medium'" class="text-xs break-all">{{ formatRouteHost(row.route) }}</span>
             </div>
 
-            <div class="card-prop-row-start">
+            <div class="card-prop-start">
               <span class="prop-label-start">{{ $t('上游') }}</span>
               <span :class="getRouteUpstreamTagClass(row.route)" :title="getRouteUpstreamTitle(row.route)" class="code-chip">{{ getRouteUpstreamLabel(row.route) }}</span>
             </div>

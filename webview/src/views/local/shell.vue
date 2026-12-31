@@ -58,7 +58,7 @@ export default toNative(Shell)
             </div>
             <div>
               <h1 class="title-text">{{ $t('Shell 终端') }}</h1>
-              <p class="title-subtitle">{{ $t('通过 Web 终端连接到远程服务器') }}</p>
+              <p class="subtitle">{{ $t('通过 Web 终端连接到远程服务器') }}</p>
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -85,7 +85,7 @@ export default toNative(Shell)
             </div>
             <div class="min-w-0">
               <h1 class="title-text">{{ $t('Shell 终端') }}</h1>
-              <p class="title-subtitle-truncate">{{ $t('Web 终端连接') }}</p>
+              <p class="subtitle-truncate">{{ $t('Web 终端连接') }}</p>
             </div>
           </div>
           <div class="action-group">

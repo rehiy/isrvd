@@ -326,7 +326,7 @@ export default toNative(SystemProcessInfoView)
           </div>
           <div>
             <h1 class="title-text">{{ $t('进程管理') }}</h1>
-            <p class="title-subtitle">{{ $t('查看本机进程与资源占用，并可按需终止') }}</p>
+            <p class="subtitle">{{ $t('查看本机进程与资源占用，并可按需终止') }}</p>
           </div>
         </div>
         <div class="action-group max-w-full flex-wrap">
@@ -360,7 +360,7 @@ export default toNative(SystemProcessInfoView)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('进程管理') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('本机进程') }}</p>
+            <p class="subtitle-truncate">{{ $t('本机进程') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -400,7 +400,7 @@ export default toNative(SystemProcessInfoView)
       <div v-if="desktop" v-memo="[filteredProcesses, showGPUColumn, canKill, portal.locale]" class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="w-28 th">{{ showParentTree ? 'PID / PPID' : 'PID' }}</th>
               <th class="th">{{ showParentTree ? $t('进程树') : $t('进程') }}</th>
               <th class="w-24 th">{{ $t('用户') }}</th>
@@ -419,7 +419,7 @@ export default toNative(SystemProcessInfoView)
                 <span v-if="showParentTree && row.process.ppid > 0" class="text-slate-400">PPID {{ row.process.ppid }}</span>
               </td>
               <td class="px-4 py-3 max-w-[320px]">
-                <div class="inline-info process-tree-indent" :style="showParentTree ? { '--process-indent': processIndent(row.depth) } : undefined">
+                <div class="inline-info tree-indent" :style="showParentTree ? { '--tree-indent': processIndent(row.depth) } : undefined">
                   <i v-if="showParentTree && row.depth" class="fas fa-turn-down text-xs text-slate-300 flex-shrink-0" aria-hidden="true"></i>
                   <div class="row-icon bg-primary-400">
                     <i class="fas fa-microchip text-white text-sm"></i>
@@ -465,7 +465,7 @@ export default toNative(SystemProcessInfoView)
 
       <div v-else v-memo="[filteredProcesses, canKill, portal.locale]" class="card-list-mobile">
         <div v-for="row in filteredProcesses" :key="row.process.pid" class="card-interactive">
-          <div class="card-info-row process-tree-indent" :style="showParentTree ? { '--process-indent': processIndent(row.depth) } : undefined">
+          <div class="card-info tree-indent" :style="showParentTree ? { '--tree-indent': processIndent(row.depth) } : undefined">
             <i v-if="showParentTree && row.depth" class="fas fa-turn-down text-xs text-slate-300 flex-shrink-0" aria-hidden="true"></i>
             <div class="list-icon bg-primary-400">
               <i class="fas fa-microchip text-white text-base"></i>
@@ -475,29 +475,29 @@ export default toNative(SystemProcessInfoView)
               <span class="item-subtitle">PID {{ row.process.pid }}<template v-if="showParentTree && row.process.ppid > 0"> · PPID {{ row.process.ppid }}</template> · {{ row.process.username || '-' }}</span>
             </div>
           </div>
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="prop-label-start">CPU</span>
             <span class="text-xs text-slate-500">
               <span class="block">{{ formatCPUTime(row.process.cpuMillis) }}</span>
               <span class="block text-slate-400 mt-0.5">{{ formatPercent(row.process.cpuPercent) }}</span>
             </span>
           </div>
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('内存') }}</span>
             <span class="text-xs text-slate-500">
               <span class="block">{{ formatMemory(row.process.memoryRss) }}</span>
               <span class="block text-slate-400 mt-0.5">{{ formatPercent(row.process.memoryPercent) }}</span>
             </span>
           </div>
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">I/O</span>
             <span class="text-xs text-slate-500">{{ $t('读') }} {{ formatIORate(row.process.ioReadBps) }} {{ $t('· 写') }} {{ formatIORate(row.process.ioWriteBps) }}</span>
           </div>
-          <div v-if="usesGPU(row.process)" class="card-prop-row">
+          <div v-if="usesGPU(row.process)" class="card-prop">
             <span class="prop-label">GPU</span>
             <span class="text-xs text-slate-500">{{ formatGPUMemory(row.process) }} · {{ formatGPUDetail(row.process) }}</span>
           </div>
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('启动') }}</span>
             <span class="text-xs text-slate-500">{{ formatStartTime(row.process.createTime) }}</span>
           </div>

@@ -1,0 +1,44 @@
+/* 文字与属性值 */
+
+@layer components {
+  /* 通用标题 */
+  .title-text { @apply text-lg font-semibold text-slate-800 truncate; }
+  .subtitle,
+  .subtitle-truncate { @apply text-xs text-slate-500; }
+  .subtitle-truncate { @apply truncate; }
+
+  /* 列表/表格主副标题文字 */
+  .item-title { @apply font-medium text-slate-800 truncate block; }
+  .item-title-sm { @apply font-medium text-slate-800 text-sm truncate block; }
+  .item-subtitle { @apply text-xs text-slate-400 truncate block mt-0.5; }
+  .item-subtitle-mono { @apply text-xs text-slate-400 font-mono truncate block mt-0.5; }
+  .prop-label,
+  .prop-label-start { @apply text-xs text-slate-400 shrink-0; }
+  .prop-label-start { @apply mt-0.5; }
+  .prop-value { @apply text-xs text-slate-500; }
+
+  /* 详情页属性值容器（灰色圆角背景块） */
+  .detail-value {
+    @apply px-3 py-2 bg-slate-50 rounded-lg;
+  }
+
+  /* 详情页属性值容器（等宽字体，用于 ID/代码/路径等） */
+  .detail-value-mono {
+    @apply block px-3 py-2 bg-slate-50 rounded-lg text-xs font-mono text-slate-700 break-all;
+  }
+
+  .code-chip { @apply inline-block text-xs px-2 py-0.5 rounded-lg font-mono break-all; }
+
+  /* 说明文字中的行内代码，字号随正文 */
+  .code-inline { @apply px-1 bg-slate-100 rounded; }
+
+  /* 详情页信息分组标题（h2） */
+  .section-title {
+    @apply text-sm font-semibold text-slate-700 mb-3 pb-2 border-b border-slate-200;
+  }
+
+  /* 后面紧跟表格时使用：去掉 margin，让横线直接充当表格顶部边框 */
+  .section-title-table {
+    @apply mb-0;
+  }
+}

@@ -124,7 +124,7 @@ describe('views/node/widget', () => {
             wrapper.vm.show([])
             await wrapper.vm.$nextTick()
             const footer = wrapper.get('.modal-footer')
-            const note = footer.get('.modal-footer-note-text')
+            const note = footer.get('.modal-note-text')
             const form = wrapper.get('form')
             const warning = '转发的连接不经过 isrvd 认证'
             expect(note.text()).toBe(`${warning}，鉴权由目标应用负责；请勿转发无认证的服务`)

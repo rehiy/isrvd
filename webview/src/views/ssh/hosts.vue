@@ -101,7 +101,7 @@ export default toNative(SSHHosts)
           </div>
           <div>
             <h1 class="title-text">{{ $t('主机连接') }}</h1>
-            <p class="title-subtitle">{{ $t('通过 SSH 协议管理主机，在浏览器中连接远程服务器') }}</p>
+            <p class="subtitle">{{ $t('通过 SSH 协议管理主机，在浏览器中连接远程服务器') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -122,7 +122,7 @@ export default toNative(SSHHosts)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('主机连接') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('通过 SSH 协议管理主机') }}</p>
+            <p class="subtitle-truncate">{{ $t('通过 SSH 协议管理主机') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -153,7 +153,7 @@ export default toNative(SSHHosts)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('主机') }}</th>
               <th class="th">{{ $t('地址') }}</th>
               <th class="w-36 th">{{ $t('用户名') }}</th>
@@ -207,7 +207,7 @@ export default toNative(SSHHosts)
       <!-- 移动端卡片 -->
       <div class="card-list-mobile">
         <div v-for="host in filteredHosts" :key="host.id" class="card-interactive">
-          <div class="card-info-row">
+          <div class="card-info">
             <div class="list-icon bg-teal-400 flex-shrink-0">
               <i class="fas fa-server text-white text-base"></i>
             </div>
@@ -217,15 +217,15 @@ export default toNative(SSHHosts)
             </div>
           </div>
 
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('地址') }}</span>
             <code class="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-lg break-all">{{ host.addr }}</code>
           </div>
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('用户') }}</span>
             <span class="text-xs text-slate-500">{{ host.user }}</span>
           </div>
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('认证') }}</span>
             <span class="text-xs text-slate-500">
               <span v-if="host.credentialId" class="text-purple-600 font-medium"><i class="fas fa-id-card text-purple-400 mr-1"></i>{{ host.credentialName || $t('已保存凭据') }}</span>

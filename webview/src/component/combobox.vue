@@ -435,12 +435,12 @@ export default toNative(Combobox)
     </template>
 
     <template #search-hint>
-      <div v-if="compact" class="select-search-header">
+      <div v-if="compact" class="select-search">
         <input
           ref="inputRef"
           v-model="searchQuery"
           v-bind="inputAttrs"
-          class="page-search-input w-full pl-3"
+          class="search-input w-full pl-3"
           :placeholder="compactSearchLabel"
           :aria-label="compactSearchLabel"
           @input="handleInput"

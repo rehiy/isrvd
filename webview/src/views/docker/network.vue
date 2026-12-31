@@ -101,7 +101,7 @@ export default toNative(NetworkDetail)
         <div v-if="detailData.containers && detailData.containers.length > 0" class="border-x border-b border-slate-200 rounded-b-xl overflow-hidden">
           <table class="w-full">
             <thead>
-              <tr class="data-table-heading">
+              <tr class="data-table-head">
                 <th class="th-sm">{{ $t('名称') }}</th>
                 <th class="th-sm">IPv4</th>
                 <th class="th-sm">{{ $t('MAC 地址') }}</th>

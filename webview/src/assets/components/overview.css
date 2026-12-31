@@ -1,0 +1,172 @@
+/* 资源概览 */
+
+@layer components {
+  .stat-loading { @apply flex items-center justify-center py-10; }
+  .stat-empty { @apply flex items-center gap-3 py-6 px-4 rounded-xl bg-slate-50; }
+
+  .stat-card {
+    @apply rounded-xl border border-slate-200 p-4 hover:shadow-md transition-shadow flex items-center gap-3;
+  }
+
+  /* 资源概览布局 */
+  .stat-grid { @apply grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4; }
+
+  .stat-page {
+    @apply min-h-[calc(100dvh-4rem)];
+    background: var(--stat-page-bg, var(--color-slate-50));
+  }
+
+  .stat-panel {
+    @apply min-w-0 border-slate-200/70 bg-white p-4 shadow-xs sm:p-5;
+  }
+
+  .stat-header {
+    @apply flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3;
+  }
+
+  .stat-heading {
+    @apply flex min-w-0 items-center gap-2.5;
+  }
+
+  .stat-title {
+    @apply text-sm font-semibold text-slate-800;
+  }
+
+  /* 资源指标统一使用主色，仅在占用率越过阈值时切换为警告/危险色 */
+  .level-warn   { --level-color: var(--color-amber-600); }
+  .level-danger { --level-color: var(--color-red-600); }
+
+  /* 主机指标和速率 */
+  .stat-panel .stat-card {
+    @apply border-slate-200/70 bg-slate-50/60;
+  }
+
+  .stat-value-lg {
+    @apply text-2xl font-semibold leading-tight tracking-tight text-slate-900 tabular-nums;
+  }
+
+  .stat-status {
+    @apply flex w-fit items-center gap-2 rounded-lg border border-slate-200/70 bg-slate-50 px-2.5 py-1.5 text-slate-600;
+  }
+
+  /* 主机详情：dl 内以 div 包裹 dt / dd */
+  .stat-list {
+    @apply mt-2 divide-y divide-slate-100 text-sm;
+  }
+
+  .stat-list > div {
+    @apply grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-1.5;
+  }
+
+  .stat-list dt {
+    @apply text-slate-500;
+  }
+
+  .stat-list dd {
+    @apply text-right font-medium text-slate-800;
+  }
+
+  .stat-icon-level {
+    @apply text-sm;
+    color: var(--level-color, var(--color-primary-600));
+    background: color-mix(in srgb, var(--level-color, var(--color-primary-600)) 10%, transparent);
+  }
+
+  .stat-unit {
+    @apply ml-1 text-xs font-medium tracking-normal text-slate-500;
+  }
+
+  .stat-rate {
+    @apply flex items-center gap-1;
+  }
+
+  .stat-rate-arrow {
+    @apply inline-grid w-4 shrink-0 place-items-center text-xs font-normal leading-none;
+  }
+
+  /* 服务类型配色 */
+  .stat-orange {
+    --stat-color: var(--color-orange-600);
+    --stat-tint: var(--color-orange-50);
+  }
+
+  .stat-indigo {
+    --stat-color: var(--color-indigo-600);
+    --stat-tint: var(--color-indigo-50);
+  }
+
+  .stat-blue {
+    --stat-color: var(--color-blue-600);
+    --stat-tint: var(--color-blue-50);
+  }
+
+  .stat-cyan {
+    --stat-color: var(--color-cyan-600);
+    --stat-tint: var(--color-cyan-50);
+  }
+
+  /* 服务摘要 */
+  .stat-icon {
+    @apply text-sm;
+    color: var(--stat-color, var(--color-primary-600));
+    background: var(--stat-tint, var(--color-primary-50));
+  }
+
+  .stat-label {
+    @apply mb-1 text-xs text-slate-500;
+  }
+
+  .stat-value {
+    @apply truncate text-lg font-semibold leading-tight text-slate-800 tabular-nums;
+  }
+
+  .stat-summary {
+    @apply grid grid-cols-2 gap-x-10 gap-y-3 sm:grid-cols-4;
+  }
+
+  .stat-summary > div {
+    @apply relative flex min-w-0 items-baseline justify-between gap-2;
+  }
+
+  .stat-summary > div:not(:nth-child(4n + 1))::before {
+    @apply pointer-events-none absolute -start-5 top-1/2 h-3.5 w-px -translate-y-1/2 bg-slate-300;
+    content: '';
+  }
+
+  .stat-summary > div:nth-child(4n + 3)::before {
+    @apply max-sm:hidden;
+  }
+
+  .stat-summary dt {
+    @apply inline-flex min-w-0 items-center gap-2 text-xs text-slate-500;
+  }
+
+  .stat-summary dt i {
+    @apply text-slate-400;
+  }
+
+  .stat-summary dd {
+    @apply shrink-0 text-sm font-semibold tabular-nums text-slate-700;
+  }
+
+  /* 节点切换 */
+  .node-card {
+    @apply relative min-w-0 rounded-lg border border-slate-200/70 bg-slate-50/60 p-3.5;
+  }
+
+  .node-card[aria-current="true"] {
+    @apply border-primary-200 bg-primary-50/40 sm:col-span-2;
+  }
+
+  .node-card:only-child {
+    @apply col-span-full;
+  }
+
+  .node-metrics {
+    @apply mt-3 grid grid-cols-2 gap-3 border-t border-slate-200/70 pt-3;
+  }
+
+  .node-card[aria-current="true"] .node-metrics {
+    @apply sm:grid-cols-4;
+  }
+}

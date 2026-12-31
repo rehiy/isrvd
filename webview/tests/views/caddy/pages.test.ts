@@ -145,11 +145,11 @@ describe('views/caddy', () => {
             await flushPromises()
             const emptyState = wrapper.get('.card-body > .empty-state')
             expect(emptyState.get('.empty-state-title').text()).toBe('暂无证书')
-            expect(emptyState.get('.empty-state-description[role="status"]').text()).toBe(message)
+            expect(emptyState.get('.empty-state-desc[role="status"]').text()).toBe(message)
             await refresh.trigger('click')
             await flushPromises()
             expect(wrapper.find('[role="status"]').exists()).toBe(false)
-            expect(wrapper.get('.card-body > .empty-state .empty-state-description').text()).toBe('点击「新建证书」开始创建')
+            expect(wrapper.get('.card-body > .empty-state .empty-state-desc').text()).toBe('点击「新建证书」开始创建')
         } finally {
             wrapper.unmount()
             vi.restoreAllMocks()

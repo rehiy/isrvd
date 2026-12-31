@@ -233,8 +233,8 @@ export default toNative(PluginConfigPanel)
         <label class="form-label">{{ $t('插件配置') }}</label>
       </div>
       <div class="flex items-center gap-2">
-        <button v-if="canAddPreset" type="button" class="btn-panel-toggle" :class="showPluginPanel ? 'btn-panel-toggle-active' : 'btn-panel-toggle-inactive'" @click="openPluginPanel"><i class="fas fa-puzzle-piece mr-1"></i>{{ $t('添加插件') }}</button>
-        <button v-if="canImport" type="button" class="btn-panel-toggle" :class="showImportPanel ? 'btn-panel-toggle-active' : 'btn-panel-toggle-inactive'" @click="openImportPanel"><i class="fas fa-file-import mr-1"></i>{{ $t('从路由导入') }}</button>
+        <button v-if="canAddPreset" type="button" class="btn-choice btn-choice-sm" :class="showPluginPanel ? 'btn-choice-active' : 'btn-choice-inactive'" @click="openPluginPanel"><i class="fas fa-puzzle-piece mr-1"></i>{{ $t('添加插件') }}</button>
+        <button v-if="canImport" type="button" class="btn-choice btn-choice-sm" :class="showImportPanel ? 'btn-choice-active' : 'btn-choice-inactive'" @click="openImportPanel"><i class="fas fa-file-import mr-1"></i>{{ $t('从路由导入') }}</button>
       </div>
     </div>
 

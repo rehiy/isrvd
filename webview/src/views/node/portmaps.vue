@@ -106,7 +106,7 @@ export default toNative(NodePortMaps)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('端口转发') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('中控监听端口，经隧道转发到节点（TCP / UDP）') }}</p>
+            <p class="subtitle-truncate">{{ $t('中控监听端口，经隧道转发到节点（TCP / UDP）') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -127,7 +127,7 @@ export default toNative(NodePortMaps)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('端口转发') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('节点端口转发') }}</p>
+            <p class="subtitle-truncate">{{ $t('节点端口转发') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -158,7 +158,7 @@ export default toNative(NodePortMaps)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('监听地址') }}</th>
               <th class="w-24 th">{{ $t('协议') }}</th>
               <th class="th">{{ $t('节点') }}</th>
@@ -198,7 +198,7 @@ export default toNative(NodePortMaps)
       <!-- 移动端卡片 -->
       <div class="card-list-mobile">
         <div v-for="item in filteredItems" :key="itemKey(item)" class="card-interactive">
-          <div class="card-info-row">
+          <div class="card-info">
             <div class="list-icon bg-orange-400">
               <i class="fas fa-right-left text-white text-base"></i>
             </div>
@@ -208,16 +208,16 @@ export default toNative(NodePortMaps)
             </div>
           </div>
 
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('协议') }}</span>
             <span class="badge-sm bg-orange-50 text-orange-700">{{ item.proto.toUpperCase() }}</span>
           </div>
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('节点') }}</span>
             <span class="text-xs text-slate-500 min-w-0 flex-1 truncate" :title="item.node.name">{{ item.node.name }}</span>
             <span class="text-xs flex-shrink-0" :class="nodeStatusClass(item)">{{ nodeStatusText(item) }}</span>
           </div>
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('目标地址') }}</span>
             <code class="code-chip bg-slate-100 min-w-0">{{ item.target }}</code>
           </div>

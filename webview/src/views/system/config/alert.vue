@@ -147,10 +147,10 @@ export default toNative(ConfigAlert)
   <div class="max-w-4xl space-y-6">
     <!-- Webhook 通道 -->
     <section class="space-y-4">
-      <div class="config-section-heading">
+      <div class="form-header">
         <div>
-          <h2 class="config-section-title">{{ $t('通知通道') }}</h2>
-          <p class="config-section-description">{{ $t('配置 Webhook 地址与消息格式，资源和应用故障告警均推送到全部通道') }}</p>
+          <h2 class="form-title">{{ $t('通知通道') }}</h2>
+          <p class="form-desc">{{ $t('配置 Webhook 地址与消息格式，资源和应用故障告警均推送到全部通道') }}</p>
         </div>
       </div>
       <div v-if="config.draft.notify.webhooks.length === 0" class="empty-note">{{ $t('暂无通知通道，点击下方按钮开始配置') }}</div>
@@ -158,7 +158,7 @@ export default toNative(ConfigAlert)
         <div v-for="(hook, index) in config.draft.notify.webhooks" :key="index" class="panel-frame">
           <div class="card-body space-y-4">
             <div class="flex items-center justify-between">
-              <span class="config-section-title">{{ $t('通道') }} {{ index + 1 }}</span>
+              <span class="form-title">{{ $t('通道') }} {{ index + 1 }}</span>
               <button type="button" class="btn-icon btn-icon-red" :title="$t('删除通道')" @click="config.draft.notify.webhooks.splice(index, 1)">
                 <i class="fas fa-trash text-xs"></i>
               </button>
@@ -206,10 +206,10 @@ export default toNative(ConfigAlert)
 
     <!-- 应用故障告警 -->
     <section class="space-y-4">
-      <div class="config-section-heading">
+      <div class="form-header">
         <div>
-          <h2 class="config-section-title">{{ $t('应用故障告警') }}</h2>
-          <p class="config-section-description">{{ $t('独立检测容器与网关证书，计划任务失败时立即通知') }}</p>
+          <h2 class="form-title">{{ $t('应用故障告警') }}</h2>
+          <p class="form-desc">{{ $t('独立检测容器与网关证书，计划任务失败时立即通知') }}</p>
         </div>
       </div>
       <ToggleCard v-model="config.draft.notify.events.containerEnabled" :label="$t('容器故障')" :desc="$t('异常退出、内存不足、健康检查失败、持续重启及频繁重启；恢复后通知')">
@@ -249,10 +249,10 @@ export default toNative(ConfigAlert)
 
     <!-- 资源告警规则 -->
     <section class="space-y-4">
-      <div class="config-section-heading">
+      <div class="form-header">
         <div>
-          <h2 class="config-section-title">{{ $t('资源告警规则') }}</h2>
-          <p class="config-section-description">{{ $t('资源阈值与持续次数，命中后触发推送') }}</p>
+          <h2 class="form-title">{{ $t('资源告警规则') }}</h2>
+          <p class="form-desc">{{ $t('资源阈值与持续次数，命中后触发推送') }}</p>
         </div>
       </div>
       <div v-if="config.draft.notify.rules.length === 0" class="empty-note">{{ $t('暂无规则，点击下方按钮添加') }}</div>
@@ -260,7 +260,7 @@ export default toNative(ConfigAlert)
         <div v-for="(rule, index) in config.draft.notify.rules" :key="index" class="panel-frame">
           <div class="card-body space-y-4">
             <div class="flex items-center justify-between">
-              <span class="config-section-title">{{ $t('规则') }} {{ index + 1 }}</span>
+              <span class="form-title">{{ $t('规则') }} {{ index + 1 }}</span>
               <button type="button" class="btn-icon btn-icon-red" :title="$t('删除规则')" @click="config.draft.notify.rules.splice(index, 1)">
                 <i class="fas fa-trash text-xs"></i>
               </button>

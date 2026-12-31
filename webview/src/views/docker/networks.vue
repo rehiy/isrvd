@@ -111,7 +111,7 @@ export default toNative(Networks)
           </div>
           <div>
             <h1 class="title-text">{{ $t('网络') }}</h1>
-            <p class="title-subtitle">{{ $t('管理 Docker 网络，配置容器间通信') }}</p>
+            <p class="subtitle">{{ $t('管理 Docker 网络，配置容器间通信') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -132,7 +132,7 @@ export default toNative(Networks)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('网络') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('管理容器网络') }}</p>
+            <p class="subtitle-truncate">{{ $t('管理容器网络') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -161,7 +161,7 @@ export default toNative(Networks)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('名称') }}</th>
               <th class="w-24 th">{{ $t('驱动') }}</th>
               <th class="th">{{ $t('子网') }}</th>
@@ -205,7 +205,7 @@ export default toNative(Networks)
       <div class="card-list-mobile">
         <div v-for="net in filteredNetworks" :key="net.id" class="card-interactive">
           <!-- 顶部：网络信息和图标 -->
-          <div class="card-info-row">
+          <div class="card-info">
             <div class="list-icon bg-purple-400">
               <i class="fas fa-network-wired text-white text-base"></i>
             </div>
@@ -217,16 +217,16 @@ export default toNative(Networks)
           </div>
 
           <!-- 驱动 / 范围 -->
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('驱动') }}</span>
             <span class="badge-sm bg-purple-50 text-purple-700">{{ net.driver }}</span>
           </div>
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('范围') }}</span>
             <span class="text-xs text-slate-500">{{ net.scope }}</span>
           </div>
 
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('子网') }}</span>
             <code class="font-mono text-xs text-slate-500">{{ net.subnet || '-' }}</code>
           </div>

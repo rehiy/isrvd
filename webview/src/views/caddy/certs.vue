@@ -130,7 +130,7 @@ export default toNative(CaddyCerts)
       <div class="toolbar-desktop">
         <div class="title-group">
           <div class="page-icon bg-cyan-500"><i class="fas fa-certificate text-white"></i></div>
-          <div class="min-w-0"><h1 class="title-text">{{ $t('SSL 证书') }}</h1><p class="title-subtitle-truncate">{{ $t('管理 Caddy 证书来源：文件、PEM、自动签发；已签发证书只读') }}</p></div>
+          <div class="min-w-0"><h1 class="title-text">{{ $t('SSL 证书') }}</h1><p class="subtitle-truncate">{{ $t('管理 Caddy 证书来源：文件、PEM、自动签发；已签发证书只读') }}</p></div>
         </div>
         <div class="action-group">
           <PageSearch v-model="searchText" search-key="caddy-certs" :placeholder="$t('请输入搜索关键词...')" focus-color="cyan" type-to-search />
@@ -144,7 +144,7 @@ export default toNative(CaddyCerts)
           <div class="page-icon bg-cyan-500"><i class="fas fa-certificate text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('SSL 证书') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('管理证书来源') }}</p>
+            <p class="subtitle-truncate">{{ $t('管理证书来源') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -167,7 +167,7 @@ export default toNative(CaddyCerts)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('主体') }}</th>
               <th class="th">{{ $t('来源') }}</th>
               <th class="th">{{ $t('签发机构') }}</th>
@@ -212,7 +212,7 @@ export default toNative(CaddyCerts)
       <!-- 移动端卡片 -->
       <div class="card-list-mobile">
         <div v-for="cert in filteredCerts" :key="cert.key || cert.subject" class="card-interactive">
-          <div class="card-info-row">
+          <div class="card-info">
             <div class="list-icon bg-cyan-400">
               <i class="fas fa-certificate text-white text-base"></i>
             </div>
@@ -222,15 +222,15 @@ export default toNative(CaddyCerts)
             </div>
           </div>
 
-          <div v-if="cert.issuer" class="card-prop-row">
+          <div v-if="cert.issuer" class="card-prop">
             <span class="prop-label">{{ $t('签发机构') }}</span>
             <span class="text-xs text-slate-500">{{ cert.issuer }}</span>
           </div>
-          <div v-if="cert.notAfter" class="card-prop-row">
+          <div v-if="cert.notAfter" class="card-prop">
             <span class="prop-label">{{ $t('有效期') }}</span>
             <span :class="certExpireClass(cert.notAfter)" class="text-xs">{{ certExpireLabel(cert.notAfter, $t) }}</span>
           </div>
-          <div v-if="cert.tags && cert.tags.length" class="card-prop-row-start">
+          <div v-if="cert.tags && cert.tags.length" class="card-prop-start">
             <span class="prop-label-start">{{ $t('标签') }}</span>
             <span class="flex flex-wrap gap-1">
               <span v-for="tag in cert.tags" :key="tag" class="inline-block text-xs px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600">{{ tag }}</span>
@@ -253,7 +253,7 @@ export default toNative(CaddyCerts)
       </div>
     </template>
     <PageState v-else icon="fa-certificate" :title="certs.length === 0 ? $t('暂无证书') : $t('未找到匹配证书')">
-      <p class="empty-state-description" :role="emptyStateWarning ? 'status' : undefined">{{ emptyStateWarning || (certs.length === 0 ? $t('点击「新建证书」开始创建') : $t('尝试更换关键词或清空搜索条件')) }}</p>
+      <p class="empty-state-desc" :role="emptyStateWarning ? 'status' : undefined">{{ emptyStateWarning || (certs.length === 0 ? $t('点击「新建证书」开始创建') : $t('尝试更换关键词或清空搜索条件')) }}</p>
     </PageState>
   </div>
 

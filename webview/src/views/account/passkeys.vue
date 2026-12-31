@@ -196,7 +196,7 @@ export default toNative(AccountPasskeys)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">Passkey</h1>
-            <p class="title-subtitle-truncate">{{ $t('绑定或移除用于免密登录的 Passkey') }}</p>
+            <p class="subtitle-truncate">{{ $t('绑定或移除用于免密登录的 Passkey') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -213,7 +213,7 @@ export default toNative(AccountPasskeys)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">Passkey</h1>
-            <p class="title-subtitle-truncate">{{ $t('绑定或移除用于免密登录的 Passkey') }}</p>
+            <p class="subtitle-truncate">{{ $t('绑定或移除用于免密登录的 Passkey') }}</p>
           </div>
         </div>
         <button v-if="canRegister" type="button" class="btn btn-purple btn-square shrink-0" :title="$t('绑定新 Passkey')" :aria-label="$t('绑定新 Passkey')" :disabled="passkeyLoading" @click="openRegisterDialog">
@@ -238,7 +238,7 @@ export default toNative(AccountPasskeys)
         <div class="card-table card-table-desktop">
           <table class="data-table">
             <thead>
-              <tr class="data-table-heading">
+              <tr class="data-table-head">
                 <th class="th">{{ $t('凭证名称') }}</th>
                 <th class="th">{{ $t('创建时间') }}</th>
                 <th v-if="canRename || canDelete" class="w-28 th-right">{{ $t('操作') }}</th>
@@ -271,7 +271,7 @@ export default toNative(AccountPasskeys)
         </div>
         <div class="card-list-mobile">
           <div v-for="cred in filteredCredentials" :key="cred.idBase64" class="card-interactive">
-            <div class="card-info-row">
+            <div class="card-info">
               <div class="list-icon bg-purple-400">
                 <i class="fas fa-fingerprint text-white"></i>
               </div>

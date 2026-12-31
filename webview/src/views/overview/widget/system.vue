@@ -302,15 +302,15 @@ export default toNative(SystemOverview)
   <section class="space-y-4">
     <slot name="summary" :reading="currentReading" :network="currentReading ? networkRates : null" />
     <SystemUpdater :self-container="selfContainer" />
-    <div v-if="!$slots.summary" class="card resource-panel">
-      <div class="resource-section-header">
-        <div class="resource-section-heading max-w-full">
-          <div class="row-icon resource-section-icon">
+    <div v-if="!$slots.summary" class="card stat-panel">
+      <div class="stat-header">
+        <div class="stat-heading max-w-full">
+          <div class="row-icon stat-icon">
             <i class="fas fa-server"></i>
           </div>
           <div class="min-w-0">
             <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <h2 class="resource-section-title">{{ $t('当前主机') }}</h2>
+              <h2 class="stat-title">{{ $t('当前主机') }}</h2>
               <span class="truncate text-sm text-slate-600" :title="system?.hostName">{{ system?.hostName || '—' }}</span>
             </div>
             <p v-if="system" class="text-xs text-slate-500 truncate mt-0.5">
@@ -318,7 +318,7 @@ export default toNative(SystemOverview)
             </p>
           </div>
         </div>
-        <div class="resource-host-status text-xs tabular-nums">
+        <div class="stat-status text-xs tabular-nums">
           <span v-if="currentReading === undefined">{{ $t('加载中...') }}</span>
           <span v-else-if="currentReading === null" class="text-amber-700">{{ $t('采样失败') }}</span>
           <template v-else>
@@ -329,29 +329,29 @@ export default toNative(SystemOverview)
         </div>
       </div>
 
-      <div class="mt-4 overview-stat-grid">
-        <div v-for="card in statCards" :key="card.label" :class="['stat-card min-w-0', 'resource-metric-' + card.level]">
-          <div class="page-icon resource-metric-icon">
+      <div class="mt-4 stat-grid">
+        <div v-for="card in statCards" :key="card.label" :class="['stat-card min-w-0', 'level-' + card.level]">
+          <div class="page-icon stat-icon-level">
             <i :class="['fas', card.icon]"></i>
           </div>
           <div class="min-w-0 flex-1">
             <p class="text-xs font-medium text-slate-500">{{ $t(card.label) }}</p>
             <p
-              class="resource-metric-value mt-1"
-              :class="{ 'resource-rate': card.hasRates }"
+              class="stat-value-lg mt-1"
+              :class="{ 'stat-rate': card.hasRates }"
             >
-              <span v-if="card.hasRates" class="resource-rate-arrow">↓</span>
-              <span class="truncate">{{ card.value }}<span v-if="card.unit" class="resource-metric-unit">{{ card.unit }}</span></span>
+              <span v-if="card.hasRates" class="stat-rate-arrow">↓</span>
+              <span class="truncate">{{ card.value }}<span v-if="card.unit" class="stat-unit">{{ card.unit }}</span></span>
             </p>
             <p
               class="text-xs text-slate-500 mt-1 truncate tabular-nums" :title="card.detail"
-              :class="{ 'resource-rate': card.hasRates }"
+              :class="{ 'stat-rate': card.hasRates }"
             >
-              <span v-if="card.hasRates" class="resource-rate-arrow">↑</span>
+              <span v-if="card.hasRates" class="stat-rate-arrow">↑</span>
               <span class="truncate">{{ card.detail }}</span>
             </p>
             <div
-              class="resource-meter mt-2.5" :class="{ 'resource-meter-split': card.receivedShare !== null }"
+              class="meter mt-2.5" :class="{ 'meter-split': card.receivedShare !== null }"
               :title="card.receivedShare !== null ? $t('深色为下行占比，浅色为上行占比') : undefined" aria-hidden="true"
             >
               <span :style="{ '--meter-width': resourceMeterWidth(card.receivedShare ?? card.percent) }"></span>
@@ -362,16 +362,16 @@ export default toNative(SystemOverview)
     </div>
 
     <div class="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-      <div class="card resource-panel flex flex-col">
-        <div class="resource-section-header shrink-0">
-          <div class="resource-section-heading">
-            <span class="row-icon resource-section-icon"><i class="fas fa-wave-square"></i></span>
-            <h2 class="resource-section-title">{{ $t('资源趋势') }}</h2>
+      <div class="card stat-panel flex flex-col">
+        <div class="stat-header shrink-0">
+          <div class="stat-heading">
+            <span class="row-icon stat-icon"><i class="fas fa-wave-square"></i></span>
+            <h2 class="stat-title">{{ $t('资源趋势') }}</h2>
           </div>
           <div class="ml-auto flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:w-auto sm:justify-end sm:gap-x-6">
             <div class="flex shrink-0 items-center gap-3 text-xs text-slate-400">
-              <span class="monitor-series"><i class="monitor-series-dot" :style="{ '--series-color': cpuColor }" aria-hidden="true"></i>CPU</span>
-              <span class="monitor-series"><i class="monitor-series-dot" :style="{ '--series-color': memoryColor }" aria-hidden="true"></i>{{ $t('内存') }}</span>
+              <span class="metric-series"><i class="metric-dot" :style="{ '--series-color': cpuColor }" aria-hidden="true"></i>CPU</span>
+              <span class="metric-series"><i class="metric-dot" :style="{ '--series-color': memoryColor }" aria-hidden="true"></i>{{ $t('内存') }}</span>
             </div>
             <div class="tab-group ml-auto shrink-0">
               <button
@@ -394,11 +394,11 @@ export default toNative(SystemOverview)
         <p v-if="historyState === 'failed' && records.length >= 2" class="mt-2 text-xs text-amber-700">{{ $t('获取监控数据失败') }}</p>
       </div>
 
-      <div class="card resource-panel">
-        <div class="resource-section-header">
-          <div class="resource-section-heading">
-            <span class="row-icon resource-section-icon"><i class="fas fa-circle-info"></i></span>
-            <h2 class="resource-section-title">{{ $t('主机详情') }}</h2>
+      <div class="card stat-panel">
+        <div class="stat-header">
+          <div class="stat-heading">
+            <span class="row-icon stat-icon"><i class="fas fa-circle-info"></i></span>
+            <h2 class="stat-title">{{ $t('主机详情') }}</h2>
           </div>
         </div>
         <dl class="mt-2 divide-y divide-slate-100 text-sm">

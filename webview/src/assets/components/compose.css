@@ -1,0 +1,27 @@
+/* Compose */
+
+@layer components {
+  .compose-toolbar {
+    @apply flex flex-wrap items-center gap-2 min-w-0;
+  }
+
+  .compose-toolbar select.compose-select {
+    @apply min-w-0 flex-1 basis-48;
+  }
+
+  .compose-toolbar > .action-group > .btn {
+    @apply whitespace-nowrap;
+    height: var(--form-control-height);
+  }
+
+  .compose-toolbar > .action-group > .btn-square {
+    width: var(--form-control-height);
+  }
+
+  .compose-grid {
+    --compose-editor-offset: 540px;
+    @variant lg {
+      --compose-editor-offset: 460px;
+    }
+  }
+}

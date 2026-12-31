@@ -147,7 +147,7 @@ describe('views/apisix/widget', () => {
             global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { CodeEditor: true } },
         })
         try {
-            await wrapper.get('button.btn-panel-toggle').trigger('click')
+            await wrapper.get('button.btn-choice-sm').trigger('click')
             const source = wrapper.get('select')
             await source.setValue(route.id)
             await source.setValue(second.id)
@@ -181,7 +181,7 @@ describe('views/apisix/widget', () => {
             global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { CodeEditor: true }, config: { errorHandler: vi.fn() } },
         })
         try {
-            await wrapper.get('button.btn-panel-toggle').trigger('click')
+            await wrapper.get('button.btn-choice-sm').trigger('click')
             const source = wrapper.get('select[aria-label="选择来源路由..."]')
             await source.setValue(other.id)
             await flushPromises()
@@ -241,7 +241,7 @@ describe('views/apisix/widget', () => {
             const pluginToggle = wrapper.get('button[aria-controls$="-plugins"]')
             expect(pluginToggle.attributes('aria-expanded')).toBe('false')
             await pluginToggle.trigger('click')
-            await wrapper.get('button.btn-panel-toggle').trigger('click')
+            await wrapper.get('button.btn-choice-sm').trigger('click')
             expect(wrapper.text()).toContain('limit-count')
             expect(wrapper.text()).not.toContain('cors')
             expect(upstreams).toHaveBeenCalledTimes(2)

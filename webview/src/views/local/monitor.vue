@@ -247,7 +247,7 @@ export default toNative(MonitorPage)
           </div>
           <div>
             <h1 class="title-text">{{ $t('系统监控') }}</h1>
-            <p class="title-subtitle">{{ $t('实时系统资源监控') }}</p>
+            <p class="subtitle">{{ $t('实时系统资源监控') }}</p>
           </div>
         </div>
         <div class="flex items-center gap-3">
@@ -274,7 +274,7 @@ export default toNative(MonitorPage)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('系统监控') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('实时系统资源监控') }}</p>
+            <p class="subtitle-truncate">{{ $t('实时系统资源监控') }}</p>
           </div>
         </div>
       </div>

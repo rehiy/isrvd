@@ -75,7 +75,7 @@ describe('views/node', () => {
             const desktop = wrapper.get('tbody')
             const mobile = wrapper.get('.card-list-mobile')
             const desktopName = desktop.get('tr:first-child td:first-child')
-            const mobileName = mobile.get('.card-info-row')
+            const mobileName = mobile.get('.card-info')
             expect(desktopName.get('.item-title').text()).toBe('中控')
             expect(mobileName.get('.item-title-sm').text()).toBe('中控')
             for (const name of [desktopName, mobileName]) {

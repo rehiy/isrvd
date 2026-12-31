@@ -38,7 +38,7 @@ export default toNative(PageState)
         </div>
         <p class="empty-state-title">{{ title || (failed ? $t('加载失败') : '') }}</p>
         <slot>
-          <p v-if="description" class="empty-state-description">{{ description }}</p>
+          <p v-if="description" class="empty-state-desc">{{ description }}</p>
         </slot>
         <button v-if="retry" type="button" class="btn btn-secondary mt-3" @click="retry()">
           <i class="fas fa-rotate" aria-hidden="true"></i>{{ $t('重试') }}

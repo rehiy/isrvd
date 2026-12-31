@@ -129,7 +129,7 @@ export default toNative(CaddyGlobalConfig)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('全局选项') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('配置 TLS 自动化、日志级别与服务参数') }}</p>
+            <p class="subtitle-truncate">{{ $t('配置 TLS 自动化、日志级别与服务参数') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -151,7 +151,7 @@ export default toNative(CaddyGlobalConfig)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('全局选项') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('TLS、日志与服务参数') }}</p>
+            <p class="subtitle-truncate">{{ $t('TLS、日志与服务参数') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -173,9 +173,9 @@ export default toNative(CaddyGlobalConfig)
       <div class="space-y-6">
         <!-- 证书签发 -->
         <div>
-          <div class="config-section-heading mb-4">
-            <h2 class="config-section-title">{{ $t('证书签发') }}</h2>
-            <p class="config-section-description">{{ $t('配置 ACME 签发、自签证书与按需 TLS') }}</p>
+          <div class="form-header mb-4">
+            <h2 class="form-title">{{ $t('证书签发') }}</h2>
+            <p class="form-desc">{{ $t('配置 ACME 签发、自签证书与按需 TLS') }}</p>
           </div>
           <div class="form-grid form-grid-md mb-4" :class="{ 'opacity-50 pointer-events-none': localCerts }">
             <div>
@@ -210,9 +210,9 @@ export default toNative(CaddyGlobalConfig)
 
         <!-- 系统 -->
         <div>
-          <div class="config-section-heading mb-4">
-            <h2 class="config-section-title">{{ $t('系统') }}</h2>
-            <p class="config-section-description">{{ $t('配置日志级别、输出格式与优雅关闭等待时间') }}</p>
+          <div class="form-header mb-4">
+            <h2 class="form-title">{{ $t('系统') }}</h2>
+            <p class="form-desc">{{ $t('配置日志级别、输出格式与优雅关闭等待时间') }}</p>
           </div>
           <div class="form-grid md:grid-cols-3">
             <div>

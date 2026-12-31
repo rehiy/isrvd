@@ -240,7 +240,7 @@ export default toNative(CaddyBasicAuth)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('基础认证') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('基于用户名 + 密码的路由 HTTP Basic 认证') }}</p>
+            <p class="subtitle-truncate">{{ $t('基于用户名 + 密码的路由 HTTP Basic 认证') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -264,7 +264,7 @@ export default toNative(CaddyBasicAuth)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('基础认证') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('路由 HTTP Basic 认证') }}</p>
+            <p class="subtitle-truncate">{{ $t('路由 HTTP Basic 认证') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -296,7 +296,7 @@ export default toNative(CaddyBasicAuth)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('路由') }}</th>
               <th class="th">{{ $t('转发头') }}</th>
               <th class="th">{{ $t('账号') }}</th>
@@ -375,7 +375,7 @@ export default toNative(CaddyBasicAuth)
       <!-- 移动端卡片 -->
       <div class="card-list-mobile">
         <div v-for="route in filteredRoutes" :key="route.index" class="card-interactive">
-          <div class="card-info-row">
+          <div class="card-info">
             <div class="list-icon bg-cyan-400">
               <i class="fas fa-lock text-white text-base"></i>
             </div>
@@ -385,12 +385,12 @@ export default toNative(CaddyBasicAuth)
             </div>
           </div>
 
-          <div v-if="route.forwardHeader" class="card-prop-row-start">
+          <div v-if="route.forwardHeader" class="card-prop-start">
             <span class="prop-label-start">{{ $t('转发头') }}</span>
             <code class="code-chip bg-slate-100 text-slate-600">{{ route.forwardHeader }}</code>
           </div>
 
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('账号') }}</span>
             <div class="flex min-w-0 flex-wrap gap-1.5">
               <span

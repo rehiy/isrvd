@@ -123,7 +123,7 @@ export default toNative(NodeManage)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('节点管理') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('接入受管机，并切换到节点进行管理') }}</p>
+            <p class="subtitle-truncate">{{ $t('接入受管机，并切换到节点进行管理') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -147,7 +147,7 @@ export default toNative(NodeManage)
           </div>
           <div class="min-w-0">
             <h1 class="title-text whitespace-normal">{{ $t('节点管理') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('接入并管理受管机') }}</p>
+            <p class="subtitle-truncate">{{ $t('接入并管理受管机') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -181,7 +181,7 @@ export default toNative(NodeManage)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('节点') }}</th>
               <th class="w-32 th">{{ $t('状态') }}</th>
               <th class="th">{{ $t('系统') }}</th>
@@ -228,7 +228,7 @@ export default toNative(NodeManage)
       <!-- 移动端卡片 -->
       <div class="card-list-mobile">
         <div v-for="node in filteredNodes" :key="node.id" class="card-interactive">
-          <div class="card-info-row">
+          <div class="card-info">
             <div class="list-icon bg-orange-400">
               <i class="fas text-white text-base" :class="node.id ? 'fa-server' : 'fa-sitemap'"></i>
             </div>
@@ -238,12 +238,12 @@ export default toNative(NodeManage)
             </div>
           </div>
 
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('状态') }}</span>
             <span class="text-xs" :class="node.statusClass">{{ node.statusLabel }}</span>
             <i v-if="node.featureHint" class="fas fa-triangle-exclamation text-amber-500 text-xs ml-1.5" :title="node.featureHint"></i>
           </div>
-          <div v-for="(value, label) in { '系统': node.platform, '版本': node.version, '延迟': node.latency, '创建时间': node.createdAt }" :key="label" class="card-prop-row">
+          <div v-for="(value, label) in { '系统': node.platform, '版本': node.version, '延迟': node.latency, '创建时间': node.createdAt }" :key="label" class="card-prop">
             <span class="prop-label">{{ $t(label) }}</span>
             <span class="text-xs text-slate-500">{{ value }}</span>
           </div>

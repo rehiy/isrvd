@@ -1,0 +1,83 @@
+/* 表单与搜索 */
+
+@layer components {
+  /* 配置页子分组标题：紧凑色带区分分组，避免与页面 toolbar 争夺层级 */
+  .form-header {
+    @apply border-l-2 border-indigo-500 rounded-r-lg bg-indigo-50/70 px-3 py-2.5;
+  }
+  .form-title { @apply text-sm font-semibold text-slate-700; }
+  .form-desc { @apply mt-0.5 text-xs text-slate-500; }
+
+  /* 字段 label */
+  .form-label {
+    @apply block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1;
+  }
+
+  .form-help { @apply mt-1 text-xs text-slate-500; }
+
+  .form-divider { @apply border-t border-slate-200; }
+
+  .form-grid { @apply grid grid-cols-1 gap-4; }
+  .form-grid-sm { @apply sm:grid-cols-2; }
+  .form-grid-md { @apply md:grid-cols-2; }
+
+  .form-disclosure {
+    @apply flex w-full cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 transition-colors;
+    @apply hover:border-slate-300 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500;
+  }
+
+  .form-disclosure[aria-expanded="true"] {
+    @apply border-primary-200 bg-primary-50 text-primary-700 hover:border-primary-300 hover:bg-primary-100;
+  }
+
+  .form-disclosure > i:first-child {
+    @apply w-4 shrink-0 text-center;
+  }
+
+  .form-disclosure > .fa-chevron-down {
+    @apply ms-auto shrink-0 text-xs motion-safe:transition-transform;
+  }
+
+  .form-disclosure[aria-expanded="true"] > .fa-chevron-down {
+    @apply rotate-180;
+  }
+
+  /* 文本输入框 */
+  .input {
+    @apply w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl;
+    @apply placeholder:text-slate-400 text-slate-700;
+    @apply hover:border-slate-300;
+  }
+
+  /* 标准单行表单尺寸；多行输入以及紧凑工具栏控件不在此列。 */
+  :where(input.input, select.input, .form-disclosure, .form-control),
+  input.input + .btn {
+    height: var(--form-control-height);
+  }
+
+  /* checkbox / radio label 包裹层 */
+  .check-label {
+    @apply flex items-center gap-2 cursor-pointer select-none w-fit;
+  }
+
+  /* 单选模式 / 来源选择卡片 */
+  .option-card          { @apply text-left rounded-xl border p-3 transition-colors; }
+  .option-card-inactive { @apply border-slate-200 bg-white text-slate-600 hover:border-slate-300; }
+  .option-card-disabled { @apply border-slate-200 bg-slate-50 text-slate-300 cursor-not-allowed; }
+  .option-card-icon     { @apply w-8 h-8 rounded-lg flex items-center justify-center; }
+
+  /* 页面搜索框 */
+  .search-input {
+    @apply h-9 pl-8 pr-3 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:border-transparent;
+  }
+
+  /* 移动端搜索栏容器（桌面端隐藏） */
+  .mobile-search {
+    @apply md:hidden px-4 py-2 border-b border-slate-100;
+  }
+
+  /* 搜索栏放在工具栏内时抵消其内边距，贴齐左右与底边 */
+  .page-toolbar > .mobile-search {
+    @apply -mx-4 -mb-3 border-b-0;
+  }
+}

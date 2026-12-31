@@ -129,7 +129,7 @@ export default toNative(Upstreams)
           </div>
           <div>
             <h1 class="title-text">{{ $t('上游') }}</h1>
-            <p class="title-subtitle">{{ $t('管理可复用的后端上游对象与负载均衡策略') }}</p>
+            <p class="subtitle">{{ $t('管理可复用的后端上游对象与负载均衡策略') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -150,7 +150,7 @@ export default toNative(Upstreams)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('上游') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('管理可复用上游对象') }}</p>
+            <p class="subtitle-truncate">{{ $t('管理可复用上游对象') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -176,7 +176,7 @@ export default toNative(Upstreams)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('名称') }}</th>
               <th class="th">{{ $t('策略') }}</th>
               <th class="th">{{ $t('节点') }}</th>
@@ -220,7 +220,7 @@ export default toNative(Upstreams)
 
       <div class="card-list-mobile">
         <div v-for="upstream in filteredUpstreams" :key="upstream.id" class="card-interactive">
-          <div class="card-info-row">
+          <div class="card-info">
             <div class="list-icon bg-emerald-400">
               <i class="fas fa-diagram-project text-white text-base"></i>
             </div>
@@ -230,19 +230,19 @@ export default toNative(Upstreams)
             </div>
           </div>
 
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('策略') }}</span>
             <span class="text-xs text-slate-600">{{ upstream.type || '-' }}</span>
           </div>
-          <div v-if="upstream.type === 'chash' && upstream.key" class="card-prop-row">
+          <div v-if="upstream.type === 'chash' && upstream.key" class="card-prop">
             <span class="prop-label">{{ $t('哈希') }}</span>
             <span class="text-xs text-slate-500 break-all">{{ upstream.hash_on }}: {{ upstream.key }}</span>
           </div>
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('节点') }}</span>
             <span class="text-xs text-slate-600 break-all">{{ getUpstreamNodes(upstream) }}</span>
           </div>
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('创建') }}</span>
             <span class="text-xs text-slate-500">{{ formatTs(upstream.create_time) }}</span>
           </div>

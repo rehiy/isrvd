@@ -17,10 +17,10 @@ export default toNative(ConfigAuth)
   <div class="max-w-4xl space-y-6">
     <!-- 密码登录 -->
     <section class="space-y-4">
-      <div class="config-section-heading">
+      <div class="form-header">
         <div>
-          <h2 class="config-section-title">{{ $t('密码登录') }}</h2>
-          <p class="config-section-description">{{ $t('密码登录开关') }}</p>
+          <h2 class="form-title">{{ $t('密码登录') }}</h2>
+          <p class="form-desc">{{ $t('密码登录开关') }}</p>
         </div>
       </div>
       <ToggleCard v-model="config.draft.password.disabled" :label="$t('禁用密码登录')" :desc="$t('禁用后仅允许 Passkey、OIDC 或代理 Header 登录；请确保已配置至少一种可用的替代方式')" />
@@ -35,10 +35,10 @@ export default toNative(ConfigAuth)
 
     <!-- Passkey -->
     <section class="space-y-4">
-      <div class="config-section-heading">
+      <div class="form-header">
         <div>
-          <h2 class="config-section-title">Passkey</h2>
-          <p class="config-section-description">{{ $t('WebAuthn/FIDO2 登录') }}</p>
+          <h2 class="form-title">Passkey</h2>
+          <p class="form-desc">{{ $t('WebAuthn/FIDO2 登录') }}</p>
         </div>
       </div>
       <ToggleCard v-model="config.draft.passkey.enabled" :label="$t('启用 Passkey 登录')" :desc="$t('使用 WebAuthn/FIDO2 进行无密码登录')" />
@@ -74,10 +74,10 @@ export default toNative(ConfigAuth)
 
     <!-- OIDC -->
     <section class="space-y-4">
-      <div class="config-section-heading">
+      <div class="form-header">
         <div>
-          <h2 class="config-section-title">OIDC</h2>
-          <p class="config-section-description">{{ $t('单点登录 Provider 参数') }}</p>
+          <h2 class="form-title">OIDC</h2>
+          <p class="form-desc">{{ $t('单点登录 Provider 参数') }}</p>
         </div>
       </div>
       <ToggleCard v-model="config.draft.oidc.enabled" :label="$t('启用 OIDC 登录')" :desc="$t('使用 OpenID Connect 进行单点登录')" />
@@ -134,10 +134,10 @@ export default toNative(ConfigAuth)
 
     <!-- 代理 Header 登录 -->
     <section class="space-y-4">
-      <div class="config-section-heading">
+      <div class="form-header">
         <div>
-          <h2 class="config-section-title">{{ $t('代理 Header 登录') }}</h2>
-          <p class="config-section-description">{{ $t('从上游代理 Header 读取用户名') }}</p>
+          <h2 class="form-title">{{ $t('代理 Header 登录') }}</h2>
+          <p class="form-desc">{{ $t('从上游代理 Header 读取用户名') }}</p>
         </div>
       </div>
       <ToggleCard v-model="config.draft.tha.enabled" :label="$t('启用代理 Header 登录')" :desc="$t('开启后使用上游代理传入的用户名 Header')" />

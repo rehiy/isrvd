@@ -125,8 +125,8 @@ export default toNative(NodePortMapModal)
       <div>
         <label class="form-label">{{ $t('协议') }}</label>
         <div class="flex gap-2">
-          <button type="button" class="btn-proto" :class="proto === 'tcp' ? 'btn-proto-active' : 'btn-proto-inactive'" @click="proto = 'tcp'">TCP</button>
-          <button type="button" class="btn-proto" :class="proto === 'udp' ? 'btn-proto-active' : 'btn-proto-inactive'" @click="proto = 'udp'">UDP</button>
+          <button type="button" class="btn-choice" :class="proto === 'tcp' ? 'btn-choice-active' : 'btn-choice-inactive'" @click="proto = 'tcp'">TCP</button>
+          <button type="button" class="btn-choice" :class="proto === 'udp' ? 'btn-choice-active' : 'btn-choice-inactive'" @click="proto = 'udp'">UDP</button>
         </div>
       </div>
 

@@ -1,0 +1,61 @@
+/* 启动页与工作台 */
+
+@layer components {
+  .app-shell {
+    @apply relative min-h-dvh;
+    background-color: var(--shell-canvas, var(--color-white));
+  }
+
+  .app-shell::before {
+    content: '';
+    @apply pointer-events-none fixed inset-0 z-0;
+    background: var(--shell-ambient, none);
+  }
+
+  .app-boot {
+    @apply relative z-10 flex min-h-dvh items-center justify-center;
+    background:
+      radial-gradient(38rem 22rem at 50% 35%, var(--login-orb-primary, rgb(14 165 233 / 10%)), transparent 72%),
+      var(--login-canvas, var(--shell-canvas));
+  }
+
+  /* 静态首屏与 Vue 启动页共用网格，避免挂载时背景切换。 */
+  .app-boot::before {
+    content: '';
+    @apply absolute inset-0 pointer-events-none;
+    background-image:
+      linear-gradient(to right, var(--login-grid-line, rgb(14 116 144 / 6%)) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--login-grid-line, rgb(14 116 144 / 6%)) 1px, transparent 1px);
+    background-size: 36px 36px;
+    mask-image: radial-gradient(ellipse 65% 55% at 50% 50%, #000 15%, transparent 75%);
+  }
+
+  .app-workspace {
+    @apply relative z-10;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* 顶栏和侧栏依赖视口定位，祖先不能使用 transform。 */
+    .app-workspace {
+      animation: fadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
+  .app-header {
+    border-bottom: 1px solid var(--shell-border-color, rgb(203 213 225 / 55%));
+  }
+
+  .app-brand {
+    @apply relative;
+    border-bottom: 1px solid var(--shell-border-color, rgb(203 213 225 / 55%));
+  }
+
+  .app-footer {
+    border-top: 1px solid var(--shell-border-color, rgb(203 213 225 / 55%));
+  }
+
+  .app-main {
+    background-color: var(--shell-main-bg, var(--color-white));
+    border-color: var(--shell-border-color, rgb(203 213 225 / 55%));
+  }
+}

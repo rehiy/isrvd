@@ -81,12 +81,12 @@ export default toNative(DockerOverview)
 <template>
   <div>
     <!-- Loading -->
-    <div v-if="loading" :class="compact ? 'flex items-center gap-2 py-1' : 'overview-loading'">
+    <div v-if="loading" :class="compact ? 'flex items-center gap-2 py-1' : 'stat-loading'">
       <div class="spinner-md"></div>
       <span class="text-slate-400 text-sm">{{ $t('加载中...') }}</span>
     </div>
 
-    <dl v-else-if="info && compact" class="resource-service-summary">
+    <dl v-else-if="info && compact" class="stat-summary">
       <div v-for="card in visibleStatCards" :key="card.key">
         <dt><i :class="['fas', card.icon]" aria-hidden="true"></i>{{ $t(card.label) }}</dt>
         <dd>{{ cardValue(card.key) }}</dd>
@@ -94,14 +94,14 @@ export default toNative(DockerOverview)
     </dl>
 
     <!-- Stats Grid -->
-    <div v-else-if="info" class="overview-stat-grid">
+    <div v-else-if="info" class="stat-grid">
       <div v-for="card in visibleStatCards" :key="card.key" class="stat-card min-w-0">
-        <div class="page-icon resource-service-icon">
+        <div class="page-icon stat-icon">
           <i :class="['fas', card.icon]"></i>
         </div>
         <div class="min-w-0 flex-1">
-          <p class="resource-service-label">{{ $t(card.label) }}</p>
-          <p class="resource-service-value" :title="String(cardValue(card.key))">{{ cardValue(card.key) }}</p>
+          <p class="stat-label">{{ $t(card.label) }}</p>
+          <p class="stat-value" :title="String(cardValue(card.key))">{{ cardValue(card.key) }}</p>
         </div>
       </div>
     </div>
@@ -109,7 +109,7 @@ export default toNative(DockerOverview)
     <p v-else-if="compact" class="text-xs text-amber-700" :title="$t('请确认 Docker 服务是否正常运行')">{{ $t('无法获取 Docker 信息') }}</p>
 
     <!-- Empty/Error State -->
-    <div v-else class="overview-unavailable">
+    <div v-else class="stat-empty">
       <i class="fab fa-docker text-2xl text-slate-300"></i>
       <div>
         <p class="text-sm font-medium text-slate-600">{{ $t('无法获取 Docker 信息') }}</p>

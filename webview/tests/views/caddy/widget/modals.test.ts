@@ -128,7 +128,7 @@ describe('views/caddy/widget', () => {
             }
             await flushPromises()
             await wrapper.get(field).setValue('draft value')
-            const button = () => wrapper.get<HTMLButtonElement>('.modal-footer-actions button[aria-busy]')
+            const button = () => wrapper.get<HTMLButtonElement>('.modal-actions button[aria-busy]')
             for (let attempt = 0; attempt < retryable.length; attempt++) {
                 await button().trigger('click')
                 await flushPromises()
@@ -162,7 +162,7 @@ describe('views/caddy/widget', () => {
             wrapper.vm.show(null, 'srv0')
             await flushPromises()
             const position = () => wrapper.findAll<HTMLSelectElement>('select')[1]
-            const submit = () => wrapper.get<HTMLButtonElement>('.modal-footer-actions .btn-indigo')
+            const submit = () => wrapper.get<HTMLButtonElement>('.modal-actions .btn-indigo')
             const retry = () => wrapper.find('button.btn-secondary.btn-sm')
             expect(snapshot).toHaveBeenCalledExactlyOnceWith('srv0')
             expect(position().element.disabled).toBe(true)
@@ -197,7 +197,7 @@ describe('views/caddy/widget', () => {
             await flushPromises()
             const position = () => wrapper.findAll<HTMLSelectElement>('select')[1]
             const upstream = () => wrapper.get<HTMLTextAreaElement>('textarea[placeholder="请输入上游地址"]')
-            const submit = () => wrapper.get('.modal-footer-actions .btn-indigo')
+            const submit = () => wrapper.get('.modal-actions .btn-indigo')
             await position().setValue('0')
             await upstream().setValue('backend:8080')
             await submit().trigger('click')

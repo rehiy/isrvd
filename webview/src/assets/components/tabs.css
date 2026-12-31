@@ -1,0 +1,14 @@
+/* Tab 切换 */
+
+@layer components {
+  /* Tab 切换按钮组容器 */
+  .tab-group { @apply bg-slate-100 p-1 rounded-lg flex items-center gap-0.5; }
+
+  .tab-btn { @apply h-7 px-3 text-xs font-medium rounded-md transition-colors flex items-center justify-center gap-1.5; }
+
+  /* Tab 激活态（白底 + 阴影，彩色文字由外部 class 指定） */
+  .tab-btn-active { @apply bg-white shadow-sm; }
+
+  /* Tab 非激活态 */
+  .tab-btn-inactive { @apply text-slate-500 hover:text-slate-700; }
+}

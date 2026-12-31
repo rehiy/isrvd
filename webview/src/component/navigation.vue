@@ -171,12 +171,12 @@ export default toNative(NavigationBar)
     class="fixed left-0 inset-y-0 z-50 flex flex-col transition-all duration-300"
     :class="[
       desktopCollapsed ? 'w-16' : 'w-64',
-      mobileOpen ? 'translate-x-0 navigation-drawer backdrop-blur-xl shadow-2xl' : '-translate-x-full lg:translate-x-0 lg:translucent-surface lg:backdrop-blur-xl'
+      mobileOpen ? 'translate-x-0 nav-drawer backdrop-blur-xl shadow-2xl' : '-translate-x-full lg:translate-x-0 lg:translucent-surface lg:backdrop-blur-xl'
     ]"
     @keydown.esc="mobileOpen && closeMobileSidebar()"
   >
     <!-- Logo 区域 -->
-    <div class="app-sidebar-brand h-16 flex items-center" :class="desktopCollapsed ? 'justify-center' : 'px-4'">
+    <div class="app-brand h-16 flex items-center" :class="desktopCollapsed ? 'justify-center' : 'px-4'">
       <div class="flex items-center space-x-3 flex-1 min-w-0" :class="desktopCollapsed ? 'justify-center flex-none' : ''">
         <img
           src="@/assets/logo.svg"
@@ -536,7 +536,7 @@ export default toNative(NavigationBar)
     </nav>
 
     <!-- 底部工具条：GitHub 链接 + API 文档 + 折叠按钮 -->
-    <div class="app-sidebar-footer p-3" :class="desktopCollapsed ? 'space-y-1' : 'flex items-center gap-2'">
+    <div class="app-footer p-3" :class="desktopCollapsed ? 'space-y-1' : 'flex items-center gap-2'">
       <a
         href="https://github.com/rehiy/isrvd"
         target="_blank"
@@ -572,5 +572,5 @@ export default toNative(NavigationBar)
   </aside>
 
   <!-- 移动端遮罩层 -->
-  <div v-if="mobileOpen" class="fixed inset-0 navigation-backdrop backdrop-blur-sm z-40 lg:hidden" @click="closeMobileSidebar"></div>
+  <div v-if="mobileOpen" class="fixed inset-0 nav-backdrop backdrop-blur-sm z-40 lg:hidden" @click="closeMobileSidebar"></div>
 </template>

@@ -274,7 +274,7 @@ export default toNative(ImageDetail)
         <div v-if="layerDetails.length" class="border-x border-b border-slate-200 rounded-b-xl overflow-hidden">
           <table class="w-full">
             <thead>
-              <tr class="data-table-heading">
+              <tr class="data-table-head">
                 <th class="th-sm w-10">#</th>
                 <th class="th-sm w-28">{{ $t('大小') }}</th>
                 <th class="th-sm">{{ $t('命令') }}</th>

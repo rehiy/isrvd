@@ -147,7 +147,7 @@ export default toNative(NodeCreateModal)
       <div class="space-y-3">
         <section v-for="option in installOptions" :key="option.key" :aria-labelledby="`${formId}-${option.key}`" class="space-y-1">
           <div class="flex items-center justify-between gap-3">
-            <h2 :id="`${formId}-${option.key}`" class="config-section-title">{{ $t(option.label) }}</h2>
+            <h2 :id="`${formId}-${option.key}`" class="form-title">{{ $t(option.label) }}</h2>
             <button
               type="button"
               class="btn-icon-sm shrink-0 bg-slate-50 enabled:not-data-success:text-slate-600"

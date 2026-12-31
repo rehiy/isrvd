@@ -98,7 +98,7 @@ export default toNative(ContainerTerminal)
             </div>
             <div>
               <h1 class="title-text">{{ $t('容器终端') }}</h1>
-              <p class="title-subtitle-truncate font-mono max-w-xs">{{ containerLabel }}</p>
+              <p class="subtitle-truncate font-mono max-w-xs">{{ containerLabel }}</p>
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -122,7 +122,7 @@ export default toNative(ContainerTerminal)
             </div>
             <div class="min-w-0">
               <h1 class="title-text">{{ $t('容器终端') }}</h1>
-              <p class="title-subtitle-truncate font-mono">{{ containerLabel }}</p>
+              <p class="subtitle-truncate font-mono">{{ containerLabel }}</p>
             </div>
           </div>
           <div class="action-group-sm">

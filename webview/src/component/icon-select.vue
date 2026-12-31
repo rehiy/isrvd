@@ -168,20 +168,20 @@ export default toNative(IconSelect)
       <!-- 分类标签 -->
       <div v-if="!searchQuery" class="mb-3">
         <div class="flex flex-wrap gap-1.5">
-          <button type="button" class="btn-category" :class="!activeCategory ? 'btn-category-active' : 'btn-category-inactive'" @click="activeCategory = ''">
+          <button type="button" class="btn-chip" :class="!activeCategory ? 'btn-chip-active' : 'btn-chip-inactive'" @click="activeCategory = ''">
             {{ $t('全部') }}
           </button>
           <button
             v-for="cat in visibleCategories"
             :key="cat.key"
             type="button"
-            class="btn-category"
-            :class="activeCategory === cat.key ? 'btn-category-active' : 'btn-category-inactive'"
+            class="btn-chip"
+            :class="activeCategory === cat.key ? 'btn-chip-active' : 'btn-chip-inactive'"
             @click="setCategory(cat.key)"
           >
             {{ $t(cat.label) }}
           </button>
-          <button v-if="hasMoreCategories" type="button" class="btn-category btn-category-inactive" @click="categoryExpanded = !categoryExpanded">
+          <button v-if="hasMoreCategories" type="button" class="btn-chip btn-chip-inactive" @click="categoryExpanded = !categoryExpanded">
             <i :class="categoryExpanded ? 'fas fa-chevron-up' : 'fas fa-chevron-down'" class="text-[10px]"></i>
             {{ categoryExpanded ? $t('收起') : $t('更多') }}
           </button>

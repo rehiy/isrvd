@@ -332,96 +332,96 @@ export default toNative(SystemGo)
       <!-- 系统内存折线图 -->
       <div class="metric-card min-w-0">
         <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-sky-400 to-transparent"></div>
-        <div class="monitor-card-header">
-          <div class="monitor-card-heading">
-            <div class="monitor-card-icon">
+        <div class="metric-header">
+          <div class="metric-heading">
+            <div class="metric-icon">
               <i class="fas fa-memory text-sm"></i>
             </div>
-            <span class="min-w-0 flex-1 monitor-card-title">Go - {{ $t('系统内存') }}</span>
+            <span class="min-w-0 flex-1 metric-title">Go - {{ $t('系统内存') }}</span>
           </div>
-          <div class="monitor-card-metrics">
-            <span class="monitor-headline" :title="$t('Go 运行时占用估算：系统申请减去堆已释放，不等于进程 RSS')">{{ $t('实际占用') }} <span class="monitor-card-value text-slate-700">{{ formatMonitorBytes(Math.max(0, current.sys - current.heapReleased)) }}</span></span>
+          <div class="metric-summary">
+            <span class="metric-headline" :title="$t('Go 运行时占用估算：系统申请减去堆已释放，不等于进程 RSS')">{{ $t('实际占用') }} <span class="metric-value text-slate-700">{{ formatMonitorBytes(Math.max(0, current.sys - current.heapReleased)) }}</span></span>
           </div>
         </div>
-        <div class="monitor-chart-box">
+        <div class="metric-chart">
           <canvas ref="sysCanvasRef" class="w-full h-full"></canvas>
         </div>
-        <div class="monitor-card-legend">
-          <span class="monitor-series"><span class="monitor-series-dot bg-emerald-500"></span>{{ $t('系统申请') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.sys) }}</span></span>
-          <span class="monitor-series"><span class="monitor-series-dot bg-blue-500"></span>{{ $t('累计分配') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.totalAlloc) }}</span></span>
+        <div class="metric-legend">
+          <span class="metric-series"><span class="metric-dot bg-emerald-500"></span>{{ $t('系统申请') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.sys) }}</span></span>
+          <span class="metric-series"><span class="metric-dot bg-blue-500"></span>{{ $t('累计分配') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.totalAlloc) }}</span></span>
         </div>
       </div>
 
       <!-- 堆内存折线图 -->
       <div class="metric-card min-w-0">
         <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-400 to-transparent"></div>
-        <div class="monitor-card-header">
-          <div class="monitor-card-heading">
-            <div class="monitor-card-icon">
+        <div class="metric-header">
+          <div class="metric-heading">
+            <div class="metric-icon">
               <i class="fas fa-cubes text-sm"></i>
             </div>
-            <span class="min-w-0 flex-1 monitor-card-title">Go - {{ $t('堆内存') }}</span>
+            <span class="min-w-0 flex-1 metric-title">Go - {{ $t('堆内存') }}</span>
           </div>
-          <div class="monitor-card-metrics">
-            <span class="monitor-headline" :title="$t('使用中的堆跨度，包含跨度内未使用的空间，不等于堆对象分配量')">{{ $t('实际占用') }} <span class="monitor-card-value text-slate-700">{{ formatMonitorBytes(current.heapInuse) }}</span></span>
+          <div class="metric-summary">
+            <span class="metric-headline" :title="$t('使用中的堆跨度，包含跨度内未使用的空间，不等于堆对象分配量')">{{ $t('实际占用') }} <span class="metric-value text-slate-700">{{ formatMonitorBytes(current.heapInuse) }}</span></span>
           </div>
         </div>
-        <div class="monitor-chart-box">
+        <div class="metric-chart">
           <canvas ref="memCanvasRef" class="w-full h-full"></canvas>
         </div>
-        <div class="monitor-card-legend">
-          <span class="monitor-series"><span class="monitor-series-dot bg-violet-500"></span>{{ $t('堆已申请') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.heapSys) }}</span></span>
-          <span class="monitor-series"><span class="monitor-series-dot bg-emerald-500"></span>{{ $t('堆已分配') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.heapAlloc) }}</span></span>
-          <span class="monitor-series"><span class="monitor-series-dot bg-amber-500"></span>{{ $t('堆使用中') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.heapInuse) }}</span></span>
-          <span class="monitor-series"><span class="monitor-series-dot bg-stone-400"></span>{{ $t('堆空闲') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.heapIdle) }}</span></span>
-          <span class="monitor-series"><span class="monitor-series-dot bg-rose-500"></span>{{ $t('堆已释放') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.heapReleased) }}</span></span>
+        <div class="metric-legend">
+          <span class="metric-series"><span class="metric-dot bg-violet-500"></span>{{ $t('堆已申请') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.heapSys) }}</span></span>
+          <span class="metric-series"><span class="metric-dot bg-emerald-500"></span>{{ $t('堆已分配') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.heapAlloc) }}</span></span>
+          <span class="metric-series"><span class="metric-dot bg-amber-500"></span>{{ $t('堆使用中') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.heapInuse) }}</span></span>
+          <span class="metric-series"><span class="metric-dot bg-stone-400"></span>{{ $t('堆空闲') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.heapIdle) }}</span></span>
+          <span class="metric-series"><span class="metric-dot bg-rose-500"></span>{{ $t('堆已释放') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.heapReleased) }}</span></span>
         </div>
       </div>
 
       <!-- 栈内存折线图 -->
       <div class="metric-card min-w-0">
         <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-amber-400 to-transparent"></div>
-        <div class="monitor-card-header">
-          <div class="monitor-card-heading">
-            <div class="monitor-card-icon">
+        <div class="metric-header">
+          <div class="metric-heading">
+            <div class="metric-icon">
               <i class="fas fa-layer-group text-sm"></i>
             </div>
-            <span class="min-w-0 flex-1 monitor-card-title">Go - {{ $t('栈内存') }}</span>
+            <span class="min-w-0 flex-1 metric-title">Go - {{ $t('栈内存') }}</span>
           </div>
-          <div class="monitor-card-metrics">
-            <span class="monitor-headline" :title="$t('使用中的栈跨度，不包含未使用的栈申请空间')">{{ $t('实际占用') }} <span class="monitor-card-value text-slate-700">{{ formatMonitorBytes(current.stackInuse) }}</span></span>
+          <div class="metric-summary">
+            <span class="metric-headline" :title="$t('使用中的栈跨度，不包含未使用的栈申请空间')">{{ $t('实际占用') }} <span class="metric-value text-slate-700">{{ formatMonitorBytes(current.stackInuse) }}</span></span>
           </div>
         </div>
-        <div class="monitor-chart-box">
+        <div class="metric-chart">
           <canvas ref="stackCanvasRef" class="w-full h-full"></canvas>
         </div>
-        <div class="monitor-card-legend">
-          <span class="monitor-series"><span class="monitor-series-dot bg-violet-500"></span>{{ $t('栈已申请') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.stackSys) }}</span></span>
-          <span class="monitor-series"><span class="monitor-series-dot bg-amber-500"></span>{{ $t('栈已使用') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.stackInuse) }}</span></span>
+        <div class="metric-legend">
+          <span class="metric-series"><span class="metric-dot bg-violet-500"></span>{{ $t('栈已申请') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.stackSys) }}</span></span>
+          <span class="metric-series"><span class="metric-dot bg-amber-500"></span>{{ $t('栈已使用') }} <span class="tabular-nums text-slate-600">{{ formatMonitorBytes(current.stackInuse) }}</span></span>
         </div>
       </div>
 
       <!-- Goroutine & GC & 堆对象折线图 -->
       <div class="metric-card min-w-0">
         <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-violet-400 to-transparent"></div>
-        <div class="monitor-card-header">
-          <div class="monitor-card-heading">
-            <div class="monitor-card-icon">
+        <div class="metric-header">
+          <div class="metric-heading">
+            <div class="metric-icon">
               <i class="fas fa-hashtag text-sm"></i>
             </div>
-            <span class="min-w-0 flex-1 monitor-card-title">Go - {{ $t('计数器') }}</span>
+            <span class="min-w-0 flex-1 metric-title">Go - {{ $t('计数器') }}</span>
           </div>
-          <div class="monitor-card-metrics">
-            <span class="monitor-headline" :title="lastGCTime">{{ $t('最后 GC') }} <span class="monitor-card-value text-slate-700">{{ lastGCRelativeTime }}</span></span>
+          <div class="metric-summary">
+            <span class="metric-headline" :title="lastGCTime">{{ $t('最后 GC') }} <span class="metric-value text-slate-700">{{ lastGCRelativeTime }}</span></span>
           </div>
         </div>
-        <div class="monitor-chart-box">
+        <div class="metric-chart">
           <canvas ref="goroutineCanvasRef" class="w-full h-full"></canvas>
         </div>
-        <div class="monitor-card-legend">
-          <span class="monitor-series"><span class="monitor-series-dot bg-violet-500"></span>Goroutine <span class="tabular-nums text-slate-600">{{ current.numGoroutine }}</span></span>
-          <span class="monitor-series"><span class="monitor-series-dot bg-green-500"></span>{{ $t('堆对象') }} <span class="tabular-nums text-slate-600">{{ current.heapObjects }}</span></span>
-          <span class="monitor-series"><span class="monitor-series-dot bg-red-500"></span>{{ $t('GC 次数') }} <span class="tabular-nums text-slate-600">{{ current.numGC }}</span></span>
+        <div class="metric-legend">
+          <span class="metric-series"><span class="metric-dot bg-violet-500"></span>Goroutine <span class="tabular-nums text-slate-600">{{ current.numGoroutine }}</span></span>
+          <span class="metric-series"><span class="metric-dot bg-green-500"></span>{{ $t('堆对象') }} <span class="tabular-nums text-slate-600">{{ current.heapObjects }}</span></span>
+          <span class="metric-series"><span class="metric-dot bg-red-500"></span>{{ $t('GC 次数') }} <span class="tabular-nums text-slate-600">{{ current.numGC }}</span></span>
         </div>
       </div>
     </div>

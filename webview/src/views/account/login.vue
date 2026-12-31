@@ -183,20 +183,20 @@ export default toNative(Login)
 <template>
   <div class="login-stage">
     <!-- 低调柔雾融合背景与细微网格 -->
-    <div class="login-fusion-field" aria-hidden="true">
-      <div class="login-fusion-blobs">
+    <div class="login-fusion" aria-hidden="true">
+      <div class="login-blobs">
         <div class="login-orb login-orb-primary"></div>
         <div class="login-orb login-orb-secondary"></div>
         <div class="login-orb login-orb-tertiary"></div>
       </div>
-      <div class="login-focus-aura"></div>
+      <div class="login-aura"></div>
       <div class="login-grid"></div>
     </div>
 
     <!-- 右上角主题与多语言切换 -->
     <div class="login-toolbar translucent-surface login-slot login-slot-1">
       <ThemeSwitch />
-      <div class="login-toolbar-divider" aria-hidden="true"></div>
+      <div class="login-divider" aria-hidden="true"></div>
       <LocaleSwitch />
     </div>
 
@@ -214,8 +214,8 @@ export default toNative(Login)
           <label for="username" class="form-label">
             {{ $t('用户名') }}
           </label>
-          <div class="login-input-frame">
-            <div class="login-input-icon">
+          <div class="login-input">
+            <div class="login-icon">
               <i class="fas fa-user" aria-hidden="true"></i>
             </div>
             <input
@@ -240,8 +240,8 @@ export default toNative(Login)
           <label for="password" class="form-label">
             {{ $t('密码') }}
           </label>
-          <div class="login-input-frame">
-            <div class="login-input-icon">
+          <div class="login-input">
+            <div class="login-icon">
               <i class="fas fa-lock" aria-hidden="true"></i>
             </div>
             <input
@@ -275,8 +275,8 @@ export default toNative(Login)
           <label for="totp-code" class="form-label">
             {{ $t('二次验证码') }}
           </label>
-          <div class="login-input-frame">
-            <div class="login-input-icon">
+          <div class="login-input">
+            <div class="login-icon">
               <i class="fas fa-shield-halved" aria-hidden="true"></i>
             </div>
             <input
@@ -302,7 +302,7 @@ export default toNative(Login)
             type="submit"
             :disabled="loginBusy || (twoFactorRequired && !totpForm.code)"
             :aria-busy="loading"
-            class="btn btn-primary login-submit-btn w-full"
+            class="btn btn-primary login-submit w-full"
           >
             <i v-if="loading" class="fas fa-spinner fa-spin mr-1.5" aria-hidden="true"></i>
             <i v-else class="fas fa-sign-in-alt mr-1.5" aria-hidden="true"></i>
@@ -317,7 +317,7 @@ export default toNative(Login)
           <button
             v-if="portal.passkeyEnabled"
             type="button"
-            class="btn btn-emerald login-alt-btn w-full"
+            class="btn btn-emerald login-alt w-full"
             :disabled="loginBusy"
             :aria-busy="passkeyLoading"
             @click="handlePasskeyLogin"
@@ -329,7 +329,7 @@ export default toNative(Login)
           <button
             v-if="portal.oidcEnabled"
             type="button"
-            class="btn btn-indigo login-alt-btn w-full"
+            class="btn btn-indigo login-alt w-full"
             :disabled="loginBusy"
             :aria-busy="oidcLoading"
             @click="handleOIDCLogin"
@@ -346,7 +346,7 @@ export default toNative(Login)
     </main>
 
     <footer class="login-slot login-slot-6 login-footer">
-      © 2024 - {{ new Date().getFullYear() }} <a href="https://isrvd.rehiy.com" target="_blank" rel="noopener noreferrer" class="login-footer-link">iSrvd</a>. All rights reserved.
+      © 2024 - {{ new Date().getFullYear() }} <a href="https://isrvd.rehiy.com" target="_blank" rel="noopener noreferrer" class="login-link">iSrvd</a>. All rights reserved.
     </footer>
 
     <!-- 空白处按空格触发的 iSrvd 奔跑彩蛋（独立分包） -->

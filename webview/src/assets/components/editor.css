@@ -1,0 +1,43 @@
+/* 编辑器 */
+
+@layer components {
+  .editor-page > .card-body {
+    @apply flex min-h-0 flex-1 flex-col overflow-y-auto;
+  }
+
+  .editor-page .editor-file,
+  .editor-page .editor-file > div:first-child {
+    @apply flex flex-1 flex-col min-h-min;
+  }
+
+  .editor-page .panel-frame {
+    flex: 1 1 0;
+    height: 0;
+    min-height: 0;
+  }
+
+  .editor-page .editor-file .form-label,
+  .editor-page .editor-file .form-help {
+    @apply shrink-0;
+  }
+
+  .panel-frame .cm-scroller {
+    overflow: auto;
+  }
+
+  .editor-file .form-label {
+    @apply hidden lg:flex items-center mb-0 px-3 py-2 bg-slate-50 border border-slate-200 border-b-0 rounded-t-xl font-mono normal-case tracking-normal text-slate-600;
+  }
+
+  .editor-file .panel-frame {
+    @apply lg:rounded-t-none;
+  }
+
+  .editor-file .form-help {
+    @apply text-slate-500 leading-relaxed;
+  }
+
+  .editor-file .form-help.text-amber-700 {
+    @apply text-amber-700;
+  }
+}

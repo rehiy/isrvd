@@ -484,7 +484,7 @@ export default toNative(ExplorerPanel)
         <div :class="showMobileView ? 'card-table card-table-desktop' : 'card-table'">
           <table class="data-table">
             <thead>
-              <tr class="data-table-heading">
+              <tr class="data-table-head">
                 <th v-if="canSelect" class="w-12 th">
                   <label class="check-label" :title="$t('选择全部可见文件')">
                     <input type="checkbox" class="rounded border-slate-300 text-primary-500 focus:ring-primary-500" :aria-label="$t('选择全部可见文件')" :checked="allVisibleSelected" :indeterminate="partiallyVisibleSelected" @change="toggleAllVisible()" />
@@ -574,7 +574,7 @@ export default toNative(ExplorerPanel)
         <!-- 移动端卡片视图 -->
         <div v-if="showMobileView" class="card-list-mobile">
           <div v-for="file in filteredFiles" :key="file.path" class="card-interactive">
-            <div class="card-info-row">
+            <div class="card-info">
               <label v-if="canSelect" class="check-label flex-shrink-0">
                 <input type="checkbox" class="rounded border-slate-300 text-primary-500 focus:ring-primary-500" :aria-label="$t('选择 {0}', file.name)" :checked="isSelected(file)" @change="toggleFileSelection(file)" />
               </label>
@@ -588,15 +588,15 @@ export default toNative(ExplorerPanel)
                 <span v-else-if="!file.isDir" class="item-subtitle">{{ formatFileSize(file.size) }}</span>
               </div>
             </div>
-            <div class="card-prop-row">
+            <div class="card-prop">
               <span class="prop-label">{{ $t('修改时间') }}</span>
               <span class="text-xs text-slate-500">{{ formatModTime(file.modTime) }}</span>
             </div>
-            <div class="card-prop-row-start">
+            <div class="card-prop-start">
               <span class="prop-label-start">{{ $t('权限') }}</span>
               <code class="text-xs bg-slate-100 px-2 py-0.5 rounded-lg font-mono text-slate-700">{{ file.mode }}</code>
             </div>
-            <div v-if="file.isDir && adapter.dirSize" class="card-prop-row-start">
+            <div v-if="file.isDir && adapter.dirSize" class="card-prop-start">
               <span class="prop-label-start">{{ $t('大小') }}</span>
               <div class="inline-info">
                 <button type="button" class="btn btn-ghost btn-sm shrink-0" :title="$t('计算大小')" :disabled="calculatingDirs.has(fileOpenPath(file))" :aria-busy="calculatingDirs.has(fileOpenPath(file))" @click="calcDirSize(file)">

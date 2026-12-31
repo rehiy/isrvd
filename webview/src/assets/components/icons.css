@@ -1,0 +1,23 @@
+/* 图标容器 */
+
+@layer components {
+  /* Toolbar 模块标识图标 36×36 */
+  .page-icon {
+    @apply w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0;
+  }
+
+  /* 桌面表格行第一列图标 32×32 */
+  .row-icon {
+    @apply w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0;
+  }
+
+  /* 移动端卡片列表图标 40×40 */
+  .list-icon {
+    @apply w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0;
+  }
+
+  /* 卡片标题图标容器 24×24 */
+  .card-icon {
+    @apply w-6 h-6 rounded-md flex items-center justify-center;
+  }
+}

@@ -114,8 +114,8 @@
 
   /* 半透明面板与遮罩 */
   --translucent-surface-background: rgb(25 32 45 / 86%);
-  --navigation-drawer-background: rgb(24 31 44 / 96%);
-  --navigation-backdrop-background: rgb(0 0 0 / 48%);
+  --nav-drawer-bg: rgb(24 31 44 / 96%);
+  --nav-backdrop-bg: rgb(0 0 0 / 48%);
   --modal-backdrop-background: rgb(12 17 28 / 72%);
 
   /* 深色低调石墨灰-天蓝融合舞台 */
@@ -150,7 +150,7 @@
   --nav-active-hover-bg: rgb(56 189 248 / 20%);
   --nav-active-text: #7dd3fc;
   --nav-active-ring: rgb(56 189 248 / 26%);
-  --resource-page-bg:
+  --stat-page-bg:
     radial-gradient(52rem 24rem at 50% -8%, rgb(56 189 248 / 6%), transparent 72%),
     oklch(19.8% 0.018 260);
 }

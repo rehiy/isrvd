@@ -96,7 +96,7 @@ export default toNative(Volumes)
           </div>
           <div>
             <h1 class="title-text">{{ $t('数据卷') }}</h1>
-            <p class="title-subtitle">{{ $t('管理 Docker 数据卷，持久化容器数据') }}</p>
+            <p class="subtitle">{{ $t('管理 Docker 数据卷，持久化容器数据') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -117,7 +117,7 @@ export default toNative(Volumes)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('数据卷') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('管理容器数据卷') }}</p>
+            <p class="subtitle-truncate">{{ $t('管理容器数据卷') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -146,7 +146,7 @@ export default toNative(Volumes)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('名称') }}</th>
               <th class="th">{{ $t('挂载点') }}</th>
               <th class="w-36 th">{{ $t('创建时间') }}</th>
@@ -188,7 +188,7 @@ export default toNative(Volumes)
       <div class="card-list-mobile">
         <div v-for="vol in filteredVolumes" :key="vol.name" class="card-interactive">
           <!-- 顶部：卷信息和图标 -->
-          <div class="card-info-row">
+          <div class="card-info">
             <div class="list-icon bg-amber-400">
               <i class="fas fa-database text-white text-base"></i>
             </div>
@@ -200,13 +200,13 @@ export default toNative(Volumes)
           </div>
 
           <!-- 挂载点 -->
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('挂载点') }}</span>
             <code class="font-mono text-xs text-slate-500 break-all" :title="vol.mountpoint">{{ vol.mountpoint }}</code>
           </div>
 
           <!-- 创建时间 -->
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('创建时间') }}</span>
             <span class="text-xs text-slate-500">{{ formatTime(vol.createdAt) }}</span>
           </div>

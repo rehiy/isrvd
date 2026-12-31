@@ -195,7 +195,7 @@ export default toNative(ComposeDeploy)
             </div>
             <div>
               <h1 class="title-text">{{ deployTitle }}</h1>
-              <p class="title-subtitle">{{ $t('直接粘贴 compose.yml，或从左侧应用市场选择模板后回填') }}</p>
+              <p class="subtitle">{{ $t('直接粘贴 compose.yml，或从左侧应用市场选择模板后回填') }}</p>
             </div>
           </div>
           <div class="action-group">
@@ -216,7 +216,7 @@ export default toNative(ComposeDeploy)
             </div>
             <div class="min-w-0 flex-1">
               <h1 class="title-text">{{ deployTitle }}</h1>
-              <p class="title-subtitle-truncate">{{ $t('粘贴 compose.yml，或从应用市场回填') }}</p>
+              <p class="subtitle-truncate">{{ $t('粘贴 compose.yml，或从应用市场回填') }}</p>
             </div>
           </div>
           <div class="action-group-sm">

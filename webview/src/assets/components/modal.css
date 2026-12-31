@@ -1,0 +1,45 @@
+/* 弹窗 */
+
+@layer components {
+  /* 模态框内独立的业务警告 */
+  .modal-warning {
+    @apply rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700 break-words;
+  }
+
+  /* 模态框卡片统一宽度，并限制移动端动态视口高度 */
+  .modal-card {
+    @apply w-full max-w-3xl flex flex-col overflow-hidden bg-white rounded-xl shadow-2xl border border-slate-200;
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
+  }
+
+  .modal-footer {
+    @apply flex flex-wrap items-center justify-end gap-3 p-4 sm:px-6 border-t border-slate-200/50 bg-slate-50/50 shrink-0;
+  }
+
+  .modal-note {
+    @apply grow basis-48 min-w-0 flex items-baseline gap-2 text-left text-sm;
+  }
+
+  .modal-note-text {
+    @apply flex-1 min-w-0 whitespace-normal wrap-anywhere;
+  }
+
+  .modal-actions {
+    @apply flex flex-wrap justify-end gap-3 max-w-full;
+  }
+
+  .modal-actions > .btn {
+    @apply min-w-0 h-auto min-h-9 whitespace-normal wrap-anywhere;
+  }
+
+  .modal-actions > .btn > i {
+    @apply shrink-0;
+  }
+
+  /* 弹窗遮罩：层级由 BaseModal 按打开顺序写入 --modal-layer */
+  .modal-backdrop {
+    background-color: var(--modal-backdrop-background, rgb(15 23 42 / 60%));
+    z-index: calc(var(--layer-modal) + var(--modal-layer, 0) * 2);
+  }
+}

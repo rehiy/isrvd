@@ -145,7 +145,7 @@ export default toNative(ConfigLayout)
           </div>
           <div>
             <h1 class="title-text">{{ $t(pageTitle) }}</h1>
-            <p class="title-subtitle">{{ $t(pageDescription || '按分组管理服务器、认证、网关与容器参数') }}</p>
+            <p class="subtitle">{{ $t(pageDescription || '按分组管理服务器、认证、网关与容器参数') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -167,7 +167,7 @@ export default toNative(ConfigLayout)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t(pageTitle) }}</h1>
-            <p class="title-subtitle-truncate">{{ $t(pageDescription || '服务器、认证、网关与容器参数') }}</p>
+            <p class="subtitle-truncate">{{ $t(pageDescription || '服务器、认证、网关与容器参数') }}</p>
           </div>
         </div>
         <div class="action-group-sm">

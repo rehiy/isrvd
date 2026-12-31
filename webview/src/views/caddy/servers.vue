@@ -150,7 +150,7 @@ export default toNative(CaddyServers)
           <div class="page-icon bg-rose-500"><i class="fas fa-server text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('服务') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('管理 srv0 等命名服务、监听地址和协议') }}</p>
+            <p class="subtitle-truncate">{{ $t('管理 srv0 等命名服务、监听地址和协议') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -165,7 +165,7 @@ export default toNative(CaddyServers)
           <div class="page-icon bg-rose-500"><i class="fas fa-server text-white"></i></div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('服务') }}</h1>
-            <p class="title-subtitle-truncate">{{ $t('管理监听地址和协议') }}</p>
+            <p class="subtitle-truncate">{{ $t('管理监听地址和协议') }}</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -187,7 +187,7 @@ export default toNative(CaddyServers)
       <div class="card-table card-table-desktop">
         <table class="data-table">
           <thead>
-            <tr class="data-table-heading">
+            <tr class="data-table-head">
               <th class="th">{{ $t('服务') }}</th>
               <th class="th">{{ $t('协议') }}</th>
               <th class="w-28 th">{{ $t('自动 HTTPS') }}</th>
@@ -246,7 +246,7 @@ export default toNative(CaddyServers)
 
       <div class="card-list-mobile">
         <div v-for="server in filteredServers" :key="server.id" class="card-interactive">
-          <div class="card-info-row">
+          <div class="card-info">
             <div class="list-icon bg-rose-400">
               <i class="fas fa-server text-white text-base"></i>
             </div>
@@ -256,18 +256,18 @@ export default toNative(CaddyServers)
             </div>
           </div>
 
-          <div class="card-prop-row-start">
+          <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('协议') }}</span>
             <span v-if="server.protocols?.length" class="flex flex-wrap gap-1">
               <span v-for="protocol in server.protocols" :key="protocol" class="badge-sm bg-rose-50 text-rose-700">{{ protocol }}</span>
             </span>
             <span v-else class="text-xs text-slate-400">{{ $t('默认') }}</span>
           </div>
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('自动 HTTPS') }}</span>
             <span :class="autoHTTPSClass(server)" class="text-xs">{{ autoHTTPSLabel(server) }}</span>
           </div>
-          <div class="card-prop-row">
+          <div class="card-prop">
             <span class="prop-label">{{ $t('路由') }}</span>
             <span class="text-emerald-600 text-xs font-medium">{{ server.routeCount }}</span>
           </div>

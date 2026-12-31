@@ -95,7 +95,7 @@ export default toNative(CaddyOverview)
         <div class="spinner-md"></div>
         <span class="text-slate-400 text-sm">{{ $t('加载中...') }}</span>
       </div>
-      <dl v-else-if="info && info.available" class="resource-service-summary">
+      <dl v-else-if="info && info.available" class="stat-summary">
         <div v-for="card in statCards" :key="card.key">
           <dt><i :class="['fas', card.icon]" aria-hidden="true"></i>{{ $t(card.label) }}</dt>
           <dd>{{ cardValue(card.key) }}</dd>

@@ -1,0 +1,54 @@
+/* 页面布局 */
+
+@layer components {
+  /* 页面级内容容器（全宽，无卡片外观） */
+  .page {
+    @apply min-w-0;
+  }
+
+  /* 页面工具栏：固定在全局 header 下方，延续入口光谱毛玻璃质感 */
+  .page-toolbar {
+    @apply sticky top-16 z-30 backdrop-blur-xl border-b px-4 py-3;
+    background-color: var(--toolbar-surface-background, rgb(248 250 252 / 82%));
+    border-color: var(--shell-border-color, rgb(226 232 240 / 70%));
+  }
+
+  /* 内嵌面板工具栏：不参与页面吸顶 */
+  .page-toolbar-static {
+    position: static;
+    z-index: auto;
+    flex-shrink: 0;
+  }
+
+  .page-viewport,
+  .editor-page {
+    @apply flex flex-col;
+    height: calc(100dvh - 4rem);
+  }
+
+  .page-viewport > .page-toolbar,
+  .editor-page > .page-toolbar {
+    @apply shrink-0;
+  }
+
+  /* 长列表和日志只在工具栏下方的剩余空间内滚动。 */
+  .page-viewport > :is(.card-body, .card-table, .card-list-mobile, .log-output) {
+    @apply min-h-0 flex-1 overflow-auto overscroll-contain;
+  }
+
+  .page-viewport > .card-table thead {
+    @apply sticky top-0 z-10;
+  }
+
+  /* toolbar 桌面/移动外层 */
+  .toolbar-desktop { @apply hidden md:flex items-center justify-between; }
+  .toolbar-mobile { @apply flex md:hidden items-center justify-between; }
+
+  /* 图标与文本信息组 */
+  .title-group { @apply flex items-center gap-3 min-w-0; }
+  .inline-info { @apply flex items-center gap-2 min-w-0; }
+
+  /* 操作按钮组 */
+  .action-group { @apply flex items-center gap-2 flex-shrink-0; }
+  .action-group-sm { @apply flex items-center gap-1 flex-shrink-0; }
+}
