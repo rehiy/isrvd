@@ -226,7 +226,7 @@ run_isrvd_installer uninstall
 run_isrvd_installer download
 ```
 
-二进制更新先暂存并校验安装包，再停止服务。安装器保留上一版二进制与配置，直到 systemd 确认新进程持续运行。启动失败时恢复原版本。Docker 更新会保留旧容器，直到新容器通过启动检查；失败时恢复旧容器。若更新中断后遗留 `isrvd-update-backup` 容器，需先处理该容器再重试。执行 `bash isrvd-system.sh --help` 查看可用命令与选项。
+二进制更新先暂存并校验安装包，再停止服务。安装器保留上一版二进制与配置，直到 systemd 确认新进程持续运行。启动失败时恢复原版本；成功后一并删除旧版页面自升级遗留的 `*.upgrade-backup` 文件。Docker 更新会保留旧容器，直到新容器通过启动检查；失败时恢复旧容器。若更新中断后遗留 `isrvd-update-backup` 容器，需先处理该容器再重试。执行 `bash isrvd-system.sh --help` 查看可用命令与选项。
 
 配置文件位置通过 `ISRVD_CONFIG` 指定，详见 [配置](#配置)。
 

@@ -246,7 +246,7 @@ func TestSelfUpgradeLifecycleAndBackupCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 	installOverviewTransport(t, "US", `{"version":"9.9.9"}`, http.StatusOK, nil)
-	backup := executablePath + upgradeBackupSuffix
+	backup := executablePath + backupSuffix
 	if err := os.WriteFile(backup, []byte("backup"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +316,7 @@ func TestSelfUpgradeStartFullBackgroundFlow(t *testing.T) {
 	}
 	SelfUpgradeStop()
 	ConfirmSelfUpgrade()
-	if _, err := os.Stat(executablePath + upgradeBackupSuffix); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(executablePath + backupSuffix); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("backup was not cleaned: %v", err)
 	}
 	entries, err := os.ReadDir(dir)

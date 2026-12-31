@@ -521,6 +521,12 @@ service_update_ready() {
     [ "$pid" = "$next" ] && systemctl is-active --quiet "$SERVICE_NAME"
 }
 
+# 旧版页面自升级的备份后缀为 .upgrade-backup，新程序不再识别；失败只告警。
+cleanup_legacy_upgrade_backup() {
+    local backup="$INSTALL_DIR/isrvd-$ARCH.upgrade-backup"
+    rm -f -- "$backup" || echo "[warn] Could not remove $backup" >&2
+}
+
 update_binary() {
     local entry
     [ -d "$INSTALL_DIR" ] || fail "Not installed; use install first"
@@ -553,6 +559,7 @@ update_binary() {
     service_update_ready || fail "Updated service did not stay running"
     if [ "$MIGRATE_MAIN_CONFIG" = true ]; then archive_main_config; fi
     UPDATE_IN_PROGRESS=0
+    cleanup_legacy_upgrade_backup
     echo "[info] Update complete (configuration preserved)"
     print_binary_info
 }
@@ -1136,6 +1143,7 @@ Migration archives the old file after the service starts. Conflicting files stop
 DATA is also server.rootDirectory and the service working directory.
 Layout under DATA: isrvd.yml, caddy/{caddy.json,config}, etcd/, apisix/{apisix.yaml,conf,cert,logs}.
 Updates migrate the legacy layout (conf/components, caddy-config) and remove the old files after the new container is ready.
+Updates also remove the binary backup (*.upgrade-backup) left by self-upgrades from older versions.
 Without --data, a legacy /srv/data with a main config is reused if /srv/isrvd has none.
 The directory must be absolute, non-root and outside $INSTALL_DIR; managed subpaths must not redirect via symlinks.
 Docker daemon storage, journal, explicit external paths and etcd key namespaces are not rewritten.

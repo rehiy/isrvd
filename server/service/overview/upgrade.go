@@ -24,6 +24,9 @@ import (
 // 本文件负责二进制自升级：后台任务的生命周期与发布包（tar.gz）解包。
 // 检查、下载、校验、替换及回滚复用 libgo；升级源与站点类型见 version.go（本文件单向依赖它）。
 
+// backupSuffix 是升级前旧程序的备份后缀。
+const backupSuffix = ".prev"
+
 // executablePath 启动时记录，避免升级替换后 /proc/self/exe 失效
 var executablePath, _ = os.Executable()
 
@@ -88,7 +91,7 @@ func (s *Service) SelfUpgradeStart() error {
 		if selfUpgrade.stopped || ctx.Err() != nil {
 			return
 		}
-		backup := executablePath + upgradeBackupSuffix
+		backup := executablePath + backupSuffix
 		savePrevious := os.Link
 		if runtime.GOOS == "windows" {
 			// Windows 不允许直接替换正在运行的文件，沿用先重命名旧文件的顺序。
@@ -133,17 +136,17 @@ func SelfUpgradeStop() {
 	selfUpgrade.wg.Wait()
 }
 
-const upgradeBackupSuffix = ".upgrade-backup"
-
 // ConfirmSelfUpgrade 在新进程已监听时清理上一版备份。
 func ConfirmSelfUpgrade() {
 	if executablePath == "" {
 		return
 	}
-	if err := os.Remove(executablePath + upgradeBackupSuffix); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.Remove(executablePath + backupSuffix); err != nil && !errors.Is(err, os.ErrNotExist) {
 		logman.Warn("remove confirmed upgrade backup failed", "error", err)
 	}
 }
+
+// ─── 辅助函数 ───
 
 // applySelfUpgrade 只有发布包的 tar.gz 解包是自己实现的，其余复用 libgo。
 func applySelfUpgrade(ctx context.Context, staged string) error {

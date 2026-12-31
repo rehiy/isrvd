@@ -226,7 +226,7 @@ run_isrvd_installer uninstall
 run_isrvd_installer download
 ```
 
-Binary updates unpack and validate the release before stopping the service. The installer keeps the previous executable and configuration until systemd reports a stable process, and restores them if the replacement fails. Docker updates keep the previous container until the replacement stays running through the initial startup check; on failure, the previous container is restored. If an interrupted update leaves `isrvd-update-backup`, resolve that container before retrying. Use `bash isrvd-system.sh --help` for available commands and options.
+Binary updates unpack and validate the release before stopping the service. The installer keeps the previous executable and configuration until systemd reports a stable process, and restores them if the replacement fails. A successful update also removes the `*.upgrade-backup` file left by self-upgrades from older versions. Docker updates keep the previous container until the replacement stays running through the initial startup check; on failure, the previous container is restored. If an interrupted update leaves `isrvd-update-backup`, resolve that container before retrying. Use `bash isrvd-system.sh --help` for available commands and options.
 
 The config file location is set via `ISRVD_CONFIG`, see [Configuration](#configuration).
 
