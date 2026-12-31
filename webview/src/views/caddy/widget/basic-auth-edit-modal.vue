@@ -392,13 +392,13 @@ export default toNative(BasicAuthEditModal)
                 v-bind="optionAttrs(user.username)"
                 :key="user.username"
                 type="button"
-                class="flex w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition-all duration-150 hover:bg-slate-50"
+                class="select-item"
                 @click="select(user.username)"
               >
                 <span class="row-icon bg-cyan-50 text-cyan-600">
                   <i class="fas fa-user text-xs"></i>
                 </span>
-                <span class="block truncate text-sm font-medium text-slate-700">{{ user.username }}</span>
+                <span class="item-title-sm">{{ user.username }}</span>
               </button>
             </div>
           </template>

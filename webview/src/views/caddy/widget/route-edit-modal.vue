@@ -434,7 +434,7 @@ export default toNative(RouteEditModal)
             <p class="text-xs text-amber-600">{{ $t('加载失败') }}</p>
             <button type="button" class="btn btn-secondary btn-sm" :disabled="modalLoading" @click="loadRoutePositions"><i class="fas fa-rotate" aria-hidden="true"></i>{{ $t('重试') }}</button>
           </div>
-          <p v-else-if="recommendedPosition !== undefined" class="text-xs mt-1" :class="routePlacement.index > recommendedPosition ? 'text-amber-600' : 'text-slate-500'">{{ $t('第 {0} 条路由包含覆盖此域名的通配符或兜底规则，建议插入到它之前', recommendedPosition + 1) }}</p>
+          <p v-else-if="recommendedPosition !== undefined" class="form-help" :class="{ 'text-amber-600': routePlacement.index > recommendedPosition }">{{ $t('第 {0} 条路由包含覆盖此域名的通配符或兜底规则，建议插入到它之前', recommendedPosition + 1) }}</p>
           <p v-else class="form-help">{{ $t('路由按顺序执行；涉及鉴权、重写或复杂匹配时，请手动选择合适的位置') }}</p>
         </div>
       </div>
@@ -573,10 +573,10 @@ export default toNative(RouteEditModal)
               <span class="form-label">{{ $t('FastCGI 文档根目录') }}</span>
               <input v-model="formData.fastcgiRoot" type="text" class="input font-mono text-sm" />
             </label>
-            <p class="form-help">{{ $t('设置') }} <code class="px-1 bg-slate-100 rounded">DOCUMENT_ROOT</code>{{ $t('，留空不传 root，例如：/var/www/html') }}</p>
+            <p class="form-help">{{ $t('设置') }} <code class="code-inline">DOCUMENT_ROOT</code>{{ $t('，留空不传 root，例如：/var/www/html') }}</p>
           </ToggleCard>
           <ToggleCard v-model="formData.proxyRewriteEnabled" :label="$t('代理前 URI 重写')">
-            <template #desc>{{ $t('写入') }} <code class="px-1 bg-slate-100 rounded">reverse_proxy.rewrite</code>{{ $t('，仅影响转发给上游的请求 URI') }}</template>
+            <template #desc>{{ $t('写入') }} <code class="code-inline">reverse_proxy.rewrite</code>{{ $t('，仅影响转发给上游的请求 URI') }}</template>
             <div class="space-y-4">
               <!-- 覆盖请求方法 -->
               <div>
@@ -592,7 +592,7 @@ export default toNative(RouteEditModal)
                   <span class="form-label">{{ $t('URI 整体替换') }}</span>
                   <input v-model="formData.proxyRewriteUri" type="text" class="input font-mono text-sm" />
                 </label>
-                <p class="form-help">{{ $t('可选，完整替换转发给上游的 URI，留空不修改') }}{{ $t('例如：') }}<code class="px-1 bg-slate-100 rounded">/backend/{http.request.uri.path.1}</code></p>
+                <p class="form-help">{{ $t('可选，完整替换转发给上游的 URI，留空不修改') }}{{ $t('例如：') }}<code class="code-inline">/backend/{http.request.uri.path.1}</code></p>
               </div>
               <!-- 路径前后缀裁剪 -->
               <div>
@@ -611,7 +611,7 @@ export default toNative(RouteEditModal)
                     </label>
                   </div>
                 </div>
-                <p class="form-help">{{ $t('可选') }}{{ $t('例如：') }}<code class="px-1 bg-slate-100 rounded">/api</code> / <code class="px-1 bg-slate-100 rounded">.php</code></p>
+                <p class="form-help">{{ $t('可选') }}{{ $t('例如：') }}<code class="code-inline">/api</code> / <code class="code-inline">.php</code></p>
               </div>
               <!-- 子串查找替换 -->
               <div>
@@ -630,7 +630,7 @@ export default toNative(RouteEditModal)
                     </label>
                   </div>
                 </div>
-                <p class="form-help">{{ $t('可选') }}{{ $t('例如：') }}<code class="px-1 bg-slate-100 rounded">/old</code> → <code class="px-1 bg-slate-100 rounded">/new</code></p>
+                <p class="form-help">{{ $t('可选') }}{{ $t('例如：') }}<code class="code-inline">/old</code> → <code class="code-inline">/new</code></p>
               </div>
             </div>
           </ToggleCard>
@@ -679,7 +679,7 @@ export default toNative(RouteEditModal)
                 <span class="form-label">{{ $t('去掉路径前缀') }}</span>
                 <input v-model="formData.stripPathPrefix" type="text" class="input font-mono text-sm" :placeholder="$t('请输入要去掉的前缀')" />
               </label>
-              <p class="form-help">{{ $t('例如：') }}<code class="px-1 bg-slate-100 rounded">/api</code>{{ $t('，效果：') }}<code class="px-1 bg-slate-100 rounded">/api/v1/foo</code> → <code class="px-1 bg-slate-100 rounded">/v1/foo</code></p>
+              <p class="form-help">{{ $t('例如：') }}<code class="code-inline">/api</code>{{ $t('，效果：') }}<code class="code-inline">/api/v1/foo</code> → <code class="code-inline">/v1/foo</code></p>
             </div>
             <div>
               <label class="block">
@@ -718,7 +718,7 @@ export default toNative(RouteEditModal)
 
       <!-- ── 请求头 / 响应头操作 ── -->
       <ToggleCard v-if="formData.kind !== 'raw'" v-model="formData.enableHeaders" :label="$t('配置请求头/响应头操作')">
-        <template #desc>{{ $t('串联中间件，在处理器前执行，支持占位符如') }} <code class="px-1 bg-slate-100 rounded">{http.request.remote.host}</code></template>
+        <template #desc>{{ $t('串联中间件，在处理器前执行，支持占位符如') }} <code class="code-inline">{http.request.remote.host}</code></template>
         <div class="space-y-4">
           <!-- 请求头 -->
           <div>

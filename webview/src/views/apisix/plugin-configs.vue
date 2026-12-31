@@ -97,7 +97,7 @@ export default toNative(PluginConfigs)
   <div class="page">
     <div class="page-toolbar">
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-rose-500">
             <i class="fas fa-puzzle-piece text-white"></i>
           </div>
@@ -170,14 +170,14 @@ export default toNative(PluginConfigs)
                   </div>
                 </div>
               </td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div v-if="getPluginNames(config).length > 0" class="flex flex-wrap gap-1">
                   <span v-for="name in getPluginNames(config)" :key="name" class="badge-xs bg-rose-50 text-rose-700">{{ name }}</span>
                 </div>
                 <span v-else class="text-xs text-slate-400">{{ $t('未配置') }}</span>
               </td>
               <td class="td-text whitespace-nowrap">{{ formatTs(config.create_time) }}</td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PUT /api/apisix/plugin-config/:id')" class="btn-icon btn-icon-rose" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(config)">
                     <i class="fas fa-pen text-xs"></i>
@@ -213,7 +213,7 @@ export default toNative(PluginConfigs)
           </div>
           <div class="card-prop">
             <span class="prop-label">{{ $t('创建') }}</span>
-            <span class="text-xs text-slate-500">{{ formatTs(config.create_time) }}</span>
+            <span class="prop-value">{{ formatTs(config.create_time) }}</span>
           </div>
 
           <div class="card-actions">

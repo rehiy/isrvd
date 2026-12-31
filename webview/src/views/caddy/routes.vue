@@ -349,7 +349,7 @@ export default toNative(CaddyRoutes)
           </button>
         </div>
       </div>
-      <div class="mobile-search inline-info -mx-4 -mb-3 border-b-0">
+      <div class="mobile-search inline-info">
         <PageSearch v-model="searchText" class="min-w-0 flex-1" search-key="caddy-routes" :placeholder="$t('请输入搜索关键词...')" width-class="w-full" focus-color="indigo" />
         <select v-model="viewMode" class="select-sm" :aria-label="$t('路由视图')" :disabled="moving">
           <option value="order">{{ $t('执行顺序') }}</option>
@@ -380,9 +380,9 @@ export default toNative(CaddyRoutes)
             <template v-for="row in routeListRows" :key="row.key">
               <tr v-if="row.type === 'host'" class="bg-slate-50">
                 <td colspan="8" class="px-4 py-2">
-                  <button type="button" class="flex w-full items-center gap-2 text-left" :aria-expanded="!collapsedHosts.includes(row.host)" @click="toggleHost(row.host)">
-                    <i class="fas fa-chevron-right text-slate-400 text-xs transition-transform" :class="{ 'rotate-90': !collapsedHosts.includes(row.host) }"></i>
-                    <i class="fas fa-globe text-teal-500 text-xs"></i>
+                  <button type="button" class="table-group" :aria-expanded="!collapsedHosts.includes(row.host)" @click="toggleHost(row.host)">
+                    <i class="fas fa-chevron-right" :class="{ 'rotate-90': !collapsedHosts.includes(row.host) }"></i>
+                    <i class="fas fa-globe"></i>
                     <span class="text-xs text-slate-400">Host</span>
                     <span :class="row.host === '*' ? 'text-slate-400' : 'text-teal-600 font-medium'" class="text-sm">{{ row.host }}</span>
                     <span class="ml-auto text-xs text-slate-400">{{ $t('共') }} <span class="font-medium text-slate-600">{{ row.count }}</span> {{ $t('条') }}</span>
@@ -392,19 +392,19 @@ export default toNative(CaddyRoutes)
               <tr v-else v-show="!row.grouped || !collapsedHosts.includes(row.host)" class="data-table-row">
                 <td class="td-resource">
                   <div class="inline-info">
-                    <div class="row-icon bg-indigo-400 flex-shrink-0">
+                    <div class="row-icon bg-indigo-400">
                       <i class="fas fa-route text-white text-sm"></i>
                     </div>
-                    <span :class="getRouteHosts(row.route) === '*' ? 'text-slate-400' : 'text-teal-600 font-medium'" class="item-title" :title="getRouteHosts(row.route)">{{ getRouteHosts(row.route) }}</span>
+                    <span :class="getRouteHosts(row.route) === '*' ? 'text-slate-400' : 'text-teal-600'" class="item-title" :title="getRouteHosts(row.route)">{{ getRouteHosts(row.route) }}</span>
                   </div>
                 </td>
                 <td class="td-text"><span class="font-mono">{{ row.route.index + 1 }}</span></td>
                 <td class="td-text"><span class="font-mono">{{ row.route.serverName }}</span></td>
-                <td class="px-4 py-3"><code class="text-xs font-mono text-slate-700 break-all">{{ getRoutePaths(row.route) }}</code></td>
-                <td class="px-4 py-3"><span class="text-xs text-slate-600">{{ getRouteMethods(row.route) }}</span></td>
-                <td class="px-4 py-3"><span :class="getHandlerTagClass(row.route)" class="inline-block text-xs px-2 py-0.5 rounded-lg">{{ getHandlerKindLabel(getTerminalHandler(row.route)?.handler as string) }}</span></td>
-                <td class="px-4 py-3"><code class="text-xs font-mono text-slate-700 break-all">{{ getHandlerSummary(row.route) }}</code></td>
-                <td class="px-4 py-3">
+                <td class="td"><code class="text-xs font-mono text-slate-700 break-all">{{ getRoutePaths(row.route) }}</code></td>
+                <td class="td"><span class="text-xs text-slate-600">{{ getRouteMethods(row.route) }}</span></td>
+                <td class="td"><span :class="getHandlerTagClass(row.route)" class="badge-sm">{{ getHandlerKindLabel(getTerminalHandler(row.route)?.handler as string) }}</span></td>
+                <td class="td"><code class="text-xs font-mono text-slate-700 break-all">{{ getHandlerSummary(row.route) }}</code></td>
+                <td class="td">
                   <div class="table-actions">
                     <template v-if="viewMode === 'order' && portal.hasPerm('PUT /api/caddy/route/:index/position')">
                       <button class="btn-icon btn-icon-slate" :disabled="!canMove(row.route, -1)" :aria-busy="isMovingRoute(row.route, -1)" :title="$t('上移')" :aria-label="$t('上移')" @click="moveRoute(row.route, -1)"><i class="fas text-xs" :class="isMovingRoute(row.route, -1) ? 'fa-spinner fa-spin' : 'fa-arrow-up'" aria-hidden="true"></i></button>
@@ -423,9 +423,9 @@ export default toNative(CaddyRoutes)
       <!-- 移动端卡片 -->
       <div class="card-list-mobile">
         <template v-for="row in routeListRows" :key="row.key">
-          <button v-if="row.type === 'host'" type="button" class="flex w-full items-center gap-2 border-y border-slate-100 bg-slate-50 px-3 py-2 text-left" :aria-expanded="!collapsedHosts.includes(row.host)" @click="toggleHost(row.host)">
-            <i class="fas fa-chevron-right text-slate-400 text-xs transition-transform" :class="{ 'rotate-90': !collapsedHosts.includes(row.host) }"></i>
-            <i class="fas fa-globe text-teal-500 text-xs"></i>
+          <button v-if="row.type === 'host'" type="button" class="table-group" :aria-expanded="!collapsedHosts.includes(row.host)" @click="toggleHost(row.host)">
+            <i class="fas fa-chevron-right" :class="{ 'rotate-90': !collapsedHosts.includes(row.host) }"></i>
+            <i class="fas fa-globe"></i>
             <span class="text-xs text-slate-400">Host</span>
             <span :class="row.host === '*' ? 'text-slate-400' : 'text-teal-600 font-medium'" class="text-sm truncate">{{ row.host }}</span>
             <span class="ml-auto text-xs text-slate-400 whitespace-nowrap">{{ $t('共') }} <span class="font-medium text-slate-600">{{ row.count }}</span> {{ $t('条') }}</span>
@@ -447,7 +447,7 @@ export default toNative(CaddyRoutes)
             </div>
             <div class="card-prop">
               <span class="prop-label">{{ $t('执行顺序') }}</span>
-              <span class="text-xs text-slate-500">{{ row.route.index + 1 }}</span>
+              <span class="prop-value">{{ row.route.index + 1 }}</span>
             </div>
             <div class="card-prop-start">
               <span class="prop-label-start">Path</span>
@@ -455,7 +455,7 @@ export default toNative(CaddyRoutes)
             </div>
             <div class="card-prop">
               <span class="prop-label">Method</span>
-              <span class="text-xs text-slate-500">{{ getRouteMethods(row.route) }}</span>
+              <span class="prop-value">{{ getRouteMethods(row.route) }}</span>
             </div>
             <div class="card-prop-start">
               <span class="prop-label-start">{{ $t('后端') }}</span>

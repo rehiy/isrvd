@@ -146,7 +146,7 @@ export default toNative(Whitelist)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-amber-500">
             <i class="fas fa-shield-halved text-white"></i>
           </div>
@@ -226,7 +226,7 @@ export default toNative(Whitelist)
                 </div>
               </td>
               <td class="td-text">{{ route.name || route.id }}</td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="flex flex-wrap gap-1.5">
                   <span v-for="consumer in (route.consumers || [])" :key="consumer" class="badge-sm gap-1.5 bg-amber-50 text-amber-800 group">
                     <i class="fas fa-user text-amber-500 text-[10px]"></i>
@@ -235,7 +235,7 @@ export default toNative(Whitelist)
                 </div>
               </td>
               <td class="td-text text-right">{{ (route.consumers || []).length }}</td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="table-actions">
                   <button
                     v-if="portal.hasPerm('POST /api/apisix/whitelist')"
@@ -277,7 +277,7 @@ export default toNative(Whitelist)
 
           <div class="card-prop">
             <span class="prop-label">{{ $t('描述') }}</span>
-            <span class="text-xs text-slate-500">{{ route.name || route.id }}</span>
+            <span class="prop-value">{{ route.name || route.id }}</span>
           </div>
 
           <div class="card-prop-start">

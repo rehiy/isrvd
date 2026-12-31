@@ -123,7 +123,7 @@ export default toNative(Upstreams)
   <div class="page">
     <div class="page-toolbar">
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-emerald-500">
             <i class="fas fa-diagram-project text-white"></i>
           </div>
@@ -197,13 +197,13 @@ export default toNative(Upstreams)
                   </div>
                 </div>
               </td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <span :class="['text-xs px-2 py-0.5 rounded', getUpstreamTypeClass(upstream.type)]">{{ upstream.type || '-' }}</span>
                 <span v-if="upstream.type === 'chash' && upstream.key" class="ml-2 text-xs text-slate-400">{{ upstream.hash_on }}: {{ upstream.key }}</span>
               </td>
-              <td class="px-4 py-3 text-xs text-slate-600 break-all">{{ getUpstreamNodes(upstream) }}</td>
+              <td class="td-text text-xs break-all">{{ getUpstreamNodes(upstream) }}</td>
               <td class="td-text whitespace-nowrap">{{ formatTs(upstream.create_time) }}</td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PUT /api/apisix/upstream/:id')" class="btn-icon btn-icon-emerald" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(upstream)">
                     <i class="fas fa-pen text-xs"></i>
@@ -236,7 +236,7 @@ export default toNative(Upstreams)
           </div>
           <div v-if="upstream.type === 'chash' && upstream.key" class="card-prop">
             <span class="prop-label">{{ $t('哈希') }}</span>
-            <span class="text-xs text-slate-500 break-all">{{ upstream.hash_on }}: {{ upstream.key }}</span>
+            <span class="prop-value break-all">{{ upstream.hash_on }}: {{ upstream.key }}</span>
           </div>
           <div class="card-prop">
             <span class="prop-label">{{ $t('节点') }}</span>
@@ -244,7 +244,7 @@ export default toNative(Upstreams)
           </div>
           <div class="card-prop">
             <span class="prop-label">{{ $t('创建') }}</span>
-            <span class="text-xs text-slate-500">{{ formatTs(upstream.create_time) }}</span>
+            <span class="prop-value">{{ formatTs(upstream.create_time) }}</span>
           </div>
 
           <div class="card-actions">

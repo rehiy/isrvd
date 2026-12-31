@@ -289,17 +289,17 @@ export default toNative(WhitelistEditModal)
                   v-bind="optionAttrs(consumer.username)"
                   :key="consumer.username"
                   type="button"
-                  class="flex w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition-all duration-150 hover:bg-slate-50"
+                  class="select-item"
                   @click="select(consumer.username)"
                 >
                   <span class="row-icon bg-violet-50 text-violet-600">
                     <i class="fas fa-user text-xs"></i>
                   </span>
                   <span class="min-w-0 flex-1">
-                    <span class="block truncate text-sm font-medium text-slate-700">{{ consumer.username }}</span>
+                    <span class="item-title-sm">{{ consumer.username }}</span>
                     <span v-if="consumer.desc" class="item-subtitle">{{ consumer.desc }}</span>
                   </span>
-                  <span v-if="consumer.plugins?.['key-auth']" class="rounded-lg bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-700">key-auth</span>
+                  <span v-if="consumer.plugins?.['key-auth']" class="badge-xs bg-emerald-50 text-emerald-700">key-auth</span>
                 </button>
               </div>
             </template>

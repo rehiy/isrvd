@@ -276,7 +276,7 @@ export default toNative(CaddyBasicAuth)
           </button>
         </div>
       </div>
-      <div class="mobile-search inline-info -mx-4 -mb-3 border-b-0">
+      <div class="mobile-search inline-info">
         <PageSearch v-model="searchText" class="min-w-0 flex-1" search-key="caddy-basic-auth" :placeholder="$t('搜索路由或用户名...')" width-class="w-full" focus-color="cyan" />
         <select v-if="showServerSelect" v-model="selectedServer" class="select-sm max-w-28" :title="$t('服务')" :aria-label="$t('服务')">
           <option v-for="server in servers" :key="server.id" :value="server.id">{{ server.name }}</option>
@@ -318,10 +318,10 @@ export default toNative(CaddyBasicAuth)
                 </div>
               </td>
               <td class="td-text">
-                <code v-if="route.forwardHeader" class="text-xs bg-slate-100 px-2 py-0.5 rounded-lg text-slate-600 font-mono">{{ route.forwardHeader }}</code>
+                <code v-if="route.forwardHeader" class="code-chip bg-slate-100 text-slate-600">{{ route.forwardHeader }}</code>
                 <span v-else>—</span>
               </td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="flex flex-wrap gap-1.5">
                   <span
                     v-for="user in route.users"
@@ -345,7 +345,7 @@ export default toNative(CaddyBasicAuth)
                 </div>
               </td>
               <td class="td-text text-right">{{ route.users.length }}</td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="table-actions">
                   <button
                     v-if="portal.hasPerm('PUT /api/caddy/basic-auth/:index/config')"

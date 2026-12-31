@@ -232,7 +232,7 @@ export default toNative(Routes)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-indigo-500"><i class="fas fa-route text-white"></i></div>
           <div><h1 class="title-text">{{ $t('路由') }}</h1><p class="subtitle">{{ $t('管理 APISIX 路由，配置匹配规则、上游转发与插件') }}</p></div>
         </div>
@@ -285,9 +285,9 @@ export default toNative(Routes)
             <template v-for="row in routeListRows" :key="row.key">
               <tr v-if="row.type === 'host'" class="bg-slate-50">
                 <td colspan="5" class="px-4 py-2">
-                  <button type="button" class="flex w-full items-center gap-2 text-left" :aria-expanded="!collapsedHosts.includes(row.host)" @click="toggleHost(row.host)">
-                    <i class="fas fa-chevron-right text-slate-400 text-xs transition-transform" :class="{ 'rotate-90': !collapsedHosts.includes(row.host) }"></i>
-                    <i class="fas fa-globe text-teal-500 text-xs"></i>
+                  <button type="button" class="table-group" :aria-expanded="!collapsedHosts.includes(row.host)" @click="toggleHost(row.host)">
+                    <i class="fas fa-chevron-right" :class="{ 'rotate-90': !collapsedHosts.includes(row.host) }"></i>
+                    <i class="fas fa-globe"></i>
                     <span class="text-xs text-slate-400">Host</span>
                     <span :class="row.host === '*' ? 'text-slate-400' : 'text-teal-600 font-medium'" class="text-sm">{{ row.host }}</span>
                     <span class="ml-auto flex items-center gap-3 text-xs">
@@ -310,10 +310,10 @@ export default toNative(Routes)
                     </div>
                   </div>
                 </td>
-                <td class="px-4 py-3"><span :class="formatRouteHost(row.route) === '*' ? 'text-slate-400' : 'text-teal-600 font-medium'" class="text-sm break-all">{{ formatRouteHost(row.route) }}</span></td>
-                <td class="px-4 py-3"><code class="text-xs font-mono text-slate-700 break-all">{{ formatRouteUri(row.route) }}</code></td>
-                <td class="px-4 py-3"><span :class="getRouteUpstreamTagClass(row.route)" :title="getRouteUpstreamTitle(row.route)" class="code-chip">{{ getRouteUpstreamLabel(row.route) }}</span></td>
-                <td class="px-4 py-3">
+                <td class="td"><span :class="formatRouteHost(row.route) === '*' ? 'text-slate-400' : 'text-teal-600 font-medium'" class="text-sm break-all">{{ formatRouteHost(row.route) }}</span></td>
+                <td class="td"><code class="text-xs font-mono text-slate-700 break-all">{{ formatRouteUri(row.route) }}</code></td>
+                <td class="td"><span :class="getRouteUpstreamTagClass(row.route)" :title="getRouteUpstreamTitle(row.route)" class="code-chip">{{ getRouteUpstreamLabel(row.route) }}</span></td>
+                <td class="td">
                   <div class="table-actions">
                     <button v-if="portal.hasPerm('PATCH /api/apisix/route/:id/status')" :class="['btn-icon', row.route.status === 1 ? 'btn-icon-amber' : 'btn-icon-emerald']" :title="row.route.status === 1 ? $t('禁用') : $t('启用')" :aria-label="row.route.status === 1 ? $t('禁用') : $t('启用')" @click="toggleStatus(row.route)">
                       <i :class="row.route.status === 1 ? 'fas fa-toggle-off' : 'fas fa-toggle-on'" class="text-xs"></i>
@@ -331,9 +331,9 @@ export default toNative(Routes)
       <!-- 移动端卡片视图 -->
       <div class="card-list-mobile">
         <template v-for="row in routeListRows" :key="row.key">
-          <button v-if="row.type === 'host'" type="button" class="flex w-full items-center gap-2 border-y border-slate-100 bg-slate-50 px-3 py-2 text-left" :aria-expanded="!collapsedHosts.includes(row.host)" @click="toggleHost(row.host)">
-            <i class="fas fa-chevron-right text-slate-400 text-xs transition-transform" :class="{ 'rotate-90': !collapsedHosts.includes(row.host) }"></i>
-            <i class="fas fa-globe text-teal-500 text-xs"></i>
+          <button v-if="row.type === 'host'" type="button" class="table-group" :aria-expanded="!collapsedHosts.includes(row.host)" @click="toggleHost(row.host)">
+            <i class="fas fa-chevron-right" :class="{ 'rotate-90': !collapsedHosts.includes(row.host) }"></i>
+            <i class="fas fa-globe"></i>
             <span class="text-xs text-slate-400">Host</span>
             <span :class="row.host === '*' ? 'text-slate-400' : 'text-teal-600 font-medium'" class="text-sm truncate">{{ row.host }}</span>
             <span class="ml-auto flex items-center gap-2 text-xs whitespace-nowrap">

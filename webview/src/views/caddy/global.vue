@@ -196,7 +196,7 @@ export default toNative(CaddyGlobalConfig)
           <div class="space-y-4">
             <ToggleCard v-model="localCerts" :violet="true" :label="$t('使用本地自签证书（internal issuer）')" :desc="$t('不走 ACME，由 Caddy 自动签发本地信任证书；启用后 ACME 邮箱和目录设置将被忽略')" />
             <ToggleCard v-model="onDemandTLS" :violet="true" :label="$t('启用 On-Demand TLS')">
-              <template #desc>{{ $t('连接时动态申请证书，适合域名数量不固定的多租户场景；生产环境需配合') }} <code class="px-1 bg-slate-100 rounded">ask</code> {{ $t('端点防滥用') }}</template>
+              <template #desc>{{ $t('连接时动态申请证书，适合域名数量不固定的多租户场景；生产环境需配合') }} <code class="code-inline">ask</code> {{ $t('端点防滥用') }}</template>
               <div>
                 <label class="block">
                   <span class="form-label">{{ $t('Ask 鉴权端点') }}</span>

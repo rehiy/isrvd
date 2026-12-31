@@ -112,7 +112,7 @@ export default toNative(Consumers)
     <div class="page-toolbar">
       <!-- 桌面端 -->
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-violet-500">
             <i class="fas fa-users text-white"></i>
           </div>
@@ -196,13 +196,13 @@ export default toNative(Consumers)
                   </div>
                 </div>
               </td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div v-if="Object.keys(consumer.plugins || {}).length > 0" class="flex flex-wrap gap-1">
                   <span v-for="(_, name) in consumer.plugins" :key="name" class="badge-xs bg-blue-50 text-blue-700">{{ name }}</span>
                 </div>
                 <span v-else class="text-xs text-slate-400">-</span>
               </td>
-              <td v-if="showWhitelist" class="px-4 py-3">
+              <td v-if="showWhitelist" class="td">
                 <div v-if="getConsumerRoutes(consumer.username).length > 0" class="flex flex-wrap gap-1">
                   <span v-for="name in getConsumerRoutes(consumer.username)" :key="name" class="badge-xs bg-amber-50 text-amber-700">{{ name }}</span>
                 </div>
@@ -211,7 +211,7 @@ export default toNative(Consumers)
               <td class="td-text whitespace-nowrap">
                 {{ formatTs(consumer.create_time) }}
               </td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PUT /api/apisix/consumer/:username')" class="btn-icon btn-icon-violet" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(consumer)">
                     <i class="fas fa-pen text-xs"></i>
@@ -231,7 +231,7 @@ export default toNative(Consumers)
         <div v-for="consumer in filteredConsumers" :key="consumer.username" class="card-interactive">
           <!-- 顶部：消费者信息和图标 -->
           <div class="card-info">
-            <div class="list-icon bg-violet-400 flex-shrink-0">
+            <div class="list-icon bg-violet-400">
               <i class="fas fa-user text-white text-base"></i>
             </div>
             <div class="min-w-0">
@@ -243,7 +243,7 @@ export default toNative(Consumers)
           <!-- 中间：API Key和创建时间 -->
           <div class="card-prop">
             <span class="prop-label">{{ $t('创建') }}</span>
-            <span class="text-xs text-slate-500">{{ formatTs(consumer.create_time) }}</span>
+            <span class="prop-value">{{ formatTs(consumer.create_time) }}</span>
           </div>
           
           <div class="card-prop-start">

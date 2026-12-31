@@ -325,7 +325,7 @@ export default toNative(UpstreamEditModal)
         <div>
           <label class="block">
             <span class="form-label">Hash On</span>
-            <select v-model="formData.hash_on" class="input bg-white">
+            <select v-model="formData.hash_on" class="input">
               <option v-for="item in hashOnOptions" :key="item.value" :value="item.value">{{ $t(item.label) }}</option>
             </select>
           </label>
@@ -333,7 +333,7 @@ export default toNative(UpstreamEditModal)
         <div>
           <label class="block">
             <span class="form-label">Key</span>
-            <input v-model="formData.key" type="text" class="input bg-white" :placeholder="$t(selectedHashOnOption.keyPlaceholder)" />
+            <input v-model="formData.key" type="text" class="input" :placeholder="$t(selectedHashOnOption.keyPlaceholder)" />
           </label>
           <p class="form-help">{{ $t(selectedHashOnOption.keyHint) }}</p>
         </div>
@@ -387,7 +387,7 @@ export default toNative(UpstreamEditModal)
       </div>
       <div>
         <button type="button" class="form-disclosure" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
-          <i class="fas fa-sliders w-4 shrink-0 text-center" aria-hidden="true"></i>
+          <i class="fas fa-sliders" aria-hidden="true"></i>
           <span>{{ $t('高级选项') }}</span>
           <i class="fas fa-chevron-down" aria-hidden="true"></i>
         </button>

@@ -528,9 +528,9 @@ export default toNative(RouteEditModal)
         <div>
           <h2>
             <button type="button" class="form-disclosure" :aria-controls="`${sectionId}-plugins`" :aria-expanded="showPlugins" @click="showPlugins = !showPlugins">
-              <i class="fas fa-puzzle-piece w-4 shrink-0 text-center" aria-hidden="true"></i>
+              <i class="fas fa-puzzle-piece" aria-hidden="true"></i>
               <span class="min-w-0 shrink-0">{{ $t('插件配置') }}</span>
-              <span v-if="!showPlugins" class="min-w-0 flex-1 truncate text-right text-xs font-normal text-slate-500" :title="pluginSummary">{{ pluginSummary }}</span>
+              <span v-if="!showPlugins" class="subtitle-truncate min-w-0 flex-1 text-right font-normal" :title="pluginSummary">{{ pluginSummary }}</span>
               <i class="fas fa-chevron-down shrink-0" aria-hidden="true"></i>
             </button>
           </h2>
@@ -553,9 +553,9 @@ export default toNative(RouteEditModal)
         <div>
           <h2>
             <button type="button" class="form-disclosure" :aria-controls="`${sectionId}-advanced`" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
-              <i class="fas fa-sliders w-4 shrink-0 text-center" aria-hidden="true"></i>
+              <i class="fas fa-sliders" aria-hidden="true"></i>
               <span class="min-w-0 shrink-0">{{ $t('高级选项') }}</span>
-              <span v-if="!showAdvanced && advancedSummary" class="min-w-0 flex-1 truncate text-right text-xs font-normal text-slate-500" :title="advancedSummary">{{ advancedSummary }}</span>
+              <span v-if="!showAdvanced && advancedSummary" class="subtitle-truncate min-w-0 flex-1 text-right font-normal" :title="advancedSummary">{{ advancedSummary }}</span>
               <i class="fas fa-chevron-down shrink-0" aria-hidden="true"></i>
             </button>
           </h2>

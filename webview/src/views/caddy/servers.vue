@@ -216,7 +216,7 @@ export default toNative(CaddyServers)
               </td>
               <td class="td-text"><span :class="autoHTTPSClass(server)">{{ autoHTTPSLabel(server) }}</span></td>
               <td class="td-text"><span class="text-emerald-600 font-medium">{{ server.routeCount }}</span></td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="table-actions">
                   <button
                     v-if="canEditServer"

@@ -115,7 +115,7 @@ export default toNative(SSLs)
   <div class="page">
     <div class="page-toolbar">
       <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
+        <div class="title-group">
           <div class="page-icon bg-cyan-500">
             <i class="fas fa-certificate text-white"></i>
           </div>
@@ -188,11 +188,11 @@ export default toNative(SSLs)
                   </div>
                 </div>
               </td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <span :class="getStatusClass(ssl)" class="text-sm">{{ getStatusText(ssl) }}</span>
               </td>
               <td class="td-text whitespace-nowrap">{{ formatTs(ssl.update_time || ssl.create_time) }}</td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PUT /api/apisix/ssl/:id')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(ssl)">
                     <i class="fas fa-pen text-xs"></i>
@@ -224,11 +224,11 @@ export default toNative(SSLs)
 
           <div class="card-prop">
             <span class="prop-label">SNI</span>
-            <span class="text-xs text-slate-500 break-all">{{ getSNISummary(ssl) }}</span>
+            <span class="prop-value break-all">{{ getSNISummary(ssl) }}</span>
           </div>
           <div class="card-prop">
             <span class="prop-label">{{ $t('更新') }}</span>
-            <span class="text-xs text-slate-500">{{ formatTs(ssl.update_time || ssl.create_time) }}</span>
+            <span class="prop-value">{{ formatTs(ssl.update_time || ssl.create_time) }}</span>
           </div>
 
           <div class="card-actions">

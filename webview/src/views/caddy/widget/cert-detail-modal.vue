@@ -175,7 +175,7 @@ export default toNative(CertDetailModal)
           <div v-if="cert.tags && cert.tags.length">
             <label class="form-label">{{ $t('标签') }}</label>
             <div class="flex flex-wrap gap-1.5">
-              <span v-for="tag in cert.tags" :key="tag" class="badge-sm bg-slate-100 text-slate-600">{{ tag }}</span>
+              <span v-for="tag in cert.tags" :key="tag" class="badge-sm badge-muted">{{ tag }}</span>
             </div>
           </div>
         </div>

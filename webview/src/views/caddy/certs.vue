@@ -186,17 +186,17 @@ export default toNative(CaddyCerts)
                   <span class="item-title font-mono" :title="certSummary(cert, $t)">{{ certSummary(cert, $t) }}</span>
                 </div>
               </td>
-              <td class="px-4 py-3"><span :class="sourceTagClass(cert.source)" class="badge-sm">{{ sourceLabel(cert.source) }}</span></td>
+              <td class="td"><span :class="sourceTagClass(cert.source)" class="badge-sm">{{ sourceLabel(cert.source) }}</span></td>
               <td class="td-text">{{ cert.issuer || '-' }}</td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <span v-if="cert.notAfter" :class="certExpireClass(cert.notAfter)" class="text-xs">{{ certExpireLabel(cert.notAfter, $t) }}</span>
                 <span v-else class="text-xs text-slate-400">-</span>
               </td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <span v-if="!cert.tags || cert.tags.length === 0" class="text-xs text-slate-400">-</span>
-                <span v-for="tag in cert.tags" v-else :key="tag" class="inline-block text-xs px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 mr-1">{{ tag }}</span>
+                <span v-for="tag in cert.tags" v-else :key="tag" class="badge-sm badge-muted mr-1">{{ tag }}</span>
               </td>
-              <td class="px-4 py-3">
+              <td class="td">
                 <div class="table-actions">
                   <button class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="detailModalRef?.show(cert)"><i class="fas fa-circle-info text-xs"></i></button>
                   <button v-if="cert.source !== 'cached' && portal.hasPerm('PUT /api/caddy/cert/:key')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(cert)"><i class="fas fa-pen text-xs"></i></button>
@@ -218,13 +218,13 @@ export default toNative(CaddyCerts)
             </div>
             <div class="min-w-0">
               <span class="item-title-sm">{{ certSummary(cert, $t) }}</span>
-              <span :class="sourceTagClass(cert.source)" class="inline-block text-xs px-1.5 py-0.5 rounded-lg mt-0.5">{{ sourceLabel(cert.source) }}</span>
+              <span :class="sourceTagClass(cert.source)" class="badge-xs mt-0.5">{{ sourceLabel(cert.source) }}</span>
             </div>
           </div>
 
           <div v-if="cert.issuer" class="card-prop">
             <span class="prop-label">{{ $t('签发机构') }}</span>
-            <span class="text-xs text-slate-500">{{ cert.issuer }}</span>
+            <span class="prop-value">{{ cert.issuer }}</span>
           </div>
           <div v-if="cert.notAfter" class="card-prop">
             <span class="prop-label">{{ $t('有效期') }}</span>
@@ -233,7 +233,7 @@ export default toNative(CaddyCerts)
           <div v-if="cert.tags && cert.tags.length" class="card-prop-start">
             <span class="prop-label-start">{{ $t('标签') }}</span>
             <span class="flex flex-wrap gap-1">
-              <span v-for="tag in cert.tags" :key="tag" class="inline-block text-xs px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600">{{ tag }}</span>
+              <span v-for="tag in cert.tags" :key="tag" class="badge-sm badge-muted">{{ tag }}</span>
             </span>
           </div>
 
