@@ -648,7 +648,7 @@ try { await api.xxx() } catch { /* ... */ }
 | --- | --- | --- |
 | `select` | select 基础样式（自定义箭头、边框交互） | `bg-white border border-slate-200 text-slate-700 appearance-none truncate hover:border-slate-300` |
 | `select.input` | select 表单尺寸（配合 `.input` 使用） | `pr-10 rounded-xl`，固定高度 46px |
-| `.select-sm` | 小尺寸 select（toolbar 内使用，固定 `h-9`） | `h-9 px-3 pr-8 rounded-md text-xs` |
+| `.select-sm` | 小尺寸 select（toolbar 内使用，固定 `h-9`；桌面工具栏内最小宽度 112px，动态选项按需加 `max-w-*`） | `h-9 px-3 pr-8 rounded-md text-xs` |
 | `.select-search` | 下拉选择器粘性搜索头部 | `px-3 py-2 bg-slate-50 border-b border-slate-100 flex items-center gap-2 sticky top-0 z-10` |
 | `.select-list` | 下拉选择器选项列表容器 | `px-2 py-1.5 grid grid-cols-1 gap-1.5 bg-white` |
 | `.select-footer` | 下拉选择器底部工具栏 | `px-3 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between` |
