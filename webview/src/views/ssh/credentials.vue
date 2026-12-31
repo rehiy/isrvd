@@ -149,9 +149,9 @@ export default toNative(SSHCredentials)
           <thead>
             <tr class="data-table-head">
               <th class="th">{{ $t('凭据名称') }}</th>
-              <th class="w-36 th">{{ $t('用户名') }}</th>
+              <th class="th">{{ $t('用户名') }}</th>
               <th class="th">{{ $t('认证方式') }}</th>
-              <th class="w-32 th-right">{{ $t('操作') }}</th>
+              <th class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">

@@ -400,10 +400,10 @@ export default toNative(CaddyRoutes)
                 </td>
                 <td class="td-text"><span class="font-mono">{{ row.route.index + 1 }}</span></td>
                 <td class="td-text"><span class="font-mono">{{ row.route.serverName }}</span></td>
-                <td class="td"><code class="text-xs font-mono text-slate-700 break-all">{{ getRoutePaths(row.route) }}</code></td>
+                <td class="td td-wrap"><code class="text-xs font-mono text-slate-700">{{ getRoutePaths(row.route) }}</code></td>
                 <td class="td"><span class="text-xs text-slate-600">{{ getRouteMethods(row.route) }}</span></td>
                 <td class="td"><span :class="getHandlerTagClass(row.route)" class="badge-sm">{{ getHandlerKindLabel(getTerminalHandler(row.route)?.handler as string) }}</span></td>
-                <td class="td"><code class="text-xs font-mono text-slate-700 break-all">{{ getHandlerSummary(row.route) }}</code></td>
+                <td class="td td-wrap"><code class="text-xs font-mono text-slate-700">{{ getHandlerSummary(row.route) }}</code></td>
                 <td class="td">
                   <div class="table-actions">
                     <template v-if="viewMode === 'order' && portal.hasPerm('PUT /api/caddy/route/:index/position')">

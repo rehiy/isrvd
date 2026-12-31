@@ -258,10 +258,10 @@ export default toNative(Containers)
             <thead>
               <tr class="data-table-head">
                 <th class="th">{{ $t('名称') }}</th>
-                <th class="w-40 th">{{ $t('状态') }}</th>
-                <th class="w-48 th">{{ $t('端口') }}</th>
-                <th class="w-28 th">{{ $t('创建时间') }}</th>
-                <th class="w-48 th-right">{{ $t('操作') }}</th>
+                <th class="th">{{ $t('状态') }}</th>
+                <th class="th">{{ $t('端口') }}</th>
+                <th class="th">{{ $t('创建时间') }}</th>
+                <th class="th-right">{{ $t('操作') }}</th>
               </tr>
             </thead>
             <tbody class="data-table-body">
@@ -290,7 +290,7 @@ export default toNative(Containers)
                   </template>
                   <template v-else><span class="text-slate-400">-</span></template>
                 </td>
-                <td class="td-text whitespace-nowrap">{{ formatTime(new Date(ct.created * 1000).toISOString()) }}</td>
+                <td class="td-text">{{ formatTime(new Date(ct.created * 1000).toISOString()) }}</td>
                 <td class="td">
                   <div class="table-actions">
                     <button v-if="portal.hasPerm('GET /api/docker/container/:id')" class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="$router.push({ path: '/docker/container/' + ct.id })">

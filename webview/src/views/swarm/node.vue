@@ -136,8 +136,8 @@ export default toNative(NodeDetail)
       <div>
         <h2 class="section-title" :class="{ 'section-title-table': labelRows.length > 0 }">{{ $t('节点标签') }}</h2>
         <p v-if="labelRows.length === 0" class="empty-note">{{ $t('暂无节点标签') }}</p>
-        <div v-else class="panel-frame border-t-0 rounded-t-none">
-          <table class="data-table table-fixed">
+        <div v-else class="panel-frame overflow-x-auto border-t-0 rounded-t-none">
+          <table class="data-table">
             <thead>
               <tr class="data-table-head">
                 <th class="th-sm">{{ $t('标签键') }}</th>
@@ -146,8 +146,8 @@ export default toNative(NodeDetail)
             </thead>
             <tbody class="data-table-body">
               <tr v-for="([key, value]) in labelRows" :key="key" class="data-table-row">
-                <td class="td-sm font-mono text-xs text-blue-600 break-all">{{ key }}</td>
-                <td class="td-sm font-mono text-xs text-slate-600 break-all" :class="{ 'text-slate-400': !value }">{{ value || '—' }}</td>
+                <td class="td-sm td-wrap font-mono text-xs text-blue-600">{{ key }}</td>
+                <td class="td-sm td-wrap font-mono text-xs text-slate-600" :class="{ 'text-slate-400': !value }">{{ value || '—' }}</td>
               </tr>
             </tbody>
           </table>

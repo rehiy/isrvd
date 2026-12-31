@@ -1,11 +1,12 @@
 /* 表格 */
 
 @layer components {
-  .data-table { @apply w-full border-collapse; }
+  /* 单元格默认不换行，列宽由内容决定；总宽超出时由外层容器横向滚动 */
+  .data-table { @apply w-full border-collapse whitespace-nowrap; }
   .data-table-head { @apply border-b border-slate-200 bg-slate-100; }
   .data-table-body { @apply divide-y divide-slate-100; }
   .data-table-row { @apply transition-colors hover:bg-slate-50; }
-  .td-resource { @apply max-w-[280px] px-4 py-3; }
+  .td-resource { @apply min-w-48 max-w-[280px] px-4 py-3; }
   .tree-indent { margin-left: var(--tree-indent, 0); }
 
   /* th 单元格（左对齐） */
@@ -18,9 +19,9 @@
     @apply text-left px-3 py-2 text-xs font-semibold text-slate-600 uppercase tracking-wider;
   }
 
-  /* th 单元格（右对齐，用于操作列） */
+  /* th 单元格（右对齐，用于操作列与数量等数值列），宽度收紧到内容，富余空间留给其他列 */
   .th-right {
-    @apply text-right px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider;
+    @apply w-px text-right px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider;
   }
 
   /* 通用单元格：只含内边距，与 .th 配对 */
@@ -31,6 +32,9 @@
 
   /* 紧凑数据单元格：与 .th-sm 配对，只含内边距 */
   .td-sm { @apply px-3 py-2; }
+
+  /* 多值或长文本列：与 .td / .td-text / .td-sm 叠加，在限定宽度内换行；手机上放宽下限，两列可并排放下 */
+  .td-wrap { @apply min-w-32 md:min-w-56 max-w-96 whitespace-normal wrap-anywhere; }
 
   /* 表格操作按钮列 */
   .table-actions { @apply flex justify-end items-center gap-1; }

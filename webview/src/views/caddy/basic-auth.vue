@@ -300,8 +300,8 @@ export default toNative(CaddyBasicAuth)
               <th class="th">{{ $t('路由') }}</th>
               <th class="th">{{ $t('转发头') }}</th>
               <th class="th">{{ $t('账号') }}</th>
-              <th class="w-16 th-right">{{ $t('数量') }}</th>
-              <th class="w-24 th-right">{{ $t('操作') }}</th>
+              <th class="th-right">{{ $t('数量') }}</th>
+              <th class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -321,7 +321,7 @@ export default toNative(CaddyBasicAuth)
                 <code v-if="route.forwardHeader" class="code-chip bg-slate-100 text-slate-600">{{ route.forwardHeader }}</code>
                 <span v-else>—</span>
               </td>
-              <td class="td">
+              <td class="td td-wrap">
                 <div class="flex flex-wrap gap-1.5">
                   <span
                     v-for="user in route.users"

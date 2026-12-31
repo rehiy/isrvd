@@ -183,12 +183,12 @@ export default toNative(NodeManage)
           <thead>
             <tr class="data-table-head">
               <th class="th">{{ $t('节点') }}</th>
-              <th class="w-32 th">{{ $t('状态') }}</th>
+              <th class="th">{{ $t('状态') }}</th>
               <th class="th">{{ $t('系统') }}</th>
               <th class="th">{{ $t('版本') }}</th>
-              <th class="w-24 th">{{ $t('延迟') }}</th>
-              <th class="w-36 th">{{ $t('创建时间') }}</th>
-              <th class="w-44 th-right">{{ $t('操作') }}</th>
+              <th class="th">{{ $t('延迟') }}</th>
+              <th class="th">{{ $t('创建时间') }}</th>
+              <th class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -213,13 +213,13 @@ export default toNative(NodeManage)
                 {{ node.version }}
               </td>
               <td class="td-text">{{ node.latency }}</td>
-              <td class="td-text whitespace-nowrap">{{ node.createdAt }}</td>
+              <td class="td-text">{{ node.createdAt }}</td>
               <td class="td">
                 <NodeActions v-if="node.managed || node.upgradable" :node="node.managed" :upgradable="node.upgradable" compact @edit="editModalRef.show($event)" @upgrade="upgradeModalRef.show(node.id)" @success="portal.nodeRefreshAfterWrite()" />
               </td>
             </tr>
             <tr v-if="portal.nodes.length === 0" class="data-table-row">
-              <td colspan="7" class="px-4 py-6 text-center text-xs text-slate-400">{{ $t('点击右上角「接入节点」生成令牌，并在受管机上以 agent 模式启动') }}</td>
+              <td colspan="7" class="px-4 py-6 text-center text-xs whitespace-normal text-slate-400">{{ $t('点击右上角「接入节点」生成令牌，并在受管机上以 agent 模式启动') }}</td>
             </tr>
           </tbody>
         </table>

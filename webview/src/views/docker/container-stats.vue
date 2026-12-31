@@ -622,14 +622,14 @@ export default toNative(ContainerStats)
             <table class="data-table text-xs">
               <thead class="sticky top-0 z-10 bg-slate-100">
                 <tr>
-                  <th v-for="title in statsData.processList.titles" :key="title" class="th-sm whitespace-nowrap">
+                  <th v-for="title in statsData.processList.titles" :key="title" class="th-sm">
                     {{ title }}
                   </th>
                 </tr>
               </thead>
               <tbody class="data-table-body">
                 <tr v-for="(proc, idx) in statsData.processList.processes" :key="idx" class="hover:bg-slate-50">
-                  <td v-for="(val, vi) in proc" :key="vi" class="px-3 py-1.5 whitespace-nowrap font-mono text-slate-600">{{ val }}</td>
+                  <td v-for="(val, vi) in proc" :key="vi" class="px-3 py-1.5 font-mono text-slate-600">{{ val }}</td>
                 </tr>
               </tbody>
             </table>

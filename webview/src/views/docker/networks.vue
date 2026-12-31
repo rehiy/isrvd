@@ -163,10 +163,10 @@ export default toNative(Networks)
           <thead>
             <tr class="data-table-head">
               <th class="th">{{ $t('名称') }}</th>
-              <th class="w-24 th">{{ $t('驱动') }}</th>
+              <th class="th">{{ $t('驱动') }}</th>
               <th class="th">{{ $t('子网') }}</th>
-              <th class="w-24 th">{{ $t('范围') }}</th>
-              <th class="w-32 th-right">{{ $t('操作') }}</th>
+              <th class="th">{{ $t('范围') }}</th>
+              <th class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">

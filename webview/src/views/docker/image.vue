@@ -271,14 +271,14 @@ export default toNative(ImageDetail)
           {{ $t('层信息') }}
           <span class="text-slate-400 normal-case font-normal ml-1">（ {{ inspectData.layers }} {{ $t('个实际层，共') }} {{ layerDetails.length }} {{ $t('步）') }}</span>
         </h2>
-        <div v-if="layerDetails.length" class="panel-frame border-t-0 rounded-t-none">
+        <div v-if="layerDetails.length" class="panel-frame overflow-x-auto border-t-0 rounded-t-none">
           <table class="data-table">
             <thead>
               <tr class="data-table-head">
-                <th class="th-sm w-10">#</th>
-                <th class="th-sm w-28">{{ $t('大小') }}</th>
+                <th class="th-sm">#</th>
+                <th class="th-sm">{{ $t('大小') }}</th>
                 <th class="th-sm">{{ $t('命令') }}</th>
-                <th class="th-sm w-36">Digest</th>
+                <th class="th-sm">Digest</th>
               </tr>
             </thead>
             <tbody class="data-table-body">
@@ -290,8 +290,8 @@ export default toNative(ImageDetail)
                   <span v-if="!layer.empty" class="text-xs text-slate-500 tabular-nums">{{ formatFileSize(layer.size) }}</span>
                   <span v-else class="text-xs text-slate-400">{{ $t('空层') }}</span>
                 </td>
-                <td class="td-sm">
-                  <code class="text-xs font-mono text-slate-700 truncate block max-w-xs">{{ layer.createdBy || $t('(无命令)') }}</code>
+                <td class="td-sm max-w-60">
+                  <code class="text-xs font-mono text-slate-700 truncate block" :title="layer.createdBy">{{ layer.createdBy || $t('(无命令)') }}</code>
                 </td>
                 <td class="td-sm text-right">
                   <code v-if="!layer.empty && layer.digest" class="text-xs font-mono text-slate-400 truncate block" :title="layer.digest">{{ formatDigest(layer.digest) }}</code>

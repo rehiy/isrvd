@@ -153,7 +153,7 @@ export default toNative(Members)
               <th class="th">{{ $t('用户名') }}</th>
               <th class="th">{{ $t('家目录') }}</th>
               <th class="th">{{ $t('权限') }}</th>
-              <th class="w-28 th-right">{{ $t('操作') }}</th>
+              <th class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -169,7 +169,7 @@ export default toNative(Members)
                   </div>
                 </div>
               </td>
-              <td class="td">
+              <td class="td td-wrap">
                 <code class="text-xs text-slate-600 font-mono">{{ m.homeDirectory }}</code>
               </td>
               <td class="td-text">

@@ -229,12 +229,12 @@ export default toNative(AuditLogs)
           <thead>
             <tr class="data-table-head">
               <th class="th">{{ $t('用户') }}</th>
-              <th class="w-20 th">{{ $t('方法') }}</th>
+              <th class="th">{{ $t('方法') }}</th>
               <th class="th">URI</th>
               <th class="th">Body</th>
-              <th class="w-24 th">{{ $t('状态') }}</th>
-              <th class="w-20 th">{{ $t('耗时') }}</th>
-              <th class="w-36 th">{{ $t('时间') }}</th>
+              <th class="th">{{ $t('状态') }}</th>
+              <th class="th">{{ $t('耗时') }}</th>
+              <th class="th">{{ $t('时间') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -256,11 +256,11 @@ export default toNative(AuditLogs)
                 <span class="badge-sm font-mono" :class="methodClass(log.method)">{{ log.method }}</span>
               </td>
               <!-- URI -->
-              <td class="td max-w-[240px]">
-                <code class="text-xs text-slate-700 font-mono truncate block">{{ log.uri }}</code>
+              <td class="td max-w-60">
+                <code class="text-xs text-slate-700 font-mono truncate block" :title="log.uri">{{ log.uri }}</code>
               </td>
               <!-- Body -->
-              <td class="td max-w-[200px]">
+              <td class="td max-w-60">
                 <button v-if="log.body" type="button" class="btn-icon btn-icon-slate max-w-full gap-1.5 text-left" :title="$t('查看详情')" @click="showDetail(log)">
                   <i class="fas fa-circle-info text-xs shrink-0" aria-hidden="true"></i>
                   <code class="text-xs font-mono truncate">{{ formatBody(log.body) }}</code>
@@ -279,7 +279,7 @@ export default toNative(AuditLogs)
               <!-- 耗时 -->
               <td class="td-text text-xs text-slate-500">{{ formatDuration(log.duration) }}</td>
               <!-- 时间 -->
-              <td class="td-text text-xs whitespace-nowrap">{{ formatTimestamp(log.timestamp) }}</td>
+              <td class="td-text text-xs">{{ formatTimestamp(log.timestamp) }}</td>
             </tr>
           </tbody>
         </table>

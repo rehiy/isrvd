@@ -485,21 +485,21 @@ export default toNative(ExplorerPanel)
           <table class="data-table">
             <thead>
               <tr class="data-table-head">
-                <th v-if="canSelect" class="w-12 th">
+                <th v-if="canSelect" class="th w-px">
                   <label class="check-label" :title="$t('选择全部可见文件')">
                     <input type="checkbox" class="rounded border-slate-300 text-primary-500 focus:ring-primary-500" :aria-label="$t('选择全部可见文件')" :checked="allVisibleSelected" :indeterminate="partiallyVisibleSelected" @change="toggleAllVisible()" />
                   </label>
                 </th>
                 <th class="th">{{ $t('名称') }}</th>
-                <th class="w-32 th">{{ $t('大小') }}</th>
-                <th class="w-32 th">{{ $t('权限') }}</th>
-                <th class="w-32 th">{{ $t('修改时间') }}</th>
-                <th class="w-48 th-right">{{ $t('操作') }}</th>
+                <th class="th">{{ $t('大小') }}</th>
+                <th class="th">{{ $t('权限') }}</th>
+                <th class="th">{{ $t('修改时间') }}</th>
+                <th class="th-right">{{ $t('操作') }}</th>
               </tr>
             </thead>
             <tbody class="data-table-body">
               <tr v-for="file in filteredFiles" :key="file.path" class="data-table-row">
-                <td v-if="canSelect" class="td w-12">
+                <td v-if="canSelect" class="td">
                   <label class="check-label" :title="$t('选择 {0}', file.name)">
                     <input type="checkbox" class="rounded border-slate-300 text-primary-500 focus:ring-primary-500" :aria-label="$t('选择 {0}', file.name)" :checked="isSelected(file)" @change="toggleFileSelection(file)" />
                   </label>
@@ -529,7 +529,7 @@ export default toNative(ExplorerPanel)
                   <code class="px-2 py-1 bg-slate-100 rounded-lg text-xs text-slate-700 font-mono">{{ file.mode }}</code>
                 </td>
                 <td class="td">
-                  <span class="text-sm text-slate-600 whitespace-nowrap">{{ formatModTime(file.modTime) }}</span>
+                  <span class="text-sm text-slate-600">{{ formatModTime(file.modTime) }}</span>
                 </td>
                 <td class="td">
                   <div class="table-actions">

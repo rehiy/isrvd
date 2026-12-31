@@ -208,8 +208,8 @@ export default toNative(Whitelist)
               <th class="th">{{ $t('路由') }}</th>
               <th class="th">{{ $t('描述') }}</th>
               <th class="th">{{ $t('授权用户') }}</th>
-              <th class="w-24 th-right">{{ $t('用户数') }}</th>
-              <th class="w-24 th-right">{{ $t('操作') }}</th>
+              <th class="th-right">{{ $t('用户数') }}</th>
+              <th class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -225,12 +225,12 @@ export default toNative(Whitelist)
                   </div>
                 </div>
               </td>
-              <td class="td-text">{{ route.name || route.id }}</td>
-              <td class="td">
+              <td class="td-text td-wrap">{{ route.name || route.id }}</td>
+              <td class="td td-wrap">
                 <div class="flex flex-wrap gap-1.5">
                   <span v-for="consumer in (route.consumers || [])" :key="consumer" class="badge-sm gap-1.5 bg-amber-50 text-amber-800 group">
                     <i class="fas fa-user text-amber-500 text-[10px]"></i>
-                    <span class="break-all">{{ consumer }}</span>
+                    <span>{{ consumer }}</span>
                   </span>
                 </div>
               </td>

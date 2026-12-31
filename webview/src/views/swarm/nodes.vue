@@ -230,12 +230,12 @@ export default toNative(Nodes)
             <thead>
               <tr class="data-table-head">
                 <th class="th">{{ $t('主机名') }}</th>
-                <th class="w-24 th">{{ $t('角色') }}</th>
-                <th class="w-28 th">{{ $t('状态') }}</th>
-                <th class="w-28 th">{{ $t('可用性') }}</th>
+                <th class="th">{{ $t('角色') }}</th>
+                <th class="th">{{ $t('状态') }}</th>
+                <th class="th">{{ $t('可用性') }}</th>
                 <th class="th">{{ $t('IP 地址') }}</th>
-                <th class="w-28 th">{{ $t('引擎版本') }}</th>
-                <th class="w-60 th-right">{{ $t('操作') }}</th>
+                <th class="th">{{ $t('引擎版本') }}</th>
+                <th class="th-right">{{ $t('操作') }}</th>
               </tr>
             </thead>
             <tbody class="data-table-body">
@@ -253,7 +253,7 @@ export default toNative(Nodes)
                   </div>
                 </td>
                 <td class="td-text text-xs capitalize">
-                  <span :class="n.role === 'manager' ? 'text-indigo-600 font-medium' : 'text-slate-500'" class="whitespace-nowrap">{{ n.role }}</span>
+                  <span :class="n.role === 'manager' ? 'text-indigo-600 font-medium' : 'text-slate-500'">{{ n.role }}</span>
                 </td>
                 <td class="td-text text-xs capitalize">
                   <span :class="n.state === 'ready' ? 'text-emerald-600 font-medium' : n.state === 'down' ? 'text-red-500 font-medium' : 'text-slate-500'">{{ n.state }}</span>

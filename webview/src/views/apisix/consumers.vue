@@ -180,7 +180,7 @@ export default toNative(Consumers)
               <th class="th">{{ $t('插件配置') }}</th>
               <th v-if="showWhitelist" class="th">{{ $t('授权路由') }}</th>
               <th class="th">{{ $t('创建时间') }}</th>
-              <th class="w-32 th-right">{{ $t('操作') }}</th>
+              <th class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -196,19 +196,19 @@ export default toNative(Consumers)
                   </div>
                 </div>
               </td>
-              <td class="td">
+              <td class="td td-wrap">
                 <div v-if="Object.keys(consumer.plugins || {}).length > 0" class="flex flex-wrap gap-1">
                   <span v-for="(_, name) in consumer.plugins" :key="name" class="badge-xs bg-blue-50 text-blue-700">{{ name }}</span>
                 </div>
                 <span v-else class="text-xs text-slate-400">-</span>
               </td>
-              <td v-if="showWhitelist" class="td">
+              <td v-if="showWhitelist" class="td td-wrap">
                 <div v-if="getConsumerRoutes(consumer.username).length > 0" class="flex flex-wrap gap-1">
                   <span v-for="name in getConsumerRoutes(consumer.username)" :key="name" class="badge-xs bg-amber-50 text-amber-700">{{ name }}</span>
                 </div>
                 <span v-else class="text-xs text-slate-400">-</span>
               </td>
-              <td class="td-text whitespace-nowrap">
+              <td class="td-text">
                 {{ formatTs(consumer.create_time) }}
               </td>
               <td class="td">

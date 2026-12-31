@@ -149,8 +149,8 @@ export default toNative(Volumes)
             <tr class="data-table-head">
               <th class="th">{{ $t('名称') }}</th>
               <th class="th">{{ $t('挂载点') }}</th>
-              <th class="w-36 th">{{ $t('创建时间') }}</th>
-              <th class="w-32 th-right">{{ $t('操作') }}</th>
+              <th class="th">{{ $t('创建时间') }}</th>
+              <th class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -167,8 +167,8 @@ export default toNative(Volumes)
                   </div>
                 </div>
               </td>
-              <td class="td-text font-mono text-xs text-slate-500 truncate max-w-xs" :title="vol.mountpoint">{{ vol.mountpoint }}</td>
-              <td class="td-text whitespace-nowrap">{{ formatTime(vol.createdAt) }}</td>
+              <td class="td-text font-mono text-xs text-slate-500 truncate max-w-60" :title="vol.mountpoint">{{ vol.mountpoint }}</td>
+              <td class="td-text">{{ formatTime(vol.createdAt) }}</td>
               <td class="td">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('GET /api/docker/volume/:name')" class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="viewVolumeDetail(vol)">

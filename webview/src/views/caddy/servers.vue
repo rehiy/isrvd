@@ -190,9 +190,9 @@ export default toNative(CaddyServers)
             <tr class="data-table-head">
               <th class="th">{{ $t('服务') }}</th>
               <th class="th">{{ $t('协议') }}</th>
-              <th class="w-28 th">{{ $t('自动 HTTPS') }}</th>
-              <th class="w-24 th">{{ $t('路由') }}</th>
-              <th class="w-32 th-right">{{ $t('操作') }}</th>
+              <th class="th">{{ $t('自动 HTTPS') }}</th>
+              <th class="th">{{ $t('路由') }}</th>
+              <th class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -209,7 +209,7 @@ export default toNative(CaddyServers)
                 </div>
               </td>
               <td class="td-text">
-                <div v-if="server.protocols?.length" class="flex flex-wrap gap-1">
+                <div v-if="server.protocols?.length" class="flex gap-1">
                   <span v-for="protocol in server.protocols" :key="protocol" class="badge-sm bg-rose-50 text-rose-700">{{ protocol }}</span>
                 </div>
                 <span v-else class="text-slate-400">{{ $t('默认') }}</span>

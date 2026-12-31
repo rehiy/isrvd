@@ -401,15 +401,15 @@ export default toNative(SystemProcessInfoView)
         <table class="data-table">
           <thead>
             <tr class="data-table-head">
-              <th class="w-28 th">{{ showParentTree ? 'PID / PPID' : 'PID' }}</th>
+              <th class="th">{{ showParentTree ? 'PID / PPID' : 'PID' }}</th>
               <th class="th">{{ showParentTree ? $t('进程树') : $t('进程') }}</th>
-              <th class="w-24 th">{{ $t('用户') }}</th>
-              <th class="w-20 th">CPU</th>
-              <th class="w-36 th">{{ $t('内存') }}</th>
-              <th class="w-36 th">I/O</th>
-              <th v-if="showGPUColumn" class="w-36 th">GPU</th>
-              <th class="w-36 th">{{ $t('启动时间') }}</th>
-              <th v-if="canKill" class="w-40 th-right">{{ $t('操作') }}</th>
+              <th class="th">{{ $t('用户') }}</th>
+              <th class="th min-w-24">CPU</th>
+              <th class="th min-w-28">{{ $t('内存') }}</th>
+              <th class="th min-w-36">I/O</th>
+              <th v-if="showGPUColumn" class="th">GPU</th>
+              <th class="th">{{ $t('启动时间') }}</th>
+              <th v-if="canKill" class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -418,7 +418,7 @@ export default toNative(SystemProcessInfoView)
                 <span class="block">{{ row.process.pid }}</span>
                 <span v-if="showParentTree && row.process.ppid > 0" class="text-slate-400">PPID {{ row.process.ppid }}</span>
               </td>
-              <td class="td max-w-[320px]">
+              <td class="td-resource max-w-80">
                 <div class="inline-info tree-indent" :style="showParentTree ? { '--tree-indent': processIndent(row.depth) } : undefined">
                   <i v-if="showParentTree && row.depth" class="fas fa-turn-down text-xs text-slate-300 flex-shrink-0" aria-hidden="true"></i>
                   <div class="row-icon bg-primary-400">
@@ -431,11 +431,11 @@ export default toNative(SystemProcessInfoView)
                 </div>
               </td>
               <td class="td-text">{{ row.process.username || '-' }}</td>
-              <td class="td-text whitespace-nowrap">
+              <td class="td-text">
                 <span class="block">{{ formatCPUTime(row.process.cpuMillis) }}</span>
                 <span class="block text-xs text-slate-400">{{ formatPercent(row.process.cpuPercent) }}</span>
               </td>
-              <td class="td-text whitespace-nowrap">
+              <td class="td-text">
                 <span class="block">{{ formatMemory(row.process.memoryRss) }}</span>
                 <span class="block text-xs text-slate-400">{{ formatPercent(row.process.memoryPercent) }}</span>
               </td>
@@ -443,8 +443,8 @@ export default toNative(SystemProcessInfoView)
                 <span class="block">{{ $t('读') }} {{ formatIORate(row.process.ioReadBps) }}</span>
                 <span class="block text-xs text-slate-400">{{ $t('写') }} {{ formatIORate(row.process.ioWriteBps) }}</span>
               </td>
-              <td v-if="showGPUColumn" class="td-text max-w-[9rem]">
-                <span class="block whitespace-nowrap">{{ formatGPUMemory(row.process) }}</span>
+              <td v-if="showGPUColumn" class="td-text max-w-60">
+                <span class="block">{{ formatGPUMemory(row.process) }}</span>
                 <span class="block text-xs text-slate-400 truncate" :title="formatGPUDetail(row.process)">{{ formatGPUDetail(row.process) }}</span>
               </td>
               <td class="td-text">{{ formatStartTime(row.process.createTime) }}</td>

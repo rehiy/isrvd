@@ -278,7 +278,7 @@ export default toNative(Routes)
               <th class="th">Host</th>
               <th class="th">URI</th>
               <th class="th">{{ $t('上游') }}</th>
-              <th class="w-40 th-right">{{ $t('操作') }}</th>
+              <th class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -310,9 +310,9 @@ export default toNative(Routes)
                     </div>
                   </div>
                 </td>
-                <td class="td"><span :class="formatRouteHost(row.route) === '*' ? 'text-slate-400' : 'text-teal-600 font-medium'" class="text-sm break-all">{{ formatRouteHost(row.route) }}</span></td>
-                <td class="td"><code class="text-xs font-mono text-slate-700 break-all">{{ formatRouteUri(row.route) }}</code></td>
-                <td class="td"><span :class="getRouteUpstreamTagClass(row.route)" :title="getRouteUpstreamTitle(row.route)" class="code-chip">{{ getRouteUpstreamLabel(row.route) }}</span></td>
+                <td class="td td-wrap"><span :class="formatRouteHost(row.route) === '*' ? 'text-slate-400' : 'text-teal-600 font-medium'" class="text-sm">{{ formatRouteHost(row.route) }}</span></td>
+                <td class="td td-wrap"><code class="text-xs font-mono text-slate-700">{{ formatRouteUri(row.route) }}</code></td>
+                <td class="td td-wrap"><span :class="getRouteUpstreamTagClass(row.route)" :title="getRouteUpstreamTitle(row.route)" class="code-chip">{{ getRouteUpstreamLabel(row.route) }}</span></td>
                 <td class="td">
                   <div class="table-actions">
                     <button v-if="portal.hasPerm('PATCH /api/apisix/route/:id/status')" :class="['btn-icon', row.route.status === 1 ? 'btn-icon-amber' : 'btn-icon-emerald']" :title="row.route.status === 1 ? $t('禁用') : $t('启用')" :aria-label="row.route.status === 1 ? $t('禁用') : $t('启用')" @click="toggleStatus(row.route)">

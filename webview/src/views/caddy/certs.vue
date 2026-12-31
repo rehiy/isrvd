@@ -173,7 +173,7 @@ export default toNative(CaddyCerts)
               <th class="th">{{ $t('签发机构') }}</th>
               <th class="th">{{ $t('有效期') }}</th>
               <th class="th">{{ $t('标签') }}</th>
-              <th class="w-32 th-right">{{ $t('操作') }}</th>
+              <th class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -187,12 +187,12 @@ export default toNative(CaddyCerts)
                 </div>
               </td>
               <td class="td"><span :class="sourceTagClass(cert.source)" class="badge-sm">{{ sourceLabel(cert.source) }}</span></td>
-              <td class="td-text">{{ cert.issuer || '-' }}</td>
+              <td class="td-text td-wrap">{{ cert.issuer || '-' }}</td>
               <td class="td">
                 <span v-if="cert.notAfter" :class="certExpireClass(cert.notAfter)" class="text-xs">{{ certExpireLabel(cert.notAfter, $t) }}</span>
                 <span v-else class="text-xs text-slate-400">-</span>
               </td>
-              <td class="td">
+              <td class="td td-wrap">
                 <span v-if="!cert.tags || cert.tags.length === 0" class="text-xs text-slate-400">-</span>
                 <span v-for="tag in cert.tags" v-else :key="tag" class="badge-sm badge-muted mr-1">{{ tag }}</span>
               </td>

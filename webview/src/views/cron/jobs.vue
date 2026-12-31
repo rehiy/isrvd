@@ -235,12 +235,12 @@ export default toNative(CronJobs)
           <thead>
             <tr class="data-table-head">
               <th class="th">{{ $t('任务名称') }}</th>
-              <th class="w-36 th">{{ $t('执行计划') }}</th>
-              <th class="w-20 th">{{ $t('类型') }}</th>
-              <th class="w-28 th">{{ $t('状态') }}</th>
-              <th class="w-36 th">{{ $t('下次执行') }}</th>
-              <th class="w-36 th">{{ $t('上次执行') }}</th>
-              <th class="w-36 th-right">{{ $t('操作') }}</th>
+              <th class="th">{{ $t('执行计划') }}</th>
+              <th class="th">{{ $t('类型') }}</th>
+              <th class="th">{{ $t('状态') }}</th>
+              <th class="th">{{ $t('下次执行') }}</th>
+              <th class="th">{{ $t('上次执行') }}</th>
+              <th class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -262,11 +262,11 @@ export default toNative(CronJobs)
               <td class="td">
                 <span class="badge-sm font-mono bg-slate-100 text-slate-700">{{ job.type }}</span>
               </td>
-              <td class="td whitespace-nowrap">
+              <td class="td">
                 <span class="text-xs" :class="runtimeStatusClass(job)">{{ runtimeStatusText(job) }}</span>
               </td>
-              <td class="td-text text-xs whitespace-nowrap">{{ formatTime(job.nextRun) }}</td>
-              <td class="td-text text-xs whitespace-nowrap">{{ formatTime(job.lastRun) }}</td>
+              <td class="td-text text-xs">{{ formatTime(job.nextRun) }}</td>
+              <td class="td-text text-xs">{{ formatTime(job.lastRun) }}</td>
               <td class="td">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('PATCH /api/cron/jobs/:id') && (canOperateJob(job) || job.enabled)" type="button" class="btn-icon" :class="job.enabled ? 'btn-icon-amber' : 'btn-icon-emerald'" :title="job.enabled ? $t('禁用') : $t('启用')" :aria-label="job.enabled ? $t('禁用') : $t('启用')" :disabled="togglingJobs.has(job.id)" :aria-busy="togglingJobs.has(job.id)" @click="toggleEnabled(job)">

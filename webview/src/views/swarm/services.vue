@@ -170,11 +170,11 @@ export default toNative(Services)
             <thead>
               <tr class="data-table-head">
                 <th class="th">{{ $t('服务名') }}</th>
-                <th class="w-24 th">{{ $t('模式') }}</th>
-                <th class="w-24 th">{{ $t('副本') }}</th>
-                <th class="w-36 th">{{ $t('端口') }}</th>
-                <th class="w-36 th">{{ $t('更新时间') }}</th>
-                <th class="w-44 th-right">{{ $t('操作') }}</th>
+                <th class="th">{{ $t('模式') }}</th>
+                <th class="th">{{ $t('副本') }}</th>
+                <th class="th">{{ $t('端口') }}</th>
+                <th class="th">{{ $t('更新时间') }}</th>
+                <th class="th-right">{{ $t('操作') }}</th>
               </tr>
             </thead>
             <tbody class="data-table-body">

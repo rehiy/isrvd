@@ -241,7 +241,7 @@ export default toNative(AccountPasskeys)
               <tr class="data-table-head">
                 <th class="th">{{ $t('凭证名称') }}</th>
                 <th class="th">{{ $t('创建时间') }}</th>
-                <th v-if="canRename || canDelete" class="w-28 th-right">{{ $t('操作') }}</th>
+                <th v-if="canRename || canDelete" class="th-right">{{ $t('操作') }}</th>
               </tr>
             </thead>
             <tbody class="data-table-body">

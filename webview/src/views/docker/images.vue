@@ -331,9 +331,9 @@ export default toNative(Images)
             <tr class="data-table-head">
               <th class="th">{{ $t('镜像') }}</th>
               <th class="th">{{ $t('标签') }}</th>
-              <th class="w-32 th">{{ $t('大小') }}</th>
-              <th class="w-36 th">{{ $t('创建时间') }}</th>
-              <th class="w-40 th-right">{{ $t('操作') }}</th>
+              <th class="th">{{ $t('大小') }}</th>
+              <th class="th">{{ $t('创建时间') }}</th>
+              <th class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -350,14 +350,14 @@ export default toNative(Images)
                   </div>
                 </div>
               </td>
-              <td class="td">
+              <td class="td td-wrap">
                 <div v-if="img.repoTags && img.repoTags.length > 0" class="flex flex-wrap gap-1">
                   <span v-for="(tag, idx) in img.repoTags" :key="idx" class="badge-xs font-mono bg-blue-50 text-blue-600">{{ tag }}</span>
                 </div>
                 <span v-else class="text-sm text-slate-400">-</span>
               </td>
               <td class="td-text">{{ formatFileSize(img.size) }}</td>
-              <td class="td-text whitespace-nowrap">{{ formatTime(new Date(img.created * 1000).toISOString()) }}</td>
+              <td class="td-text">{{ formatTime(new Date(img.created * 1000).toISOString()) }}</td>
               <td class="td">
                 <div class="table-actions">
                   <button v-if="portal.hasPerm('GET /api/docker/image/:id')" class="btn-icon btn-icon-slate" :title="$t('查看详情')" :aria-label="$t('查看详情')" @click="$router.push('/docker/image/' + img.id)">

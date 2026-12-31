@@ -160,10 +160,10 @@ export default toNative(NodePortMaps)
           <thead>
             <tr class="data-table-head">
               <th class="th">{{ $t('监听地址') }}</th>
-              <th class="w-24 th">{{ $t('协议') }}</th>
+              <th class="th">{{ $t('协议') }}</th>
               <th class="th">{{ $t('节点') }}</th>
               <th class="th">{{ $t('目标地址') }}</th>
-              <th class="w-32 th-right">{{ $t('操作') }}</th>
+              <th class="th-right">{{ $t('操作') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
@@ -182,8 +182,8 @@ export default toNative(NodePortMaps)
               <td class="td-text">
                 <span class="badge-sm bg-orange-50 text-orange-700">{{ item.proto.toUpperCase() }}</span>
               </td>
-              <td class="td max-w-[240px]">
-                <span class="text-sm text-slate-600 truncate block">{{ item.node.name }}</span>
+              <td class="td max-w-60">
+                <span class="text-sm text-slate-600 truncate block" :title="item.node.name">{{ item.node.name }}</span>
                 <span class="text-xs mt-0.5 block" :class="nodeStatusClass(item)">{{ nodeStatusText(item) }}</span>
               </td>
               <td class="td-text font-mono">{{ item.target }}</td>

@@ -182,18 +182,18 @@ export default toNative(Tasks)
             <tr class="data-table-head">
               <th class="th">{{ $t('任务 ID') }}</th>
               <th class="th">{{ $t('服务') }}</th>
-              <th class="w-16 th">Slot</th>
-              <th class="w-28 th">{{ $t('状态') }}</th>
+              <th class="th">Slot</th>
+              <th class="th">{{ $t('状态') }}</th>
               <th class="th">{{ $t('消息') }}</th>
-              <th class="w-36 th">{{ $t('节点') }}</th>
-              <th class="w-52 th">{{ $t('更新时间') }}</th>
+              <th class="th">{{ $t('节点') }}</th>
+              <th class="th">{{ $t('更新时间') }}</th>
             </tr>
           </thead>
           <tbody class="data-table-body">
             <tr v-for="t in filteredTasks" :key="t.id" class="data-table-row">
               <td class="td"><code class="text-xs text-slate-600 font-mono">{{ t.id.slice(0, 12) }}</code></td>
-              <td class="td">
-                <button class="text-xs text-emerald-600 hover:text-emerald-700 hover:underline" @click="goServiceDetail(t.serviceID)">
+              <td class="td max-w-60">
+                <button class="block max-w-full truncate text-xs text-emerald-600 hover:text-emerald-700 hover:underline" :title="t.serviceName || t.serviceID" @click="goServiceDetail(t.serviceID)">
                   {{ t.serviceName || t.serviceID?.slice(0, 12) }}
                 </button>
               </td>
@@ -201,11 +201,11 @@ export default toNative(Tasks)
               <td class="td">
                 <span :class="taskStateClass(t.state)" class="text-sm capitalize">{{ t.state }}</span>
               </td>
-              <td class="td-text text-xs text-slate-500">
+              <td class="td-text td-wrap text-xs text-slate-500">
                 <span v-if="t.err" class="text-red-500">{{ t.err }}</span>
                 <span v-else>{{ t.message || '-' }}</span>
               </td>
-              <td class="td whitespace-nowrap">
+              <td class="td">
                 <button v-if="t.nodeID" class="text-xs text-blue-600 hover:text-blue-700 hover:underline" @click="goNodeDetail(t.nodeID)">
                   {{ t.nodeName || t.nodeID.slice(0, 12) }}
                 </button>

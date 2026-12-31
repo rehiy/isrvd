@@ -177,8 +177,8 @@ export default toNative(Registries)
               <tr class="data-table-head">
                 <th class="th">{{ $t('名称') }}</th>
                 <th class="th">{{ $t('地址') }}</th>
-                <th class="w-28 th">{{ $t('认证') }}</th>
-                <th class="w-28 th-right">{{ $t('操作') }}</th>
+                <th class="th">{{ $t('认证') }}</th>
+                <th class="th-right">{{ $t('操作') }}</th>
               </tr>
             </thead>
             <tbody class="data-table-body">
@@ -195,7 +195,7 @@ export default toNative(Registries)
                     </div>
                   </div>
                 </td>
-                <td class="td">
+                <td class="td td-wrap">
                   <div class="flex flex-col gap-1">
                     <code class="code-chip bg-slate-100 self-start">{{ indexServerAddress || 'https://index.docker.io/v1/' }}</code>
                     <template v-if="daemonMirrors.length > 0">
@@ -223,7 +223,7 @@ export default toNative(Registries)
                     </div>
                   </div>
                 </td>
-                <td class="td"><code class="code-chip bg-slate-100">{{ reg.url }}</code></td>
+                <td class="td td-wrap"><code class="code-chip bg-slate-100">{{ reg.url }}</code></td>
                 <td class="td-text">
                   <template v-if="reg.username">
                     <i class="fas fa-user text-slate-400 mr-1"></i>{{ reg.username }}

@@ -224,11 +224,19 @@ webview/src/
 
 ### 1.9 表格第一列布局（强制）
 
-- `<td>` 设 `max-w-[280px]`（纯短 ID 列除外）
+- `<td>` 用 `.td-resource`，宽度限定在 192–280px，超出省略（纯短 ID 列除外）
 - 副信息（描述/host/ID）显示在主名称下方，不占独立列
 - 外层 flex 加 `min-w-0`，图标 `flex-shrink-0`，文字容器 `min-w-0` + `truncate block`
 - 副信息使用 `.item-subtitle`，等宽内容用 `.item-subtitle-mono`；空值加 `v-if`
 - **主名称直接用 `<span class="item-title">`，不得用额外 flex 容器包裹**
+
+**列宽与横向滚动（强制）**：
+
+- 单元格默认不换行，列宽由内容决定；总宽超出时由外层横向滚动，不压缩或逐字换行。列表页外层用 `.card-table`，详情页内嵌表格在 `.panel-frame` 上加 `overflow-x-auto`
+- 多值标签、多个域名或路径、描述和消息等长内容列叠加 `.td-wrap`，在 224–384px（手机上 128–384px）内换行
+- 只需单行展示的长串（URI、挂载点、命令）在 `<td>` 设 `max-w-60`，内容用 `truncate` 并以 `:title` 提供全文
+- 操作列与数量等右对齐列用 `.th-right`，宽度自动收紧到内容；勾选列用 `w-px`
+- 表头不写 `w-*` 固定宽度；仅定时刷新的数值列可用 `min-w-*` 避免列宽跳动
 
 **桌面端表格文字颜色规范**：
 
@@ -619,10 +627,11 @@ try { await api.xxx() } catch { /* ... */ }
 | --- | --- | --- |
 | `.th` | th 单元格（左对齐） | `text-left px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider` |
 | `.th-sm` | th 单元格（紧凑型） | `text-left px-3 py-2 text-xs font-semibold text-slate-600 uppercase tracking-wider` |
-| `.th-right` | th 单元格（右对齐，操作列） | `text-right px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider` |
+| `.th-right` | th 单元格（右对齐，用于操作列与数量等数值列），宽度收紧到内容 | `w-px text-right px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider` |
 | `.td` | 内容自定样式的单元格（徽章、图标、多行内容），只含内边距 | `px-4 py-3` |
 | `.td-text` | 普通数据单元格 | `px-4 py-3 text-sm text-slate-600` |
 | `.td-sm` | 紧凑数据单元格，与 `.th-sm` 配对，只含内边距 | `px-3 py-2` |
+| `.td-wrap` | 多值或长文本列，与 `.td` / `.td-text` / `.td-sm` 叠加 | `min-w-32 md:min-w-56 max-w-96 whitespace-normal wrap-anywhere` |
 | `.table-group` | 路由列表的 Host 分组行按钮，桌面表格与移动端列表共用 | `flex w-full items-center gap-2 text-left` |
 
 **11. 表单与搜索（`forms.css`）**
