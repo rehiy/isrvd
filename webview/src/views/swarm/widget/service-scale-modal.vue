@@ -22,12 +22,14 @@ class ServiceScaleModal extends Vue {
     replicas: number | '' = 1
 
     // ─── 方法 ───
+    // 打开弹窗并填入当前副本数
     show(svc: SwarmServiceInfo) {
         this.service = svc
         this.replicas = svc.replicas ?? 1
         this.isOpen = true
     }
 
+    // 提交副本数
     async handleConfirm() {
         const replicas = this.replicas
         if (this.modalLoading || !this.service || replicas === '') {

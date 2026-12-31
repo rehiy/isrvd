@@ -8,7 +8,13 @@ import type { SwarmServiceDetail, SwarmTask } from '@/service/types'
 
 import { formatTime } from '@/helper/format'
 
-@Component
+import DetailToolbar from '@/component/detail-toolbar.vue'
+import PageState from '@/component/page-state.vue'
+import ResourceTabs from '@/component/resource-tabs.vue'
+
+@Component({
+    components: { DetailToolbar, PageState, ResourceTabs }
+})
 class ServiceInfo extends Vue {
     portal = usePortal()
 
@@ -18,10 +24,13 @@ class ServiceInfo extends Vue {
     tasks: SwarmTask[] = []
     loading = false
 
+    // ─── 计算属性 ───
+    // 当前路由中的服务 ID
     get serviceId() {
         return this.$route.params.id as string
     }
 
+    // 返回服务更新状态的文案和颜色。
     get updateStatus() {
         const state = this.serviceData?.updateState
         switch (state) {
@@ -42,15 +51,7 @@ class ServiceInfo extends Vue {
         }
     }
 
-    // ─── 方法 ───
-    activeTab() {
-        return this.$route.name
-    }
-
-    switchTab(name: string) {
-        this.$router.push({ name, params: { id: this.serviceId } })
-    }
-
+    // 统计任务在各节点的分布，按运行数降序。
     get nodeDistribution() {
         const map = new Map<string, { nodeID: string; nodeName: string; running: number; total: number }>()
         for (const t of this.tasks) {
@@ -70,6 +71,8 @@ class ServiceInfo extends Vue {
         return [...map.values()].sort((a, b) => b.running - a.running)
     }
 
+    // ─── 方法 ───
+    // 加载服务详情和任务；刷新时任务读取失败则保留原有数据。
     async loadDetail() {
         if (this.loading) {
             return
@@ -105,77 +108,21 @@ export default toNative(ServiceInfo)
 
 <template>
   <div class="page">
-    <!-- Toolbar -->
-    <div class="page-toolbar">
-      <!-- 桌面端 -->
-      <div class="toolbar-desktop">
-        <div class="title-group">
-          <div class="page-icon bg-emerald-500 flex-shrink-0">
-            <i class="fas fa-cubes text-white"></i>
-          </div>
-          <div class="min-w-0">
-            <h1 class="title-text">{{ serviceData?.name || $t('服务详情') }}</h1>
-            <p class="text-xs text-slate-600 font-mono truncate max-w-xs">{{ serviceId }}</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2">
-          <div class="tab-group">
-            <button v-if="portal.hasPerm('GET /api/swarm/service/:id')" :class="['tab-btn', activeTab() === 'swarm-service' ? 'tab-btn-active text-emerald-600' : 'tab-btn-inactive']" @click="switchTab('swarm-service')">
-              <i class="fas fa-circle-info"></i><span>{{ $t('详情') }}</span>
-            </button>
-            <button v-if="portal.hasPerm('GET /api/swarm/service/:id/logs')" :class="['tab-btn', activeTab() === 'swarm-service-logs' ? 'tab-btn-active text-emerald-600' : 'tab-btn-inactive']" @click="switchTab('swarm-service-logs')">
-              <i class="fas fa-file-lines"></i><span>{{ $t('日志') }}</span>
-            </button>
-          </div>
-          <button class="btn btn-secondary" :disabled="loading" :aria-busy="loading" @click="loadDetail()">
-            <i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-rotate'" aria-hidden="true"></i>{{ $t('刷新') }}
-          </button>
-        </div>
-      </div>
-      <!-- 移动端 -->
-      <div class="block md:hidden">
-        <div class="flex items-center justify-between mb-3">
-          <div class="title-group flex-1">
-            <div class="page-icon bg-emerald-500">
-              <i class="fas fa-cubes text-white"></i>
-            </div>
-            <div class="min-w-0">
-              <h1 class="title-text">{{ serviceData?.name || $t('服务详情') }}</h1>
-              <p class="text-xs text-slate-600 font-mono truncate">{{ serviceId.slice(0, 12) }}</p>
-            </div>
-          </div>
-          <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="loading" :aria-busy="loading" @click="loadDetail()">
-            <i :class="['fas text-sm', loading ? 'fa-spinner fa-spin' : 'fa-rotate']" aria-hidden="true"></i>
-          </button>
-        </div>
-        <div class="tab-group justify-center">
-          <button v-if="portal.hasPerm('GET /api/swarm/service/:id')" :class="['tab-btn', activeTab() === 'swarm-service' ? 'tab-btn-active text-emerald-600' : 'tab-btn-inactive']" @click="switchTab('swarm-service')">
-            <i class="fas fa-circle-info"></i><span>{{ $t('详情') }}</span>
-          </button>
-          <button v-if="portal.hasPerm('GET /api/swarm/service/:id/logs')" :class="['tab-btn', activeTab() === 'swarm-service-logs' ? 'tab-btn-active text-emerald-600' : 'tab-btn-inactive']" @click="switchTab('swarm-service-logs')">
-            <i class="fas fa-file-lines"></i><span>{{ $t('日志') }}</span>
-          </button>
-        </div>
-      </div>
-    </div>
+    <DetailToolbar
+      icon="fa-cubes" icon-class="bg-emerald-500"
+      :title="serviceData?.name || $t('服务详情')" :subtitle="serviceId"
+      :loading="loading" :refresh="loadDetail"
+    >
+      <template #tabs>
+        <ResourceTabs resource="service" :resource-id="serviceId" />
+      </template>
+    </DetailToolbar>
 
     <!-- Loading -->
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
     <!-- 未找到 -->
-    <div v-else-if="!serviceData" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-cubes text-4xl text-slate-300"></i>
-        </div>
-        <p class="text-slate-600 font-medium">{{ $t('未找到服务详情') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="!serviceData" icon="fa-cubes" :title="$t('未找到服务详情')" />
 
     <!-- 内容 -->
     <div v-else class="card-body space-y-4 text-sm">

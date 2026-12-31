@@ -1,23 +1,30 @@
 <script lang="ts">
 import { Component, Vue, toNative } from 'vue-facing-decorator'
 
-import { usePortal } from '@/stores'
-
 import api from '@/service/api'
 import type { DockerImageDetail } from '@/service/types'
 
 import { formatFileSize, formatTime } from '@/helper/format'
 
-@Component
+import DetailToolbar from '@/component/detail-toolbar.vue'
+import PageState from '@/component/page-state.vue'
+
+@Component({
+    components: { DetailToolbar, PageState }
+})
 class ImageDetail extends Vue {
-    portal = usePortal()
     inspectData: DockerImageDetail | null = null
     loading = false
 
+    formatFileSize = formatFileSize
+    formatTime = formatTime
+
+    // 当前路由中的镜像 ID
     get imageId() {
         return this.$route.params.id as string
     }
 
+    // 镜像的主要名称，没有标签时使用摘要中的名称
     get primaryTag() {
         const tag = this.repoTags.find(t => t && t !== '<none>:<none>')
         if (tag) {
@@ -28,22 +35,27 @@ class ImageDetail extends Vue {
         return digestName || this.shortHash(this.inspectData?.shortId || this.inspectData?.id || this.imageId) || this.$t('镜像详情')
     }
 
+    // 镜像的短 ID
     get imageSubtitle() {
         return this.shortHash(this.inspectData?.id || this.imageId)
     }
 
+    // 镜像标签
     get repoTags() {
         return this.inspectData?.repoTags || []
     }
 
+    // 镜像摘要
     get repoDigests() {
         return this.inspectData?.repoDigests || []
     }
 
+    // 环境变量列表
     get envList() {
         return this.inspectData?.env || []
     }
 
+    // 标签列表
     get labelEntries() {
         if (!this.inspectData?.labels) {
             return []
@@ -51,26 +63,32 @@ class ImageDetail extends Vue {
         return Object.entries(this.inspectData.labels)
     }
 
+    // 镜像分层
     get layerDetails() {
         return this.inspectData?.layerDetails || []
     }
 
+    // 入口命令
     get entrypointText() {
         return (this.inspectData?.entrypoint || []).join(' ')
     }
 
+    // 默认命令
     get cmdText() {
         return (this.inspectData?.cmd || []).join(' ')
     }
 
+    // 暴露的端口
     get exposedPortsText() {
         return (this.inspectData?.exposedPorts || []).join(', ')
     }
 
+    // 去除 sha256 前缀
     stripSha256(value: string) {
         return value.startsWith('sha256:') ? value.slice(7) : value
     }
 
+    // 缩短后的哈希
     shortHash(value: string) {
         if (!value) {
             return ''
@@ -79,6 +97,7 @@ class ImageDetail extends Vue {
         return `sha256:${hash.slice(0, 12)}`
     }
 
+    // 摘要中的镜像名称
     digestImageName(digest: string) {
         if (!digest) {
             return ''
@@ -90,6 +109,7 @@ class ImageDetail extends Vue {
         return digest.slice(0, atIndex)
     }
 
+    // 缩短摘要中的哈希
     formatDigest(digest: string) {
         const atIndex = digest.indexOf('@')
         if (atIndex <= 0) {
@@ -98,6 +118,7 @@ class ImageDetail extends Vue {
         return `${digest.slice(0, atIndex)}@${this.shortHash(digest.slice(atIndex + 1))}`
     }
 
+    // 加载镜像详情
     async loadDetail() {
         this.loading = true
         try {
@@ -111,9 +132,6 @@ class ImageDetail extends Vue {
     mounted() {
         this.loadDetail()
     }
-
-    formatFileSize = formatFileSize
-    formatTime = formatTime
 }
 
 export default toNative(ImageDetail)
@@ -121,47 +139,13 @@ export default toNative(ImageDetail)
 
 <template>
   <div class="page">
-    <div class="page-toolbar">
-      <!-- 桌面端 -->
-      <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
-          <div class="page-icon bg-blue-500">
-            <i class="fas fa-compact-disc text-white text-sm"></i>
-          </div>
-          <div class="min-w-0">
-            <h1 class="title-text">{{ primaryTag }}</h1>
-            <p class="text-xs text-slate-600 font-mono truncate max-w-xs">{{ imageSubtitle }}</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2">
-          <button class="btn btn-secondary" :disabled="loading" @click="loadDetail">
-            <i class="fas fa-rotate"></i>{{ $t('刷新') }}
-          </button>
-        </div>
-      </div>
-      <!-- 移动端 -->
-      <div class="toolbar-mobile">
-        <div class="title-group flex-1">
-          <div class="page-icon bg-blue-500 flex-shrink-0">
-            <i class="fas fa-compact-disc text-white text-sm"></i>
-          </div>
-          <div class="min-w-0">
-            <h1 class="title-text">{{ primaryTag }}</h1>
-            <p class="text-xs text-slate-600 font-mono truncate">{{ imageSubtitle }}</p>
-          </div>
-        </div>
-        <div class="action-group-sm">
-          <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="loading" @click="loadDetail">
-            <i class="fas fa-rotate text-sm"></i>
-          </button>
-        </div>
-      </div>
-    </div>
+    <DetailToolbar
+      icon="fa-compact-disc" icon-class="bg-blue-500"
+      :title="primaryTag" :subtitle="imageSubtitle"
+      :loading="loading" :refresh="loadDetail"
+    />
 
-    <div v-if="loading" class="empty-state">
-      <div class="spinner-lg"></div>
-      <p class="text-slate-500">{{ $t('加载中...') }}</p>
-    </div>
+    <PageState v-if="loading" loading />
 
     <div v-else-if="inspectData" class="card-body space-y-4 text-sm">
       <!-- 基本信息 & 平台信息 -->
@@ -321,11 +305,6 @@ export default toNative(ImageDetail)
       </div>
     </div>
 
-    <div v-else class="empty-state">
-      <div class="empty-state-icon">
-        <i class="fas fa-compact-disc text-4xl text-slate-300"></i>
-      </div>
-      <p class="text-slate-600 font-medium">{{ $t('未找到镜像详情') }}</p>
-    </div>
+    <PageState v-else icon="fa-compact-disc" :title="$t('未找到镜像详情')" />
   </div>
 </template>

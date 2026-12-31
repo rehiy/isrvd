@@ -22,20 +22,16 @@ class ContainerTerminal extends Vue {
     shell = '/bin/sh'
     private destroyed = false
 
+    // 当前路由中的容器 ID
     get containerId() { return this.$route.params.id as string }
+    // 容器名称与镜像
     get containerLabel() { return this.container ? `${this.container.name || this.containerId} · ${this.container.image}` : this.containerId }
+    // 终端是否已连接
     get connected() { return this.adapter?.connected ?? false }
+    // 是否可连接终端
     get canConnect() { return this.portal.hasPerm('GET /api/docker/container/:id/exec') }
 
-    mounted() {
-        return this.loadContainer()
-    }
-
-    beforeUnmount() {
-        this.destroyed = true
-        this.handleDisconnect()
-    }
-
+    // 核对容器后连接终端；无列表权限或查询失败时直接尝试连接。
     async loadContainer() {
         const id = this.containerId
         if (!this.portal.hasPerm('GET /api/docker/containers')) {
@@ -61,6 +57,7 @@ class ContainerTerminal extends Vue {
         }
     }
 
+    // 连接容器终端
     handleConnect() {
         if (this.connected || !this.canConnect) {
             return
@@ -69,10 +66,20 @@ class ContainerTerminal extends Vue {
         this.portal.copilot.bindTerminal(this.$route.path, this.adapter, () => this.canConnect)
     }
 
+    // 断开终端并清除适配器
     handleDisconnect() {
         this.portal.copilot.unbindTerminal(this.adapter)
         this.adapter?.disconnect()
         this.adapter = null
+    }
+
+    mounted() {
+        return this.loadContainer()
+    }
+
+    beforeUnmount() {
+        this.destroyed = true
+        this.handleDisconnect()
     }
 }
 
@@ -91,7 +98,7 @@ export default toNative(ContainerTerminal)
             </div>
             <div>
               <h1 class="title-text">{{ $t('容器终端') }}</h1>
-              <p class="text-xs text-slate-500 font-mono truncate max-w-xs">{{ containerLabel }}</p>
+              <p class="title-subtitle-truncate font-mono max-w-xs">{{ containerLabel }}</p>
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -115,7 +122,7 @@ export default toNative(ContainerTerminal)
             </div>
             <div class="min-w-0">
               <h1 class="title-text">{{ $t('容器终端') }}</h1>
-              <p class="text-xs text-slate-500 font-mono truncate">{{ containerLabel }}</p>
+              <p class="title-subtitle-truncate font-mono">{{ containerLabel }}</p>
             </div>
           </div>
           <div class="action-group-sm">

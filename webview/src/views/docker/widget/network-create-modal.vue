@@ -14,9 +14,9 @@ import BaseModal from '@/component/modal.vue'
     emits: ['success']
 })
 class NetworkCreateModal extends Vue {
-    @Setup(useId) readonly formId!: string
-
     portal = usePortal()
+
+    @Setup(useId) readonly formId!: string
 
     // ─── 数据属性 ───
     isOpen = false
@@ -24,11 +24,13 @@ class NetworkCreateModal extends Vue {
     formData = { name: '', driver: 'bridge', subnet: '' }
 
     // ─── 方法 ───
+    // 打开弹窗
     show() {
         this.formData = { name: '', driver: 'bridge', subnet: '' }
         this.isOpen = true
     }
 
+    // 创建网络
     async handleConfirm() {
         if (this.modalLoading || !this.formData.name?.trim()) {
             return

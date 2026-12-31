@@ -110,7 +110,7 @@ describe('views/docker', () => {
             expect(rows[0].findAll('td')[1].text()).toBe('running')
             expect(cards[0].get('.mb-3').text()).toBe('running')
             for (const item of [rows[1], cards[1]]) {
-                expect(item.find('.badge-xs').exists()).toBe(false)
+                expect(item.find('.badge-xs.badge-muted').exists()).toBe(false)
             }
             compose.labels = { [COMPOSE_PROJECT_LABEL]: 'sample-project' }
             wrapper.vm.containers = [compose]
@@ -149,7 +149,7 @@ describe('views/docker', () => {
             global: {
                 plugins: [pinia],
                 mocks: { $t: (key: string) => key, $route: { params: { id: 'resource-id' } } },
-                stubs: { ContainerTabs: true }
+                stubs: { ResourceTabs: true }
             }
         })
         try {

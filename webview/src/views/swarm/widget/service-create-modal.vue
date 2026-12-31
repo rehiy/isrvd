@@ -26,6 +26,7 @@ class ServiceCreateModal extends Vue {
     nodes: SwarmNodeInfo[] = []
 
     // ─── 方法 ───
+    // 加载镜像、网络和可用节点，单项失败不影响其他选项。
     async loadResources() {
         const [imgRes, netRes, nodeRes] = await Promise.allSettled([
             api.dockerImageList(false),
@@ -50,6 +51,7 @@ class ServiceCreateModal extends Vue {
         }
     }
 
+    // 打开弹窗
     show() {
         this.form = { name: '', image: '', mode: 'replicated', replicas: 1, env: '', args: '', network: '', node: '', ports: '', mounts: '' }
         this.showAdvanced = false
@@ -57,6 +59,7 @@ class ServiceCreateModal extends Vue {
         this.loadResources()
     }
 
+    // 解析表单并创建服务。
     async handleConfirm() {
         if (this.modalLoading || !this.form.name.trim()) {
             return

@@ -710,7 +710,7 @@ class ApiService {
         })
     }
 
-    dockerContainerFileDownloadURL(id: string, path: string, token = '') {
+    dockerContainerFileURL(id: string, path: string, token = '') {
         const params = new URLSearchParams({ path })
         if (token) {
             params.set('token', token)

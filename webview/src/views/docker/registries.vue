@@ -7,11 +7,12 @@ import api from '@/service/api'
 import type { DockerRegistryInfo } from '@/service/types'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import RegistryEditModal from './widget/registry-edit-modal.vue'
 
 @Component({
-    components: { PageSearch, RegistryEditModal }
+    components: { PageSearch, PageState, RegistryEditModal }
 })
 class Registries extends Vue {
     portal = usePortal()
@@ -25,6 +26,7 @@ class Registries extends Vue {
     loadFailed = false
     searchText = ''
 
+    // 按搜索词过滤后的仓库
     get filteredRegistries() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -38,6 +40,7 @@ class Registries extends Vue {
         )
     }
 
+    // 内置的 Docker Hub 行是否匹配搜索词。
     get showDockerHub() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -56,6 +59,7 @@ class Registries extends Vue {
     }
 
     // ─── 方法 ───
+    // 加载 Docker 使用的镜像源
     async loadDaemonInfo() {
         const res = await api.dockerInfo()
         const info = res.payload
@@ -63,6 +67,7 @@ class Registries extends Vue {
         this.indexServerAddress = info?.indexServerAddress || ''
     }
 
+    // 加载镜像仓库
     async loadRegistries() {
         this.loading = true
         this.loadFailed = false
@@ -76,14 +81,8 @@ class Registries extends Vue {
             this.loading = false
         }
     }
-    openCreateModal() {
-        this.editModalRef?.show(null)
-    }
 
-    openEditModal(reg: DockerRegistryInfo) {
-        this.editModalRef?.show(reg)
-    }
-
+    // 确认后删除镜像仓库。
     handleDelete(reg: DockerRegistryInfo) {
         this.portal.showConfirm({
             title: this.$t('删除镜像仓库'),
@@ -131,7 +130,7 @@ export default toNative(Registries)
             <button class="btn btn-secondary" @click="loadRegistries()">
               <i class="fas fa-rotate"></i>{{ $t('刷新') }}
             </button>
-            <button v-if="portal.hasPerm('POST /api/docker/registry')" class="btn btn-purple" @click="openCreateModal">
+            <button v-if="portal.hasPerm('POST /api/docker/registry')" class="btn btn-purple" @click="editModalRef?.show(null)">
               <i class="fas fa-plus"></i>{{ $t('添加仓库') }}
             </button>
           </div>
@@ -151,7 +150,7 @@ export default toNative(Registries)
             <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadRegistries()">
               <i class="fas fa-rotate text-sm"></i>
             </button>
-            <button v-if="portal.hasPerm('POST /api/docker/registry')" class="btn btn-purple btn-square" :title="$t('添加仓库')" @click="openCreateModal">
+            <button v-if="portal.hasPerm('POST /api/docker/registry')" class="btn btn-purple btn-square" :title="$t('添加仓库')" @click="editModalRef?.show(null)">
               <i class="fas fa-plus text-sm"></i>
             </button>
           </div>
@@ -163,28 +162,11 @@ export default toNative(Registries)
       </div>
 
       <!-- Loading -->
-      <div v-if="loading" class="card-body">
-        <div class="empty-state">
-          <div class="spinner-lg"></div>
-          <p class="text-slate-500">{{ $t('加载中...') }}</p>
-        </div>
-      </div>
+      <PageState v-if="loading" loading />
 
-      <div v-else-if="loadFailed && registries.length === 0" class="card-body">
-        <div class="empty-state" role="status">
-          <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
-          <p class="empty-state-title mb-2">{{ $t('加载失败') }}</p>
-          <button type="button" class="btn btn-secondary" @click="loadRegistries"><i class="fas fa-rotate" aria-hidden="true"></i>{{ $t('重试') }}</button>
-        </div>
-      </div>
+      <PageState v-else-if="loadFailed && registries.length === 0" failed :retry="loadRegistries" />
 
-      <div v-else-if="!showDockerHub && filteredRegistries.length === 0" class="card-body">
-        <div class="empty-state">
-          <div class="empty-state-icon"><i class="fas fa-warehouse text-4xl text-slate-300" aria-hidden="true"></i></div>
-          <p class="empty-state-title">{{ registries.length === 0 ? $t('暂无镜像仓库') : $t('未找到匹配仓库') }}</p>
-          <p class="empty-state-description">{{ registries.length === 0 ? $t('点击「新建仓库」创建私有镜像仓库') : $t('尝试更换关键词或清空搜索条件') }}</p>
-        </div>
-      </div>
+      <PageState v-else-if="!showDockerHub && filteredRegistries.length === 0" icon="fa-warehouse" :title="registries.length === 0 ? $t('暂无镜像仓库') : $t('未找到匹配仓库')" :description="registries.length === 0 ? $t('点击「新建仓库」创建私有镜像仓库') : $t('尝试更换关键词或清空搜索条件')" />
 
       <!-- Registry Table -->
       <template v-else>
@@ -215,9 +197,9 @@ export default toNative(Registries)
                 </td>
                 <td class="px-4 py-3">
                   <div class="flex flex-col gap-1">
-                    <code class="text-xs bg-slate-100 px-2 py-0.5 rounded self-start">{{ indexServerAddress || 'https://index.docker.io/v1/' }}</code>
+                    <code class="code-chip bg-slate-100 self-start">{{ indexServerAddress || 'https://index.docker.io/v1/' }}</code>
                     <template v-if="daemonMirrors.length > 0">
-                      <code v-for="mirror in daemonMirrors" :key="mirror" class="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded self-start inline-flex items-center gap-1">
+                      <code v-for="mirror in daemonMirrors" :key="mirror" class="code-chip bg-slate-100 text-slate-700 self-start inline-flex items-center gap-1">
                         <i class="fas fa-bolt text-sky-400 text-xs"></i>{{ mirror }}
                       </code>
                     </template>
@@ -241,7 +223,7 @@ export default toNative(Registries)
                     </div>
                   </div>
                 </td>
-                <td class="px-4 py-3"><code class="text-xs bg-slate-100 px-2 py-0.5 rounded">{{ reg.url }}</code></td>
+                <td class="px-4 py-3"><code class="code-chip bg-slate-100">{{ reg.url }}</code></td>
                 <td class="td-text">
                   <template v-if="reg.username">
                     <i class="fas fa-user text-slate-400 mr-1"></i>{{ reg.username }}
@@ -252,7 +234,7 @@ export default toNative(Registries)
                 </td>
                 <td class="px-4 py-3">
                   <div class="table-actions">
-                    <button v-if="portal.hasPerm('PUT /api/docker/registry')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(reg)">
+                    <button v-if="portal.hasPerm('PUT /api/docker/registry')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(reg)">
                       <i class="fas fa-pen text-xs"></i>
                     </button>
                     <button v-if="portal.hasPerm('DELETE /api/docker/registry')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="handleDelete(reg)">
@@ -269,26 +251,24 @@ export default toNative(Registries)
         <div class="card-list-mobile">
           <!-- Docker Hub 卡片 -->
           <div v-if="showDockerHub" class="card-interactive">
-            <div class="flex items-center justify-between mb-3">
-              <div class="title-group flex-1">
-                <div class="list-icon bg-purple-400">
-                  <i class="fas fa-warehouse text-white text-base"></i>
-                </div>
-                <div class="min-w-0">
-                  <span class="item-title-sm">Docker Hub</span>
-                  <span class="item-subtitle">{{ $t('默认') }}</span>
-                </div>
+            <div class="card-info-row">
+              <div class="list-icon bg-purple-400">
+                <i class="fas fa-warehouse text-white text-base"></i>
+              </div>
+              <div class="min-w-0">
+                <span class="item-title-sm">Docker Hub</span>
+                <span class="item-subtitle">{{ $t('默认') }}</span>
               </div>
             </div>
 
             <div class="card-prop-row-start">
               <span class="prop-label-start">{{ $t('地址') }}</span>
-              <code class="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded break-all">{{ indexServerAddress || 'https://index.docker.io/v1/' }}</code>
+              <code class="code-chip bg-slate-100 text-slate-600">{{ indexServerAddress || 'https://index.docker.io/v1/' }}</code>
             </div>
             <template v-if="daemonMirrors.length > 0">
               <div v-for="mirror in daemonMirrors" :key="mirror" class="card-prop-row">
                 <span class="prop-label">{{ $t('加速') }}</span>
-                <code class="text-xs bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded truncate flex items-center gap-1">
+                <code class="code-chip bg-slate-100 text-slate-700 truncate flex items-center gap-1">
                   <i class="fas fa-bolt text-sky-400 text-xs"></i>{{ mirror }}
                 </code>
               </div>
@@ -301,21 +281,19 @@ export default toNative(Registries)
 
           <!-- 私有仓库卡片 -->
           <div v-for="reg in filteredRegistries" :key="reg.url" class="card-interactive">
-            <div class="flex items-center justify-between mb-3">
-              <div class="title-group flex-1">
-                <div class="list-icon bg-purple-400">
-                  <i class="fas fa-warehouse text-white text-base"></i>
-                </div>
-                <div class="min-w-0">
-                  <span class="item-title-sm">{{ reg.name }}</span>
-                  <span v-if="reg.description" class="item-subtitle">{{ reg.description }}</span>
-                </div>
+            <div class="card-info-row">
+              <div class="list-icon bg-purple-400">
+                <i class="fas fa-warehouse text-white text-base"></i>
+              </div>
+              <div class="min-w-0">
+                <span class="item-title-sm">{{ reg.name }}</span>
+                <span v-if="reg.description" class="item-subtitle">{{ reg.description }}</span>
               </div>
             </div>
 
             <div class="card-prop-row-start">
               <span class="prop-label-start">{{ $t('地址') }}</span>
-              <code class="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded truncate">{{ reg.url }}</code>
+              <code class="code-chip bg-slate-100 text-slate-600 truncate">{{ reg.url }}</code>
             </div>
             <div class="card-prop-row">
               <span class="prop-label">{{ $t('认证') }}</span>
@@ -327,7 +305,7 @@ export default toNative(Registries)
 
             <!-- 底部：操作按钮 -->
             <div class="card-actions">
-              <button v-if="portal.hasPerm('PUT /api/docker/registry')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(reg)">
+              <button v-if="portal.hasPerm('PUT /api/docker/registry')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="editModalRef?.show(reg)">
                 <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
               </button>
               <button v-if="portal.hasPerm('DELETE /api/docker/registry')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleDelete(reg)">

@@ -8,7 +8,12 @@ import type { SwarmNodeDetail, SwarmServiceInfo } from '@/service/types'
 
 import { formatFileSize, formatTime } from '@/helper/format'
 
-@Component
+import DetailToolbar from '@/component/detail-toolbar.vue'
+import PageState from '@/component/page-state.vue'
+
+@Component({
+    components: { DetailToolbar, PageState }
+})
 class NodeDetail extends Vue {
     portal = usePortal()
 
@@ -20,11 +25,19 @@ class NodeDetail extends Vue {
     formatFileSize = formatFileSize
     formatTime = formatTime
 
+    // ─── 计算属性 ───
+    // 当前路由中的节点 ID
     get nodeId() {
         return this.$route.params.id as string
     }
 
+    // 按名称排序的标签
+    get labelRows() {
+        return Object.entries(this.nodeData?.labels || {}).sort(([a], [b]) => a.localeCompare(b))
+    }
+
     // ─── 方法 ───
+    // 加载节点与其服务，互不影响
     async loadDetail() {
         if (this.loading) {
             return
@@ -37,12 +50,14 @@ class NodeDetail extends Vue {
         }
     }
 
+    // 加载节点详情
     async loadNode() {
         this.nodeData = null
         const res = await api.swarmNodeInspect(this.nodeId)
         this.nodeData = res.payload ?? null
     }
 
+    // 加载节点上的服务
     async loadServices() {
         this.services = []
         this.servicesError = false
@@ -57,10 +72,6 @@ class NodeDetail extends Vue {
         }
     }
 
-    get labelRows() {
-        return Object.entries(this.nodeData?.labels || {}).sort(([a], [b]) => a.localeCompare(b))
-    }
-
     // ─── 生命周期 ───
     mounted() {
         this.loadDetail()
@@ -72,49 +83,14 @@ export default toNative(NodeDetail)
 
 <template>
   <div class="page">
-    <!-- Toolbar -->
-    <div class="page-toolbar">
-      <!-- 桌面端 -->
-      <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
-          <div class="page-icon bg-blue-500">
-            <i class="fas fa-server text-white"></i>
-          </div>
-          <div>
-            <h1 class="title-text">{{ $t('节点详情') }}</h1>
-            <p class="text-xs text-slate-600 font-mono truncate max-w-xs">Node ID: {{ nodeId }}</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2">
-          <button class="btn btn-secondary" @click="loadDetail()">
-            <i class="fas fa-rotate"></i>{{ $t('刷新') }}
-          </button>
-        </div>
-      </div>
-      <!-- 移动端 -->
-      <div class="toolbar-mobile">
-        <div class="title-group flex-1">
-          <div class="page-icon bg-blue-500">
-            <i class="fas fa-server text-white"></i>
-          </div>
-          <div class="min-w-0">
-            <h1 class="title-text">{{ $t('节点详情') }}</h1>
-            <p class="text-xs text-slate-600 font-mono truncate">{{ nodeId }}</p>
-          </div>
-        </div>
-        <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadDetail()">
-          <i class="fas fa-rotate text-sm"></i>
-        </button>
-      </div>
-    </div>
+    <DetailToolbar
+      icon="fa-server" icon-class="bg-blue-500"
+      :title="$t('节点详情')" :subtitle="nodeId"
+      :loading="loading" :refresh="loadDetail"
+    />
 
     <!-- Loading -->
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
     <!-- Detail -->
     <div v-else-if="nodeData" class="card-body space-y-4 text-sm">
@@ -269,13 +245,6 @@ export default toNative(NodeDetail)
     </div>
 
     <!-- Empty -->
-    <div v-else class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-server text-4xl text-slate-300"></i>
-        </div>
-        <p class="text-slate-600 font-medium">{{ $t('未找到节点详情') }}</p>
-      </div>
-    </div>
+    <PageState v-else icon="fa-server" :title="$t('未找到节点详情')" />
   </div>
 </template>

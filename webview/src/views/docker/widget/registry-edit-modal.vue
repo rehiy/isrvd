@@ -15,9 +15,9 @@ import BaseModal from '@/component/modal.vue'
     emits: ['success']
 })
 class RegistryEditModal extends Vue {
-    @Setup(useId) readonly formId!: string
-
     portal = usePortal()
+
+    @Setup(useId) readonly formId!: string
 
     // ─── 数据属性 ───
     isOpen = false
@@ -27,15 +27,18 @@ class RegistryEditModal extends Vue {
     formData: DockerRegistryUpsert = { name: '', url: '', username: '', password: '', description: '' }
 
     // ─── 计算属性 ───
+    // 是否为编辑模式
     get isEdit() {
         return this.originalUrl !== ''
     }
 
+    // 弹窗标题
     get title() {
         return this.isEdit ? this.$t('编辑镜像仓库') : this.$t('添加仓库')
     }
 
     // ─── 方法 ───
+    // 打开仓库弹窗；编辑时不回填密码。
     show(registry: DockerRegistryInfo | null = null) {
         if (registry) {
             this.originalUrl = registry.url
@@ -53,6 +56,7 @@ class RegistryEditModal extends Vue {
         this.isOpen = true
     }
 
+    // 创建或更新镜像仓库。
     async handleConfirm() {
         if (this.modalLoading || !this.formData.name?.trim() || !this.formData.url?.trim()) {
             return

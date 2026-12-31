@@ -8,13 +8,13 @@ import type { DockerContainerInfo } from '@/service/types'
 
 import { LogStream } from '@/helper/log'
 
+import DetailToolbar from '@/component/detail-toolbar.vue'
 import LogControls from '@/component/log-controls.vue'
 import LogOutput from '@/component/log-output.vue'
-
-import ContainerTabs from '@/views/docker/widget/container-tabs.vue'
+import ResourceTabs from '@/component/resource-tabs.vue'
 
 @Component({
-    components: { ContainerTabs, LogControls, LogOutput }
+    components: { DetailToolbar, LogControls, LogOutput, ResourceTabs }
 })
 class ContainerLogs extends Vue {
     portal = usePortal()
@@ -24,11 +24,13 @@ class ContainerLogs extends Vue {
     logs = new LogStream()
     private destroyed = false
 
+    // 当前路由中的容器 ID
     get containerId() {
         return this.$route.params.id as string
     }
 
     // ─── 方法 ───
+    // 加载容器信息，忽略已离开页面的响应
     async loadContainer() {
         const id = this.containerId
         const res = await api.dockerContainerList(true, { id: [id] })
@@ -38,6 +40,7 @@ class ContainerLogs extends Vue {
         this.container = (res.payload || []).find((c: DockerContainerInfo) => c.id === id) ?? null
     }
 
+    // 开始接收日志
     startStream() {
         this.logs.start(
             `docker/container/${encodeURIComponent(this.containerId)}/logs`,
@@ -65,43 +68,17 @@ export default toNative(ContainerLogs)
 
 <template>
   <div class="page page-viewport">
-    <!-- Toolbar -->
-    <div class="page-toolbar">
-      <!-- 桌面端 -->
-      <div class="toolbar-desktop">
-        <div class="title-group flex-1">
-          <div :class="['page-icon', container?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
-            <i class="fas fa-file-lines text-white text-sm"></i>
-          </div>
-          <div class="min-w-0">
-            <h1 class="title-text">{{ $t('容器日志') }}</h1>
-            <p class="text-xs text-slate-500 font-mono truncate max-w-xs">{{ container ? `${container.name || container.id} · ${container.image}` : containerId }}</p>
-          </div>
-        </div>
-        <div class="action-group">
-          <ContainerTabs :container-id="containerId" />
-          <LogControls :tail="logs.tail" :active="logs.active" @tail-change="logs.setTail($event, startStream)" @toggle="logs.toggle(startStream)" />
-        </div>
-      </div>
-      <!-- 移动端 -->
-      <div class="block md:hidden">
-        <div class="flex items-center justify-between mb-3">
-          <div class="title-group flex-1">
-            <div :class="['page-icon', container?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
-              <i class="fas fa-file-lines text-white text-sm"></i>
-            </div>
-            <div class="min-w-0">
-              <h1 class="title-text">{{ $t('容器日志') }}</h1>
-              <p class="text-xs text-slate-500 font-mono truncate">{{ container ? `${container.name || container.id} · ${container.image}` : containerId }}</p>
-            </div>
-          </div>
-          <div class="action-group-sm">
-            <LogControls :tail="logs.tail" :active="logs.active" mobile @tail-change="logs.setTail($event, startStream)" @toggle="logs.toggle(startStream)" />
-          </div>
-        </div>
-        <ContainerTabs :container-id="containerId" />
-      </div>
-    </div>
+    <DetailToolbar
+      icon="fa-file-lines" :icon-class="container?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400'"
+      :title="$t('容器日志')" :subtitle="container ? `${container.name || container.id} · ${container.image}` : containerId"
+    >
+      <template #tabs>
+        <ResourceTabs resource="container" :resource-id="containerId" />
+      </template>
+      <template #actions="{ mobile }">
+        <LogControls :tail="logs.tail" :active="logs.active" :mobile="mobile" @tail-change="logs.setTail($event, startStream)" @toggle="logs.toggle(startStream)" />
+      </template>
+    </DetailToolbar>
 
     <LogOutput :content="logs.content" :active="logs.active" :truncated="logs.truncated" />
   </div>

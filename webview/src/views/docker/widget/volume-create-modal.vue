@@ -14,9 +14,9 @@ import BaseModal from '@/component/modal.vue'
     emits: ['success']
 })
 class VolumeCreateModal extends Vue {
-    @Setup(useId) readonly formId!: string
-
     portal = usePortal()
+
+    @Setup(useId) readonly formId!: string
 
     // ─── 数据属性 ───
     isOpen = false
@@ -24,11 +24,13 @@ class VolumeCreateModal extends Vue {
     formData = { name: '', driver: 'local' }
 
     // ─── 方法 ───
+    // 打开弹窗
     show() {
         this.formData = { name: '', driver: 'local' }
         this.isOpen = true
     }
 
+    // 创建数据卷
     async handleConfirm() {
         if (this.modalLoading || !this.formData.name.trim()) {
             return

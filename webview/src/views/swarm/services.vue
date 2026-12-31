@@ -7,13 +7,14 @@ import api from '@/service/api'
 import type { SwarmServiceInfo } from '@/service/types'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import CreateServiceModal from './widget/service-create-modal.vue'
 import ServiceEditModal from './widget/service-edit-modal.vue'
 import ScaleModal from './widget/service-scale-modal.vue'
 
 @Component({
-    components: { PageSearch, ScaleModal, CreateServiceModal, ServiceEditModal }
+    components: { CreateServiceModal, PageSearch, PageState, ScaleModal, ServiceEditModal }
 })
 class Services extends Vue {
     portal = usePortal()
@@ -28,6 +29,7 @@ class Services extends Vue {
     loading = false
     searchText = ''
 
+    // 按搜索词过滤后的服务
     get filteredServices() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -43,18 +45,7 @@ class Services extends Vue {
     }
 
     // ─── 方法 ───
-    openScaleModal(svc: SwarmServiceInfo) {
-        this.scaleModalRef?.show(svc)
-    }
-
-    openCreateModal() {
-        this.createServiceModalRef?.show()
-    }
-
-    openEditModal(svc: SwarmServiceInfo) {
-        this.editServiceModalRef?.show(svc)
-    }
-
+    // 加载服务列表
     async loadServices() {
         this.loading = true
         try {
@@ -65,20 +56,19 @@ class Services extends Vue {
         }
     }
 
+    // 扩缩容成功后刷新列表
     handleScaleSuccess() {
         this.portal.showNotification('success', this.$t('服务扩缩容成功'))
         this.loadServices()
     }
 
+    // 创建成功后刷新列表
     handleCreateSuccess() {
         this.portal.showNotification('success', this.$t('服务创建成功'))
         this.loadServices()
     }
 
-    handleEditSuccess() {
-        this.loadServices()
-    }
-
+    // 确认后删除服务。
     handleServiceRemove(svc: SwarmServiceInfo) {
         this.portal.showConfirm({
             title: this.$t('删除服务'),
@@ -95,6 +85,7 @@ class Services extends Vue {
         })
     }
 
+    // 确认后强制重新部署服务
     handleRedeploy(svc: SwarmServiceInfo) {
         this.portal.showConfirm({
             title: this.$t('强制重部署'),
@@ -139,7 +130,7 @@ export default toNative(Services)
             <button class="btn btn-secondary" @click="loadServices">
               <i class="fas fa-rotate"></i>{{ $t('刷新') }}
             </button>
-            <button v-if="portal.hasPerm('POST /api/swarm/service')" class="btn btn-emerald" @click="openCreateModal">
+            <button v-if="portal.hasPerm('POST /api/swarm/service')" class="btn btn-emerald" @click="createServiceModalRef?.show()">
               <i class="fas fa-plus"></i>{{ $t('新建服务') }}
             </button>
           </div>
@@ -159,7 +150,7 @@ export default toNative(Services)
             <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadServices">
               <i class="fas fa-rotate text-sm"></i>
             </button>
-            <button v-if="portal.hasPerm('POST /api/swarm/service')" class="btn btn-emerald btn-square" :title="$t('新建服务')" @click="openCreateModal">
+            <button v-if="portal.hasPerm('POST /api/swarm/service')" class="btn btn-emerald btn-square" :title="$t('新建服务')" @click="createServiceModalRef?.show()">
               <i class="fas fa-plus text-sm"></i>
             </button>
           </div>
@@ -169,21 +160,8 @@ export default toNative(Services)
         <PageSearch v-model="searchText" search-key="swarm-services" :placeholder="$t('请输入搜索关键词...')" width-class="w-full" focus-color="emerald" />
       </div>
 
-      <div v-if="loading" class="card-body">
-        <div class="empty-state">
-          <div class="spinner-lg"></div>
-          <p class="text-slate-500">{{ $t('加载中...') }}</p>
-        </div>
-      </div>
-      <div v-else-if="filteredServices.length === 0" class="card-body">
-        <div class="empty-state">
-          <div class="empty-state-icon">
-            <i class="fas fa-cubes text-4xl text-slate-300"></i>
-          </div>
-          <p class="empty-state-title">{{ services.length === 0 ? $t('暂无服务') : $t('未找到匹配服务') }}</p>
-          <p class="empty-state-description">{{ services.length === 0 ? $t('点击「新建服务」添加 Swarm 服务') : $t('尝试更换关键词或清空搜索条件') }}</p>
-        </div>
-      </div>
+      <PageState v-if="loading" loading />
+      <PageState v-else-if="filteredServices.length === 0" icon="fa-cubes" :title="services.length === 0 ? $t('暂无服务') : $t('未找到匹配服务')" :description="services.length === 0 ? $t('点击「新建服务」添加 Swarm 服务') : $t('尝试更换关键词或清空搜索条件')" />
 
       <template v-else>
         <!-- 桌面端表格视图 -->
@@ -207,7 +185,7 @@ export default toNative(Services)
                       <i class="fas fa-cubes text-white text-sm"></i>
                     </div>
                     <div class="min-w-0">
-                      <router-link v-if="portal.hasPerm('GET /api/swarm/service/:id')" :to="'/swarm/service/' + svc.id" class="font-medium text-slate-800 hover:text-emerald-600 transition-colors truncate block">{{ svc.name }}</router-link>
+                      <router-link v-if="portal.hasPerm('GET /api/swarm/service/:id')" :to="'/swarm/service/' + svc.id" class="item-title hover:text-emerald-600 transition-colors">{{ svc.name }}</router-link>
                       <span v-else class="item-title">{{ svc.name }}</span>
                       <code class="item-subtitle-mono">{{ svc.image }}</code>
                     </div>
@@ -229,9 +207,9 @@ export default toNative(Services)
                   <div class="table-actions">
                     <button v-if="portal.hasPerm('GET /api/swarm/service/:id')" class="btn-icon btn-icon-slate" :title="$t('详情')" :aria-label="$t('详情')" @click="$router.push({ name: 'swarm-service', params: { id: svc.id } })"><i class="fas fa-circle-info text-xs"></i></button>
                     <button v-if="portal.hasPerm('GET /api/swarm/service/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('日志')" :aria-label="$t('日志')" @click="$router.push({ name: 'swarm-service-logs', params: { id: svc.id } })"><i class="fas fa-file-lines text-xs"></i></button>
-                    <button v-if="svc.mode === 'replicated' && portal.hasPerm('POST /api/swarm/service/:id/action')" class="btn-icon btn-icon-indigo" :title="$t('扩缩容')" :aria-label="$t('扩缩容')" @click="openScaleModal(svc)"><i class="fas fa-up-right-and-down-left-from-center text-xs"></i></button>
+                    <button v-if="svc.mode === 'replicated' && portal.hasPerm('POST /api/swarm/service/:id/action')" class="btn-icon btn-icon-indigo" :title="$t('扩缩容')" :aria-label="$t('扩缩容')" @click="scaleModalRef?.show(svc)"><i class="fas fa-up-right-and-down-left-from-center text-xs"></i></button>
                     <button v-if="portal.hasPerm('POST /api/swarm/service/:id/action')" class="btn-icon btn-icon-blue" :title="$t('强制重部署')" :aria-label="$t('强制重部署')" @click="handleRedeploy(svc)"><i class="fas fa-rotate text-xs"></i></button>
-                    <button v-if="portal.hasPerm('GET /api/compose/swarm/:name') && portal.hasPerm('PUT /api/compose/swarm/:name')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(svc)"><i class="fas fa-pen text-xs"></i></button>
+                    <button v-if="portal.hasPerm('GET /api/compose/swarm/:name') && portal.hasPerm('PUT /api/compose/swarm/:name')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editServiceModalRef?.show(svc)"><i class="fas fa-pen text-xs"></i></button>
                     <button v-if="portal.hasPerm('POST /api/swarm/service/:id/action')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="handleServiceRemove(svc)"><i class="fas fa-trash text-xs"></i></button>
                   </div>
                 </td>
@@ -244,16 +222,14 @@ export default toNative(Services)
         <div class="card-list-mobile">
           <div v-for="svc in filteredServices" :key="svc.id" class="card-interactive">
             <!-- 顶部：服务信息和图标 -->
-            <div class="flex items-center justify-between mb-3">
-              <div class="title-group flex-1">
-                <div class="list-icon bg-emerald-400">
-                  <i class="fas fa-cubes text-white text-base"></i>
-                </div>
-                <div class="min-w-0">
-                  <router-link v-if="portal.hasPerm('GET /api/swarm/service/:id')" :to="'/swarm/service/' + svc.id" class="font-medium text-slate-800 hover:text-emerald-600 transition-colors text-sm truncate block">{{ svc.name }}</router-link>
-                  <span v-else class="item-title-sm">{{ svc.name }}</span>
-                  <code class="item-subtitle-mono">{{ svc.image }}</code>
-                </div>
+            <div class="card-info-row">
+              <div class="list-icon bg-emerald-400">
+                <i class="fas fa-cubes text-white text-base"></i>
+              </div>
+              <div class="min-w-0">
+                <router-link v-if="portal.hasPerm('GET /api/swarm/service/:id')" :to="'/swarm/service/' + svc.id" class="item-title-sm hover:text-emerald-600 transition-colors">{{ svc.name }}</router-link>
+                <span v-else class="item-title-sm">{{ svc.name }}</span>
+                <code class="item-subtitle-mono">{{ svc.image }}</code>
               </div>
             </div>
 
@@ -294,13 +270,13 @@ export default toNative(Services)
               <button v-if="portal.hasPerm('GET /api/swarm/service/:id/logs')" class="btn-icon btn-icon-slate" :title="$t('日志')" @click="$router.push({ name: 'swarm-service-logs', params: { id: svc.id } })">
                 <i class="fas fa-file-lines text-xs"></i><span class="text-xs ml-1">{{ $t('日志') }}</span>
               </button>
-              <button v-if="svc.mode === 'replicated' && portal.hasPerm('POST /api/swarm/service/:id/action')" class="btn-icon btn-icon-indigo" :title="$t('扩缩容')" @click="openScaleModal(svc)">
+              <button v-if="svc.mode === 'replicated' && portal.hasPerm('POST /api/swarm/service/:id/action')" class="btn-icon btn-icon-indigo" :title="$t('扩缩容')" @click="scaleModalRef?.show(svc)">
                 <i class="fas fa-up-right-and-down-left-from-center text-xs"></i><span class="text-xs ml-1">{{ $t('扩缩容') }}</span>
               </button>
               <button v-if="portal.hasPerm('POST /api/swarm/service/:id/action')" class="btn-icon btn-icon-blue" :title="$t('强制重部署')" @click="handleRedeploy(svc)">
                 <i class="fas fa-rotate text-xs"></i><span class="text-xs ml-1">{{ $t('强制重部署') }}</span>
               </button>
-              <button v-if="portal.hasPerm('GET /api/compose/swarm/:name') && portal.hasPerm('PUT /api/compose/swarm/:name')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="openEditModal(svc)">
+              <button v-if="portal.hasPerm('GET /api/compose/swarm/:name') && portal.hasPerm('PUT /api/compose/swarm/:name')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="editServiceModalRef?.show(svc)">
                 <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
               </button>
               <button v-if="portal.hasPerm('POST /api/swarm/service/:id/action')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="handleServiceRemove(svc)">
@@ -314,6 +290,6 @@ export default toNative(Services)
 
     <ScaleModal ref="scaleModalRef" @success="handleScaleSuccess" />
     <CreateServiceModal ref="createServiceModalRef" @success="handleCreateSuccess" />
-    <ServiceEditModal ref="editServiceModalRef" @success="handleEditSuccess" />
+    <ServiceEditModal ref="editServiceModalRef" @success="loadServices" />
   </div>
 </template>

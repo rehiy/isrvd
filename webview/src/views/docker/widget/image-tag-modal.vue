@@ -23,12 +23,14 @@ class ImageTagModal extends Vue {
     tagRepoTag = ''
 
     // ─── 方法 ───
+    // 打开弹窗
     show(image: DockerImageInfo) {
         this.tagImage = image
         this.tagRepoTag = ''
         this.isOpen = true
     }
 
+    // 添加镜像标签
     async handleConfirm() {
         if (this.modalLoading || !this.tagRepoTag.trim() || !this.tagImage) {
             return

@@ -15,9 +15,9 @@ import BaseModal from '@/component/modal.vue'
     emits: ['success']
 })
 class RegistryPushModal extends Vue {
-    @Setup(useId) readonly formId!: string
-
     portal = usePortal()
+
+    @Setup(useId) readonly formId!: string
 
     // ─── 数据属性 ───
     isOpen = false
@@ -27,6 +27,7 @@ class RegistryPushModal extends Vue {
     pushForm = { image: '', registryUrl: '', namespace: '' }
 
     // ─── 计算属性 ───
+    // 可推送的本地镜像标签
     get imageTagOptions() {
         const tags: string[] = []
         for (const img of this.localImages) {
@@ -39,6 +40,7 @@ class RegistryPushModal extends Vue {
         return tags
     }
 
+    // 推送后的完整镜像地址
     get pushTargetPreview() {
         const registry = this.pushForm.registryUrl || 'registry'
         const ns = this.pushForm.namespace ? this.pushForm.namespace + '/' : ''
@@ -51,11 +53,13 @@ class RegistryPushModal extends Vue {
     }
 
     // ─── 方法 ───
+    // 加载带标签的本地镜像
     async loadLocalImages() {
         const res = await api.dockerImageList(false)
         this.localImages = (res.payload || []).filter((img: DockerImageInfo) => img.repoTags && img.repoTags.length > 0)
     }
 
+    // 打开弹窗，可预先填入仓库与镜像
     show(allRegistries: DockerRegistryInfo[], registry: DockerRegistryInfo | null = null, prefillImage = '') {
         this.registries = allRegistries
         this.pushForm = {
@@ -67,6 +71,7 @@ class RegistryPushModal extends Vue {
         this.isOpen = true
     }
 
+    // 推送镜像
     async handleConfirm() {
         if (this.modalLoading || !this.pushForm.image.trim() || !this.pushForm.registryUrl.trim()) {
             return

@@ -2,7 +2,9 @@ import type { ComposeConfigDetail } from './compose'
 
 // ─── Compose 标签常量 ───
 
+// 标记容器所属 Compose 项目的标签
 export const COMPOSE_PROJECT_LABEL = 'com.docker.compose.project'
+// 标记容器所属 Compose 服务的标签
 export const COMPOSE_SERVICE_LABEL = 'com.docker.compose.service'
 
 // ─── Docker 概览 ───

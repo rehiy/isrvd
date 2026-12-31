@@ -15,9 +15,9 @@ import BaseModal from '@/component/modal.vue'
     emits: ['success']
 })
 class ImagePullModal extends Vue {
-    @Setup(useId) readonly formId!: string
-
     portal = usePortal()
+
+    @Setup(useId) readonly formId!: string
 
     // ─── 数据属性 ───
     isOpen = false
@@ -32,10 +32,12 @@ class ImagePullModal extends Vue {
     indexServerAddress = ''
 
     // ─── 计算属性 ───
+    // 是否从已配置的仓库拉取
     get isRegistryMode() {
         return this.formData.source !== ''
     }
 
+    // 实际拉取的镜像地址
     get pullPreview() {
         const image = this.formData.image.trim() || 'image:latest'
         if (!this.isRegistryMode) {
@@ -45,6 +47,7 @@ class ImagePullModal extends Vue {
     }
 
     // ─── 方法 ───
+    // 加载 Docker 使用的镜像源
     async loadDaemonInfo() {
         const res = await api.dockerInfo()
         const info = res.payload
@@ -52,11 +55,13 @@ class ImagePullModal extends Vue {
         this.indexServerAddress = info?.indexServerAddress || ''
     }
 
+    // 加载镜像仓库
     async loadRegistries() {
         const res = await api.dockerRegistryList()
         this.registries = res.payload || []
     }
 
+    // 打开弹窗并加载可选来源
     show(source = '') {
         this.formData = { source, image: '' }
         this.searchResults = []
@@ -66,6 +71,7 @@ class ImagePullModal extends Vue {
         this.isOpen = true
     }
 
+    // 从所选仓库拉取镜像。
     async handleConfirm() {
         const imageRef = this.formData.image.trim()
         if (this.modalLoading || !imageRef) {
@@ -82,6 +88,7 @@ class ImagePullModal extends Vue {
         }
     }
 
+    // 搜索镜像，关键词为空时清空结果。
     async handleSearchImage() {
         if (this.searchLoading) {
             return
@@ -100,6 +107,7 @@ class ImagePullModal extends Vue {
         }
     }
 
+    // 选用搜索到的镜像
     selectSearchResult(item: DockerImageSearchResult) {
         this.formData.image = item.name
         this.searchResults = []

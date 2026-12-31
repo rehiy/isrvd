@@ -17,10 +17,12 @@ class ContainerEditModal extends Vue {
     projectName = ''
     displayName = ''
 
+    // 弹窗标题
     get modalTitle() {
         return this.displayName ? this.$t('编辑配置：{0}', this.displayName) : this.$t('编辑容器配置')
     }
 
+    // 打开弹窗，Compose 容器编辑其所属项目
     async show(container: DockerContainerInfo) {
         const composeProject = container.labels?.[COMPOSE_PROJECT_LABEL]
         const composeService = container.labels?.[COMPOSE_SERVICE_LABEL]

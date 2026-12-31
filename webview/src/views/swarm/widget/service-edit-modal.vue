@@ -15,6 +15,7 @@ class ServiceEditModal extends Vue {
 
     serviceName = ''
 
+    // 打开弹窗并加载服务配置
     async show(svc: SwarmServiceInfo) {
         this.serviceName = svc.name
         await this.$nextTick()

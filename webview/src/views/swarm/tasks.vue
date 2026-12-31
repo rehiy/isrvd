@@ -1,21 +1,18 @@
 <script lang="ts">
 import { Component, Vue, toNative } from 'vue-facing-decorator'
 
-import { usePortal } from '@/stores'
-
 import api from '@/service/api'
 import type { SwarmTask, SwarmServiceInfo } from '@/service/types'
 
 import { formatTime } from '@/helper/format'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 @Component({
-    components: { PageSearch }
+    components: { PageSearch, PageState }
 })
 class Tasks extends Vue {
-    portal = usePortal()
-
     // ─── 数据属性 ───
     tasks: SwarmTask[] = []
     services: SwarmServiceInfo[] = []
@@ -25,6 +22,7 @@ class Tasks extends Vue {
     formatTime = formatTime
 
     // ─── 计算属性 ───
+    // 返回所选服务中匹配搜索词的任务，按更新时间倒序。
     get filteredTasks() {
         let list = this.tasks
         if (this.selectedServiceId) {
@@ -51,6 +49,7 @@ class Tasks extends Vue {
     }
 
     // ─── 方法 ───
+    // 任务状态的样式
     taskStateClass(state: string) {
         if (state === 'running' || state === 'complete') {
             return 'text-emerald-600 font-medium'
@@ -64,6 +63,7 @@ class Tasks extends Vue {
         return 'text-slate-500'
     }
 
+    // 返回任务状态对应的图标底色。
     taskIconClass(state: string) {
         if (state === 'running') {
             return 'bg-cyan-400'
@@ -80,6 +80,7 @@ class Tasks extends Vue {
         return 'bg-amber-400'
     }
 
+    // 加载服务列表，用于筛选
     async loadServices() {
         try {
             const res = await api.swarmServiceList()
@@ -88,6 +89,7 @@ class Tasks extends Vue {
         }
     }
 
+    // 加载任务列表
     async loadTasks() {
         this.tasksLoading = true
         try {
@@ -98,10 +100,12 @@ class Tasks extends Vue {
         }
     }
 
+    // 打开服务详情
     goServiceDetail(serviceId: string) {
         this.$router.push({ name: 'swarm-service', params: { id: serviceId } })
     }
 
+    // 打开节点详情
     goNodeDetail(nodeId: string) {
         this.$router.push({ name: 'swarm-node', params: { id: nodeId } })
     }
@@ -167,21 +171,8 @@ export default toNative(Tasks)
     </div>
 
     <!-- 内容 -->
-    <div v-if="tasksLoading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
-    <div v-else-if="filteredTasks.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-list-check text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ tasks.length === 0 ? $t('暂无任务') : $t('未找到匹配任务') }}</p>
-        <p class="empty-state-description">{{ tasks.length === 0 ? $t('当前没有运行中的任务') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-if="tasksLoading" loading />
+    <PageState v-else-if="filteredTasks.length === 0" icon="fa-list-check" :title="tasks.length === 0 ? $t('暂无任务') : $t('未找到匹配任务')" :description="tasks.length === 0 ? $t('当前没有运行中的任务') : $t('尝试更换关键词或清空搜索条件')" />
 
     <template v-else>
       <!-- 桌面端表格视图 -->

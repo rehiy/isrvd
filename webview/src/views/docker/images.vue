@@ -10,6 +10,7 @@ import { formatFileSize, formatTime } from '@/helper/format'
 
 import Modal from '@/component/modal.vue'
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 import ToggleCard from '@/component/toggle-card.vue'
 
 import ImageBuildModal from './widget/image-build-modal.vue'
@@ -18,7 +19,7 @@ import ImageTagModal from './widget/image-tag-modal.vue'
 import RegistryPushModal from './widget/registry-push-modal.vue'
 
 @Component({
-    components: { PageSearch, Modal, ImagePullModal, ImageTagModal, ImageBuildModal, RegistryPushModal, ToggleCard }
+    components: { ImageBuildModal, ImagePullModal, ImageTagModal, Modal, PageSearch, PageState, RegistryPushModal, ToggleCard }
 })
 class Images extends Vue {
     portal = usePortal()
@@ -43,6 +44,7 @@ class Images extends Vue {
     formatFileSize = formatFileSize
     formatTime = formatTime
 
+    // 返回匹配搜索词的镜像。
     get filteredImages() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -62,6 +64,7 @@ class Images extends Vue {
     }
 
     // ─── 方法 ───
+    // 加载镜像列表，只采用最近一次请求的结果。
     async loadImages() {
         const request = ++this.imageRequest
         this.loading = true
@@ -83,11 +86,13 @@ class Images extends Vue {
         }
     }
 
+    // 加载镜像仓库
     async loadRegistries() {
         const res = await api.dockerRegistryList()
         this.registries = res.payload || []
     }
 
+    // 打开推送弹窗，并填入镜像标签
     openPush(image: DockerImageInfo) {
         const tag = image.repoTags.find(t => t !== '<none>:<none>') || ''
         this.registryPushModalRef?.show(this.registries, null, tag)
@@ -137,6 +142,7 @@ class Images extends Vue {
         return '<none>'
     }
 
+    // 确认后重新拉取镜像，匹配到已配置仓库时使用其认证信息。
     async pullImage(image: DockerImageInfo) {
         const tag = image.repoTags.find(t => t && t !== '<none>:<none>')
         if (!tag) {
@@ -178,6 +184,7 @@ class Images extends Vue {
         })
     }
 
+    // 确认后删除镜像。
     handleImageAction(image: DockerImageInfo, action: string) {
         const tag = image.repoTags.find(t => t && t !== '<none>:<none>')
         this.portal.showConfirm({
@@ -195,11 +202,13 @@ class Images extends Vue {
         })
     }
 
+    // 打开清理镜像弹窗
     handleImagePrune() {
         this.pruneAll = false
         this.pruneModalOpen = true
     }
 
+    // 清理未使用的镜像
     async confirmPrune() {
         if (this.pruneLoading) {
             return
@@ -307,30 +316,11 @@ export default toNative(Images)
     </div>
 
     <!-- Loading -->
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
-    <div v-else-if="loadFailed && images.length === 0" class="card-body">
-      <div class="empty-state" role="status">
-        <div class="empty-state-icon"><i class="fas fa-triangle-exclamation text-4xl text-amber-500" aria-hidden="true"></i></div>
-        <p class="empty-state-title mb-2">{{ $t('加载失败') }}</p>
-        <button type="button" class="btn btn-secondary" @click="loadImages"><i class="fas fa-rotate" aria-hidden="true"></i>{{ $t('重试') }}</button>
-      </div>
-    </div>
+    <PageState v-else-if="loadFailed && images.length === 0" failed :retry="loadImages" />
 
-    <div v-else-if="filteredImages.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-compact-disc text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ images.length === 0 ? $t('暂无镜像') : $t('未找到匹配镜像') }}</p>
-        <p class="empty-state-description">{{ images.length === 0 ? $t('点击「拉取」从 Registry 获取') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredImages.length === 0" icon="fa-compact-disc" :title="images.length === 0 ? $t('暂无镜像') : $t('未找到匹配镜像')" :description="images.length === 0 ? $t('点击「拉取」从 Registry 获取') : $t('尝试更换关键词或清空搜索条件')" />
 
     <!-- Image List -->
     <template v-else>
@@ -354,7 +344,7 @@ export default toNative(Images)
                     <i class="fas fa-layer-group text-white text-sm"></i>
                   </div>
                   <div class="min-w-0">
-                    <router-link v-if="portal.hasPerm('GET /api/docker/image/:id')" :to="'/docker/image/' + img.id" class="font-medium text-slate-800 hover:text-blue-600 transition-colors truncate block">{{ getImageName(img) }}</router-link>
+                    <router-link v-if="portal.hasPerm('GET /api/docker/image/:id')" :to="'/docker/image/' + img.id" class="item-title hover:text-blue-600 transition-colors">{{ getImageName(img) }}</router-link>
                     <span v-else class="item-title">{{ getImageName(img) }}</span>
                     <code class="item-subtitle-mono">{{ img.shortId }}</code>
                   </div>
@@ -362,7 +352,7 @@ export default toNative(Images)
               </td>
               <td class="px-4 py-3">
                 <div v-if="img.repoTags && img.repoTags.length > 0" class="flex flex-wrap gap-1">
-                  <span v-for="(tag, idx) in img.repoTags" :key="idx" class="inline-flex items-center px-1.5 py-0.5 rounded-lg text-xs font-mono bg-blue-50 text-blue-600">{{ tag }}</span>
+                  <span v-for="(tag, idx) in img.repoTags" :key="idx" class="badge-xs font-mono bg-blue-50 text-blue-600">{{ tag }}</span>
                 </div>
                 <span v-else class="text-sm text-slate-400">-</span>
               </td>
@@ -401,7 +391,7 @@ export default toNative(Images)
               <i class="fas fa-layer-group text-white text-base"></i>
             </div>
             <div class="min-w-0">
-              <router-link v-if="portal.hasPerm('GET /api/docker/image/:id')" :to="'/docker/image/' + img.id" class="font-medium text-slate-800 hover:text-blue-600 transition-colors text-sm truncate block">{{ getImageName(img) }}</router-link>
+              <router-link v-if="portal.hasPerm('GET /api/docker/image/:id')" :to="'/docker/image/' + img.id" class="item-title-sm hover:text-blue-600 transition-colors">{{ getImageName(img) }}</router-link>
               <span v-else class="item-title-sm">{{ getImageName(img) }}</span>
               <code class="item-subtitle-mono">{{ img.shortId }}</code>
             </div>
@@ -411,7 +401,7 @@ export default toNative(Images)
           <div v-if="img.repoTags && img.repoTags.length > 0" class="card-prop-row-start">
             <span class="prop-label-start">{{ $t('标签') }}</span>
             <div class="flex flex-wrap gap-1">
-              <span v-for="(tag, idx) in img.repoTags" :key="idx" class="inline-flex items-center px-1.5 py-0.5 rounded-lg text-xs font-mono bg-blue-50 text-blue-600">{{ tag }}</span>
+              <span v-for="(tag, idx) in img.repoTags" :key="idx" class="badge-xs font-mono bg-blue-50 text-blue-600">{{ tag }}</span>
             </div>
           </div>
 

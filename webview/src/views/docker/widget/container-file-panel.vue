@@ -9,7 +9,8 @@ import { ExplorerPanel } from '@/component/explorer'
 import { remoteListResult } from '@/component/explorer/helper'
 import type { ExplorerAdapter } from '@/component/explorer/types'
 
-function createContainerFileAdapter(containerId: string): ExplorerAdapter {
+// 创建容器文件管理适配器，可用操作由权限决定。
+function createFileAdapter(containerId: string): ExplorerAdapter {
     const portal = usePortal()
     const perm = (p: string) => portal.hasPerm(p)
     const can: ExplorerAdapter['can'] = {
@@ -65,7 +66,7 @@ function createContainerFileAdapter(containerId: string): ExplorerAdapter {
             await api.dockerContainerFileWrite(containerId, path, content, true)
         },
         previewUrl(path, token): string {
-            return api.dockerContainerFileDownloadURL(containerId, path, token)
+            return api.dockerContainerFileURL(containerId, path, token)
         },
     }
 }
@@ -74,8 +75,9 @@ function createContainerFileAdapter(containerId: string): ExplorerAdapter {
 class ContainerFilePanel extends Vue {
     @Prop({ required: true }) readonly containerId!: string
 
+    // 当前目标的文件操作适配器
     get adapter(): ExplorerAdapter {
-        return createContainerFileAdapter(this.containerId)
+        return createFileAdapter(this.containerId)
     }
 }
 

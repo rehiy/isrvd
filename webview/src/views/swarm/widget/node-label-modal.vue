@@ -8,18 +8,22 @@ import { usePortal } from '@/stores'
 import api from '@/service/api'
 
 import BaseModal from '@/component/modal.vue'
+import PageState from '@/component/page-state.vue'
 
 @Component({
     expose: ['show'],
-    components: { BaseModal },
+    components: { BaseModal, PageState },
     emits: ['success']
 })
 class NodeLabelModal extends Vue {
     portal = usePortal()
-    @Setup(useId) readonly formId!: string
+
+    // ─── Refs ───
     @Ref readonly formRef!: HTMLFormElement
 
     // ─── 数据属性 ───
+    @Setup(useId) readonly formId!: string
+
     isOpen = false
     modalLoading = false
     loaded = false
@@ -31,10 +35,12 @@ class NodeLabelModal extends Vue {
     rows: { id: number; key: string; value: string }[] = []
 
     // ─── 计算属性 ───
+    // 是否可编辑标签
     get canEdit() {
         return this.portal.hasPerm('GET /api/swarm/node/:id') && this.portal.hasPerm('PUT /api/swarm/node/:id/labels')
     }
 
+    // 返回各行标签键的校验错误。
     get rowErrors() {
         const counts = new Map<string, number>()
         for (const row of this.rows) {
@@ -51,11 +57,13 @@ class NodeLabelModal extends Vue {
         })
     }
 
+    // 是否不可保存
     get confirmDisabled() {
         return !this.loaded || this.conflicted || !this.canEdit || !this.hasChanges
             || this.rows.some(row => !row.key) || this.rowErrors.some(Boolean)
     }
 
+    // 标签是否有修改
     get hasChanges() {
         return this.rows.length !== Object.keys(this.originalLabels).length || this.rows.some(row =>
             !Object.prototype.hasOwnProperty.call(this.originalLabels, row.key) || this.originalLabels[row.key] !== row.value
@@ -63,6 +71,7 @@ class NodeLabelModal extends Vue {
     }
 
     // ─── 方法 ───
+    // 打开标签弹窗并加载节点标签。
     async show(nodeId: string) {
         if (this.modalLoading || this.isOpen || !this.canEdit) {
             return
@@ -83,6 +92,7 @@ class NodeLabelModal extends Vue {
         }
     }
 
+    // 加载节点标签和版本号，覆盖未保存的修改。
     async loadLabels() {
         if (this.modalLoading || !this.isOpen || !this.canEdit) {
             return
@@ -105,6 +115,7 @@ class NodeLabelModal extends Vue {
         }
     }
 
+    // 添加标签并聚焦输入框
     async addLabel() {
         if (this.modalLoading || !this.loaded || !this.isOpen || !this.canEdit) {
             return
@@ -115,6 +126,7 @@ class NodeLabelModal extends Vue {
         inputs[inputs.length - 1]?.focus()
     }
 
+    // 移除标签
     removeLabel(id: number) {
         if (this.modalLoading || !this.loaded || !this.isOpen || !this.canEdit) {
             return
@@ -122,6 +134,7 @@ class NodeLabelModal extends Vue {
         this.rows = this.rows.filter(row => row.id !== id)
     }
 
+    // 保存标签，并携带版本号防止覆盖并发修改。
     async handleConfirm() {
         if (this.modalLoading || !this.isOpen || this.confirmDisabled) {
             return
@@ -152,10 +165,7 @@ export default toNative(NodeLabelModal)
 <template>
   <BaseModal v-model="isOpen" :title="$t('编辑节点标签')" :loading="modalLoading" :confirm-disabled="confirmDisabled" :confirm-form="formId" confirm-class="btn-blue" footer-note-tone="warning">
     <template #confirm-text>{{ $t('保存') }}</template>
-    <div v-if="!loaded" class="empty-state">
-      <div class="spinner-lg"></div>
-      <p class="text-slate-500">{{ $t('加载中...') }}</p>
-    </div>
+    <PageState v-if="!loaded" embedded loading />
     <form v-else :id="formId" ref="formRef" class="space-y-4" @submit.prevent="handleConfirm">
       <p v-if="rows.length === 0 && !hasChanges" class="empty-note">{{ $t('暂无节点标签') }}</p>
       <div v-for="(row, index) in rows" :key="row.id" class="form-grid form-grid-sm gap-3">

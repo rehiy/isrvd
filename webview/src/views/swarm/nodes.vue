@@ -10,9 +10,11 @@ import { copyToClipboard } from '@/helper/dom'
 
 import BaseModal from '@/component/modal.vue'
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import NodeLabelModal from './widget/node-label-modal.vue'
 
+// 加入集群的角色
 const joinRoles = [
     { key: 'worker', label: 'Worker' },
     { key: 'manager', label: 'Manager' }
@@ -20,7 +22,7 @@ const joinRoles = [
 
 type JoinRole = typeof joinRoles[number]['key']
 
-@Component({ components: { BaseModal, NodeLabelModal, PageSearch } })
+@Component({ components: { BaseModal, NodeLabelModal, PageSearch, PageState } })
 class Nodes extends Vue {
     portal = usePortal()
     @Ref readonly labelModalRef!: InstanceType<typeof NodeLabelModal>
@@ -36,14 +38,17 @@ class Nodes extends Vue {
     joinAddr = ''
     copiedCommands: Partial<Record<JoinRole, symbol>> = {}
 
+    // 去除首尾空格的加入地址
     get trimmedJoinAddr() {
         return this.joinAddr.trim()
     }
 
+    // 是否可编辑节点标签
     get canEditLabels() {
         return this.portal.hasPerm('GET /api/swarm/node/:id') && this.portal.hasPerm('PUT /api/swarm/node/:id/labels')
     }
 
+    // 返回匹配搜索词的 Swarm 节点。
     get filteredNodes() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -61,6 +66,7 @@ class Nodes extends Vue {
     }
 
     // ─── 方法 ───
+    // 节点可用性的样式
     availabilityClass(availability: string) {
         switch (availability) {
             case 'active': return 'text-emerald-600 font-medium'
@@ -70,6 +76,7 @@ class Nodes extends Vue {
         }
     }
 
+    // 加载节点列表，Leader 排在最前
     async loadNodes() {
         this.loading = true
         try {
@@ -82,12 +89,14 @@ class Nodes extends Vue {
         }
     }
 
+    // 打开标签编辑弹窗
     handleLabelEdit(node: SwarmNodeInfo) {
         if (this.canEditLabels) {
             this.labelModalRef.show(node.id)
         }
     }
 
+    // 确认后变更节点可用性或移除节点。
     handleNodeAction(node: SwarmNodeInfo, action: 'drain' | 'active' | 'pause' | 'remove') {
         const actions = {
             drain: { label: '排空', icon: 'fa-arrow-down', color: 'amber' },
@@ -112,6 +121,7 @@ class Nodes extends Vue {
         })
     }
 
+    // 打开加入集群弹窗并获取令牌
     async openJoinModal() {
         this.showJoinModal = true
         this.joinTokensLoading = true
@@ -125,10 +135,12 @@ class Nodes extends Vue {
         }
     }
 
+    // 加入命令中不含地址的部分
     joinCommandPrefix(token: string) {
         return `docker swarm join --token ${token}`
     }
 
+    // 复制指定角色的节点加入命令。
     async copyJoinCommand(role: JoinRole, event: MouseEvent) {
         const addr = this.trimmedJoinAddr
         if (!this.joinTokens || !addr) {
@@ -208,21 +220,8 @@ export default toNative(Nodes)
         <PageSearch v-model="searchText" search-key="swarm-nodes" :placeholder="$t('请输入搜索关键词...')" width-class="w-full" focus-color="blue" />
       </div>
 
-      <div v-if="loading" class="card-body">
-        <div class="empty-state">
-          <div class="spinner-lg"></div>
-          <p class="text-slate-500">{{ $t('加载中...') }}</p>
-        </div>
-      </div>
-      <div v-else-if="filteredNodes.length === 0" class="card-body">
-        <div class="empty-state">
-          <div class="empty-state-icon">
-            <i class="fas fa-server text-4xl text-slate-300"></i>
-          </div>
-          <p class="empty-state-title">{{ nodes.length === 0 ? $t('暂无节点') : $t('未找到匹配节点') }}</p>
-          <p class="empty-state-description">{{ nodes.length === 0 ? $t('当前集群没有可用节点') : $t('尝试更换关键词或清空搜索条件') }}</p>
-        </div>
-      </div>
+      <PageState v-if="loading" loading />
+      <PageState v-else-if="filteredNodes.length === 0" icon="fa-server" :title="nodes.length === 0 ? $t('暂无节点') : $t('未找到匹配节点')" :description="nodes.length === 0 ? $t('当前集群没有可用节点') : $t('尝试更换关键词或清空搜索条件')" />
 
       <template v-else>
         <!-- 桌面端表格视图 -->
@@ -247,7 +246,7 @@ export default toNative(Nodes)
                       <i class="fas fa-server text-white text-sm"></i>
                     </div>
                     <div class="min-w-0">
-                      <router-link v-if="portal.hasPerm('GET /api/swarm/node/:id')" :to="`/swarm/node/${n.id}`" class="font-medium text-slate-800 hover:text-blue-600 transition-colors truncate block">{{ n.hostname }}</router-link>
+                      <router-link v-if="portal.hasPerm('GET /api/swarm/node/:id')" :to="`/swarm/node/${n.id}`" class="item-title hover:text-blue-600 transition-colors">{{ n.hostname }}</router-link>
                       <span v-else class="item-title">{{ n.hostname }}</span>
                       <span class="item-subtitle-mono">{{ n.id }}</span>
                     </div>
@@ -288,7 +287,7 @@ export default toNative(Nodes)
                 <i class="fas fa-server text-white text-base"></i>
               </div>
               <div class="min-w-0">
-                <router-link v-if="portal.hasPerm('GET /api/swarm/node/:id')" :to="`/swarm/node/${n.id}`" class="font-medium text-slate-800 hover:text-blue-600 transition-colors text-sm truncate block">{{ n.hostname }}</router-link>
+                <router-link v-if="portal.hasPerm('GET /api/swarm/node/:id')" :to="`/swarm/node/${n.id}`" class="item-title-sm hover:text-blue-600 transition-colors">{{ n.hostname }}</router-link>
                 <span v-else class="item-title-sm">{{ n.hostname }}</span>
                 <span class="item-subtitle-mono">{{ n.id }}</span>
               </div>
@@ -349,10 +348,7 @@ export default toNative(Nodes)
 
   <!-- 加入集群弹窗 -->
   <BaseModal v-model="showJoinModal" :title="$t('加入集群')" :loading="joinTokensLoading" allow-close-while-loading :show-confirm="false">
-    <div v-if="joinTokensLoading" class="empty-state">
-      <div class="spinner-lg"></div>
-      <p class="text-slate-500">{{ $t('加载中...') }}</p>
-    </div>
+    <PageState v-if="joinTokensLoading" embedded loading />
     <div v-else-if="joinTokens" class="space-y-4">
       <div>
         <label class="block">
@@ -371,7 +367,7 @@ export default toNative(Nodes)
       <div class="space-y-3">
         <section v-for="role in joinRoles" :key="role.key" :aria-labelledby="`swarm-join-${role.key}`" class="space-y-1">
           <div class="flex items-center justify-between gap-3">
-            <h2 :id="`swarm-join-${role.key}`" class="text-sm font-semibold text-slate-700">{{ $t('{0} 加入命令', role.label) }}</h2>
+            <h2 :id="`swarm-join-${role.key}`" class="config-section-title">{{ $t('{0} 加入命令', role.label) }}</h2>
             <button
               type="button"
               class="btn-icon-sm shrink-0 bg-slate-50 enabled:not-data-success:text-slate-600"

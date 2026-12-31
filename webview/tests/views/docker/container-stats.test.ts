@@ -33,7 +33,7 @@ it.each([true, false])('merges container history with the first live counters, h
     const wrapper = mount(ContainerStats, {
         global: {
             plugins: [pinia], mocks: { $t: (key: string) => key, $route: { params: { id }, query: {} } },
-            stubs: { ContainerTabs: true },
+            stubs: { ResourceTabs: true },
         },
     })
     vi.spyOn(wrapper.vm, 'initCharts').mockImplementation(() => {})

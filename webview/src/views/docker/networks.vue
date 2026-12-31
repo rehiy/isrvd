@@ -7,12 +7,12 @@ import api from '@/service/api'
 import type { DockerNetworkInfo } from '@/service/types'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import NetworkCreateModal from './widget/network-create-modal.vue'
 
 @Component({
-    expose: ['load', 'show'],
-    components: { PageSearch, NetworkCreateModal }
+    components: { NetworkCreateModal, PageSearch, PageState }
 })
 class Networks extends Vue {
     portal = usePortal()
@@ -25,6 +25,7 @@ class Networks extends Vue {
     loading = false
     searchText = ''
 
+    // 按搜索词过滤后的网络
     get filteredNetworks() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -40,6 +41,7 @@ class Networks extends Vue {
     }
 
     // ─── 方法 ───
+    // 加载网络列表
     async loadNetworks() {
         this.loading = true
         try {
@@ -50,6 +52,7 @@ class Networks extends Vue {
         }
     }
 
+    // 确认后删除网络。
     handleNetworkAction(net: DockerNetworkInfo, action: string) {
         this.portal.showConfirm({
             title: this.$t('删除网络'),
@@ -66,10 +69,12 @@ class Networks extends Vue {
         })
     }
 
+    // 打开网络详情
     viewNetworkDetail(net: DockerNetworkInfo) {
         this.$router.push('/docker/network/' + net.id)
     }
 
+    // 内置网络的名称，非内置网络返回 undefined
     protectedNetworkName(net: DockerNetworkInfo) {
         switch (net.name) {
             case 'bridge': return this.$t('默认桥接网络')
@@ -79,6 +84,7 @@ class Networks extends Vue {
         }
     }
 
+    // 删除按钮的提示
     deleteNetworkTitle(net: DockerNetworkInfo) {
         const name = this.protectedNetworkName(net)
         return name === undefined ? this.$t('删除') : this.$t('{0}不可删除', name)
@@ -145,22 +151,9 @@ export default toNative(Networks)
     </div>
 
     <!-- Loading State -->
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
-    <div v-else-if="filteredNetworks.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-network-wired text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ networks.length === 0 ? $t('暂无自定义网络') : $t('未找到匹配网络') }}</p>
-        <p class="empty-state-description">{{ networks.length === 0 ? $t('点击「新建网络」添加自定义网络') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredNetworks.length === 0" icon="fa-network-wired" :title="networks.length === 0 ? $t('暂无自定义网络') : $t('未找到匹配网络')" :description="networks.length === 0 ? $t('点击「新建网络」添加自定义网络') : $t('尝试更换关键词或清空搜索条件')" />
 
     <!-- Network List -->
     <template v-else>
@@ -184,7 +177,7 @@ export default toNative(Networks)
                     <i class="fas fa-network-wired text-white text-sm"></i>
                   </div>
                   <div class="min-w-0">
-                    <router-link v-if="portal.hasPerm('GET /api/docker/network/:id')" :to="'/docker/network/' + net.id" class="font-medium text-slate-800 hover:text-purple-600 transition-colors truncate block">{{ net.name }}</router-link>
+                    <router-link v-if="portal.hasPerm('GET /api/docker/network/:id')" :to="'/docker/network/' + net.id" class="item-title hover:text-purple-600 transition-colors">{{ net.name }}</router-link>
                     <span v-else class="item-title">{{ net.name }}</span>
                     <code class="item-subtitle-mono">{{ net.id }}</code>
                   </div>
@@ -217,7 +210,7 @@ export default toNative(Networks)
               <i class="fas fa-network-wired text-white text-base"></i>
             </div>
             <div class="min-w-0">
-              <router-link v-if="portal.hasPerm('GET /api/docker/network/:id')" :to="'/docker/network/' + net.id" class="font-medium text-slate-800 hover:text-purple-600 transition-colors text-sm truncate block">{{ net.name }}</router-link>
+              <router-link v-if="portal.hasPerm('GET /api/docker/network/:id')" :to="'/docker/network/' + net.id" class="item-title-sm hover:text-purple-600 transition-colors">{{ net.name }}</router-link>
               <span v-else class="item-title-sm">{{ net.name }}</span>
               <code class="item-subtitle-mono">{{ net.id }}</code>
             </div>

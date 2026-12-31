@@ -7,19 +7,26 @@ import type { DockerContainerDetail, DockerVolumeMapping } from '@/service/types
 import { containerStateTextClass } from '@/helper/docker'
 import { formatTime } from '@/helper/format'
 
-import ContainerTabs from '@/views/docker/widget/container-tabs.vue'
+import DetailToolbar from '@/component/detail-toolbar.vue'
+import PageState from '@/component/page-state.vue'
+import ResourceTabs from '@/component/resource-tabs.vue'
 
 @Component({
-    components: { ContainerTabs }
+    components: { DetailToolbar, PageState, ResourceTabs }
 })
 class ContainerDetail extends Vue {
     detail: DockerContainerDetail | null = null
     loading = false
 
+    formatTime = formatTime
+    containerStateTextClass = containerStateTextClass
+
+    // 当前路由中的容器 ID
     get containerId() {
         return this.$route.params.id as string
     }
 
+    // 端口映射列表
     get portEntries() {
         if (!this.detail?.ports) {
             return []
@@ -27,6 +34,7 @@ class ContainerDetail extends Vue {
         return Object.entries(this.detail.ports)
     }
 
+    // 标签列表
     get labelEntries() {
         if (!this.detail?.labels) {
             return []
@@ -34,18 +42,22 @@ class ContainerDetail extends Vue {
         return Object.entries(this.detail.labels)
     }
 
+    // 环境变量列表
     get envList() {
         return this.detail?.env || []
     }
 
+    // 启动命令
     get cmdText() {
         return (this.detail?.cmd || []).join(' ')
     }
 
+    // 挂载的显示文本
     formatVolume(v: DockerVolumeMapping) {
         return `${v.source || v.hostPath || '-'} → ${v.containerPath}${v.readOnly ? ' (ro)' : ''}`
     }
 
+    // 加载容器详情
     async loadDetail() {
         this.loading = true
         try {
@@ -59,9 +71,6 @@ class ContainerDetail extends Vue {
     mounted() {
         return this.loadDetail()
     }
-
-    formatTime = formatTime
-    containerStateTextClass = containerStateTextClass
 }
 
 export default toNative(ContainerDetail)
@@ -69,51 +78,17 @@ export default toNative(ContainerDetail)
 
 <template>
   <div class="page">
-    <div class="page-toolbar">
-      <!-- 桌面端 -->
-      <div class="toolbar-desktop">
-        <div class="title-group flex-1">
-          <div :class="['page-icon', detail?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
-            <i class="fas fa-cube text-white text-sm"></i>
-          </div>
-          <div class="min-w-0">
-            <h1 class="title-text">{{ detail ? (detail.name || detail.id) : $t('加载中...') }}</h1>
-            <p class="text-xs text-slate-600 font-mono truncate">{{ detail?.image }}</p>
-          </div>
-        </div>
-        <div class="action-group">
-          <ContainerTabs :container-id="containerId" />
-          <button class="btn btn-secondary" :disabled="loading" @click="loadDetail">
-            <i class="fas fa-rotate"></i>{{ $t('刷新') }}
-          </button>
-        </div>
-      </div>
-      <!-- 移动端 -->
-      <div class="block md:hidden">
-        <div class="flex items-center justify-between mb-3">
-          <div class="title-group flex-1">
-            <div :class="['page-icon flex-shrink-0', detail?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
-              <i class="fas fa-cube text-white text-sm"></i>
-            </div>
-            <div class="min-w-0">
-              <h1 class="title-text">{{ detail ? (detail.name || detail.id) : $t('加载中...') }}</h1>
-              <p class="text-xs text-slate-600 font-mono truncate">{{ detail?.image }}</p>
-            </div>
-          </div>
-          <button class="btn btn-secondary btn-square" :title="$t('刷新')" :disabled="loading" @click="loadDetail">
-            <i class="fas fa-rotate text-sm"></i>
-          </button>
-        </div>
-        <ContainerTabs :container-id="containerId" />
-      </div>
-    </div>
+    <DetailToolbar
+      icon="fa-cube" :icon-class="detail?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400'"
+      :title="detail ? (detail.name || detail.id) : $t('加载中...')" :subtitle="detail?.image"
+      :loading="loading" :refresh="loadDetail"
+    >
+      <template #tabs>
+        <ResourceTabs resource="container" :resource-id="containerId" />
+      </template>
+    </DetailToolbar>
 
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
     <div v-else-if="detail" class="card-body space-y-4 text-sm">
       <!-- 基本信息 -->
@@ -250,11 +225,6 @@ export default toNative(ContainerDetail)
       </div>
     </div>
 
-    <div v-else class="empty-state">
-      <div class="empty-state-icon">
-        <i class="fas fa-cube text-4xl text-slate-300"></i>
-      </div>
-      <p class="text-slate-600 font-medium">{{ $t('未找到容器详情') }}</p>
-    </div>
+    <PageState v-else icon="fa-cube" :title="$t('未找到容器详情')" />
   </div>
 </template>

@@ -12,10 +12,11 @@ import Chart, { makeLineDataset, makeMonitorChartOptions, makeMonitorScale } fro
 import { POLL_INTERVAL } from '@/helper/format'
 import { containerHistoryValues, formatMonitorBytes, semanticColor } from '@/helper/monitor'
 
-import ContainerTabs from '@/views/docker/widget/container-tabs.vue'
+import DetailToolbar from '@/component/detail-toolbar.vue'
+import ResourceTabs from '@/component/resource-tabs.vue'
 
 @Component({
-    components: { ContainerTabs },
+    components: { DetailToolbar, ResourceTabs },
     beforeRouteLeave(this: unknown) {
         (this as InstanceType<typeof ContainerStats>).stopStatsTimer()
     }
@@ -68,16 +69,19 @@ class ContainerStats extends Vue {
     private netChart: Chart<'line'> | null = null
     private blkChart: Chart<'line'> | null = null
 
+    // 当前容器 ID，容器重建后使用新 ID
     get containerId() {
         return this.container?.id || this.$route.params.id as string
     }
 
+    // 切换容器后重新加载
     @Watch('$route.query.name')
     onRouteChanged() {
         this.loadContainer()
     }
 
     // ─── 方法 ───
+    // 开始定时刷新，页面不可见时不启动
     startStatsTimer() {
         this.stopStatsTimer()
         if (!this.destroyed && !document.hidden) {
@@ -85,6 +89,7 @@ class ContainerStats extends Vue {
         }
     }
 
+    // 停止定时刷新
     stopStatsTimer() {
         if (this.statsTimer) {
             clearInterval(this.statsTimer)
@@ -92,6 +97,7 @@ class ContainerStats extends Vue {
         }
     }
 
+    // 页面隐藏时暂停刷新，恢复显示后立即更新
     handleVisibilityChange() {
         if (document.hidden) {
             this.stopStatsTimer()
@@ -101,6 +107,7 @@ class ContainerStats extends Vue {
         }
     }
 
+    // 加载监控历史，无权限时返回空
     private async loadHistory() {
         if (!this.portal.hasPerm('GET /api/monitor/container')) {
             return []
@@ -115,6 +122,7 @@ class ContainerStats extends Vue {
         }
     }
 
+    // 采集一次实时指标，容器停止或请求失败时尝试按名称重新定位。
     async loadStats(generation = this.generation, recover = true) {
         if (this.destroyed || generation !== this.generation || this.statsInFlight) {
             return
@@ -155,6 +163,7 @@ class ContainerStats extends Vue {
         }
     }
 
+    // 追加采样点并由累计值换算速率，容器重建后重新计算基线。
     pushPoint(data: ReturnType<typeof containerHistoryValues>, nowMs: number, instanceId = this.containerId) {
         if (!Number.isFinite(nowMs) || nowMs <= this.prevTime) {
             return
@@ -212,6 +221,7 @@ class ContainerStats extends Vue {
         }
     }
 
+    // 重建 CPU、内存、网络和磁盘图表。
     initCharts() {
         this.destroyCharts()
 
@@ -263,6 +273,7 @@ class ContainerStats extends Vue {
         }
     }
 
+    // 将最新数据同步到图表。
     renderCharts() {
         if (this.cpuChart) {
             this.cpuChart.data.labels = [...this.labels]
@@ -288,6 +299,7 @@ class ContainerStats extends Vue {
         }
     }
 
+    // 销毁全部图表。
     destroyCharts() {
         if (this.cpuChart) {
             this.cpuChart.destroy()
@@ -307,6 +319,7 @@ class ContainerStats extends Vue {
         }
     }
 
+    // 清空图表数据
     clearHistory() {
         this.timestamps.length = 0
         this.labels.length = 0; this.cpuData.length = 0; this.memData.length = 0
@@ -316,11 +329,13 @@ class ContainerStats extends Vue {
         this.netRxRate = this.netTxRate = this.blkRRate = this.blkWRate = 0
     }
 
+    // 按完整名称查询容器
     private async containersByName(...names: string[]) {
         const patterns = names.filter(Boolean).map(name => `^/${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
         return (await api.dockerContainerList(true, { name: patterns })).payload || []
     }
 
+    // 按 ID 查找容器，已重建时按名称查找
     private async findContainer(id: string, name: string, generation: number) {
         if (/^(?:[a-f0-9]{12}|[a-f0-9]{64})$/.test(id)) {
             const res = await api.dockerContainerList(true, { id: [id] })
@@ -333,6 +348,7 @@ class ContainerStats extends Vue {
         return list.find(c => c.name === id) ?? list.find(c => c.name === name)
     }
 
+    // 重置页面并定位容器；容器不存在但已知名称时继续等待其恢复。
     async loadContainer(name = typeof this.$route.query.name === 'string' ? this.$route.query.name : '', candidate?: DockerContainerInfo) {
         if (this.destroyed) {
             return
@@ -378,6 +394,7 @@ class ContainerStats extends Vue {
         }
     }
 
+    // 按名称查找重建或状态变化的容器，并重新加载。
     async recoverContainer(generation: number) {
         if (!this.monitoredName) {
             return
@@ -396,6 +413,7 @@ class ContainerStats extends Vue {
         }
     }
 
+    // 加载历史和实时指标，合并后开始定时刷新。
     async onContainerLoaded(ct: DockerContainerInfo, generation = this.generation) {
         this.container = ct
         this.monitoredName = ct.name
@@ -448,36 +466,14 @@ export default toNative(ContainerStats)
 
 <template>
   <div class="page">
-    <div class="page-toolbar">
-      <!-- 桌面端 -->
-      <div class="toolbar-desktop">
-        <div class="title-group flex-1">
-          <div :class="['page-icon', container?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
-            <i class="fas fa-cube text-white text-sm"></i>
-          </div>
-          <div class="min-w-0">
-            <h1 class="title-text">{{ container ? (container.name || container.id) : $t('加载中...') }}</h1>
-            <p class="text-xs text-slate-600 font-mono truncate">{{ container?.image }}</p>
-          </div>
-        </div>
-        <div class="action-group">
-          <ContainerTabs :container-id="containerId" />
-        </div>
-      </div>
-      <!-- 移动端 -->
-      <div class="block md:hidden">
-        <div class="title-group flex-1">
-          <div :class="['page-icon flex-shrink-0', container?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400']">
-            <i class="fas fa-cube text-white text-sm"></i>
-          </div>
-          <div class="min-w-0">
-            <h1 class="title-text">{{ container ? (container.name || container.id) : $t('加载中...') }}</h1>
-            <p class="text-xs text-slate-600 font-mono truncate">{{ container?.image }}</p>
-          </div>
-        </div>
-        <ContainerTabs :container-id="containerId" class="mt-3" />
-      </div>
-    </div>
+    <DetailToolbar
+      icon="fa-cube" :icon-class="container?.state === 'running' ? 'bg-emerald-400' : 'bg-slate-400'"
+      :title="container ? (container.name || container.id) : $t('加载中...')" :subtitle="container?.image"
+    >
+      <template #tabs>
+        <ResourceTabs resource="container" :resource-id="containerId" />
+      </template>
+    </DetailToolbar>
     <!-- 内容区域 -->
     <div class="card-body space-y-4">
       <p v-if="statsFailed" class="text-sm text-amber-600" role="status">{{ $t('加载失败') }} · {{ $t('请检查服务状态后刷新重试') }}</p>
@@ -643,7 +639,7 @@ export default toNative(ContainerStats)
       </template>
 
       <!-- 容器未运行提示 -->
-      <div v-else-if="container && container.state !== 'running'" class="flex flex-col items-center justify-center py-12 gap-3 text-slate-400 text-sm">
+      <div v-else-if="container && container.state !== 'running'" class="empty-state py-12 gap-3 text-slate-400 text-sm">
         <div class="empty-state-icon !mb-0">
           <i class="fas fa-stop text-slate-400 text-lg"></i>
         </div>

@@ -1,23 +1,27 @@
 <script lang="ts">
 import { Component, Vue, toNative } from 'vue-facing-decorator'
 
-import { usePortal } from '@/stores'
-
 import api from '@/service/api'
 import type { DockerNetworkDetail } from '@/service/types'
 
-@Component
+import DetailToolbar from '@/component/detail-toolbar.vue'
+import PageState from '@/component/page-state.vue'
+
+@Component({
+    components: { DetailToolbar, PageState }
+})
 class NetworkDetail extends Vue {
-    portal = usePortal()
 
     // ─── 数据属性 ───
     detailData: DockerNetworkDetail | null = null
     loading = false
 
+    // 当前路由中的网络 ID
     get networkId() {
         return this.$route.params.id as string
     }
 
+    // 加载网络详情
     async loadDetail() {
         this.loading = true
         try {
@@ -38,51 +42,14 @@ export default toNative(NetworkDetail)
 
 <template>
   <div class="page">
-    <!-- Toolbar -->
-    <div class="page-toolbar">
-      <!-- 桌面端 -->
-      <div class="toolbar-desktop">
-        <div class="flex items-center gap-3">
-          <div class="page-icon bg-purple-500">
-            <i class="fas fa-network-wired text-white"></i>
-          </div>
-          <div>
-            <h1 class="title-text">{{ $t('网络详情') }}</h1>
-            <p class="text-xs text-slate-600 font-mono truncate max-w-xs">{{ detailData?.name || networkId }}</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2">
-          <button class="btn btn-secondary" @click="loadDetail()">
-            <i class="fas fa-rotate"></i>{{ $t('刷新') }}
-          </button>
-        </div>
-      </div>
-      <!-- 移动端 -->
-      <div class="toolbar-mobile">
-        <div class="title-group flex-1">
-          <div class="page-icon bg-purple-500">
-            <i class="fas fa-network-wired text-white"></i>
-          </div>
-          <div class="min-w-0">
-            <h1 class="title-text">{{ $t('网络详情') }}</h1>
-            <p class="text-xs text-slate-600 font-mono truncate">{{ detailData?.name || networkId }}</p>
-          </div>
-        </div>
-        <div class="action-group-sm">
-          <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadDetail()">
-            <i class="fas fa-rotate text-sm"></i>
-          </button>
-        </div>
-      </div>
-    </div>
+    <DetailToolbar
+      icon="fa-network-wired" icon-class="bg-purple-500"
+      :title="$t('网络详情')" :subtitle="detailData?.name || networkId"
+      :loading="loading" :refresh="loadDetail"
+    />
 
     <!-- Loading -->
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
     <!-- Detail Content -->
     <div v-else-if="detailData" class="card-body space-y-4 text-sm">
@@ -144,7 +111,7 @@ export default toNative(NetworkDetail)
               <tr v-for="ct in detailData.containers" :key="ct.id" class="data-table-row">
                 <td class="px-3 py-2">
                   <div class="flex items-center gap-1.5">
-                    <div class="w-6 h-6 rounded bg-purple-100 flex items-center justify-center">
+                    <div class="card-icon bg-purple-100">
                       <i class="fas fa-box text-purple-500 text-xs"></i>
                     </div>
                     <span class="text-sm text-slate-800">{{ ct.name || ct.id }}</span>
@@ -163,13 +130,6 @@ export default toNative(NetworkDetail)
     </div>
 
     <!-- Empty -->
-    <div v-else class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-network-wired text-4xl text-slate-300"></i>
-        </div>
-        <p class="text-slate-600 font-medium">{{ $t('未找到网络详情') }}</p>
-      </div>
-    </div>
+    <PageState v-else icon="fa-network-wired" :title="$t('未找到网络详情')" />
   </div>
 </template>

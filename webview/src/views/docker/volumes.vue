@@ -9,12 +9,12 @@ import type { DockerVolumeInfo } from '@/service/types'
 import { formatTime } from '@/helper/format'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import VolumeCreateModal from './widget/volume-create-modal.vue'
 
 @Component({
-    expose: ['load', 'show'],
-    components: { PageSearch, VolumeCreateModal }
+    components: { PageSearch, PageState, VolumeCreateModal }
 })
 class Volumes extends Vue {
     portal = usePortal()
@@ -28,6 +28,7 @@ class Volumes extends Vue {
     searchText = ''
     formatTime = formatTime
 
+    // 按搜索词过滤后的数据卷
     get filteredVolumes() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -41,6 +42,7 @@ class Volumes extends Vue {
     }
 
     // ─── 方法 ───
+    // 加载数据卷列表
     async loadVolumes() {
         this.loading = true
         try {
@@ -51,6 +53,7 @@ class Volumes extends Vue {
         }
     }
 
+    // 确认后删除数据卷。
     handleVolumeAction(vol: DockerVolumeInfo, action: string) {
         this.portal.showConfirm({
             title: this.$t('删除数据卷'),
@@ -67,6 +70,7 @@ class Volumes extends Vue {
         })
     }
 
+    // 打开数据卷详情
     viewVolumeDetail(vol: DockerVolumeInfo) {
         this.$router.push({ name: 'docker-volume', params: { name: vol.name } })
     }
@@ -132,22 +136,9 @@ export default toNative(Volumes)
     </div>
 
     <!-- Loading State -->
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
-    <div v-else-if="filteredVolumes.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-database text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ volumes.length === 0 ? $t('暂无数据卷') : $t('未找到匹配数据卷') }}</p>
-        <p class="empty-state-description">{{ volumes.length === 0 ? $t('点击「新建卷」创建数据卷') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredVolumes.length === 0" icon="fa-database" :title="volumes.length === 0 ? $t('暂无数据卷') : $t('未找到匹配数据卷')" :description="volumes.length === 0 ? $t('点击「新建卷」创建数据卷') : $t('尝试更换关键词或清空搜索条件')" />
 
     <!-- Volume List -->
     <template v-else>
@@ -170,7 +161,7 @@ export default toNative(Volumes)
                     <i class="fas fa-database text-white text-sm"></i>
                   </div>
                   <div class="min-w-0">
-                    <router-link v-if="portal.hasPerm('GET /api/docker/volume/:name')" :to="'/docker/volume/' + encodeURIComponent(vol.name)" class="font-medium text-slate-800 hover:text-amber-600 transition-colors truncate block" :title="vol.name">{{ vol.name }}</router-link>
+                    <router-link v-if="portal.hasPerm('GET /api/docker/volume/:name')" :to="'/docker/volume/' + encodeURIComponent(vol.name)" class="item-title hover:text-amber-600 transition-colors" :title="vol.name">{{ vol.name }}</router-link>
                     <span v-else class="item-title" :title="vol.name">{{ vol.name }}</span>
                     <span class="item-subtitle">{{ vol.driver }}</span>
                   </div>
@@ -202,7 +193,7 @@ export default toNative(Volumes)
               <i class="fas fa-database text-white text-base"></i>
             </div>
             <div class="min-w-0">
-              <router-link v-if="portal.hasPerm('GET /api/docker/volume/:name')" :to="'/docker/volume/' + encodeURIComponent(vol.name)" class="font-medium text-slate-800 hover:text-amber-600 transition-colors text-sm truncate block" :title="vol.name">{{ vol.name }}</router-link>
+              <router-link v-if="portal.hasPerm('GET /api/docker/volume/:name')" :to="'/docker/volume/' + encodeURIComponent(vol.name)" class="item-title-sm hover:text-amber-600 transition-colors" :title="vol.name">{{ vol.name }}</router-link>
               <span v-else class="item-title-sm" :title="vol.name">{{ vol.name }}</span>
               <span class="item-subtitle">{{ vol.driver }}</span>
             </div>

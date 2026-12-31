@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from 'vitest'
 import api from '@/service/api'
 
 import ContainerCreateModal from '@/views/docker/widget/container-create-modal.vue'
-import ContainerTabs from '@/views/docker/widget/container-tabs.vue'
 import ImageBuildModal from '@/views/docker/widget/image-build-modal.vue'
 import RegistryPushModal from '@/views/docker/widget/registry-push-modal.vue'
 import { expectVueComponents } from '../../../support/component'
@@ -17,7 +16,7 @@ vi.mock('@/service/api', () => ({
 
 describe('views/docker/widget', () => {
     it('exports docker shared widgets', () => {
-        expectVueComponents([ContainerCreateModal, ContainerTabs, ImageBuildModal, RegistryPushModal])
+        expectVueComponents([ContainerCreateModal, ImageBuildModal, RegistryPushModal])
     })
 
     it.each([

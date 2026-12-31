@@ -23,12 +23,14 @@ class ImageBuildModal extends Vue {
     buildDockerfile = 'FROM alpine:latest\nCMD ["echo", "Hello World"]'
 
     // ─── 方法 ───
+    // 打开弹窗并填入示例 Dockerfile
     show() {
         this.buildTag = ''
         this.buildDockerfile = 'FROM alpine:latest\nCMD ["echo", "Hello World"]'
         this.isOpen = true
     }
 
+    // 构建镜像
     async handleConfirm() {
         if (this.modalLoading || !this.buildDockerfile.trim()) {
             return

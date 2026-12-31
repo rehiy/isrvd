@@ -20,9 +20,9 @@ import CapSelect from './cap-select.vue'
     emits: ['success']
 })
 class ContainerCreateModal extends Vue {
-    @Setup(useId) readonly formId!: string
-
     portal = usePortal()
+
+    @Setup(useId) readonly formId!: string
 
     // ─── 数据属性 ───
     isOpen = false
@@ -48,6 +48,7 @@ class ContainerCreateModal extends Vue {
     ]
 
     // ─── 计算属性 ───
+    // 可选网络
     get networkOptions() {
         const options: { value: string; label: string }[] = [{ value: '', label: this.$t('不指定') }]
         this.networks.forEach(net => {
@@ -57,11 +58,13 @@ class ContainerCreateModal extends Vue {
     }
 
     // ─── 方法 ───
+    // 加载本地镜像
     async loadImages() {
         const res = await api.dockerImageList(false)
         this.images = res.payload || []
     }
 
+    // 加载网络，存在 sdnet 时默认选中
     async loadNetworks() {
         const res = await api.dockerNetworkList()
         this.networks = res.payload || []
@@ -70,6 +73,7 @@ class ContainerCreateModal extends Vue {
         }
     }
 
+    // 打开弹窗并加载可选项
     show() {
         this.resetForm()
         this.isOpen = true
@@ -77,6 +81,7 @@ class ContainerCreateModal extends Vue {
         this.loadNetworks()
     }
 
+    // 恢复表单初始值
     resetForm() {
         Object.assign(this.formData, {
             image: '', name: '', envStr: '', portsStr: '', cmd: '',
@@ -88,6 +93,7 @@ class ContainerCreateModal extends Vue {
         this.showSecurity = false
     }
 
+    // 将表单转换为 Compose 配置，启动命令不合法时提示并返回空。
     buildYamlFromForm(): string {
         const svcName = this.formData.name.trim()
         const svc: Record<string, unknown> = {
@@ -168,6 +174,7 @@ class ContainerCreateModal extends Vue {
         return yaml.dump(doc, { lineWidth: -1 })
     }
 
+    // 以 Compose 项目的形式创建容器。
     async handleConfirm() {
         if (this.modalLoading) {
             return

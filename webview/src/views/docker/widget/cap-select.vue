@@ -70,17 +70,6 @@ class CapSelect extends Vue {
         }
     ]
 
-    // cap 名称 → 所属分类 的索引
-    get capIndex(): Record<string, CapCategory> {
-        const map: Record<string, CapCategory> = {}
-        for (const cat of this.capabilityCategories) {
-            for (const c of cat.caps) {
-                map[c.name] = cat
-            }
-        }
-        return map
-    }
-
     // tone → 选中态样式（背景/文字/边框）
     readonly toneMap: Record<string, { tag: string; item: string; box: string }> = {
         blue:    { tag: 'bg-blue-50 text-blue-700 border border-blue-200',
@@ -115,23 +104,39 @@ class CapSelect extends Vue {
         rose: 'text-rose-500'
     }
 
+    // cap 名称 → 所属分类 的索引
+    get capIndex(): Record<string, CapCategory> {
+        const map: Record<string, CapCategory> = {}
+        for (const cat of this.capabilityCategories) {
+            for (const c of cat.caps) {
+                map[c.name] = cat
+            }
+        }
+        return map
+    }
+
+    // 未选择时的提示
+    get placeholder() {
+        return (this.modelValue?.length ?? 0) === 0 ? this.$t('点击选择或输入权限名称...') : ''
+    }
+
+    // 按权限分类设置标签配色
+    get tagClass() {
+        return (val: string) => this.toneFor(val).tag
+    }
+
+    // 分类图标的颜色
     iconColor(tone: string) {
         return this.toneIconClass[tone] || 'text-slate-400'
     }
 
+    // 权限所属分类的配色
     toneFor(capName: string) {
         const cat = this.capIndex[capName]
         return cat ? this.toneMap[cat.tone] : this.fallbackTone
     }
 
-    get placeholder() {
-        return (this.modelValue?.length ?? 0) === 0 ? this.$t('点击选择或输入权限名称...') : ''
-    }
-
-    get tagClass() {
-        return (val: string) => this.toneFor(val).tag
-    }
-
+    // 搜索权限，保留所属分类
     filteredCategories(query: string): CapCategory[] {
         if (!query) {
             return this.capabilityCategories
@@ -142,6 +147,7 @@ class CapSelect extends Vue {
             .filter(cat => cat.caps.length > 0)
     }
 
+    // 分类中已选的权限数
     selectedCountIn(cat: CapCategory, selected: string[]) {
         return cat.caps.filter(c => selected.includes(c.name)).length
     }
