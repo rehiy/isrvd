@@ -16,9 +16,9 @@ import type {
     ApisixUpstreamUpdate
 } from '@/service/types'
 
-import { hasUpstreamTimeout, normalizeUpstreamFormNodes, normalizeUpstreamScheme, normalizeUpstreamType, UPSTREAM_SCHEME_OPTIONS, upstreamAdvancedSummary, upstreamHostError } from '@/helper/apisix'
+import { hasUpstreamTimeout, normalizeFormNodes, normalizeUpstreamScheme, normalizeUpstreamType, UPSTREAM_SCHEME_OPTIONS, upstreamAdvancedSummary, upstreamHostError } from '@/helper/apisix'
 import { isValidPort } from '@/helper/format'
-import { defaultPortForHost, findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
+import { defaultPortForHost, findTargetPortsByHost, UpstreamTargetLoader } from '@/helper/upstream-targets'
 import type { UpstreamTarget } from '@/helper/upstream-targets'
 
 import ContainerPortSelect from '@/component/docker/container-port-select.vue'
@@ -28,6 +28,7 @@ import UpstreamTargetSelect from '@/component/upstream/upstream-target-select.vu
 import TimeoutFields from './timeout-fields.vue'
 import UpstreamHostFields from './upstream-host-fields.vue'
 
+// 负载均衡方式
 const UPSTREAM_TYPE_OPTIONS: Array<{ value: ApisixUpstreamType; label: string; desc: string }> = [
     { value: 'roundrobin', label: 'roundrobin', desc: '加权轮询' },
     { value: 'chash', label: 'chash', desc: '一致性哈希' },
@@ -35,6 +36,7 @@ const UPSTREAM_TYPE_OPTIONS: Array<{ value: ApisixUpstreamType; label: string; d
     { value: 'least_conn', label: 'least_conn', desc: '最少连接' }
 ]
 
+// 一致性哈希的依据
 const HASH_ON_OPTIONS: Array<{ value: ApisixUpstreamHashOn; label: string; keyPlaceholder: string; keyHint: string }> = [
     { value: 'vars', label: '变量', keyPlaceholder: '请输入 Hash Key（可选）', keyHint: '按 NGINX 变量取值，例如：remote_addr' },
     { value: 'header', label: '请求头', keyPlaceholder: '请输入 Hash Key（可选）', keyHint: '按请求头名称取值，例如：X-User-ID' },
@@ -49,6 +51,7 @@ interface UpstreamRow extends ApisixRouteUpstreamFormNode {
     selectedTargetKey: string
 }
 
+// 创建节点行，rowKey 用于稳定渲染
 const createNode = (node?: ApisixRouteUpstreamFormNode): UpstreamRow => ({
     ...(node ?? { host: '', port: '', weight: 1 }),
     rowKey: Symbol(),
@@ -56,6 +59,7 @@ const createNode = (node?: ApisixRouteUpstreamFormNode): UpstreamRow => ({
     selectedTargetKey: ''
 })
 
+// 返回新建上游的表单初始值。
 const defaultFormData = () => ({
     id: '',
     name: '',
@@ -79,143 +83,32 @@ const defaultFormData = () => ({
 })
 class UpstreamEditModal extends Vue {
     portal = usePortal()
+
+    @Ref readonly upstreamHostRef!: InstanceType<typeof UpstreamHostFields>
+
     isOpen = false
     modalLoading = false
     isEditMode = false
     showAdvanced = false
-    @Ref readonly upstreamHostRef!: InstanceType<typeof UpstreamHostFields>
     formData = defaultFormData()
-    upstreamTargets: UpstreamTarget[] = []
-    gatewayKey = ''
-    remoteTargetsLoading = false
-
-    private targetsAbort: AbortController | null = null
-    private targetVersion = 0
+    targetLoader = new UpstreamTargetLoader()
 
     readonly upstreamTypeOptions = UPSTREAM_TYPE_OPTIONS
     readonly schemeOptions = UPSTREAM_SCHEME_OPTIONS
     readonly hashOnOptions = HASH_ON_OPTIONS
 
-    get canLoadUpstreamTargets() {
-        return this.portal.hasPerm('GET /api/docker/containers') ||
-            this.portal.hasPerm('GET /api/swarm/services') ||
-            this.portal.hasPerm('GET /api/node/nodes')
-    }
-
-    @Watch('isOpen')
-    onOpenChange(open: boolean) {
-        if (!open) {
-            this.abortTargets()
-        }
-    }
-
-    beforeUnmount() {
-        this.abortTargets()
-    }
-
-    private abortTargets() {
-        this.targetsAbort?.abort()
-        this.targetsAbort = null
-        this.remoteTargetsLoading = false
-    }
-
+    // 当前哈希依据的说明
     get selectedHashOnOption() {
         return this.hashOnOptions.find(item => item.value === this.formData.hash_on) || this.hashOnOptions[0]
     }
 
+    // 高级配置摘要
     get advancedSummary() {
         const f = this.formData
         return upstreamAdvancedSummary(f.scheme, f.pass_host, f.upstream_host, hasUpstreamTimeout(f)).join(' · ')
     }
 
-    resetForm() {
-        this.formData = defaultFormData()
-    }
-
-    async show(upstream: ApisixUpstream | null = null) {
-        if (this.modalLoading || this.isOpen) {
-            return
-        }
-        this.showAdvanced = false
-        if (upstream) {
-            const upstreamType = normalizeUpstreamType(upstream.type)
-            this.isEditMode = true
-            this.formData = {
-                id: upstream.id || '',
-                name: upstream.name || '',
-                desc: upstream.desc || '',
-                type: upstreamType,
-                scheme: normalizeUpstreamScheme(upstream.scheme),
-                pass_host: upstream.pass_host || 'pass',
-                upstream_host: upstream.upstream_host || '',
-                hash_on: upstream.hash_on || 'vars',
-                key: upstream.key || (upstreamType === 'chash' ? 'remote_addr' : ''),
-                nodes: normalizeUpstreamFormNodes(upstream).map(createNode),
-                timeout_connect: upstream.timeout?.connect ?? '',
-                timeout_send: upstream.timeout?.send ?? '',
-                timeout_read: upstream.timeout?.read ?? ''
-            }
-        } else {
-            this.isEditMode = false
-            this.resetForm()
-        }
-        this.isOpen = true
-        this.modalLoading = false
-        this.loadTargets()
-    }
-
-    addNode() {
-        this.formData.nodes.push(createNode())
-    }
-
-    removeNode(index: number) {
-        if (this.formData.nodes.length <= 1) {
-            return
-        }
-        this.formData.nodes.splice(index, 1)
-    }
-
-    getPortOptions(node: UpstreamRow) {
-        return findTargetPortsByHost(this.upstreamTargets, node.host, node.selectedTargetKey)
-    }
-
-    selectTarget(node: UpstreamRow, target: UpstreamTarget) {
-        node.selectedTargetKey = target.key
-        node.host = target.host
-        node.port = target.defaultPort
-    }
-
-    updateHost(node: UpstreamRow, host: string) {
-        node.selectedTargetKey = ''
-        node.host = host
-        const port = defaultPortForHost(this.upstreamTargets, host)
-        if (port || !host.trim()) {
-            node.port = port
-        }
-    }
-
-    loadTargets() {
-        this.upstreamTargets = []
-        this.gatewayKey = ''
-        this.abortTargets()
-        if (!this.canLoadUpstreamTargets) {
-            return
-        }
-        const version = ++this.targetVersion
-        const controller = new AbortController()
-        this.targetsAbort = controller
-        void loadUpstreamTargets({
-            signal: controller.signal,
-            onUpdate: catalog => {
-                if (version !== this.targetVersion || !this.isOpen || controller.signal.aborted) {
-                    return
-                }
-                this.upstreamTargets = catalog.targets
-                this.remoteTargetsLoading = catalog.remoteLoading
-            },
-        })
-    }
-
+    // 校验并转换节点列表，返回节点或首个错误。
     get checkedNodes() {
         // 更新会整体替换节点列表，不能静默过滤尚未填完的行。
         const nodes: ApisixUpstreamNode[] = []
@@ -240,6 +133,83 @@ class UpstreamEditModal extends Vue {
         return { nodes }
     }
 
+    // 关闭时取消目标加载
+    @Watch('isOpen')
+    onOpenChange(open: boolean) {
+        if (!open) {
+            this.targetLoader.abort()
+        }
+    }
+
+    // 打开上游弹窗，未传上游时为新建。
+    async show(upstream: ApisixUpstream | null = null) {
+        if (this.modalLoading || this.isOpen) {
+            return
+        }
+        this.showAdvanced = false
+        if (upstream) {
+            const upstreamType = normalizeUpstreamType(upstream.type)
+            this.isEditMode = true
+            this.formData = {
+                id: upstream.id || '',
+                name: upstream.name || '',
+                desc: upstream.desc || '',
+                type: upstreamType,
+                scheme: normalizeUpstreamScheme(upstream.scheme),
+                pass_host: upstream.pass_host || 'pass',
+                upstream_host: upstream.upstream_host || '',
+                hash_on: upstream.hash_on || 'vars',
+                key: upstream.key || (upstreamType === 'chash' ? 'remote_addr' : ''),
+                nodes: normalizeFormNodes(upstream).map(createNode),
+                timeout_connect: upstream.timeout?.connect ?? '',
+                timeout_send: upstream.timeout?.send ?? '',
+                timeout_read: upstream.timeout?.read ?? ''
+            }
+        } else {
+            this.isEditMode = false
+            this.formData = defaultFormData()
+        }
+        this.isOpen = true
+        this.modalLoading = false
+        this.targetLoader.load()
+    }
+
+    // 添加节点
+    addNode() {
+        this.formData.nodes.push(createNode())
+    }
+
+    // 移除节点，至少保留一个
+    removeNode(index: number) {
+        if (this.formData.nodes.length <= 1) {
+            return
+        }
+        this.formData.nodes.splice(index, 1)
+    }
+
+    // 节点主机可用的端口
+    getPortOptions(node: UpstreamRow) {
+        return findTargetPortsByHost(this.targetLoader.targets, node.host, node.selectedTargetKey)
+    }
+
+    // 将所选目标填入节点
+    selectTarget(node: UpstreamRow, target: UpstreamTarget) {
+        node.selectedTargetKey = target.key
+        node.host = target.host
+        node.port = target.defaultPort
+    }
+
+    // 手动修改主机，并填入对应的默认端口
+    updateHost(node: UpstreamRow, host: string) {
+        node.selectedTargetKey = ''
+        node.host = host
+        const port = defaultPortForHost(this.targetLoader.targets, host)
+        if (port || !host.trim()) {
+            node.port = port
+        }
+    }
+
+    // 由表单构造请求，只提交当前算法和 Host 模式需要的字段。
     buildPayload(nodes: ApisixUpstreamNode[]): ApisixUpstreamCreate | ApisixUpstreamUpdate {
         const payload: ApisixUpstreamCreate = {
             name: this.formData.name.trim(),
@@ -271,6 +241,7 @@ class UpstreamEditModal extends Vue {
         return payload
     }
 
+    // 校验并保存上游。
     async handleConfirm() {
         if (this.modalLoading) {
             return
@@ -308,6 +279,10 @@ class UpstreamEditModal extends Vue {
         } finally {
             this.modalLoading = false
         }
+    }
+
+    beforeUnmount() {
+        this.targetLoader.abort()
     }
 }
 
@@ -378,9 +353,9 @@ export default toNative(UpstreamEditModal)
             <div class="col-span-12 md:col-span-5">
               <label class="form-label">Host</label>
               <UpstreamTargetSelect
-                v-if="canLoadUpstreamTargets" v-model:gateway-key="gatewayKey" gateway="apisix"
-                :model-value="node.host" :port="node.port" :targets="upstreamTargets"
-                :selected-key="node.selectedTargetKey" :remote-loading="remoteTargetsLoading"
+                v-if="targetLoader.available" v-model:gateway-key="targetLoader.gatewayKey" gateway="apisix"
+                :model-value="node.host" :port="node.port" :targets="targetLoader.targets"
+                :selected-key="node.selectedTargetKey" :remote-loading="targetLoader.remoteLoading"
                 @update:model-value="updateHost(node, $event)" @select-target="selectTarget(node, $event)"
               />
               <input v-else v-model="node.host" type="text" class="input" :placeholder="$t('请输入 Host（IP 或域名）')" />
@@ -388,7 +363,7 @@ export default toNative(UpstreamEditModal)
             </div>
             <div class="col-span-12 sm:col-span-5 md:col-span-3">
               <label class="form-label">Port</label>
-              <ContainerPortSelect v-if="canLoadUpstreamTargets" v-model="node.port" :port-options="getPortOptions(node)" :placeholder="$t('请输入端口')" />
+              <ContainerPortSelect v-if="targetLoader.available" v-model="node.port" :port-options="getPortOptions(node)" :placeholder="$t('请输入端口')" />
               <input v-else v-model="node.port" type="text" inputmode="numeric" class="input" :placeholder="$t('请输入端口')" />
               <p class="form-help">{{ $t('例如：8080') }}</p>
             </div>

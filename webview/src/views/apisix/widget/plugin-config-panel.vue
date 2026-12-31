@@ -8,6 +8,7 @@ import type { ApisixRoute } from '@/service/types'
 
 import CodeEditor from '@/component/coder'
 
+// 插件必填字段按类型填入的默认值
 const TYPE_DEFAULTS: Record<string, string | number | boolean | unknown[] | Record<string, unknown>> = { string: '', integer: 0, number: 0, boolean: false, array: [], object: {} }
 
 @Component({
@@ -17,6 +18,8 @@ const TYPE_DEFAULTS: Record<string, string | number | boolean | unknown[] | Reco
 })
 class PluginConfigPanel extends Vue {
     portal = usePortal()
+
+    // ─── Props ───
     @Prop({ type: Object, default: () => ({}) }) plugins!: Record<string, unknown>
     @Prop({ type: Object, default: () => ({}) }) availablePlugins!: Record<string, { schema: Record<string, unknown> }>
     @Prop({ type: Boolean, default: false }) showImport!: boolean
@@ -32,16 +35,42 @@ class PluginConfigPanel extends Vue {
     // 从路由导入
     importRouteId = ''
     importRoutePlugins: Record<string, unknown> | null = null
-    importRoutePluginsLoading = false
+    importLoading = false
     selectedImportPlugins: Set<string> = new Set()
     private importRequest = 0
 
-    // ─── 生命周期 ───
-    created() {
-        this.syncJsonFromPlugins()
+    // ─── 计算属性 ───
+    // 是否可从现有路由导入插件
+    get canImport() {
+        return this.showImport && this.routes.length > 0 && this.portal.hasPerm('GET /api/apisix/routes') && this.portal.hasPerm('GET /api/apisix/route/:id')
     }
 
+    // 编辑器的操作说明
+    get editorHelp() {
+        if (this.canImport) {
+            return this.$t('可直接编辑 JSON，也支持从现有路由导入')
+        }
+        return this.canAddPreset ? this.$t('可直接编辑 JSON，或从插件列表添加') : this.$t('可直接编辑 JSON')
+    }
+
+    // 是否可从插件列表添加
+    get canAddPreset() {
+        return Object.keys(this.availablePlugins).length > 0 && this.portal.hasPerm('GET /api/apisix/plugins')
+    }
+
+    // 已配置的插件名称
+    get currentPluginNames() { return Object.keys(this.plugins || {}) }
+
+    // 按搜索词过滤后的可用插件
+    get filteredAvailablePlugins() {
+        const kw = this.pluginSearchKeyword.toLowerCase()
+        const all = Object.keys(this.availablePlugins)
+        return kw ? all.filter(n => n.toLowerCase().includes(kw)) : all
+    }
+
+    // ─── 监听器 ───
     // ─── Watchers ───
+    // 外部修改插件后更新 JSON，内容相同时保留用户的排版
     @Watch('plugins', { deep: true })
     onPluginsChanged() {
         try {
@@ -52,31 +81,8 @@ class PluginConfigPanel extends Vue {
         this.syncJsonFromPlugins()
     }
 
-    // ─── 计算属性 ───
-    get canImport() {
-        return this.showImport && this.routes.length > 0 && this.portal.hasPerm('GET /api/apisix/routes') && this.portal.hasPerm('GET /api/apisix/route/:id')
-    }
-
-    get editorHelp() {
-        if (this.canImport) {
-            return this.$t('可直接编辑 JSON，也支持从现有路由导入')
-        }
-        return this.canAddPreset ? this.$t('可直接编辑 JSON，或从插件列表添加') : this.$t('可直接编辑 JSON')
-    }
-
-    get canAddPreset() {
-        return Object.keys(this.availablePlugins).length > 0 && this.portal.hasPerm('GET /api/apisix/plugins')
-    }
-
-    get currentPluginNames() { return Object.keys(this.plugins || {}) }
-
-    get filteredAvailablePlugins() {
-        const kw = this.pluginSearchKeyword.toLowerCase()
-        const all = Object.keys(this.availablePlugins)
-        return kw ? all.filter(n => n.toLowerCase().includes(kw)) : all
-    }
-
     // ─── 方法 ───
+    // 用当前插件重写 JSON 文本
     syncJsonFromPlugins() {
         const next = JSON.stringify(this.plugins, null, 2)
         if (next !== this.pluginsJson) {
@@ -85,6 +91,7 @@ class PluginConfigPanel extends Vue {
         }
     }
 
+    // 解析编辑中的 JSON，有效且内容变化时才同步到表单。
     syncPluginsFromJson() {
         try {
             const parsed = JSON.parse(this.pluginsJson || '{}')
@@ -101,12 +108,14 @@ class PluginConfigPanel extends Vue {
         }
     }
 
+    // 移除插件
     removePlugin(name: string) {
         const p = { ...this.plugins }
         delete p[name]
         this.$emit('update:plugins', p)
     }
 
+    // 按 schema 生成插件初始配置，只包含必填项和有默认值的字段。
     buildPluginDefault(schema: { properties?: Record<string, { type: string; default?: unknown }>; required?: string[] }) {
         if (!schema?.properties) {
             return {}
@@ -124,6 +133,7 @@ class PluginConfigPanel extends Vue {
         return result
     }
 
+    // 添加插件并填入默认配置
     addPresetPlugin(name: string) {
         if (this.plugins[name] !== undefined) {
             return this.portal.showNotification('warning', this.$t('插件 {0} 已存在', name))
@@ -134,31 +144,35 @@ class PluginConfigPanel extends Vue {
         this.pluginSearchKeyword = ''
     }
 
+    // 处理 JSON 编辑
     onPluginsJsonInput(value: string) {
         this.pluginsJson = value
         this.syncPluginsFromJson()
     }
 
     // ─── 从路由导入 ───
+    // 打开插件列表
     openPluginPanel() {
         this.showPluginPanel = true
         this.showImportPanel = false
     }
 
+    // 打开路由导入面板
     openImportPanel() {
         this.showImportPanel = true
         this.showPluginPanel = false
     }
 
+    // 加载所选路由的插件并默认全选。
     async onImportRouteChange() {
         const request = ++this.importRequest
         this.importRoutePlugins = null
         this.selectedImportPlugins = new Set()
         if (!this.importRouteId || !this.canImport) {
-            this.importRoutePluginsLoading = false
+            this.importLoading = false
             return
         }
-        this.importRoutePluginsLoading = true
+        this.importLoading = true
         try {
             const { payload } = await api.apisixRouteInspect(this.importRouteId)
             if (payload && request === this.importRequest && this.canImport) {
@@ -167,17 +181,19 @@ class PluginConfigPanel extends Vue {
             }
         } finally {
             if (request === this.importRequest) {
-                this.importRoutePluginsLoading = false
+                this.importLoading = false
             }
         }
     }
 
+    // 切换待导入的插件
     toggleImportPlugin(name: string) {
         const s = new Set(this.selectedImportPlugins)
         s.has(name) ? s.delete(name) : s.add(name)
         this.selectedImportPlugins = s
     }
 
+    // 导入勾选的插件，同名插件以导入内容为准。
     importPluginsFromRoute() {
         if (!this.importRouteId) {
             return this.portal.showNotification('warning', this.$t('请先选择要导入的路由'))
@@ -198,6 +214,11 @@ class PluginConfigPanel extends Vue {
         this.importRoutePlugins = null
         this.selectedImportPlugins = new Set()
         this.portal.showNotification('success', this.$t('已导入 {0} 个插件', Object.keys(toImport).length))
+    }
+
+    // ─── 生命周期 ───
+    created() {
+        this.syncJsonFromPlugins()
     }
 }
 
@@ -246,7 +267,7 @@ export default toNative(PluginConfigPanel)
           <option v-for="r in routes" :key="r.id" :value="r.id">{{ r.name || r.id }}</option>
         </select>
       </div>
-      <div v-if="importRoutePluginsLoading" class="py-5 text-center text-xs text-slate-400"><i class="fas fa-spinner fa-spin mr-1"></i>{{ $t('加载中...') }}</div>
+      <div v-if="importLoading" class="py-5 text-center text-xs text-slate-400"><i class="fas fa-spinner fa-spin mr-1"></i>{{ $t('加载中...') }}</div>
       <div v-else-if="importRoutePlugins && Object.keys(importRoutePlugins).length > 0" class="p-2 space-y-2">
         <div class="max-h-32 overflow-y-auto space-y-0.5">
           <label v-for="(_, name) in importRoutePlugins" :key="name" class="check-label w-full rounded-lg px-2.5 py-1.5 hover:bg-slate-50 transition-colors">
@@ -261,7 +282,7 @@ export default toNative(PluginConfigPanel)
 
     <!-- 已添加插件 tags -->
     <div v-if="currentPluginNames.length > 0" class="flex flex-wrap gap-1 mt-3">
-      <span v-for="name in currentPluginNames" :key="name" class="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-lg text-xs">{{ name }}<button type="button" class="btn-tag-remove" :aria-label="`${$t('删除')} ${name}`" @click="removePlugin(name)"><i class="fas fa-xmark text-[10px]"></i></button></span>
+      <span v-for="name in currentPluginNames" :key="name" class="badge-sm gap-1 bg-indigo-50 text-indigo-700">{{ name }}<button type="button" class="btn-tag-remove" :aria-label="`${$t('删除')} ${name}`" @click="removePlugin(name)"><i class="fas fa-xmark text-[10px]"></i></button></span>
     </div>
 
     <!-- JSON 编辑器 -->

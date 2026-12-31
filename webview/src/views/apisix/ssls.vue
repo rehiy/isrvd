@@ -9,11 +9,12 @@ import type { ApisixSSL } from '@/service/types'
 import { formatUnixDateTime } from '@/helper/format'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import SSLEditModal from './widget/ssl-edit-modal.vue'
 
 @Component({
-    components: { PageSearch, SSLEditModal }
+    components: { PageSearch, PageState, SSLEditModal }
 })
 class SSLs extends Vue {
     portal = usePortal()
@@ -24,6 +25,9 @@ class SSLs extends Vue {
     loading = false
     searchText = ''
 
+    formatTs = formatUnixDateTime
+
+    // 按搜索词过滤后的证书
     get filteredSSLs() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -35,11 +39,13 @@ class SSLs extends Vue {
         )
     }
 
+    // 按首个域名排序
     sortSSLs(data: ApisixSSL[]) {
         data.sort((a: ApisixSSL, b: ApisixSSL) => this.getPrimarySNI(a).localeCompare(this.getPrimarySNI(b)))
         return data
     }
 
+    // 加载证书列表
     async loadSSLs() {
         this.loading = true
         try {
@@ -49,18 +55,12 @@ class SSLs extends Vue {
         }
     }
 
-    openCreateModal() {
-        this.editModalRef?.show()
-    }
-
-    openEditModal(ssl: ApisixSSL | null) {
-        this.editModalRef?.show(ssl)
-    }
-
+    // 证书的首个域名
     getPrimarySNI(ssl: ApisixSSL) {
         return ssl.snis?.[0] || ssl.id || '-'
     }
 
+    // 证书域名摘要
     getSNISummary(ssl: ApisixSSL) {
         const snis = ssl.snis || []
         if (snis.length === 0) {
@@ -72,16 +72,17 @@ class SSLs extends Vue {
         return this.$t('{0} 等 {1} 个域名', snis[0], snis.length)
     }
 
+    // 启用状态的样式
     getStatusClass(ssl: ApisixSSL) {
         return (ssl.status ?? 1) === 0 ? 'text-slate-500' : 'text-emerald-600 font-medium'
     }
 
+    // 启用状态的文案
     getStatusText(ssl: ApisixSSL) {
         return (ssl.status ?? 1) === 0 ? this.$t('禁用') : this.$t('启用')
     }
 
-    formatTs = formatUnixDateTime
-
+    // 确认后删除证书。
     deleteSSL(ssl: ApisixSSL) {
         const id = ssl.id
         if (!id) {
@@ -128,7 +129,7 @@ export default toNative(SSLs)
           <button class="btn btn-secondary" @click="loadSSLs()">
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/apisix/ssl')" class="btn btn-cyan" @click="openCreateModal()">
+          <button v-if="portal.hasPerm('POST /api/apisix/ssl')" class="btn btn-cyan" @click="editModalRef?.show()">
             <i class="fas fa-plus"></i>{{ $t('新建证书') }}
           </button>
         </div>
@@ -148,7 +149,7 @@ export default toNative(SSLs)
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadSSLs()">
             <i class="fas fa-rotate text-sm"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/apisix/ssl')" class="btn btn-cyan btn-square" :title="$t('新建证书')" @click="openCreateModal()">
+          <button v-if="portal.hasPerm('POST /api/apisix/ssl')" class="btn btn-cyan btn-square" :title="$t('新建证书')" @click="editModalRef?.show()">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>
@@ -159,22 +160,9 @@ export default toNative(SSLs)
       <PageSearch v-model="searchText" search-key="apisix-ssls" :placeholder="$t('搜索证书或 SNI...')" width-class="w-full" focus-color="cyan" />
     </div>
 
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
-    <div v-else-if="filteredSSLs.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-certificate text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ ssls.length === 0 ? $t('暂无证书') : $t('未找到匹配证书') }}</p>
-        <p class="empty-state-description">{{ ssls.length === 0 ? $t('点击「新建证书」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredSSLs.length === 0" icon="fa-certificate" :title="ssls.length === 0 ? $t('暂无证书') : $t('未找到匹配证书')" :description="ssls.length === 0 ? $t('点击「新建证书」开始创建') : $t('尝试更换关键词或清空搜索条件')" />
 
     <template v-else>
       <div class="card-table card-table-desktop">
@@ -206,7 +194,7 @@ export default toNative(SSLs)
               <td class="td-text whitespace-nowrap">{{ formatTs(ssl.update_time || ssl.create_time) }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('PUT /api/apisix/ssl/:id')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(ssl)">
+                  <button v-if="portal.hasPerm('PUT /api/apisix/ssl/:id')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(ssl)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
                   <button v-if="portal.hasPerm('DELETE /api/apisix/ssl/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteSSL(ssl)">
@@ -244,7 +232,7 @@ export default toNative(SSLs)
           </div>
 
           <div class="card-actions">
-            <button v-if="portal.hasPerm('PUT /api/apisix/ssl/:id')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" @click="openEditModal(ssl)">
+            <button v-if="portal.hasPerm('PUT /api/apisix/ssl/:id')" class="btn-icon btn-icon-cyan" :title="$t('编辑')" @click="editModalRef?.show(ssl)">
               <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
             </button>
             <button v-if="portal.hasPerm('DELETE /api/apisix/ssl/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="deleteSSL(ssl)">

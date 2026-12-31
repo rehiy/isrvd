@@ -14,6 +14,15 @@ import { useLocaleStore } from '@/stores'
 
 import { parseHostPort } from '@/helper/format'
 
+// 汇总路由的 URI，未设置时显示占位符。
+export const formatRouteUri = (route: Pick<ApisixRoute, 'uri' | 'uris'>): string =>
+    route.uris?.length ? route.uris.join(', ') : (route.uri || '-')
+
+// 汇总路由的域名，未限定时显示通配符。
+export const formatRouteHost = (route: Pick<ApisixRoute, 'host' | 'hosts'>): string =>
+    route.hosts?.length ? route.hosts.join(', ') : (route.host || '*')
+
+// 解析 APISIX 对象形式节点的 host:port 键。
 const parseNodeKey = (key: string): ApisixUpstreamNode => {
     if (!key) {
         return { host: '', port: '' }
@@ -25,8 +34,10 @@ const parseNodeKey = (key: string): ApisixUpstreamNode => {
     }
 }
 
+// 默认的负载均衡方式
 const DEFAULT_UPSTREAM_TYPE: ApisixUpstreamType = 'roundrobin'
 
+// 规范化负载均衡算法，未知值回退到默认算法。
 export const normalizeUpstreamType = (type?: string): ApisixUpstreamType => {
     if (type === 'chash' || type === 'ewma' || type === 'least_conn') {
         return type
@@ -34,8 +45,10 @@ export const normalizeUpstreamType = (type?: string): ApisixUpstreamType => {
     return DEFAULT_UPSTREAM_TYPE
 }
 
+// 默认的上游协议
 const DEFAULT_UPSTREAM_SCHEME: ApisixUpstreamScheme = 'http'
 
+// 规范化回源协议，未知值回退到默认协议。
 export const normalizeUpstreamScheme = (scheme?: string): ApisixUpstreamScheme => {
     if (scheme === 'https' || scheme === 'grpc' || scheme === 'grpcs') {
         return scheme
@@ -43,6 +56,7 @@ export const normalizeUpstreamScheme = (scheme?: string): ApisixUpstreamScheme =
     return DEFAULT_UPSTREAM_SCHEME
 }
 
+// 可选的上游协议
 export const UPSTREAM_SCHEME_OPTIONS: Array<{ value: ApisixUpstreamScheme; label: string; desc?: string }> = [
     { value: 'http', label: 'HTTP', desc: '明文回源（默认）' },
     { value: 'https', label: 'HTTPS', desc: '加密回源（TLS）' },
@@ -50,10 +64,11 @@ export const UPSTREAM_SCHEME_OPTIONS: Array<{ value: ApisixUpstreamScheme; label
     { value: 'grpcs', label: 'gRPC', desc: '加密回源（TLS）' },
 ]
 
+// 校验指定的上游 Host，有效时返回空字符串
 export const upstreamHostError = (passHost: ApisixUpstreamPassHost, host: string): string =>
     passHost === 'rewrite' && !host.trim() ? useLocaleStore().t('请填写指定的上游 Host') : ''
 
-export type UpstreamTimeoutForm = {
+type UpstreamTimeoutForm = {
     timeout_connect: string | number
     timeout_send: string | number
     timeout_read: string | number
@@ -63,6 +78,7 @@ export type UpstreamTimeoutForm = {
 export const hasUpstreamTimeout = (form: UpstreamTimeoutForm): boolean =>
     [form.timeout_connect, form.timeout_send, form.timeout_read].some(value => Number(value) > 0)
 
+// 汇总与默认值不同的上游高级选项，供折叠面板展示。
 export const upstreamAdvancedSummary = (scheme: string, passHost: ApisixUpstreamPassHost, host: string, hasTimeout: boolean): string[] => {
     const t = useLocaleStore().t
     const items: string[] = []
@@ -83,6 +99,7 @@ export const upstreamAdvancedSummary = (scheme: string, passHost: ApisixUpstream
     return items
 }
 
+// 将数组或对象形式的上游节点统一为数组。
 export const normalizeUpstreamNodes = (upstream?: ApisixUpstreamConfig): ApisixUpstreamNode[] => {
     const nodes = upstream?.nodes
     if (!nodes) {
@@ -112,7 +129,8 @@ export const normalizeUpstreamNodes = (upstream?: ApisixUpstreamConfig): ApisixU
     return []
 }
 
-export const normalizeUpstreamFormNodes = (upstream?: ApisixUpstreamConfig): ApisixRouteUpstreamFormNode[] => {
+// 将上游节点转为表单行，没有节点时返回一个空行。
+export const normalizeFormNodes = (upstream?: ApisixUpstreamConfig): ApisixRouteUpstreamFormNode[] => {
     const nodes = normalizeUpstreamNodes(upstream).map(node => ({
         host: String(node.host || ''),
         port: String(node.port || ''),
@@ -122,6 +140,7 @@ export const normalizeUpstreamFormNodes = (upstream?: ApisixUpstreamConfig): Api
     return nodes.length > 0 ? nodes : [{ host: '', port: '', weight: 1 }]
 }
 
+// 判断路由使用上游引用、内联节点还是未配置上游。
 export const detectRouteUpstreamMode = (route?: Pick<ApisixRoute, 'upstream_id' | 'upstream'>): ApisixRouteUpstreamMode => {
     if (route?.upstream_id) {
         return 'upstream_id'
@@ -136,6 +155,7 @@ const formatRouteUpstreamRef = (upstreamId: string, upstream?: Pick<ApisixUpstre
     return label ? t('引用上游 {0}', label) : t('引用上游 #{0}', upstreamId)
 }
 
+// 生成路由上游的展示文本，可选附带负载均衡算法。
 const formatRouteUpstream = (
     route: Pick<ApisixRoute, 'upstream_id' | 'upstream'>,
     upstream: Pick<ApisixUpstream, 'name' | 'desc'> | undefined,
@@ -161,7 +181,8 @@ const formatRouteUpstream = (
         : t('{0} · {1} 等 {2} 个节点', upstreamType, firstLabel, nodes.length)
 }
 
-export const formatRouteUpstreamSummary = (route: Pick<ApisixRoute, 'upstream_id' | 'upstream'>, upstream?: Pick<ApisixUpstream, 'name' | 'desc'>): string =>
+// 路由上游的简要说明，引用上游时优先显示名称
+export const formatUpstreamSummary = (route: Pick<ApisixRoute, 'upstream_id' | 'upstream'>, upstream?: Pick<ApisixUpstream, 'name' | 'desc'>): string =>
     formatRouteUpstream(route, upstream, true)
 
 /** 仅返回节点信息，引用上游时返回完整摘要 */
@@ -189,6 +210,7 @@ interface RouteFormData {
     timeout_read?: string | number
 }
 
+// 由表单的首个节点构造内联上游，保留原配置中表单未覆盖的字段。
 const buildInlineUpstream = (
     nodes: ApisixRouteUpstreamFormNode[],
     baseUpstream?: ApisixUpstreamConfig | null,
@@ -234,6 +256,7 @@ const buildInlineUpstream = (
     return result
 }
 
+// 判断内联上游是否包含表单无法完整表达的配置。
 export const isComplexInlineUpstream = (upstream: ApisixUpstreamConfig): boolean => {
     if ((upstream.type && upstream.type !== DEFAULT_UPSTREAM_TYPE) ||
         (upstream.scheme && upstream.scheme !== 'http' && upstream.scheme !== 'https') ||
@@ -259,15 +282,18 @@ export const isComplexInlineUpstream = (upstream: ApisixUpstreamConfig): boolean
     return weight !== 1 || !host.trim() || !/^\d+$/.test(port)
 }
 
+// 生成表单上游字段的快照，用于判断用户是否修改过。
 export const routeUpstreamSignature = (form: RouteFormData): string => JSON.stringify([
     form.upstream_nodes, form.upstream_scheme,
     form.upstream_pass_host, form.upstream_host, form.timeout_connect, form.timeout_send, form.timeout_read
 ])
 
+// 判断是否应原样提交上游，避免丢失表单无法表达的配置。
 export const preserveRouteUpstream = (form: RouteFormData, original?: ApisixUpstreamConfig | null, initial?: string) =>
     form.upstream_mode === 'nodes' && !!original &&
     (isComplexInlineUpstream(original) || routeUpstreamSignature(form) === initial)
 
+// 由表单构造路由请求，未修改的内联上游原样保留。
 export const buildRoutePayload = (
     formData: RouteFormData,
     baseUpstream?: ApisixUpstreamConfig | null,

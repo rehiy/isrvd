@@ -6,8 +6,11 @@ import { usePortal } from '@/stores'
 import api from '@/service/api'
 import type { ApisixRoute } from '@/service/types'
 
+import { formatRouteHost, formatRouteUri } from '@/helper/apisix'
+
 import BaseModal from '@/component/modal.vue'
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import WhitelistEditModal from './widget/whitelist-edit-modal.vue'
 
@@ -20,16 +23,20 @@ interface AddUserState {
 }
 
 @Component({
-    components: { BaseModal, PageSearch, WhitelistEditModal }
+    components: { BaseModal, PageSearch, PageState, WhitelistEditModal }
 })
 class Whitelist extends Vue {
     portal = usePortal()
 
+    // ─── Refs ───
     @Ref readonly editModalRef!: InstanceType<typeof WhitelistEditModal>
 
+    // ─── 数据属性 ───
     whitelist: ApisixRoute[] = []
     loading = false
     searchText = ''
+    readonly formatRouteUri = formatRouteUri
+    readonly formatRouteHost = formatRouteHost
 
     addUser: AddUserState = {
         open: false,
@@ -39,6 +46,8 @@ class Whitelist extends Vue {
         newKey: '',
     }
 
+    // ─── 计算属性 ───
+    // 按搜索词过滤后的授权路由
     get filteredWhitelist() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -51,6 +60,13 @@ class Whitelist extends Vue {
         )
     }
 
+    // 是否可新建授权
+    get canCreateWhitelist() {
+        return this.portal.hasPerm('POST /api/apisix/whitelist') && this.portal.hasPerm('GET /api/apisix/routes')
+    }
+
+    // ─── 方法 ───
+    // 加载访问授权列表
     async loadWhitelist() {
         this.loading = true
         try {
@@ -60,28 +76,14 @@ class Whitelist extends Vue {
         }
     }
 
-    getRouteUri(r: ApisixRoute) {
-        return r.uris?.length ? r.uris.join(', ') : (r.uri || '-')
-    }
-
-    getRouteHost(r: ApisixRoute) {
-        return r.hosts?.length ? r.hosts.join(', ') : (r.host || '*')
-    }
-
-    get canCreateWhitelist() {
-        return this.portal.hasPerm('POST /api/apisix/whitelist') && this.portal.hasPerm('GET /api/apisix/routes')
-    }
-
+    // 打开新建授权弹窗
     openCreateModal() {
         if (this.canCreateWhitelist) {
             this.editModalRef?.show()
         }
     }
 
-    openEditModal(route: ApisixRoute) {
-        this.editModalRef?.show(route)
-    }
-
+    // 打开新建用户弹窗
     openAddUserModal(route: ApisixRoute) {
         Object.assign(this.addUser, {
             open: true,
@@ -92,6 +94,7 @@ class Whitelist extends Vue {
         })
     }
 
+    // 创建用户并加入路由白名单，沿用路由现有的 key-auth 配置。
     async handleAddUser() {
         const route = this.addUser.route
         if (!route?.id || this.addUser.loading) {
@@ -190,23 +193,10 @@ export default toNative(Whitelist)
     </div>
 
     <!-- Loading -->
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
     <!-- Empty -->
-    <div v-else-if="filteredWhitelist.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-shield-halved text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ whitelist.length === 0 ? $t('暂无访问授权数据') : $t('未找到匹配的访问授权') }}</p>
-        <p class="empty-state-description">{{ whitelist.length === 0 ? $t('配置路由的 Consumer 访问授权后将在此显示') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredWhitelist.length === 0" icon="fa-shield-halved" :title="whitelist.length === 0 ? $t('暂无访问授权数据') : $t('未找到匹配的访问授权')" :description="whitelist.length === 0 ? $t('配置路由的 Consumer 访问授权后将在此显示') : $t('尝试更换关键词或清空搜索条件')" />
 
     <!-- 列表 -->
     <template v-else>
@@ -230,15 +220,15 @@ export default toNative(Whitelist)
                     <i class="fas fa-shield-halved text-white text-sm"></i>
                   </div>
                   <div class="min-w-0">
-                    <span class="item-title">{{ getRouteUri(route) }}</span>
-                    <span class="item-subtitle">{{ getRouteHost(route) }}</span>
+                    <span class="item-title">{{ formatRouteUri(route) }}</span>
+                    <span class="item-subtitle">{{ formatRouteHost(route) }}</span>
                   </div>
                 </div>
               </td>
               <td class="td-text">{{ route.name || route.id }}</td>
               <td class="px-4 py-3">
                 <div class="flex flex-wrap gap-1.5">
-                  <span v-for="consumer in (route.consumers || [])" :key="consumer" class="inline-flex items-center gap-1.5 px-2 py-0.5 bg-amber-50 text-amber-800 rounded-lg text-xs group">
+                  <span v-for="consumer in (route.consumers || [])" :key="consumer" class="badge-sm gap-1.5 bg-amber-50 text-amber-800 group">
                     <i class="fas fa-user text-amber-500 text-[10px]"></i>
                     <span class="break-all">{{ consumer }}</span>
                   </span>
@@ -252,7 +242,7 @@ export default toNative(Whitelist)
                     class="btn-icon btn-icon-blue"
                     :title="$t('编辑授权')"
                     :aria-label="$t('编辑授权')"
-                    @click="openEditModal(route)"
+                    @click="editModalRef?.show(route)"
                   >
                     <i class="fas fa-pen text-xs"></i>
                   </button>
@@ -280,8 +270,8 @@ export default toNative(Whitelist)
               <i class="fas fa-shield-halved text-white text-base"></i>
             </div>
             <div class="min-w-0">
-              <span class="item-title-sm">{{ getRouteUri(route) }}</span>
-              <span class="item-subtitle">{{ getRouteHost(route) }}</span>
+              <span class="item-title-sm">{{ formatRouteUri(route) }}</span>
+              <span class="item-subtitle">{{ formatRouteHost(route) }}</span>
             </div>
           </div>
 
@@ -301,7 +291,7 @@ export default toNative(Whitelist)
           </div>
 
           <div class="card-actions">
-            <button v-if="portal.hasPerm('POST /api/apisix/whitelist')" class="btn-icon btn-icon-blue" :title="$t('编辑授权')" @click="openEditModal(route)">
+            <button v-if="portal.hasPerm('POST /api/apisix/whitelist')" class="btn-icon btn-icon-blue" :title="$t('编辑授权')" @click="editModalRef?.show(route)">
               <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑授权') }}</span>
             </button>
             <button v-if="portal.hasPerm('POST /api/apisix/whitelist/user')" class="btn-icon btn-icon-emerald" :title="$t('新建用户')" @click="openAddUserModal(route)">
@@ -320,7 +310,7 @@ export default toNative(Whitelist)
       <div v-if="addUser.route">
         <label class="form-label">{{ $t('路由') }}</label>
         <div class="detail-value text-sm text-slate-700">
-          {{ addUser.route.name || addUser.route.id }} - {{ getRouteUri(addUser.route) }}
+          {{ addUser.route.name || addUser.route.id }} - {{ formatRouteUri(addUser.route) }}
         </div>
       </div>
 

@@ -9,11 +9,12 @@ import type { ApisixPluginConfig } from '@/service/types'
 import { formatUnixDateTime } from '@/helper/format'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import PluginConfigEditModal from './widget/plugin-config-edit-modal.vue'
 
 @Component({
-    components: { PageSearch, PluginConfigEditModal }
+    components: { PageSearch, PageState, PluginConfigEditModal }
 })
 class PluginConfigs extends Vue {
     portal = usePortal()
@@ -24,6 +25,9 @@ class PluginConfigs extends Vue {
     loading = false
     searchText = ''
 
+    formatTs = formatUnixDateTime
+
+    // 按搜索词过滤后的插件配置
     get filteredConfigs() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -39,11 +43,13 @@ class PluginConfigs extends Vue {
         })
     }
 
+    // 按 ID 排序
     sortConfigs(data: ApisixPluginConfig[]) {
         data.sort((a: ApisixPluginConfig, b: ApisixPluginConfig) => (a.id || '').localeCompare(b.id || ''))
         return data
     }
 
+    // 加载插件配置列表
     async loadConfigs() {
         this.loading = true
         try {
@@ -53,20 +59,12 @@ class PluginConfigs extends Vue {
         }
     }
 
-    openCreateModal() {
-        this.editModalRef?.show()
-    }
-
-    openEditModal(config: ApisixPluginConfig | null) {
-        this.editModalRef?.show(config)
-    }
-
+    // 插件配置中的插件名称
     getPluginNames(config: ApisixPluginConfig) {
         return Object.keys(config.plugins || {})
     }
 
-    formatTs = formatUnixDateTime
-
+    // 确认后删除插件配置。
     deleteConfig(config: ApisixPluginConfig) {
         const id = config.id
         if (!id) {
@@ -113,7 +111,7 @@ export default toNative(PluginConfigs)
           <button class="btn btn-secondary" @click="loadConfigs()">
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/apisix/plugin-config')" class="btn btn-rose" @click="openCreateModal()">
+          <button v-if="portal.hasPerm('POST /api/apisix/plugin-config')" class="btn btn-rose" @click="editModalRef?.show()">
             <i class="fas fa-plus"></i>{{ $t('新建配置') }}
           </button>
         </div>
@@ -133,7 +131,7 @@ export default toNative(PluginConfigs)
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadConfigs()">
             <i class="fas fa-rotate text-sm"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/apisix/plugin-config')" class="btn btn-rose btn-square" :title="$t('新建配置')" @click="openCreateModal()">
+          <button v-if="portal.hasPerm('POST /api/apisix/plugin-config')" class="btn btn-rose btn-square" :title="$t('新建配置')" @click="editModalRef?.show()">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>
@@ -144,22 +142,9 @@ export default toNative(PluginConfigs)
       <PageSearch v-model="searchText" search-key="apisix-plugin-configs" :placeholder="$t('请输入搜索关键词...')" width-class="w-full" focus-color="rose" />
     </div>
 
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
-    <div v-else-if="filteredConfigs.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-puzzle-piece text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ configs.length === 0 ? $t('暂无插件配置') : $t('未找到匹配插件配置') }}</p>
-        <p class="empty-state-description">{{ configs.length === 0 ? $t('点击「新建配置」添加可复用 Plugin Config') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredConfigs.length === 0" icon="fa-puzzle-piece" :title="configs.length === 0 ? $t('暂无插件配置') : $t('未找到匹配插件配置')" :description="configs.length === 0 ? $t('点击「新建配置」添加可复用 Plugin Config') : $t('尝试更换关键词或清空搜索条件')" />
 
     <template v-else>
       <div class="card-table card-table-desktop">
@@ -187,14 +172,14 @@ export default toNative(PluginConfigs)
               </td>
               <td class="px-4 py-3">
                 <div v-if="getPluginNames(config).length > 0" class="flex flex-wrap gap-1">
-                  <span v-for="name in getPluginNames(config)" :key="name" class="inline-flex items-center px-1.5 py-0.5 bg-rose-50 text-rose-700 rounded-lg text-xs">{{ name }}</span>
+                  <span v-for="name in getPluginNames(config)" :key="name" class="badge-xs bg-rose-50 text-rose-700">{{ name }}</span>
                 </div>
                 <span v-else class="text-xs text-slate-400">{{ $t('未配置') }}</span>
               </td>
               <td class="td-text whitespace-nowrap">{{ formatTs(config.create_time) }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('PUT /api/apisix/plugin-config/:id')" class="btn-icon btn-icon-rose" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(config)">
+                  <button v-if="portal.hasPerm('PUT /api/apisix/plugin-config/:id')" class="btn-icon btn-icon-rose" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(config)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
                   <button v-if="portal.hasPerm('DELETE /api/apisix/plugin-config/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteConfig(config)">
@@ -209,22 +194,20 @@ export default toNative(PluginConfigs)
 
       <div class="card-list-mobile">
         <div v-for="config in filteredConfigs" :key="config.id" class="card-interactive">
-          <div class="flex items-center justify-between mb-3">
-            <div class="title-group flex-1">
-              <div class="list-icon bg-rose-400">
-                <i class="fas fa-puzzle-piece text-white text-base"></i>
-              </div>
-              <div class="min-w-0">
-                <div class="font-medium text-sm text-slate-800 truncate font-mono">{{ config.id || '-' }}</div>
-                <div v-if="config.desc" class="text-xs text-slate-400 mt-0.5 truncate">{{ config.desc }}</div>
-              </div>
+          <div class="card-info-row">
+            <div class="list-icon bg-rose-400">
+              <i class="fas fa-puzzle-piece text-white text-base"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="item-title-sm font-mono">{{ config.id || '-' }}</div>
+              <div v-if="config.desc" class="item-subtitle">{{ config.desc }}</div>
             </div>
           </div>
 
           <div class="card-prop-row-start">
             <span class="prop-label-start">{{ $t('插件') }}</span>
             <div v-if="getPluginNames(config).length > 0" class="flex flex-wrap gap-1">
-              <span v-for="name in getPluginNames(config)" :key="name" class="inline-flex items-center px-1.5 py-0.5 bg-rose-50 text-rose-700 rounded-lg text-xs">{{ name }}</span>
+              <span v-for="name in getPluginNames(config)" :key="name" class="badge-xs bg-rose-50 text-rose-700">{{ name }}</span>
             </div>
             <span v-else class="text-xs text-slate-400">{{ $t('未配置') }}</span>
           </div>
@@ -234,7 +217,7 @@ export default toNative(PluginConfigs)
           </div>
 
           <div class="card-actions">
-            <button v-if="portal.hasPerm('PUT /api/apisix/plugin-config/:id')" class="btn-icon btn-icon-rose" :title="$t('编辑')" @click="openEditModal(config)">
+            <button v-if="portal.hasPerm('PUT /api/apisix/plugin-config/:id')" class="btn-icon btn-icon-rose" :title="$t('编辑')" @click="editModalRef?.show(config)">
               <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
             </button>
             <button v-if="portal.hasPerm('DELETE /api/apisix/plugin-config/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="deleteConfig(config)">

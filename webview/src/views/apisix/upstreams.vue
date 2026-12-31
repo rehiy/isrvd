@@ -10,11 +10,12 @@ import { normalizeUpstreamNodes } from '@/helper/apisix'
 import { formatUnixDateTime } from '@/helper/format'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import UpstreamEditModal from './widget/upstream-edit-modal.vue'
 
 @Component({
-    components: { PageSearch, UpstreamEditModal }
+    components: { PageSearch, PageState, UpstreamEditModal }
 })
 class Upstreams extends Vue {
     portal = usePortal()
@@ -25,6 +26,9 @@ class Upstreams extends Vue {
     loading = false
     searchText = ''
 
+    formatTs = formatUnixDateTime
+
+    // 返回匹配搜索词的上游。
     get filteredUpstreams() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -42,11 +46,13 @@ class Upstreams extends Vue {
         })
     }
 
+    // 按名称排序
     sortUpstreams(data: ApisixUpstream[]) {
         data.sort((a: ApisixUpstream, b: ApisixUpstream) => (a.name || a.id || '').localeCompare(b.name || b.id || ''))
         return data
     }
 
+    // 加载上游列表
     async loadUpstreams() {
         this.loading = true
         try {
@@ -56,14 +62,7 @@ class Upstreams extends Vue {
         }
     }
 
-    openCreateModal() {
-        this.editModalRef?.show()
-    }
-
-    openEditModal(upstream: ApisixUpstream | null) {
-        this.editModalRef?.show(upstream)
-    }
-
+    // 上游节点摘要
     getUpstreamNodes(upstream: ApisixUpstream) {
         const nodes = normalizeUpstreamNodes(upstream)
         if (nodes.length === 0) {
@@ -77,6 +76,7 @@ class Upstreams extends Vue {
         return this.$t('{0} 等 {1} 个节点', firstLabel, nodes.length)
     }
 
+    // 负载均衡类型标签的配色
     getUpstreamTypeClass(type?: string) {
         if (type === 'chash') {
             return 'bg-emerald-50 text-emerald-700'
@@ -90,8 +90,7 @@ class Upstreams extends Vue {
         return 'bg-indigo-50 text-indigo-700'
     }
 
-    formatTs = formatUnixDateTime
-
+    // 确认后删除上游。
     deleteUpstream(upstream: ApisixUpstream) {
         const id = upstream.id
         if (!id) {
@@ -138,7 +137,7 @@ export default toNative(Upstreams)
           <button class="btn btn-secondary" @click="loadUpstreams()">
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/apisix/upstream')" class="btn btn-emerald" @click="openCreateModal()">
+          <button v-if="portal.hasPerm('POST /api/apisix/upstream')" class="btn btn-emerald" @click="editModalRef?.show()">
             <i class="fas fa-plus"></i>{{ $t('新建上游') }}
           </button>
         </div>
@@ -158,7 +157,7 @@ export default toNative(Upstreams)
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadUpstreams()">
             <i class="fas fa-rotate text-sm"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/apisix/upstream')" class="btn btn-emerald btn-square" :title="$t('新建上游')" @click="openCreateModal()">
+          <button v-if="portal.hasPerm('POST /api/apisix/upstream')" class="btn btn-emerald btn-square" :title="$t('新建上游')" @click="editModalRef?.show()">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>
@@ -169,22 +168,9 @@ export default toNative(Upstreams)
       <PageSearch v-model="searchText" search-key="apisix-upstreams" :placeholder="$t('搜索上游或节点...')" width-class="w-full" focus-color="emerald" />
     </div>
 
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
-    <div v-else-if="filteredUpstreams.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-diagram-project text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ upstreams.length === 0 ? $t('暂无上游') : $t('未找到匹配上游') }}</p>
-        <p class="empty-state-description">{{ upstreams.length === 0 ? $t('点击「新建上游」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="filteredUpstreams.length === 0" icon="fa-diagram-project" :title="upstreams.length === 0 ? $t('暂无上游') : $t('未找到匹配上游')" :description="upstreams.length === 0 ? $t('点击「新建上游」开始创建') : $t('尝试更换关键词或清空搜索条件')" />
 
     <template v-else>
       <div class="card-table card-table-desktop">
@@ -219,7 +205,7 @@ export default toNative(Upstreams)
               <td class="td-text whitespace-nowrap">{{ formatTs(upstream.create_time) }}</td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('PUT /api/apisix/upstream/:id')" class="btn-icon btn-icon-emerald" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(upstream)">
+                  <button v-if="portal.hasPerm('PUT /api/apisix/upstream/:id')" class="btn-icon btn-icon-emerald" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(upstream)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
                   <button v-if="portal.hasPerm('DELETE /api/apisix/upstream/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteUpstream(upstream)">
@@ -234,15 +220,13 @@ export default toNative(Upstreams)
 
       <div class="card-list-mobile">
         <div v-for="upstream in filteredUpstreams" :key="upstream.id" class="card-interactive">
-          <div class="flex items-center justify-between mb-3">
-            <div class="title-group flex-1">
-              <div class="list-icon bg-emerald-400">
-                <i class="fas fa-diagram-project text-white text-base"></i>
-              </div>
-              <div class="min-w-0">
-                <div class="font-medium text-sm text-slate-800 truncate">{{ upstream.name || upstream.id }}</div>
-                <div v-if="upstream.desc" class="text-xs text-slate-400 mt-0.5 truncate">{{ upstream.desc }}</div>
-              </div>
+          <div class="card-info-row">
+            <div class="list-icon bg-emerald-400">
+              <i class="fas fa-diagram-project text-white text-base"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="item-title-sm">{{ upstream.name || upstream.id }}</div>
+              <div v-if="upstream.desc" class="item-subtitle">{{ upstream.desc }}</div>
             </div>
           </div>
 
@@ -264,7 +248,7 @@ export default toNative(Upstreams)
           </div>
 
           <div class="card-actions">
-            <button v-if="portal.hasPerm('PUT /api/apisix/upstream/:id')" class="btn-icon btn-icon-emerald" :title="$t('编辑')" @click="openEditModal(upstream)">
+            <button v-if="portal.hasPerm('PUT /api/apisix/upstream/:id')" class="btn-icon btn-icon-emerald" :title="$t('编辑')" @click="editModalRef?.show(upstream)">
               <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
             </button>
             <button v-if="portal.hasPerm('DELETE /api/apisix/upstream/:id')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="deleteUpstream(upstream)">

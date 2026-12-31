@@ -9,11 +9,12 @@ import type { ApisixConsumer, ApisixRoute } from '@/service/types'
 import { formatUnixDateTime } from '@/helper/format'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import ConsumerEditModal from './widget/consumer-edit-modal.vue'
 
 @Component({
-    components: { PageSearch, ConsumerEditModal }
+    components: { ConsumerEditModal, PageSearch, PageState }
 })
 class Consumers extends Vue {
     portal = usePortal()
@@ -29,7 +30,10 @@ class Consumers extends Vue {
     searchText = ''
     private loadVersion = 0
 
+    formatTs = formatUnixDateTime
+
     // ─── 计算属性 ───
+    // 按搜索词过滤后的消费者
     get filteredConsumers() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -41,11 +45,13 @@ class Consumers extends Vue {
         )
     }
 
+    // 是否显示消费者可访问的路由
     get showWhitelist() {
         return this.whitelist !== null && this.portal.hasPerm('GET /api/apisix/whitelist')
     }
 
     // ─── 方法 ───
+    // 加载消费者，再补充白名单信息；白名单读取失败不影响列表。
     async loadConsumers() {
         const version = ++this.loadVersion
         this.loading = true
@@ -69,20 +75,12 @@ class Consumers extends Vue {
         }
     }
 
+    // 消费者可访问的路由名称
     getConsumerRoutes(username: string) {
         return (this.whitelist ?? []).filter(r => r.consumers?.includes(username)).map(r => r.name || r.id)
     }
 
-    formatTs = formatUnixDateTime
-
-    openCreateModal() {
-        this.editModalRef?.show()
-    }
-
-    openEditModal(consumer: ApisixConsumer | null) {
-        this.editModalRef?.show(consumer)
-    }
-
+    // 确认后删除消费者。
     deleteConsumer(consumer: ApisixConsumer) {
         this.portal.showConfirm({
             title: this.$t('删除消费者'),
@@ -128,7 +126,7 @@ export default toNative(Consumers)
           <button class="btn btn-secondary" @click="loadConsumers()">
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/apisix/consumer')" class="btn btn-violet" @click="openCreateModal()">
+          <button v-if="portal.hasPerm('POST /api/apisix/consumer')" class="btn btn-violet" @click="editModalRef?.show()">
             <i class="fas fa-plus"></i>{{ $t('新建消费者') }}
           </button>
         </div>
@@ -148,7 +146,7 @@ export default toNative(Consumers)
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadConsumers()">
             <i class="fas fa-rotate text-sm"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/apisix/consumer')" class="btn btn-violet btn-square" :title="$t('新建消费者')" @click="openCreateModal()">
+          <button v-if="portal.hasPerm('POST /api/apisix/consumer')" class="btn btn-violet btn-square" :title="$t('新建消费者')" @click="editModalRef?.show()">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>
@@ -160,30 +158,16 @@ export default toNative(Consumers)
     </div>
 
     <!-- Loading -->
-    <div v-if="loading" class="card-body">
-      <div class="empty-state">
-        <div class="spinner-lg"></div>
-        <p class="text-slate-500">{{ $t('加载中...') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
 
-    <div v-else-if="loadFailed" class="card-body">
-      <div class="empty-state">
-        <p class="text-sm text-slate-500">{{ $t('加载失败，请刷新重试') }}</p>
-      </div>
-    </div>
+    <PageState v-else-if="loadFailed" failed :title="$t('加载失败，请刷新重试')" />
 
     <!-- 空状态 -->
-    <div v-else-if="filteredConsumers.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="fas fa-users text-4xl text-slate-300"></i>
-        </div>
-        <p class="empty-state-title">{{ consumers.length === 0 ? $t('暂无消费者') : $t('未找到匹配消费者') }}</p>
-        <p v-if="consumers.length > 0" class="empty-state-description">{{ $t('尝试更换关键词或清空搜索条件') }}</p>
-        <p v-else-if="portal.hasPerm('POST /api/apisix/consumer')" class="empty-state-description">{{ $t('点击「新建消费者」开始创建') }}</p>
-      </div>
-    </div>
+    <PageState
+      v-else-if="filteredConsumers.length === 0" icon="fa-users"
+      :title="consumers.length === 0 ? $t('暂无消费者') : $t('未找到匹配消费者')"
+      :description="consumers.length > 0 ? $t('尝试更换关键词或清空搜索条件') : portal.hasPerm('POST /api/apisix/consumer') ? $t('点击「新建消费者」开始创建') : ''"
+    />
 
     <!-- 消费者列表 -->
     <template v-else>
@@ -214,13 +198,13 @@ export default toNative(Consumers)
               </td>
               <td class="px-4 py-3">
                 <div v-if="Object.keys(consumer.plugins || {}).length > 0" class="flex flex-wrap gap-1">
-                  <span v-for="(_, name) in consumer.plugins" :key="name" class="inline-flex items-center px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded-lg text-xs">{{ name }}</span>
+                  <span v-for="(_, name) in consumer.plugins" :key="name" class="badge-xs bg-blue-50 text-blue-700">{{ name }}</span>
                 </div>
                 <span v-else class="text-xs text-slate-400">-</span>
               </td>
               <td v-if="showWhitelist" class="px-4 py-3">
                 <div v-if="getConsumerRoutes(consumer.username).length > 0" class="flex flex-wrap gap-1">
-                  <span v-for="name in getConsumerRoutes(consumer.username)" :key="name" class="inline-flex items-center px-1.5 py-0.5 bg-amber-50 text-amber-700 rounded-lg text-xs">{{ name }}</span>
+                  <span v-for="name in getConsumerRoutes(consumer.username)" :key="name" class="badge-xs bg-amber-50 text-amber-700">{{ name }}</span>
                 </div>
                 <span v-else class="text-xs text-slate-400">-</span>
               </td>
@@ -229,7 +213,7 @@ export default toNative(Consumers)
               </td>
               <td class="px-4 py-3">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('PUT /api/apisix/consumer/:username')" class="btn-icon btn-icon-violet" :title="$t('编辑')" :aria-label="$t('编辑')" @click="openEditModal(consumer)">
+                  <button v-if="portal.hasPerm('PUT /api/apisix/consumer/:username')" class="btn-icon btn-icon-violet" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(consumer)">
                     <i class="fas fa-pen text-xs"></i>
                   </button>
                   <button v-if="portal.hasPerm('DELETE /api/apisix/consumer/:username')" class="btn-icon btn-icon-red" :title="$t('删除')" :aria-label="$t('删除')" @click="deleteConsumer(consumer)">
@@ -265,7 +249,7 @@ export default toNative(Consumers)
           <div class="card-prop-row-start">
             <span class="prop-label-start">{{ $t('插件') }}</span>
             <div v-if="Object.keys(consumer.plugins || {}).length > 0" class="flex flex-wrap gap-1">
-              <span v-for="(_, name) in consumer.plugins" :key="name" class="inline-flex items-center px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded-lg text-xs">{{ name }}</span>
+              <span v-for="(_, name) in consumer.plugins" :key="name" class="badge-xs bg-blue-50 text-blue-700">{{ name }}</span>
             </div>
             <span v-else class="text-xs text-slate-400">-</span>
           </div>
@@ -274,14 +258,14 @@ export default toNative(Consumers)
           <div v-if="showWhitelist" class="card-prop-row-start">
             <span class="prop-label-start">{{ $t('路由') }}</span>
             <div v-if="getConsumerRoutes(consumer.username).length > 0" class="flex flex-wrap gap-1">
-              <span v-for="name in getConsumerRoutes(consumer.username)" :key="name" class="inline-flex items-center px-1.5 py-0.5 bg-amber-50 text-amber-700 rounded-lg text-xs">{{ name }}</span>
+              <span v-for="name in getConsumerRoutes(consumer.username)" :key="name" class="badge-xs bg-amber-50 text-amber-700">{{ name }}</span>
             </div>
             <span v-else class="text-xs text-slate-400">-</span>
           </div>
           
           <!-- 底部：操作按钮 -->
           <div class="card-actions">
-            <button v-if="portal.hasPerm('PUT /api/apisix/consumer/:username')" class="btn-icon btn-icon-violet" :title="$t('编辑')" @click="openEditModal(consumer)">
+            <button v-if="portal.hasPerm('PUT /api/apisix/consumer/:username')" class="btn-icon btn-icon-violet" :title="$t('编辑')" @click="editModalRef?.show(consumer)">
               <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>
             </button>
             <button v-if="portal.hasPerm('DELETE /api/apisix/consumer/:username')" class="btn-icon btn-icon-red" :title="$t('删除')" @click="deleteConsumer(consumer)">

@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@/stores', () => ({ useLocaleStore: () => ({ t: (text: string) => text }) }))
 
 import {
-    buildRoutePayload, detectRouteUpstreamMode, formatRouteUpstreamNodes, formatRouteUpstreamSummary, isComplexInlineUpstream,
-    normalizeUpstreamFormNodes, normalizeUpstreamNodes, normalizeUpstreamScheme, normalizeUpstreamType, routeUpstreamSignature
+    buildRoutePayload, detectRouteUpstreamMode, formatRouteUpstreamNodes, formatUpstreamSummary, isComplexInlineUpstream,
+    normalizeFormNodes, normalizeUpstreamNodes, normalizeUpstreamScheme, normalizeUpstreamType, routeUpstreamSignature
 } from '@/helper/apisix'
 
 describe('normalize upstream helpers', () => {
@@ -32,7 +32,7 @@ describe('normalize upstream helpers', () => {
 
     it('returns an empty list or a single empty form row', () => {
         expect(normalizeUpstreamNodes()).toEqual([])
-        expect(normalizeUpstreamFormNodes()).toEqual([{ host: '', port: '', weight: 1 }])
+        expect(normalizeFormNodes()).toEqual([{ host: '', port: '', weight: 1 }])
     })
 
     it('detects route upstream mode', () => {
@@ -56,23 +56,23 @@ describe('normalize upstream helpers', () => {
 
 describe('route upstream summaries', () => {
     it('uses labels for referenced upstreams', () => {
-        expect(formatRouteUpstreamSummary({ upstream_id: 'u1' }, { name: 'main' })).toBe('引用上游 {0}')
+        expect(formatUpstreamSummary({ upstream_id: 'u1' }, { name: 'main' })).toBe('引用上游 {0}')
         expect(formatRouteUpstreamNodes({ upstream_id: 'u1' })).toBe('引用上游 #{0}')
     })
 
     it('summarizes inline nodes', () => {
         const route = { upstream: { nodes: { 'a:80': 1 } } }
-        expect(formatRouteUpstreamSummary(route)).toBe('roundrobin · a:80')
+        expect(formatUpstreamSummary(route)).toBe('roundrobin · a:80')
         expect(formatRouteUpstreamNodes(route)).toBe('a:80')
-        expect(formatRouteUpstreamSummary({})).toBe('未配置')
+        expect(formatUpstreamSummary({})).toBe('未配置')
         expect(formatRouteUpstreamNodes({})).toBe('未配置')
         const discovery = { upstream: { discovery_type: 'dns', service_name: 'backend' } }
-        expect(formatRouteUpstreamSummary(discovery)).toBe('backend')
+        expect(formatUpstreamSummary(discovery)).toBe('backend')
         expect(formatRouteUpstreamNodes(discovery)).toBe('backend')
-        expect(formatRouteUpstreamSummary({ upstream: {} })).toBe('无节点')
+        expect(formatUpstreamSummary({ upstream: {} })).toBe('无节点')
         expect(formatRouteUpstreamNodes({ upstream: {} })).toBe('无节点')
         const multiple = { upstream: { nodes: { 'a:80': 1, 'b:80': 1 } } }
-        expect(formatRouteUpstreamSummary(multiple)).toBe('{0} · {1} 等 {2} 个节点')
+        expect(formatUpstreamSummary(multiple)).toBe('{0} · {1} 等 {2} 个节点')
         expect(formatRouteUpstreamNodes(multiple)).toBe('{0} 等 {1} 个节点')
     })
 })

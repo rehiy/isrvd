@@ -10,6 +10,7 @@ import Combobox from '@/component/combobox.vue'
 import BaseModal from '@/component/modal.vue'
 import ToggleCard from '@/component/toggle-card.vue'
 
+// 表单初始值
 const defaultFormData = () => ({
     routeId: '',
     keyAuthHeader: 'token',
@@ -33,14 +34,19 @@ class WhitelistEditModal extends Vue {
     whitelistConsumers: string[] = []
     formData = defaultFormData()
 
+    private removeConfirm: (() => Promise<void>) | null = null
+
+    // 是否为编辑模式
     get isEdit() {
         return !!this.editingRoute
     }
 
+    // 弹窗标题
     get modalTitle() {
         return this.isEdit ? this.$t('编辑路由访问授权') : this.$t('配置路由访问授权')
     }
 
+    // 确认按钮文案
     get confirmText() {
         if (this.isEdit && this.whitelistConsumers.length === 0) {
             return this.$t('删除授权')
@@ -48,6 +54,7 @@ class WhitelistEditModal extends Vue {
         return this.isEdit ? this.$t('保存') : this.$t('添加')
     }
 
+    // 可配置授权的路由，编辑时仅当前路由
     get selectableRoutes() {
         if (this.isEdit && this.editingRoute) {
             return [this.editingRoute]
@@ -61,10 +68,12 @@ class WhitelistEditModal extends Vue {
         })
     }
 
+    // 当前选中的路由
     get selectedRoute() {
         return this.selectableRoutes.find(route => route.id === this.formData.routeId)
     }
 
+    // 提交用的 key-auth 配置
     get keyAuthConfig(): ApisixKeyAuthConfig {
         const config: ApisixKeyAuthConfig = {
             header: this.formData.keyAuthHeader.trim(),
@@ -77,16 +86,19 @@ class WhitelistEditModal extends Vue {
         return config
     }
 
+    // 路由选项的显示文本
     getRouteLabel(route: ApisixRoute) {
         return `${route.name || route.id} - ${(route.uris?.length ? route.uris.join(', ') : route.uri) || '-'}`
     }
 
+    // 恢复表单初始值
     resetForm() {
         this.editingRoute = null
         Object.assign(this.formData, defaultFormData())
         this.whitelistConsumers = []
     }
 
+    // 打开白名单弹窗；未指定路由时可选择任意路由。
     async show(route?: ApisixRoute) {
         const canListConsumers = this.portal.hasPerm('GET /api/apisix/consumers')
         if (this.modalLoading || this.isOpen || (!route && !this.portal.hasPerm('GET /api/apisix/routes'))) {
@@ -121,6 +133,7 @@ class WhitelistEditModal extends Vue {
         }
     }
 
+    // 搜索尚未授权的消费者
     filteredConsumers(query: string) {
         const q = query.toLowerCase()
         return this.consumers
@@ -134,25 +147,19 @@ class WhitelistEditModal extends Vue {
             .slice(0, 8)
     }
 
+    // 消费者标签的配色
     consumerTagClass() {
         return 'bg-amber-50 text-amber-800 border border-amber-200'
     }
 
+    // 更新授权的消费者
     updateWhitelistConsumers(value: string | string[]) {
         if (!this.modalLoading) {
             this.whitelistConsumers = Array.isArray(value) ? value : []
         }
     }
 
-    private removeConfirm: (() => Promise<void>) | null = null
-
-    beforeUnmount() {
-        this.isOpen = false
-        if (this.removeConfirm && this.portal.confirm.onConfirm === this.removeConfirm) {
-            this.portal.closeConfirm()
-        }
-    }
-
+    // 保存白名单；清空授权用户时需再次确认。
     async handleConfirm() {
         if (!this.isOpen || this.modalLoading) {
             return
@@ -185,6 +192,7 @@ class WhitelistEditModal extends Vue {
         await this.saveWhitelist([...this.whitelistConsumers])
     }
 
+    // 提交白名单，空列表表示删除该路由的授权。
     private async saveWhitelist(consumers: string[]) {
         const deleting = consumers.length === 0
         this.modalLoading = true
@@ -199,6 +207,13 @@ class WhitelistEditModal extends Vue {
             this.$emit('success')
         } finally {
             this.modalLoading = false
+        }
+    }
+
+    beforeUnmount() {
+        this.isOpen = false
+        if (this.removeConfirm && this.portal.confirm.onConfirm === this.removeConfirm) {
+            this.portal.closeConfirm()
         }
     }
 }
@@ -290,8 +305,8 @@ export default toNative(WhitelistEditModal)
             </template>
 
             <template #empty>
-              <div v-if="filteredConsumers('').length === 0" class="py-8 text-center">
-                <i class="fas fa-search text-2xl text-slate-300 mb-2"></i>
+              <div v-if="filteredConsumers('').length === 0" class="select-empty">
+                <i class="fas fa-search select-empty-icon"></i>
                 <p class="text-sm text-slate-400">{{ consumers.length === 0 ? $t('暂无消费者') : $t('全部已选') }}</p>
               </div>
             </template>

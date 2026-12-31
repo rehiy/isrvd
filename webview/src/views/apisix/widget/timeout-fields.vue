@@ -13,12 +13,15 @@ class TimeoutFields extends Vue {
     @Prop({ type: Boolean, default: false }) hideLegend!: boolean
     @Prop({ type: Boolean, default: false }) routeOverride!: boolean
 
+    // 连接超时
     get connectValue() { return this.connect }
     set connectValue(value: TimeoutValue) { this.$emit('update:connect', value) }
 
+    // 发送超时
     get sendValue() { return this.send }
     set sendValue(value: TimeoutValue) { this.$emit('update:send', value) }
 
+    // 读取超时
     get readValue() { return this.read }
     set readValue(value: TimeoutValue) { this.$emit('update:read', value) }
 }

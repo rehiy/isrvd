@@ -6,9 +6,10 @@ import { usePortal } from '@/stores'
 import api from '@/service/api'
 import type { ApisixRoute, ApisixUpstream } from '@/service/types'
 
-import { formatRouteUpstreamNodes, formatRouteUpstreamSummary, normalizeUpstreamNodes } from '@/helper/apisix'
+import { formatRouteHost, formatRouteUpstreamNodes, formatUpstreamSummary, formatRouteUri, normalizeUpstreamNodes } from '@/helper/apisix'
 
 import PageSearch from '@/component/page-search.vue'
+import PageState from '@/component/page-state.vue'
 
 import RouteEditModal from './widget/route-edit-modal.vue'
 
@@ -17,7 +18,7 @@ type RouteListRow =
     | { type: 'route'; key: string; host: string; route: ApisixRoute }
 
 @Component({
-    components: { PageSearch, RouteEditModal }
+    components: { PageSearch, PageState, RouteEditModal }
 })
 class Routes extends Vue {
     portal = usePortal()
@@ -31,9 +32,12 @@ class Routes extends Vue {
     private loadVersion = 0
     searchText = ''
     collapsedHosts: string[] = []
+    readonly formatRouteUri = formatRouteUri
+    readonly formatRouteHost = formatRouteHost
     upstreamMap: Record<string, ApisixUpstream> = {}
 
     // ─── 计算属性 ───
+    // 返回匹配搜索词的路由。
     get filteredRoutes() {
         const keyword = this.searchText.trim().toLowerCase()
         if (!keyword) {
@@ -45,7 +49,7 @@ class Routes extends Vue {
                 (r.id || '').toLowerCase().includes(keyword) ||
                 (r.uri || '').toLowerCase().includes(keyword) ||
                 (r.uris || []).some((u: string) => u.toLowerCase().includes(keyword)) ||
-                this.getRouteHost(r).toLowerCase().includes(keyword) ||
+                formatRouteHost(r).toLowerCase().includes(keyword) ||
                 (r.desc || '').toLowerCase().includes(keyword) ||
                 (r.upstream_id || '').toLowerCase().includes(keyword) ||
                 this.getRouteUpstreamLabel(r, true).toLowerCase().includes(keyword)
@@ -53,6 +57,7 @@ class Routes extends Vue {
         })
     }
 
+    // 是否按域名分组，任一域名有多条路由时启用
     get groupByHost() {
         const counts = new Map<string, number>()
         for (const route of this.routes) {
@@ -62,10 +67,11 @@ class Routes extends Vue {
         return [...counts.values()].some(count => count > 1)
     }
 
+    // 将路由按域名和 URI 排序，分组时插入带状态统计的域名行。
     get routeListRows(): RouteListRow[] {
         const routes = [...this.filteredRoutes].sort((a, b) => {
             const hostCompare = this.getRouteGroupHost(a).localeCompare(this.getRouteGroupHost(b))
-            return hostCompare || this.getRouteUri(a).localeCompare(this.getRouteUri(b))
+            return hostCompare || formatRouteUri(a).localeCompare(formatRouteUri(b))
         })
 
         // 统计每个 host 下的路由数量与状态分布
@@ -98,11 +104,13 @@ class Routes extends Vue {
         return rows
     }
 
+    // 是否可编辑路由
     get canEditRoute() {
         return this.portal.hasPerm('PUT /api/apisix/route/:id') && this.portal.hasPerm('GET /api/apisix/route/:id')
     }
 
     // ─── 方法 ───
+    // 加载路由，再补充上游名称；上游读取失败不影响列表。
     async loadRoutes() {
         const version = ++this.loadVersion
         this.loading = true
@@ -124,6 +132,7 @@ class Routes extends Vue {
         }
     }
 
+    // 展开或收起域名分组
     toggleHost(host: string) {
         if (this.collapsedHosts.includes(host)) {
             this.collapsedHosts = this.collapsedHosts.filter(item => item !== host)
@@ -132,37 +141,30 @@ class Routes extends Vue {
         this.collapsedHosts = [...this.collapsedHosts, host]
     }
 
-    openCreateModal() {
-        this.editModalRef?.show(null, this.routes)
-    }
-
+    // 打开编辑弹窗
     openEditModal(route: ApisixRoute) {
         if (this.canEditRoute) {
             this.editModalRef?.show(route, this.routes)
         }
     }
 
-    getRouteUri(r: ApisixRoute) {
-        return r.uris?.length ? r.uris.join(', ') : (r.uri || '-')
-    }
-
-    getRouteHost(r: ApisixRoute) {
-        return r.hosts?.length ? r.hosts.join(', ') : (r.host || '*')
-    }
-
+    // 路由分组使用的域名
     getRouteGroupHost(r: ApisixRoute) {
         return r.hosts?.[0] || r.host || '*'
     }
 
+    // 路由上游的显示文本
     getRouteUpstreamLabel(r: ApisixRoute, summary = false) {
         const upstream = r.upstream_id ? this.upstreamMap[r.upstream_id] : undefined
-        return summary ? formatRouteUpstreamSummary(r, upstream) : formatRouteUpstreamNodes(r, upstream)
+        return summary ? formatUpstreamSummary(r, upstream) : formatRouteUpstreamNodes(r, upstream)
     }
 
+    // 引用上游时提示其 ID
     getRouteUpstreamTitle(r: ApisixRoute) {
         return r.upstream_id ? `#${r.upstream_id}` : undefined
     }
 
+    // 上游标签的配色
     getRouteUpstreamTagClass(r: ApisixRoute) {
         if (r.upstream_id) {
             return 'bg-emerald-50 text-emerald-700'
@@ -173,6 +175,7 @@ class Routes extends Vue {
         return 'bg-slate-100 text-slate-500'
     }
 
+    // 确认后切换路由的启用状态。
     toggleStatus(route: ApisixRoute) {
         const id = route.id
         if (!id) {
@@ -194,6 +197,7 @@ class Routes extends Vue {
         })
     }
 
+    // 确认后删除路由。
     deleteRoute(route: ApisixRoute) {
         const id = route.id
         if (!id) {
@@ -235,7 +239,7 @@ export default toNative(Routes)
         <div class="action-group">
           <PageSearch v-model="searchText" search-key="apisix-routes" :placeholder="$t('搜索路由、URI、上游...')" focus-color="indigo" type-to-search />
           <button class="btn btn-secondary" @click="loadRoutes()"><i class="fas fa-rotate"></i>{{ $t('刷新') }}</button>
-          <button v-if="portal.hasPerm('POST /api/apisix/route')" class="btn btn-indigo" @click="openCreateModal()"><i class="fas fa-plus"></i>{{ $t('新建路由') }}</button>
+          <button v-if="portal.hasPerm('POST /api/apisix/route')" class="btn btn-indigo" @click="editModalRef?.show(null, routes)"><i class="fas fa-plus"></i>{{ $t('新建路由') }}</button>
         </div>
       </div>
       <!-- 移动端 -->
@@ -251,7 +255,7 @@ export default toNative(Routes)
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadRoutes()">
             <i class="fas fa-rotate text-sm"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/apisix/route')" class="btn btn-indigo btn-square" :title="$t('新建路由')" @click="openCreateModal()">
+          <button v-if="portal.hasPerm('POST /api/apisix/route')" class="btn btn-indigo btn-square" :title="$t('新建路由')" @click="editModalRef?.show(null, routes)">
             <i class="fas fa-plus text-sm"></i>
           </button>
         </div>
@@ -261,16 +265,8 @@ export default toNative(Routes)
     <div class="mobile-search">
       <PageSearch v-model="searchText" search-key="apisix-routes" :placeholder="$t('搜索路由、URI、上游...')" width-class="w-full" focus-color="indigo" />
     </div>
-    <div v-if="loading" class="card-body">
-      <div class="empty-state"><div class="spinner-lg"></div><p class="text-slate-500">{{ $t('加载中...') }}</p></div>
-    </div>
-    <div v-else-if="filteredRoutes.length === 0" class="card-body">
-      <div class="empty-state">
-        <div class="empty-state-icon"><i class="fas fa-route text-4xl text-slate-300"></i></div>
-        <p class="empty-state-title">{{ routes.length === 0 ? $t('暂无路由') : $t('未找到匹配路由') }}</p>
-        <p class="empty-state-description">{{ routes.length === 0 ? $t('点击「新建路由」开始创建') : $t('尝试更换关键词或清空搜索条件') }}</p>
-      </div>
-    </div>
+    <PageState v-if="loading" loading />
+    <PageState v-else-if="filteredRoutes.length === 0" icon="fa-route" :title="routes.length === 0 ? $t('暂无路由') : $t('未找到匹配路由')" :description="routes.length === 0 ? $t('点击「新建路由」开始创建') : $t('尝试更换关键词或清空搜索条件')" />
 
     <template v-else>
       <!-- 桌面端表格视图 -->
@@ -314,8 +310,8 @@ export default toNative(Routes)
                     </div>
                   </div>
                 </td>
-                <td class="px-4 py-3"><span :class="getRouteHost(row.route) === '*' ? 'text-slate-400' : 'text-teal-600 font-medium'" class="text-sm break-all">{{ getRouteHost(row.route) }}</span></td>
-                <td class="px-4 py-3"><code class="text-xs font-mono text-slate-700 break-all">{{ getRouteUri(row.route) }}</code></td>
+                <td class="px-4 py-3"><span :class="formatRouteHost(row.route) === '*' ? 'text-slate-400' : 'text-teal-600 font-medium'" class="text-sm break-all">{{ formatRouteHost(row.route) }}</span></td>
+                <td class="px-4 py-3"><code class="text-xs font-mono text-slate-700 break-all">{{ formatRouteUri(row.route) }}</code></td>
                 <td class="px-4 py-3"><span :class="getRouteUpstreamTagClass(row.route)" :title="getRouteUpstreamTitle(row.route)" class="code-chip">{{ getRouteUpstreamLabel(row.route) }}</span></td>
                 <td class="px-4 py-3">
                   <div class="table-actions">
@@ -348,27 +344,25 @@ export default toNative(Routes)
           </button>
           <div v-else v-show="!groupByHost || !collapsedHosts.includes(row.host)" class="card-interactive">
             <!-- 顶部：路由信息和状态 -->
-            <div class="flex items-center justify-between mb-3">
-              <div class="title-group flex-1">
-                <div class="list-icon bg-indigo-400">
-                  <i class="fas fa-route text-white text-base"></i>
-                </div>
-                <div class="min-w-0">
-                  <div class="font-medium text-sm text-slate-800 truncate">{{ row.route.name || row.route.id }}</div>
-                  <div v-if="row.route.desc" class="text-xs text-slate-400 mt-0.5 truncate">{{ row.route.desc }}</div>
-                </div>
+            <div class="card-info-row">
+              <div class="list-icon bg-indigo-400">
+                <i class="fas fa-route text-white text-base"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="item-title-sm">{{ row.route.name || row.route.id }}</div>
+                <div v-if="row.route.desc" class="item-subtitle">{{ row.route.desc }}</div>
               </div>
             </div>
 
             <!-- 中间：URI和Host信息 -->
             <div class="card-prop-row-start">
               <span class="prop-label-start">URI</span>
-              <code class="text-xs font-mono text-slate-700 break-all">{{ getRouteUri(row.route) }}</code>
+              <code class="text-xs font-mono text-slate-700 break-all">{{ formatRouteUri(row.route) }}</code>
             </div>
 
             <div class="card-prop-row">
               <span class="prop-label">Host</span>
-              <span :class="getRouteHost(row.route) === '*' ? 'text-slate-400' : 'text-teal-600 font-medium'" class="text-xs break-all">{{ getRouteHost(row.route) }}</span>
+              <span :class="formatRouteHost(row.route) === '*' ? 'text-slate-400' : 'text-teal-600 font-medium'" class="text-xs break-all">{{ formatRouteHost(row.route) }}</span>
             </div>
 
             <div class="card-prop-row-start">

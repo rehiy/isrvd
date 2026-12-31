@@ -13,12 +13,15 @@ class UpstreamHostFields extends Vue {
     @Prop({ type: Boolean, default: false }) splitOnRewrite!: boolean
     @Ref readonly hostRef!: HTMLInputElement
 
+    // Host 传递方式
     get mode() { return this.passHost }
     set mode(value: ApisixUpstreamPassHost) { this.$emit('update:passHost', value) }
 
+    // 指定的上游 Host
     get host() { return this.upstreamHost }
     set host(value: string) { this.$emit('update:upstreamHost', value) }
 
+    // 聚焦 Host 输入框
     focusHost() {
         this.hostRef?.focus()
     }

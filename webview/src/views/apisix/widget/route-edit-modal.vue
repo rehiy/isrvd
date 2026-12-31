@@ -19,9 +19,9 @@ import type {
 import {
     buildRoutePayload,
     detectRouteUpstreamMode,
-    formatRouteUpstreamSummary,
+    formatUpstreamSummary,
     isComplexInlineUpstream,
-    normalizeUpstreamFormNodes,
+    normalizeFormNodes,
     normalizeUpstreamScheme,
     preserveRouteUpstream,
     routeUpstreamSignature,
@@ -30,7 +30,7 @@ import {
     upstreamHostError
 } from '@/helper/apisix'
 import { isValidPort } from '@/helper/format'
-import { defaultPortForHost, findTargetPortsByHost, loadUpstreamTargets } from '@/helper/upstream-targets'
+import { defaultPortForHost, findTargetPortsByHost, UpstreamTargetLoader } from '@/helper/upstream-targets'
 import type { UpstreamTarget } from '@/helper/upstream-targets'
 
 import ContainerPortSelect from '@/component/docker/container-port-select.vue'
@@ -44,12 +44,14 @@ import UpstreamHostFields from './upstream-host-fields.vue'
 
 // ─── 模块级静态常量 ───
 
+// 上游配置方式
 const UPSTREAM_MODES: { value: ApisixRouteUpstreamMode; title: string; desc: string; icon: string; activeClass: string; activeIconClass: string }[] = [
     { value: 'nodes', title: '内联上游节点', desc: '请填写上游主机和端口', icon: 'fa-server', activeClass: 'border-indigo-300 bg-indigo-50 text-indigo-700', activeIconClass: 'bg-indigo-100' },
     { value: 'upstream_id', title: '引用已有上游', desc: '复用已创建的上游对象，便于统一管理', icon: 'fa-diagram-project', activeClass: 'border-emerald-300 bg-emerald-50 text-emerald-700', activeIconClass: 'bg-emerald-100' },
     { value: 'none', title: '空上游', desc: '不转发到后端', icon: 'fa-ban', activeClass: 'border-slate-300 bg-slate-50 text-slate-700', activeIconClass: 'bg-slate-200' }
 ]
 
+// 返回新建路由的表单初始值。
 const defaultFormData = () => ({
     name: '',
     desc: '',
@@ -79,6 +81,9 @@ const defaultFormData = () => ({
 class RouteEditModal extends Vue {
     portal = usePortal()
 
+    // ─── Refs ───
+    declare $refs: { pluginPanel: InstanceType<typeof PluginConfigPanel>; upstreamHost: InstanceType<typeof UpstreamHostFields> }
+
     // ─── 数据属性 ───
     isOpen = false
     modalLoading = false
@@ -90,69 +95,49 @@ class RouteEditModal extends Vue {
     routeTimeoutDraft = { connect: '' as string | number, send: '' as string | number, read: '' as string | number }
     originalUpstream: ApisixUpstreamConfig | null = null
     initialUpstream: string | undefined = undefined
-    declare $refs: { pluginPanel: InstanceType<typeof PluginConfigPanel>; upstreamHost: InstanceType<typeof UpstreamHostFields> }
 
     pluginConfigs: ApisixPluginConfig[] = []
     upstreams: ApisixUpstream[] = []
-    upstreamTargets: UpstreamTarget[] = []
-    gatewayKey = ''
-    remoteTargetsLoading = false
+    targetLoader = new UpstreamTargetLoader()
     selectedTargetKey = ''
     availablePlugins: Record<string, { schema: Record<string, unknown> }> = {}
     routes: ApisixRoute[] = []
-
-    private targetsAbort: AbortController | null = null
 
     formData = defaultFormData()
 
     // 暴露常量给模板
     readonly upstreamModes = UPSTREAM_MODES
 
+    private resourceVersion = 0
+
     // ─── 计算属性 ───
+    // 是否为编辑模式
     get isEditMode() {
         return !!this.editingRouteId
     }
 
-    get canLoadUpstreamTargets() {
-        return this.portal.hasPerm('GET /api/docker/containers') ||
-            this.portal.hasPerm('GET /api/swarm/services') ||
-            this.portal.hasPerm('GET /api/node/nodes')
-    }
-
-    @Watch('isOpen')
-    onOpenChange(open: boolean) {
-        if (!open) {
-            this.abortTargets()
-        }
-    }
-
-    beforeUnmount() {
-        this.abortTargets()
-    }
-
-    private abortTargets() {
-        this.targetsAbort?.abort()
-        this.targetsAbort = null
-        this.remoteTargetsLoading = false
-    }
-
+    // 内联上游含表单不支持的配置，只能原样保留
     get inlineUpstreamReadOnly() {
         return !!this.originalUpstream && isComplexInlineUpstream(this.originalUpstream)
     }
 
+    // 是否可编辑内联上游
     get canEditInlineUpstream() {
         return this.formData.upstream_mode === 'nodes' && !this.inlineUpstreamReadOnly
     }
 
+    // 提交时是否需要校验内联上游
     get checkInlineUpstream() {
         const form = this.formData
         return form.upstream_mode === 'nodes' && !preserveRouteUpstream(form, this.originalUpstream, this.initialUpstream)
     }
 
+    // 只读内联上游的摘要
     get upstreamSummary() {
-        return formatRouteUpstreamSummary({ upstream: this.originalUpstream ?? undefined })
+        return formatUpstreamSummary({ upstream: this.originalUpstream ?? undefined })
     }
 
+    // 返回上游配置的校验错误，通过时为空。
     get routeValidationMessage() {
         const mode = this.formData.upstream_mode
         if (mode === 'upstream_id') {
@@ -178,6 +163,7 @@ class RouteEditModal extends Vue {
         return ''
     }
 
+    // 汇总已修改的高级选项，供折叠面板展示。
     get advancedSummary() {
         const f = this.formData
         const items = this.canEditInlineUpstream
@@ -195,12 +181,24 @@ class RouteEditModal extends Vue {
         return items.join(' · ')
     }
 
+    // 插件配置摘要
     get pluginSummary() {
         const { plugin_config_id: id, plugins } = this.formData
         const reference = this.pluginConfigs.find(config => config.id === id)
         return [id && (reference?.desc || id), ...Object.keys(plugins)].filter(Boolean).join(' · ') || this.$t('未配置')
     }
 
+    // ─── 监听器 ───
+    // 关闭时取消目标加载
+    @Watch('isOpen')
+    onOpenChange(open: boolean) {
+        if (!open) {
+            this.targetLoader.abort()
+        }
+    }
+
+    // ─── 方法 ───
+    // 上游节点摘要
     upstreamNodeSummary(upstream: ApisixUpstream) {
         const nodes = upstream.nodes
         if (Array.isArray(nodes)) {
@@ -214,6 +212,7 @@ class RouteEditModal extends Vue {
         return this.$t('无节点')
     }
 
+    // 上游选项的显示文本
     upstreamOptionLabel(upstream: ApisixUpstream) {
         const name = upstream.name || upstream.id || this.$t('未命名上游')
         const type = upstream.type || 'roundrobin'
@@ -221,7 +220,7 @@ class RouteEditModal extends Vue {
         return [name, this.$t('类型: {0}', type), this.$t('节点: {0}', this.upstreamNodeSummary(upstream)), desc].filter(Boolean).join(' ｜ ')
     }
 
-    // ─── 方法 ───
+    // 恢复表单初始值
     resetForm(routeId: string) {
         Object.assign(this.formData, defaultFormData())
         this.editingRouteId = routeId
@@ -233,11 +232,13 @@ class RouteEditModal extends Vue {
         this.selectedTargetKey = ''
     }
 
+    // 创建空白上游节点
     createUpstreamNode(): ApisixRouteUpstreamFormNode {
         return { host: '', port: '', weight: 1 }
     }
 
     // ─── 上游节点管理 ───
+    // 切换上游配置方式
     setUpstreamMode(mode: ApisixRouteUpstreamMode) {
         this.formData.upstream_mode = mode
         if (mode === 'nodes') {
@@ -245,10 +246,12 @@ class RouteEditModal extends Vue {
         }
     }
 
+    // 主机可用的端口
     getPortOptions(host: string) {
-        return findTargetPortsByHost(this.upstreamTargets, host, this.selectedTargetKey)
+        return findTargetPortsByHost(this.targetLoader.targets, host, this.selectedTargetKey)
     }
 
+    // 将所选目标填入上游节点
     selectUpstreamTarget(index: number, target: UpstreamTarget) {
         const next = [...this.formData.upstream_nodes]
         const node = next[index]
@@ -261,6 +264,7 @@ class RouteEditModal extends Vue {
         this.formData.upstream_nodes = next
     }
 
+    // 更新上游节点；修改主机时同步带出默认端口。
     updateUpstreamNode(index: number, field: 'host' | 'port', value: string) {
         const next = [...this.formData.upstream_nodes]
         const node = next[index]
@@ -272,7 +276,7 @@ class RouteEditModal extends Vue {
         }
         node[field] = value
         if (field === 'host') {
-            const port = defaultPortForHost(this.upstreamTargets, value)
+            const port = defaultPortForHost(this.targetLoader.targets, value)
             if (port || !value.trim()) {
                 node.port = port
             }
@@ -280,33 +284,15 @@ class RouteEditModal extends Vue {
         this.formData.upstream_nodes = next
     }
 
-    private resourceVersion = 0
-
+    // 加载插件、上游等候选数据，不阻塞表单编辑。
     loadResources(allRoutes: ApisixRoute[]) {
         this.routes = this.portal.hasPerm('GET /api/apisix/routes') ? allRoutes : []
         this.pluginConfigs = []
         this.upstreams = []
         this.availablePlugins = {}
-        this.upstreamTargets = []
-        this.gatewayKey = ''
-        this.abortTargets()
+        this.targetLoader.load()
 
         const version = ++this.resourceVersion
-        if (this.canLoadUpstreamTargets) {
-            const controller = new AbortController()
-            this.targetsAbort = controller
-            void loadUpstreamTargets({
-                signal: controller.signal,
-                onUpdate: catalog => {
-                    if (version !== this.resourceVersion || !this.isOpen || controller.signal.aborted) {
-                        return
-                    }
-                    this.upstreamTargets = catalog.targets
-                    this.remoteTargetsLoading = catalog.remoteLoading
-                },
-            })
-        }
-
         void Promise.allSettled([
             this.portal.hasPerm('GET /api/apisix/plugin-configs') ? api.apisixPluginConfigList() : undefined,
             this.portal.hasPerm('GET /api/apisix/upstreams') ? api.apisixUpstreamList() : undefined,
@@ -321,6 +307,7 @@ class RouteEditModal extends Vue {
         })
     }
 
+    // 打开路由弹窗；编辑时读取完整详情，读取失败则关闭。
     async show(route: ApisixRoute | null, allRoutes: ApisixRoute[]) {
         if (this.modalLoading || this.isOpen || (route && (!route.id || !this.portal.hasPerm('GET /api/apisix/route/:id')))) {
             return
@@ -364,7 +351,7 @@ class RouteEditModal extends Vue {
                     plugins,
                     upstream_mode: upstreamMode,
                     upstream_id: r.upstream_id || '',
-                    upstream_nodes: normalizeUpstreamFormNodes(upstream).slice(0, 1),
+                    upstream_nodes: normalizeFormNodes(upstream).slice(0, 1),
                     upstream_scheme: normalizeUpstreamScheme(upstream?.scheme),
                     upstream_pass_host: upstream?.pass_host || 'pass',
                     upstream_host: upstream?.upstream_host || '',
@@ -379,10 +366,7 @@ class RouteEditModal extends Vue {
         }
     }
 
-    onPluginsUpdate(plugins: Record<string, unknown>) {
-        this.formData.plugins = plugins
-    }
-
+    // 校验并保存路由。
     async handleConfirm() {
         if (this.modalLoading) {
             return
@@ -446,6 +430,11 @@ class RouteEditModal extends Vue {
             this.modalLoading = false
         }
     }
+
+    // ─── 生命周期 ───
+    beforeUnmount() {
+        this.targetLoader.abort()
+    }
 }
 
 export default toNative(RouteEditModal)
@@ -467,7 +456,7 @@ export default toNative(RouteEditModal)
 
       <section :aria-labelledby="`${sectionId}-match`">
         <h2 :id="`${sectionId}-match`" class="section-title">{{ $t('匹配条件') }}</h2>
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="form-grid form-grid-sm">
           <div class="min-w-0">
             <label class="block">
               <span class="form-label">{{ $t('URI') }} <span class="text-red-500" aria-hidden="true">*</span></span>
@@ -508,18 +497,18 @@ export default toNative(RouteEditModal)
           <div v-else-if="formData.upstream_mode === 'nodes'">
             <div class="form-grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(9rem,1fr)]">
               <div class="min-w-0">
-                <label :for="canLoadUpstreamTargets ? undefined : `${sectionId}-host`" class="form-label">{{ $t('主机') }}</label>
+                <label :for="targetLoader.available ? undefined : `${sectionId}-host`" class="form-label">{{ $t('主机') }}</label>
                 <UpstreamTargetSelect
-                  v-if="canLoadUpstreamTargets" v-model:gateway-key="gatewayKey" gateway="apisix"
-                  :model-value="formData.upstream_nodes[0]?.host || ''" :port="formData.upstream_nodes[0]?.port || ''" :targets="upstreamTargets"
-                  :selected-key="selectedTargetKey" :remote-loading="remoteTargetsLoading" :aria-label="$t('主机')"
+                  v-if="targetLoader.available" v-model:gateway-key="targetLoader.gatewayKey" gateway="apisix"
+                  :model-value="formData.upstream_nodes[0]?.host || ''" :port="formData.upstream_nodes[0]?.port || ''" :targets="targetLoader.targets"
+                  :selected-key="selectedTargetKey" :remote-loading="targetLoader.remoteLoading" :aria-label="$t('主机')"
                   @update:model-value="updateUpstreamNode(0, 'host', $event)" @select-target="selectUpstreamTarget(0, $event)"
                 />
                 <input v-else :id="`${sectionId}-host`" :value="formData.upstream_nodes[0]?.host || ''" type="text" class="input" :placeholder="$t('请输入 Host（IP 或域名）')" @input="updateUpstreamNode(0, 'host', ($event.target as HTMLInputElement).value)" />
               </div>
               <label class="block min-w-0">
                 <span class="form-label">{{ $t('端口') }}</span>
-                <ContainerPortSelect v-if="canLoadUpstreamTargets" :model-value="formData.upstream_nodes[0]?.port || ''" :port-options="getPortOptions(formData.upstream_nodes[0]?.host || '')" :placeholder="$t('请输入端口')" @update:model-value="updateUpstreamNode(0, 'port', $event)" />
+                <ContainerPortSelect v-if="targetLoader.available" :model-value="formData.upstream_nodes[0]?.port || ''" :port-options="getPortOptions(formData.upstream_nodes[0]?.host || '')" :placeholder="$t('请输入端口')" @update:model-value="updateUpstreamNode(0, 'port', $event)" />
                 <input v-else :value="formData.upstream_nodes[0]?.port || ''" type="text" inputmode="numeric" class="input" :placeholder="$t('请输入端口')" @input="updateUpstreamNode(0, 'port', ($event.target as HTMLInputElement).value)" />
               </label>
             </div>
@@ -557,7 +546,7 @@ export default toNative(RouteEditModal)
               </label>
               <p class="form-help">{{ $t('选择已有的插件配置对象，与独立插件配置合并生效') }}</p>
             </div>
-            <PluginConfigPanel ref="pluginPanel" :plugins="formData.plugins" :available-plugins="availablePlugins" :show-import="true" :routes="routes" @update:plugins="onPluginsUpdate" />
+            <PluginConfigPanel ref="pluginPanel" :plugins="formData.plugins" :available-plugins="availablePlugins" :show-import="true" :routes="routes" @update:plugins="formData.plugins = $event" />
           </div>
         </div>
 

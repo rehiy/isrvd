@@ -14,6 +14,7 @@ import BaseModal from '@/component/modal.vue'
 
 import PluginConfigPanel from './plugin-config-panel.vue'
 
+// 表单初始值
 const defaultFormData = () => ({
     id: '',
     desc: '',
@@ -27,20 +28,24 @@ const defaultFormData = () => ({
 })
 class PluginConfigEditModal extends Vue {
     portal = usePortal()
+
+    declare $refs: { pluginPanel: InstanceType<typeof PluginConfigPanel> }
+
     isOpen = false
     modalLoading = false
     isEditMode = false
     formData = defaultFormData()
     availablePlugins: Record<string, { schema: Record<string, unknown> }> = {}
     routes: ApisixRoute[] = []
-    declare $refs: { pluginPanel: InstanceType<typeof PluginConfigPanel> }
 
+    private resourceVersion = 0
+
+    // 恢复表单初始值
     resetForm() {
         this.formData = defaultFormData()
     }
 
-    private resourceVersion = 0
-
+    // 打开插件配置弹窗，未传配置时为新建。
     show(config: ApisixPluginConfig | null = null) {
         if (this.modalLoading || this.isOpen) {
             return
@@ -77,10 +82,12 @@ class PluginConfigEditModal extends Vue {
         }
     }
 
+    // 接收插件面板的修改
     updatePlugins(plugins: Record<string, unknown>) {
         this.formData.plugins = plugins
     }
 
+    // 构造提交内容
     buildPayload(): ApisixPluginConfigUpsert {
         return {
             desc: this.formData.desc.trim(),
@@ -88,6 +95,7 @@ class PluginConfigEditModal extends Vue {
         }
     }
 
+    // 校验并保存插件配置，至少需要一个插件。
     async handleConfirm() {
         if (this.modalLoading) {
             return

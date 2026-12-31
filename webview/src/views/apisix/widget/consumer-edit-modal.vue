@@ -10,6 +10,7 @@ import BaseModal from '@/component/modal.vue'
 
 import PluginConfigPanel from './plugin-config-panel.vue'
 
+// 表单初始值
 const defaultFormData = () => ({
     username: '',
     desc: '',
@@ -24,20 +25,24 @@ const defaultFormData = () => ({
 class ConsumerEditModal extends Vue {
     portal = usePortal()
 
+    // ─── Refs ───
+    declare $refs: { pluginPanel: InstanceType<typeof PluginConfigPanel> }
+
     // ─── 数据属性 ───
     isOpen = false
     modalLoading = false
     isEditMode = false
     availablePlugins: Record<string, { schema: Record<string, unknown> }> = {}
-    declare $refs: { pluginPanel: InstanceType<typeof PluginConfigPanel> }
 
     formData = defaultFormData()
 
     // ─── 方法 ───
+    // 恢复表单初始值
     resetForm() {
         Object.assign(this.formData, defaultFormData())
     }
 
+    // 加载可用插件，无权限或失败时留空
     async loadPlugins() {
         this.availablePlugins = {}
         if (!this.portal.hasPerm('GET /api/apisix/plugins')) {
@@ -47,6 +52,7 @@ class ConsumerEditModal extends Vue {
         this.availablePlugins = plugins?.payload ?? {}
     }
 
+    // 打开消费者弹窗，未传消费者时为新建。
     async show(consumer: ApisixConsumer | null = null) {
         if (this.modalLoading || this.isOpen) {
             return
@@ -71,10 +77,7 @@ class ConsumerEditModal extends Vue {
         }
     }
 
-    onPluginsUpdate(plugins: Record<string, unknown>) {
-        this.formData.plugins = plugins
-    }
-
+    // 校验并保存消费者。
     async handleConfirm() {
         if (this.modalLoading) {
             return
@@ -128,7 +131,7 @@ export default toNative(ConsumerEditModal)
         </div>
       </div>
 
-      <PluginConfigPanel ref="pluginPanel" :plugins="formData.plugins" :available-plugins="availablePlugins" @update:plugins="onPluginsUpdate" />
+      <PluginConfigPanel ref="pluginPanel" :plugins="formData.plugins" :available-plugins="availablePlugins" @update:plugins="formData.plugins = $event" />
     </div>
 
     <template #confirm-text>
