@@ -2,7 +2,6 @@ package i18n
 
 import (
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -23,7 +22,7 @@ func registerTestLanguage(t *testing.T) {
 	})
 }
 
-func TestCatalogLookupAndSources(t *testing.T) {
+func TestCatalogLookup(t *testing.T) {
 	registerTestLanguage(t)
 	cat := catalogFor(testLang)
 	if cat == nil {
@@ -44,7 +43,7 @@ func TestCatalogLookupAndSources(t *testing.T) {
 			t.Fatalf("lookup(%q) = %q, %v; want %q", tt.in, got, ok, tt.want)
 		}
 	}
-	for _, segment := range []string{"", "already English", "中文未登记", "共 项", "共 -3 项"} {
+	for _, segment := range []string{"", "already English", "中文未登记", "删除失败", "共 项", "共 -3 项"} {
 		if got, ok := cat.lookup(segment); ok || got != segment {
 			t.Fatalf("lookup(%q) = %q, %v; want unchanged", segment, got, ok)
 		}
@@ -52,10 +51,6 @@ func TestCatalogLookupAndSources(t *testing.T) {
 	var nilCatalog *catalog
 	if got, ok := nilCatalog.lookup("中文"); ok || got != "中文" {
 		t.Fatalf("nil catalog lookup = %q, %v", got, ok)
-	}
-	sources := cat.sources()
-	if !slices.IsSorted(sources) || !slices.Contains(sources, "请求失败") || slices.Contains(sources, "删除失败") || slices.Contains(sources, "") {
-		t.Fatalf("sources = %+v", sources)
 	}
 	// 后登记的模板覆盖先登记的同名模板
 	cat.add("共 %d 项", "count %d")
@@ -146,10 +141,6 @@ func TestTranslateSegmentsAndFallbacks(t *testing.T) {
 	}
 	if !Known(testLang) || Known(Lang("not-registered")) {
 		t.Fatal("Known did not reflect the registry")
-	}
-	languages := Languages()
-	if !slices.IsSorted(languages) || !slices.Contains(languages, testLang) {
-		t.Fatalf("Languages = %+v", languages)
 	}
 	if got := resolveTag("XX-TEST-extra"); got != testLang {
 		t.Fatalf("resolveTag fallback = %q", got)

@@ -1,8 +1,6 @@
 package i18n
 
 import (
-	"maps"
-	"slices"
 	"strings"
 	"sync"
 )
@@ -43,7 +41,7 @@ func Register(language Language, messages map[string]string) {
 
 	cat := catalogs[language.Code]
 	if cat == nil {
-		cat = newCatalog()
+		cat = &catalog{exact: map[string]string{}}
 		catalogs[language.Code] = cat
 	}
 	for _, tag := range language.Tags {
@@ -58,14 +56,6 @@ func Register(language Language, messages map[string]string) {
 	cat.sortTemplates()
 }
 
-// Languages 返回已登记的语言代码，按代码排序
-func Languages() []Lang {
-	mu.RLock()
-	defer mu.RUnlock()
-
-	return slices.Sorted(maps.Keys(catalogs))
-}
-
 // Known 判断是否是已登记的语言
 func Known(lang Lang) bool {
 	mu.RLock()
@@ -73,6 +63,8 @@ func Known(lang Lang) bool {
 	_, ok := catalogs[lang]
 	return ok
 }
+
+// ─── 辅助函数 ───
 
 // catalogFor 返回语言的词典，未登记时返回 nil
 func catalogFor(lang Lang) *catalog {

@@ -2,20 +2,21 @@ package i18n
 
 import (
 	"cmp"
-	"maps"
 	"regexp"
 	"slices"
 	"strings"
 	"unicode"
 )
 
+// verbPattern 匹配支持的占位符：%s / %d / %v / %w / %q / %T / %%
+var verbPattern = regexp.MustCompile(`%[sdvwqT%]`)
+
 // catalog 单个语言的词典：精确匹配 + 带占位符的模板匹配
 //
 // 词典的 key 是源语言（中文）的提示文案，value 是该语言的译文。
 type catalog struct {
-	entries map[string]string // 全部条目（含模板），供自检与导出使用
-	exact   map[string]string // 无占位符的条目，用于 O(1) 精确匹配
-	tmpls   []tmplEntry       // 含占位符的条目
+	exact map[string]string // 无占位符的条目，用于 O(1) 精确匹配
+	tmpls []tmplEntry       // 含占位符的条目
 }
 
 // tmplEntry 带占位符的词典条目
@@ -26,13 +27,8 @@ type tmplEntry struct {
 	value   string
 }
 
-func newCatalog() *catalog {
-	return &catalog{entries: map[string]string{}, exact: map[string]string{}}
-}
-
 // add 登记一条 source → translation 的映射，source 含占位符时编译为模板
 func (c *catalog) add(source, translation string) {
-	c.entries[source] = translation
 	pattern, head, ok := compilePattern(source)
 	if !ok {
 		c.exact[source] = translation
@@ -76,13 +72,7 @@ func (c *catalog) lookup(segment string) (string, bool) {
 	return segment, false
 }
 
-// sources 返回词典里登记的全部原文（含模板），按字典序排列
-func (c *catalog) sources() []string {
-	return slices.Sorted(maps.Keys(c.entries))
-}
-
-// verbPattern 匹配支持的占位符：%s / %d / %v / %w / %q / %T / %%
-var verbPattern = regexp.MustCompile(`%[sdvwqT%]`)
+// ─── 辅助函数 ───
 
 // compilePattern 将含占位符的原文编译为正则，head 为首个占位符之前的静态前缀
 func compilePattern(source string) (pattern *regexp.Regexp, head string, ok bool) {

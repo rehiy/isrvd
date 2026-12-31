@@ -43,6 +43,7 @@ def build_backend(root: Path, convert: Callable[[str], str]) -> tuple[Path, str,
 // 术语及上下文规则维护在 scripts/locale_utils.py 的 TERMS / RULES；请勿手工编辑，
 // 需要调整用词时改后端规则后通过 scripts/gen-zh-hant.py 重新生成后端词典。
 
+// init 登记繁体中文文案。
 func init() {
 \tRegister(Language{Code: "zh-Hant", Tags: []string{"zh-hant", "zh-tw", "zh-hk", "zh-mo"}}, map[string]string{
 """ + '\n'.join(lines) + """

@@ -11,18 +11,15 @@ package i18n
 // langEN 英文
 var langEN = Language{Code: "en", Tags: []string{"en"}}
 
+// init 登记英文界面文案。
 func init() {
 	Register(langEN, map[string]string{
 		// ─── 通用结果 ───
-		"请求失败":     "request failed",
-		"操作成功":     "operation succeeded",
-		"操作失败":     "operation failed",
-		"查询成功":     "query succeeded",
-		"当前已是最新版本": "already up to date",
-		"接口不存在":    "api not found",
-		"请求体格式错误":  "invalid request",
-		"请求参数错误":   "invalid parameters",
-		"资源不存在":    "not found",
+		"请求失败":    "request failed",
+		"操作成功":    "operation succeeded",
+		"查询成功":    "query succeeded",
+		"接口不存在":   "api not found",
+		"请求体格式错误": "invalid request",
 
 		// ─── 服务状态 ───
 		"服务正在重载":           "service is reloading",
@@ -35,7 +32,6 @@ func init() {
 		// ─── 认证与权限 ───
 		"请先登录":            "please login first",
 		"登录成功":            "login succeeded",
-		"登录已过期，请重新登录":     "login expired, please login again",
 		"用户名或密码错误":        "invalid credentials",
 		"认证令牌无效":          "invalid token",
 		"验证码无效":           "invalid verification code",
