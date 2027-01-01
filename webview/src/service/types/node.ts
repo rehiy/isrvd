@@ -28,6 +28,18 @@ export interface NodeInfo {
     arch: string
     createdAt: string
     portmaps?: NodePortMap[]
+    channels?: Record<'control' | 'interactive' | 'business', {
+        state: 'online' | 'limited' | 'connecting' | 'disconnected' | 'unsupported'
+        checked: number
+        active: number
+        limit: number
+        received: number
+        sent: number
+        attempts: number
+        rejected: number
+        errors: number
+        recoveryMs: number
+    }>
     online: boolean
     latency: number // 隧道往返延迟（毫秒），离线为 0
     agentVersion?: string

@@ -73,6 +73,15 @@ func (g *gateway) nodeConnect() http.Handler {
 	r := gin.New()
 	r.Use(httpd.Recovery())
 	r.GET(tunnel.ConnectPath, func(c *gin.Context) {
+		kind, generation := c.GetHeader(tunnel.ChannelHeader), c.GetHeader(tunnel.GenerationHeader)
+		kinds := c.Request.Header.Values(tunnel.ChannelHeader)
+		generations := c.Request.Header.Values(tunnel.GenerationHeader)
+		// 旧节点不发送通道头；数据连接必须完整声明类型与会话标识。
+		if (len(kinds) != 0 || len(generations) != 0) &&
+			(len(kinds) != 1 || len(generations) != 1 || kind == "" || generation == "") {
+			c.AbortWithStatus(http.StatusForbidden)
+			return
+		}
 		// 浏览器发起的 WebSocket 必带 Origin；受管机不是浏览器，带 Origin 的一律拒绝，
 		// 这样即使令牌泄漏，也无法被跨站页面利用
 		if c.GetHeader("Origin") != "" {
@@ -84,16 +93,16 @@ func (g *gateway) nodeConnect() http.Handler {
 		if !ok {
 			token = ""
 		}
-		n, err := g.Nodes.Authenticate(c.Request.Context(), token, helper.RemoteHost(c.Request))
+		handshake, err := g.Nodes.Authenticate(c.Request.Context(), token, helper.RemoteHost(c.Request), kind, generation)
 		if err != nil {
 			nodeFail(c.Writer, c.Request, err)
 			c.Abort()
 			return
 		}
-		defer g.Nodes.ReleaseConnection(n)
+		defer g.Nodes.ReleaseConnection(handshake)
 		g.wsConfig.Handler(func(conn *websocket.ServerConn) {
 			conn.SetMessageType(websocket.BinaryMessage)
-			g.Nodes.Serve(c.Request.Context(), conn, c.Request.RemoteAddr, n)
+			g.Nodes.Serve(c.Request.Context(), conn, c.Request.RemoteAddr, handshake)
 		})(c)
 	})
 	return r

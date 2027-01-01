@@ -57,7 +57,7 @@ func TestNodeConnectWebSocketSession(t *testing.T) {
 	// A second authentication for the same token must be reported as already online.
 	req := httptest.NewRequest(http.MethodGet, tunnel.ConnectPath, nil)
 	req.Header.Set("Authorization", "Bearer "+created.Token)
-	authenticated, err := g.Nodes.Authenticate(context.Background(), created.Token, "10.0.0.2")
+	authenticated, err := g.Nodes.Authenticate(context.Background(), created.Token, "10.0.0.2", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,4 +78,37 @@ func TestNodeConnectWebSocketSession(t *testing.T) {
 		t.Fatalf("websocket dial = %v", err)
 	}
 	_ = ws.Close()
+}
+
+// TestChannelHeaders 要求数据通道类型和会话标识成对出现，拒绝重复头。
+func TestChannelHeaders(t *testing.T) {
+	g, _, _ := newGatewayFixture(t)
+	handler := g.nodeConnect()
+	created, err := g.Nodes.NodeCreate(t.Context(), &node.NodeRequest{Name: "header-check"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct{ kinds, generations []string }{
+		{[]string{tunnel.Business}, nil},
+		{nil, []string{"old"}},
+		{[]string{""}, nil},
+		{nil, []string{""}},
+		{[]string{""}, []string{""}},
+		{[]string{tunnel.Interactive}, []string{""}},
+		{[]string{""}, []string{"old"}},
+		{[]string{tunnel.Interactive, tunnel.Business}, []string{"old"}},
+		{[]string{tunnel.Business}, []string{"old", "new"}},
+		{[]string{tunnel.Interactive}, []string{"old"}},
+		{[]string{"unknown"}, []string{"old"}},
+	} {
+		req := httptest.NewRequest(http.MethodGet, tunnel.ConnectPath, nil)
+		req.Header.Set("Authorization", "Bearer "+created.Token)
+		req.Header[tunnel.ChannelHeader] = tt.kinds
+		req.Header[tunnel.GenerationHeader] = tt.generations
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		if w.Code != http.StatusForbidden || g.Nodes.NodeList()[0].Status != node.StatusPending {
+			t.Fatalf("headers %+v: %d", tt, w.Code)
+		}
+	}
 }

@@ -33,7 +33,7 @@ func (s *Service) RunTerminal(ctx context.Context, conn *websocket.ServerConn, s
 		cmd := command.NewCommand(ctx, shell, nil, homeDir)
 		ptmx, err := pty.Start(cmd)
 		if err == nil {
-			defer ptmx.Close()
+			defer cmd.Wait()
 			Bridge(conn, ptmx, ptmx, BridgeOptions{
 				Name:    "shell",
 				Welcome: i18n.TC(ctx, "[终端已连接，输入命令后回车]") + "\r\n",
@@ -42,11 +42,10 @@ func (s *Service) RunTerminal(ctx context.Context, conn *websocket.ServerConn, s
 						logman.Warn("PTY resize failed", "cols", cols, "rows", rows, "error", err)
 					}
 				},
-				Cleanup: func() {
-					if cmd.Process != nil {
-						_ = cmd.Process.Kill()
-						_ = cmd.Wait()
-					}
+				Close: func() {
+					// 先终止进程，使阻塞的 PTY 读取退出，再关闭主端。
+					_ = cmd.Process.Kill()
+					_ = ptmx.Close()
 				},
 			})
 			return
@@ -83,17 +82,15 @@ func runWithPipe(ctx context.Context, conn *websocket.ServerConn, cmd *exec.Cmd)
 		stdin.Close()
 		return err
 	}
-	// Bridge 阻塞直到连接断开，返回后再关闭 stdin，避免提前关闭导致写入失败
+	defer cmd.Wait()
 	Bridge(conn, stdin, stdout, BridgeOptions{
 		Name:    "shell",
 		Welcome: i18n.TC(ctx, "[终端已连接，输入命令后回车]") + "\r\n",
-		Cleanup: func() {
-			if cmd.Process != nil {
-				_ = cmd.Process.Kill()
-				_ = cmd.Wait()
-			}
+		Close: func() {
+			_ = cmd.Process.Kill()
+			_ = stdin.Close()
+			_ = stdout.Close()
 		},
 	})
-	stdin.Close()
 	return nil
 }

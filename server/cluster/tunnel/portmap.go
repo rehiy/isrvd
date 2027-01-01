@@ -21,10 +21,8 @@ const (
 	maxTargetLen = 200
 )
 
-// PortMapMagic 是转发流的首字节，与以 ASCII 请求方法开头的 HTTP 流区分。
-// 两类流的格式如下。
+// PortMapMagic 标识业务连接中的转发流。
 //
-//	HTTP 流  首字节是请求方法的 ASCII 字母
 //	转发流   PortMapMagic | 协议(1=tcp 2=udp) | 目标长度(1 字节) | 目标 host:port
 //
 // UDP 在流上以「2 字节大端长度 + 数据报」分帧。

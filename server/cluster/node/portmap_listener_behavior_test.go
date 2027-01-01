@@ -60,7 +60,9 @@ func TestPortMapUDPFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conn := newNodeConn(n.ID, sess)
+	conn := &nodeConn{nodeID: n.ID}
+	conn.business.limit = 128
+	conn.business.current.Store(&channelConn{sess: sess})
 	s.mu.Lock()
 	s.conns[n.ID] = conn
 	s.mu.Unlock()
@@ -131,7 +133,9 @@ func TestPortMapListenerHelpers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conn := newNodeConn(n.ID, sess)
+	conn := &nodeConn{nodeID: n.ID}
+	conn.business.limit = 128
+	conn.business.current.Store(&channelConn{sess: sess})
 	s.mu.Lock()
 	s.conns[n.ID] = conn
 	s.mu.Unlock()
@@ -227,7 +231,7 @@ func TestServiceServeNegotiatesAndDetaches(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
-		s.Serve(ctx, a, "10.0.0.9", n)
+		s.Serve(ctx, a, "10.0.0.9", &Handshake{node: n})
 		close(done)
 	}()
 	deadline := time.Now().Add(5 * time.Second)

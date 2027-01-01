@@ -78,6 +78,6 @@ func localAgentInfo(version string) tunnel.AgentInfo {
 		Hostname: hostname,
 		OS:       runtime.GOOS,
 		Arch:     runtime.GOARCH,
-		Features: []string{tunnel.FeaturePortMap},
+		Features: []string{tunnel.FeaturePortMap, tunnel.FeatureChannels},
 	}
 }

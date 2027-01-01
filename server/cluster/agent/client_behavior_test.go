@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -22,70 +21,58 @@ import (
 	"isrvd/server/cluster/tunnel"
 )
 
-func TestStreamListenerAndBufConn(t *testing.T) {
-	listener := &streamListener{ch: make(chan net.Conn), done: make(chan struct{})}
-	if listener.Addr().Network() != "wstunnel" || listener.Addr().String() != "wstunnel" {
-		t.Fatalf("Addr = %v", listener.Addr())
+func TestChannelRejectsMismatchedRequests(t *testing.T) {
+	a := &Client{handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("unexpected local request") })}
+	for _, tt := range []struct{ kind, path string }{
+		{tunnel.Control, "/api/filer/download"},
+		{tunnel.Interactive, "/api/overview/version"},
+		{tunnel.Interactive, tunnel.AgentInfoPath},
+		{tunnel.Business, "/api/filer/upload"},
+		{"unknown", "/api/overview/version"},
+	} {
+		w := httptest.NewRecorder()
+		a.channelHandler(tt.kind, nil).ServeHTTP(w, httptest.NewRequest(http.MethodGet, tt.path, nil))
+		if w.Code != http.StatusForbidden {
+			t.Fatalf("%s %s: %d", tt.kind, tt.path, w.Code)
+		}
 	}
-	a, b := net.Pipe()
-	defer b.Close()
-	go listener.push(a)
-	accepted, err := listener.Accept()
-	if err != nil || accepted != a {
-		t.Fatalf("Accept = %v, %v", accepted, err)
-	}
-	if err := listener.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := listener.Close(); err != nil {
-		t.Fatal("Close is not idempotent")
-	}
-	if _, err := listener.Accept(); !errors.Is(err, net.ErrClosed) {
-		t.Fatalf("Accept after Close = %v", err)
-	}
-	c, d := net.Pipe()
-	defer d.Close()
-	wrapped := &bufConn{Conn: c, r: bufio.NewReader(c)}
-	go func() { _, _ = d.Write([]byte("buffered")) }()
-	buf := make([]byte, 8)
-	if _, err := io.ReadFull(wrapped, buf); err != nil || string(buf) != "buffered" {
-		t.Fatalf("bufConn.Read = %q, %v", buf, err)
-	}
-	_ = accepted.Close()
 }
 
-func TestDispatchStreamBranches(t *testing.T) {
-	listener := &streamListener{ch: make(chan net.Conn, 1), done: make(chan struct{})}
-	a, b := net.Pipe()
-	defer b.Close()
-	go dispatchStream(a, listener)
-	if _, err := b.Write([]byte("GET / HTTP/1.1\r\n")); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case conn := <-listener.ch:
-		buf := make([]byte, 3)
-		if _, err := io.ReadFull(conn, buf); err != nil || string(buf) != "GET" {
-			t.Fatalf("dispatched stream = %q, %v", buf, err)
-		}
-		_ = conn.Close()
-	case <-time.After(3 * time.Second):
-		t.Fatal("HTTP stream was not dispatched")
-	}
-	closed, other := net.Pipe()
-	_ = other.Close()
-	dispatchStream(closed, listener)
-	// 首字节为转发标识时会被 servePortMap 消费并校验头部
-	magic, magicOther := net.Pipe()
-	defer magicOther.Close()
-	go dispatchStream(magic, listener)
-	if _, err := magicOther.Write([]byte{tunnel.PortMapMagic, 9}); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case <-listener.ch:
-		t.Fatal("port map stream was dispatched as HTTP")
-	case <-time.After(50 * time.Millisecond):
+func TestAgentInfoConfirmation(t *testing.T) {
+	a := New(Options{})
+	for _, tt := range []struct {
+		name, kind, method string
+		headers            []string
+		want               int
+	}{
+		{"query", tunnel.Control, http.MethodGet, nil, http.StatusOK},
+		{"confirm", tunnel.Control, http.MethodGet, []string{"current"}, http.StatusNoContent},
+		{"empty", tunnel.Control, http.MethodGet, []string{""}, http.StatusForbidden},
+		{"duplicate", tunnel.Control, http.MethodGet, []string{"current", "other"}, http.StatusForbidden},
+		{"wrong method", tunnel.Control, http.MethodPost, []string{"current"}, http.StatusForbidden},
+		{"wrong channel", tunnel.Interactive, http.MethodGet, []string{"current"}, http.StatusForbidden},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			calls := 0
+			handler := a.channelHandler(tt.kind, func(generation string) {
+				if generation != "current" {
+					t.Fatal("unexpected generation")
+				}
+				calls++
+			})
+			if tt.kind == tunnel.Interactive {
+				handler = a.channelHandler(tt.kind, nil)
+			}
+			req := httptest.NewRequest(tt.method, tunnel.AgentInfoPath, nil)
+			for _, h := range tt.headers {
+				req.Header.Add(tunnel.GenerationHeader, h)
+			}
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			if w.Code != tt.want || (calls == 1) != (tt.want == http.StatusNoContent) {
+				t.Fatalf("response=%d calls=%d", w.Code, calls)
+			}
+		})
 	}
 }
 
@@ -101,7 +88,7 @@ func TestServePortMapTCP(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		servePortMap(stream, bufio.NewReader(stream))
+		servePortMap(stream)
 	}()
 	if err := tunnel.WritePortMapHeader(center, tunnel.TCP, target); err != nil {
 		t.Fatal(err)
@@ -140,7 +127,7 @@ func TestServePortMapRejectsInvalidHeaders(t *testing.T) {
 			defer center.Close()
 			done := make(chan struct{})
 			go func() {
-				servePortMap(stream, bufio.NewReader(stream))
+				servePortMap(stream)
 				close(done)
 			}()
 			if tt.name == "unreachable target" {

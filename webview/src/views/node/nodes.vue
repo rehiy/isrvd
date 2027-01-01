@@ -12,13 +12,14 @@ import { NODE_LIST_PERM, nodeMissingFeatures, nodeStatus } from '@/helper/node'
 import PageSearch from '@/component/page-search.vue'
 import PageState from '@/component/page-state.vue'
 
+import ChannelStatus from './widget/channel-status.vue'
 import NodeActions from './widget/node-actions.vue'
 import NodeCreateModal from './widget/node-create-modal.vue'
 import NodeEditModal from './widget/node-edit-modal.vue'
 import NodeUpgradeModal from './widget/node-upgrade-modal.vue'
 
 @Component({
-    components: { NodeActions, NodeCreateModal, NodeEditModal, NodeUpgradeModal, PageSearch, PageState }
+    components: { ChannelStatus, NodeActions, NodeCreateModal, NodeEditModal, NodeUpgradeModal, PageSearch, PageState }
 })
 class NodeManage extends Vue {
     portal = usePortal()
@@ -207,6 +208,7 @@ export default toNative(NodeManage)
               <td class="td-text">
                 <span :class="node.statusClass">{{ node.statusLabel }}</span>
                 <i v-if="node.featureHint" class="fas fa-triangle-exclamation text-amber-500 text-xs ml-1.5" :title="node.featureHint"></i>
+                <ChannelStatus v-if="node.managed" :node="node.managed" />
               </td>
               <td class="td-text">{{ node.platform }}</td>
               <td class="td-text">
@@ -243,6 +245,7 @@ export default toNative(NodeManage)
             <span class="text-xs" :class="node.statusClass">{{ node.statusLabel }}</span>
             <i v-if="node.featureHint" class="fas fa-triangle-exclamation text-amber-500 text-xs ml-1.5" :title="node.featureHint"></i>
           </div>
+          <ChannelStatus v-if="node.managed" :node="node.managed" />
           <div v-for="(value, label) in { '系统': node.platform, '版本': node.version, '延迟': node.latency, '创建时间': node.createdAt }" :key="label" class="card-prop">
             <span class="prop-label">{{ $t(label) }}</span>
             <span class="prop-value">{{ value }}</span>

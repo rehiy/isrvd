@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"io"
 	"net"
@@ -18,33 +19,55 @@ import (
 	"isrvd/server/cluster/tunnel"
 )
 
-// nodeConn 一个在线节点的会话及其到该节点的 HTTP 代理
+// nodeConn 持有节点身份、控制连接和本次会话的通道配额。
 type nodeConn struct {
-	nodeID    string
-	sess      *wstunnel.Session
-	transport *http.Transport
-	proxy     *httputil.ReverseProxy
-	latency   atomic.Int64      // 毫秒
-	info      *tunnel.AgentInfo // 协商得到，attach 之前写入，之后只读；旧版受管机无协商接口时为 nil
+	channelConn
+	nodeID, generation             string
+	info                           *tunnel.AgentInfo
+	control, interactive, business channelSlot
 }
 
-// newNodeConn 创建节点连接，HTTP 请求全部经该节点的隧道发送。
+// channelConn 只持有一条连接的传输资源，业务转发无需 HTTP 代理。
+type channelConn struct {
+	wire             *channelWire
+	sess             *wstunnel.Session
+	checked, latency atomic.Int64
+	transport        *http.Transport
+	proxy            *httputil.ReverseProxy
+}
+
 func newNodeConn(nodeID string, sess *wstunnel.Session) *nodeConn {
-	c := &nodeConn{nodeID: nodeID, sess: sess}
+	c := &nodeConn{nodeID: nodeID}
+	c.control.limit, c.interactive.limit, c.business.limit = 64, 16, 128
+	c.sess = sess
+	c.checked.Store(time.Now().UnixMilli())
+	c.initProxy(&c.control)
+	return c
+}
+
+func (c *channelConn) initProxy(slot *channelSlot) {
 	// 每条 HTTP 连接对应隧道上的一条流；地址被忽略，流量只会去往这个节点
 	c.transport = &http.Transport{
-		DialContext:         func(context.Context, string, string) (net.Conn, error) { return sess.Open() },
-		MaxIdleConns:        64,
-		MaxIdleConnsPerHost: 64,
+		DialContext:         func(context.Context, string, string) (net.Conn, error) { return c.sess.Open() },
+		MaxIdleConns:        int(slot.limit),
+		MaxIdleConnsPerHost: int(slot.limit),
 		IdleConnTimeout:     60 * time.Second,
 		DisableCompression:  true, // 不改写 Accept-Encoding，由浏览器与 agent 直接协商
 	}
-	c.proxy = newProxy(c.transport)
-	return c
+	c.proxy = slot.newProxy(c.transport)
 }
 
 // close 关闭隧道会话与空闲连接。
 func (c *nodeConn) close() {
+	for _, slot := range []*channelSlot{&c.interactive, &c.business} {
+		if child := slot.current.Swap(nil); child != nil {
+			child.close()
+		}
+	}
+	c.channelConn.close()
+}
+
+func (c *channelConn) close() {
 	if c.sess != nil {
 		_ = c.sess.Close()
 	}
@@ -54,19 +77,24 @@ func (c *nodeConn) close() {
 }
 
 // get 经隧道对节点发起一次 GET 请求（10 秒超时），调用方负责关闭响应体
-func (c *nodeConn) get(ctx context.Context, path string) (*http.Response, error) {
+func (c *nodeConn) get(ctx context.Context, path, generation string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://agent"+path, nil)
 	if err != nil {
 		return nil, err
 	}
-	client := &http.Client{Transport: c.transport, Timeout: 10 * time.Second}
+	if generation != "" {
+		req.Header.Set(tunnel.GenerationHeader, generation)
+	}
+	client := &http.Client{Transport: c.transport, Timeout: 10 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 	return client.Do(req)
 }
 
 // negotiate 请求 agent 自身信息以获知可选能力（AgentInfo.Features）。
 // 失败不影响转发：旧版受管机没有协商接口时 info 保持 nil，由节点自己对不支持的请求作答。
 func (c *nodeConn) negotiate(ctx context.Context) {
-	resp, err := c.get(ctx, tunnel.AgentInfoPath)
+	resp, err := c.get(ctx, tunnel.AgentInfoPath, "")
 	if err != nil {
 		logger.Warn("节点协商失败", "id", c.nodeID, "error", err)
 		return
@@ -83,9 +111,10 @@ func (c *nodeConn) negotiate(ctx context.Context) {
 }
 
 // pingLoop 周期采样隧道延迟，会话结束时退出
-func (c *nodeConn) pingLoop() {
+func (c *channelConn) pingLoop() {
 	sample := func() {
 		if rtt, err := c.sess.Ping(); err == nil {
+			c.checked.Store(time.Now().UnixMilli())
 			c.latency.Store(max(rtt.Milliseconds(), 1))
 		}
 	}
@@ -104,18 +133,31 @@ func (c *nodeConn) pingLoop() {
 
 // Serve 在已升级的 WebSocket 连接上建立隧道会话并阻塞到会话结束。调用方须先通过 Authenticate，
 // 且由 libgo 的 websocket.ServerConfig 完成升级。ctx 取消（如服务重载）时主动断开。
-// 同一节点只允许一个在线或正在握手的连接。
-func (s *Service) Serve(ctx context.Context, ws io.ReadWriteCloser, remote string, n *Node) {
-	sess, err := wstunnel.Attach(ws)
+// 同一节点只允许一个在线或正在握手的控制连接。
+func (s *Service) Serve(ctx context.Context, ws io.ReadWriteCloser, remote string, h *Handshake) {
+	n := h.node
+	wire := &channelWire{ReadWriteCloser: ws}
+	sess, err := wstunnel.Attach(wire)
 	if err != nil {
 		logger.Warn("节点隧道建立失败", "id", n.ID, "error", err)
 		return
 	}
+	if h.slot != nil {
+		s.serveData(ctx, h, &channelConn{sess: sess, wire: wire})
+		return
+	}
 	conn := newNodeConn(n.ID, sess)
+	conn.wire = wire
 	conn.negotiate(ctx)
+	if conn.info != nil && slices.Contains(conn.info.Features, tunnel.FeatureChannels) {
+		conn.generation = rand.Text()
+	}
 	if !s.attach(conn, n) {
 		conn.close()
 		return
+	}
+	if conn.generation != "" {
+		go conn.enableChannels(ctx)
 	}
 	s.syncInfo(n, conn)
 	logger.Info("节点已上线", "id", n.ID, "name", n.Name, "remote", remote)
@@ -208,6 +250,14 @@ func (s *Service) nodeInfo(n *Node) *NodeInfo {
 	if c.info != nil {
 		info.AgentVersion = c.info.Version
 		info.Features = slices.Clone(c.info.Features)
+	}
+	info.Channels = map[string]ChannelStatus{tunnel.Control: c.control.status(&c.channelConn)}
+	for _, kind := range []string{tunnel.Interactive, tunnel.Business} {
+		st := ChannelStatus{State: "unsupported"}
+		if slot := c.dataSlot(kind); slot != nil {
+			st = slot.status(slot.current.Load())
+		}
+		info.Channels[kind] = st
 	}
 	info.Negotiated = c.info != nil
 	return info

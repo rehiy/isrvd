@@ -11,6 +11,7 @@ import (
 	"net/http/httputil"
 
 	"isrvd/pkgs/helper"
+	"isrvd/server/cluster/tunnel"
 	"isrvd/server/i18n"
 )
 
@@ -22,28 +23,53 @@ var errOffline = errors.New("节点离线")
 // 失败时直接写出统一格式的 JSON 错误。返回值表示代理是否成功写出 WebSocket 握手。
 func (s *Service) ProxyServe(w http.ResponseWriter, r *http.Request, id string) bool {
 	c, err := s.connFor(id)
-	switch {
-	case errors.Is(err, ErrNotFound):
-		writeError(w, r, http.StatusNotFound, "节点不存在")
-	case errors.Is(err, errOffline):
-		writeError(w, r, http.StatusServiceUnavailable, "节点离线")
-	case err != nil:
-		writeError(w, r, http.StatusBadGateway, err.Error())
-	case helper.IsWebSocket(r):
-		return proxyUpgrade(c.proxy, w, r)
-	default:
-		c.proxy.ServeHTTP(w, r)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrNotFound):
+			writeError(w, r, http.StatusNotFound, "节点不存在")
+		case errors.Is(err, errOffline):
+			writeError(w, r, http.StatusServiceUnavailable, "节点离线")
+		default:
+			writeError(w, r, http.StatusBadGateway, err.Error())
+		}
+		return false
 	}
+	conn, slot := &c.channelConn, &c.control
+	if tunnel.HTTPChannel(r) == tunnel.Interactive {
+		slot = &c.interactive
+		if c.generation == "" {
+			writeError(w, r, http.StatusServiceUnavailable, "节点不支持独立通道，请升级节点")
+			return false
+		}
+		conn = slot.current.Load()
+		if conn == nil {
+			writeError(w, r, http.StatusServiceUnavailable, "交互文件通道不可用")
+			return false
+		}
+	}
+	if !slot.acquire() {
+		writeError(w, r, http.StatusTooManyRequests, "通道并发已达上限")
+		return false
+	}
+	defer slot.active.Add(-1)
+	if helper.IsWebSocket(r) {
+		return proxyUpgrade(conn.proxy, w, r)
+	}
+	conn.proxy.ServeHTTP(w, r)
 	return false
 }
 
-// Fetch 经隧道对节点发起一次 GET 请求并返回响应体（最多 1 MiB）。
+// Fetch 经控制连接读取管理信息（最多 1 MiB），与其他管理请求共用并发预算。
 func (s *Service) Fetch(ctx context.Context, id, path string) ([]byte, error) {
 	c, err := s.connFor(id)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := c.get(ctx, path)
+	if !c.control.acquire() {
+		return nil, errors.New("通道并发已达上限")
+	}
+	defer c.control.active.Add(-1)
+	resp, err := c.get(ctx, path, "")
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +101,7 @@ func proxyUpgrade(proxy *httputil.ReverseProxy, w http.ResponseWriter, r *http.R
 
 // newProxy 创建指向单个节点的反向代理；
 // 用户凭据的剥离由调用方（中控网关）在转发前完成。
-func newProxy(transport *http.Transport) *httputil.ReverseProxy {
+func (s *channelSlot) newProxy(transport *http.Transport) *httputil.ReverseProxy {
 	return &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Scheme = "http"
@@ -91,15 +117,16 @@ func newProxy(transport *http.Transport) *httputil.ReverseProxy {
 		},
 		Transport:     transport,
 		FlushInterval: -1, // SSE、容器日志等流式响应需要立即刷新
-		ErrorHandler:  proxyError,
+		ErrorHandler:  s.proxyError,
 	}
 }
 
 // proxyError 将节点代理错误映射为 502 或 504，浏览器已断开时不响应。
-func proxyError(w http.ResponseWriter, r *http.Request, err error) {
+func (s *channelSlot) proxyError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, context.Canceled) {
-		return // 浏览器已断开，无需响应
+		return // 浏览器已断开，无需响应或记录传输异常
 	}
+	s.failures.Add(1)
 	status, message := http.StatusBadGateway, "节点请求失败"
 	if netErr, ok := errors.AsType[net.Error](err); errors.Is(err, context.DeadlineExceeded) || (ok && netErr.Timeout()) {
 		status, message = http.StatusGatewayTimeout, "节点响应超时"

@@ -31,7 +31,8 @@ func TestNodeProxySeparatesUpstreamAuthentication(t *testing.T) {
 	transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "tcp", upstream.Listener.Addr().String())
 	}
-	proxy := newProxy(transport)
+	slot := &channelSlot{}
+	proxy := slot.newProxy(transport)
 
 	for path, want := range map[string]int{
 		"/unauthorized": http.StatusBadGateway, "/forbidden": http.StatusForbidden, "/healthy": http.StatusOK,
@@ -41,6 +42,10 @@ func TestNodeProxySeparatesUpstreamAuthentication(t *testing.T) {
 		if res.Code != want || res.Header().Get("WWW-Authenticate") != "" {
 			t.Fatalf("%s returned %d with headers %v, want %d", path, res.Code, res.Header(), want)
 		}
+	}
+	proxy.ErrorHandler(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil), context.Canceled)
+	if got := slot.failures.Load(); got != 1 {
+		t.Fatalf("failure count = %d, want 1", got)
 	}
 }
 
@@ -73,7 +78,7 @@ func TestProxyUpgradeReportsOnlySuccessfulHandshake(t *testing.T) {
 		return (&net.Dialer{}).DialContext(ctx, "tcp", upstream.Listener.Addr().String())
 	}}
 	defer transport.CloseIdleConnections()
-	proxy := newProxy(transport)
+	proxy := (&channelSlot{}).newProxy(transport)
 	for _, tc := range []struct {
 		name   string
 		writer http.ResponseWriter

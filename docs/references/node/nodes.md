@@ -47,12 +47,24 @@ isrvd_get "/node/nodes"
 | `createdAt` | string | 节点创建时间（只读） |
 | `portmaps` | array | 端口转发规则，未配置时不返回；字段见下文「配置端口转发」 |
 | `online` | bool | 当前是否在线 |
+| `channels` | object | 在线时返回 `control`、`interactive`、`business` 三个通道的运行状态 |
 | `latency` | number | 隧道往返延迟（毫秒），离线为 `0` |
 | `agentVersion` | string | 受管机程序版本，离线时不返回 |
 | `negotiated` | bool | 是否已成功协商出受管机的能力信息 |
-| `features` | string[] | 受管机上报的可选能力（如 `portmap`），未协商成功时不返回 |
+| `features` | string[] | 受管机上报的可选能力（如 `portmap`、`channels-v1`），未协商成功时不返回 |
 
-> 节点令牌仅保存哈希；令牌只在创建节点时返回一次，列表接口不返回。`online`、`latency`、`agentVersion`、`negotiated`、`features` 是运行时状态，不持久化。
+> 节点令牌仅保存哈希；令牌只在创建节点时返回一次，列表接口不返回。`online`、`channels`、`latency`、`agentVersion`、`negotiated`、`features` 是运行时状态，不持久化。
+
+每个通道包含以下字段。节点在线状态由控制连接决定，数据连接中断不触发节点离线告警。
+
+| 字段 | 含义 |
+|---|---|
+| `state` | `connecting` 等待连接、`online` 在线、`limited` 并发已满、`disconnected` 已断开、`unsupported` 版本不支持 |
+| `checked` | 最近建连、成功探测或断开时间，Unix 毫秒，尚未检查为 0 |
+| `active`、`limit` | 活动数、并发上限 |
+| `attempts`、`rejected`、`errors` | 当前控制会话内的配额申请、超限拒绝和传输异常次数 |
+| `received`、`sent` | 当前 WebSocket 的入站和出站字节数，含复用协议开销 |
+| `recoveryMs` | 最近一次重连耗时，毫秒 |
 
 中控可在[告警通知](../system/config.md#应用故障告警)中启用 `notify.events.nodeEnabled`：对已激活节点持续离线约 90–120 秒发送告警，恢复在线后发送一次恢复通知。节点列表接口保持只读，不增加告警记录字段。
 
@@ -143,6 +155,7 @@ isrvd_get "/docker/containers"
 | 页面与静态资源 | 其余路径 | 中控 |
 
 - `GET /n/<ID>/api/overview/bootstrap` 的认证信息取自中控。`probe` 中的 `docker`、`swarm`、`compose`、`apisix`、`caddy`、`apisixMonitor`、`caddyMonitor` 取自节点，节点不可达或字段缺失时为 `false`。`node` 和 `copilot` 取自中控。`config` 中的 `title`、`maxUploadSize`、`maxEditSize`、`marketplaceUrl` 取自节点，`links` 与中控合并，其余保持中控。节点返回的值类型不符时忽略。
+- 控制或交互文件通道并发已满返回 `429`，交互文件通道不可用返回 `503`。
 - 节点不存在返回 `404`；离线或已吊销返回 `503`；隧道故障或受管机拒绝隧道内的本机身份返回 `502`；节点响应超时返回 `504`。中控会话失效仍返回 `401`。
 - 节点管理操作、节点上的写操作与 WebSocket 会记入中控的审计页面（`GET /system/audit/logs`），URI 带 `/n/<节点ID>/` 前缀，请求体按 isrvd 的规则脱敏；空成功响应记为 `200`，WebSocket 升级成功记为 `101`；受管机本机的审计页面里同一操作记录为其本地创始人。
 
@@ -160,14 +173,16 @@ isrvd_get "/docker/containers"
 
 `GET /node/connect` 是 WebSocket 升级请求，无法用 `isrvd_*` 调用。令牌只经 `Authorization: Bearer <token>` 头传递，中控按完整 token 的 SHA-256 哈希查找节点，待接入节点首次认证通过时更新为 `active`。
 
+三条独立 WebSocket 连接共用 `GET /node/connect`。没有通道类型与会话标识请求头时建立控制连接；数据连接沿用上述认证，另需 `X-Isrvd-Channel`（`interactive` 或 `business`）和 `X-Isrvd-Generation`（当前控制会话标识）。数据连接不能激活节点。控制连接断开时两条数据连接一同关闭。
+
 | 状态码 | 场景 |
 |---|---|
-| 403 | 令牌无效、不存在、已吊销，服务已关闭，或请求带 `Origin` |
-| 409 | 同一 token 已在线或握手中（不断开旧连接；升级失败会释放握手占用，断线后可再次连接） |
+| 403 | 令牌无效、不存在、已吊销，服务已关闭，请求带 `Origin`，或数据通道类型、控制会话标识无效 |
+| 409 | 同一 token 的同类通道已在线或握手中（不断开旧连接；升级失败会释放握手占用，断线后可再次连接） |
 | 429 | 认证失败超限（按连接对端 IP 限流，10 次/分钟，忽略 `X-Forwarded-For` 等转发头；同一反向代理后的客户端共享额度） |
 
 受管机收到 401/403 时每分钟重试，其余状态码走指数退避重连。
 
 ### 协商接口
 
-`GET /agent/info` 只在隧道内可达（不经 `/api/`），中控连接后调用。响应 `{success, payload:{mode, version, hostname, os, arch, features}}`。未提供该接口时按基础 HTTP 转发处理。
+`GET /agent/info` 只在隧道内可达（不经 `/api/`），中控连接后调用。响应 `{success, payload:{mode, version, hostname, os, arch, features}}`。支持 `channels-v1` 时，中控登记控制连接后再次调用同一接口，携带 `X-Isrvd-Generation` 会话标识；受管机确认并启动两条数据连接，返回 `204`。未协商出该能力时只保留常规管理和升级，交互文件请求返回 503，业务转发不可用。

@@ -87,17 +87,17 @@ func TestNodeManagementAndAuthentication(t *testing.T) {
 	if secretsEqual("", "x") || secretsEqual("x", "") || !secretsEqual("x", "x") || secretsEqual("x", "y") {
 		t.Fatal("secretsEqual mismatch")
 	}
-	if _, err := s.Authenticate(context.Background(), "short", "10.0.0.1"); !errors.Is(err, ErrUnauthorized) {
+	if _, err := s.Authenticate(context.Background(), "short", "10.0.0.1", "", ""); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("short token = %v", err)
 	}
-	if _, err := s.Authenticate(context.Background(), strings.Repeat("a", 86), "10.0.0.2"); !errors.Is(err, ErrUnauthorized) {
+	if _, err := s.Authenticate(context.Background(), strings.Repeat("a", 86), "10.0.0.2", "", ""); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("unknown token = %v", err)
 	}
-	n, err := s.Authenticate(context.Background(), token, "10.0.0.3")
-	if err != nil || n == nil || n.Status != StatusActive {
+	n, err := s.Authenticate(context.Background(), token, "10.0.0.3", "", "")
+	if err != nil || n == nil || n.node.Status != StatusActive {
 		t.Fatalf("Authenticate = %+v, %v", n, err)
 	}
-	if _, err := s.Authenticate(context.Background(), token, "10.0.0.3"); !errors.Is(err, ErrAlreadyOnline) {
+	if _, err := s.Authenticate(context.Background(), token, "10.0.0.3", "", ""); !errors.Is(err, ErrAlreadyOnline) {
 		t.Fatalf("duplicate authenticate = %v", err)
 	}
 	s.ReleaseConnection(n)
@@ -105,7 +105,7 @@ func TestNodeManagementAndAuthentication(t *testing.T) {
 		t.Fatal("connection reservation was not released")
 	}
 	s.ReleaseConnection(n)
-	if _, err := s.Authenticate(context.Background(), token, "10.0.0.3"); err != nil {
+	if _, err := s.Authenticate(context.Background(), token, "10.0.0.3", "", ""); err != nil {
 		t.Fatalf("authenticate after release: %v", err)
 	}
 	limiter := &rateLimiter{hits: map[string][]time.Time{}}
@@ -135,7 +135,7 @@ func TestNodeManagementAndAuthentication(t *testing.T) {
 	if err := s.NodeRevoke(context.Background(), id); err != nil {
 		t.Fatalf("NodeRevoke: %v", err)
 	}
-	if _, err := s.Authenticate(context.Background(), token, "10.0.0.3"); !errors.Is(err, ErrUnauthorized) {
+	if _, err := s.Authenticate(context.Background(), token, "10.0.0.3", "", ""); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("revoked token = %v", err)
 	}
 	if got := s.NodeList()[0]; got.Status != StatusRevoked || got.Online {
@@ -153,7 +153,7 @@ func TestNodeManagementAndAuthentication(t *testing.T) {
 	s.mu.Lock()
 	s.closed = true
 	s.mu.Unlock()
-	if _, err := s.Authenticate(context.Background(), token, "10.0.0.3"); !errors.Is(err, ErrUnauthorized) {
+	if _, err := s.Authenticate(context.Background(), token, "10.0.0.3", "", ""); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("closed service authenticate = %v", err)
 	}
 }
@@ -198,7 +198,7 @@ func TestNodeProxyHelpers(t *testing.T) {
 	if _, err := s.connFor(id); !errors.Is(err, errOffline) {
 		t.Fatalf("connFor offline = %v", err)
 	}
-	proxy := newProxy(&http.Transport{})
+	proxy := (&channelSlot{}).newProxy(&http.Transport{})
 	if proxy == nil || proxy.Transport == nil || proxy.FlushInterval != -1 {
 		t.Fatal("newProxy produced an invalid reverse proxy")
 	}
@@ -223,7 +223,7 @@ func TestNodeProxyHelpers(t *testing.T) {
 		{"generic", errors.New("dial failed"), http.StatusBadGateway},
 	} {
 		w := httptest.NewRecorder()
-		proxyError(w, httptest.NewRequest(http.MethodGet, "/api/node", nil), tt.err)
+		(&channelSlot{}).proxyError(w, httptest.NewRequest(http.MethodGet, "/api/node", nil), tt.err)
 		if w.Code != tt.code {
 			t.Fatalf("proxyError(%s) = %d", tt.name, w.Code)
 		}
@@ -304,7 +304,7 @@ func TestNodeSessionHelpers(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	broken.negotiate(ctx)
-	if _, err := broken.get(ctx, tunnel.AgentInfoPath); err == nil {
+	if _, err := broken.get(ctx, tunnel.AgentInfoPath, ""); err == nil {
 		t.Fatal("get on a closed session succeeded")
 	}
 	go broken.pingLoop()

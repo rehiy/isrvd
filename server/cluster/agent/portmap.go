@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"bufio"
 	"errors"
 	"net"
 	"syscall"
@@ -10,12 +9,11 @@ import (
 	"isrvd/server/cluster/tunnel"
 )
 
-// servePortMap 受管机侧处理中控发起的转发流：读取转发头部、拨号目标并双向中继；
-// r 是偷看过首字节的读取缓冲。
-func servePortMap(conn net.Conn, r *bufio.Reader) {
+// servePortMap 受管机侧处理中控发起的转发流：读取转发头部、拨号目标并双向中继。
+func servePortMap(conn net.Conn) {
 	defer conn.Close()
 	_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
-	proto, raw, err := tunnel.ReadPortMapHeader(r)
+	proto, raw, err := tunnel.ReadPortMapHeader(conn)
 	_ = conn.SetReadDeadline(time.Time{})
 	if err != nil {
 		logger.Warn("转发头部无效", "error", err)
@@ -33,12 +31,11 @@ func servePortMap(conn net.Conn, r *bufio.Reader) {
 	}
 	defer out.Close()
 
-	stream := &bufConn{Conn: conn, r: r}
 	if proto == tunnel.UDP {
-		relayUDP(stream, out)
+		relayUDP(conn, out)
 		return
 	}
-	tunnel.RelayTCP(stream, out)
+	tunnel.RelayTCP(conn, out)
 }
 
 // relayUDP 在转发流（带长度分帧）与已连接的 UDP 套接字之间中继；任一侧结束即返回，由调用方关闭两端。

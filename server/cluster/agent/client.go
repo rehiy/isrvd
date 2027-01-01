@@ -1,10 +1,8 @@
 package agent
 
 import (
-	"bufio"
 	"context"
 	"errors"
-	"net"
 	"net/http"
 	"net/url"
 	"sync"
@@ -45,138 +43,101 @@ func New(opt Options) *Client {
 // retryDelay 是中控拒绝接入后再次尝试的间隔。
 const retryDelay = time.Minute
 
-// Run 阻塞运行常连循环，ctx 取消后返回
+// Run 保持控制连接，数据连接只在中控确认协商后启动。
 func (a *Client) Run(ctx context.Context) {
+	a.maintain(ctx, tunnel.Control, "")
+}
+
+// maintain 每个通道独立拨号和退避，认证被拒绝时每分钟重试。
+func (a *Client) maintain(ctx context.Context, kind, generation string) {
+	headers := http.Header{"Authorization": {"Bearer " + a.opt.NodeToken}}
+	if kind != tunnel.Control {
+		headers.Set(tunnel.ChannelHeader, kind)
+		headers.Set(tunnel.GenerationHeader, generation)
+	}
 	for ctx.Err() == nil {
-		logger.Info("正在连接中控", "center", a.opt.CenterURL)
 		err := wstunnel.Maintain(ctx, wstunnel.MaintainOptions{
 			Dial: func(ctx context.Context) (*wstunnel.Session, error) {
-				return wstunnel.Dial(ctx, wstunnel.DialOptions{
-					URL:    a.opt.CenterURL + tunnel.ConnectPath,
-					Header: http.Header{"Authorization": {"Bearer " + a.opt.NodeToken}},
-				})
+				return wstunnel.Dial(ctx, wstunnel.DialOptions{URL: a.opt.CenterURL + tunnel.ConnectPath, Header: headers})
 			},
-			Serve:        a.serve,
-			OnConnect:    func(*wstunnel.Session) { logger.Info("已连接中控", "center", a.opt.CenterURL) },
-			OnDisconnect: func(*wstunnel.Session) { logger.Warn("与中控的连接已断开，将自动重连") },
-			OnError:      func(err error) { logger.Warn("连接中控失败", "error", err) },
+			Serve:        func(sess *wstunnel.Session) { a.serve(ctx, sess, kind) },
+			OnConnect:    func(*wstunnel.Session) { logger.Info("已连接中控", "channel", kind) },
+			OnDisconnect: func(*wstunnel.Session) { logger.Info("与中控的连接已断开", "channel", kind) },
+			OnError:      func(err error) { logger.Warn("连接中控失败", "channel", kind, "error", err) },
 		})
-		if errors.Is(err, wstunnel.ErrUnauthorized) {
-			// 节点被吊销或删除，与中控数据被重置、恢复了旧备份，在这里看起来完全一样，
-			// 所以只记录错误并重试：中控数据恢复后自动重连。
-			logger.Error("中控入口拒绝节点接入，每分钟重试；请检查中控或反向代理认证",
-				"center", a.opt.CenterURL, "error", err)
-			if !wstunnel.Sleep(ctx, retryDelay) {
-				return
-			}
-			continue
+		if !errors.Is(err, wstunnel.ErrUnauthorized) {
+			return
 		}
-		return
+		logger.Warn("中控拒绝接入，每分钟重试", "channel", kind)
+		if !wstunnel.Sleep(ctx, retryDelay) {
+			return
+		}
 	}
 }
 
-// serve 在隧道上接受中控发起的流直到会话关闭：HTTP 流交给 http.Server，端口转发流直接中继。
-func (a *Client) serve(sess *wstunnel.Session) {
+// serve 按已认证的连接类型分派流，业务连接只接收端口转发协议。
+func (a *Client) serve(ctx context.Context, sess *wstunnel.Session, kind string) {
+	switch kind {
+	case tunnel.Business:
+		for {
+			conn, err := sess.Accept()
+			if err != nil {
+				return
+			}
+			go servePortMap(conn)
+		}
+	case tunnel.Control:
+		ctx, cancel := context.WithCancel(ctx)
+		var workers sync.WaitGroup
+		var once sync.Once
+		defer workers.Wait()
+		defer cancel()
+		defer once.Do(func() {}) // 等待协商回调完成注册后再回收工作协程。
+		a.serveHTTP(sess, kind, func(generation string) {
+			once.Do(func() {
+				for _, k := range []string{tunnel.Interactive, tunnel.Business} {
+					workers.Go(func() { a.maintain(ctx, k, generation) })
+				}
+			})
+		})
+	case tunnel.Interactive:
+		a.serveHTTP(sess, kind, nil)
+	}
+}
+
+func (a *Client) serveHTTP(sess *wstunnel.Session, kind string, enable func(string)) {
 	srv := &http.Server{
-		Handler:           a.handler,
+		Handler:           a.channelHandler(kind, enable),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
-	httpConns := &streamListener{ch: make(chan net.Conn), done: make(chan struct{})}
-	startedAt := time.Now()
-	go func() {
-		if err := srv.Serve(httpConns); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			logger.Warn("节点隧道服务结束", "error", err, "duration", time.Since(startedAt))
-		}
-	}()
 	defer srv.Close()
-	defer httpConns.Close()
+	if err := srv.Serve(sess.Listener()); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		select {
+		case <-sess.Done():
+		default:
+			logger.Warn("节点隧道服务结束", "channel", kind, "error", err)
+		}
+	}
+}
 
-	for {
-		conn, err := sess.Accept()
-		if err != nil {
+// channelHandler 在签发本机令牌前复核请求所属通道。
+func (a *Client) channelHandler(kind string, enable func(string)) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if tunnel.HTTPChannel(r) != kind {
+			w.WriteHeader(http.StatusForbidden)
 			return
 		}
-		go dispatchStream(conn, httpConns)
-	}
-}
-
-// bufConn 让已偷看首字节的连接继续经 bufio 读取，不丢失缓冲内的数据。
-type bufConn struct {
-	net.Conn
-	r *bufio.Reader
-}
-
-// Read 先读出握手时已缓冲的数据，再读底层连接。
-func (c *bufConn) Read(p []byte) (int, error) {
-	return c.r.Read(p)
-}
-
-// streamListener 把已分流的 HTTP 流交给 http.Server。
-type streamListener struct {
-	ch   chan net.Conn
-	done chan struct{}
-	once sync.Once
-}
-
-// push 将隧道流交给 Accept，监听已关闭时直接关闭该流。
-func (l *streamListener) push(c net.Conn) {
-	select {
-	case l.ch <- c:
-	case <-l.done:
-		_ = c.Close()
-	}
-}
-
-// Accept 等待中控打开的下一条连接，监听关闭后返回 net.ErrClosed。
-func (l *streamListener) Accept() (net.Conn, error) {
-	select {
-	case c := <-l.ch:
-		return c, nil
-	case <-l.done:
-		return nil, net.ErrClosed
-	}
-}
-
-// Close 停止接收连接，可重复调用。
-func (l *streamListener) Close() error {
-	l.once.Do(func() { close(l.done) })
-	return nil
-}
-
-// Addr 返回占位地址，仅用于满足 net.Listener。
-func (l *streamListener) Addr() net.Addr {
-	return streamAddr("wstunnel")
-}
-
-// streamAddr 是没有真实网络地址的占位地址。
-type streamAddr string
-
-// Network 实现 net.Addr。
-func (a streamAddr) Network() string {
-	return "wstunnel"
-}
-
-// String 实现 net.Addr。
-func (a streamAddr) String() string {
-	return string(a)
-}
-
-// ─── 辅助函数 ───
-
-// dispatchStream 按首字节区分 HTTP 流与端口转发流。
-func dispatchStream(conn net.Conn, httpConns *streamListener) {
-	r := bufio.NewReader(conn)
-	_ = conn.SetReadDeadline(time.Now().Add(30 * time.Second))
-	first, err := r.Peek(1)
-	_ = conn.SetReadDeadline(time.Time{})
-	if err != nil {
-		_ = conn.Close()
-		return
-	}
-	if first[0] == tunnel.PortMapMagic {
-		servePortMap(conn, r)
-		return
-	}
-	httpConns.push(&bufConn{Conn: conn, r: r})
+		// 普通信息查询沿用原接口；控制会话登记后，带标识的查询确认数据通道启动。
+		if generations := r.Header.Values(tunnel.GenerationHeader); r.URL.Path == tunnel.AgentInfoPath && len(generations) != 0 {
+			if enable == nil || r.Method != http.MethodGet || len(generations) != 1 || generations[0] == "" {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			enable(generations[0])
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		a.handler.ServeHTTP(w, r)
+	})
 }

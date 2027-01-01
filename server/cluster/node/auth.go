@@ -19,8 +19,15 @@ var (
 	ErrRateLimited = errors.New("请求过于频繁，请稍后再试")
 )
 
-// Authenticate 按完整 token 的哈希查找节点，并在同一把锁内激活及预占握手。
-func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Node, error) {
+// Handshake 将已认证的节点和通道绑定到一次升级，避免网关重复传递会话标识。
+type Handshake struct {
+	node *Node
+	kind string
+	slot *channelSlot
+}
+
+// Authenticate 校验令牌并预占本次握手。仅控制连接可激活节点。
+func (s *Service) Authenticate(ctx context.Context, token, ip, kind, generation string) (*Handshake, error) {
 	if !s.authLimit.allow(ip) {
 		return nil, ErrRateLimited
 	}
@@ -46,6 +53,18 @@ func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Node, er
 		s.authLimit.record(ip)
 		return nil, ErrUnauthorized
 	}
+	if kind != "" || generation != "" {
+		parent := s.conns[n.ID]
+		slot := parent.dataSlot(kind)
+		if n.Status != StatusActive || slot == nil || parent.generation != generation {
+			return nil, ErrUnauthorized
+		}
+		if slot.current.Load() != nil || slot.pending != nil {
+			return nil, ErrAlreadyOnline
+		}
+		slot.pending = &Handshake{node: n, kind: kind, slot: slot}
+		return slot.pending, nil
+	}
 	if s.conns[n.ID] != nil || s.connecting[n.ID] != nil {
 		return nil, ErrAlreadyOnline
 	}
@@ -64,15 +83,19 @@ func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Node, er
 		n = activated
 	}
 	s.connecting[n.ID] = n
-	return n, nil
+	return &Handshake{node: n}, nil
 }
 
-// ReleaseConnection 释放握手预占；调用方在认证成功后 defer，包含升级失败和会话退出。
-func (s *Service) ReleaseConnection(n *Node) {
+// ReleaseConnection 只释放本次握手尚未消费的预占。
+func (s *Service) ReleaseConnection(h *Handshake) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.connecting[n.ID] == n {
-		delete(s.connecting, n.ID)
+	if h.slot != nil {
+		if h.slot.pending == h {
+			h.slot.pending = nil
+		}
+	} else if s.connecting[h.node.ID] == h.node {
+		delete(s.connecting, h.node.ID)
 	}
 }
 
