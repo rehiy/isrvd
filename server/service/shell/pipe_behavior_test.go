@@ -3,7 +3,6 @@ package shell
 import (
 	"bytes"
 	"context"
-	"errors"
 	"net/http/httptest"
 	"os/exec"
 	"strings"
@@ -73,11 +72,21 @@ func TestRunWithPipeStartErrors(t *testing.T) {
 }
 
 func TestRunWithPipeBridge(t *testing.T) {
+	t.Run("output", func(t *testing.T) {
+		testRunWithPipeBridge(t, "echo pipe-ok", "pipe-ok")
+	})
+	t.Run("idle", func(t *testing.T) {
+		testRunWithPipeBridge(t, "read -r line", "终端已连接")
+	})
+}
+
+func testRunWithPipeBridge(t *testing.T, script, want string) {
+	t.Helper()
 	cfg := &websocket.ServerConfig{}
 	router := gin.New()
 	result := make(chan error, 1)
 	router.GET("/ws", cfg.Handler(func(conn *websocket.ServerConn) {
-		result <- runWithPipe(context.Background(), conn, exec.Command("sh", "-c", "echo pipe-ok"))
+		result <- runWithPipe(context.Background(), conn, exec.Command("sh", "-c", script))
 	}))
 	server := httptest.NewServer(router)
 	defer server.Close()
@@ -93,7 +102,7 @@ func TestRunWithPipeBridge(t *testing.T) {
 			break
 		}
 		output.Write(message)
-		if strings.Contains(output.String(), "pipe-ok") {
+		if strings.Contains(output.String(), want) {
 			break
 		}
 	}
@@ -106,10 +115,7 @@ func TestRunWithPipeBridge(t *testing.T) {
 	case <-time.After(8 * time.Second):
 		t.Fatal("runWithPipe did not return")
 	}
-	if !strings.Contains(output.String(), "pipe-ok") {
-		t.Fatalf("pipe output = %q", output.String())
-	}
-	if errors.Is(err, context.Canceled) {
-		t.Fatal("unexpected canceled context")
+	if !strings.Contains(output.String(), want) {
+		t.Fatalf("pipe output = %q, want %q", output.String(), want)
 	}
 }

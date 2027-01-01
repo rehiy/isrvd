@@ -19,8 +19,7 @@ type BridgeOptions struct {
 	Name    string               // 会话名称，用于日志标识
 	Welcome string               // 建立连接后发送的欢迎内容
 	Resize  func(cols, rows int) // 终端尺寸变更回调
-	Close   func()               // 连接结束回调
-	Cleanup func()               // 清理终端资源的回调
+	Close   func()               // 断开连接并解除终端输入输出阻塞
 }
 
 // terminalResizeReader 从输入中分离出调整尺寸的消息。
@@ -68,10 +67,6 @@ func Bridge(conn *websocket.ServerConn, stdin io.Writer, stdout io.Reader, opt B
 	)
 	if err != nil && err != io.EOF {
 		logman.Error("shell bridge error", "name", name, "error", err)
-	}
-
-	if opt.Cleanup != nil {
-		opt.Cleanup()
 	}
 }
 
