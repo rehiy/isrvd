@@ -7112,10 +7112,422 @@
         ]
       }
     },
-    "/rdp/to/{id}": {
+    "/remote/credential": {
+      "post": {
+        "operationId": "post_remote_credential",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/remote.CredentialUpsertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "description": "提示信息",
+                      "type": "string"
+                    },
+                    "payload": {
+                      "$ref": "#/components/schemas/remote.Credential"
+                    },
+                    "success": {
+                      "description": "请求是否成功",
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "summary": "添加远程凭据",
+        "tags": [
+          "remote"
+        ]
+      }
+    },
+    "/remote/credential/{id}": {
+      "delete": {
+        "operationId": "delete_remote_credential_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "summary": "删除远程凭据",
+        "tags": [
+          "remote"
+        ]
+      },
+      "get": {
+        "operationId": "get_remote_credential_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "description": "提示信息",
+                      "type": "string"
+                    },
+                    "payload": {
+                      "$ref": "#/components/schemas/remote.Credential"
+                    },
+                    "success": {
+                      "description": "请求是否成功",
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "summary": "获取远程凭据详情",
+        "tags": [
+          "remote"
+        ]
+      },
+      "put": {
+        "operationId": "put_remote_credential_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/remote.CredentialUpsertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "description": "提示信息",
+                      "type": "string"
+                    },
+                    "payload": {
+                      "$ref": "#/components/schemas/remote.Credential"
+                    },
+                    "success": {
+                      "description": "请求是否成功",
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "summary": "更新远程凭据",
+        "tags": [
+          "remote"
+        ]
+      }
+    },
+    "/remote/credentials": {
+      "get": {
+        "operationId": "get_remote_credentials",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "description": "提示信息",
+                      "type": "string"
+                    },
+                    "payload": {
+                      "items": {
+                        "$ref": "#/components/schemas/remote.Credential"
+                      },
+                      "type": "array"
+                    },
+                    "success": {
+                      "description": "请求是否成功",
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "summary": "查询远程凭据列表",
+        "tags": [
+          "remote"
+        ]
+      }
+    },
+    "/remote/host": {
+      "post": {
+        "operationId": "post_remote_host",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/remote.HostUpsertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "description": "提示信息",
+                      "type": "string"
+                    },
+                    "payload": {
+                      "$ref": "#/components/schemas/remote.Host"
+                    },
+                    "success": {
+                      "description": "请求是否成功",
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "summary": "添加远程主机",
+        "tags": [
+          "remote"
+        ]
+      }
+    },
+    "/remote/host/{id}": {
+      "delete": {
+        "operationId": "delete_remote_host_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "summary": "删除远程主机",
+        "tags": [
+          "remote"
+        ]
+      },
+      "get": {
+        "operationId": "get_remote_host_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "description": "提示信息",
+                      "type": "string"
+                    },
+                    "payload": {
+                      "$ref": "#/components/schemas/remote.Host"
+                    },
+                    "success": {
+                      "description": "请求是否成功",
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "summary": "获取远程主机详情",
+        "tags": [
+          "remote"
+        ]
+      },
+      "put": {
+        "operationId": "put_remote_host_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/remote.HostUpsertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "description": "提示信息",
+                      "type": "string"
+                    },
+                    "payload": {
+                      "$ref": "#/components/schemas/remote.Host"
+                    },
+                    "success": {
+                      "description": "请求是否成功",
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "summary": "更新远程主机",
+        "tags": [
+          "remote"
+        ]
+      }
+    },
+    "/remote/hosts": {
+      "get": {
+        "operationId": "get_remote_hosts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "description": "提示信息",
+                      "type": "string"
+                    },
+                    "payload": {
+                      "items": {
+                        "$ref": "#/components/schemas/remote.Host"
+                      },
+                      "type": "array"
+                    },
+                    "success": {
+                      "description": "请求是否成功",
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "summary": "查询远程主机列表",
+        "tags": [
+          "remote"
+        ]
+      }
+    },
+    "/remote/rdp/{id}": {
       "get": {
         "description": "[WebSocket] 打开 RDP 桌面",
-        "operationId": "get_rdp_to_id",
+        "operationId": "get_remote_rdp_id",
         "parameters": [
           {
             "in": "path",
@@ -7148,13 +7560,13 @@
         ],
         "summary": "打开 RDP 桌面",
         "tags": [
-          "ssh"
+          "remote"
         ]
       }
     },
-    "/sftp/{id}/chmod": {
+    "/remote/sftp/{id}/chmod": {
       "post": {
-        "operationId": "post_sftp_id_chmod",
+        "operationId": "post_remote_sftp_id_chmod",
         "parameters": [
           {
             "in": "path",
@@ -7169,7 +7581,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ssh.websshSFTPChmod"
+                "$ref": "#/components/schemas/remote.remoteSFTPChmod"
               }
             }
           },
@@ -7189,13 +7601,13 @@
         },
         "summary": "SFTP 修改权限",
         "tags": [
-          "ssh"
+          "remote"
         ]
       }
     },
-    "/sftp/{id}/chown": {
+    "/remote/sftp/{id}/chown": {
       "post": {
-        "operationId": "post_sftp_id_chown",
+        "operationId": "post_remote_sftp_id_chown",
         "parameters": [
           {
             "in": "path",
@@ -7210,7 +7622,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ssh.websshSFTPChown"
+                "$ref": "#/components/schemas/remote.remoteSFTPChown"
               }
             }
           },
@@ -7230,13 +7642,13 @@
         },
         "summary": "SFTP 修改所有者",
         "tags": [
-          "ssh"
+          "remote"
         ]
       }
     },
-    "/sftp/{id}/dir-size": {
+    "/remote/sftp/{id}/dir-size": {
       "get": {
-        "operationId": "get_sftp_id_dir_size",
+        "operationId": "get_remote_sftp_id_dir_size",
         "parameters": [
           {
             "in": "path",
@@ -7284,13 +7696,13 @@
         },
         "summary": "SFTP 计算目录大小",
         "tags": [
-          "ssh"
+          "remote"
         ]
       }
     },
-    "/sftp/{id}/download": {
+    "/remote/sftp/{id}/download": {
       "get": {
-        "operationId": "get_sftp_id_download",
+        "operationId": "get_remote_sftp_id_download",
         "parameters": [
           {
             "in": "path",
@@ -7332,13 +7744,13 @@
         ],
         "summary": "SFTP 下载文件",
         "tags": [
-          "ssh"
+          "remote"
         ]
       }
     },
-    "/sftp/{id}/ls": {
+    "/remote/sftp/{id}/ls": {
       "get": {
-        "operationId": "get_sftp_id_ls",
+        "operationId": "get_remote_sftp_id_ls",
         "parameters": [
           {
             "in": "path",
@@ -7419,13 +7831,13 @@
         },
         "summary": "SFTP 列出目录",
         "tags": [
-          "ssh"
+          "remote"
         ]
       }
     },
-    "/sftp/{id}/mkdir": {
+    "/remote/sftp/{id}/mkdir": {
       "post": {
-        "operationId": "post_sftp_id_mkdir",
+        "operationId": "post_remote_sftp_id_mkdir",
         "parameters": [
           {
             "in": "path",
@@ -7440,7 +7852,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ssh.websshSFTPMkdir"
+                "$ref": "#/components/schemas/remote.remoteSFTPMkdir"
               }
             }
           },
@@ -7460,13 +7872,13 @@
         },
         "summary": "SFTP 创建目录",
         "tags": [
-          "ssh"
+          "remote"
         ]
       }
     },
-    "/sftp/{id}/read": {
+    "/remote/sftp/{id}/read": {
       "get": {
-        "operationId": "get_sftp_id_read",
+        "operationId": "get_remote_sftp_id_read",
         "parameters": [
           {
             "in": "path",
@@ -7514,13 +7926,13 @@
         },
         "summary": "SFTP 读取文件",
         "tags": [
-          "ssh"
+          "remote"
         ]
       }
     },
-    "/sftp/{id}/rename": {
+    "/remote/sftp/{id}/rename": {
       "post": {
-        "operationId": "post_sftp_id_rename",
+        "operationId": "post_remote_sftp_id_rename",
         "parameters": [
           {
             "in": "path",
@@ -7535,7 +7947,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ssh.websshSFTPRename"
+                "$ref": "#/components/schemas/remote.remoteSFTPRename"
               }
             }
           },
@@ -7555,13 +7967,13 @@
         },
         "summary": "SFTP 重命名",
         "tags": [
-          "ssh"
+          "remote"
         ]
       }
     },
-    "/sftp/{id}/rm": {
+    "/remote/sftp/{id}/rm": {
       "delete": {
-        "operationId": "delete_sftp_id_rm",
+        "operationId": "delete_remote_sftp_id_rm",
         "parameters": [
           {
             "in": "path",
@@ -7602,13 +8014,13 @@
         },
         "summary": "SFTP 删除文件",
         "tags": [
-          "ssh"
+          "remote"
         ]
       }
     },
-    "/sftp/{id}/upload": {
+    "/remote/sftp/{id}/upload": {
       "post": {
-        "operationId": "post_sftp_id_upload",
+        "operationId": "post_remote_sftp_id_upload",
         "parameters": [
           {
             "in": "path",
@@ -7663,13 +8075,13 @@
         },
         "summary": "SFTP 上传文件",
         "tags": [
-          "ssh"
+          "remote"
         ]
       }
     },
-    "/sftp/{id}/write": {
+    "/remote/sftp/{id}/write": {
       "post": {
-        "operationId": "post_sftp_id_write",
+        "operationId": "post_remote_sftp_id_write",
         "parameters": [
           {
             "in": "path",
@@ -7712,7 +8124,47 @@
         },
         "summary": "SFTP 写入文件",
         "tags": [
-          "ssh"
+          "remote"
+        ]
+      }
+    },
+    "/remote/ssh/{id}": {
+      "get": {
+        "description": "[WebSocket] 打开 SSH 终端",
+        "operationId": "get_remote_ssh_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "QueryTokenAuth": []
+          }
+        ],
+        "summary": "打开 SSH 终端",
+        "tags": [
+          "remote"
         ]
       }
     },
@@ -7753,458 +8205,6 @@
         "summary": "打开 Shell 终端",
         "tags": [
           "shell"
-        ]
-      }
-    },
-    "/ssh/credential": {
-      "post": {
-        "operationId": "post_ssh_credential",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/webssh.CredentialUpsertRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "message": {
-                      "description": "提示信息",
-                      "type": "string"
-                    },
-                    "payload": {
-                      "$ref": "#/components/schemas/webssh.Credential"
-                    },
-                    "success": {
-                      "description": "请求是否成功",
-                      "type": "boolean"
-                    }
-                  },
-                  "type": "object"
-                }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "summary": "添加 SSH 凭据",
-        "tags": [
-          "ssh"
-        ]
-      }
-    },
-    "/ssh/credential/{id}": {
-      "delete": {
-        "operationId": "delete_ssh_credential_id",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIResponse"
-                }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "summary": "删除 SSH 凭据",
-        "tags": [
-          "ssh"
-        ]
-      },
-      "get": {
-        "operationId": "get_ssh_credential_id",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "message": {
-                      "description": "提示信息",
-                      "type": "string"
-                    },
-                    "payload": {
-                      "$ref": "#/components/schemas/webssh.Credential"
-                    },
-                    "success": {
-                      "description": "请求是否成功",
-                      "type": "boolean"
-                    }
-                  },
-                  "type": "object"
-                }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "summary": "获取 SSH 凭据详情",
-        "tags": [
-          "ssh"
-        ]
-      },
-      "put": {
-        "operationId": "put_ssh_credential_id",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/webssh.CredentialUpsertRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "message": {
-                      "description": "提示信息",
-                      "type": "string"
-                    },
-                    "payload": {
-                      "$ref": "#/components/schemas/webssh.Credential"
-                    },
-                    "success": {
-                      "description": "请求是否成功",
-                      "type": "boolean"
-                    }
-                  },
-                  "type": "object"
-                }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "summary": "更新 SSH 凭据",
-        "tags": [
-          "ssh"
-        ]
-      }
-    },
-    "/ssh/credentials": {
-      "get": {
-        "operationId": "get_ssh_credentials",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "message": {
-                      "description": "提示信息",
-                      "type": "string"
-                    },
-                    "payload": {
-                      "items": {
-                        "$ref": "#/components/schemas/webssh.Credential"
-                      },
-                      "type": "array"
-                    },
-                    "success": {
-                      "description": "请求是否成功",
-                      "type": "boolean"
-                    }
-                  },
-                  "type": "object"
-                }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "summary": "查询 SSH 凭据列表",
-        "tags": [
-          "ssh"
-        ]
-      }
-    },
-    "/ssh/host": {
-      "post": {
-        "operationId": "post_ssh_host",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/webssh.HostUpsertRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "message": {
-                      "description": "提示信息",
-                      "type": "string"
-                    },
-                    "payload": {
-                      "$ref": "#/components/schemas/webssh.Host"
-                    },
-                    "success": {
-                      "description": "请求是否成功",
-                      "type": "boolean"
-                    }
-                  },
-                  "type": "object"
-                }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "summary": "添加 SSH 主机",
-        "tags": [
-          "ssh"
-        ]
-      }
-    },
-    "/ssh/host/{id}": {
-      "delete": {
-        "operationId": "delete_ssh_host_id",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIResponse"
-                }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "summary": "删除 SSH 主机",
-        "tags": [
-          "ssh"
-        ]
-      },
-      "get": {
-        "operationId": "get_ssh_host_id",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "message": {
-                      "description": "提示信息",
-                      "type": "string"
-                    },
-                    "payload": {
-                      "$ref": "#/components/schemas/webssh.Host"
-                    },
-                    "success": {
-                      "description": "请求是否成功",
-                      "type": "boolean"
-                    }
-                  },
-                  "type": "object"
-                }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "summary": "获取 SSH 主机详情",
-        "tags": [
-          "ssh"
-        ]
-      },
-      "put": {
-        "operationId": "put_ssh_host_id",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/webssh.HostUpsertRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "message": {
-                      "description": "提示信息",
-                      "type": "string"
-                    },
-                    "payload": {
-                      "$ref": "#/components/schemas/webssh.Host"
-                    },
-                    "success": {
-                      "description": "请求是否成功",
-                      "type": "boolean"
-                    }
-                  },
-                  "type": "object"
-                }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "summary": "更新 SSH 主机",
-        "tags": [
-          "ssh"
-        ]
-      }
-    },
-    "/ssh/hosts": {
-      "get": {
-        "operationId": "get_ssh_hosts",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "message": {
-                      "description": "提示信息",
-                      "type": "string"
-                    },
-                    "payload": {
-                      "items": {
-                        "$ref": "#/components/schemas/webssh.Host"
-                      },
-                      "type": "array"
-                    },
-                    "success": {
-                      "description": "请求是否成功",
-                      "type": "boolean"
-                    }
-                  },
-                  "type": "object"
-                }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "summary": "查询 SSH 主机列表",
-        "tags": [
-          "ssh"
-        ]
-      }
-    },
-    "/ssh/to/{id}": {
-      "get": {
-        "description": "[WebSocket] 打开 SSH 终端",
-        "operationId": "get_ssh_to_id",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIResponse"
-                }
-              }
-            },
-            "description": "成功"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          },
-          {
-            "QueryTokenAuth": []
-          }
-        ],
-        "summary": "打开 SSH 终端",
-        "tags": [
-          "ssh"
         ]
       }
     },
@@ -12861,7 +12861,155 @@
         ],
         "type": "object"
       },
-      "ssh.websshSFTPChmod": {
+      "remote.Credential": {
+        "properties": {
+          "authType": {
+            "description": "认证类型：\"password\" | \"privateKey\" | \"\"",
+            "type": "string"
+          },
+          "description": {
+            "description": "凭据描述",
+            "type": "string"
+          },
+          "domain": {
+            "description": "domain",
+            "type": "string"
+          },
+          "id": {
+            "description": "凭据 ID（自动生成）",
+            "type": "string"
+          },
+          "name": {
+            "description": "凭据名称",
+            "type": "string"
+          },
+          "protocol": {
+            "description": "protocol",
+            "type": "string"
+          },
+          "user": {
+            "description": "用户名",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "remote.CredentialUpsertRequest": {
+        "properties": {
+          "description": {
+            "description": "凭据描述",
+            "type": "string"
+          },
+          "domain": {
+            "description": "domain",
+            "type": "string"
+          },
+          "name": {
+            "description": "凭据名称",
+            "type": "string"
+          },
+          "password": {
+            "description": "密码（与 privateKey 二选一）",
+            "type": "string"
+          },
+          "privateKey": {
+            "description": "私钥（与 password 二选一）",
+            "type": "string"
+          },
+          "protocol": {
+            "description": "protocol",
+            "type": "string"
+          },
+          "user": {
+            "description": "用户名",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "user"
+        ],
+        "type": "object"
+      },
+      "remote.Host": {
+        "properties": {
+          "addr": {
+            "description": "主机地址（host 或 host:port，SSH 默认 22，RDP 默认 3389）",
+            "type": "string"
+          },
+          "credentialId": {
+            "description": "引用的凭据 ID",
+            "type": "string"
+          },
+          "credentialName": {
+            "description": "凭据名称（只读，展示用）",
+            "type": "string"
+          },
+          "description": {
+            "description": "主机描述",
+            "type": "string"
+          },
+          "id": {
+            "description": "主机 ID（自动生成）",
+            "type": "string"
+          },
+          "name": {
+            "description": "主机名称",
+            "type": "string"
+          },
+          "protocol": {
+            "description": "protocol",
+            "type": "string"
+          },
+          "user": {
+            "description": "用户名（绑定凭据时为保存时的凭据用户名快照）",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "remote.HostUpsertRequest": {
+        "properties": {
+          "addr": {
+            "description": "主机地址（host 或 host:port，SSH 默认 22，RDP 默认 3389）",
+            "type": "string"
+          },
+          "credentialId": {
+            "description": "引用的凭据 ID（优先于下方认证字段）",
+            "type": "string"
+          },
+          "description": {
+            "description": "主机描述",
+            "type": "string"
+          },
+          "name": {
+            "description": "主机名称",
+            "type": "string"
+          },
+          "password": {
+            "description": "密码（credentialId 为空时使用）",
+            "type": "string"
+          },
+          "privateKey": {
+            "description": "私钥（credentialId 为空时使用）",
+            "type": "string"
+          },
+          "protocol": {
+            "description": "protocol",
+            "type": "string"
+          },
+          "user": {
+            "description": "用户名（credentialId 为空时使用）",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "addr"
+        ],
+        "type": "object"
+      },
+      "remote.remoteSFTPChmod": {
         "properties": {
           "mode": {
             "description": "权限模式，如 \"0755\", \"0644\"",
@@ -12878,7 +13026,7 @@
         ],
         "type": "object"
       },
-      "ssh.websshSFTPChown": {
+      "remote.remoteSFTPChown": {
         "properties": {
           "gid": {
             "description": "新所属组 ID",
@@ -12900,7 +13048,7 @@
         ],
         "type": "object"
       },
-      "ssh.websshSFTPMkdir": {
+      "remote.remoteSFTPMkdir": {
         "properties": {
           "path": {
             "description": "要创建的目录路径",
@@ -12912,7 +13060,7 @@
         ],
         "type": "object"
       },
-      "ssh.websshSFTPRename": {
+      "remote.remoteSFTPRename": {
         "properties": {
           "newPath": {
             "description": "新路径",
@@ -13751,154 +13899,6 @@
             "type": "string"
           }
         },
-        "type": "object"
-      },
-      "webssh.Credential": {
-        "properties": {
-          "authType": {
-            "description": "认证类型：\"password\" | \"privateKey\" | \"\"",
-            "type": "string"
-          },
-          "description": {
-            "description": "凭据描述",
-            "type": "string"
-          },
-          "domain": {
-            "description": "domain",
-            "type": "string"
-          },
-          "id": {
-            "description": "凭据 ID（自动生成）",
-            "type": "string"
-          },
-          "name": {
-            "description": "凭据名称",
-            "type": "string"
-          },
-          "protocol": {
-            "description": "protocol",
-            "type": "string"
-          },
-          "user": {
-            "description": "用户名",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "webssh.CredentialUpsertRequest": {
-        "properties": {
-          "description": {
-            "description": "凭据描述",
-            "type": "string"
-          },
-          "domain": {
-            "description": "domain",
-            "type": "string"
-          },
-          "name": {
-            "description": "凭据名称",
-            "type": "string"
-          },
-          "password": {
-            "description": "密码（与 privateKey 二选一）",
-            "type": "string"
-          },
-          "privateKey": {
-            "description": "私钥（与 password 二选一）",
-            "type": "string"
-          },
-          "protocol": {
-            "description": "protocol",
-            "type": "string"
-          },
-          "user": {
-            "description": "用户名",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "user"
-        ],
-        "type": "object"
-      },
-      "webssh.Host": {
-        "properties": {
-          "addr": {
-            "description": "主机地址（host 或 host:port，端口缺省 22）",
-            "type": "string"
-          },
-          "credentialId": {
-            "description": "引用的凭据 ID",
-            "type": "string"
-          },
-          "credentialName": {
-            "description": "凭据名称（只读，展示用）",
-            "type": "string"
-          },
-          "description": {
-            "description": "主机描述",
-            "type": "string"
-          },
-          "id": {
-            "description": "主机 ID（自动生成）",
-            "type": "string"
-          },
-          "name": {
-            "description": "主机名称",
-            "type": "string"
-          },
-          "protocol": {
-            "description": "protocol",
-            "type": "string"
-          },
-          "user": {
-            "description": "用户名（绑定凭据时为保存时的凭据用户名快照）",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "webssh.HostUpsertRequest": {
-        "properties": {
-          "addr": {
-            "description": "主机地址（host 或 host:port，端口缺省 22）",
-            "type": "string"
-          },
-          "credentialId": {
-            "description": "引用的凭据 ID（优先于下方认证字段）",
-            "type": "string"
-          },
-          "description": {
-            "description": "主机描述",
-            "type": "string"
-          },
-          "name": {
-            "description": "主机名称",
-            "type": "string"
-          },
-          "password": {
-            "description": "密码（credentialId 为空时使用）",
-            "type": "string"
-          },
-          "privateKey": {
-            "description": "私钥（credentialId 为空时使用）",
-            "type": "string"
-          },
-          "protocol": {
-            "description": "protocol",
-            "type": "string"
-          },
-          "user": {
-            "description": "用户名（credentialId 为空时使用）",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "addr"
-        ],
         "type": "object"
       }
     },

@@ -14,7 +14,7 @@ webview/src/
 ├── main.ts                 入口：createPinia() → portal = usePortal() → 注入路由守卫
 ├── router/index.ts         路由表与守卫
 ├── views/<模块>/           页面，按后端模块分目录：docker / swarm / apisix / caddy /
-│                           compose / cron / local / node / overview / ssh / system / account
+│                           compose / cron / local / node / overview / remote / system / account
 ├── component/              跨页复用组件：modal.vue（BaseModal）、page-search.vue、
 │                           toggle-card.vue、confirm.vue、dropdown.vue、combobox.vue、
 │                           option-multi-select.vue、icon-select.vue、node-switcher.vue、
@@ -26,7 +26,7 @@ webview/src/
 │   ├── client.ts           axios 实例（http / httpBlob）、HttpClient 接口与 APIResponse<T>（响应拦截器已解包）
 │   ├── types.ts            统一 `export *`
 │   └── types/<域>.ts       按域拆分的类型：docker / swarm / apisix / caddy / compose /
-│                           cron / system / account / overview / filer / ssh / local / node
+│                           cron / system / account / overview / filer / remote / local / node
 ├── helper/                 通用函数：format.ts（含 POLL_INTERVAL）、monitor.ts、chart.ts、
 │                           dom.ts、file.ts、node.ts、portmap.ts、theme.ts、webauthn.ts、log.ts、
 │                           apisix.ts、oidc.ts、copilot/
@@ -82,7 +82,7 @@ webview/src/
 
 ### 1.4 类型定义与命名（强制）
 
-`service/types/` 按域拆分（`docker`、`swarm`、`apisix`、`caddy`、`compose`、`cron`、`system`、`account`、`overview`、`filer`、`ssh`、`local`、`node`），`service/types.ts` 统一 `export *` 导出
+`service/types/` 按域拆分（`docker`、`swarm`、`apisix`、`caddy`、`compose`、`cron`、`system`、`account`、`overview`、`filer`、`remote`、`local`、`node`），`service/types.ts` 统一 `export *` 导出
 
 | 场景 | 命名 | 示例 |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ webview/src/
 | 状态切换 | `domainResourceStatus/StatusPatch(id, status)` | `apisixRouteStatus(id, 0)`、`cronJobStatusPatch(id, enabled)` |
 | 统计/日志 | `domainResourceStats/Logs(id)` | `dockerContainerStats(id)`、`cronJobLogs(id)` |
 
-- **域名前缀**：`docker`、`swarm`、`apisix`、`caddy`、`account`、`system`、`filer`、`compose`、`cron`、`local`、`node`、`ssh`
+- **域名前缀**：`docker`、`swarm`、`apisix`、`caddy`、`account`、`system`、`filer`、`compose`、`cron`、`local`、`node`、`remote`
 - **资源名**：单数形式
 - **分组注释**：`// ==================== XXXX 相关 ====================`
 

@@ -53,32 +53,32 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Shell 终端', permissions: ['GET /api/shell'] }
   },
   {
-    path: '/ssh',
-    name: 'ssh',
-    redirect: '/ssh/hosts'
+    path: '/remote',
+    name: 'remote',
+    redirect: '/remote/hosts'
   },
   {
-    path: '/ssh/hosts',
-    name: 'ssh-hosts',
-    component: () => import('@/views/ssh/hosts.vue'),
+    path: '/remote/hosts',
+    name: 'remote-hosts',
+    component: () => import('@/views/remote/hosts.vue'),
     meta: { title: '主机连接' }
   },
   {
-    path: '/ssh/host/:id/rdp',
+    path: '/remote/host/:id/rdp',
     name: 'rdp-client',
-    component: () => import('@/views/ssh/desktop.vue'),
-    meta: { title: '远程桌面', permissions: ['GET /api/rdp/to/:id'] }
+    component: () => import('@/views/remote/rdp.vue'),
+    meta: { title: '远程桌面', permissions: ['GET /api/remote/rdp/:id'] }
   },
   {
-    path: '/ssh/host/:id',
+    path: '/remote/host/:id/ssh',
     name: 'ssh-client',
-    component: () => import('@/views/ssh/client.vue'),
+    component: () => import('@/views/remote/ssh.vue'),
     meta: { title: 'SSH 客户端' }
   },
   {
-    path: '/ssh/credentials',
-    name: 'ssh-credentials',
-    component: () => import('@/views/ssh/credentials.vue'),
+    path: '/remote/credentials',
+    name: 'remote-credentials',
+    component: () => import('@/views/remote/credentials.vue'),
     meta: { title: '认证凭据' }
   },
   {

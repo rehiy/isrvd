@@ -4,6 +4,8 @@
 
 **权限格式**：`<METHOD> /api/<模块>/<路由>`（如 `GET /api/docker/containers`、`POST /api/compose/docker`）
 
+旧 `/api/ssh/*` 和 `/api/sftp/*` 权限条目不自动扩展到新远程管理路由；升级后按需重新授予 `/api/remote/*` 的对应权限。
+
 **前端权限判断**：使用 `portal.hasPerm('<METHOD> /api/<路由>')` 控制按钮/操作的显示
 
 > 留空 = 无 `AccessPerm` 路由权限；具体可用路由可在登录后通过 `GET /api/account/routes` 获取。下表列出主要权限点示例。
@@ -25,7 +27,7 @@
 | 匿名（`AccessAnon`） | `GET /api/overview/bootstrap`、`POST /api/account/login`、`POST /api/account/passkey/login/begin`、`POST /api/account/passkey/login/finish`、`GET /api/account/oidc/login`、`GET /api/account/oidc/callback`、`POST /api/account/oidc/exchange` |
 | 登录即可（`AccessAuth`） | `PUT /api/account/password`、`GET /api/account/routes`、`GET /api/copilot/catalog`、`GET /api/cron/types` |
 
-可用 `?token=` 认证的路由：WebSocket 升级请求，以及声明了 `QueryToken` 的 `GET` 路由（`/api/filer/download`、`/api/docker/container/:id/logs`、`/api/docker/container/:id/file/download`、`/api/swarm/service/:id/logs`、`/api/sftp/:id/download`、`/api/ssh/to/:id`、`/api/rdp/to/:id`）；其余请求必须使用 `Authorization` 头。凭据通过认证后，仍需持有相应的路由权限。
+可用 `?token=` 认证的路由：WebSocket 升级请求，以及声明了 `QueryToken` 的 `GET` 路由（`/api/filer/download`、`/api/docker/container/:id/logs`、`/api/docker/container/:id/file/download`、`/api/swarm/service/:id/logs`、`/api/remote/sftp/:id/download`、`/api/remote/ssh/:id`、`/api/remote/rdp/:id`）；其余请求必须使用 `Authorization` 头。凭据通过认证后，仍需持有相应的路由权限。
 
 ## 权限点参考
 
@@ -73,12 +75,12 @@
 | `shell` | `GET /api/shell` | Web 终端 |
 | `local` | `GET /api/local/processes` | 本机进程（列出进程） |
 | `local` | `POST /api/local/process/:pid/kill` | 本机进程（终止进程） |
-| `ssh` | `GET /api/ssh/hosts` | SSH 远程管理（列出主机） |
-| `ssh` | `GET /api/ssh/credentials` | SSH 远程管理（列出凭据） |
-| `ssh` | `POST /api/ssh/host` | SSH 远程管理（添加主机） |
-| `ssh` | `GET /api/rdp/to/:id` | 打开已配置的 RDP 桌面 |
-| `ssh` | `GET /api/ssh/to/:id` | SSH 远程管理（连接终端） |
-| `ssh` | `GET /api/sftp/:id/ls` | SSH 远程管理（SFTP 列出目录） |
+| `remote` | `GET /api/remote/hosts` | 远程管理（列出主机） |
+| `remote` | `GET /api/remote/credentials` | 远程管理（列出凭据） |
+| `remote` | `POST /api/remote/host` | 远程管理（添加主机） |
+| `remote` | `GET /api/remote/rdp/:id` | 打开已配置的 RDP 桌面 |
+| `remote` | `GET /api/remote/ssh/:id` | SSH 远程管理（连接终端） |
+| `remote` | `GET /api/remote/sftp/:id/ls` | SSH 远程管理（SFTP 列出目录） |
 | `copilot` | `POST /api/copilot/agui` | AI 助手（AG-UI 协议对话） |
 | `cron` | `GET /api/cron/jobs` | 计划任务（列出） |
 | `monitor` | `GET /api/monitor/apisix` | APISIX 最新监控采样与历史（独立于管理与指标出口权限） |

@@ -38,19 +38,19 @@ func newAccountHandlerApp(t *testing.T) *App {
 
 func TestAccountLoginAndPasswordHandlers(t *testing.T) {
 	app := newAccountHandlerApp(t)
-	callWebssh(t, app, app.accountLogin, http.MethodPost, "/api/account/login", `{}`, nil, http.StatusBadRequest, "")
-	callWebssh(t, app, app.accountLogin, http.MethodPost, "/api/account/login", `{"username":"member","password":"wrong"}`, nil, http.StatusUnauthorized, "用户名或密码错误")
-	callWebssh(t, app, app.accountLogin, http.MethodPost, "/api/account/login", `{"username":"member","password":"secret"}`, nil, http.StatusOK, "登录成功")
+	callBehaviorHandler(t, app.accountLogin, http.MethodPost, "/api/account/login", `{}`, nil, http.StatusBadRequest, "")
+	callBehaviorHandler(t, app.accountLogin, http.MethodPost, "/api/account/login", `{"username":"member","password":"wrong"}`, nil, http.StatusUnauthorized, "用户名或密码错误")
+	callBehaviorHandler(t, app.accountLogin, http.MethodPost, "/api/account/login", `{"username":"member","password":"secret"}`, nil, http.StatusOK, "登录成功")
 
-	callWebssh(t, app, app.accountPasswordChange, http.MethodPut, "/api/account/password", `{}`, nil, http.StatusBadRequest, "")
-	callWebssh(t, app, app.accountPasswordChange, http.MethodPut, "/api/account/password", `{"oldPassword":"wrong","newPassword":"fresh1"}`, nil, http.StatusBadRequest, "原密码错误")
-	callWebssh(t, app, app.accountPasswordChange, http.MethodPut, "/api/account/password", `{"oldPassword":"secret","newPassword":"fresh1"}`, nil, http.StatusOK, "密码修改成功")
-	callWebssh(t, app, app.accountLogin, http.MethodPost, "/api/account/login", `{"username":"member","password":"fresh1"}`, nil, http.StatusOK, "登录成功")
+	callBehaviorHandler(t, app.accountPasswordChange, http.MethodPut, "/api/account/password", `{}`, nil, http.StatusBadRequest, "")
+	callBehaviorHandler(t, app.accountPasswordChange, http.MethodPut, "/api/account/password", `{"oldPassword":"wrong","newPassword":"fresh1"}`, nil, http.StatusBadRequest, "原密码错误")
+	callBehaviorHandler(t, app.accountPasswordChange, http.MethodPut, "/api/account/password", `{"oldPassword":"secret","newPassword":"fresh1"}`, nil, http.StatusOK, "密码修改成功")
+	callBehaviorHandler(t, app.accountLogin, http.MethodPost, "/api/account/login", `{"username":"member","password":"fresh1"}`, nil, http.StatusOK, "登录成功")
 }
 
 func TestAccountTOTPHandlerFlow(t *testing.T) {
 	app := newAccountHandlerApp(t)
-	callWebssh(t, app, app.accountTwoFactorStatus, http.MethodGet, "/api/account/2fa/status", nil, nil, http.StatusOK, "enabled")
+	callBehaviorHandler(t, app.accountTwoFactorStatus, http.MethodGet, "/api/account/2fa/status", nil, nil, http.StatusOK, "enabled")
 
 	c, w := caddyJSONContext(t, http.MethodPost, "/api/account/2fa/totp/begin", nil)
 	app.accountTOTPBegin(c)
@@ -67,27 +67,27 @@ func TestAccountTOTPHandlerFlow(t *testing.T) {
 	}
 	code := secure.TOTPCode(secret, time.Now().Unix()/30)
 
-	callWebssh(t, app, app.accountTOTPEnable, http.MethodPost, "/api/account/2fa/totp/enable", `{}`, nil, http.StatusBadRequest, "")
-	callWebssh(t, app, app.accountTOTPEnable, http.MethodPost, "/api/account/2fa/totp/enable", `{"secret":"`+secret+`","code":"000000"}`, nil, http.StatusBadRequest, "验证码无效")
-	callWebssh(t, app, app.accountTOTPEnable, http.MethodPost, "/api/account/2fa/totp/enable", `{"secret":"`+secret+`","code":"`+code+`"}`, nil, http.StatusOK, "TOTP 二次验证已启用")
-	callWebssh(t, app, app.accountTwoFactorStatus, http.MethodGet, "/api/account/2fa/status", nil, nil, http.StatusOK, `"enabled":true`)
-	callWebssh(t, app, app.accountLogin, http.MethodPost, "/api/account/login", `{"username":"member","password":"secret"}`, nil, http.StatusOK, "twoFactorRequired")
-	callWebssh(t, app, app.accountLogin, http.MethodPost, "/api/account/login", `{"username":"member","password":"secret","totpCode":"`+code+`"}`, nil, http.StatusOK, "登录成功")
+	callBehaviorHandler(t, app.accountTOTPEnable, http.MethodPost, "/api/account/2fa/totp/enable", `{}`, nil, http.StatusBadRequest, "")
+	callBehaviorHandler(t, app.accountTOTPEnable, http.MethodPost, "/api/account/2fa/totp/enable", `{"secret":"`+secret+`","code":"000000"}`, nil, http.StatusBadRequest, "验证码无效")
+	callBehaviorHandler(t, app.accountTOTPEnable, http.MethodPost, "/api/account/2fa/totp/enable", `{"secret":"`+secret+`","code":"`+code+`"}`, nil, http.StatusOK, "TOTP 二次验证已启用")
+	callBehaviorHandler(t, app.accountTwoFactorStatus, http.MethodGet, "/api/account/2fa/status", nil, nil, http.StatusOK, `"enabled":true`)
+	callBehaviorHandler(t, app.accountLogin, http.MethodPost, "/api/account/login", `{"username":"member","password":"secret"}`, nil, http.StatusOK, "twoFactorRequired")
+	callBehaviorHandler(t, app.accountLogin, http.MethodPost, "/api/account/login", `{"username":"member","password":"secret","totpCode":"`+code+`"}`, nil, http.StatusOK, "登录成功")
 
-	callWebssh(t, app, app.accountTOTPDisable, http.MethodPost, "/api/account/2fa/totp/disable", `{}`, nil, http.StatusBadRequest, "")
-	callWebssh(t, app, app.accountTOTPDisable, http.MethodPost, "/api/account/2fa/totp/disable", `{"code":"000000"}`, nil, http.StatusBadRequest, "验证码无效")
-	callWebssh(t, app, app.accountTOTPDisable, http.MethodPost, "/api/account/2fa/totp/disable", `{"code":"`+code+`"}`, nil, http.StatusOK, "TOTP 二次验证已禁用")
+	callBehaviorHandler(t, app.accountTOTPDisable, http.MethodPost, "/api/account/2fa/totp/disable", `{}`, nil, http.StatusBadRequest, "")
+	callBehaviorHandler(t, app.accountTOTPDisable, http.MethodPost, "/api/account/2fa/totp/disable", `{"code":"000000"}`, nil, http.StatusBadRequest, "验证码无效")
+	callBehaviorHandler(t, app.accountTOTPDisable, http.MethodPost, "/api/account/2fa/totp/disable", `{"code":"`+code+`"}`, nil, http.StatusOK, "TOTP 二次验证已禁用")
 }
 
 func TestAccountMemberHandlerSuccessPaths(t *testing.T) {
 	app := newAccountHandlerApp(t)
-	callWebssh(t, app, app.accountMemberCreate, http.MethodPost, "/api/account/member", `{"username":"newbie","password":"password1"}`, nil, http.StatusOK, "成员添加成功")
-	callWebssh(t, app, app.accountMemberCreate, http.MethodPost, "/api/account/member", `{"username":"newbie","password":"password1"}`, nil, http.StatusBadRequest, "")
+	callBehaviorHandler(t, app.accountMemberCreate, http.MethodPost, "/api/account/member", `{"username":"newbie","password":"password1"}`, nil, http.StatusOK, "成员添加成功")
+	callBehaviorHandler(t, app.accountMemberCreate, http.MethodPost, "/api/account/member", `{"username":"newbie","password":"password1"}`, nil, http.StatusBadRequest, "")
 	params := gin.Params{{Key: "username", Value: "newbie"}}
-	callWebssh(t, app, app.accountMemberUpdate, http.MethodPut, "/api/account/member/newbie", `{"description":"updated"}`, params, http.StatusOK, "成员更新成功")
-	callWebssh(t, app, app.accountMemberUpdate, http.MethodPut, "/api/account/member/missing", `{"description":"updated"}`, gin.Params{{Key: "username", Value: "missing"}}, http.StatusNotFound, "")
-	callWebssh(t, app, app.accountMemberDelete, http.MethodDelete, "/api/account/member/newbie", nil, params, http.StatusOK, "成员删除成功")
-	callWebssh(t, app, app.accountMemberDelete, http.MethodDelete, "/api/account/member/newbie", nil, params, http.StatusNotFound, "")
+	callBehaviorHandler(t, app.accountMemberUpdate, http.MethodPut, "/api/account/member/newbie", `{"description":"updated"}`, params, http.StatusOK, "成员更新成功")
+	callBehaviorHandler(t, app.accountMemberUpdate, http.MethodPut, "/api/account/member/missing", `{"description":"updated"}`, gin.Params{{Key: "username", Value: "missing"}}, http.StatusNotFound, "")
+	callBehaviorHandler(t, app.accountMemberDelete, http.MethodDelete, "/api/account/member/newbie", nil, params, http.StatusOK, "成员删除成功")
+	callBehaviorHandler(t, app.accountMemberDelete, http.MethodDelete, "/api/account/member/newbie", nil, params, http.StatusNotFound, "")
 }
 
 func TestAccountPasskeyCredentialHandlerSuccessPaths(t *testing.T) {
@@ -100,12 +100,12 @@ func TestAccountPasskeyCredentialHandlerSuccessPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	params := gin.Params{{Key: "id", Value: credentialID}}
-	callWebssh(t, app, app.accountPasskeyList, http.MethodGet, "/api/account/passkey/credentials", nil, nil, http.StatusOK, credentialID)
-	callWebssh(t, app, app.accountPasskeyRename, http.MethodPut, "/api/account/passkey/credential/"+credentialID, `{}`, params, http.StatusBadRequest, "")
-	callWebssh(t, app, app.accountPasskeyRename, http.MethodPut, "/api/account/passkey/credential/"+credentialID, `{"displayName":"renamed"}`, params, http.StatusOK, "凭证重命名成功")
-	callWebssh(t, app, app.accountPasskeyRename, http.MethodPut, "/api/account/passkey/credential/missing", `{"displayName":"x"}`, gin.Params{{Key: "id", Value: "missing"}}, http.StatusNotFound, "")
-	callWebssh(t, app, app.accountPasskeyDelete, http.MethodDelete, "/api/account/passkey/credential/"+credentialID, nil, params, http.StatusOK, "凭证删除成功")
-	callWebssh(t, app, app.accountPasskeyDelete, http.MethodDelete, "/api/account/passkey/credential/"+credentialID, nil, params, http.StatusNotFound, "")
+	callBehaviorHandler(t, app.accountPasskeyList, http.MethodGet, "/api/account/passkey/credentials", nil, nil, http.StatusOK, credentialID)
+	callBehaviorHandler(t, app.accountPasskeyRename, http.MethodPut, "/api/account/passkey/credential/"+credentialID, `{}`, params, http.StatusBadRequest, "")
+	callBehaviorHandler(t, app.accountPasskeyRename, http.MethodPut, "/api/account/passkey/credential/"+credentialID, `{"displayName":"renamed"}`, params, http.StatusOK, "凭证重命名成功")
+	callBehaviorHandler(t, app.accountPasskeyRename, http.MethodPut, "/api/account/passkey/credential/missing", `{"displayName":"x"}`, gin.Params{{Key: "id", Value: "missing"}}, http.StatusNotFound, "")
+	callBehaviorHandler(t, app.accountPasskeyDelete, http.MethodDelete, "/api/account/passkey/credential/"+credentialID, nil, params, http.StatusOK, "凭证删除成功")
+	callBehaviorHandler(t, app.accountPasskeyDelete, http.MethodDelete, "/api/account/passkey/credential/"+credentialID, nil, params, http.StatusNotFound, "")
 }
 
 func TestAccountPasskeyHandlerErrorPaths(t *testing.T) {
@@ -132,7 +132,7 @@ func TestAccountPasskeyHandlerErrorPaths(t *testing.T) {
 		{name: "oidc exchange", handler: app.accountOIDCExchange, method: http.MethodPost, target: "/api/account/oidc/exchange", body: `{"code":"invalid"}`, status: http.StatusBadRequest},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			callWebssh(t, app, tt.handler, tt.method, tt.target, tt.body, nil, tt.status, tt.message)
+			callBehaviorHandler(t, tt.handler, tt.method, tt.target, tt.body, nil, tt.status, tt.message)
 		})
 	}
 }

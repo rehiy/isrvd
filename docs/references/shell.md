@@ -2,7 +2,7 @@
 
 ## 概述
 
-Shell 模块提供 Web 终端功能，允许通过浏览器直接访问 isrvd 服务器本地的 Shell。与 WebSSH 不同，Shell 终端直接运行在 isrvd 服务器上，无需配置远程主机。
+Shell 模块提供 Web 终端功能，允许通过浏览器直接访问 isrvd 服务器本地的 Shell。与 SSH 远程终端 不同，Shell 终端直接运行在 isrvd 服务器上，无需配置远程主机。
 
 ---
 
@@ -39,7 +39,7 @@ wscat -c "ws://<HOST>/api/shell?token=$TOKEN&shell=bash"
 
 ## 浏览器复制与粘贴
 
-本机 Shell、WebSSH 和 Docker 容器终端共用以下快捷键规则（需先点击终端获取焦点）：
+本机 Shell、SSH 远程终端 和 Docker 容器终端共用以下快捷键规则（需先点击终端获取焦点）：
 
 | 快捷键 | 行为 |
 |--------|------|
@@ -60,13 +60,13 @@ wscat -c "ws://<HOST>/api/shell?token=$TOKEN&shell=bash"
 
 ---
 
-## 与 WebSSH 的区别
+## 与 SSH 远程终端 的区别
 
-| 特性 | Shell | WebSSH |
+| 特性 | Shell | SSH 远程终端 |
 |------|-------|--------|
 | 连接目标 | isrvd 服务器本地 | 远程 SSH 主机 |
 | 配置要求 | 无（开箱即用） | 需配置 SSH 主机 |
 | 认证方式 | isrvd JWT | SSH 密码/私钥 |
 | 适用场景 | 服务器本地管理 | 远程服务器管理 |
-| WebSocket 路径 | `/api/shell` | `/api/ssh/to/<ID>` |
-| 文件管理 | `/api/filer/*`（本地） | `/api/sftp/:id/*`（远程） |
+| WebSocket 路径 | `/api/shell` | `/api/remote/ssh/<ID>` |
+| 文件管理 | `/api/filer/*`（本地） | `/api/remote/sftp/:id/*`（远程） |

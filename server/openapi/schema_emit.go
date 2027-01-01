@@ -57,7 +57,7 @@ var externalSchemas = map[string]map[string]any{
 		},
 	},
 	// github.com/rehiy/libgo/webssh.ListResult
-	"webssh.SFTPListResult": {
+	"remote.SFTPListResult": {
 		"type": "object",
 		"properties": map[string]any{
 			"path": map[string]any{"type": "string", "description": "实际目录路径"},

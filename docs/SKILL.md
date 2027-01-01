@@ -88,8 +88,8 @@ Bash 版可在 selector 位置传 `--raw`（例如 `isrvd_post "/copilot/agui" '
 | 系统 | [references/system/account.md](references/system/account.md) | 登录、成员管理、API Token |
 | 系统 | [references/system/filer.md](references/system/filer.md) | 文件管理、上传下载、压缩解压 |
 | 系统 | [references/system/cron.md](references/system/cron.md) | 计划任务 |
-| SSH | [references/ssh/hosts.md](references/ssh/hosts.md) | SSH 主机/凭据管理、SSH 终端 |
-| SSH | [references/ssh/sftp.md](references/ssh/sftp.md) | SFTP 远程文件管理 |
+| 远程管理 | [references/remote/hosts.md](references/remote/hosts.md) | 主机/凭据管理、SSH 终端与 RDP 桌面 |
+| 远程管理 | [references/remote/sftp.md](references/remote/sftp.md) | SFTP 远程文件管理 |
 | 节点 | [references/node/nodes.md](references/node/nodes.md) | 集中管理：通道状态与连接协商、创建节点与 token、接入/吊销/删除、端口转发（中控监听 TCP/UDP 端口并转发到节点）、以节点视角访问（仅 center 模式，按路由权限授权） |
 | 本机进程 | [references/local.md](references/local.md) | 进程列表、终止进程 |
 | 终端 | [references/shell.md](references/shell.md) | Web Shell（本地终端） |
@@ -158,8 +158,8 @@ Bash 版可在 selector 位置传 `--raw`（例如 `isrvd_post "/copilot/agui" '
     ├── 文件管理         → references/system/filer.md
     ├── 计划任务         → references/system/cron.md
     ├── 指标出口与状态；网关指标开关 → references/metrics.md（开关路由见 caddy/config.md、apisix/routes.md）
-    ├── SSH 主机管理     → references/ssh/hosts.md
-    ├── SFTP 远程文件    → references/ssh/sftp.md
+    ├── 远程主机管理     → references/remote/hosts.md
+    ├── SFTP 远程文件    → references/remote/sftp.md
     ├── 创建/接入/吊销受管节点 → references/node/nodes.md
     ├── 把节点端口转发到中控（TCP/UDP）→ references/node/nodes.md §配置端口转发
     ├── 操作某个受管节点 → references/node/nodes.md §以节点视角访问（API 根路径加 /n/<节点ID>）
@@ -167,8 +167,8 @@ Bash 版可在 selector 位置传 `--raw`（例如 `isrvd_post "/copilot/agui" '
     ├── 路由权限点/匿名路由 → permissions.md
     ├── GPU 监控         → gpu-monitoring.md
     ├── Shell 终端       → references/shell.md (GET /shell WebSocket)
-    ├── RDP 桌面        → references/ssh/hosts.md (GET /rdp/to/:id WebSocket)
-    └── WebSSH 终端     → references/ssh/hosts.md (GET /ssh/to/:id WebSocket)
+    ├── RDP 桌面        → references/remote/hosts.md (GET /remote/rdp/:id WebSocket)
+    └── SSH 终端     → references/remote/hosts.md (GET /remote/ssh/:id WebSocket)
 ```
 
 ---

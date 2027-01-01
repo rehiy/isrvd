@@ -7,14 +7,14 @@ import (
 )
 
 func TestHTTPChannel(t *testing.T) {
-	for _, path := range []string{"/filer/download", "/filer/upload", "/shell", "/ssh/to/id", "/rdp/to/id", "/docker/container/id/exec", "/sftp/id/read", "/docker/container/id/file/write", "/swarm/service/id/logs", "/docker/image/build", "/docker/image/pull", "/compose/docker/app/history"} {
+	for _, path := range []string{"/filer/download", "/filer/upload", "/shell", "/remote/ssh/id", "/remote/rdp/id", "/docker/container/id/exec", "/remote/sftp/id/read", "/docker/container/id/file/write", "/swarm/service/id/logs", "/docker/image/build", "/docker/image/pull", "/compose/docker/app/history"} {
 		for _, method := range []string{http.MethodGet, http.MethodPost} {
 			if HTTPChannel(httptest.NewRequest(method, "/api"+path, nil)) != Interactive {
 				t.Error(path)
 			}
 		}
 	}
-	for _, path := range []string{"/overview/bootstrap", "/overview/upgrade", "/overview/version", "/docker/containers", "/system/config"} {
+	for _, path := range []string{"/overview/bootstrap", "/overview/upgrade", "/overview/version", "/docker/containers", "/system/config", "/remote/hosts", "/remote/credentials"} {
 		r := httptest.NewRequest(http.MethodPost, "/api"+path, nil)
 		if HTTPChannel(r) != Control {
 			t.Error(path)

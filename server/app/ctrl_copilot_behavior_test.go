@@ -21,13 +21,13 @@ func newCopilotHandlerApp(t *testing.T) *App {
 
 func TestCopilotCatalogHandlerBranches(t *testing.T) {
 	app := newCopilotHandlerApp(t)
-	callWebssh(t, app, app.copilotCatalog, http.MethodGet, "/api/copilot/catalog", nil, nil, http.StatusServiceUnavailable, "OpenAPI")
+	callBehaviorHandler(t, app.copilotCatalog, http.MethodGet, "/api/copilot/catalog", nil, nil, http.StatusServiceUnavailable, "OpenAPI")
 	if err := app.copilotSvc.OpenAPILoad([]byte(minimalCopilotOpenAPI)); err != nil {
 		t.Fatal(err)
 	}
-	callWebssh(t, app, app.copilotCatalog, http.MethodGet, "/api/copilot/catalog", nil, nil, http.StatusOK, "docker")
-	callWebssh(t, app, app.copilotCatalog, http.MethodGet, "/api/copilot/catalog?tag=docker", nil, nil, http.StatusOK, "DockerContainerList")
-	callWebssh(t, app, app.copilotCatalog, http.MethodGet, "/api/copilot/catalog?path=/docker/containers&method=get", nil, nil, http.StatusOK, "列出容器")
+	callBehaviorHandler(t, app.copilotCatalog, http.MethodGet, "/api/copilot/catalog", nil, nil, http.StatusOK, "docker")
+	callBehaviorHandler(t, app.copilotCatalog, http.MethodGet, "/api/copilot/catalog?tag=docker", nil, nil, http.StatusOK, "DockerContainerList")
+	callBehaviorHandler(t, app.copilotCatalog, http.MethodGet, "/api/copilot/catalog?path=/docker/containers&method=get", nil, nil, http.StatusOK, "列出容器")
 	if routes := app.defineCopilotRoutes(); len(routes) != 2 || routes[0].Handler == nil {
 		t.Fatalf("copilot routes = %+v", routes)
 	}
@@ -61,14 +61,14 @@ func TestDecodeAGUIInputBranches(t *testing.T) {
 
 func TestCopilotAGUIHandlerBranches(t *testing.T) {
 	app := newCopilotHandlerApp(t)
-	callWebssh(t, app, app.copilotAGUI, http.MethodPost, "/api/copilot/agui", `[1,2]`, nil, http.StatusBadRequest, "请求体格式错误")
-	callWebssh(t, app, app.copilotAGUI, http.MethodPost, "/api/copilot/agui", `{}`, nil, http.StatusBadRequest, "缺少 runId")
+	callBehaviorHandler(t, app.copilotAGUI, http.MethodPost, "/api/copilot/agui", `[1,2]`, nil, http.StatusBadRequest, "请求体格式错误")
+	callBehaviorHandler(t, app.copilotAGUI, http.MethodPost, "/api/copilot/agui", `{}`, nil, http.StatusBadRequest, "缺少 runId")
 	cfg := *config.Current()
 	srv := *cfg.Server
 	srv.MaxUploadSize = 1024
 	cfg.Server = &srv
 	config.Publish(&cfg)
 	big := `{"runId":"r1","padding":"` + strings.Repeat("x", 4096) + `"}`
-	callWebssh(t, app, app.copilotAGUI, http.MethodPost, "/api/copilot/agui", big, nil, http.StatusRequestEntityTooLarge, "请求体过大")
-	callWebssh(t, app, app.copilotAGUI, http.MethodPost, "/api/copilot/agui", `{"runId":"r1","threadId":"t1"}`, nil, http.StatusOK, "RUN_ERROR")
+	callBehaviorHandler(t, app.copilotAGUI, http.MethodPost, "/api/copilot/agui", big, nil, http.StatusRequestEntityTooLarge, "请求体过大")
+	callBehaviorHandler(t, app.copilotAGUI, http.MethodPost, "/api/copilot/agui", `{"runId":"r1","threadId":"t1"}`, nil, http.StatusOK, "RUN_ERROR")
 }

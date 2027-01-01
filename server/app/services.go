@@ -28,17 +28,17 @@ import (
 	"isrvd/server/service/monitor"
 	"isrvd/server/service/notify"
 	"isrvd/server/service/overview"
+	"isrvd/server/service/remote"
 	"isrvd/server/service/shell"
 	"isrvd/server/service/swarm"
 	"isrvd/server/service/system"
-	"isrvd/server/service/webssh"
 )
 
 // serviceProbeTimeout 是探测单个外部服务的超时。
 const serviceProbeTimeout = 5 * time.Second
 
 // optionalModules 依赖外部服务、初始化失败时整体不可用的模块。
-var optionalModules = map[string]bool{"ssh": true, "apisix": true, "caddy": true, "docker": true, "swarm": true, "compose": true}
+var optionalModules = map[string]bool{"remote": true, "apisix": true, "caddy": true, "docker": true, "swarm": true, "compose": true}
 
 // serviceGeneration 持有启动或重载时一并安装的资源和不可变设置。
 type serviceGeneration struct {
@@ -63,7 +63,7 @@ type serviceGeneration struct {
 	cronSvc          *cron.Service
 	copilotSvc       *copilot.Service
 	shellSvc         *shell.Service
-	websshSvc        *webssh.Service
+	remoteSvc        *remote.Service
 }
 
 // availableServices 在发布变更前克隆，仅由生命周期循环写入。
@@ -118,10 +118,10 @@ func (app *App) startServices(previous *serviceGeneration) {
 	}
 
 	var err error
-	if g.websshSvc, err = webssh.NewService(); err != nil {
-		logman.Warn("WebSSH service unavailable", "error", err)
+	if g.remoteSvc, err = remote.NewService(); err != nil {
+		logman.Warn("Remote service unavailable", "error", err)
 	} else {
-		available.markReady("ssh", nil)
+		available.markReady("remote", nil)
 	}
 
 	dockerRaw := g.dockerSvc.Raw()

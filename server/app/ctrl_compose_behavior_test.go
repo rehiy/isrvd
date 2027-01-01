@@ -193,7 +193,7 @@ func TestComposeHandlerBranches(t *testing.T) {
 		{name: "swarm redeploy unavailable", handler: app.composeSwarmRedeploy, method: http.MethodPut, target: "/api/compose/swarm/demo", body: `{"envContent":"A=B"}`, params: valid, status: http.StatusInternalServerError, message: "Swarm 不可用"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			callWebssh(t, app, tt.handler, tt.method, tt.target, tt.body, tt.params, tt.status, tt.message)
+			callBehaviorHandler(t, tt.handler, tt.method, tt.target, tt.body, tt.params, tt.status, tt.message)
 		})
 	}
 
@@ -205,5 +205,5 @@ func TestComposeHandlerBranches(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, pkgCompose.ComposeFileName), []byte(content), 0644); err != nil {
 		t.Fatal(err)
 	}
-	callWebssh(t, app, app.composeDockerInspect, http.MethodGet, "/api/compose/docker/demo", nil, valid, http.StatusOK, "获取 compose 文件成功")
+	callBehaviorHandler(t, app.composeDockerInspect, http.MethodGet, "/api/compose/docker/demo", nil, valid, http.StatusOK, "获取 compose 文件成功")
 }

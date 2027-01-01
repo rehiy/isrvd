@@ -17,11 +17,11 @@ func (app *App) dockerContainerFileUpload(c *gin.Context) {
 	})
 }
 
-// websshSFTPUpload SFTP 上传文件
-func (app *App) websshSFTPUpload(c *gin.Context) {
+// remoteSFTPUpload SFTP 上传文件
+func (app *App) remoteSFTPUpload(c *gin.Context) {
 	id := c.Param("id")
 	uploadFileBatch(c, http.StatusBadRequest, func(dirPath, fileName string, file multipart.File, size int64) error {
-		return app.websshSvc.SFTPUpload(c.Request.Context(), id, dirPath, file, fileName, size)
+		return app.remoteSvc.SFTPUpload(c.Request.Context(), id, dirPath, file, fileName, size)
 	})
 }
 

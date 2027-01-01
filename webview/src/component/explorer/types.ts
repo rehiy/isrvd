@@ -3,7 +3,7 @@
  *
  * 使用方式：
  *   - 本地文件管理：适配器定义在 views/local/explorer.vue
- *   - SSH 文件管理：适配器定义在 views/ssh/widget/sftp-panel.vue
+ *   - SSH 文件管理：适配器定义在 views/remote/widget/sftp-panel.vue
  *
  * 两种适配器都实现 ExplorerAdapter 接口，由调用方构造后传给 ExplorerPanel。
  */
