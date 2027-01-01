@@ -27,6 +27,31 @@ class Socket {
 describe('RDP desktop', () => {
     const pinia = createPinia()
 
+    it('allows cancelling before the desktop connects', async () => {
+        fixture.bound = false
+        const socket = new Socket()
+        vi.stubGlobal('WebSocket', class { constructor() { return socket } })
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect: vi.fn() } as never)
+        const wrapper = mount(Desktop, {
+            global: { plugins: [pinia], mocks: { $route: { params: { id: 'fixture' } }, $t: (key: string) => key }, stubs: { RouterLink: true } }
+        })
+        try {
+            await flushPromises()
+            await wrapper.get('input[autocomplete="username"]').setValue('test-user')
+            await wrapper.get('input[type="password"]').setValue('test-password')
+            await wrapper.get('form').trigger('submit')
+            expect(wrapper.vm.busy).toBe(true)
+            await wrapper.get('form button[type="button"]').trigger('click')
+            expect(wrapper.vm.busy).toBe(false)
+            expect(wrapper.vm.password).toBe('')
+            expect(socket.onopen).toBeNull()
+            expect(socket.close).toHaveBeenCalledOnce()
+            expect(socket.send).not.toHaveBeenCalled()
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it.each([false, true])('draws frames and clears session state (bound: %s)', async bound => {
         fixture.bound = bound
         const socket = new Socket()

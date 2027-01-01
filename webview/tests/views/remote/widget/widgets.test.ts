@@ -22,12 +22,13 @@ describe('views/remote/widget', () => {
         })
         const { defaults } = http as unknown as AxiosInstance
         const originalAdapter = defaults.adapter
+        const credentials = [
+            { id: 'ssh', name: 'Linux', user: 'root', description: '' },
+            { id: 'rdp', protocol: 'rdp', name: 'Old desktop credential', user: 'demo', description: '' }
+        ]
         defaults.adapter = async config => ({
             config, status: 200, statusText: 'OK', headers: {},
-            data: { success: true, payload: [
-                { id: 'ssh', name: 'Linux', user: 'root', description: '' },
-                { id: 'rdp', protocol: 'rdp', name: 'Windows', user: 'demo', description: '' }
-            ] }
+            data: { success: true, payload: credentials }
         })
         try {
             wrapper.vm.show({ id: 'desktop', name: 'Desktop', addr: 'desktop.example:3389', user: 'demo', protocol: 'rdp', description: '' })
@@ -35,6 +36,7 @@ describe('views/remote/widget', () => {
             expect(wrapper.get<HTMLSelectElement>('select[name="protocol"]').element.value).toBe('rdp')
             expect(wrapper.get<HTMLSelectElement>('select[name="protocol"]').element.disabled).toBe(true)
             expect(wrapper.find('input[autocomplete="off"]').exists()).toBe(false)
+            credentials[1] = { id: 'rdp-new', protocol: 'rdp', name: 'Windows', user: 'demo', description: '' }
             wrapper.vm.show()
             await flushPromises()
             const protocol = wrapper.get('select[name="protocol"]')
@@ -45,6 +47,7 @@ describe('views/remote/widget', () => {
             const select = wrapper.get('select[name="credentialId"]')
             expect(select.text()).toContain('Windows')
             expect(select.text()).not.toContain('Linux')
+            expect(select.text()).not.toContain('Old desktop credential')
             expect(wrapper.find('input[type="password"], textarea').exists()).toBe(false)
         } finally {
             defaults.adapter = originalAdapter
@@ -173,7 +176,7 @@ describe('views/remote/widget', () => {
         }
     })
 
-    it('exports SSH forms and the SFTP panel', () => {
+    it('exports remote forms and the SFTP panel', () => {
         expectVueComponents([CredentialEditModal, HostEditModal, SftpPanel])
     })
 })

@@ -50,11 +50,9 @@ class HostEditModal extends Vue {
     }
 
     // ─── 方法 ───
-    // 加载可选凭据，已有可用结果时不重复请求。
+    // 每次打开都刷新凭据；请求失败时保留上次读取的选项。
     async loadCredentials() {
-        const canUseCache = !this.credentialsFailed && this.credentials.length > 0
-            && (!this.savedCredential || this.selectedCredential)
-        if (this.credentialsLoading || canUseCache) {
+        if (this.credentialsLoading) {
             return
         }
         this.credentialsLoading = true

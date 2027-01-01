@@ -46,10 +46,12 @@ class DesktopPage extends Vue {
         this.id = String(this.$route.params.id)
         try {
             const host = (await api.remoteHostInspect(this.id)).payload
-            if (host?.protocol === 'rdp') {
-                this.address = host.addr
-                this.bound = !!host.credentialId
+            if (host?.protocol !== 'rdp' || !host.addr) {
+                this.failed = true
+                return
             }
+            this.address = host.addr
+            this.bound = !!host.credentialId
         } catch {
             this.failed = true
         }
@@ -69,7 +71,7 @@ class DesktopPage extends Vue {
             this.password = ''
         }
         ws.onmessage = ({ data }) => {
-            if (typeof data === 'string' || data.byteLength < 8) {
+            if (!(data instanceof ArrayBuffer) || data.byteLength < 8) {
                 this.failed = true
                 this.disconnect()
                 return
@@ -189,7 +191,8 @@ export default toNative(DesktopPage)
       <label v-if="!bound" class="block"><span class="form-label">{{ $t('域（可选）') }}</span><input v-model.trim="domain" class="input" /></label>
       <label v-if="!bound" class="block"><span class="form-label">{{ $t('密码') }}</span><input v-model="password" class="input" type="password" autocomplete="off" required /></label>
       <p v-if="failed" role="alert" class="text-red-500">{{ $t('远程桌面连接失败') }}</p>
-      <button class="btn btn-emerald" :disabled="!address || busy">{{ $t('连接') }}</button>
+      <button v-if="busy" type="button" class="btn btn-secondary" @click="disconnect()">{{ $t('取消') }}</button>
+      <button v-else class="btn btn-emerald" :disabled="!address">{{ $t('连接') }}</button>
     </form>
     <div v-show="connected" class="min-h-0 flex-1 flex items-center justify-center">
       <canvas
