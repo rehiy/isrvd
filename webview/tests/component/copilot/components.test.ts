@@ -100,7 +100,7 @@ describe('component/copilot', () => {
         const pinia = createPinia()
         const router = createRouter({ history: createMemoryHistory(), routes: [
             { path, name, component },
-            { path: '/remote/host/:id', name: 'ssh-client', component: SSHClient },
+            { path: '/remote/ssh/:id', name: 'remote-ssh', component: SSHClient },
         ] })
         await router.push(target)
         const portal = usePortal(pinia)
@@ -382,7 +382,7 @@ describe('component/copilot', () => {
                 portal.permissions = [permission]
                 expect(portal.copilot.terminal).toBeNull()
             }
-            await router.push('/remote/host/h1')
+            await router.push('/remote/ssh/h1')
             expired.approve.click()
             await vi.waitFor(() => expect(inputs).toHaveLength(count + 1))
             expect(result()).toMatchObject({ canceled: true })

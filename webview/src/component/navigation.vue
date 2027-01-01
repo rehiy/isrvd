@@ -242,7 +242,7 @@ export default toNative(NavigationBar)
             <i class="fas fa-chevron-down nav-link-caret" :class="{ 'rotate-180': expanded.has('remote') }"></i>
           </button>
           <div v-show="expanded.has('remote')" class="nav-submenu">
-            <router-link v-if="portal.hasPerm('GET /api/remote/hosts')" to="/remote/hosts" class="nav-link" :class="{ 'nav-link-active': isActive('/remote/hosts') || isActive('/remote/host/') }">
+            <router-link v-if="portal.hasPerm('GET /api/remote/hosts')" to="/remote/hosts" class="nav-link" :class="{ 'nav-link-active': isActive('/remote/hosts') || isActive('/remote/ssh/') || isActive('/remote/rdp/') }">
               <i class="fas fa-server"></i>
               <span>{{ $t('主机连接') }}</span>
             </router-link>

@@ -37,8 +37,7 @@ class HostEditModal extends Vue {
 
     // 弹窗标题
     get title() {
-        const title = this.isEdit ? this.$t('编辑主机') : this.$t('添加主机')
-        return title + (this.formData.protocol === 'rdp' ? ' · RDP' : ' · SSH')
+        return this.isEdit ? this.$t('编辑主机') : this.$t('添加主机')
     }
 
     // 当前选用的凭据
@@ -80,11 +79,16 @@ class HostEditModal extends Vue {
         this.formData.privateKey = ''
     }
 
+    onProtocolChange() {
+        this.formData.credentialId = ''
+        this.onCredentialChange()
+    }
+
     // 打开主机弹窗，未传主机时为新建。
-    show(host: RemoteHostInfo | null = null, protocol: 'ssh' | 'rdp' = 'ssh') {
+    show(host: RemoteHostInfo | null = null) {
         this.editId = host?.id || ''
         this.formData = {
-            protocol: host ? host.protocol || 'ssh' : protocol,
+            protocol: host?.protocol || 'ssh',
             name: host?.name || '',
             addr: host?.addr || '',
             description: host?.description || '',
@@ -149,6 +153,13 @@ export default toNative(HostEditModal)
 <template>
   <BaseModal v-model="isOpen" :title="title" :loading="modalLoading" :confirm-form="formId" confirm-class="btn-emerald">
     <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
+      <label class="block">
+        <span class="form-label">{{ $t('协议') }}</span>
+        <select v-model="formData.protocol" name="protocol" class="input" :disabled="isEdit" @change="onProtocolChange">
+          <option value="ssh">SSH</option>
+          <option value="rdp">RDP</option>
+        </select>
+      </label>
       <div>
         <label class="block">
           <span class="form-label">{{ $t('名称') }} <span class="text-red-500">*</span></span>

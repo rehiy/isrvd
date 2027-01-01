@@ -64,14 +64,14 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '主机连接' }
   },
   {
-    path: '/remote/host/:id/rdp',
-    name: 'rdp-client',
+    path: '/remote/rdp/:id',
+    name: 'remote-rdp',
     component: () => import('@/views/remote/rdp.vue'),
     meta: { title: '远程桌面', permissions: ['GET /api/remote/rdp/:id'] }
   },
   {
-    path: '/remote/host/:id/ssh',
-    name: 'ssh-client',
+    path: '/remote/ssh/:id',
+    name: 'remote-ssh',
     component: () => import('@/views/remote/ssh.vue'),
     meta: { title: 'SSH 客户端' }
   },

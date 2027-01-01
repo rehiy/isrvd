@@ -58,9 +58,9 @@ class RemoteHosts extends Vue {
         }
     }
 
-    // 打开主机终端
-    openTerminal(host: RemoteHostInfo) {
-        this.$router.push({ name: host.protocol === 'rdp' ? 'rdp-client' : 'ssh-client', params: { id: host.id } })
+    // 打开远程会话
+    openSession(host: RemoteHostInfo) {
+        this.$router.push({ name: host.protocol === 'rdp' ? 'remote-rdp' : 'remote-ssh', params: { id: host.id } })
     }
 
     // 确认后删除主机。
@@ -109,11 +109,8 @@ export default toNative(RemoteHosts)
           <button class="btn btn-secondary" @click="loadHosts()">
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
-          <button v-if="portal.hasPerm('POST /api/remote/host')" class="btn btn-secondary" @click="editModalRef?.show(null, 'rdp')">
-            <i class="fas fa-plus"></i>RDP
-          </button>
-          <button v-if="portal.hasPerm('POST /api/remote/host')" class="btn btn-emerald" @click="editModalRef?.show(null)">
-            <i class="fas fa-plus"></i>SSH
+          <button v-if="portal.hasPerm('POST /api/remote/host')" class="btn btn-emerald" @click="editModalRef?.show()">
+            <i class="fas fa-plus"></i>{{ $t('添加主机') }}
           </button>
         </div>
       </div>
@@ -132,11 +129,8 @@ export default toNative(RemoteHosts)
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadHosts()">
             <i class="fas fa-rotate text-sm"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/remote/host')" class="btn btn-secondary" @click="editModalRef?.show(null, 'rdp')">
-            <i class="fas fa-plus"></i>RDP
-          </button>
-          <button v-if="portal.hasPerm('POST /api/remote/host')" class="btn btn-emerald" :title="$t('添加主机')" @click="editModalRef?.show(null)">
-            <i class="fas fa-plus text-sm"></i>SSH
+          <button v-if="portal.hasPerm('POST /api/remote/host')" class="btn btn-emerald btn-square" :aria-label="$t('添加主机')" @click="editModalRef?.show()">
+            <i class="fas fa-plus text-sm"></i>
           </button>
         </div>
       </div>
@@ -194,7 +188,7 @@ export default toNative(RemoteHosts)
               </td>
               <td class="td-actions">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('GET /api/remote/host/:id') && (host.protocol !== 'rdp' || portal.hasPerm('GET /api/remote/rdp/:id'))" class="btn-icon btn-icon-teal" :title="$t(host.protocol === 'rdp' ? '远程桌面' : '打开 SSH/SFTP')" :aria-label="$t(host.protocol === 'rdp' ? '远程桌面' : '打开 SSH/SFTP')" @click="openTerminal(host)">
+                  <button v-if="portal.hasPerm('GET /api/remote/host/:id') && (host.protocol !== 'rdp' || portal.hasPerm('GET /api/remote/rdp/:id'))" class="btn-icon btn-icon-teal" :title="$t(host.protocol === 'rdp' ? '远程桌面' : '打开 SSH/SFTP')" :aria-label="$t(host.protocol === 'rdp' ? '远程桌面' : '打开 SSH/SFTP')" @click="openSession(host)">
                     <i class="fas text-xs" :class="host.protocol === 'rdp' ? 'fa-desktop' : 'fa-terminal'"></i>
                   </button>
                   <button v-if="portal.hasPerm('PUT /api/remote/host/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(host)">
@@ -240,7 +234,7 @@ export default toNative(RemoteHosts)
           </div>
 
           <div class="card-actions">
-            <button v-if="portal.hasPerm('GET /api/remote/host/:id') && (host.protocol !== 'rdp' || portal.hasPerm('GET /api/remote/rdp/:id'))" class="btn-icon btn-icon-teal" :title="$t(host.protocol === 'rdp' ? '远程桌面' : '打开 SSH/SFTP')" @click="openTerminal(host)">
+            <button v-if="portal.hasPerm('GET /api/remote/host/:id') && (host.protocol !== 'rdp' || portal.hasPerm('GET /api/remote/rdp/:id'))" class="btn-icon btn-icon-teal" :title="$t(host.protocol === 'rdp' ? '远程桌面' : '打开 SSH/SFTP')" @click="openSession(host)">
               <i class="fas text-xs" :class="host.protocol === 'rdp' ? 'fa-desktop' : 'fa-terminal'"></i><span class="text-xs ml-1">{{ $t(host.protocol === 'rdp' ? '远程桌面' : '打开 SSH/SFTP') }}</span>
             </button>
             <button v-if="portal.hasPerm('PUT /api/remote/host/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="editModalRef?.show(host)">

@@ -205,7 +205,7 @@ wscat -c "ws://<HOST>/api/remote/ssh/<ID>?token=$TOKEN"
 
 ## 远程桌面
 
-在「远程管理 → 主机连接」中添加 RDP 主机。创建、更新及查询沿用主机接口。可选字段 `protocol` 为 `rdp` 或 `ssh`，省略时按 SSH 处理。已保存主机不可切换协议。RDP 地址缺省端口为 3389，返回地址包含端口。RDP 可绑定同类型的凭据，也可在连接时输入 Windows 用户名、域和密码。主机记录不保存登录信息，已绑定的密码仅在服务端读取。
+在「远程管理 → 主机连接」中点击「添加主机」，选择 RDP 协议。创建、更新及查询沿用主机接口。可选字段 `protocol` 为 `rdp` 或 `ssh`，省略时按 SSH 处理。已保存主机不可切换协议。RDP 地址缺省端口为 3389，返回地址包含端口。RDP 可绑定同类型的凭据，也可在连接时输入 Windows 用户名、域和密码。主机记录不保存登录信息，已绑定的密码仅在服务端读取。
 
 ```bash
 isrvd_post "/remote/host" '{"name":"Desktop","protocol":"rdp","addr":"desktop.example.com"}'

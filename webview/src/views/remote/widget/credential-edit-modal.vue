@@ -78,10 +78,13 @@ export default toNative(CredentialEditModal)
 <template>
   <BaseModal v-model="isOpen" :title="title" :loading="modalLoading" :confirm-form="formId" confirm-class="btn-purple">
     <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
-      <select v-model="formData.protocol" class="input" :disabled="isEdit" @change="formData.domain = formData.privateKey = formData.password = ''">
-        <option value="ssh">SSH</option>
-        <option value="rdp">RDP</option>
-      </select>
+      <label class="block">
+        <span class="form-label">{{ $t('协议') }}</span>
+        <select v-model="formData.protocol" class="input" :disabled="isEdit" @change="formData.domain = formData.privateKey = formData.password = ''">
+          <option value="ssh">SSH</option>
+          <option value="rdp">RDP</option>
+        </select>
+      </label>
       <label v-if="formData.protocol === 'rdp'" class="block">
         <span class="form-label">{{ $t('域（可选）') }}</span>
         <input v-model.trim="formData.domain" class="input" />

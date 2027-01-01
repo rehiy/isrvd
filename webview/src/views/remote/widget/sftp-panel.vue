@@ -31,28 +31,28 @@ function createSftpAdapter(hostId: string): ExplorerAdapter {
     return {
         can,
         async list(path: string) {
-            const res = await api.sftpList(hostId, path)
+            const res = await api.remoteSftpList(hostId, path)
             return remoteListResult(res.payload)
         },
         async download(path, onProgress): Promise<Blob> {
-            return await api.sftpDownload(hostId, path, onProgress)
+            return await api.remoteSftpDownload(hostId, path, onProgress)
         },
         async upload(destDir, file, relativePath, onProgress, signal): Promise<void> {
             const formData = new FormData()
             formData.append('file', file)
             formData.append('path', destDir)
             formData.append('relativePath', relativePath)
-            await api.sftpUpload(hostId, destDir, formData, onProgress, signal)
+            await api.remoteSftpUpload(hostId, destDir, formData, onProgress, signal)
         },
-        async remove(path, recursive = false): Promise<void> { await api.sftpDelete(hostId, path, recursive) },
-        async rename(oldPath, newPath): Promise<void> { await api.sftpRename(hostId, { oldPath, newPath }) },
-        async mkdir(path): Promise<void> { await api.sftpMkdir(hostId, { path }) },
-        async readFile(path): Promise<string> { return (await api.sftpRead(hostId, path)).payload?.content ?? '' },
-        async writeFile(path, content): Promise<void> { await api.sftpWrite(hostId, { path, content }) },
-        async chmod(path, mode): Promise<void> { await api.sftpFileChmod(hostId, { path, mode }) },
-        async dirSize(path): Promise<number | null> { return (await api.sftpDirSize(hostId, path)).payload?.size ?? null },
-        previewUrl(path, token): string { return api.sftpDownloadURL(hostId, path, token) },
-        async createFile(path, content = ''): Promise<void> { await api.sftpWrite(hostId, { path, content }, true) },
+        async remove(path, recursive = false): Promise<void> { await api.remoteSftpDelete(hostId, path, recursive) },
+        async rename(oldPath, newPath): Promise<void> { await api.remoteSftpRename(hostId, { oldPath, newPath }) },
+        async mkdir(path): Promise<void> { await api.remoteSftpMkdir(hostId, { path }) },
+        async readFile(path): Promise<string> { return (await api.remoteSftpRead(hostId, path)).payload?.content ?? '' },
+        async writeFile(path, content): Promise<void> { await api.remoteSftpWrite(hostId, { path, content }) },
+        async chmod(path, mode): Promise<void> { await api.remoteSftpFileChmod(hostId, { path, mode }) },
+        async dirSize(path): Promise<number | null> { return (await api.remoteSftpDirSize(hostId, path)).payload?.size ?? null },
+        previewUrl(path, token): string { return api.remoteSftpDownloadURL(hostId, path, token) },
+        async createFile(path, content = ''): Promise<void> { await api.remoteSftpWrite(hostId, { path, content }, true) },
     }
 }
 
