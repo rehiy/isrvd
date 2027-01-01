@@ -8,6 +8,14 @@ import type { LanguageModule } from '../types'
  */
 
 const messages: Record<string, string> = {
+    '删除主机': 'Delete host',
+    '编辑主机': 'Edit host',
+    '全屏': 'Full screen',
+    '域（可选）': 'Domain (optional)',
+    '默认端口 3389，连接时输入密码': 'Default port 3389. Enter the password when connecting.',
+    '远程桌面连接失败': 'Remote desktop connection failed',
+    '远程桌面': 'Remote desktop',
+    '远程管理': 'Remote management',
     '最近检查': 'Last checked',
     '不支持通道隔离': 'Isolation unavailable',
     '请升级节点': 'Upgrade the node',

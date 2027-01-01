@@ -18,6 +18,7 @@ export interface SSHCredentialUpsert {
 
 // SSH 主机信息（列表/详情）
 export interface SSHHostInfo {
+    protocol?: 'ssh' | 'rdp'
     id: string
     name: string
     addr: string
@@ -31,6 +32,7 @@ export interface SSHHostInfo {
 // 注意：credentialId 和 (user + password/privateKey) 二选一
 // user/password/privateKey 在 credentialId 为空时需要提供
 export interface SSHHostUpsert {
+    protocol?: 'ssh' | 'rdp'
     name: string
     addr: string
     credentialId?: string

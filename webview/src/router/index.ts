@@ -64,6 +64,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '主机连接' }
   },
   {
+    path: '/ssh/host/:id/rdp',
+    name: 'rdp-client',
+    component: () => import('@/views/ssh/desktop.vue'),
+    meta: { title: '远程桌面', permissions: ['GET /api/rdp/to/:id'] }
+  },
+  {
     path: '/ssh/host/:id',
     name: 'ssh-client',
     component: () => import('@/views/ssh/client.vue'),

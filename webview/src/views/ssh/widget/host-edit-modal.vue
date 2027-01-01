@@ -23,7 +23,7 @@ class HostEditModal extends Vue {
     isOpen = false
     modalLoading = false
     editId = ''
-    formData: SSHHostUpsert = { name: '', addr: '', user: '', password: '', privateKey: '', description: '', credentialId: '' }
+    formData: SSHHostUpsert = { protocol: 'ssh', name: '', addr: '', user: '', password: '', privateKey: '', description: '', credentialId: '' }
     credentials: SSHCredentialInfo[] = []
     savedCredential: Pick<SSHCredentialInfo, 'id' | 'name'> | null = null
     credentialsLoading = false
@@ -37,7 +37,8 @@ class HostEditModal extends Vue {
 
     // 弹窗标题
     get title() {
-        return this.isEdit ? this.$t('编辑 SSH 主机') : this.$t('添加 SSH 主机')
+        const title = this.isEdit ? this.$t('编辑主机') : this.$t('添加主机')
+        return title + (this.formData.protocol === 'rdp' ? ' · RDP' : ' · SSH')
     }
 
     // 当前选用的凭据
@@ -76,12 +77,13 @@ class HostEditModal extends Vue {
     }
 
     // 打开主机弹窗，未传主机时为新建。
-    show(host: SSHHostInfo | null = null) {
+    show(host: SSHHostInfo | null = null, protocol: 'ssh' | 'rdp' = 'ssh') {
         this.editId = ''
-        this.formData = { name: '', addr: '', user: '', password: '', privateKey: '', description: '', credentialId: '' }
+        this.formData = { protocol, name: '', addr: '', user: '', password: '', privateKey: '', description: '', credentialId: '' }
 
         if (host) {
             this.editId = host.id
+            this.formData.protocol = host.protocol || 'ssh'
             this.formData.name = host.name
             this.formData.addr = host.addr
             this.formData.description = host.description || ''
@@ -92,7 +94,9 @@ class HostEditModal extends Vue {
             ? { id: host.credentialId, name: host.credentialName || host.credentialId }
             : null
         this.isOpen = true
-        void this.loadCredentials()
+        if (this.formData.protocol !== 'rdp') {
+            void this.loadCredentials()
+        }
     }
 
     // 保存主机；选择凭据后不再提交用户名、密码和私钥。
@@ -100,7 +104,7 @@ class HostEditModal extends Vue {
         if (this.modalLoading || !this.formData.name?.trim() || !this.formData.addr?.trim()) {
             return
         }
-        if (!this.formData.credentialId && !this.formData.user?.trim()) {
+        if (this.formData.protocol !== 'rdp' && !this.formData.credentialId && !this.formData.user?.trim()) {
             return
         }
 
@@ -112,7 +116,9 @@ class HostEditModal extends Vue {
                 description: this.formData.description,
             }
 
-            if (this.formData.credentialId) {
+            if (this.formData.protocol === 'rdp') {
+                submitData.protocol = 'rdp'
+            } else if (this.formData.credentialId) {
                 submitData.credentialId = this.formData.credentialId
             } else {
                 submitData.user = this.formData.user
@@ -152,7 +158,8 @@ export default toNative(HostEditModal)
           <span class="form-label">{{ $t('地址') }} <span class="text-red-500">*</span></span>
           <input v-model="formData.addr" type="text" :placeholder="$t('请输入主机地址')" required class="input" />
         </label>
-        <p class="form-help">{{ $t('格式：主机名或 IP [:端口]，如 192.168.1.100:2222，默认端口 22') }}</p>
+        <p v-if="formData.protocol === 'rdp'" class="form-help">{{ $t('默认端口 3389，连接时输入密码') }}</p>
+        <p v-else class="form-help">{{ $t('格式：主机名或 IP [:端口]，如 192.168.1.100:2222，默认端口 22') }}</p>
       </div>
       <div>
         <label class="block">
@@ -165,11 +172,11 @@ export default toNative(HostEditModal)
       <hr class="form-divider" />
 
       <!-- 认证信息 -->
-      <div class="space-y-4">
+      <div v-if="formData.protocol !== 'rdp'" class="space-y-4">
         <div>
           <label class="block">
             <span class="form-label">{{ $t('选择凭据') }}</span>
-            <select v-model="formData.credentialId" class="input" :disabled="credentialsLoading" @change="onCredentialChange">
+            <select v-model="formData.credentialId" name="credentialId" class="input" :disabled="credentialsLoading" @change="onCredentialChange">
               <option value="">{{ credentialsLoading ? $t('加载中...') : $t('手动输入') }}</option>
               <option v-if="savedCredential && savedCredential.id === formData.credentialId && !selectedCredential" :value="savedCredential.id" disabled>
                 {{ savedCredential.name }}
@@ -194,7 +201,7 @@ export default toNative(HostEditModal)
       </div>
 
       <!-- 手动输入认证信息 -->
-      <div v-if="!formData.credentialId" class="space-y-4">
+      <div v-if="formData.protocol !== 'rdp' && !formData.credentialId" class="space-y-4">
         <div>
           <label class="block">
             <span class="form-label">{{ $t('用户名') }} <span class="text-red-500">*</span></span>

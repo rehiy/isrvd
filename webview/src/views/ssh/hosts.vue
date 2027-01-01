@@ -60,13 +60,13 @@ class SSHHosts extends Vue {
 
     // 打开主机终端
     openTerminal(host: SSHHostInfo) {
-        this.$router.push(`/ssh/host/${host.id}`)
+        this.$router.push({ name: host.protocol === 'rdp' ? 'rdp-client' : 'ssh-client', params: { id: host.id } })
     }
 
-    // 确认后删除 SSH 主机。
+    // 确认后删除主机。
     handleDelete(host: SSHHostInfo) {
         this.portal.showConfirm({
-            title: this.$t('删除 SSH 主机'),
+            title: this.$t('删除主机'),
             message: this.$t('确定要删除主机 <strong class="text-slate-900">{0}</strong> ({1}) 吗？', host.name, host.addr),
             icon: 'fa-trash',
             iconColor: 'red',
@@ -101,7 +101,7 @@ export default toNative(SSHHosts)
           </div>
           <div>
             <h1 class="title-text">{{ $t('主机连接') }}</h1>
-            <p class="subtitle">{{ $t('通过 SSH 协议管理主机，在浏览器中连接远程服务器') }}</p>
+            <p class="subtitle">SSH / SFTP / RDP</p>
           </div>
         </div>
         <div class="action-group">
@@ -109,8 +109,11 @@ export default toNative(SSHHosts)
           <button class="btn btn-secondary" @click="loadHosts()">
             <i class="fas fa-rotate"></i>{{ $t('刷新') }}
           </button>
+          <button v-if="portal.hasPerm('POST /api/ssh/host')" class="btn btn-secondary" @click="editModalRef?.show(null, 'rdp')">
+            <i class="fas fa-plus"></i>RDP
+          </button>
           <button v-if="portal.hasPerm('POST /api/ssh/host')" class="btn btn-emerald" @click="editModalRef?.show(null)">
-            <i class="fas fa-plus"></i>{{ $t('添加主机') }}
+            <i class="fas fa-plus"></i>SSH
           </button>
         </div>
       </div>
@@ -122,15 +125,18 @@ export default toNative(SSHHosts)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('主机连接') }}</h1>
-            <p class="subtitle-truncate">{{ $t('通过 SSH 协议管理主机') }}</p>
+            <p class="subtitle-truncate">SSH / SFTP / RDP</p>
           </div>
         </div>
         <div class="action-group-sm">
           <button class="btn btn-secondary btn-square" :title="$t('刷新')" @click="loadHosts()">
             <i class="fas fa-rotate text-sm"></i>
           </button>
-          <button v-if="portal.hasPerm('POST /api/ssh/host')" class="btn btn-emerald btn-square" :title="$t('添加主机')" @click="editModalRef?.show(null)">
-            <i class="fas fa-plus text-sm"></i>
+          <button v-if="portal.hasPerm('POST /api/ssh/host')" class="btn btn-secondary" @click="editModalRef?.show(null, 'rdp')">
+            <i class="fas fa-plus"></i>RDP
+          </button>
+          <button v-if="portal.hasPerm('POST /api/ssh/host')" class="btn btn-emerald" :title="$t('添加主机')" @click="editModalRef?.show(null)">
+            <i class="fas fa-plus text-sm"></i>SSH
           </button>
         </div>
       </div>
@@ -169,7 +175,7 @@ export default toNative(SSHHosts)
                     <i class="fas fa-server text-white text-sm"></i>
                   </div>
                   <div class="min-w-0">
-                    <span class="item-title">{{ host.name }}</span>
+                    <span class="item-title">{{ host.name }} · {{ host.protocol === 'rdp' ? 'RDP' : 'SSH' }}</span>
                     <span v-if="host.description" class="item-subtitle">{{ host.description }}</span>
                   </div>
                 </div>
@@ -177,19 +183,19 @@ export default toNative(SSHHosts)
               <td class="td">
                 <code class="code-chip bg-slate-100 text-slate-600">{{ host.addr }}</code>
               </td>
-              <td class="td-text">{{ host.user }}</td>
+              <td class="td-text">{{ host.protocol === 'rdp' ? '—' : host.user }}</td>
               <td class="td-text">
                 <span v-if="host.credentialId" class="inline-flex items-center gap-1 text-xs text-purple-600 font-medium">
                   <i class="fas fa-id-card text-purple-400"></i>{{ host.credentialName || $t('已保存凭据') }}
                 </span>
                 <span v-else class="inline-flex items-center gap-1 text-xs text-slate-500">
-                  <i class="fas fa-key text-slate-400"></i>{{ $t('手动认证') }}
+                  <i class="fas fa-key text-slate-400"></i>{{ host.protocol === 'rdp' ? 'Windows' : $t('手动认证') }}
                 </span>
               </td>
               <td class="td-actions">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('GET /api/ssh/host/:id')" class="btn-icon btn-icon-teal" :title="$t('打开 SSH/SFTP')" :aria-label="$t('打开 SSH/SFTP')" @click="openTerminal(host)">
-                    <i class="fas fa-terminal text-xs"></i>
+                  <button v-if="portal.hasPerm('GET /api/ssh/host/:id') && (host.protocol !== 'rdp' || portal.hasPerm('GET /api/rdp/to/:id'))" class="btn-icon btn-icon-teal" :title="$t(host.protocol === 'rdp' ? '远程桌面' : '打开 SSH/SFTP')" :aria-label="$t(host.protocol === 'rdp' ? '远程桌面' : '打开 SSH/SFTP')" @click="openTerminal(host)">
+                    <i class="fas text-xs" :class="host.protocol === 'rdp' ? 'fa-desktop' : 'fa-terminal'"></i>
                   </button>
                   <button v-if="portal.hasPerm('PUT /api/ssh/host/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(host)">
                     <i class="fas fa-pen text-xs"></i>
@@ -212,7 +218,7 @@ export default toNative(SSHHosts)
               <i class="fas fa-server text-white text-base"></i>
             </div>
             <div class="min-w-0">
-              <span class="item-title-sm">{{ host.name }}</span>
+              <span class="item-title-sm">{{ host.name }} · {{ host.protocol === 'rdp' ? 'RDP' : 'SSH' }}</span>
               <span v-if="host.description" class="item-subtitle">{{ host.description }}</span>
             </div>
           </div>
@@ -223,19 +229,19 @@ export default toNative(SSHHosts)
           </div>
           <div class="card-prop">
             <span class="prop-label">{{ $t('用户') }}</span>
-            <span class="prop-value">{{ host.user }}</span>
+            <span class="prop-value">{{ host.protocol === 'rdp' ? '—' : host.user }}</span>
           </div>
           <div class="card-prop">
             <span class="prop-label">{{ $t('认证') }}</span>
             <span class="prop-value">
               <span v-if="host.credentialId" class="text-purple-600 font-medium"><i class="fas fa-id-card text-purple-400 mr-1"></i>{{ host.credentialName || $t('已保存凭据') }}</span>
-              <span v-else><i class="fas fa-key text-slate-400 mr-1"></i>{{ $t('手动认证') }}</span>
+              <span v-else><i class="fas fa-key text-slate-400 mr-1"></i>{{ host.protocol === 'rdp' ? 'Windows' : $t('手动认证') }}</span>
             </span>
           </div>
 
           <div class="card-actions">
-            <button v-if="portal.hasPerm('GET /api/ssh/host/:id')" class="btn-icon btn-icon-teal" :title="$t('打开 SSH/SFTP')" @click="openTerminal(host)">
-              <i class="fas fa-terminal text-xs"></i><span class="text-xs ml-1">{{ $t('打开 SSH/SFTP') }}</span>
+            <button v-if="portal.hasPerm('GET /api/ssh/host/:id') && (host.protocol !== 'rdp' || portal.hasPerm('GET /api/rdp/to/:id'))" class="btn-icon btn-icon-teal" :title="$t(host.protocol === 'rdp' ? '远程桌面' : '打开 SSH/SFTP')" @click="openTerminal(host)">
+              <i class="fas text-xs" :class="host.protocol === 'rdp' ? 'fa-desktop' : 'fa-terminal'"></i><span class="text-xs ml-1">{{ $t(host.protocol === 'rdp' ? '远程桌面' : '打开 SSH/SFTP') }}</span>
             </button>
             <button v-if="portal.hasPerm('PUT /api/ssh/host/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="editModalRef?.show(host)">
               <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>

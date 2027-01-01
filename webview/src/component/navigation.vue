@@ -232,13 +232,13 @@ export default toNative(NavigationBar)
       </div>
       <!-- SSH/SFTP 折叠子菜单 -->
       <div v-if="portal.hasPerm('GET /api/ssh/hosts') || portal.hasPerm('GET /api/ssh/credentials')">
-        <button v-if="desktopCollapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('ssh') }" title="SSH / SFTP" @click.stop="toggleMenu('ssh')">
+        <button v-if="desktopCollapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('ssh') }" :title="$t('远程管理')" @click.stop="toggleMenu('ssh')">
           <i class="fas fa-server"></i>
         </button>
         <template v-else>
           <button type="button" class="nav-link w-full" :class="{ 'nav-link-active': isMenuActive('ssh') }" @click.stop="toggleMenu('ssh')">
             <i class="fas fa-server"></i>
-            <span>SSH / SFTP</span>
+            <span>{{ $t('远程管理') }}</span>
             <i class="fas fa-chevron-down nav-link-caret" :class="{ 'rotate-180': expanded.has('ssh') }"></i>
           </button>
           <div v-show="expanded.has('ssh')" class="nav-submenu">

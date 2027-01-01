@@ -16,6 +16,23 @@ describe('views/ssh/widget', () => {
     // 共用 Pinia，避免在同一 Axios 客户端重复注册解包拦截器。
     const pinia = createPinia()
 
+    it('keeps saved SSH secrets out of desktop edits', async () => {
+        const wrapper = mount(HostEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true } },
+        })
+        try {
+            wrapper.vm.show({ id: 'desktop', name: 'Desktop', addr: 'desktop.example:3389', user: 'demo', protocol: 'rdp', description: '' })
+            await flushPromises()
+            expect(wrapper.text()).toContain('RDP')
+            expect(wrapper.find('input[autocomplete="off"]').exists()).toBe(false)
+            wrapper.vm.show(null, 'rdp')
+            await flushPromises()
+            expect(wrapper.find('select[name="credentialId"], input[type="password"], textarea').exists()).toBe(false)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it.each([false, true])('keeps the SSH binding on list failure and only shows confirmed usernames (listed: %s)', async (listed) => {
         const { defaults } = http as unknown as AxiosInstance
         const originalAdapter = defaults.adapter
@@ -35,7 +52,7 @@ describe('views/ssh/widget', () => {
         try {
             wrapper.vm.show(host)
             await flushPromises()
-            const select = () => wrapper.get<HTMLSelectElement>('select')
+            const select = () => wrapper.get<HTMLSelectElement>('select[name="credentialId"]')
             const selected = () => select().element.selectedOptions[0]
             expect(wrapper.get('[role="status"]').text()).toBe('加载失败')
             expect(selected().value).toBe('shared')
@@ -103,7 +120,7 @@ describe('views/ssh/widget', () => {
             await flushPromises()
             expect(request).toHaveBeenCalledTimes(2)
             expect(wrapper.get('[role="status"]').text()).toBe('加载失败')
-            const select = () => wrapper.get<HTMLSelectElement>('select')
+            const select = () => wrapper.get<HTMLSelectElement>('select[name="credentialId"]')
             const selected = () => select().element.selectedOptions[0]
             expect(selected()).toMatchObject({ value: credential.id, disabled: true })
             expect(selected().textContent?.trim()).toBe('Saved name')
