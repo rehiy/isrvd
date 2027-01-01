@@ -11,9 +11,14 @@ install_default() {
 
 init_isrvd_config() {
     local default="$1/isrvd.yml" legacy="$1/conf/isrvd.yml" template="$2"
+    ISRVD_LOCAL_CONFIG=""
+    case "${ISRVD_CONFIG:-}" in
+        ""|"$default"|"$legacy"|file://"$default"|file://"$legacy") ;;
+        *) return 0 ;;
+    esac
     ISRVD_LOCAL_CONFIG="$default"
     if [ -e "$legacy" ] &&
-        { [ "${ISRVD_CONFIG:-}" = "$legacy" ] || [ ! -e "$default" ]; }; then
+        { [ "${ISRVD_CONFIG:-}" = "$legacy" ] || [ "${ISRVD_CONFIG:-}" = "file://$legacy" ] || [ ! -e "$default" ]; }; then
         ISRVD_LOCAL_CONFIG="$legacy"
     fi
     if [ -e "$ISRVD_LOCAL_CONFIG" ] && [ ! -f "$ISRVD_LOCAL_CONFIG" ]; then
@@ -23,12 +28,13 @@ init_isrvd_config() {
     install_default "$template" "$ISRVD_LOCAL_CONFIG"
     chmod 600 "$ISRVD_LOCAL_CONFIG"
     case "${ISRVD_CONFIG:-}" in
-        ""|"$default"|"$legacy") export ISRVD_CONFIG="$ISRVD_LOCAL_CONFIG" ;;
+        file://*) export ISRVD_CONFIG="file://$ISRVD_LOCAL_CONFIG" ;;
+        *) export ISRVD_CONFIG="$ISRVD_LOCAL_CONFIG" ;;
     esac
 }
 
 print_default_password_notice() {
-    if grep -q 'password: admin' "$1" 2>/dev/null; then
+    if [ -n "$1" ] && grep -q 'password: admin' "$1" 2>/dev/null; then
         echo "=========================================="
         echo "  首次启动 - 默认密码为 admin"
         echo "=========================================="

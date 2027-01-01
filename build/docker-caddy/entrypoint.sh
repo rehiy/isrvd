@@ -14,6 +14,7 @@ echo "=========================================="
 CONF_DIR="/data/conf"
 CADDY_DIR="/data/caddy"
 CADDY_CONF="$CADDY_DIR/caddy.json"
+export CADDY_DIR CADDY_CONF
 DEFAULTS_DIR="/etc/defaults"
 
 mkdir -p "$CADDY_DIR"

@@ -4,6 +4,8 @@
 
 `ISRVD_CONFIG` 指定配置位置。直接运行二进制且未设置时，读取 `./config.yml`（兼容旧变量 `CONFIG_PATH`）。安装脚本和 Docker 镜像的默认位置是数据根目录的 `isrvd.yml`。通过安装脚本启动兼容部署时，受管的 `conf/isrvd.yml` 自动迁移，服务启动成功后将旧文件归档。手动替换镜像时，入口脚本仍可读取旧路径。
 
+Docker 镜像仅自动初始化受管的 `/data/isrvd.yml`（兼容 `/data/conf/isrvd.yml`）。自定义配置源不执行默认文件初始化；etcd fallback 文件由部署方提供。APISIX 使用外部配置源时，部署方须保证两端 Admin Key 一致。
+
 ```bash
 ISRVD_CONFIG=/data/isrvd.yml ./isrvd
 ISRVD_CONFIG="etcd://user:pass@127.0.0.1:2379/isrvd/config?fallback=/data/isrvd.yml" ./isrvd
