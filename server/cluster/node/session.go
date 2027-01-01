@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"io"
 	"net"
@@ -20,17 +21,23 @@ import (
 
 // nodeConn 一个在线节点的会话及其到该节点的 HTTP 代理
 type nodeConn struct {
-	nodeID    string
-	sess      *wstunnel.Session
-	transport *http.Transport
-	proxy     *httputil.ReverseProxy
-	latency   atomic.Int64      // 毫秒
-	info      *tunnel.AgentInfo // 协商得到，attach 之前写入，之后只读；旧版受管机无协商接口时为 nil
+	wire                           *channelWire
+	generation                     string
+	control, interactive, business channelSlot
+	checked                        atomic.Int64
+	nodeID                         string
+	sess                           *wstunnel.Session
+	transport                      *http.Transport
+	proxy                          *httputil.ReverseProxy
+	latency                        atomic.Int64      // 毫秒
+	info                           *tunnel.AgentInfo // 协商得到，attach 之前写入，之后只读；旧版受管机无协商接口时为 nil
 }
 
 // newNodeConn 创建节点连接，HTTP 请求全部经该节点的隧道发送。
 func newNodeConn(nodeID string, sess *wstunnel.Session) *nodeConn {
 	c := &nodeConn{nodeID: nodeID, sess: sess}
+	c.checked.Store(time.Now().UnixMilli())
+	c.control.limit, c.interactive.limit, c.business.limit = 64, 16, 128
 	// 每条 HTTP 连接对应隧道上的一条流；地址被忽略，流量只会去往这个节点
 	c.transport = &http.Transport{
 		DialContext:         func(context.Context, string, string) (net.Conn, error) { return sess.Open() },
@@ -40,11 +47,17 @@ func newNodeConn(nodeID string, sess *wstunnel.Session) *nodeConn {
 		DisableCompression:  true, // 不改写 Accept-Encoding，由浏览器与 agent 直接协商
 	}
 	c.proxy = newProxy(c.transport)
+	c.trackErrors(&c.control)
 	return c
 }
 
 // close 关闭隧道会话与空闲连接。
 func (c *nodeConn) close() {
+	for _, slot := range []*channelSlot{&c.interactive, &c.business} {
+		if child := slot.current.Swap(nil); child != nil {
+			child.close()
+		}
+	}
 	if c.sess != nil {
 		_ = c.sess.Close()
 	}
@@ -86,6 +99,7 @@ func (c *nodeConn) negotiate(ctx context.Context) {
 func (c *nodeConn) pingLoop() {
 	sample := func() {
 		if rtt, err := c.sess.Ping(); err == nil {
+			c.checked.Store(time.Now().UnixMilli())
 			c.latency.Store(max(rtt.Milliseconds(), 1))
 		}
 	}
@@ -106,16 +120,24 @@ func (c *nodeConn) pingLoop() {
 // 且由 libgo 的 websocket.ServerConfig 完成升级。ctx 取消（如服务重载）时主动断开。
 // 同一节点只允许一个在线或正在握手的连接。
 func (s *Service) Serve(ctx context.Context, ws io.ReadWriteCloser, remote string, n *Node) {
-	sess, err := wstunnel.Attach(ws)
+	wire := &channelWire{ReadWriteCloser: ws}
+	sess, err := wstunnel.Attach(wire)
 	if err != nil {
 		logger.Warn("节点隧道建立失败", "id", n.ID, "error", err)
 		return
 	}
 	conn := newNodeConn(n.ID, sess)
+	conn.wire = wire
 	conn.negotiate(ctx)
+	if conn.info != nil && slices.Contains(conn.info.Features, tunnel.FeatureChannels) {
+		conn.generation = rand.Text()
+	}
 	if !s.attach(conn, n) {
 		conn.close()
 		return
+	}
+	if conn.generation != "" {
+		go conn.enableChannels(ctx)
 	}
 	s.syncInfo(n, conn)
 	logger.Info("节点已上线", "id", n.ID, "name", n.Name, "remote", remote)
@@ -208,6 +230,15 @@ func (s *Service) nodeInfo(n *Node) *NodeInfo {
 	if c.info != nil {
 		info.AgentVersion = c.info.Version
 		info.Features = slices.Clone(c.info.Features)
+	}
+	info.Channels = map[string]ChannelStatus{tunnel.Control: c.control.status(c)}
+	for _, kind := range []string{tunnel.Interactive, tunnel.Business} {
+		slot := c.slot(kind)
+		st := slot.status(slot.current.Load())
+		if c.generation == "" || kind == tunnel.Business && !slices.Contains(c.info.Features, tunnel.FeaturePortMap) {
+			st.State = "unsupported"
+		}
+		info.Channels[kind] = st
 	}
 	info.Negotiated = c.info != nil
 	return info

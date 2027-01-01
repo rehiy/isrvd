@@ -56,7 +56,7 @@ func (a *Client) Run(ctx context.Context) {
 					Header: http.Header{"Authorization": {"Bearer " + a.opt.NodeToken}},
 				})
 			},
-			Serve:        a.serve,
+			Serve:        func(sess *wstunnel.Session) { a.serve(ctx, sess, tunnel.Control) },
 			OnConnect:    func(*wstunnel.Session) { logger.Info("已连接中控", "center", a.opt.CenterURL) },
 			OnDisconnect: func(*wstunnel.Session) { logger.Warn("与中控的连接已断开，将自动重连") },
 			OnError:      func(err error) { logger.Warn("连接中控失败", "error", err) },
@@ -75,10 +75,55 @@ func (a *Client) Run(ctx context.Context) {
 	}
 }
 
-// serve 在隧道上接受中控发起的流直到会话关闭：HTTP 流交给 http.Server，端口转发流直接中继。
-func (a *Client) serve(sess *wstunnel.Session) {
+// maintainData 为每种数据流量独立拨号和退避，生命周期受控制连接约束。
+func (a *Client) maintainData(ctx context.Context, kind, generation string) {
+	for ctx.Err() == nil {
+		err := wstunnel.Maintain(ctx, wstunnel.MaintainOptions{
+			Dial: func(ctx context.Context) (*wstunnel.Session, error) {
+				return wstunnel.Dial(ctx, wstunnel.DialOptions{URL: a.opt.CenterURL + tunnel.DataPath, Header: http.Header{
+					"Authorization": {"Bearer " + a.opt.NodeToken}, tunnel.ChannelHeader: {kind}, tunnel.GenerationHeader: {generation},
+				}})
+			},
+			Serve:   func(sess *wstunnel.Session) { a.serve(ctx, sess, kind) },
+			OnError: func(error) { logger.Warn("数据通道连接失败", "channel", kind) },
+		})
+		if !errors.Is(err, wstunnel.ErrUnauthorized) || !wstunnel.Sleep(ctx, retryDelay) {
+			return
+		}
+	}
+}
+
+// serve 在控制通道收到协商确认后启动两个独立连接。
+func (a *Client) serve(parent context.Context, sess *wstunnel.Session, kind string) {
+	ctx, cancel := context.WithCancel(parent)
+	var workers sync.WaitGroup
+	defer workers.Wait()
+	defer cancel()
+	var once sync.Once
+	defer once.Do(func() {}) // 退出前等待启动回调完成，防止与 workers.Wait 并发添加任务。
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if kind == tunnel.Control && r.URL.Path == tunnel.EnablePath && r.Method == http.MethodGet {
+			generation := r.Header.Get(tunnel.GenerationHeader)
+			if generation == "" {
+				http.Error(w, "invalid generation", 400)
+				return
+			}
+			once.Do(func() {
+				for _, k := range []string{tunnel.Interactive, tunnel.Business} {
+					workers.Go(func() { a.maintainData(ctx, k, generation) })
+				}
+			})
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if tunnel.HTTPChannel(r) != kind || (kind != tunnel.Control && r.URL.Path == tunnel.AgentInfoPath) {
+			http.Error(w, "channel mismatch", http.StatusForbidden)
+			return
+		}
+		a.handler.ServeHTTP(w, r)
+	})
 	srv := &http.Server{
-		Handler:           a.handler,
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
@@ -97,7 +142,7 @@ func (a *Client) serve(sess *wstunnel.Session) {
 		if err != nil {
 			return
 		}
-		go dispatchStream(conn, httpConns)
+		go dispatchStream(conn, httpConns, kind)
 	}
 }
 
@@ -165,7 +210,7 @@ func (a streamAddr) String() string {
 // ─── 辅助函数 ───
 
 // dispatchStream 按首字节区分 HTTP 流与端口转发流。
-func dispatchStream(conn net.Conn, httpConns *streamListener) {
+func dispatchStream(conn net.Conn, httpConns *streamListener, kind string) {
 	r := bufio.NewReader(conn)
 	_ = conn.SetReadDeadline(time.Now().Add(30 * time.Second))
 	first, err := r.Peek(1)
@@ -174,7 +219,11 @@ func dispatchStream(conn net.Conn, httpConns *streamListener) {
 		_ = conn.Close()
 		return
 	}
-	if first[0] == tunnel.PortMapMagic {
+	if (first[0] == tunnel.PortMapMagic) != (kind == tunnel.Business) {
+		_ = conn.Close()
+		return
+	}
+	if kind == tunnel.Business {
 		servePortMap(conn, r)
 		return
 	}

@@ -58,7 +58,7 @@ func TestDispatchStreamBranches(t *testing.T) {
 	listener := &streamListener{ch: make(chan net.Conn, 1), done: make(chan struct{})}
 	a, b := net.Pipe()
 	defer b.Close()
-	go dispatchStream(a, listener)
+	go dispatchStream(a, listener, tunnel.Control)
 	if _, err := b.Write([]byte("GET / HTTP/1.1\r\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -74,11 +74,11 @@ func TestDispatchStreamBranches(t *testing.T) {
 	}
 	closed, other := net.Pipe()
 	_ = other.Close()
-	dispatchStream(closed, listener)
+	dispatchStream(closed, listener, tunnel.Control)
 	// 首字节为转发标识时会被 servePortMap 消费并校验头部
 	magic, magicOther := net.Pipe()
 	defer magicOther.Close()
-	go dispatchStream(magic, listener)
+	go dispatchStream(magic, listener, tunnel.Business)
 	if _, err := magicOther.Write([]byte{tunnel.PortMapMagic, 9}); err != nil {
 		t.Fatal(err)
 	}

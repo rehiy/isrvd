@@ -121,10 +121,21 @@ func (s *Service) portmapOpen(l *portListener, target *string) (net.Conn, error)
 	if !valid || c == nil {
 		return nil, errOffline
 	}
-	stream, err := c.sess.Open()
+	slot := &c.business
+	data := slot.current.Load()
+	if data == nil {
+		return nil, net.ErrClosed
+	}
+	if !slot.acquire() {
+		return nil, errors.New("业务转发通道并发已达上限")
+	}
+	raw, err := data.sess.Open()
 	if err != nil {
+		slot.active.Add(-1)
+		slot.failures.Add(1)
 		return nil, err
 	}
+	stream := &countedStream{Conn: raw, slot: slot}
 	if err := tunnel.WritePortMapHeader(stream, l.key.proto, *target); err != nil {
 		_ = stream.Close()
 		return nil, err

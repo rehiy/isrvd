@@ -33,6 +33,7 @@ type Node struct {
 
 // NodeInfo 为接口提供节点数据及实时连接状态，不参与持久化。
 type NodeInfo struct {
+	Channels map[string]ChannelStatus `json:"channels,omitempty"`
 	Node
 	Online       bool     `json:"online"`
 	Latency      int64    `json:"latency"`

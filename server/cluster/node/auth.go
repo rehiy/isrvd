@@ -6,8 +6,11 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"sync"
 	"time"
+
+	"isrvd/server/cluster/tunnel"
 )
 
 var (
@@ -21,6 +24,11 @@ var (
 
 // Authenticate 按完整 token 的哈希查找节点，并在同一把锁内激活及预占握手。
 func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Node, error) {
+	return s.AuthenticateChannel(ctx, token, ip, "", "")
+}
+
+// AuthenticateChannel 对每条连接校验节点令牌，数据通道不能激活节点。
+func (s *Service) AuthenticateChannel(ctx context.Context, token, ip, kind, generation string) (*Node, error) {
 	if !s.authLimit.allow(ip) {
 		return nil, ErrRateLimited
 	}
@@ -46,6 +54,21 @@ func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Node, er
 		s.authLimit.record(ip)
 		return nil, ErrUnauthorized
 	}
+	if kind != "" {
+		parent := s.conns[n.ID]
+		if n.Status != StatusActive || parent == nil || parent.slot(kind) == nil || generation == "" || generation != parent.generation {
+			return nil, ErrUnauthorized
+		}
+		if kind == tunnel.Business && (parent.info == nil || !slices.Contains(parent.info.Features, tunnel.FeaturePortMap)) {
+			return nil, ErrUnauthorized
+		}
+		key := n.ID + "/" + kind
+		if parent.slot(kind).current.Load() != nil || s.connecting[key] != nil {
+			return nil, ErrAlreadyOnline
+		}
+		s.connecting[key] = n
+		return n, nil
+	}
 	if s.conns[n.ID] != nil || s.connecting[n.ID] != nil {
 		return nil, ErrAlreadyOnline
 	}
@@ -68,11 +91,18 @@ func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Node, er
 }
 
 // ReleaseConnection 释放握手预占；调用方在认证成功后 defer，包含升级失败和会话退出。
-func (s *Service) ReleaseConnection(n *Node) {
+func (s *Service) ReleaseConnection(n *Node) { s.ReleaseChannel(n, "") }
+
+// ReleaseChannel 释放指定通道的握手预占。
+func (s *Service) ReleaseChannel(n *Node, kind string) {
+	key := n.ID
+	if kind != "" {
+		key += "/" + kind
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.connecting[n.ID] == n {
-		delete(s.connecting, n.ID)
+	if s.connecting[key] == n {
+		delete(s.connecting, key)
 	}
 }
 

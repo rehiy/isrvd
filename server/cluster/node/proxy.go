@@ -11,6 +11,7 @@ import (
 	"net/http/httputil"
 
 	"isrvd/pkgs/helper"
+	"isrvd/server/cluster/tunnel"
 	"isrvd/server/i18n"
 )
 
@@ -22,6 +23,26 @@ var errOffline = errors.New("节点离线")
 // 失败时直接写出统一格式的 JSON 错误。返回值表示代理是否成功写出 WebSocket 握手。
 func (s *Service) ProxyServe(w http.ResponseWriter, r *http.Request, id string) bool {
 	c, err := s.connFor(id)
+	if err == nil {
+		slot := &c.control
+		if tunnel.HTTPChannel(r) == tunnel.Interactive {
+			slot = &c.interactive
+			if c.generation == "" {
+				writeError(w, r, http.StatusServiceUnavailable, "节点不支持独立通道，请升级节点")
+				return false
+			}
+			c = slot.current.Load()
+			if c == nil {
+				writeError(w, r, http.StatusServiceUnavailable, "交互文件通道不可用")
+				return false
+			}
+		}
+		if !slot.acquire() {
+			writeError(w, r, http.StatusTooManyRequests, "通道并发已达上限")
+			return false
+		}
+		defer slot.active.Add(-1)
+	}
 	switch {
 	case errors.Is(err, ErrNotFound):
 		writeError(w, r, http.StatusNotFound, "节点不存在")

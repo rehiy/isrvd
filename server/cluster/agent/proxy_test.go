@@ -53,7 +53,7 @@ func TestNewHandlerAgentInfo(t *testing.T) {
 		t.Fatalf("response = %+v", resp)
 	}
 	if resp.Payload.Hostname == "" || resp.Payload.OS != runtime.GOOS || resp.Payload.Arch != runtime.GOARCH ||
-		len(resp.Payload.Features) != 1 || resp.Payload.Features[0] != tunnel.FeaturePortMap {
+		len(resp.Payload.Features) != 2 || resp.Payload.Features[1] != tunnel.FeatureChannels || resp.Payload.Features[0] != tunnel.FeaturePortMap {
 		t.Fatalf("platform info = %+v", resp.Payload)
 	}
 }
