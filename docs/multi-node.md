@@ -47,6 +47,31 @@
 
 **受管机被中控拒绝时**（节点被吊销或删除，或中控数据被重置、恢复了旧备份），受管机每分钟重试并记录错误日志；中控数据恢复后自动重连，需重新接入时生成新 token 并重启受管机。
 
+### 通道隔离与版本要求
+
+受管机在同一中控地址主动建立三条常驻 WebSocket，各有独立 TCP 连接、复用会话、保活与并发预算。反向代理须同时放行 `/api/node/connect` 与 `/api/node/connect/data` 的 WebSocket 升级，保留 Authorization、X-Isrvd-Channel 和 X-Isrvd-Generation 请求头，禁止记录这些头的值。受管机无需增加入站端口。
+
+| 通道 | 每节点并发上限 | 用途 |
+|---|---:|---|
+| control | 64 | 常规管理 API、版本、升级与状态。保活和内部协商独立于代理请求计数 |
+| interactive | 16 | 文件管理、SFTP、终端、日志、历史记录、镜像构建和推拉、Compose 写操作、超过 1 MiB 或长度未知的请求体 |
+| business | 128 | 已登记规则的 TCP 流及 UDP 来源会话，另受单规则上限约束 |
+
+控制连接协商出 `channels-v1` 后下发临时会话标识。两条数据连接分别校验令牌、通道与会话标识，每类只接受一条。控制连接断开时关闭数据连接，数据连接断开时独立退避重连。任务中断后需重新发起，系统不自动重放写操作。HTTP 超限返回 429，数据通道不可用返回 503。业务超限时关闭新增 TCP 连接或丢弃新来源 UDP 数据报。
+
+节点列表的 `channels` 按通道报告状态、最近检查时间（Unix 毫秒）、活动数及上限。attempts、rejected、errors 为本次控制会话的尝试、超限拒绝及传输异常计数，recoveryMs 为最近一次重连耗时。received、sent 按当前 WebSocket 累计字节，含复用协议开销。三条连接仍共享主机 CPU 与物理带宽，不能保证链路饱和时的延迟。每条流的最大接收窗口为 1 MiB，开流超时 10 秒，连接写超时 15 秒。
+
+两端版本不一致时仅使用常规管理和节点升级，旧中控无法展示三通道状态。升级或回滚前应暂停文件任务和转发，等两端版本一致后再恢复。新中控对旧节点显示升级提示，保留规则但不通过控制连接传输数据。
+
+在隔离环境执行以下命令。负载用例仅使用回环地址和合成数据，延迟线适用于本项目的本地基线环境。
+
+```sh
+go test -race ./server/cluster/...
+go test -v ./server/cluster/gateway -run '^TestChannelIsolation$' -count=1
+ISRVD_LOAD=1 go test -v ./server/cluster/gateway -run '^TestChannelLoad$' -count=3
+ISRVD_SOAK=3m go test -race -v ./server/cluster/gateway -run '^TestChannelIsolation$' -count=1
+```
+
 **环境变量**：
 
 | 环境变量 | 适用 | 说明 |
@@ -127,7 +152,7 @@ ISRVD_MODE=agent ISRVD_CENTER_URL=https://center.example.com ISRVD_NODE_TOKEN="<
 - 管理台提交时携带 `expected_portmaps`（刚读到的规则数组），与当前规则不一致时返回 `409`，不改动监听。旧 API 客户端可省略此字段，沿用整体替换行为。
 - 协议、监听地址和端口的组合在中控唯一。同地址族的通配地址与同协议同端口的具体地址冲突。保存前先绑定新端口，保存成功后才转发新监听上的流量。保存失败时保留原规则。中控重启后自动恢复监听，无法绑定的端口会记录告警。
 - 监听与节点是否在线无关：离线时连接被立即关闭，上线后自动恢复；规则变更、节点吊销或删除时，对应监听与已建立的连接立即断开。
-- 隧道里转发流与 HTTP 流共用同一条连接，以首字节区分；UDP 按「2 字节长度 + 数据报」分帧。协商成功且受管机 `features` 不含 `portmap` 时，保存规则会被拒绝（清空规则不受限）；节点离线或无法协商时放行。
+- 转发流只走独立的业务连接，HTTP 请求不能进入该连接；UDP 按「2 字节长度 + 数据报」分帧。协商成功且受管机 `features` 不含 `portmap` 时，保存规则会被拒绝（清空规则不受限）；节点离线或无法协商时放行。
 - **转发的连接不经过 isrvd 的认证、权限与审计，鉴权完全由目标应用负责**。该权限等同于访问节点网络内任意地址，请仅授予创始人，且勿转发无认证的服务。目标应用看到的来源地址是受管机本机。
 - 并发上限：每条 TCP 规则 512 个连接，每条 UDP 规则 256 个来源（空闲 60 秒回收）。
 - Docker 部署：将中控规则的监听 IP 设为 `0.0.0.0`，并把需要从宿主机访问的容器端口交给 Docker 发布。手动部署使用 `-p`，安装脚本支持在 `install` 或 `update` 时传入多个 `--publish`，例如 `--publish 20022:20022 --publish 25353:25353/udp`。更新默认保留现有额外端口映射。`update --publish` 可指定全部额外映射，`update --clear-publish` 可清空额外映射，两种选项互斥。内置的 Web 和网关端口继续发布。受管机在容器内时，`127.0.0.1` 指向容器自身，访问宿主机服务请使用宿主机地址或 host 网络。
@@ -160,6 +185,7 @@ ISRVD_MODE=agent ISRVD_CENTER_URL=https://center.example.com ISRVD_NODE_TOKEN="<
 | `DELETE /api/node/{id}` | 路由权限 | 删除并断开连接 |
 | `PUT /api/node/{id}/portmap` | 路由权限 | 整体替换节点的端口转发规则，见「端口转发」 |
 | `GET /api/node/connect` | 节点令牌 | 受管机建立 WebSocket 隧道，首次连接激活待接入令牌；令牌只经 `Authorization: Bearer` 头传递，带 `Origin` 的请求被拒绝 |
+| `GET /api/node/connect/data` | 节点令牌与当前会话标识 | 接入交互文件或业务转发 WebSocket，不激活节点 |
 | `/n/{id}/…` | 路由权限 | 以某个节点的视角访问 |
 
 ## 代码职责与文件组织

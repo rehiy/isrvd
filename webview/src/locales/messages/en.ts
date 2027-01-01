@@ -8,6 +8,15 @@ import type { LanguageModule } from '../types'
  */
 
 const messages: Record<string, string> = {
+    '最近检查': 'Last checked',
+    '不支持通道隔离': 'Isolation unavailable',
+    '请升级节点': 'Upgrade the node',
+    '连接中断': 'Disconnected',
+    '等待连接': 'Connecting',
+    '并发已满': 'At capacity',
+    '业务转发': 'Forwarding',
+    '交互文件': 'Interactive & files',
+    '控制面': 'Control',
     '需单独勾选': 'Select individually',
     '监控历史存储异常，实时采样仍可用；请检查数据目录与磁盘空间。': 'Monitoring history storage failed. Live samples remain available; check the data directory and disk space.',
     '代理请求速率': 'Proxy request rate',

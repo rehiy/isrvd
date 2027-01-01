@@ -11,11 +11,12 @@ import { portmapAddress } from '@/helper/portmap'
 import PageSearch from '@/component/page-search.vue'
 import PageState from '@/component/page-state.vue'
 
+import ChannelStatus from './widget/channel-status.vue'
 import NodePortMapModal from './widget/node-portmap-modal.vue'
 import PortMapActions from './widget/portmap-actions.vue'
 
 @Component({
-    components: { NodePortMapModal, PageSearch, PageState, PortMapActions }
+    components: { ChannelStatus, NodePortMapModal, PageSearch, PageState, PortMapActions }
 })
 class NodePortMaps extends Vue {
     portal = usePortal()
@@ -185,6 +186,7 @@ export default toNative(NodePortMaps)
               <td class="td max-w-60">
                 <span class="text-sm text-slate-600 truncate block" :title="item.node.name">{{ item.node.name }}</span>
                 <span class="text-xs mt-0.5 block" :class="nodeStatusClass(item)">{{ nodeStatusText(item) }}</span>
+                <ChannelStatus :node="item.node" business-only />
               </td>
               <td class="td-text font-mono">{{ item.target }}</td>
               <td class="td-actions">
@@ -217,6 +219,7 @@ export default toNative(NodePortMaps)
             <span class="prop-value min-w-0 flex-1 truncate" :title="item.node.name">{{ item.node.name }}</span>
             <span class="text-xs flex-shrink-0" :class="nodeStatusClass(item)">{{ nodeStatusText(item) }}</span>
           </div>
+          <ChannelStatus :node="item.node" business-only />
           <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('目标地址') }}</span>
             <code class="code-chip bg-slate-100 min-w-0">{{ item.target }}</code>
