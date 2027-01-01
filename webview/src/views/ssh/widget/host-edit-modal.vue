@@ -42,8 +42,12 @@ class HostEditModal extends Vue {
     }
 
     // 当前选用的凭据
+    get matchingCredentials() {
+        return this.credentials.filter(c => (c.protocol || 'ssh') === this.formData.protocol)
+    }
+
     get selectedCredential() {
-        return this.credentials.find(c => c.id === this.formData.credentialId)
+        return this.matchingCredentials.find(c => c.id === this.formData.credentialId)
     }
 
     // ─── 方法 ───
@@ -94,9 +98,7 @@ class HostEditModal extends Vue {
             ? { id: host.credentialId, name: host.credentialName || host.credentialId }
             : null
         this.isOpen = true
-        if (this.formData.protocol !== 'rdp') {
-            void this.loadCredentials()
-        }
+        void this.loadCredentials()
     }
 
     // 保存主机；选择凭据后不再提交用户名、密码和私钥。
@@ -118,6 +120,7 @@ class HostEditModal extends Vue {
 
             if (this.formData.protocol === 'rdp') {
                 submitData.protocol = 'rdp'
+                submitData.credentialId = this.formData.credentialId || undefined
             } else if (this.formData.credentialId) {
                 submitData.credentialId = this.formData.credentialId
             } else {
@@ -158,7 +161,7 @@ export default toNative(HostEditModal)
           <span class="form-label">{{ $t('地址') }} <span class="text-red-500">*</span></span>
           <input v-model="formData.addr" type="text" :placeholder="$t('请输入主机地址')" required class="input" />
         </label>
-        <p v-if="formData.protocol === 'rdp'" class="form-help">{{ $t('默认端口 3389，连接时输入密码') }}</p>
+        <p v-if="formData.protocol === 'rdp'" class="form-help">{{ $t('默认端口 3389') }}</p>
         <p v-else class="form-help">{{ $t('格式：主机名或 IP [:端口]，如 192.168.1.100:2222，默认端口 22') }}</p>
       </div>
       <div>
@@ -172,7 +175,7 @@ export default toNative(HostEditModal)
       <hr class="form-divider" />
 
       <!-- 认证信息 -->
-      <div v-if="formData.protocol !== 'rdp'" class="space-y-4">
+      <div class="space-y-4">
         <div>
           <label class="block">
             <span class="form-label">{{ $t('选择凭据') }}</span>
@@ -181,7 +184,7 @@ export default toNative(HostEditModal)
               <option v-if="savedCredential && savedCredential.id === formData.credentialId && !selectedCredential" :value="savedCredential.id" disabled>
                 {{ savedCredential.name }}
               </option>
-              <option v-for="cred in credentials" :key="cred.id" :value="cred.id">
+              <option v-for="cred in matchingCredentials" :key="cred.id" :value="cred.id">
                 {{ cred.name }} ({{ cred.user }})
               </option>
             </select>

@@ -32,7 +32,7 @@ class CredentialEditModal extends Vue {
 
     // 弹窗标题
     get title() {
-        return this.isEdit ? this.$t('编辑 SSH 凭据') : this.$t('添加 SSH 凭据')
+        return this.isEdit ? this.$t('编辑凭据') : this.$t('添加凭据')
     }
 
     // ─── 方法 ───
@@ -43,13 +43,14 @@ class CredentialEditModal extends Vue {
         }
         this.editId = cred?.id ?? ''
         this.formData = {
+            protocol: cred?.protocol || 'ssh', domain: cred?.domain || '',
             name: cred?.name ?? '', description: cred?.description ?? '', user: cred?.user ?? '',
             password: '', privateKey: '',
         }
         this.isOpen = true
     }
 
-    // 创建或更新 SSH 凭据。
+    // 创建或更新凭据。
     async handleConfirm() {
         if (this.modalLoading || !this.formData.name?.trim() || !this.formData.user?.trim()) {
             return
@@ -77,6 +78,14 @@ export default toNative(CredentialEditModal)
 <template>
   <BaseModal v-model="isOpen" :title="title" :loading="modalLoading" :confirm-form="formId" confirm-class="btn-purple">
     <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
+      <select v-model="formData.protocol" class="input" :disabled="isEdit" @change="formData.domain = formData.privateKey = formData.password = ''">
+        <option value="ssh">SSH</option>
+        <option value="rdp">RDP</option>
+      </select>
+      <label v-if="formData.protocol === 'rdp'" class="block">
+        <span class="form-label">{{ $t('域（可选）') }}</span>
+        <input v-model.trim="formData.domain" class="input" />
+      </label>
       <div>
         <label class="block">
           <span class="form-label">{{ $t('凭据名称') }} <span class="text-red-500">*</span></span>
@@ -96,16 +105,15 @@ export default toNative(CredentialEditModal)
           <span class="form-label">{{ $t('用户名') }} <span class="text-red-500">*</span></span>
           <input v-model="formData.user" type="text" :placeholder="$t('请输入用户名')" required class="input" autocomplete="off" />
         </label>
-        <p class="form-help">{{ $t('SSH 登录用户名') }}</p>
       </div>
       <div>
         <label class="block">
           <span class="form-label">{{ $t('密码') }}</span>
-          <input v-model="formData.password" type="password" :placeholder="isEdit ? $t('留空则保持不变') : $t('请输入登录密码')" class="input" autocomplete="new-password" />
+          <input v-model="formData.password" :required="!isEdit && formData.protocol === 'rdp'" type="password" :placeholder="isEdit ? $t('留空则保持不变') : $t('请输入登录密码')" class="input" autocomplete="new-password" />
         </label>
-        <p class="form-help">{{ $t('与私钥二选一') }}</p>
+        <p v-if="formData.protocol !== 'rdp'" class="form-help">{{ $t('与私钥二选一') }}</p>
       </div>
-      <div>
+      <div v-if="formData.protocol !== 'rdp'">
         <label class="block">
           <span class="form-label">{{ $t('SSH 私钥') }}</span>
           <textarea

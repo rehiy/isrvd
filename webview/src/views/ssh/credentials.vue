@@ -39,7 +39,7 @@ class SSHCredentials extends Vue {
     }
 
     // ─── 方法 ───
-    // 加载 SSH 凭据列表。
+    // 加载凭据列表。
     async loadCredentials() {
         if (this.loading) {
             return
@@ -57,10 +57,10 @@ class SSHCredentials extends Vue {
         }
     }
 
-    // 确认后删除 SSH 凭据。
+    // 确认后删除凭据。
     handleDelete(cred: SSHCredentialInfo) {
         this.portal.showConfirm({
-            title: this.$t('删除 SSH 凭据'),
+            title: this.$t('删除凭据'),
             message: this.$t('确定要删除凭据 <strong class="text-slate-900">{0}</strong> ({1}) 吗？', cred.name, cred.user),
             icon: 'fa-trash',
             iconColor: 'red',
@@ -95,7 +95,7 @@ export default toNative(SSHCredentials)
           </div>
           <div>
             <h1 class="title-text">{{ $t('认证凭据') }}</h1>
-            <p class="subtitle">{{ $t('管理 SSH 认证凭据，可被多台主机复用') }}</p>
+            <p class="subtitle">{{ $t('管理 SSH 和 RDP 认证凭据，可被多台主机复用') }}</p>
           </div>
         </div>
         <div class="action-group">
@@ -167,7 +167,7 @@ export default toNative(SSHCredentials)
                   </div>
                 </div>
               </td>
-              <td class="td-text"><code class="code-chip bg-slate-100 text-slate-600">{{ cred.user }}</code></td>
+              <td class="td-text"><code class="code-chip bg-slate-100 text-slate-600">{{ cred.protocol === 'rdp' ? 'RDP' : 'SSH' }} · {{ cred.user }}</code></td>
               <td class="td-text">
                 <span v-if="cred.authType === 'privateKey'" class="inline-flex items-center gap-1 text-xs">
                   <i class="fas fa-key text-amber-400"></i>{{ $t('私钥') }}
@@ -207,7 +207,7 @@ export default toNative(SSHCredentials)
 
           <div class="card-prop-start">
             <span class="prop-label-start">{{ $t('用户') }}</span>
-            <code class="code-chip bg-slate-100 text-slate-600">{{ cred.user }}</code>
+            <code class="code-chip bg-slate-100 text-slate-600">{{ cred.protocol === 'rdp' ? 'RDP' : 'SSH' }} · {{ cred.user }}</code>
           </div>
           <div class="card-prop">
             <span class="prop-label">{{ $t('认证') }}</span>

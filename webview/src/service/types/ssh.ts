@@ -1,5 +1,7 @@
 // SSH 凭据信息
 export interface SSHCredentialInfo {
+    protocol?: 'ssh' | 'rdp'
+    domain?: string
     id: string
     name: string
     description: string
@@ -9,6 +11,8 @@ export interface SSHCredentialInfo {
 
 // SSH 凭据创建/更新请求
 export interface SSHCredentialUpsert {
+    protocol?: 'ssh' | 'rdp'
+    domain?: string
     name: string
     description: string
     user: string

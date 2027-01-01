@@ -1,6 +1,4 @@
 <script lang="ts">
-import type { UserInteraction } from '@devolutions/iron-remote-desktop'
-import { markRaw } from 'vue'
 import { Component, Ref, Vue, toNative } from 'vue-facing-decorator'
 
 import { usePortal } from '@/stores'
@@ -8,96 +6,142 @@ import { usePortal } from '@/stores'
 import api from '@/service/api'
 import { wsUrl } from '@/service/client'
 
+// RDP 使用键盘扫描码，扩展键以 0x100 标记。
+const keys = new Map<string, number>()
+const rows: [number, string][] = [
+    [1, 'Escape Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal Backspace Tab'],
+    [16, 'KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft BracketRight Enter ControlLeft'],
+    [30, 'KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote Backquote ShiftLeft Backslash'],
+    [44, 'KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash ShiftRight NumpadMultiply AltLeft Space CapsLock'],
+    [59, 'F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 NumLock ScrollLock Numpad7 Numpad8 Numpad9 NumpadSubtract'],
+    [75, 'Numpad4 Numpad5 Numpad6 NumpadAdd Numpad1 Numpad2 Numpad3 Numpad0 NumpadDecimal'],
+    [87, 'F11 F12'], [0x11c, 'NumpadEnter ControlRight'], [0x135, 'NumpadDivide'], [0x138, 'AltRight'],
+    [0x147, 'Home ArrowUp PageUp'], [0x14b, 'ArrowLeft'], [0x14d, 'ArrowRight'],
+    [0x14f, 'End ArrowDown PageDown Insert Delete'], [0x15b, 'MetaLeft MetaRight ContextMenu']
+]
+for (const [start, row] of rows) {
+    row.split(' ').forEach((key, i) => keys.set(key, start + i))
+}
+
 @Component
 class DesktopPage extends Vue {
-    @Ref readonly screen!: HTMLElement
+    @Ref readonly screen!: HTMLCanvasElement
     portal = usePortal()
     address = ''
     username = ''
     domain = ''
     password = ''
+    bound = false
     busy = false
     connected = false
     failed = false
-    desktop: UserInteraction | null = null
-    private disposed = false
+    private socket: WebSocket | null = null
+    private pressed = new Set<number>()
     private id = ''
 
     async mounted() {
         this.id = String(this.$route.params.id)
         try {
             const host = (await api.sshHostInspect(this.id)).payload
-            if (this.disposed || host?.protocol !== 'rdp') {
-                return
+            if (host?.protocol === 'rdp') {
+                this.address = host.addr
+                this.bound = !!host.credentialId
             }
-            this.address = host.addr
-            const [, rdp] = await Promise.all([
-                import('@devolutions/iron-remote-desktop'),
-                import('@devolutions/iron-remote-desktop-rdp')
-            ])
-            await rdp.init('error')
-            if (this.disposed) {
-                return
-            }
-            const element = document.createElement('iron-remote-desktop')
-            Object.assign(element, { module: rdp.Backend, scale: 'fit' })
-            element.className = 'block h-full w-full'
-            element.addEventListener('ready', event => {
-                const desktop: UserInteraction = (event as CustomEvent).detail.irgUserInteraction
-                desktop.setEnableClipboard(false)
-                this.desktop = markRaw(desktop)
-            }, { once: true })
-            this.screen.append(element)
         } catch {
             this.failed = true
         }
     }
 
-    async connect() {
-        const desktop = this.desktop
-        if (!desktop || this.busy) {
+    connect() {
+        if (this.busy || !this.address) {
             return
         }
-        this.busy = true
         this.failed = false
-        try {
-            const rdp = await import('@devolutions/iron-remote-desktop-rdp')
-            if (this.disposed) {
-                return
-            }
-            const credentials = { username: this.username, password: this.password, domain: this.domain || undefined }
+        const url = wsUrl('rdp/to/' + encodeURIComponent(this.id) + '?token=' + encodeURIComponent(this.portal.token || ''))
+        const ws = new WebSocket(url)
+        this.socket = ws
+        this.busy = true
+        ws.binaryType = 'arraybuffer'
+        ws.onopen = () => {
+            ws.send(JSON.stringify(this.bound ? {} : { user: this.username, password: this.password, domain: this.domain }))
             this.password = ''
-            const url = wsUrl('rdp/to/' + encodeURIComponent(this.id) + '?token=' + encodeURIComponent(this.portal.token || ''))
-            const config = desktop.configBuilder()
-                .withDestination(this.address)
-                .withProxyAddress(url)
-                .withAuthToken(this.id)
-                .withExtension(rdp.credentialsCallback(() => credentials))
-                .withExtension(rdp.enableCredssp(true))
-                .withDesktopSize({ width: 1280, height: 720 })
-                .build()
-            const session = await desktop.connect(config)
-            if (this.disposed) {
-                desktop.shutdown()
-                return
-            }
-            this.connected = true
-            desktop.setVisibility(true)
-            await session.run()
-        } catch {
-            this.failed = true
-        } finally {
-            this.busy = false
-            this.connected = false
         }
+        ws.onmessage = ({ data }) => {
+            const header = new DataView(data)
+            const pixels = new Uint8ClampedArray(data, 8)
+            const image = new ImageData(pixels, header.getUint16(4, true), header.getUint16(6, true))
+            this.screen.getContext('2d')?.putImageData(image, header.getUint16(0, true), header.getUint16(2, true))
+            if (!this.connected) {
+                this.connected = true
+                void this.$nextTick(() => this.screen?.focus())
+            }
+        }
+        ws.onclose = () => {
+            this.failed = !this.connected
+            this.disconnect()
+        }
+    }
+
+    disconnect() {
+        if (this.socket) {
+            this.socket.onclose = this.socket.onopen = this.socket.onmessage = null
+            this.socket.close()
+            this.socket = null
+        }
+        this.screen.getContext('2d')?.clearRect(0, 0, 1280, 720)
+        this.pressed.clear()
+        this.password = ''
+        this.busy = this.connected = false
+    }
+
+    mouse(event: PointerEvent | WheelEvent) {
+        const rect = this.screen.getBoundingClientRect()
+        const x = Math.max(0, Math.min(1279, Math.floor((event.clientX - rect.left) * 1280 / rect.width)))
+        const y = Math.max(0, Math.min(719, Math.floor((event.clientY - rect.top) * 720 / rect.height)))
+        if (event instanceof WheelEvent) {
+            this.socket?.send(JSON.stringify({ type: 'wheel', x, y, delta: event.deltaY > 0 ? -120 : 120 }))
+            return
+        }
+        const down = event.type === 'pointerdown'
+        if (down) {
+            this.screen.focus()
+            this.screen.setPointerCapture(event.pointerId)
+        }
+        const code = event.type === 'pointermove' ? 0x800 : [0x1000, 0x4000, 0x2000][event.button]
+        if (code) {
+            this.socket?.send(JSON.stringify({ type: 'mouse', x, y, code, down }))
+        }
+    }
+
+    key(event: KeyboardEvent) {
+        const code = keys.get(event.code)
+        if (code) {
+            this.sendKey(code, event.type === 'keydown')
+        }
+    }
+
+    private sendKey(code: number, down: boolean) {
+        if (down) {
+            this.pressed.add(code)
+        } else {
+            this.pressed.delete(code)
+        }
+        this.socket?.send(JSON.stringify({ type: 'key', code: code & 255, extended: code > 255, down }))
+    }
+
+    releaseKeys() {
+        this.pressed.forEach(code => this.sendKey(code, false))
+    }
+
+    ctrlAltDel() {
+        const combo = [29, 56, 0x153]
+        combo.forEach(code => this.sendKey(code, true))
+        combo.reverse().forEach(code => this.sendKey(code, false))
+        this.screen.focus()
     }
 
     beforeUnmount() {
-        this.disposed = true
-        this.password = ''
-        if (this.connected) {
-            this.desktop?.shutdown()
-        }
+        this.disconnect()
     }
 }
 
@@ -110,19 +154,25 @@ export default toNative(DesktopPage)
       <router-link to="/ssh/hosts" class="btn btn-secondary">{{ $t('主机连接') }}</router-link>
       <span class="truncate flex-1">{{ address }}</span>
       <template v-if="connected">
-        <button class="btn btn-secondary" @click="desktop?.ctrlAltDel()">Ctrl+Alt+Del</button>
+        <button class="btn btn-secondary" @click="ctrlAltDel()">Ctrl+Alt+Del</button>
         <button class="btn btn-secondary" @click="screen.requestFullscreen()">{{ $t('全屏') }}</button>
-        <button class="btn btn-red" @click="desktop?.shutdown()">{{ $t('断开连接') }}</button>
+        <button class="btn btn-red" @click="disconnect()">{{ $t('断开连接') }}</button>
       </template>
     </div>
     <form v-if="!connected" class="card p-4 space-y-4 max-w-md mx-auto w-full" @submit.prevent="connect">
       <h1 class="title-text">{{ $t('远程桌面') }}</h1>
-      <label class="block"><span class="form-label">{{ $t('用户名') }}</span><input v-model.trim="username" class="input" autocomplete="username" required /></label>
-      <label class="block"><span class="form-label">{{ $t('域（可选）') }}</span><input v-model.trim="domain" class="input" /></label>
-      <label class="block"><span class="form-label">{{ $t('密码') }}</span><input v-model="password" class="input" type="password" autocomplete="off" required /></label>
+      <label v-if="!bound" class="block"><span class="form-label">{{ $t('用户名') }}</span><input v-model.trim="username" class="input" autocomplete="username" required /></label>
+      <label v-if="!bound" class="block"><span class="form-label">{{ $t('域（可选）') }}</span><input v-model.trim="domain" class="input" /></label>
+      <label v-if="!bound" class="block"><span class="form-label">{{ $t('密码') }}</span><input v-model="password" class="input" type="password" autocomplete="off" required /></label>
       <p v-if="failed" role="alert" class="text-red-500">{{ $t('远程桌面连接失败') }}</p>
-      <button class="btn btn-emerald" :disabled="!desktop || busy">{{ $t('连接') }}</button>
+      <button class="btn btn-emerald" :disabled="!address || busy">{{ $t('连接') }}</button>
     </form>
-    <div ref="screen" class="min-h-0 flex-1 overflow-hidden" :class="{ invisible: !connected }"></div>
+    <div v-show="connected" class="min-h-0 flex-1 flex items-center justify-center">
+      <canvas
+        ref="screen" width="1280" height="720" tabindex="0" class="max-h-full max-w-full outline-none"
+        @keydown.prevent="key" @keyup.prevent="key" @blur="releaseKeys" @contextmenu.prevent
+        @pointerdown.prevent="mouse" @pointerup.prevent="mouse" @pointermove="mouse" @wheel.prevent="mouse"
+      />
+    </div>
   </div>
 </template>

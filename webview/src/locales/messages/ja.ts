@@ -18,7 +18,7 @@ const messages: Record<string, string> = {
     '编辑主机': 'ホストの編集',
     '全屏': '全画面',
     '域（可选）': 'ドメイン（任意）',
-    '默认端口 3389，连接时输入密码': '既定ポートは 3389 です。接続時にパスワードを入力します。',
+    '默认端口 3389': '既定ポートは 3389 です。',
     '远程桌面连接失败': 'リモートデスクトップ接続に失敗しました',
     '远程桌面': 'リモートデスクトップ',
     '远程管理': 'リモート管理',
@@ -3406,14 +3406,14 @@ const messages: Record<string, string> = {
     'Swarm 集群未初始化': 'Swarm cluster is not initialized',
     // Run first
     '请先执行': 'まず実行してください',
-    // Delete SSH Credential
-    '删除 SSH 凭据': 'SSH認証情報を削除する',
+    // Delete Credential
+    '删除凭据': '認証情報を削除する',
     // Delete credential <strong class="text-slate-900">{0}</strong> ({1})?
     '确定要删除凭据 <strong class="text-slate-900">{0}</strong> ({1}) 吗？': '認証情報 <strong class="text-slate-900">{0}</strong> ({1}) を削除してもよろしいですか?',
     // Credential deleted
     '凭据删除成功': 'Credentials deleted successfully',
-    // Manage SSH credentials reusable by multiple hosts
-    '管理 SSH 认证凭据，可被多台主机复用': 'SSH 認証資格情報を管理し、複数のホスト間で再利用する',
+    // Manage SSH and RDP credentials reusable by multiple hosts
+    '管理 SSH 和 RDP 认证凭据，可被多台主机复用': 'SSH と RDP の認証情報を管理し、複数のホスト間で再利用する',
     // Reusable by multiple hosts
     '可被多台主机复用': '複数のホストで再利用可能',
     // No credentials yet
@@ -3444,10 +3444,8 @@ const messages: Record<string, string> = {
     'SSH 终端': 'SSH端末',
     // Loading host info...
     '正在加载主机信息...': 'ホスト情報を読み込み中...',
-    // Edit SSH Credential
-    '编辑 SSH 凭据': 'SSH認証情報の編集',
-    // Add SSH Credential
-    '添加 SSH 凭据': 'SSH認証情報の追加',
+    // Edit Credential
+    '编辑凭据': '認証情報の編集',
     // Credential updated
     '凭据更新成功': '資格情報が正常に更新されました',
     // Credential added
@@ -3456,8 +3454,6 @@ const messages: Record<string, string> = {
     '请输入凭据名称': '資格情報名を入力してください',
     // Enter a credential description
     '请输入凭据描述': '資格情報の説明を入力してください',
-    // SSH Username
-    'SSH 登录用户名': 'SSHログインユーザー名',
     // PEM private key, key authentication takes precedence when set
     'PEM 格式私钥，设置后优先使用私钥认证': 'PEM形式の秘密鍵。設定後は、最初に秘密鍵認証が使用されます',
     // Edit SSH Host

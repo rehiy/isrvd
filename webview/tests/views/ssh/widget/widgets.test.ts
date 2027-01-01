@@ -20,6 +20,15 @@ describe('views/ssh/widget', () => {
         const wrapper = mount(HostEditModal, {
             global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true } },
         })
+        const { defaults } = http as unknown as AxiosInstance
+        const originalAdapter = defaults.adapter
+        defaults.adapter = async config => ({
+            config, status: 200, statusText: 'OK', headers: {},
+            data: { success: true, payload: [
+                { id: 'ssh', name: 'Linux', user: 'root', description: '' },
+                { id: 'rdp', protocol: 'rdp', name: 'Windows', user: 'demo', description: '' }
+            ] }
+        })
         try {
             wrapper.vm.show({ id: 'desktop', name: 'Desktop', addr: 'desktop.example:3389', user: 'demo', protocol: 'rdp', description: '' })
             await flushPromises()
@@ -27,8 +36,12 @@ describe('views/ssh/widget', () => {
             expect(wrapper.find('input[autocomplete="off"]').exists()).toBe(false)
             wrapper.vm.show(null, 'rdp')
             await flushPromises()
-            expect(wrapper.find('select[name="credentialId"], input[type="password"], textarea').exists()).toBe(false)
+            const select = wrapper.get('select[name="credentialId"]')
+            expect(select.text()).toContain('Windows')
+            expect(select.text()).not.toContain('Linux')
+            expect(wrapper.find('input[type="password"], textarea').exists()).toBe(false)
         } finally {
+            defaults.adapter = originalAdapter
             wrapper.unmount()
         }
     })
