@@ -10,8 +10,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/rehiy/libgo/wstunnel"
-
 	"isrvd/server/cluster/tunnel"
 )
 
@@ -30,6 +28,7 @@ type ChannelStatus struct {
 }
 
 type channelSlot struct {
+	pending                    *Handshake // 仅在 Service.mu 内访问，随控制会话回收。
 	current                    atomic.Pointer[channelConn]
 	active, attempts, rejected atomic.Int64
 	failures, down, recovery   atomic.Int64
@@ -73,9 +72,9 @@ func (s *channelSlot) status(c *channelConn) ChannelStatus {
 	return st
 }
 
-// dataSlot 在握手预占和升级完成时复用同一套会话与能力校验。
-func (c *nodeConn) dataSlot(kind, generation string) *channelSlot {
-	if c == nil || generation == "" || c.generation != generation {
+// dataSlot 仅返回当前控制会话已协商的通道。
+func (c *nodeConn) dataSlot(kind string) *channelSlot {
+	if c == nil || c.generation == "" {
 		return nil
 	}
 	switch kind {
@@ -115,40 +114,30 @@ func (c *nodeConn) enableChannels(ctx context.Context) {
 	}
 }
 
-// ServeData 升级后再次核对控制会话，阻止旧握手附着到新会话。
-func (s *Service) ServeData(ctx context.Context, ws io.ReadWriteCloser, n *Node, kind, generation string) {
-	wire := &channelWire{ReadWriteCloser: ws}
-	sess, err := wstunnel.Attach(wire)
-	if err != nil {
-		return
-	}
-	c := &channelConn{sess: sess, wire: wire}
-	c.checked.Store(time.Now().UnixMilli())
+// serveData 升级后核对原通道的身份，旧握手不能挂到新控制会话。
+func (s *Service) serveData(ctx context.Context, h *Handshake, c *channelConn) {
 	defer c.close()
+	id, kind, slot := h.node.ID, h.kind, h.slot
 	s.mu.Lock()
-	parent := s.conns[n.ID]
-	key := n.ID + "/" + kind
-	slot := parent.dataSlot(kind, generation)
-	if s.closed || slot == nil || s.connecting[key] != n {
+	parent := s.conns[id]
+	if s.closed || parent.dataSlot(kind) != slot || slot.pending != h {
 		s.mu.Unlock()
 		return
 	}
 	if kind == tunnel.Interactive {
 		c.initProxy(slot)
 	}
-	if !slot.current.CompareAndSwap(nil, c) {
-		s.mu.Unlock()
-		return
-	}
-	delete(s.connecting, key)
+	c.checked.Store(time.Now().UnixMilli())
+	slot.pending = nil
+	slot.current.Store(c)
 	if since := slot.down.Swap(0); since > 0 {
 		slot.recovery.Store(time.Now().UnixMilli() - since)
 	}
 	s.mu.Unlock()
-	logger.Info("节点数据通道已连接", "id", n.ID, "channel", kind)
+	logger.Info("节点数据通道已连接", "id", id, "channel", kind)
 	go c.pingLoop()
 	select {
-	case <-sess.Done():
+	case <-c.sess.Done():
 	case <-ctx.Done():
 	case <-parent.sess.Done():
 	}
@@ -158,7 +147,7 @@ func (s *Service) ServeData(ctx context.Context, ws io.ReadWriteCloser, n *Node,
 		slot.failures.Add(1)
 	}
 	s.mu.Unlock()
-	logger.Info("节点数据通道已断开", "id", n.ID, "channel", kind)
+	logger.Info("节点数据通道已断开", "id", id, "channel", kind)
 }
 
 type countedStream struct {

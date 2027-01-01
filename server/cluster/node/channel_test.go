@@ -2,6 +2,7 @@ package node
 
 import (
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -15,8 +16,8 @@ func TestChannelAuthorization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	auth := func(kind, generation string) (*Node, error) {
-		return s.AuthenticateChannel(t.Context(), result.Token, "127.0.0.1", kind, generation)
+	auth := func(kind, generation string) (*Handshake, error) {
+		return s.Authenticate(t.Context(), result.Token, "127.0.0.1", kind, generation)
 	}
 	denied := func(kind, generation string) {
 		t.Helper()
@@ -24,14 +25,16 @@ func TestChannelAuthorization(t *testing.T) {
 			t.Fatalf("unexpected authorization: %v", err)
 		}
 	}
+	denied("", "current")
 	denied(tunnel.Business, "current")
 	if s.NodeList()[0].Status != StatusPending {
 		t.Fatal("data activated node")
 	}
-	n, err := auth("", "")
+	control, err := auth("", "")
 	if err != nil {
 		t.Fatal(err)
 	}
+	n := control.node
 	parent := &nodeConn{nodeID: n.ID, generation: "current", info: &tunnel.AgentInfo{Features: []string{tunnel.FeaturePortMap, tunnel.FeatureChannels}}}
 	if !s.attach(parent, n) {
 		t.Fatal("control attach")
@@ -47,8 +50,38 @@ func TestChannelAuthorization(t *testing.T) {
 		if _, err := auth(kind, "current"); !errors.Is(err, ErrAlreadyOnline) {
 			t.Fatal("duplicate accepted")
 		}
-		s.ReleaseChannel(pending, kind)
+		s.ReleaseConnection(pending)
 	}
+	old, err := auth(tunnel.Interactive, "current")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.detach(parent)
+	next, err := auth("", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	replacement := &nodeConn{nodeID: n.ID, generation: "next", info: parent.info}
+	if !s.attach(replacement, next.node) {
+		t.Fatal("replacement control attach")
+	}
+	denied(tunnel.Interactive, "current")
+	fresh, err := auth(tunnel.Interactive, "next")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 模拟旧连接的 WebSocket 升级迟于新控制连接的握手完成。
+	stale, peer := net.Pipe()
+	defer peer.Close()
+	s.Serve(t.Context(), stale, "127.0.0.1", old)
+	if old.slot.current.Load() != nil || fresh.slot.current.Load() != nil {
+		t.Fatal("stale connection attached")
+	}
+	s.ReleaseConnection(old)
+	if _, err := auth(tunnel.Interactive, "next"); !errors.Is(err, ErrAlreadyOnline) {
+		t.Fatal("old cleanup released new reservation")
+	}
+	s.ReleaseConnection(fresh)
 	if err := s.NodeDelete(t.Context(), n.ID); err != nil {
 		t.Fatal(err)
 	}

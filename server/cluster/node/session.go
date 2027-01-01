@@ -135,14 +135,19 @@ func (c *channelConn) pingLoop() {
 	}
 }
 
-// Serve 在已升级的 WebSocket 连接上建立隧道会话并阻塞到会话结束。调用方须先通过 AuthenticateChannel，
+// Serve 在已升级的 WebSocket 连接上建立隧道会话并阻塞到会话结束。调用方须先通过 Authenticate，
 // 且由 libgo 的 websocket.ServerConfig 完成升级。ctx 取消（如服务重载）时主动断开。
 // 同一节点只允许一个在线或正在握手的控制连接。
-func (s *Service) Serve(ctx context.Context, ws io.ReadWriteCloser, remote string, n *Node) {
+func (s *Service) Serve(ctx context.Context, ws io.ReadWriteCloser, remote string, h *Handshake) {
+	n := h.node
 	wire := &channelWire{ReadWriteCloser: ws}
 	sess, err := wstunnel.Attach(wire)
 	if err != nil {
 		logger.Warn("节点隧道建立失败", "id", n.ID, "error", err)
+		return
+	}
+	if h.slot != nil {
+		s.serveData(ctx, h, &channelConn{sess: sess, wire: wire})
 		return
 	}
 	conn := newNodeConn(n.ID, sess)
@@ -253,7 +258,7 @@ func (s *Service) nodeInfo(n *Node) *NodeInfo {
 	info.Channels = map[string]ChannelStatus{tunnel.Control: c.control.status(&c.channelConn)}
 	for _, kind := range []string{tunnel.Interactive, tunnel.Business} {
 		st := ChannelStatus{State: "unsupported"}
-		if slot := c.dataSlot(kind, c.generation); slot != nil {
+		if slot := c.dataSlot(kind); slot != nil {
 			st = slot.status(slot.current.Load())
 		}
 		info.Channels[kind] = st

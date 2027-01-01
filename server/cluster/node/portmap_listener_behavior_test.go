@@ -231,7 +231,7 @@ func TestServiceServeNegotiatesAndDetaches(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
-		s.Serve(ctx, a, "10.0.0.9", n)
+		s.Serve(ctx, a, "10.0.0.9", &Handshake{node: n})
 		close(done)
 	}()
 	deadline := time.Now().Add(5 * time.Second)

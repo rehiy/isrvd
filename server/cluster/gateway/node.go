@@ -92,20 +92,16 @@ func (g *gateway) nodeConnect() http.Handler {
 		if !ok {
 			token = ""
 		}
-		n, err := g.Nodes.AuthenticateChannel(c.Request.Context(), token, helper.RemoteHost(c.Request), kind, generation)
+		handshake, err := g.Nodes.Authenticate(c.Request.Context(), token, helper.RemoteHost(c.Request), kind, generation)
 		if err != nil {
 			nodeFail(c.Writer, c.Request, err)
 			c.Abort()
 			return
 		}
-		defer g.Nodes.ReleaseChannel(n, kind)
+		defer g.Nodes.ReleaseConnection(handshake)
 		g.wsConfig.Handler(func(conn *websocket.ServerConn) {
 			conn.SetMessageType(websocket.BinaryMessage)
-			if kind != "" {
-				g.Nodes.ServeData(c.Request.Context(), conn, n, kind, generation)
-				return
-			}
-			g.Nodes.Serve(c.Request.Context(), conn, c.Request.RemoteAddr, n)
+			g.Nodes.Serve(c.Request.Context(), conn, c.Request.RemoteAddr, handshake)
 		})(c)
 	}
 	r.GET(tunnel.ConnectPath, connect)

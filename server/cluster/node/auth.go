@@ -19,13 +19,15 @@ var (
 	ErrRateLimited = errors.New("请求过于频繁，请稍后再试")
 )
 
-// Authenticate 按完整 token 的哈希查找节点，并在同一把锁内激活及预占握手。
-func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Node, error) {
-	return s.AuthenticateChannel(ctx, token, ip, "", "")
+// Handshake 将已认证的节点和通道绑定到一次升级，避免网关重复传递会话标识。
+type Handshake struct {
+	node *Node
+	kind string
+	slot *channelSlot
 }
 
-// AuthenticateChannel 对每条连接校验节点令牌，数据通道不能激活节点。
-func (s *Service) AuthenticateChannel(ctx context.Context, token, ip, kind, generation string) (*Node, error) {
+// Authenticate 校验令牌并预占本次握手。仅控制连接可激活节点。
+func (s *Service) Authenticate(ctx context.Context, token, ip, kind, generation string) (*Handshake, error) {
 	if !s.authLimit.allow(ip) {
 		return nil, ErrRateLimited
 	}
@@ -51,17 +53,17 @@ func (s *Service) AuthenticateChannel(ctx context.Context, token, ip, kind, gene
 		s.authLimit.record(ip)
 		return nil, ErrUnauthorized
 	}
-	if kind != "" {
-		slot := s.conns[n.ID].dataSlot(kind, generation)
-		if n.Status != StatusActive || slot == nil {
+	if kind != "" || generation != "" {
+		parent := s.conns[n.ID]
+		slot := parent.dataSlot(kind)
+		if n.Status != StatusActive || slot == nil || parent.generation != generation {
 			return nil, ErrUnauthorized
 		}
-		key := n.ID + "/" + kind
-		if slot.current.Load() != nil || s.connecting[key] != nil {
+		if slot.current.Load() != nil || slot.pending != nil {
 			return nil, ErrAlreadyOnline
 		}
-		s.connecting[key] = n
-		return n, nil
+		slot.pending = &Handshake{node: n, kind: kind, slot: slot}
+		return slot.pending, nil
 	}
 	if s.conns[n.ID] != nil || s.connecting[n.ID] != nil {
 		return nil, ErrAlreadyOnline
@@ -81,22 +83,19 @@ func (s *Service) AuthenticateChannel(ctx context.Context, token, ip, kind, gene
 		n = activated
 	}
 	s.connecting[n.ID] = n
-	return n, nil
+	return &Handshake{node: n}, nil
 }
 
-// ReleaseConnection 释放握手预占；调用方在认证成功后 defer，包含升级失败和会话退出。
-func (s *Service) ReleaseConnection(n *Node) { s.ReleaseChannel(n, "") }
-
-// ReleaseChannel 释放指定通道的握手预占。
-func (s *Service) ReleaseChannel(n *Node, kind string) {
-	key := n.ID
-	if kind != "" {
-		key += "/" + kind
-	}
+// ReleaseConnection 只释放本次握手尚未消费的预占。
+func (s *Service) ReleaseConnection(h *Handshake) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.connecting[key] == n {
-		delete(s.connecting, key)
+	if h.slot != nil {
+		if h.slot.pending == h {
+			h.slot.pending = nil
+		}
+	} else if s.connecting[h.node.ID] == h.node {
+		delete(s.connecting, h.node.ID)
 	}
 }
 

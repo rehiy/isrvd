@@ -57,7 +57,7 @@ func TestNodeConnectWebSocketSession(t *testing.T) {
 	// A second authentication for the same token must be reported as already online.
 	req := httptest.NewRequest(http.MethodGet, tunnel.ConnectPath, nil)
 	req.Header.Set("Authorization", "Bearer "+created.Token)
-	authenticated, err := g.Nodes.Authenticate(context.Background(), created.Token, "10.0.0.2")
+	authenticated, err := g.Nodes.Authenticate(context.Background(), created.Token, "10.0.0.2", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
