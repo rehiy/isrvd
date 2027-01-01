@@ -10,6 +10,7 @@ require (
 	github.com/docker/docker v28.5.2+incompatible
 	github.com/docker/go-connections v0.8.2
 	github.com/docker/go-units v0.5.0
+	github.com/frostedpinecone/gopher-rdp v0.0.0-20261230122424-d1e9ee296ea1
 	github.com/fxamacker/cbor/v2 v2.10.0
 	github.com/gin-gonic/gin v1.13.0
 	github.com/go-webauthn/webauthn v0.18.2

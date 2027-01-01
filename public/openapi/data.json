@@ -13763,12 +13763,20 @@
             "description": "凭据描述",
             "type": "string"
           },
+          "domain": {
+            "description": "domain",
+            "type": "string"
+          },
           "id": {
             "description": "凭据 ID（自动生成）",
             "type": "string"
           },
           "name": {
             "description": "凭据名称",
+            "type": "string"
+          },
+          "protocol": {
+            "description": "protocol",
             "type": "string"
           },
           "user": {
@@ -13784,6 +13792,10 @@
             "description": "凭据描述",
             "type": "string"
           },
+          "domain": {
+            "description": "domain",
+            "type": "string"
+          },
           "name": {
             "description": "凭据名称",
             "type": "string"
@@ -13794,6 +13806,10 @@
           },
           "privateKey": {
             "description": "私钥（与 password 二选一）",
+            "type": "string"
+          },
+          "protocol": {
+            "description": "protocol",
             "type": "string"
           },
           "user": {

@@ -2,34 +2,18 @@ package webssh
 
 import (
 	"context"
-	"crypto/tls"
-	"encoding/asn1"
+	"crypto/x509"
 	"encoding/binary"
 	"errors"
-	"io"
+	"image"
 	"net"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/rehiy/libgo/relay"
+	"github.com/frostedpinecone/gopher-rdp"
 	"github.com/rehiy/libgo/websocket"
 )
-
-// RDCleanPath v1 仅接受普通桌面协商，不接受预连接数据。
-type desktopRequest struct {
-	Version     int    `asn1:"explicit,tag:0"`
-	Destination string `asn1:"explicit,tag:2,utf8"`
-	ProxyAuth   string `asn1:"optional,explicit,tag:3,utf8"`
-	X224        []byte `asn1:"explicit,tag:6"`
-}
-
-type desktopResponse struct {
-	Version      int      `asn1:"explicit,tag:0"`
-	X224         []byte   `asn1:"explicit,tag:6"`
-	Certificates [][]byte `asn1:"explicit,tag:7"`
-	Address      string   `asn1:"explicit,tag:9,utf8"`
-}
 
 var errDesktop = errors.New("RDP 连接参数无效")
 
@@ -48,97 +32,142 @@ func desktopAddress(addr string) (string, error) {
 	return net.JoinHostPort(host, port), nil
 }
 
-// readDesktopRequest 按 DER 长度读取首包，避免吞掉后续二进制数据。
-func readDesktopRequest(r io.Reader, addr string) ([]byte, error) {
-	var header [4]byte
-	if _, err := io.ReadFull(r, header[:2]); err != nil || header[0] != 0x30 {
-		return nil, errDesktop
+func verifyDesktop(host string, chain [][]byte) error {
+	if len(chain) == 0 {
+		return errDesktop
 	}
-	size, n := int(header[1]), 2
-	if size >= 128 {
-		n += size - 128
-		if n < 3 || n > 4 {
-			return nil, errDesktop
+	opts := x509.VerifyOptions{DNSName: host, Intermediates: x509.NewCertPool()}
+	var leaf *x509.Certificate
+	for i, raw := range chain {
+		cert, err := x509.ParseCertificate(raw)
+		if err != nil {
+			return err
 		}
-		if _, err := io.ReadFull(r, header[2:n]); err != nil {
-			return nil, err
-		}
-		size = int(header[2])
-		if n == 4 {
-			size = int(binary.BigEndian.Uint16(header[2:]))
+		if i == 0 {
+			leaf = cert
+		} else {
+			opts.Intermediates.AddCert(cert)
 		}
 	}
-	data := make([]byte, n+size)
-	copy(data, header[:n])
-	if _, err := io.ReadFull(r, data[n:]); err != nil {
-		return nil, err
-	}
-	var req desktopRequest
-	rest, err := asn1.Unmarshal(data, &req)
-	x := req.X224
-	if err != nil || len(rest) != 0 || req.Version != 3390 || req.Destination != addr || len(x) < 19 || len(x) > 260 || x[0] != 3 || x[1] != 0 || int(binary.BigEndian.Uint16(x[2:])) != len(x) || int(x[4])+5 != len(x) || x[5] != 0xe0 {
-		return nil, errDesktop
-	}
-	return x, nil
+	_, err := leaf.Verify(opts)
+	return err
 }
 
-// DesktopConnect 只连接已登记的 RDP 主机，证书按目标主机名和系统信任根校验。
+// DesktopConnect 仅使用已登记的目标，绑定凭据由服务端读取。
 func (s *Service) DesktopConnect(ctx context.Context, ws *websocket.ServerConn, id string) error {
 	h := s.hostStore.get(id)
 	if h == nil || h.Protocol != "rdp" {
 		return errDesktop
 	}
-	ws.SetMessageType(websocket.BinaryMessage)
-	ws.SetReadBinaryOnly(true)
+	host, port, err := net.SplitHostPort(h.Addr)
+	if err != nil || host == "" {
+		return errDesktop
+	}
+	n, err := strconv.Atoi(port)
+	if err != nil || n < 1 || n > 65535 {
+		return errDesktop
+	}
 	timer := time.AfterFunc(15*time.Second, func() { _ = ws.Close() })
 	defer timer.Stop()
-	x, err := readDesktopRequest(ws, h.Addr)
-	if err != nil {
+	var login struct{ User, Password, Domain string }
+	if err := ws.ReadJSON(&login); err != nil {
 		return err
 	}
-	raw, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "tcp", h.Addr)
-	if err != nil {
-		return err
+	if h.CredentialID != "" {
+		c := s.credentialStore.get(h.CredentialID)
+		if c == nil || c.Protocol != "rdp" {
+			return errDesktop
+		}
+		login.User, login.Password, login.Domain = c.User, c.Password, c.Domain
 	}
-	defer raw.Close()
-	if err = raw.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
-		return err
-	}
-	if _, err = raw.Write(x); err != nil {
-		return err
-	}
-	var reply [19]byte
-	if _, err = io.ReadFull(raw, reply[:]); err != nil {
-		return err
-	}
-	if binary.BigEndian.Uint32(reply[:]) != 0x03000013 || reply[4] != 14 || reply[5] != 0xd0 || reply[11] != 2 || binary.LittleEndian.Uint16(reply[13:]) != 8 {
+	if login.User == "" || login.Password == "" {
 		return errDesktop
 	}
-	protocol := binary.LittleEndian.Uint32(reply[15:])
-	if protocol != 2 && protocol != 8 {
-		return errDesktop
-	}
-	host, _, _ := net.SplitHostPort(h.Addr)
-	remote := tls.Client(raw, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12})
-	if err = remote.HandshakeContext(ctx); err != nil {
-		return err
-	}
-	response := desktopResponse{Version: 3390, X224: reply[:], Address: raw.RemoteAddr().(*net.TCPAddr).IP.String()}
-	for _, cert := range remote.ConnectionState().PeerCertificates {
-		response.Certificates = append(response.Certificates, cert.Raw)
-	}
-	data, err := asn1.Marshal(response)
+	client, err := newDesktopClient(host, n, login.User, login.Password, login.Domain)
 	if err != nil {
 		return err
 	}
-	if _, err = ws.Write(data); err != nil {
+	defer client.Close()
+	closeClient := func() { _ = client.Close() }
+	cancel := context.AfterFunc(ctx, closeClient)
+	defer cancel()
+	ws.SetMessageType(websocket.BinaryMessage)
+	client.OnDisconnect(func(error) { _ = ws.Close() })
+	client.OnBitmap(func(b *rdp.BitmapUpdate) {
+		// 前八字节依次为小端 x、y、宽、高，随后是逐行 RGBA。
+		r := image.Rect(b.X, b.Y, b.X+b.Width, b.Y+b.Height).Intersect(image.Rect(0, 0, 1280, 720))
+		if r.Empty() {
+			return
+		}
+		data := make([]byte, 8+4*r.Dx()*r.Dy())
+		r = client.FramebufferWriteRectTopDown(data[8:], r)
+		if r.Empty() {
+			return
+		}
+		for i, v := range []int{r.Min.X, r.Min.Y, r.Dx(), r.Dy()} {
+			binary.LittleEndian.PutUint16(data[i*2:], uint16(v))
+		}
+		if _, err := ws.Write(data[:8+4*r.Dx()*r.Dy()]); err != nil {
+			_ = ws.Close()
+		}
+	})
+	if !timer.Stop() {
+		return errDesktop
+	}
+	setup := time.AfterFunc(15*time.Second, closeClient)
+	err = client.Connect()
+	setup.Stop()
+	if err != nil {
 		return err
 	}
-	if err = raw.SetDeadline(time.Time{}); err != nil {
-		return err
-	}
-	timer.Stop()
 	stop := websocket.KeepAlive(ws, 25*time.Second)
 	defer stop()
-	return relay.Bridge(relay.NewEndpoint(ws, ws, ws), relay.NewEndpoint(remote, remote, raw))
+	for {
+		var e struct {
+			Type           string
+			X, Y, Delta    int
+			Code           uint16
+			Down, Extended bool
+		}
+		if err := ws.ReadJSON(&e); err != nil {
+			return err
+		}
+		if e.X < 0 || e.Y < 0 || e.X >= 1280 || e.Y >= 720 {
+			return errDesktop
+		}
+		switch e.Type {
+		case "key":
+			err = client.SendKeyboardExtended(e.Code, e.Down, e.Extended)
+		case "mouse":
+			switch e.Code {
+			case 0x800, 0x1000, 0x2000, 0x4000:
+			default:
+				return errDesktop
+			}
+			if e.Down {
+				e.Code |= 0x8000
+			}
+			err = client.SendMouse(e.X, e.Y, e.Code)
+		case "wheel":
+			if e.Delta != 120 && e.Delta != -120 {
+				return errDesktop
+			}
+			err = client.SendMouseWheel(e.X, e.Y, e.Delta, false)
+		default:
+			return errDesktop
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
+
+func newDesktopClient(host string, port int, user, password, domain string) (*rdp.Client, error) {
+	return rdp.NewClient(&rdp.Options{
+		Host: host, Port: port,
+		Username: user, Password: password, Domain: domain,
+		Width: 1280, Height: 720, Depth: 32,
+		RequireNLA: true, SingleAuthAttempt: true,
+		VerifyPeerCertificate: func(chain [][]byte) error { return verifyDesktop(host, chain) },
+	})
 }

@@ -1,7 +1,9 @@
 package webssh
 
-// Credential SSH 认证凭据（可被多台主机复用）
+// Credential 远程 认证凭据（可被多台主机复用）
 type Credential struct {
+	Protocol    string `yaml:"protocol,omitempty" json:"protocol,omitempty"`
+	Domain      string `yaml:"domain,omitempty" json:"domain,omitempty"`
 	ID          string `yaml:"id" json:"id"`                                 // 凭据 ID（自动生成）
 	Name        string `yaml:"name" json:"name"`                             // 凭据名称
 	Description string `yaml:"description" json:"description"`               // 凭据描述

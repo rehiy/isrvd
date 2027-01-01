@@ -1,13 +1,17 @@
 package webssh
 
 import (
-	"bytes"
-	"encoding/hex"
+	"encoding/binary"
+	"encoding/json"
+	"io"
+	"net"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestDesktopHost(t *testing.T) {
-	s := &Service{}
+	s := &Service{credentialStore: newTestStore(t, "creds.yml", "material", credentialPrepare)}
 	for addr, want := range map[string]string{"host": "host:3389", "host:3390": "host:3390", "::1": "[::1]:3389", "[::1]:3390": "[::1]:3390"} {
 		h, err := s.hostFromRequest(&HostUpsertRequest{Protocol: "rdp", Addr: addr})
 		if err != nil || h.Addr != want || h.Protocol != "rdp" {
@@ -22,29 +26,6 @@ func TestDesktopHost(t *testing.T) {
 		req.Protocol = "rdp"
 		if _, err := s.hostFromRequest(&req); err == nil {
 			t.Fatal("invalid RDP host accepted")
-		}
-	}
-}
-
-func TestDesktopHandshake(t *testing.T) {
-	// 官方 WASM 生成的 RDCleanPath 首包，包含 X.224 Cookie。
-	addr := "desktop.example:3389"
-	data, err := hex.DecodeString("3054a00402020d3ea2160c146465736b746f702e6578616d706c653a33333839a3060c0474657374a62c042a0300002a25e00000000000436f6f6b69653a206d737473686173683d64656d6f0d0a010008000b000000")
-	if err != nil {
-		t.Fatal(err)
-	}
-	x := data[44:]
-	r := bytes.NewReader(append(data, 1))
-	got, err := readDesktopRequest(r, addr)
-	if err != nil || !bytes.Equal(got, x) || r.Len() != 1 {
-		t.Fatalf("handshake: %x %v", got, err)
-	}
-	if _, err := readDesktopRequest(bytes.NewReader(data), "other:3389"); err == nil {
-		t.Fatal("wrong destination")
-	}
-	for i := range data {
-		if _, err := readDesktopRequest(bytes.NewReader(data[:i]), addr); err == nil {
-			t.Fatalf("truncated at %d", i)
 		}
 	}
 }
@@ -73,5 +54,88 @@ func TestDesktopStorage(t *testing.T) {
 	}
 	if err := s.HostDelete(t.Context(), h.ID); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDesktopCredentials(t *testing.T) {
+	s := &Service{credentialStore: newTestStore(t, "creds.yml", "material", credentialPrepare)}
+	req := &CredentialUpsertRequest{Name: "Windows", Protocol: "rdp", User: "demo", Domain: "office", Password: "secret"}
+	c, err := s.CredentialCreate(t.Context(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(c)
+	if err != nil || strings.Contains(string(data), "secret") {
+		t.Fatal("password exposed")
+	}
+	h := &HostUpsertRequest{Addr: "desktop", CredentialID: c.ID}
+	if _, err := s.hostFromRequest(h); err == nil {
+		t.Fatal("Windows credential accepted by SSH")
+	}
+	h.Protocol = "rdp"
+	if _, err := s.hostFromRequest(h); err != nil {
+		t.Fatal(err)
+	}
+	req.Password = ""
+	if _, err := s.CredentialUpdate(t.Context(), c.ID, req); err != nil || s.CredentialInspect(c.ID).Password != "secret" {
+		t.Fatal("lost password")
+	}
+	req.Protocol = "ssh"
+	req.Domain = ""
+	if _, err := s.CredentialUpdate(t.Context(), c.ID, req); err == nil {
+		t.Fatal("protocol changed")
+	}
+	if verifyDesktop("desktop", nil) == nil {
+		t.Fatal("missing certificate")
+	}
+}
+
+// TestDesktopRequiresNLA 通过真实 TCP 协商确认只提供 TLS 的目标会被拒绝。
+func TestDesktopRequiresNLA(t *testing.T) {
+	listener, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	deadline := time.Now().Add(5 * time.Second)
+	if err := listener.SetDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+	client, err := newDesktopClient("127.0.0.1", listener.Addr().(*net.TCPAddr).Port, "demo", "fixture", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	result := make(chan error, 1)
+	go func() { result <- client.Connect() }()
+	conn, err := listener.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := conn.SetDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+	var header [4]byte
+	if _, err := io.ReadFull(conn, header[:]); err != nil {
+		t.Fatal(err)
+	}
+	size := int(binary.BigEndian.Uint16(header[2:]))
+	if size < 19 {
+		t.Fatalf("short negotiation: %d", size)
+	}
+	if _, err := io.CopyN(io.Discard, conn, int64(size-4)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Write([]byte{3, 0, 0, 19, 14, 0xd0, 0, 0, 0, 0, 0, 2, 0, 8, 0, 1, 0, 0, 0}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-result:
+		if err == nil || !strings.Contains(err.Error(), "server did not select NLA") {
+			t.Fatalf("unexpected negotiation result: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("negotiation did not terminate")
 	}
 }

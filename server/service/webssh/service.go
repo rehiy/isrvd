@@ -62,6 +62,8 @@ func (s *Service) CredentialInspect(id string) *Credential {
 
 // CredentialUpsertRequest 凭据新建/更新请求
 type CredentialUpsertRequest struct {
+	Protocol    string `json:"protocol" binding:"omitempty,oneof=ssh rdp"`
+	Domain      string `json:"domain"`
 	Name        string `json:"name" binding:"required"` // 凭据名称
 	Description string `json:"description"`             // 凭据描述
 	User        string `json:"user" binding:"required"` // 用户名
@@ -71,21 +73,33 @@ type CredentialUpsertRequest struct {
 
 // CredentialCreate 新建凭据
 func (s *Service) CredentialCreate(ctx context.Context, req *CredentialUpsertRequest) (*Credential, error) {
-	c := credentialFromRequest(req)
+	c, err := credentialFromRequest(req)
+	if err != nil {
+		return nil, err
+	}
+	if c.Protocol == "rdp" && c.Password == "" {
+		return nil, errDesktop
+	}
 	if err := s.credentialStore.create(ctx, c); err != nil {
 		return nil, fmt.Errorf("创建凭据失败: %w", err)
 	}
-	logger.Info("SSH 凭据已创建", "id", c.ID, "name", c.Name, "user", c.User)
+	logger.Info("远程凭据已创建", "id", c.ID, "name", c.Name, "user", c.User)
 	return c, nil
 }
 
 // CredentialUpdate 更新凭据
 func (s *Service) CredentialUpdate(ctx context.Context, id string, req *CredentialUpsertRequest) (*Credential, error) {
-	c := credentialFromRequest(req)
+	c, err := credentialFromRequest(req)
+	if err != nil {
+		return nil, err
+	}
+	if old := s.credentialStore.get(id); old != nil && old.Protocol != c.Protocol {
+		return nil, errDesktop
+	}
 	if err := s.credentialStore.update(ctx, id, c); err != nil {
 		return nil, fmt.Errorf("更新凭据失败: %w", err)
 	}
-	logger.Info("SSH 凭据已更新", "id", id, "name", req.Name)
+	logger.Info("远程凭据已更新", "id", id, "name", req.Name)
 	return s.credentialStore.get(id), nil
 }
 
@@ -102,7 +116,7 @@ func (s *Service) CredentialDelete(ctx context.Context, id string) error {
 	if err := s.credentialStore.delete(ctx, id); err != nil {
 		return fmt.Errorf("删除凭据失败: %w", err)
 	}
-	logger.Info("SSH 凭据已删除", "id", id)
+	logger.Info("远程凭据已删除", "id", id)
 	return nil
 }
 
@@ -185,15 +199,22 @@ func (s *Service) HostUpdate(ctx context.Context, id string, req *HostUpsertRequ
 
 // hostFromRequest 将请求转换为主机；引用凭据时使用凭据的用户名，并清空主机自身的密码与私钥。
 func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
+	var credential *Credential
+	if req.CredentialID != "" {
+		credential = s.credentialStore.get(req.CredentialID)
+		if credential == nil || (credential.Protocol == "rdp") != (req.Protocol == "rdp") {
+			return nil, fmt.Errorf("凭据 %s 不存在", req.CredentialID)
+		}
+	}
 	if req.Protocol == "rdp" {
-		if req.User != "" || req.Password != "" || req.PrivateKey != "" || req.CredentialID != "" {
+		if req.User != "" || req.Password != "" || req.PrivateKey != "" {
 			return nil, errDesktop
 		}
 		addr, err := desktopAddress(req.Addr)
 		if err != nil {
 			return nil, err
 		}
-		return &Host{Name: req.Name, Addr: addr, Description: req.Description, Protocol: "rdp"}, nil
+		return &Host{Name: req.Name, Addr: addr, CredentialID: req.CredentialID, Description: req.Description, Protocol: "rdp"}, nil
 	}
 	h := &Host{
 		Name:         req.Name,
@@ -204,11 +225,7 @@ func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 		PrivateKey:   req.PrivateKey,
 		Description:  req.Description,
 	}
-	if req.CredentialID != "" {
-		credential := s.credentialStore.get(req.CredentialID)
-		if credential == nil {
-			return nil, fmt.Errorf("凭据 %s 不存在", req.CredentialID)
-		}
+	if credential != nil {
 		h.User = credential.User
 		h.Password = ""
 		h.PrivateKey = ""
@@ -254,12 +271,25 @@ func (s *Service) RunTerminal(conn *websocket.ServerConn, hostID string) {
 // ─── 辅助函数 ───
 
 // credentialFromRequest 将请求转换为凭据。
-func credentialFromRequest(req *CredentialUpsertRequest) *Credential {
+func credentialFromRequest(req *CredentialUpsertRequest) (*Credential, error) {
+	protocol := req.Protocol
+	if protocol == "ssh" {
+		protocol = ""
+	}
+	if protocol == "rdp" {
+		if req.PrivateKey != "" {
+			return nil, errDesktop
+		}
+	} else if protocol != "" || req.Domain != "" {
+		return nil, errDesktop
+	}
 	return &Credential{
+		Protocol:    protocol,
+		Domain:      req.Domain,
 		Name:        req.Name,
 		Description: req.Description,
 		User:        req.User,
 		Password:    req.Password,
 		PrivateKey:  req.PrivateKey,
-	}
+	}, nil
 }

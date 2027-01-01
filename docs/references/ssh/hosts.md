@@ -1,6 +1,6 @@
 # 远程主机管理 API
 
-> WebSSH 模块支持通过浏览器直接连接远程 SSH 主机，提供可复用认证凭据管理、主机配置管理（支持凭据复用、密码和私钥认证）和 WebSocket 终端会话。
+> WebSSH 模块支持通过浏览器直接连接SSH 或 RDP 主机，提供可复用认证凭据管理、主机配置管理（支持凭据复用、密码和私钥认证）和 WebSocket 终端会话。
 > 主机配置独立存储于 `{rootDirectory}/webssh-host.yml`，认证凭据独立存储于 `{rootDirectory}/webssh-cred.yml`，均不写入主配置文件；配置位于 etcd 时使用 `<配置 key>/<文件名>`，key 缺失时自动导入本地同名文件。
 > `password`、`privateKey` 加密落盘，密钥由 `server.dataSecret` 派生。务必备份配置中的 `dataSecret`，不要手动删除或重置，否则已有密文无法解密，WebSSH 服务可能无法初始化。
 >
@@ -29,12 +29,14 @@ isrvd_get "/ssh/credentials"
 | `id` | string | 凭据 ID（只读） |
 | `name` | string | 凭据名称 |
 | `description` | string | 描述 |
-| `user` | string | SSH 用户名 |
+| `protocol` | string | 凭据类型，省略时为 SSH，创建后不可切换 |
+| `domain` | string | Windows 域，仅 RDP 可用 |
+| `user` | string | 登录用户名 |
 | `authType` | string | 认证方式（只读）：`"password"` \| `"privateKey"`；未设置认证时不返回该字段 |
 
 > `password` 和 `privateKey` 为敏感字段，不在响应中返回。
 >
-> 添加/更新凭据时：`name`、`user` 必填；填了 `privateKey` 会清空 `password`，只填 `password` 会清空 `privateKey`；更新时两者都留空则保留原值。添加、更新返回凭据对象（字段同上）。
+> 添加/更新凭据时：`name`、`user` 必填；新建 RDP 凭据必须提供密码，不接受私钥。SSH 凭据填了 `privateKey` 会清空 `password`，只填 `password` 会清空 `privateKey`；更新时两者都留空则保留原值。添加、更新返回凭据对象（字段同上）。
 >
 > 同实例内删除被主机引用的凭据返回 409，不级联删除主机；先解除主机绑定，再删除凭据。
 
@@ -200,10 +202,10 @@ wscat -c "ws://<HOST>/api/ssh/to/<ID>?token=$TOKEN"
 
 ## 远程桌面
 
-在「远程管理 → 主机连接」中添加 RDP 主机。创建、更新及查询沿用主机接口。可选字段 `protocol` 为 `rdp` 或 `ssh`，省略时按 SSH 处理。已保存主机不可切换协议。RDP 地址缺省端口为 3389，返回地址包含端口。Windows 用户名、域和密码只在连接时输入，主机记录不保存 Windows 登录信息。RDP 不接受保存密码、私钥或 SSH 凭据引用。
+在「远程管理 → 主机连接」中添加 RDP 主机。创建、更新及查询沿用主机接口。可选字段 `protocol` 为 `rdp` 或 `ssh`，省略时按 SSH 处理。已保存主机不可切换协议。RDP 地址缺省端口为 3389，返回地址包含端口。RDP 可绑定同类型的凭据，也可在连接时输入 Windows 用户名、域和密码。主机记录不保存登录信息，已绑定的密码仅在服务端读取。
 
 ```bash
 isrvd_post "/ssh/host" '{"name":"Desktop","protocol":"rdp","addr":"desktop.example.com"}'
 ```
 
-浏览器通过 `GET /api/rdp/to/:id` 建立二进制 WebSocket，需独立连接权限。使用 HTTPS，目标须支持 NLA 和 TLS 1.2 或更高版本。连接主机的 iSrvd 实例必须信任目标证书颁发机构，证书名称须匹配配置地址。节点视角使用交互文件通道。桌面为 1280 × 720，按窗口缩放，剪贴板关闭。
+浏览器通过 `GET /api/rdp/to/:id` 建立WebSocket，需独立连接权限。使用 HTTPS，目标须支持 NLA，建议在目标上禁用 TLS 1.2 以下版本。连接主机的 iSrvd 实例必须信任目标证书颁发机构，证书名称须匹配配置地址。节点视角使用交互文件通道。桌面为 1280 × 720，按窗口缩放，剪贴板关闭。
