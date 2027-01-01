@@ -79,3 +79,35 @@ func TestNodeConnectWebSocketSession(t *testing.T) {
 	}
 	_ = ws.Close()
 }
+
+// TestChannelHeaders 要求数据通道类型和会话标识成对出现，拒绝重复头。
+func TestChannelHeaders(t *testing.T) {
+	g, _, _ := newGatewayFixture(t)
+	handler := g.nodeConnect()
+	created, err := g.Nodes.NodeCreate(t.Context(), &node.NodeRequest{Name: "header-check"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		path               string
+		kinds, generations []string
+	}{
+		{tunnel.ConnectPath, []string{tunnel.Business}, nil},
+		{tunnel.ConnectPath, nil, []string{"old"}},
+		{tunnel.DataPath, nil, nil},
+		{tunnel.DataPath, []string{tunnel.Interactive}, nil},
+		{tunnel.DataPath, nil, []string{"old"}},
+		{tunnel.DataPath, []string{tunnel.Interactive, tunnel.Business}, []string{"old"}},
+		{tunnel.DataPath, []string{tunnel.Business}, []string{"old", "new"}},
+	} {
+		req := httptest.NewRequest(http.MethodGet, tt.path, nil)
+		req.Header.Set("Authorization", "Bearer "+created.Token)
+		req.Header[tunnel.ChannelHeader] = tt.kinds
+		req.Header[tunnel.GenerationHeader] = tt.generations
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		if w.Code != http.StatusForbidden || g.Nodes.NodeList()[0].Status != node.StatusPending {
+			t.Fatalf("headers %+v: %d", tt, w.Code)
+		}
+	}
+}

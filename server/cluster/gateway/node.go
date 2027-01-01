@@ -74,7 +74,10 @@ func (g *gateway) nodeConnect() http.Handler {
 	r.Use(httpd.Recovery())
 	connect := func(c *gin.Context) {
 		kind, generation := c.GetHeader(tunnel.ChannelHeader), c.GetHeader(tunnel.GenerationHeader)
-		if (c.Request.URL.Path == tunnel.DataPath) != (kind != "") || (kind == "" && generation != "") || len(c.Request.Header.Values(tunnel.ChannelHeader)) > 1 || len(c.Request.Header.Values(tunnel.GenerationHeader)) > 1 {
+		data := c.Request.URL.Path == tunnel.DataPath
+		if data != (kind != "") || data != (generation != "") ||
+			len(c.Request.Header.Values(tunnel.ChannelHeader)) > 1 ||
+			len(c.Request.Header.Values(tunnel.GenerationHeader)) > 1 {
 			c.AbortWithStatus(http.StatusForbidden)
 			return
 		}

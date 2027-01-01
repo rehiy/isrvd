@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -22,70 +21,21 @@ import (
 	"isrvd/server/cluster/tunnel"
 )
 
-func TestStreamListenerAndBufConn(t *testing.T) {
-	listener := &streamListener{ch: make(chan net.Conn), done: make(chan struct{})}
-	if listener.Addr().Network() != "wstunnel" || listener.Addr().String() != "wstunnel" {
-		t.Fatalf("Addr = %v", listener.Addr())
-	}
-	a, b := net.Pipe()
-	defer b.Close()
-	go listener.push(a)
-	accepted, err := listener.Accept()
-	if err != nil || accepted != a {
-		t.Fatalf("Accept = %v, %v", accepted, err)
-	}
-	if err := listener.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := listener.Close(); err != nil {
-		t.Fatal("Close is not idempotent")
-	}
-	if _, err := listener.Accept(); !errors.Is(err, net.ErrClosed) {
-		t.Fatalf("Accept after Close = %v", err)
-	}
-	c, d := net.Pipe()
-	defer d.Close()
-	wrapped := &bufConn{Conn: c, r: bufio.NewReader(c)}
-	go func() { _, _ = d.Write([]byte("buffered")) }()
-	buf := make([]byte, 8)
-	if _, err := io.ReadFull(wrapped, buf); err != nil || string(buf) != "buffered" {
-		t.Fatalf("bufConn.Read = %q, %v", buf, err)
-	}
-	_ = accepted.Close()
-}
-
-func TestDispatchStreamBranches(t *testing.T) {
-	listener := &streamListener{ch: make(chan net.Conn, 1), done: make(chan struct{})}
-	a, b := net.Pipe()
-	defer b.Close()
-	go dispatchStream(a, listener, tunnel.Control)
-	if _, err := b.Write([]byte("GET / HTTP/1.1\r\n")); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case conn := <-listener.ch:
-		buf := make([]byte, 3)
-		if _, err := io.ReadFull(conn, buf); err != nil || string(buf) != "GET" {
-			t.Fatalf("dispatched stream = %q, %v", buf, err)
+func TestChannelRejectsMismatchedRequests(t *testing.T) {
+	a := &Client{handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("unexpected local request") })}
+	for _, tt := range []struct{ kind, path string }{
+		{tunnel.Control, "/api/filer/download"},
+		{tunnel.Interactive, "/api/overview/version"},
+		{tunnel.Interactive, tunnel.AgentInfoPath},
+		{tunnel.Interactive, tunnel.EnablePath},
+		{tunnel.Business, "/api/filer/upload"},
+		{"unknown", "/api/overview/version"},
+	} {
+		w := httptest.NewRecorder()
+		a.channelHandler(tt.kind, nil).ServeHTTP(w, httptest.NewRequest(http.MethodGet, tt.path, nil))
+		if w.Code != http.StatusForbidden {
+			t.Fatalf("%s %s: %d", tt.kind, tt.path, w.Code)
 		}
-		_ = conn.Close()
-	case <-time.After(3 * time.Second):
-		t.Fatal("HTTP stream was not dispatched")
-	}
-	closed, other := net.Pipe()
-	_ = other.Close()
-	dispatchStream(closed, listener, tunnel.Control)
-	// 首字节为转发标识时会被 servePortMap 消费并校验头部
-	magic, magicOther := net.Pipe()
-	defer magicOther.Close()
-	go dispatchStream(magic, listener, tunnel.Business)
-	if _, err := magicOther.Write([]byte{tunnel.PortMapMagic, 9}); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case <-listener.ch:
-		t.Fatal("port map stream was dispatched as HTTP")
-	case <-time.After(50 * time.Millisecond):
 	}
 }
 
@@ -101,7 +51,7 @@ func TestServePortMapTCP(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		servePortMap(stream, bufio.NewReader(stream))
+		servePortMap(stream)
 	}()
 	if err := tunnel.WritePortMapHeader(center, tunnel.TCP, target); err != nil {
 		t.Fatal(err)
@@ -140,7 +90,7 @@ func TestServePortMapRejectsInvalidHeaders(t *testing.T) {
 			defer center.Close()
 			done := make(chan struct{})
 			go func() {
-				servePortMap(stream, bufio.NewReader(stream))
+				servePortMap(stream)
 				close(done)
 			}()
 			if tt.name == "unreachable target" {

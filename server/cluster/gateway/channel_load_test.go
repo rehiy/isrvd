@@ -74,7 +74,7 @@ func TestChannelLoad(t *testing.T) {
 	var streams atomic.Int64
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/status" {
-			w.WriteHeader(200)
+			w.WriteHeader(http.StatusOK)
 			return
 		}
 		block := make([]byte, 65536)
@@ -116,7 +116,7 @@ func TestChannelLoad(t *testing.T) {
 			}
 			for _, u := range urls {
 				wg.Go(func() {
-					req, _ := http.NewRequestWithContext(ctx, "GET", u, nil)
+					req, _ := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 					resp, err := http.DefaultClient.Do(req)
 					if err != nil {
 						if ctx.Err() == nil {
@@ -125,7 +125,7 @@ func TestChannelLoad(t *testing.T) {
 						return
 					}
 					defer resp.Body.Close()
-					if resp.StatusCode != 200 {
+					if resp.StatusCode != http.StatusOK {
 						t.Error(resp.StatusCode)
 						return
 					}
@@ -145,7 +145,7 @@ func TestChannelLoad(t *testing.T) {
 					t.Fatal(err)
 				}
 				resp.Body.Close()
-				if resp.StatusCode != 200 {
+				if resp.StatusCode != http.StatusOK {
 					t.Fatal(resp.StatusCode)
 				}
 				samples = append(samples, time.Since(before))

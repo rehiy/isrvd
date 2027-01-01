@@ -19,36 +19,46 @@ import (
 	"isrvd/server/cluster/tunnel"
 )
 
-// nodeConn 一个在线节点的会话及其到该节点的 HTTP 代理
+// nodeConn 持有节点身份、控制连接和本次会话的通道配额。
 type nodeConn struct {
-	wire                           *channelWire
-	generation                     string
+	channelConn
+	nodeID, generation             string
+	info                           *tunnel.AgentInfo
 	control, interactive, business channelSlot
-	checked                        atomic.Int64
-	nodeID                         string
-	sess                           *wstunnel.Session
-	transport                      *http.Transport
-	proxy                          *httputil.ReverseProxy
-	latency                        atomic.Int64      // 毫秒
-	info                           *tunnel.AgentInfo // 协商得到，attach 之前写入，之后只读；旧版受管机无协商接口时为 nil
 }
 
-// newNodeConn 创建节点连接，HTTP 请求全部经该节点的隧道发送。
+// channelConn 只持有一条连接的传输资源，业务转发无需 HTTP 代理。
+type channelConn struct {
+	wire             *channelWire
+	sess             *wstunnel.Session
+	checked, latency atomic.Int64
+	transport        *http.Transport
+	proxy            *httputil.ReverseProxy
+}
+
 func newNodeConn(nodeID string, sess *wstunnel.Session) *nodeConn {
-	c := &nodeConn{nodeID: nodeID, sess: sess}
-	c.checked.Store(time.Now().UnixMilli())
+	c := &nodeConn{nodeID: nodeID}
 	c.control.limit, c.interactive.limit, c.business.limit = 64, 16, 128
+	c.sess = sess
+	c.checked.Store(time.Now().UnixMilli())
+	c.initProxy(&c.control)
+	return c
+}
+
+func (c *channelConn) initProxy(slot *channelSlot) {
 	// 每条 HTTP 连接对应隧道上的一条流；地址被忽略，流量只会去往这个节点
 	c.transport = &http.Transport{
-		DialContext:         func(context.Context, string, string) (net.Conn, error) { return sess.Open() },
-		MaxIdleConns:        64,
-		MaxIdleConnsPerHost: 64,
+		DialContext:         func(context.Context, string, string) (net.Conn, error) { return c.sess.Open() },
+		MaxIdleConns:        int(slot.limit),
+		MaxIdleConnsPerHost: int(slot.limit),
 		IdleConnTimeout:     60 * time.Second,
 		DisableCompression:  true, // 不改写 Accept-Encoding，由浏览器与 agent 直接协商
 	}
 	c.proxy = newProxy(c.transport)
-	c.trackErrors(&c.control)
-	return c
+	c.proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+		slot.failures.Add(1)
+		proxyError(w, r, err)
+	}
 }
 
 // close 关闭隧道会话与空闲连接。
@@ -58,6 +68,10 @@ func (c *nodeConn) close() {
 			child.close()
 		}
 	}
+	c.channelConn.close()
+}
+
+func (c *channelConn) close() {
 	if c.sess != nil {
 		_ = c.sess.Close()
 	}
@@ -72,7 +86,12 @@ func (c *nodeConn) get(ctx context.Context, path string) (*http.Response, error)
 	if err != nil {
 		return nil, err
 	}
-	client := &http.Client{Transport: c.transport, Timeout: 10 * time.Second}
+	if path == tunnel.EnablePath {
+		req.Header.Set(tunnel.GenerationHeader, c.generation)
+	}
+	client := &http.Client{Transport: c.transport, Timeout: 10 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 	return client.Do(req)
 }
 
@@ -96,7 +115,7 @@ func (c *nodeConn) negotiate(ctx context.Context) {
 }
 
 // pingLoop 周期采样隧道延迟，会话结束时退出
-func (c *nodeConn) pingLoop() {
+func (c *channelConn) pingLoop() {
 	sample := func() {
 		if rtt, err := c.sess.Ping(); err == nil {
 			c.checked.Store(time.Now().UnixMilli())
@@ -116,9 +135,9 @@ func (c *nodeConn) pingLoop() {
 	}
 }
 
-// Serve 在已升级的 WebSocket 连接上建立隧道会话并阻塞到会话结束。调用方须先通过 Authenticate，
+// Serve 在已升级的 WebSocket 连接上建立隧道会话并阻塞到会话结束。调用方须先通过 AuthenticateChannel，
 // 且由 libgo 的 websocket.ServerConfig 完成升级。ctx 取消（如服务重载）时主动断开。
-// 同一节点只允许一个在线或正在握手的连接。
+// 同一节点只允许一个在线或正在握手的控制连接。
 func (s *Service) Serve(ctx context.Context, ws io.ReadWriteCloser, remote string, n *Node) {
 	wire := &channelWire{ReadWriteCloser: ws}
 	sess, err := wstunnel.Attach(wire)
@@ -231,12 +250,11 @@ func (s *Service) nodeInfo(n *Node) *NodeInfo {
 		info.AgentVersion = c.info.Version
 		info.Features = slices.Clone(c.info.Features)
 	}
-	info.Channels = map[string]ChannelStatus{tunnel.Control: c.control.status(c)}
+	info.Channels = map[string]ChannelStatus{tunnel.Control: c.control.status(&c.channelConn)}
 	for _, kind := range []string{tunnel.Interactive, tunnel.Business} {
-		slot := c.slot(kind)
-		st := slot.status(slot.current.Load())
-		if c.generation == "" || kind == tunnel.Business && !slices.Contains(c.info.Features, tunnel.FeaturePortMap) {
-			st.State = "unsupported"
+		st := ChannelStatus{State: "unsupported"}
+		if slot := c.dataSlot(kind, c.generation); slot != nil {
+			st = slot.status(slot.current.Load())
 		}
 		info.Channels[kind] = st
 	}

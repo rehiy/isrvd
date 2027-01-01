@@ -5,6 +5,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -29,7 +30,7 @@ type ChannelStatus struct {
 }
 
 type channelSlot struct {
-	current                    atomic.Pointer[nodeConn]
+	current                    atomic.Pointer[channelConn]
 	active, attempts, rejected atomic.Int64
 	failures, down, recovery   atomic.Int64
 	limit                      int64
@@ -49,7 +50,7 @@ func (s *channelSlot) acquire() bool {
 	}
 }
 
-func (s *channelSlot) status(c *nodeConn) ChannelStatus {
+func (s *channelSlot) status(c *channelConn) ChannelStatus {
 	st := ChannelStatus{
 		State: "connecting", Checked: s.down.Load(),
 		Active: s.active.Load(), Limit: s.limit,
@@ -72,25 +73,26 @@ func (s *channelSlot) status(c *nodeConn) ChannelStatus {
 	return st
 }
 
-func (c *nodeConn) slot(kind string) *channelSlot {
+// dataSlot 在握手预占和升级完成时复用同一套会话与能力校验。
+func (c *nodeConn) dataSlot(kind, generation string) *channelSlot {
+	if c == nil || generation == "" || c.generation != generation {
+		return nil
+	}
 	switch kind {
 	case tunnel.Interactive:
 		return &c.interactive
 	case tunnel.Business:
-		return &c.business
+		if c.info != nil && slices.Contains(c.info.Features, tunnel.FeaturePortMap) {
+			return &c.business
+		}
 	}
 	return nil
 }
 
 // enableChannels 只通过已认证的控制连接下发本次会话标识。
 func (c *nodeConn) enableChannels(ctx context.Context) {
-	client := &http.Client{Transport: c.transport, Timeout: 10 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
 	for {
-		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "http://agent"+tunnel.EnablePath, nil)
-		req.Header.Set(tunnel.GenerationHeader, c.generation)
-		resp, err := client.Do(req)
+		resp, err := c.get(ctx, tunnel.EnablePath)
 		if err == nil {
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusNoContent {
@@ -120,18 +122,20 @@ func (s *Service) ServeData(ctx context.Context, ws io.ReadWriteCloser, n *Node,
 	if err != nil {
 		return
 	}
-	c := newNodeConn(n.ID, sess)
-	c.wire = wire
+	c := &channelConn{sess: sess, wire: wire}
+	c.checked.Store(time.Now().UnixMilli())
 	defer c.close()
 	s.mu.Lock()
 	parent := s.conns[n.ID]
 	key := n.ID + "/" + kind
-	if s.closed || parent == nil || generation == "" || parent.generation != generation || parent.slot(kind) == nil || s.connecting[key] != n {
+	slot := parent.dataSlot(kind, generation)
+	if s.closed || slot == nil || s.connecting[key] != n {
 		s.mu.Unlock()
 		return
 	}
-	slot := parent.slot(kind)
-	c.trackErrors(slot)
+	if kind == tunnel.Interactive {
+		c.initProxy(slot)
+	}
 	if !slot.current.CompareAndSwap(nil, c) {
 		s.mu.Unlock()
 		return
@@ -171,13 +175,6 @@ func (c *countedStream) Close() error {
 
 // CloseWrite 仅结束发送，双向中继退出后再释放配额。
 func (c *countedStream) CloseWrite() error { return c.Conn.Close() }
-
-func (c *nodeConn) trackErrors(slot *channelSlot) {
-	c.proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
-		slot.failures.Add(1)
-		proxyError(w, r, err)
-	}
-}
 
 // channelWire 在复用层下统计当前 WebSocket 传输量，包含协议开销。
 type channelWire struct {

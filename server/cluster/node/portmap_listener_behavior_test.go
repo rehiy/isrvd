@@ -62,7 +62,7 @@ func TestPortMapUDPFlow(t *testing.T) {
 	}
 	conn := &nodeConn{nodeID: n.ID}
 	conn.business.limit = 128
-	conn.business.current.Store(newNodeConn(n.ID, sess))
+	conn.business.current.Store(&channelConn{sess: sess})
 	s.mu.Lock()
 	s.conns[n.ID] = conn
 	s.mu.Unlock()
@@ -135,7 +135,7 @@ func TestPortMapListenerHelpers(t *testing.T) {
 	}
 	conn := &nodeConn{nodeID: n.ID}
 	conn.business.limit = 128
-	conn.business.current.Store(newNodeConn(n.ID, sess))
+	conn.business.current.Store(&channelConn{sess: sess})
 	s.mu.Lock()
 	s.conns[n.ID] = conn
 	s.mu.Unlock()

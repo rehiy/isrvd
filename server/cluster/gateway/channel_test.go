@@ -70,7 +70,7 @@ func TestChannelIsolation(t *testing.T) {
 		}
 		defer resp.Body.Close()
 		data, _ := io.ReadAll(resp.Body)
-		if resp.StatusCode != want || want == 200 && string(data) != "ok" {
+		if resp.StatusCode != want || want == http.StatusOK && string(data) != "ok" {
 			t.Fatalf("%s: %d %q", url, resp.StatusCode, data)
 		}
 	}
@@ -96,26 +96,26 @@ func TestChannelIsolation(t *testing.T) {
 			}
 		}
 	}
-	check(control, 200)
-	check(download, 200)
-	check(business, 200)
+	check(control, http.StatusOK)
+	check(download, http.StatusOK)
+	check(business, http.StatusOK)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	for range status(tunnel.Interactive).Limit {
 		go func() {
-			req, _ := http.NewRequestWithContext(ctx, "GET", download+"?hold", nil)
+			req, _ := http.NewRequestWithContext(ctx, http.MethodGet, download+"?hold", nil)
 			if res, err := http.DefaultClient.Do(req); err == nil {
 				res.Body.Close()
 			}
 		}()
 	}
 	waitChannel(t, func() bool { return status(tunnel.Interactive).State == "limited" })
-	check(download, 429)
-	check(control, 200)
-	check(business, 200)
+	check(download, http.StatusTooManyRequests)
+	check(control, http.StatusOK)
+	check(business, http.StatusOK)
 	cancel()
 	waitChannel(t, func() bool { return status(tunnel.Interactive).Active == 0 })
-	check(download, 200)
+	check(download, http.StatusOK)
 	if duration := os.Getenv("ISRVD_SOAK"); duration != "" {
 		d, err := time.ParseDuration(duration)
 		if err != nil {
@@ -125,14 +125,14 @@ func TestChannelIsolation(t *testing.T) {
 		for end := time.Now().Add(d); time.Now().Before(end); {
 			for start := time.Now(); time.Since(start) < 31*time.Second; {
 				time.Sleep(20 * time.Millisecond)
-				check(control, 200)
-				check(download, 200)
-				check(business, 200)
+				check(control, http.StatusOK)
+				check(download, http.StatusOK)
+				check(business, http.StatusOK)
 			}
 			socket(tunnel.Interactive).Close()
 			waitChannel(t, func() bool { return status(tunnel.Interactive).State == "disconnected" })
-			check(control, 200)
-			check(business, 200)
+			check(control, http.StatusOK)
+			check(business, http.StatusOK)
 			waitChannel(t, ready)
 			runtime.GC()
 			runtime.ReadMemStats(&m)
@@ -142,14 +142,14 @@ func TestChannelIsolation(t *testing.T) {
 	}
 	file.Close()
 	waitChannel(t, func() bool { return status(tunnel.Interactive).State == "disconnected" })
-	check(download, 503)
-	check(control, 200)
-	check(business, 200)
+	check(download, http.StatusServiceUnavailable)
+	check(control, http.StatusOK)
+	check(business, http.StatusOK)
 	waitChannel(t, ready)
 	if socket(tunnel.Control) != ctrl || socket(tunnel.Business) != biz || socket(tunnel.Interactive) == file || status(tunnel.Interactive).RecoveryMS <= 0 {
 		t.Fatal("interactive reconnect scope")
 	}
-	check(download, 200)
+	check(download, http.StatusOK)
 	file = socket(tunnel.Interactive)
 	biz.Close()
 	waitChannel(t, func() bool { return status(tunnel.Business).State == "disconnected" })
@@ -157,21 +157,21 @@ func TestChannelIsolation(t *testing.T) {
 		resp.Body.Close()
 		t.Fatal("business fallback")
 	}
-	check(download, 200)
-	check(control, 200)
+	check(download, http.StatusOK)
+	check(control, http.StatusOK)
 	waitChannel(t, ready)
 	if socket(tunnel.Control) != ctrl || socket(tunnel.Interactive) != file || socket(tunnel.Business) == biz {
 		t.Fatal("business reconnect scope")
 	}
-	check(business, 200)
+	check(business, http.StatusOK)
 	ctrl.Close()
 	waitChannel(t, func() bool { return !g.Nodes.NodeList()[0].Online })
-	check(control, 503)
-	check(download, 503)
+	check(control, http.StatusServiceUnavailable)
+	check(download, http.StatusServiceUnavailable)
 	waitChannel(t, ready)
-	check(control, 200)
-	check(download, 200)
-	check(business, 200)
+	check(control, http.StatusOK)
+	check(download, http.StatusOK)
+	check(business, http.StatusOK)
 	if _, err := g.Nodes.NodePortMapUpdate(t.Context(), id, &node.PortMapRequest{}); err != nil {
 		t.Fatal(err)
 	}
@@ -182,6 +182,6 @@ func TestChannelIsolation(t *testing.T) {
 	if err := g.Nodes.NodeRevoke(t.Context(), id); err != nil {
 		t.Fatal(err)
 	}
-	check(control, 503)
-	check(download, 503)
+	check(control, http.StatusServiceUnavailable)
+	check(download, http.StatusServiceUnavailable)
 }

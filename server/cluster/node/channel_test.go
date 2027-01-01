@@ -2,6 +2,7 @@ package node
 
 import (
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 
@@ -67,8 +68,8 @@ func TestLegacyControlOnly(t *testing.T) {
 		}
 	}
 	w := httptest.NewRecorder()
-	s.ProxyServe(w, httptest.NewRequest("GET", "/api/filer/download", nil), n.ID)
-	if w.Code != 503 {
+	s.ProxyServe(w, httptest.NewRequest(http.MethodGet, "/api/filer/download", nil), n.ID)
+	if w.Code != http.StatusServiceUnavailable {
 		t.Fatal(w.Code)
 	}
 }

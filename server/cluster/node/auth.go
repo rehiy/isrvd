@@ -6,11 +6,8 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
-	"slices"
 	"sync"
 	"time"
-
-	"isrvd/server/cluster/tunnel"
 )
 
 var (
@@ -55,15 +52,12 @@ func (s *Service) AuthenticateChannel(ctx context.Context, token, ip, kind, gene
 		return nil, ErrUnauthorized
 	}
 	if kind != "" {
-		parent := s.conns[n.ID]
-		if n.Status != StatusActive || parent == nil || parent.slot(kind) == nil || generation == "" || generation != parent.generation {
-			return nil, ErrUnauthorized
-		}
-		if kind == tunnel.Business && (parent.info == nil || !slices.Contains(parent.info.Features, tunnel.FeaturePortMap)) {
+		slot := s.conns[n.ID].dataSlot(kind, generation)
+		if n.Status != StatusActive || slot == nil {
 			return nil, ErrUnauthorized
 		}
 		key := n.ID + "/" + kind
-		if parent.slot(kind).current.Load() != nil || s.connecting[key] != nil {
+		if slot.current.Load() != nil || s.connecting[key] != nil {
 			return nil, ErrAlreadyOnline
 		}
 		s.connecting[key] = n
