@@ -1,4 +1,4 @@
-# SSH 主机管理 API
+# 远程主机管理 API
 
 > WebSSH 模块支持通过浏览器直接连接远程 SSH 主机，提供可复用认证凭据管理、主机配置管理（支持凭据复用、密码和私钥认证）和 WebSocket 终端会话。
 > 主机配置独立存储于 `{rootDirectory}/webssh-host.yml`，认证凭据独立存储于 `{rootDirectory}/webssh-cred.yml`，均不写入主配置文件；配置位于 etcd 时使用 `<配置 key>/<文件名>`，key 缺失时自动导入本地同名文件。
@@ -10,7 +10,7 @@
 
 主机与凭据是两个独立文档；引用检查仅保证同一服务实例内的绑定与删除串行，不提供跨文档、跨实例事务。共享后端时须采用单写实例，不能依赖每份文档的 CAS 保证多副本写入下的引用完整性。
 
-> ⚠️ 连接时不校验服务端主机密钥（`InsecureIgnoreHostKey`），存在中间人风险，请仅在可信网络使用。
+> ⚠️ SSH 连接时不校验服务端主机密钥（`InsecureIgnoreHostKey`），存在中间人风险，请仅在可信网络使用。
 
 ---
 
@@ -197,3 +197,13 @@ wscat -c "ws://<HOST>/api/ssh/to/<ID>?token=$TOKEN"
 > 终端 WSS 连接内置约 25s 保活心跳。
 > 窗口尺寸变化时发送 resize 控制帧 `\u0000isrvd:resize:<cols>:<rows>`（范围同 [Shell](../shell.md)），服务端同步远程 PTY 尺寸。
 > 主机不存在时通过 WebSocket 文本帧返回 `[错误: …]` 后关闭。
+
+## 远程桌面
+
+在「远程管理 → 主机连接」中添加 RDP 主机。创建、更新及查询沿用主机接口。可选字段 `protocol` 为 `rdp` 或 `ssh`，省略时按 SSH 处理。已保存主机不可切换协议。RDP 地址缺省端口为 3389，返回地址包含端口。Windows 用户名、域和密码只在连接时输入，主机记录不保存 Windows 登录信息。RDP 不接受保存密码、私钥或 SSH 凭据引用。
+
+```bash
+isrvd_post "/ssh/host" '{"name":"Desktop","protocol":"rdp","addr":"desktop.example.com"}'
+```
+
+浏览器通过 `GET /api/rdp/to/:id` 建立二进制 WebSocket，需独立连接权限。使用 HTTPS，目标须支持 NLA 和 TLS 1.2 或更高版本。连接主机的 iSrvd 实例必须信任目标证书颁发机构，证书名称须匹配配置地址。节点视角使用交互文件通道。桌面为 1280 × 720，按窗口缩放，剪贴板关闭。

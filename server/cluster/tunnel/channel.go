@@ -22,7 +22,7 @@ func HTTPChannel(r *http.Request) string {
 	}
 	if r.Header.Get("Upgrade") != "" || r.ContentLength > 1<<20 || r.ContentLength < 0 ||
 		strings.HasPrefix(p, "/api/filer/") || strings.HasPrefix(p, "/api/sftp/") ||
-		strings.HasPrefix(p, "/api/ssh/to/") || p == "/api/shell" ||
+		strings.HasPrefix(p, "/api/ssh/to/") || strings.HasPrefix(p, "/api/rdp/to/") || p == "/api/shell" ||
 		strings.Contains(p, "/file/") || strings.HasSuffix(p, "/logs") ||
 		strings.HasSuffix(p, "/exec") || strings.HasSuffix(p, "/history") ||
 		strings.HasPrefix(p, "/api/compose/") && r.Method != http.MethodGet {

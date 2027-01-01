@@ -7,7 +7,7 @@ import (
 )
 
 func TestHTTPChannel(t *testing.T) {
-	for _, path := range []string{"/filer/download", "/filer/upload", "/shell", "/ssh/to/id", "/docker/container/id/exec", "/sftp/id/read", "/docker/container/id/file/write", "/swarm/service/id/logs", "/docker/image/build", "/docker/image/pull", "/compose/docker/app/history"} {
+	for _, path := range []string{"/filer/download", "/filer/upload", "/shell", "/ssh/to/id", "/rdp/to/id", "/docker/container/id/exec", "/sftp/id/read", "/docker/container/id/file/write", "/swarm/service/id/logs", "/docker/image/build", "/docker/image/pull", "/compose/docker/app/history"} {
 		for _, method := range []string{http.MethodGet, http.MethodPost} {
 			if HTTPChannel(httptest.NewRequest(method, "/api"+path, nil)) != Interactive {
 				t.Error(path)

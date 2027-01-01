@@ -7112,6 +7112,46 @@
         ]
       }
     },
+    "/rdp/to/{id}": {
+      "get": {
+        "description": "[WebSocket] 打开 RDP 桌面",
+        "operationId": "get_rdp_to_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "QueryTokenAuth": []
+          }
+        ],
+        "summary": "打开 RDP 桌面",
+        "tags": [
+          "ssh"
+        ]
+      }
+    },
     "/sftp/{id}/chmod": {
       "post": {
         "operationId": "post_sftp_id_chmod",
@@ -13793,6 +13833,10 @@
             "description": "主机名称",
             "type": "string"
           },
+          "protocol": {
+            "description": "protocol",
+            "type": "string"
+          },
           "user": {
             "description": "用户名（绑定凭据时为保存时的凭据用户名快照）",
             "type": "string"
@@ -13824,6 +13868,10 @@
           },
           "privateKey": {
             "description": "私钥（credentialId 为空时使用）",
+            "type": "string"
+          },
+          "protocol": {
+            "description": "protocol",
             "type": "string"
           },
           "user": {

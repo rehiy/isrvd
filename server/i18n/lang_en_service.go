@@ -650,6 +650,8 @@ func init() {
 		"开始 Passkey 绑定":            "Begin Passkey binding",
 		"开始绑定 TOTP 二次验证":           "Start TOTP two-factor auth binding",
 		"打开 Shell 终端":              "Open Shell terminal",
+		"打开 RDP 桌面":                "Open RDP desktop",
+		"RDP 连接参数无效":               "Invalid RDP connection parameters",
 		"打开 SSH 终端":                "Open SSH terminal",
 		"打开容器终端":                   "Open container terminal",
 		"执行 Swarm 服务操作":            "Run Swarm service operation",

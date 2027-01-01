@@ -167,6 +167,7 @@ Bash 版可在 selector 位置传 `--raw`（例如 `isrvd_post "/copilot/agui" '
     ├── 路由权限点/匿名路由 → permissions.md
     ├── GPU 监控         → gpu-monitoring.md
     ├── Shell 终端       → references/shell.md (GET /shell WebSocket)
+    ├── RDP 桌面        → references/ssh/hosts.md (GET /rdp/to/:id WebSocket)
     └── WebSSH 终端     → references/ssh/hosts.md (GET /ssh/to/:id WebSocket)
 ```
 

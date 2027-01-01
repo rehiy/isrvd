@@ -8,6 +8,7 @@ import (
 
 // Host SSH 主机配置
 type Host struct {
+	Protocol       string `yaml:"protocol,omitempty" json:"protocol,omitempty"`
 	ID             string `yaml:"id" json:"id"`                                         // 主机 ID（自动生成）
 	Name           string `yaml:"name" json:"name"`                                     // 主机名称
 	Addr           string `yaml:"addr" json:"addr"`                                     // 主机地址（host 或 host:port，端口缺省 22）
@@ -30,7 +31,7 @@ type hostStore = itemStore[Host, *Host]
 // hostOption 获取指定主机的 SSH 连接配置；绑定凭据时使用凭据中的认证信息
 func (s *Service) hostOption(id string) (*webssh.SSHClientOption, error) {
 	h := s.hostStore.get(id)
-	if h == nil {
+	if h == nil || h.Protocol == "rdp" {
 		return nil, fmt.Errorf("主机 %s 不存在", id)
 	}
 	opt := &webssh.SSHClientOption{Addr: h.Addr, User: h.User, Password: h.Password, PrivateKey: h.PrivateKey}
@@ -48,7 +49,7 @@ func (s *Service) hostOption(id string) (*webssh.SSHClientOption, error) {
 
 // hostPrepare 独立认证模式下处理密码/私钥（绑定凭据时不保存认证信息）
 func hostPrepare(item, old *Host) {
-	if item.CredentialID == "" {
+	if item.Protocol != "rdp" && item.CredentialID == "" {
 		keepSecrets(item, old)
 	}
 }

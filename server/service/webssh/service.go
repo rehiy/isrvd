@@ -137,6 +137,7 @@ func (s *Service) HostInspect(id string) *Host {
 
 // HostUpsertRequest 主机新建/更新请求
 type HostUpsertRequest struct {
+	Protocol     string `json:"protocol" binding:"omitempty,oneof=ssh rdp"`
 	Name         string `json:"name" binding:"required"` // 主机名称
 	Addr         string `json:"addr" binding:"required"` // 主机地址（host 或 host:port，端口缺省 22）
 	CredentialID string `json:"credentialId"`            // 引用的凭据 ID（优先于下方认证字段）
@@ -172,6 +173,9 @@ func (s *Service) HostUpdate(ctx context.Context, id string, req *HostUpsertRequ
 		return nil, err
 	}
 
+	if old := s.hostStore.get(id); old != nil && old.Protocol != h.Protocol {
+		return nil, errDesktop
+	}
 	if err := s.hostStore.update(ctx, id, h); err != nil {
 		return nil, fmt.Errorf("更新主机失败: %w", err)
 	}
@@ -181,6 +185,16 @@ func (s *Service) HostUpdate(ctx context.Context, id string, req *HostUpsertRequ
 
 // hostFromRequest 将请求转换为主机；引用凭据时使用凭据的用户名，并清空主机自身的密码与私钥。
 func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
+	if req.Protocol == "rdp" {
+		if req.User != "" || req.Password != "" || req.PrivateKey != "" || req.CredentialID != "" {
+			return nil, errDesktop
+		}
+		addr, err := desktopAddress(req.Addr)
+		if err != nil {
+			return nil, err
+		}
+		return &Host{Name: req.Name, Addr: addr, Description: req.Description, Protocol: "rdp"}, nil
+	}
 	h := &Host{
 		Name:         req.Name,
 		Addr:         req.Addr,

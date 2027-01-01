@@ -28,6 +28,7 @@ func (app *App) defineWebSSHRoutes() []Route {
 		{Method: "POST", Path: "/ssh/host", Handler: app.websshHostCreate, Module: "ssh", Label: "添加 SSH 主机"},
 		{Method: "PUT", Path: "/ssh/host/:id", Handler: app.websshHostUpdate, Module: "ssh", Label: "更新 SSH 主机"},
 		{Method: "DELETE", Path: "/ssh/host/:id", Handler: app.websshHostDelete, Module: "ssh", Label: "删除 SSH 主机"},
+		{Method: "GET", Path: "/rdp/to/:id", Handler: app.websshDesktop, Module: "ssh", Label: "打开 RDP 桌面", QueryToken: true},
 		// SSH 终端
 		{Method: "GET", Path: "/ssh/to/:id", Handler: app.websshTerminal, Module: "ssh", Label: "打开 SSH 终端", QueryToken: true},
 		// SFTP 文件管理
@@ -175,6 +176,16 @@ func (app *App) websshTerminal(c *gin.Context) {
 	id := c.Param("id")
 	app.serveWebSocket(c, func(conn *websocket.ServerConn) {
 		app.websshSvc.RunTerminal(conn, id)
+	})
+}
+
+// websshDesktop 打开已配置的远程桌面。
+func (app *App) websshDesktop(c *gin.Context) {
+	id := c.Param("id")
+	app.serveWebSocket(c, func(conn *websocket.ServerConn) {
+		if err := app.websshSvc.DesktopConnect(c.Request.Context(), conn, id); err != nil {
+			_ = conn.Close()
+		}
 	})
 }
 
