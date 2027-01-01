@@ -2,10 +2,13 @@ package app
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	gorillawebsocket "github.com/gorilla/websocket"
 	"github.com/rehiy/libgo/websocket"
 
 	"isrvd/server/service/remote"
@@ -116,4 +119,33 @@ func TestRemoteSFTPHandlerErrorPaths(t *testing.T) {
 		map[string]string{"path": "/a", "content": strings.Repeat("x", 8<<20+1)}, params,
 		http.StatusRequestEntityTooLarge, "在线编辑上限")
 	callBehaviorHandler(t, app.remoteTerminal, http.MethodGet, "/api/remote/ssh/missing", nil, gin.Params{{Key: "id", Value: "missing"}}, http.StatusBadRequest, "")
+}
+
+func TestRemoteDesktopLoginReadLimit(t *testing.T) {
+	app := newRemoteHandlerApp(t)
+	host, err := app.remoteSvc.HostCreate(t.Context(), &remote.HostUpsertRequest{
+		Name: "desktop", Protocol: "rdp", Addr: "127.0.0.1:1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := gin.New()
+	router.GET("/api/remote/rdp/:id", app.remoteDesktop)
+	server := httptest.NewServer(router)
+	defer server.Close()
+
+	ws, _, err := gorillawebsocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/api/remote/rdp/"+host.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ws.Close()
+	if err := ws.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ws.WriteJSON(map[string]string{"user": "fixture", "password": strings.Repeat("x", 64<<10)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ws.ReadMessage(); !gorillawebsocket.IsCloseError(err, gorillawebsocket.CloseMessageTooBig) {
+		t.Fatalf("oversized login was not rejected: %v", err)
+	}
 }

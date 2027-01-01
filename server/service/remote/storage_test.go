@@ -167,7 +167,7 @@ func TestItemStoreCRUD(t *testing.T) {
 	}
 }
 
-func Test远程管理ServiceCRUD(t *testing.T) {
+func TestRemoteServiceCRUD(t *testing.T) {
 	hosts := newTestStore(t, "hosts.yml", "material", hostPrepare)
 	credentials := newTestStore(t, "creds.yml", "material", credentialPrepare)
 	s := &Service{hostStore: hosts, credentialStore: credentials}
@@ -182,6 +182,10 @@ func Test远程管理ServiceCRUD(t *testing.T) {
 	updated, err := s.CredentialUpdate(context.Background(), cred.ID, &CredentialUpsertRequest{Name: "shared-2", User: "bob"})
 	if err != nil || updated.Name != "shared-2" || updated.Password != "cred-secret" {
 		t.Fatalf("credential update = %+v (%v)", updated, err)
+	}
+	updated.Name = "local copy"
+	if s.CredentialInspect(cred.ID).Name != "shared-2" {
+		t.Fatal("credential update returned a mutable store item")
 	}
 	if _, err := s.CredentialUpdate(context.Background(), "missing", &CredentialUpsertRequest{}); err == nil {
 		t.Fatal("unknown credential update accepted")
@@ -223,7 +227,7 @@ func Test远程管理ServiceCRUD(t *testing.T) {
 		t.Fatalf("standalone option = %+v (%v)", option, err)
 	}
 	changed, err := s.HostUpdate(context.Background(), standalone.ID, &HostUpsertRequest{Name: "local-2", Addr: "127.0.0.1:2222", User: "root"})
-	if err != nil || changed.Name != "local-2" {
+	if err != nil || changed.Name != "local-2" || changed.Password != "pw" {
 		t.Fatalf("host update = %+v (%v)", changed, err)
 	}
 	if option, err := s.hostOption(standalone.ID); err != nil || option.Password != "pw" {

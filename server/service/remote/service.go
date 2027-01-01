@@ -97,7 +97,7 @@ func (s *Service) CredentialUpdate(ctx context.Context, id string, req *Credenti
 		return nil, fmt.Errorf("更新凭据失败: %w", err)
 	}
 	logger.Info("远程凭据已更新", "id", id, "name", req.Name)
-	return s.credentialStore.get(id), nil
+	return c, nil
 }
 
 // CredentialDelete 删除凭据
@@ -134,7 +134,10 @@ func (s *Service) HostList() []*Host {
 
 // HostInspect 查看指定主机详情（密码不回显）
 func (s *Service) HostInspect(id string) *Host {
-	h := s.hostStore.get(id)
+	return s.withCredentialName(s.hostStore.get(id))
+}
+
+func (s *Service) withCredentialName(h *Host) *Host {
 	if h == nil {
 		return nil
 	}
@@ -171,7 +174,7 @@ func (s *Service) HostCreate(ctx context.Context, req *HostUpsertRequest) (*Host
 		return nil, fmt.Errorf("创建主机失败: %w", err)
 	}
 	logger.Info("远程主机已创建", "id", h.ID, "name", h.Name, "addr", h.Addr)
-	return s.HostInspect(h.ID), nil
+	return s.withCredentialName(h), nil
 }
 
 // HostUpdate 更新主机配置
@@ -191,7 +194,7 @@ func (s *Service) HostUpdate(ctx context.Context, id string, req *HostUpsertRequ
 		return nil, fmt.Errorf("更新主机失败: %w", err)
 	}
 	logger.Info("远程主机已更新", "id", id, "name", req.Name)
-	return s.HostInspect(id), nil
+	return s.withCredentialName(h), nil
 }
 
 // hostFromRequest 校验主机协议、地址及凭据绑定。
