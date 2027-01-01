@@ -124,18 +124,18 @@ func (a *Client) serveHTTP(sess *wstunnel.Session, kind string, enable func(stri
 // channelHandler 在签发本机令牌前复核请求所属通道。
 func (a *Client) channelHandler(kind string, enable func(string)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == tunnel.EnablePath {
-			generation := r.Header.Get(tunnel.GenerationHeader)
-			if enable == nil || r.Method != http.MethodGet || generation == "" {
+		if tunnel.HTTPChannel(r) != kind {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		// 普通信息查询沿用原接口；控制会话登记后，带标识的查询确认数据通道启动。
+		if generations := r.Header.Values(tunnel.GenerationHeader); r.URL.Path == tunnel.AgentInfoPath && len(generations) != 0 {
+			if enable == nil || r.Method != http.MethodGet || len(generations) != 1 || generations[0] == "" {
 				w.WriteHeader(http.StatusForbidden)
 				return
 			}
-			enable(generation)
+			enable(generations[0])
 			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		if tunnel.HTTPChannel(r) != kind {
-			w.WriteHeader(http.StatusForbidden)
 			return
 		}
 		a.handler.ServeHTTP(w, r)

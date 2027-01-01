@@ -185,4 +185,4 @@ isrvd_get "/docker/containers"
 
 ### 协商接口
 
-`GET /agent/info` 只在隧道内可达（不经 `/api/`），中控连接后调用。响应 `{success, payload:{mode, version, hostname, os, arch, features}}`。支持 `channels-v1` 时，中控在控制连接内通过 `GET /agent/channels` 下发会话标识。未协商出该能力时只保留常规管理和升级，交互文件请求返回 503，业务转发不可用。
+`GET /agent/info` 只在隧道内可达（不经 `/api/`），中控连接后调用。响应 `{success, payload:{mode, version, hostname, os, arch, features}}`。支持 `channels-v1` 时，中控登记控制连接后再次调用同一接口，携带 `X-Isrvd-Generation` 会话标识；受管机确认并启动两条数据连接，返回 `204`。未协商出该能力时只保留常规管理和升级，交互文件请求返回 503，业务转发不可用。

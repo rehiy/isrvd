@@ -81,13 +81,13 @@ func (c *channelConn) close() {
 }
 
 // get 经隧道对节点发起一次 GET 请求（10 秒超时），调用方负责关闭响应体
-func (c *nodeConn) get(ctx context.Context, path string) (*http.Response, error) {
+func (c *nodeConn) get(ctx context.Context, path, generation string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://agent"+path, nil)
 	if err != nil {
 		return nil, err
 	}
-	if path == tunnel.EnablePath {
-		req.Header.Set(tunnel.GenerationHeader, c.generation)
+	if generation != "" {
+		req.Header.Set(tunnel.GenerationHeader, generation)
 	}
 	client := &http.Client{Transport: c.transport, Timeout: 10 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -98,7 +98,7 @@ func (c *nodeConn) get(ctx context.Context, path string) (*http.Response, error)
 // negotiate 请求 agent 自身信息以获知可选能力（AgentInfo.Features）。
 // 失败不影响转发：旧版受管机没有协商接口时 info 保持 nil，由节点自己对不支持的请求作答。
 func (c *nodeConn) negotiate(ctx context.Context) {
-	resp, err := c.get(ctx, tunnel.AgentInfoPath)
+	resp, err := c.get(ctx, tunnel.AgentInfoPath, "")
 	if err != nil {
 		logger.Warn("节点协商失败", "id", c.nodeID, "error", err)
 		return

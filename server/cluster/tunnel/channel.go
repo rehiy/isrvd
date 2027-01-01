@@ -10,7 +10,6 @@ const (
 	Interactive      = "interactive"
 	Business         = "business"
 	FeatureChannels  = "channels-v1"
-	EnablePath       = "/agent/channels"
 	ChannelHeader    = "X-Isrvd-Channel"
 	GenerationHeader = "X-Isrvd-Generation"
 )

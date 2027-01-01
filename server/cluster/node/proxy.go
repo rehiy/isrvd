@@ -59,13 +59,17 @@ func (s *Service) ProxyServe(w http.ResponseWriter, r *http.Request, id string) 
 	return false
 }
 
-// Fetch 经隧道对节点发起一次 GET 请求并返回响应体（最多 1 MiB）。
+// Fetch 经控制连接读取管理信息（最多 1 MiB），与其他管理请求共用并发预算。
 func (s *Service) Fetch(ctx context.Context, id, path string) ([]byte, error) {
 	c, err := s.connFor(id)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := c.get(ctx, path)
+	if !c.control.acquire() {
+		return nil, errors.New("通道并发已达上限")
+	}
+	defer c.control.active.Add(-1)
+	resp, err := c.get(ctx, path, "")
 	if err != nil {
 		return nil, err
 	}

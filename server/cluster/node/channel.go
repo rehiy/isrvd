@@ -91,7 +91,7 @@ func (c *nodeConn) dataSlot(kind string) *channelSlot {
 // enableChannels 只通过已认证的控制连接下发本次会话标识。
 func (c *nodeConn) enableChannels(ctx context.Context) {
 	for {
-		resp, err := c.get(ctx, tunnel.EnablePath)
+		resp, err := c.get(ctx, tunnel.AgentInfoPath, c.generation)
 		if err == nil {
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusNoContent {

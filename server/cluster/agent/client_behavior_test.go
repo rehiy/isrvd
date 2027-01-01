@@ -27,7 +27,6 @@ func TestChannelRejectsMismatchedRequests(t *testing.T) {
 		{tunnel.Control, "/api/filer/download"},
 		{tunnel.Interactive, "/api/overview/version"},
 		{tunnel.Interactive, tunnel.AgentInfoPath},
-		{tunnel.Interactive, tunnel.EnablePath},
 		{tunnel.Business, "/api/filer/upload"},
 		{"unknown", "/api/overview/version"},
 	} {
@@ -36,6 +35,44 @@ func TestChannelRejectsMismatchedRequests(t *testing.T) {
 		if w.Code != http.StatusForbidden {
 			t.Fatalf("%s %s: %d", tt.kind, tt.path, w.Code)
 		}
+	}
+}
+
+func TestAgentInfoConfirmation(t *testing.T) {
+	a := New(Options{})
+	for _, tt := range []struct {
+		name, kind, method string
+		headers            []string
+		want               int
+	}{
+		{"query", tunnel.Control, http.MethodGet, nil, http.StatusOK},
+		{"confirm", tunnel.Control, http.MethodGet, []string{"current"}, http.StatusNoContent},
+		{"empty", tunnel.Control, http.MethodGet, []string{""}, http.StatusForbidden},
+		{"duplicate", tunnel.Control, http.MethodGet, []string{"current", "other"}, http.StatusForbidden},
+		{"wrong method", tunnel.Control, http.MethodPost, []string{"current"}, http.StatusForbidden},
+		{"wrong channel", tunnel.Interactive, http.MethodGet, []string{"current"}, http.StatusForbidden},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			calls := 0
+			handler := a.channelHandler(tt.kind, func(generation string) {
+				if generation != "current" {
+					t.Fatal("unexpected generation")
+				}
+				calls++
+			})
+			if tt.kind == tunnel.Interactive {
+				handler = a.channelHandler(tt.kind, nil)
+			}
+			req := httptest.NewRequest(tt.method, tunnel.AgentInfoPath, nil)
+			for _, h := range tt.headers {
+				req.Header.Add(tunnel.GenerationHeader, h)
+			}
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			if w.Code != tt.want || (calls == 1) != (tt.want == http.StatusNoContent) {
+				t.Fatalf("response=%d calls=%d", w.Code, calls)
+			}
+		})
 	}
 }
 

@@ -304,7 +304,7 @@ func TestNodeSessionHelpers(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	broken.negotiate(ctx)
-	if _, err := broken.get(ctx, tunnel.AgentInfoPath); err == nil {
+	if _, err := broken.get(ctx, tunnel.AgentInfoPath, ""); err == nil {
 		t.Fatal("get on a closed session succeeded")
 	}
 	go broken.pingLoop()

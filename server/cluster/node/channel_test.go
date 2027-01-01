@@ -106,3 +106,24 @@ func TestLegacyControlOnly(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 }
+
+// TestFetchSharesControlBudget 验证内部启动信息读取不能绕过控制面并发预算。
+func TestFetchSharesControlBudget(t *testing.T) {
+	s := newNodeTestService(t)
+	n := activeNode(t, s, "control-budget")
+	c := &nodeConn{nodeID: n.ID}
+	c.control.limit = 1
+	if !s.attach(c, n) {
+		t.Fatal("attach")
+	}
+	if !c.control.acquire() {
+		t.Fatal("reserve")
+	}
+	if _, err := s.Fetch(t.Context(), n.ID, "/api/overview/bootstrap"); err == nil {
+		t.Fatal("fetch exceeded control budget")
+	}
+	if c.control.active.Load() != 1 || c.control.rejected.Load() != 1 {
+		t.Fatal("incorrect quota counters")
+	}
+	c.control.active.Add(-1)
+}
