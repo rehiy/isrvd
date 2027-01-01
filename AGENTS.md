@@ -31,7 +31,8 @@ server/cmd/server ────────────→ server/config + server
 server/cluster ──────────────→ server/app + server/cluster/{agent,gateway,node} + server/config + server/service/{account,notify}
 server/cmd/openapi-gen ───────→ server/openapi（不 import 业务包）
 server/cluster/gateway ───────→ server/cluster/{node,tunnel} + server/i18n + pkgs/helper
-server/config ────────────────→ pkgs/cstore
+server/config ────────────────→ server/migrate + pkgs/cstore
+server/migrate ───────────────→ pkgs/cstore
 server/cluster/node ──────────→ server/cluster/tunnel + server/config + server/i18n + pkgs/cstore + libgo/wstunnel
 server/cluster/agent ─────────→ server/cluster/tunnel + server/config + server/i18n + libgo/wstunnel
 server/cluster/tunnel ────────→ Go 标准库
@@ -320,7 +321,7 @@ docs/
 - etcd 认证优先从 URI userinfo 读取；生产场景可用 `ETCD_USERNAME`、`ETCD_PASSWORD` 补充或覆盖；特殊字符必须 URL encode。环境变量由 `server/config/provider.go` 读取并经 `cstore.WithEtcdCredentials` 注入，`pkgs/cstore` 不直接读取环境变量
 - `pkgs/` 不得硬编码 isrvd 业务策略（自身容器保护、文件头、命名前缀等）：此类策略由业务层通过注入点提供（如 `docker.DockerConfig.ContainerGuard`、`docker.ScriptRunOptions`），生成文件头由 `server/service/compose` 添加
 - etcd watch 只允许做变更检测并发送重载信号；服务重建必须走 `server/app/app.go` 的 reload 流程，禁止在 cstore 层自动 `Apply` 或静默重建 service
-- YAML 明文密码迁移属于 `server/config/migrate.go` 的兼容逻辑，禁止放入 `pkgs/cstore` 抽象或 etcd 存储适配
+- 历史配置格式（含 YAML 明文密码）、旧计划任务类型和业务文件名迁移集中在 `server/migrate/`，`server/config/document.go` 负责映射配置类型，`provider.go` 在打开业务数据时执行文件名迁移；新 key 存在时不覆盖，旧数据保留，不在 `pkgs/cstore` 中定义业务迁移策略
 
 ### 国际化（server/i18n）
 

@@ -17,6 +17,7 @@ import (
 
 	"isrvd/pkgs/docker"
 	"isrvd/server/config"
+	"isrvd/server/migrate"
 	"isrvd/server/service/notify"
 )
 
@@ -90,22 +91,16 @@ func NewService(parent context.Context, snapshot *config.Snapshot, dockerRaw *do
 		failureNotify: notify.JobFailureNotifier(snapshot.Notify),
 	}
 
-	// 从 cron.yml 加载任务
+	// 从 cron-list.yml 加载任务
 	jobs, err := s.store.JobLoad(s.ctx)
 	if err != nil {
 		logger.Warn("Load cron jobs failed", "error", err)
 	}
 	migrated := false
 	for _, job := range jobs {
-		if job.Type == "DOCKER" {
-			switch {
-			case job.Container != "":
-				job.Type = "DOCKER_CTR"
-				migrated = true
-			case job.Image != "":
-				job.Type = "DOCKER_TMP"
-				migrated = true
-			}
+		if kind := migrate.CronType(job.Type, job.Container, job.Image); kind != job.Type {
+			job.Type = kind
+			migrated = true
 		}
 		if err := s.validateJob(job); err != nil {
 			logger.Warn("Skip invalid cron job", "error", err)
@@ -462,7 +457,7 @@ func (s *Service) unregister(id string) {
 	}
 }
 
-// persist 将当前 jobs 及加载时被跳过的任务持久化到 cron.yml（调用前须持有锁）
+// persist 将当前 jobs 及加载时被跳过的任务持久化到 cron-list.yml（调用前须持有锁）
 func (s *Service) persist(ctx context.Context) error {
 	jobs := slices.AppendSeq(make([]*Job, 0, len(s.jobs)+len(s.skipped)), maps.Values(s.jobs))
 	jobs = append(jobs, s.skipped...)

@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/goccy/go-yaml"
+
+	"isrvd/server/migrate"
 )
 
 func TestMetricsConfigCompatibility(t *testing.T) {
@@ -48,7 +50,7 @@ func TestMetricsConfigCompatibility(t *testing.T) {
 			if got := *snapshot.Metrics; got != tc.want {
 				t.Fatalf("snapshot metrics = %+v, want %+v", got, tc.want)
 			}
-			if got := migrateMetrics(&conf, data); got != tc.legacy {
+			if got := migrate.Metrics(data); got != tc.legacy {
 				t.Fatalf("migration needed = %v, want %v", got, tc.legacy)
 			}
 			if tc.legacy {

@@ -30,11 +30,11 @@
 | `nextRun` | string? | 下次预计执行时间（RFC3339，运行时字段，只读，仅已注册任务存在） |
 | `lastRun` | string? | 上次计划调度时间（RFC3339，运行时字段，只读） |
 
-计划任务配置存储在 `cron.yml`（位置见[业务数据存储](config.md#业务数据存储)）；`registered`、`entryId`、`runtimeStatus`、`nextRun`、`lastRun` 来自内存调度器，不写入存储。执行历史所有任务合并写入按天滚动的 JSONL 文件 `server.rootDirectory/cron/YYYY-MM-DD.jsonl`，每次执行追加一行（含 `jobId` 用于过滤）；保留最近 3 天，过期文件每日凌晨自动清理。
+计划任务配置存储在 `cron-list.yml`（位置见[业务数据存储](config.md#业务数据存储)）；`registered`、`entryId`、`runtimeStatus`、`nextRun`、`lastRun` 来自内存调度器，不写入存储。执行历史所有任务合并写入按天滚动的 JSONL 文件 `server.rootDirectory/cron/YYYY-MM-DD.jsonl`，每次执行追加一行（含 `jobId` 用于过滤）；保留最近 3 天，过期文件每日凌晨自动清理。
 
 加载 `DOCKER` 类型任务时，按执行目标规范化类型：包含 `container` 的使用 `DOCKER_CTR`，包含 `image` 的使用 `DOCKER_TMP`。
 
-Docker 不可用时，`/api/cron/types` 不返回 Docker 类型；已有的 `DOCKER_TMP` / `DOCKER_CTR` 任务加载时校验失败会被跳过：不调度，不出现在 `GET /cron/jobs` 列表中（删除、立即执行返回 404，更新、启停返回 400），但仍保留在 `cron.yml` 中，Docker 恢复并重载后重新生效。
+Docker 不可用时，`/api/cron/types` 不返回 Docker 类型；已有的 `DOCKER_TMP` / `DOCKER_CTR` 任务加载时校验失败会被跳过：不调度，不出现在 `GET /cron/jobs` 列表中（删除、立即执行返回 404，更新、启停返回 400），但仍保留在 `cron-list.yml` 中，Docker 恢复并重载后重新生效。
 
 Docker 任务的 `timeout` 从向 Docker 发出第一个请求开始计时，涵盖连接、执行和读取输出。临时容器在任务结束后单独尝试清理。
 

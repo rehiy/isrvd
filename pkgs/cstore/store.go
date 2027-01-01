@@ -111,6 +111,21 @@ func OpenData(source Store, rootDir string) (Store, error) {
 	}
 }
 
+// ReadSource 读取现有后端内容或本地 fallback，不执行回写。
+func ReadSource(ctx context.Context, store Store, key string) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if etcd, ok := store.(*EtcdStore); ok {
+		data, err := etcd.read(ctx, key)
+		if err != nil || data != nil || etcd.fallback == "" {
+			return data, err
+		}
+		return etcd.readFallback(key)
+	}
+	return store.Get(key)
+}
+
 // DataIdentity 标识同一进程中的业务数据文档，不包含凭据或回退目录。
 // 派生自同一配置存储的 etcd 连接共用身份。
 func DataIdentity(store Store, key string) (string, error) {

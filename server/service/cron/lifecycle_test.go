@@ -224,7 +224,7 @@ func TestEtcdTaskIdentityIgnoresLocalRoot(t *testing.T) {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
-			if string(req.Key) != "/cron-test/cron.yml" {
+			if string(req.Key) != "/cron-test/cron-list.yml" {
 				_, _ = w.Write([]byte(`{}`))
 				return
 			}

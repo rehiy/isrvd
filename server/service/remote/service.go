@@ -28,17 +28,17 @@ type Service struct {
 
 // NewService 创建远程管理业务服务
 func NewService() (*Service, error) {
-	// 保留原存储名与密钥派生标识，兼容已有主机及凭据。
+	// 保留原密钥派生标识，兼容已有加密凭据。
 	aead, err := helper.NewSecretAEAD("isrvd-webssh", config.Current().Server.DataSecret)
 	if err != nil {
 		return nil, fmt.Errorf("初始化远程管理加密失败: %w", err)
 	}
 	// 启动加载没有请求上下文，仅在此生命周期根使用 Background。
-	hs, err := newItemStore(context.Background(), "webssh-host.yml", "主机", aead, hostPrepare)
+	hs, err := newItemStore(context.Background(), "remote-host.yml", "主机", aead, hostPrepare)
 	if err != nil {
 		return nil, fmt.Errorf("初始化远程管理存储失败: %w", err)
 	}
-	cs, err := newItemStore(context.Background(), "webssh-cred.yml", "凭据", aead, credentialPrepare)
+	cs, err := newItemStore(context.Background(), "remote-cred.yml", "凭据", aead, credentialPrepare)
 	if err != nil {
 		return nil, fmt.Errorf("初始化凭据存储失败: %w", err)
 	}

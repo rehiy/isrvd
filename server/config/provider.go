@@ -9,6 +9,7 @@ import (
 	"github.com/rehiy/libgo/logman"
 
 	"isrvd/pkgs/cstore"
+	"isrvd/server/migrate"
 )
 
 // ReloadCh 配置变更通知通道，存储变更时触发服务重载
@@ -78,7 +79,7 @@ func OpenData[T any](file string) (*cstore.TypedStore[T], error) {
 
 // OpenDataAt 使用调用方已选定的数据目录。
 func OpenDataAt[T any](file, root string) (*cstore.TypedStore[T], error) {
-	dataStore, err := cstore.OpenData(store, root)
+	dataStore, err := openDataStore[T](file, root)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +88,7 @@ func OpenDataAt[T any](file, root string) (*cstore.TypedStore[T], error) {
 
 // OpenDataWithIdentityAt 打开指定根目录的业务存储，并返回用于进程内协调的文档身份。
 func OpenDataWithIdentityAt[T any](file, root string) (*cstore.TypedStore[T], string, error) {
-	dataStore, err := cstore.OpenData(store, root)
+	dataStore, err := openDataStore[T](file, root)
 	if err != nil {
 		return nil, "", err
 	}
@@ -99,6 +100,17 @@ func OpenDataWithIdentityAt[T any](file, root string) (*cstore.TypedStore[T], st
 }
 
 // ─── 辅助函数 ───
+
+func openDataStore[T any](file, root string) (cstore.Store, error) {
+	dataStore, err := cstore.OpenData(store, root)
+	if err != nil {
+		return nil, err
+	}
+	if err := migrate.DataFile[T](context.Background(), dataStore, file); err != nil {
+		return nil, err
+	}
+	return dataStore, nil
+}
 
 // watchConfigChanges 监听配置存储变更并触发重载，存储不支持监听时不启动。
 func watchConfigChanges(ctx context.Context) {

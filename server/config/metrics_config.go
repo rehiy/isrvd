@@ -55,17 +55,6 @@ func (c *MetricsConfig) applyInput(input metricsConfigInput) {
 	}
 }
 
-// migrateMetrics 将兼容解码后的旧指标开关以 enabled 字段重新持久化。
-func migrateMetrics(conf *Config, data []byte) bool {
-	var input struct {
-		Metrics *metricsConfigInput `yaml:"metrics"`
-	}
-	if err := yaml.Unmarshal(data, &input); err != nil || input.Metrics == nil || conf.Metrics == nil {
-		return false
-	}
-	return input.Metrics.HostDisabled != nil || input.Metrics.ContainersDisabled != nil
-}
-
 // ─── 辅助函数 ───
 
 // defaultMetricsConfig 返回默认指标配置，主机与容器指标均启用。

@@ -22,12 +22,14 @@ ETCD_USERNAME=user ETCD_PASSWORD=pass ISRVD_CONFIG="etcd://h1:2379,h2:2379,h3:23
 
 ### 业务数据存储
 
-所有业务数据文件（计划任务 `cron.yml`、远程主机 `webssh-host.yml`、远程凭据 `webssh-cred.yml`、中控节点表 `node-list.yml`、旧版 Compose 历史导入文件 `compose-<sha256>.yml`）跟随配置存储后端：
+所有业务数据文件（计划任务 `cron-list.yml`、远程主机 `remote-host.yml`、远程凭据 `remote-cred.yml`、中控节点表 `node-list.yml`、旧版 Compose 历史导入文件 `compose-<sha256>.yml`）跟随配置存储后端：
 
 | 配置后端 | 业务数据位置 |
 |----------|--------------|
 | 本地文件 | `server.rootDirectory/<文件名>` |
-| etcd | `<配置 key>/<文件名>`（如 `/isrvd/config/cron.yml`）；key 缺失时导入 `rootDirectory` 下同名文件并写入 etcd，之后读写 etcd |
+| etcd | `<配置 key>/<文件名>`（如 `/isrvd/config/cron-list.yml`）；key 缺失时导入 `rootDirectory` 下同名文件并写入 etcd，之后读写 etcd |
+
+首次打开业务存储时，旧文件或 etcd key `webssh-host.yml`、`webssh-cred.yml`、`cron.yml` 分别迁移至 `remote-host.yml`、`remote-cred.yml`、`cron-list.yml`。仅在新名称不存在时原样复制，保留旧数据供回滚，已有新数据优先，读取失败不迁移。远程凭据密钥派生标识保持不变，不重新加密。
 
 计划任务执行日志、审计日志、监控历史等日志类数据仍写本地磁盘。迁移数据、修改 `rootDirectory` 并重启后，新建服务使用新的本地目录或 fallback 目录；已存在的 etcd 数据不被覆盖。
 

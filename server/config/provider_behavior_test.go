@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goccy/go-yaml"
 	"github.com/rehiy/libgo/secure"
 
 	"isrvd/pkgs/cstore"
+	"isrvd/server/migrate"
 )
 
 const seedConfig = `schema:
@@ -388,46 +388,34 @@ func TestMigrationsAndSnapshotValidation(t *testing.T) {
 
 func migrateSchemaCheck() (bool, error) {
 	conf := &Config{}
-	if !migrateSchema(conf, nil) || conf.Schema.Version != schema.Version {
+	if !applyMigrations(conf, nil) || conf.Schema.Version != migrate.SchemaVersion {
 		return false, errors.New("schema migration failed")
 	}
-	if migrateSchema(conf, nil) {
+	if applyMigrations(conf, nil) {
 		return false, errors.New("schema migration was not idempotent")
 	}
-	conf = &Config{Schema: &SchemaConfig{Version: 1}}
-	if !migrateSchema(conf, nil) {
+	conf.Schema.Version = 1
+	if !applyMigrations(conf, nil) {
 		return false, errors.New("legacy schema was not migrated")
 	}
-	if !migrateJWTSecret(&Config{}, nil) {
+	snapshot, err := buildSnapshot(conf)
+	if err != nil || len(snapshot.Server.JWTSecret) < 32 {
 		return false, errors.New("JWT secret was not generated")
 	}
-	if !migratePasswords(&Config{Members: []*MemberConfig{{Username: "a", Password: "plaintext"}}}, nil) {
+	conf.Members = []*MemberConfig{{Username: "a", Password: "plaintext"}}
+	if !applyMigrations(conf, nil) || !secure.IsBcrypt(conf.Members[0].Password) {
 		return false, errors.New("plaintext password was not migrated")
 	}
-	hashed, err := secure.BcryptHash("plaintext")
-	if err != nil {
-		return false, err
-	}
-	if migratePasswords(&Config{Members: []*MemberConfig{{Username: "a", Password: hashed}}}, nil) {
+	if applyMigrations(conf, nil) {
 		return false, errors.New("bcrypt password was migrated again")
 	}
-	data, _ := yaml.Marshal(map[string]any{"server": map[string]any{"proxyHeaderName": "X-User"}})
-	if !migrateTHA(&Config{}, data) {
-		return false, errors.New("THA migration failed")
+	data := []byte("server:\n  proxyHeaderName: X-User\nagent:\n  model: demo\n")
+	if !applyMigrations(conf, data) || conf.THA == nil || conf.THA.HeaderName != "X-User" || conf.Copilot == nil || conf.Copilot.Model != "demo" {
+		return false, errors.New("legacy configuration was not migrated")
 	}
-	if migrateTHA(&Config{THA: &THAConfig{}}, data) {
-		return false, errors.New("existing THA was overwritten")
+	if applyMigrations(conf, data) {
+		return false, errors.New("existing THA or Copilot was overwritten")
 	}
-	agentData, _ := yaml.Marshal(map[string]any{"agent": map[string]any{"model": "demo"}})
-	if !migrateCopilot(&Config{}, agentData) {
-		return false, errors.New("Copilot migration failed")
-	}
-	if migrateCopilot(&Config{}, nil) {
-		return false, errors.New("missing agent section was migrated")
-	}
-	metricsData, _ := yaml.Marshal(map[string]any{"metrics": map[string]any{"hostDisabled": true}})
-	conf = &Config{Metrics: &MetricsConfig{}}
-	_ = migrateMetrics(conf, metricsData)
 	return true, nil
 }
 

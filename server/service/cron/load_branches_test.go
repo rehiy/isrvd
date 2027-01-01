@@ -2,6 +2,8 @@ package cron
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"isrvd/pkgs/docker"
@@ -35,6 +37,9 @@ func TestNewServiceLoadsStoredJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := store.JobSave(context.Background(), jobs); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(root, taskFile), filepath.Join(root, "cron.yml")); err != nil {
 		t.Fatal(err)
 	}
 	runtime := NewRuntime()

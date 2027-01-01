@@ -14,6 +14,8 @@ import (
 
 	"github.com/goccy/go-yaml"
 	"github.com/rehiy/libgo/logman"
+
+	"isrvd/server/migrate"
 )
 
 // runningRoot 非空时，候选配置必须沿用启动时的数据目录。
@@ -34,13 +36,7 @@ func readSnapshot(ctx context.Context, saveMigration bool, runningRoot string) (
 		return nil, nil
 	}
 
-	legacyJWT := conf.Server != nil && len(strings.TrimSpace(conf.Server.JWTSecret)) >= 32
-	migrated := migrate(conf, raw)
-	// 旧配置首次升级时沿用旧密钥材料，使已加密的业务数据无需重写。
-	if conf.Server != nil && conf.Server.DataSecret == "" && legacyJWT {
-		conf.Server.DataSecret = conf.Server.JWTSecret
-		migrated = true
-	}
+	migrated := applyMigrations(conf, raw)
 	snapshot, err := buildSnapshot(conf)
 	if err != nil {
 		return nil, fmt.Errorf("构建配置快照失败: %w", err)
@@ -76,6 +72,47 @@ func readSnapshot(ctx context.Context, saveMigration bool, runningRoot string) (
 	}
 	snapshot.revision = configRevision(raw)
 	return snapshot, nil
+}
+
+// applyMigrations 将历史配置值映射到当前配置结构。
+func applyMigrations(conf *Config, data []byte) bool {
+	migrated := false
+	version := 0
+	if conf.Schema != nil {
+		version = conf.Schema.Version
+	}
+	if migrate.Schema(version) {
+		conf.Schema = &SchemaConfig{Version: migrate.SchemaVersion}
+		migrated = true
+	}
+	if conf.Server != nil {
+		if secret := migrate.DataSecret(conf.Server.JWTSecret, conf.Server.DataSecret); secret != conf.Server.DataSecret {
+			conf.Server.DataSecret = secret
+			migrated = true
+		}
+	}
+	for _, member := range conf.Members {
+		if member == nil {
+			continue
+		}
+		if password, changed := migrate.Password(member.Username, member.Password); changed {
+			member.Password = password
+			migrated = true
+		}
+	}
+	if conf.THA == nil {
+		if header, cidrs := migrate.THA(data); header != "" {
+			conf.THA = &THAConfig{Enabled: true, HeaderName: header, TrustedCIDRs: cidrs}
+			migrated = true
+		}
+	}
+	if conf.Copilot == nil {
+		if model, baseURL, apiKey, ok := migrate.Copilot(data); ok {
+			conf.Copilot = &CopilotConfig{Model: model, BaseURL: baseURL, APIKey: apiKey}
+			migrated = true
+		}
+	}
+	return migrated || conf.Metrics != nil && migrate.Metrics(data)
 }
 
 // persistSnapshot 保存配置快照，并更新其版本标识。
@@ -116,7 +153,7 @@ func configForStorage(snapshot *Snapshot) *Config {
 	})
 
 	return &Config{
-		Schema:      schema,
+		Schema:      &SchemaConfig{Version: migrate.SchemaVersion},
 		Server:      snapshot.Server,
 		Password:    snapshot.Password,
 		Passkey:     snapshot.Passkey,
