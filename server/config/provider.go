@@ -48,9 +48,22 @@ func Init() error {
 	document = cstore.NewDocument(store, storeKey)
 
 	logman.Info("load config")
-	snapshot, err := readSnapshot(context.Background(), true, "")
-	if err != nil {
+	var snapshot *Snapshot
+	ctx := context.Background()
+	_, err = migrate.Config(ctx, document, SchemaVersion, func(data []byte) error {
+		var err error
+		snapshot, err = decodeSnapshot(data)
 		return err
+	})
+	if err != nil {
+		_ = store.Close()
+		return err
+	}
+	if snapshot != nil {
+		if err := migrate.Data(ctx, store, snapshot.Server.RootDirectory, snapshot.Docker.ContainerRoot, snapshot.Server.DataSecret); err != nil {
+			_ = store.Close()
+			return err
+		}
 	}
 	Publish(snapshot)
 
@@ -72,14 +85,14 @@ func Close() error {
 	return nil
 }
 
-// OpenData 按当前数据目录派生业务数据存储，后端选择与迁移由 cstore 负责。
+// OpenData 按当前数据目录派生业务数据存储，后端选择由 cstore 负责。
 func OpenData[T any](file string) (*cstore.TypedStore[T], error) {
 	return OpenDataAt[T](file, Current().Server.RootDirectory)
 }
 
 // OpenDataAt 使用调用方已选定的数据目录。
 func OpenDataAt[T any](file, root string) (*cstore.TypedStore[T], error) {
-	dataStore, err := openDataStore[T](file, root)
+	dataStore, err := cstore.OpenData(store, root)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +101,7 @@ func OpenDataAt[T any](file, root string) (*cstore.TypedStore[T], error) {
 
 // OpenDataWithIdentityAt 打开指定根目录的业务存储，并返回用于进程内协调的文档身份。
 func OpenDataWithIdentityAt[T any](file, root string) (*cstore.TypedStore[T], string, error) {
-	dataStore, err := openDataStore[T](file, root)
+	dataStore, err := cstore.OpenData(store, root)
 	if err != nil {
 		return nil, "", err
 	}
@@ -100,17 +113,6 @@ func OpenDataWithIdentityAt[T any](file, root string) (*cstore.TypedStore[T], st
 }
 
 // ─── 辅助函数 ───
-
-func openDataStore[T any](file, root string) (cstore.Store, error) {
-	dataStore, err := cstore.OpenData(store, root)
-	if err != nil {
-		return nil, err
-	}
-	if err := migrate.DataFile[T](context.Background(), dataStore, file); err != nil {
-		return nil, err
-	}
-	return dataStore, nil
-}
 
 // watchConfigChanges 监听配置存储变更并触发重载，存储不支持监听时不启动。
 func watchConfigChanges(ctx context.Context) {

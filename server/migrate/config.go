@@ -2,35 +2,30 @@
 package migrate
 
 import (
+	"bytes"
+	"context"
+	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/goccy/go-yaml"
 	"github.com/rehiy/libgo/logman"
 	"github.com/rehiy/libgo/secure"
+
+	"isrvd/pkgs/cstore"
+	"isrvd/pkgs/helper"
 )
 
-// SchemaVersion 是当前配置格式版本。
-const SchemaVersion = 2
-
-// Schema 判断配置格式是否需要升级。
-func Schema(version int) bool {
-	if version == SchemaVersion {
-		return false
-	}
-	logman.Info("配置格式版本已更新", "from", version, "to", SchemaVersion)
-	return true
-}
-
-// DataSecret 沿用旧版 JWT 密钥作为持久化加密密钥。
-func DataSecret(jwtSecret, dataSecret string) string {
+// dataSecret 沿用旧版 JWT 密钥作为持久化加密密钥。
+func dataSecret(jwtSecret, dataSecret string) string {
 	if dataSecret == "" && len(strings.TrimSpace(jwtSecret)) >= 32 {
 		return jwtSecret
 	}
 	return dataSecret
 }
 
-// Password 将明文密码转换为 bcrypt 哈希。
-func Password(username, password string) (string, bool) {
+// password 将明文密码转换为 bcrypt 哈希。
+func password(username, password string) (string, bool) {
 	if password == "" || secure.IsBcrypt(password) {
 		return password, false
 	}
@@ -43,56 +38,162 @@ func Password(username, password string) (string, bool) {
 	return hashed, true
 }
 
-// THA 读取旧版 server 中的代理认证字段。
-func THA(data []byte) (string, []string) {
-	var legacy struct {
-		Server *struct {
-			ProxyHeaderName   string   `yaml:"proxyHeaderName"`
-			ProxyTrustedCIDRs []string `yaml:"proxyTrustedCIDRs"`
-		} `yaml:"server"`
+// Config 在启动阶段校验并条件保存最新配置文档。
+func Config(ctx context.Context, doc *cstore.Document, version int, validate func([]byte) error) ([]byte, error) {
+	var current []byte
+	raw, err := doc.Read(ctx, func(data []byte) error {
+		var err error
+		current, err = configBytes(data, version)
+		if err != nil {
+			return err
+		}
+		return validate(current)
+	})
+	if err != nil {
+		return nil, err
 	}
-	if err := yaml.Unmarshal(data, &legacy); err != nil || legacy.Server == nil || legacy.Server.ProxyHeaderName == "" {
-		return "", nil
+	if !bytes.Equal(raw, current) {
+		if err := doc.Set(ctx, current); err != nil {
+			return nil, err
+		}
 	}
-	logman.Info("检测到旧版 proxy 认证配置，自动迁移至 tha 配置段",
-		"headerName", legacy.Server.ProxyHeaderName,
-		"trustedCIDRs", legacy.Server.ProxyTrustedCIDRs,
-	)
-	return legacy.Server.ProxyHeaderName, legacy.Server.ProxyTrustedCIDRs
+	return current, nil
 }
 
-// Copilot 读取旧版 agent 配置段。
-func Copilot(data []byte) (model, baseURL, apiKey string, ok bool) {
-	var legacy struct {
-		Agent *struct {
-			Model   string `yaml:"model"`
-			BaseURL string `yaml:"baseUrl"`
-			APIKey  string `yaml:"apiKey"`
-		} `yaml:"agent"`
+func configBytes(data []byte, latest int) ([]byte, error) {
+	if data == nil {
+		return nil, nil
 	}
-	if err := yaml.Unmarshal(data, &legacy); err != nil || legacy.Agent == nil {
-		return "", "", "", false
+	var conf map[string]any
+	if err := yaml.Unmarshal(data, &conf); err != nil {
+		return nil, err
 	}
-	agent := legacy.Agent
-	if agent.Model == "" && agent.BaseURL == "" && agent.APIKey == "" {
-		return "", "", "", false
+	if conf == nil {
+		conf = map[string]any{}
 	}
-	logman.Info("检测到旧版 agent 配置段，自动迁移至 copilot 配置段",
-		"model", agent.Model, "baseUrl", agent.BaseURL,
-	)
-	return agent.Model, agent.BaseURL, agent.APIKey, true
-}
-
-// Metrics 判断旧指标开关是否需要以 enabled 字段重新持久化。
-func Metrics(data []byte) bool {
-	var legacy struct {
-		Metrics *struct {
-			HostDisabled       *bool `yaml:"hostDisabled"`
-			ContainersDisabled *bool `yaml:"containersDisabled"`
-		} `yaml:"metrics"`
+	changed := false
+	var version struct {
+		Schema struct {
+			Version int `yaml:"version"`
+		} `yaml:"schema"`
 	}
-	if err := yaml.Unmarshal(data, &legacy); err != nil || legacy.Metrics == nil {
-		return false
+	if err := yaml.Unmarshal(data, &version); err != nil {
+		return nil, err
 	}
-	return legacy.Metrics.HostDisabled != nil || legacy.Metrics.ContainersDisabled != nil
+	if version.Schema.Version > latest {
+		return nil, fmt.Errorf("配置格式版本 %d 高于当前版本 %d", version.Schema.Version, latest)
+	}
+	if version.Schema.Version != latest {
+		logman.Info("配置格式版本已更新", "from", version.Schema.Version, "to", latest)
+		conf["schema"] = map[string]any{"version": latest}
+		changed = true
+	}
+	server, ok := conf["server"].(map[string]any)
+	if !ok {
+		if conf["server"] != nil {
+			return nil, fmt.Errorf("server 配置必须为对象")
+		}
+		server = map[string]any{}
+		conf["server"] = server
+	}
+	jwt, _ := server["jwtSecret"].(string)
+	secret, _ := server["dataSecret"].(string)
+	if v := dataSecret(jwt, secret); v != secret {
+		server["dataSecret"] = v
+		changed = true
+	}
+	for _, key := range []string{"jwtSecret", "dataSecret"} {
+		value, _ := server[key].(string)
+		if server[key] != nil {
+			if _, ok := server[key].(string); !ok {
+				return nil, fmt.Errorf("%s 必须为字符串", key)
+			}
+		}
+		if value == "" || key == "jwtSecret" && (strings.TrimSpace(value) == "" || value == "your-jwt-secret") {
+			v, err := helper.RandomSecret()
+			if err != nil {
+				return nil, err
+			}
+			server[key] = v
+			changed = true
+		}
+	}
+	if members, ok := conf["members"].([]any); ok {
+		for _, item := range members {
+			member, ok := item.(map[string]any)
+			if !ok {
+				continue
+			}
+			user, _ := member["username"].(string)
+			plain, _ := member["password"].(string)
+			if hashed, ok := password(user, plain); ok {
+				member["password"] = hashed
+				changed = true
+			}
+		}
+	}
+	if conf["tha"] == nil {
+		if header, _ := server["proxyHeaderName"].(string); header != "" {
+			conf["tha"] = map[string]any{"enabled": true, "headerName": header, "trustedCIDRs": server["proxyTrustedCIDRs"]}
+			changed = true
+		}
+	}
+	for _, key := range []string{"proxyHeaderName", "proxyTrustedCIDRs"} {
+		if _, ok := server[key]; ok {
+			delete(server, key)
+			changed = true
+		}
+	}
+	if conf["copilot"] == nil {
+		if agent, ok := conf["agent"].(map[string]any); ok {
+			section := map[string]any{}
+			for _, key := range []string{"model", "baseUrl", "apiKey"} {
+				if value, ok := agent[key].(string); ok && value != "" {
+					section[key] = value
+				}
+			}
+			if len(section) > 0 {
+				conf["copilot"] = section
+				changed = true
+			}
+		}
+	}
+	if _, ok := conf["agent"]; ok {
+		delete(conf, "agent")
+		changed = true
+	}
+	if section, ok := conf["metrics"].(map[string]any); ok {
+		for _, name := range []string{"host", "containers"} {
+			old, current := name+"Disabled", name+"Enabled"
+			if value, ok := section[old]; ok {
+				if disabled, ok := value.(bool); ok && section[current] == nil {
+					section[current] = !disabled
+				}
+				delete(section, old)
+				changed = true
+			}
+		}
+	}
+	if notify, ok := conf["notify"].(map[string]any); ok {
+		if events, ok := notify["events"].(map[string]any); ok {
+			for _, rule := range []struct {
+				key string
+				min, max, fallback int
+			}{
+				{"restartThreshold", 1, 10000, 3},
+				{"restartWindow", 30, 86400, 300},
+				{"certificateDays", 1, 3650, 14},
+			} {
+				value, err := strconv.Atoi(fmt.Sprint(events[rule.key]))
+				if err == nil && value != 0 && (value < rule.min || value > rule.max) {
+					events[rule.key] = rule.fallback
+					changed = true
+				}
+			}
+		}
+	}
+	if !changed {
+		return data, nil
+	}
+	return yaml.Marshal(conf)
 }

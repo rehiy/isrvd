@@ -311,7 +311,7 @@ docs/
 
 **配置 Provider / cstore 规范（强制）**
 
-- `server/config/provider.go` 按 `ISRVD_CONFIG` 装配 `cstore` 后端和配置文档，监听变更并发送 `ReloadCh`；`document.go` 负责 YAML 读写、迁移结果回写和修订号，`snapshot.go` 负责运行快照，`update.go` 串行协调配置写入和重载预约。
+- `server/config/provider.go` 按 `ISRVD_CONFIG` 装配 `cstore` 后端和配置文档，启动时调用迁移，完成后监听变更并发送 `ReloadCh`；`document.go` 负责最新 YAML 读写和修订号，`snapshot.go` 负责运行快照，`update.go` 串行协调配置写入和重载预约。
 - 业务层通过 `config.Current`、`config.StoredAndRunning`、`config.Update` 或 `config.UpdateStored` 操作配置，不直接读写其存储。业务数据（计划任务、远程主机/凭据）通过 `config.OpenData` 系列打开，随配置后端切换本地文件或 etcd，日志类数据仍写本地。
 - 存储适配由 `pkgs/cstore/` 负责：`store.go` 定义统一 `Store` 抽象和 URI 分发，`file.go` 处理本地 YAML 文件，`etcd.go` 处理 etcd URI，`typed.go` 负责 YAML 序列化/反序列化
 - `ISRVD_CONFIG` 是唯一入口：普通路径/`file://` 使用本地 YAML；`etcd://` 使用 etcd；禁止新增 `CONFIG_PROVIDER`、`ETCD_ENDPOINTS`、`ETCD_CONFIG_KEY` 等平行入口
@@ -321,7 +321,7 @@ docs/
 - etcd 认证优先从 URI userinfo 读取；生产场景可用 `ETCD_USERNAME`、`ETCD_PASSWORD` 补充或覆盖；特殊字符必须 URL encode。环境变量由 `server/config/provider.go` 读取并经 `cstore.WithEtcdCredentials` 注入，`pkgs/cstore` 不直接读取环境变量
 - `pkgs/` 不得硬编码 isrvd 业务策略（自身容器保护、文件头、命名前缀等）：此类策略由业务层通过注入点提供（如 `docker.DockerConfig.ContainerGuard`、`docker.ScriptRunOptions`），生成文件头由 `server/service/compose` 添加
 - etcd watch 只允许做变更检测并发送重载信号；服务重建必须走 `server/app/app.go` 的 reload 流程，禁止在 cstore 层自动 `Apply` 或静默重建 service
-- 历史配置格式（含 YAML 明文密码）、旧计划任务类型和业务文件名迁移集中在 `server/migrate/`，`server/config/document.go` 负责映射配置类型，`provider.go` 在打开业务数据时执行文件名迁移；新 key 存在时不覆盖，旧数据保留，不在 `pkgs/cstore` 中定义业务迁移策略
+- 历史配置格式、计划任务、远程凭据和 Compose 历史迁移集中在 `server/migrate/`，仅在 `config.Init` 启动第一阶段、发布配置和启动监听前执行。运行期、热重载及业务存储访问仅处理最新格式；旧数据保留，不在 `pkgs/cstore` 中定义业务迁移策略
 
 ### 国际化（server/i18n）
 

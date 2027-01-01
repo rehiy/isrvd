@@ -17,7 +17,6 @@ import (
 
 	"isrvd/pkgs/docker"
 	"isrvd/server/config"
-	"isrvd/server/migrate"
 	"isrvd/server/service/notify"
 )
 
@@ -96,12 +95,7 @@ func NewService(parent context.Context, snapshot *config.Snapshot, dockerRaw *do
 	if err != nil {
 		logger.Warn("Load cron jobs failed", "error", err)
 	}
-	migrated := false
 	for _, job := range jobs {
-		if kind := migrate.CronType(job.Type, job.Container, job.Image); kind != job.Type {
-			job.Type = kind
-			migrated = true
-		}
 		if err := s.validateJob(job); err != nil {
 			logger.Warn("Skip invalid cron job", "error", err)
 			if job != nil {
@@ -118,11 +112,6 @@ func NewService(parent context.Context, snapshot *config.Snapshot, dockerRaw *do
 			if err := s.register(job); err != nil {
 				logger.Warn("Cron job register failed", "id", job.ID, "name", job.Name, "error", err)
 			}
-		}
-	}
-	if migrated {
-		if err := s.store.JobSave(s.ctx, jobs); err != nil {
-			logger.Warn("Cron legacy job migration save failed", "error", err)
 		}
 	}
 

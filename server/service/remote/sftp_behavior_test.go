@@ -331,6 +331,16 @@ server:
 			t.Fatal(err)
 		}
 	}
+	// 运行期重新构造服务不触发迁移。
+	if before, err := NewService(); err != nil || len(before.HostList()) != 0 || len(before.CredentialList()) != 0 {
+		t.Fatal("运行期迁移了旧数据")
+	}
+	if err := config.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Init(); err != nil {
+		t.Fatal(err)
+	}
 	reloaded, err := NewService()
 	if err != nil {
 		t.Fatalf("NewService(reload): %v", err)

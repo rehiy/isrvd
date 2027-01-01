@@ -2,6 +2,7 @@ package cron
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -40,6 +41,17 @@ func TestNewServiceLoadsStoredJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.Rename(filepath.Join(root, taskFile), filepath.Join(root, "cron.yml")); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Close(); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(root, "config.yml")
+	if err := os.WriteFile(file, []byte(fmt.Sprintf("server:\n  rootDirectory: %q\n", root)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ISRVD_CONFIG", file)
+	if err := config.Init(); err != nil {
 		t.Fatal(err)
 	}
 	runtime := NewRuntime()

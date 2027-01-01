@@ -56,7 +56,7 @@ func TestSealOpenSecret(t *testing.T) {
 	if got, err := openSecret(aead, sealed); err != nil || got != "s3cret" {
 		t.Fatalf("openSecret = %q (%v)", got, err)
 	}
-	if got, err := openSecret(aead, "legacy-plain"); err != nil || got != "legacy-plain" {
+	if got, err := openSecret(aead, "legacy-plain"); err == nil || got != "" {
 		t.Fatalf("legacy value = %q (%v)", got, err)
 	}
 	if _, err := openSecret(testAEAD(t, "material-2"), sealed); err == nil || !strings.Contains(err.Error(), "数据加密密钥可能已变更") {

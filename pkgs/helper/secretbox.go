@@ -2,6 +2,7 @@ package helper
 
 import (
 	"crypto/cipher"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
@@ -20,6 +21,15 @@ const SecretPrefix = "enc:"
 
 // ErrSecretNotSealed 值没有密文前缀，或密文编码已损坏
 var ErrSecretNotSealed = errors.New("值未加密或已损坏")
+
+// RandomSecret 生成 32 字节随机密钥。
+func RandomSecret() (string, error) {
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(secret), nil
+}
 
 // NewSecretAEAD 按用途标签与密钥材料派生加密器
 func NewSecretAEAD(label, material string) (cipher.AEAD, error) {

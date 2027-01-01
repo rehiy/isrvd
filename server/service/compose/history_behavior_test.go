@@ -191,6 +191,24 @@ func TestHistoryStoreValidationAndMigration(t *testing.T) {
 	if err := legacy.Set(context.Background(), legacyData); err != nil {
 		t.Fatal(err)
 	}
+	// 运行期读取不再导入旧历史，启动阶段统一迁移。
+	if _, records, err := svc.historyStore(context.Background(), "docker", "demo"); err != nil || len(records) != 0 {
+		t.Fatal("运行期迁移了旧历史")
+	}
+	file := os.Getenv("ISRVD_CONFIG")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, append(data, []byte(fmt.Sprintf("docker:\n  containerRoot: %q\n", root))...), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Init(); err != nil {
+		t.Fatal(err)
+	}
 	store, records, err := svc.historyStore(context.Background(), "docker", "demo")
 	if err != nil || store == nil || len(records) != 1 || records[0].ID != "legacy-1" {
 		t.Fatalf("legacy migration = %+v, %v", records, err)

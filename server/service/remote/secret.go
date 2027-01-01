@@ -3,13 +3,11 @@ package remote
 import (
 	"crypto/cipher"
 	"errors"
-	"strings"
 
 	"isrvd/pkgs/helper"
 )
 
 // SSH 密码/私钥轻量落盘加密：密钥由 dataSecret 派生，仅防止文件被直接查看时泄露明文。
-// 无前缀的值视为历史明文，下次保存时自动加密。
 
 // sealSecret 加密敏感字段，空值不处理。
 func sealSecret(aead cipher.AEAD, plain string) (string, error) {
@@ -19,9 +17,9 @@ func sealSecret(aead cipher.AEAD, plain string) (string, error) {
 	return helper.SealSecret(aead, plain)
 }
 
-// openSecret 解密敏感字段，无加密前缀的历史明文原样返回。
+// openSecret 解密敏感字段，空值无需解密。
 func openSecret(aead cipher.AEAD, value string) (string, error) {
-	if !strings.HasPrefix(value, helper.SecretPrefix) {
+	if value == "" {
 		return value, nil
 	}
 	plain, err := helper.OpenSecret(aead, value)

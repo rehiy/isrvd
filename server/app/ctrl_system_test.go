@@ -307,7 +307,7 @@ docker:
 notify:
   events:
     containerEnabled: true
-    restartWindow: 29
+    restartWindow: 300
 links:
 - label: old link
   url: https://example.test

@@ -1,8 +1,6 @@
 package config
 
 import (
-	"crypto/rand"
-	"encoding/base64"
 	"fmt"
 	"net/url"
 	"slices"
@@ -10,6 +8,8 @@ import (
 	"sync/atomic"
 
 	"github.com/goccy/go-yaml"
+
+	"isrvd/pkgs/helper"
 )
 
 // current 是当前生效的配置快照，整体替换、不原地修改。
@@ -200,6 +200,9 @@ func normalizeSnapshot(snapshot *Snapshot) error {
 	if snapshot.Copilot == nil {
 		snapshot.Copilot = &CopilotConfig{}
 	}
+	if err := ValidateNotifyUpdate(snapshot.Notify); err != nil {
+		return err
+	}
 	snapshot.Notify = normalizeNotify(snapshot.Notify)
 	if snapshot.Apisix == nil {
 		snapshot.Apisix = &ApisixConfig{}
@@ -256,9 +259,9 @@ func parseHTTPURL(name, value string) (*url.URL, error) {
 
 // generateJWTSecret 生成 32 字节随机密钥，JWT 与数据加密共用此格式。
 func generateJWTSecret() (string, error) {
-	secret := make([]byte, 32)
-	if _, err := rand.Read(secret); err != nil {
+	secret, err := helper.RandomSecret()
+	if err != nil {
 		return "", fmt.Errorf("生成 JWT 密钥失败: %w", err)
 	}
-	return base64.RawURLEncoding.EncodeToString(secret), nil
+	return secret, nil
 }

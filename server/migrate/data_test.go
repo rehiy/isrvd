@@ -27,7 +27,7 @@ func TestDataFile(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = store.Close() })
-			if err := DataFile[[]string](t.Context(), store, pair.current); err != nil {
+			if err := dataFile[[]string](t.Context(), store, pair.current, nil); err != nil {
 				t.Fatal(err)
 			}
 			if data, err := store.Get(pair.current); err != nil || data != nil {
@@ -37,7 +37,7 @@ func TestDataFile(t *testing.T) {
 			if err := store.Set(pair.old, old); err != nil {
 				t.Fatal(err)
 			}
-			if err := DataFile[[]string](t.Context(), store, pair.current); err != nil {
+			if err := dataFile[[]string](t.Context(), store, pair.current, nil); err != nil {
 				t.Fatal(err)
 			}
 			for _, key := range []string{pair.old, pair.current} {
@@ -48,7 +48,7 @@ func TestDataFile(t *testing.T) {
 			if err := store.Set(pair.current, []byte("[]\n")); err != nil {
 				t.Fatal(err)
 			}
-			if err := DataFile[[]string](t.Context(), store, pair.current); err != nil {
+			if err := dataFile[[]string](t.Context(), store, pair.current, nil); err != nil {
 				t.Fatal(err)
 			}
 			if data, err := store.Get(pair.current); err != nil || string(data) != "[]\n" {
@@ -70,7 +70,7 @@ func TestDataFileRejectsInvalidLegacy(t *testing.T) {
 	if err := store.Set("cron.yml", []byte("[")); err != nil {
 		t.Fatal(err)
 	}
-	if err := DataFile[[]string](t.Context(), store, "cron-list.yml"); err == nil {
+	if err := dataFile[[]string](t.Context(), store, "cron-list.yml", nil); err == nil {
 		t.Fatal("invalid legacy data accepted")
 	}
 	if data, err := store.Get("cron-list.yml"); err != nil || data != nil {
@@ -148,7 +148,7 @@ func TestDataFileEtcd(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = DataFile[[]string](t.Context(), store, "cron-list.yml")
+			err = dataFile[[]string](t.Context(), store, "cron-list.yml", nil)
 			if mode == "read error" {
 				if err == nil {
 					t.Fatal("backend error ignored")
