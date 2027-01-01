@@ -197,26 +197,10 @@ func (s *Service) HostUpdate(ctx context.Context, id string, req *HostUpsertRequ
 	return s.HostInspect(id), nil
 }
 
-// hostFromRequest 将请求转换为主机；引用凭据时使用凭据的用户名，并清空主机自身的密码与私钥。
+// hostFromRequest 校验主机协议、地址及凭据绑定。
 func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
-	var credential *Credential
-	if req.CredentialID != "" {
-		credential = s.credentialStore.get(req.CredentialID)
-		if credential == nil || (credential.Protocol == "rdp") != (req.Protocol == "rdp") {
-			return nil, fmt.Errorf("凭据 %s 不存在", req.CredentialID)
-		}
-	}
-	if req.Protocol == "rdp" {
-		if req.User != "" || req.Password != "" || req.PrivateKey != "" {
-			return nil, errDesktop
-		}
-		addr, err := desktopAddress(req.Addr)
-		if err != nil {
-			return nil, err
-		}
-		return &Host{Name: req.Name, Addr: addr, CredentialID: req.CredentialID, Description: req.Description, Protocol: "rdp"}, nil
-	}
 	h := &Host{
+		Protocol:     req.Protocol,
 		Name:         req.Name,
 		Addr:         req.Addr,
 		CredentialID: req.CredentialID,
@@ -225,10 +209,31 @@ func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 		PrivateKey:   req.PrivateKey,
 		Description:  req.Description,
 	}
-	if credential != nil {
-		h.User = credential.User
-		h.Password = ""
-		h.PrivateKey = ""
+	switch h.Protocol {
+	case "", "ssh":
+		h.Protocol = ""
+	case "rdp":
+		if h.User != "" || h.Password != "" || h.PrivateKey != "" {
+			return nil, errDesktop
+		}
+		addr, err := desktopAddress(h.Addr)
+		if err != nil {
+			return nil, err
+		}
+		h.Addr = addr
+	default:
+		return nil, errDesktop
+	}
+	if h.CredentialID != "" {
+		credential := s.credentialStore.get(h.CredentialID)
+		if credential == nil || credential.Protocol != h.Protocol {
+			return nil, fmt.Errorf("凭据 %s 不存在", h.CredentialID)
+		}
+		if h.Protocol == "" {
+			h.User = credential.User
+			h.Password = ""
+			h.PrivateKey = ""
+		}
 	}
 	return h, nil
 }

@@ -76,6 +76,18 @@ func TestDesktopCredentials(t *testing.T) {
 	if _, err := s.hostFromRequest(h); err != nil {
 		t.Fatal(err)
 	}
+	ssh, err := s.CredentialCreate(t.Context(), &CredentialUpsertRequest{Name: "Linux", Protocol: "ssh", User: "demo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.CredentialID = ssh.ID
+	if _, err := s.hostFromRequest(h); err == nil {
+		t.Fatal("SSH credential accepted by Windows")
+	}
+	h.Protocol = "ssh"
+	if host, err := s.hostFromRequest(h); err != nil || host.Protocol != "" || host.User != ssh.User {
+		t.Fatal("explicit SSH protocol did not preserve legacy configuration")
+	}
 	req.Password = ""
 	if _, err := s.CredentialUpdate(t.Context(), c.ID, req); err != nil || s.CredentialInspect(c.ID).Password != "secret" {
 		t.Fatal("lost password")

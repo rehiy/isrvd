@@ -15,6 +15,11 @@ import (
 	"github.com/rehiy/libgo/websocket"
 )
 
+const (
+	desktopWidth  = 1280
+	desktopHeight = 720
+)
+
 var errDesktop = errors.New("RDP 连接参数无效")
 
 func desktopAddress(addr string) (string, error) {
@@ -36,20 +41,19 @@ func verifyDesktop(host string, chain [][]byte) error {
 	if len(chain) == 0 {
 		return errDesktop
 	}
+	leaf, err := x509.ParseCertificate(chain[0])
+	if err != nil {
+		return err
+	}
 	opts := x509.VerifyOptions{DNSName: host, Intermediates: x509.NewCertPool()}
-	var leaf *x509.Certificate
-	for i, raw := range chain {
+	for _, raw := range chain[1:] {
 		cert, err := x509.ParseCertificate(raw)
 		if err != nil {
 			return err
 		}
-		if i == 0 {
-			leaf = cert
-		} else {
-			opts.Intermediates.AddCert(cert)
-		}
+		opts.Intermediates.AddCert(cert)
 	}
-	_, err := leaf.Verify(opts)
+	_, err = leaf.Verify(opts)
 	return err
 }
 
@@ -95,7 +99,7 @@ func (s *Service) DesktopConnect(ctx context.Context, ws *websocket.ServerConn, 
 	client.OnDisconnect(func(error) { _ = ws.Close() })
 	client.OnBitmap(func(b *rdp.BitmapUpdate) {
 		// 前八字节依次为小端 x、y、宽、高，随后是逐行 RGBA。
-		r := image.Rect(b.X, b.Y, b.X+b.Width, b.Y+b.Height).Intersect(image.Rect(0, 0, 1280, 720))
+		r := image.Rect(b.X, b.Y, b.X+b.Width, b.Y+b.Height).Intersect(image.Rect(0, 0, desktopWidth, desktopHeight))
 		if r.Empty() {
 			return
 		}
@@ -132,7 +136,7 @@ func (s *Service) DesktopConnect(ctx context.Context, ws *websocket.ServerConn, 
 		if err := ws.ReadJSON(&e); err != nil {
 			return err
 		}
-		if e.X < 0 || e.Y < 0 || e.X >= 1280 || e.Y >= 720 {
+		if e.X < 0 || e.Y < 0 || e.X >= desktopWidth || e.Y >= desktopHeight {
 			return errDesktop
 		}
 		switch e.Type {
@@ -166,7 +170,7 @@ func newDesktopClient(host string, port int, user, password, domain string) (*rd
 	return rdp.NewClient(&rdp.Options{
 		Host: host, Port: port,
 		Username: user, Password: password, Domain: domain,
-		Width: 1280, Height: 720, Depth: 32,
+		Width: desktopWidth, Height: desktopHeight, Depth: 32,
 		RequireNLA: true, SingleAuthAttempt: true,
 		VerifyPeerCertificate: func(chain [][]byte) error { return verifyDesktop(host, chain) },
 	})
