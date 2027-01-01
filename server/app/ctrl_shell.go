@@ -27,7 +27,7 @@ func (app *App) shellWebSocket(c *gin.Context) {
 
 	shell := c.DefaultQuery("shell", "")
 
-	app.serveWebSocket(c, func(conn *websocket.ServerConn) {
+	app.serveWebSocket(c, 0, func(conn *websocket.ServerConn) {
 		app.shellSvc.RunTerminal(c.Request.Context(), conn, shell, member.HomeDirectory)
 	})
 }

@@ -174,7 +174,7 @@ func (app *App) remoteHostDelete(c *gin.Context) {
 // remoteTerminal 打开 SSH 终端
 func (app *App) remoteTerminal(c *gin.Context) {
 	id := c.Param("id")
-	app.serveWebSocket(c, func(conn *websocket.ServerConn) {
+	app.serveWebSocket(c, 0, func(conn *websocket.ServerConn) {
 		app.remoteSvc.RunTerminal(conn, id)
 	})
 }
@@ -182,7 +182,7 @@ func (app *App) remoteTerminal(c *gin.Context) {
 // remoteDesktop 打开已配置的远程桌面。
 func (app *App) remoteDesktop(c *gin.Context) {
 	id := c.Param("id")
-	app.serveWebSocket(c, func(conn *websocket.ServerConn) {
+	app.serveWebSocket(c, 64<<10, func(conn *websocket.ServerConn) {
 		if err := app.remoteSvc.DesktopConnect(c.Request.Context(), conn, id); err != nil {
 			_ = conn.Close()
 		}

@@ -71,19 +71,15 @@ func (s *Service) DesktopConnect(ctx context.Context, ws *websocket.ServerConn, 
 	if err != nil || n < 1 || n > 65535 {
 		return errDesktop
 	}
-	// 登录读取使用连接自身的时限，避免额外的关闭定时器与连接阶段竞争。
-	ws.Conn.SetReadLimit(64 << 10)
-	if err := ws.Conn.SetReadDeadline(time.Now().Add(15 * time.Second)); err != nil {
-		return err
-	}
+	timer := time.AfterFunc(15*time.Second, func() { _ = ws.Close() })
+	defer timer.Stop()
 	var login struct{ User, Password, Domain string }
 	if err := ws.ReadJSON(&login); err != nil {
 		return err
 	}
-	if err := ws.Conn.SetReadDeadline(time.Time{}); err != nil {
-		return err
+	if !timer.Stop() {
+		return context.DeadlineExceeded
 	}
-	ws.Conn.SetReadLimit(4 << 10)
 	if h.CredentialID != "" {
 		c := s.credentialStore.get(h.CredentialID)
 		if c == nil || c.Protocol != "rdp" {

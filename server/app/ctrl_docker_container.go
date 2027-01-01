@@ -97,7 +97,7 @@ func (app *App) dockerContainerExec(c *gin.Context) {
 		return
 	}
 
-	app.serveWebSocket(c, func(conn *websocket.ServerConn) {
+	app.serveWebSocket(c, 0, func(conn *websocket.ServerConn) {
 		app.dockerSvc.ContainerExec(c.Request.Context(), conn, containerID, shell)
 	})
 }

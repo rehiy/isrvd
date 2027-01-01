@@ -210,9 +210,13 @@ func (app *App) registerRoute(group *gin.RouterGroup, route Route) {
 }
 
 // serveWebSocket 完成 WebSocket 升级并执行会话，请求取消时主动断开连接。
-func (app *App) serveWebSocket(c *gin.Context, serve func(*websocket.ServerConn)) {
+func (app *App) serveWebSocket(c *gin.Context, readLimit int64, serve func(*websocket.ServerConn)) {
 	ctx := c.Request.Context()
-	app.wsConfig.Handler(func(conn *websocket.ServerConn) {
+	cfg := *app.wsConfig
+	if readLimit > 0 {
+		cfg.ReadLimit = readLimit
+	}
+	cfg.Handler(func(conn *websocket.ServerConn) {
 		c.Set(webSocketUpgradedKey, true)
 		stop := context.AfterFunc(ctx, func() { _ = conn.Conn.Close() })
 		defer stop()
