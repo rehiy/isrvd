@@ -88,19 +88,20 @@ func TestChannelHeaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tt := range []struct {
-		path               string
-		kinds, generations []string
-	}{
-		{tunnel.ConnectPath, []string{tunnel.Business}, nil},
-		{tunnel.ConnectPath, nil, []string{"old"}},
-		{tunnel.DataPath, nil, nil},
-		{tunnel.DataPath, []string{tunnel.Interactive}, nil},
-		{tunnel.DataPath, nil, []string{"old"}},
-		{tunnel.DataPath, []string{tunnel.Interactive, tunnel.Business}, []string{"old"}},
-		{tunnel.DataPath, []string{tunnel.Business}, []string{"old", "new"}},
+	for _, tt := range []struct{ kinds, generations []string }{
+		{[]string{tunnel.Business}, nil},
+		{nil, []string{"old"}},
+		{[]string{""}, nil},
+		{nil, []string{""}},
+		{[]string{""}, []string{""}},
+		{[]string{tunnel.Interactive}, []string{""}},
+		{[]string{""}, []string{"old"}},
+		{[]string{tunnel.Interactive, tunnel.Business}, []string{"old"}},
+		{[]string{tunnel.Business}, []string{"old", "new"}},
+		{[]string{tunnel.Interactive}, []string{"old"}},
+		{[]string{"unknown"}, []string{"old"}},
 	} {
-		req := httptest.NewRequest(http.MethodGet, tt.path, nil)
+		req := httptest.NewRequest(http.MethodGet, tunnel.ConnectPath, nil)
 		req.Header.Set("Authorization", "Bearer "+created.Token)
 		req.Header[tunnel.ChannelHeader] = tt.kinds
 		req.Header[tunnel.GenerationHeader] = tt.generations

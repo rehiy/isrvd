@@ -14,8 +14,7 @@
 
 | WebSocket 入口 | 认证条件 |
 |---|---|
-| `GET /api/node/connect` | 节点 Bearer 令牌，仅控制连接可激活节点 |
-| `GET /api/node/connect/data` | 已激活节点的 Bearer 令牌、当前控制会话标识和受支持的通道类型 |
+| `GET /api/node/connect` | 控制连接校验节点 Bearer 令牌，可激活节点；数据连接另需当前控制会话标识和受支持的通道类型，且节点已激活 |
 
 ## 无需权限点的路由
 

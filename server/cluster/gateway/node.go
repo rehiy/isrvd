@@ -72,12 +72,13 @@ func (g *gateway) nodePortMapUpdate(w http.ResponseWriter, r *http.Request) {
 func (g *gateway) nodeConnect() http.Handler {
 	r := gin.New()
 	r.Use(httpd.Recovery())
-	connect := func(c *gin.Context) {
+	r.GET(tunnel.ConnectPath, func(c *gin.Context) {
 		kind, generation := c.GetHeader(tunnel.ChannelHeader), c.GetHeader(tunnel.GenerationHeader)
-		data := c.Request.URL.Path == tunnel.DataPath
-		if data != (kind != "") || data != (generation != "") ||
-			len(c.Request.Header.Values(tunnel.ChannelHeader)) > 1 ||
-			len(c.Request.Header.Values(tunnel.GenerationHeader)) > 1 {
+		kinds := c.Request.Header.Values(tunnel.ChannelHeader)
+		generations := c.Request.Header.Values(tunnel.GenerationHeader)
+		// 旧节点不发送通道头；数据连接必须完整声明类型与会话标识。
+		if (len(kinds) != 0 || len(generations) != 0) &&
+			(len(kinds) != 1 || len(generations) != 1 || kind == "" || generation == "") {
 			c.AbortWithStatus(http.StatusForbidden)
 			return
 		}
@@ -103,9 +104,7 @@ func (g *gateway) nodeConnect() http.Handler {
 			conn.SetMessageType(websocket.BinaryMessage)
 			g.Nodes.Serve(c.Request.Context(), conn, c.Request.RemoteAddr, handshake)
 		})(c)
-	}
-	r.GET(tunnel.ConnectPath, connect)
-	r.GET(tunnel.DataPath, connect)
+	})
 	return r
 }
 

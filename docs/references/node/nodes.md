@@ -173,7 +173,7 @@ isrvd_get "/docker/containers"
 
 `GET /node/connect` 是 WebSocket 升级请求，无法用 `isrvd_*` 调用。令牌只经 `Authorization: Bearer <token>` 头传递，中控按完整 token 的 SHA-256 哈希查找节点，待接入节点首次认证通过时更新为 `active`。
 
-`GET /node/connect/data` 为独立数据连接的 WebSocket 入口，沿用上述认证，另需 `X-Isrvd-Channel`（`interactive` 或 `business`）和 `X-Isrvd-Generation`（当前控制会话标识）。数据连接不能激活节点。控制连接断开时两条数据连接一同关闭。
+三条独立 WebSocket 连接共用 `GET /node/connect`。没有通道类型与会话标识请求头时建立控制连接；数据连接沿用上述认证，另需 `X-Isrvd-Channel`（`interactive` 或 `business`）和 `X-Isrvd-Generation`（当前控制会话标识）。数据连接不能激活节点。控制连接断开时两条数据连接一同关闭。
 
 | 状态码 | 场景 |
 |---|---|

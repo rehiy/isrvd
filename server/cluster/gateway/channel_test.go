@@ -23,6 +23,11 @@ func TestChannelIsolation(t *testing.T) {
 	type socketKey struct{}
 	handler := Handler(g.Options)
 	center := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != tunnel.ConnectPath {
+			t.Errorf("unexpected tunnel request path: %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
 		kind := r.Header.Get(tunnel.ChannelHeader)
 		if kind == "" {
 			kind = tunnel.Control
@@ -57,7 +62,7 @@ func TestChannelIsolation(t *testing.T) {
 	}
 	waitChannel(t, ready)
 	ctrl, file, biz := socket(tunnel.Control), socket(tunnel.Interactive), socket(tunnel.Business)
-	t.Logf("TCP control=%s interactive=%s business=%s", ctrl.RemoteAddr(), file.RemoteAddr(), biz.RemoteAddr())
+	t.Logf("path=%s TCP control=%s interactive=%s business=%s", tunnel.ConnectPath, ctrl.RemoteAddr(), file.RemoteAddr(), biz.RemoteAddr())
 	if ctrl == file || ctrl == biz || file == biz {
 		t.Fatal("shared TCP connection")
 	}

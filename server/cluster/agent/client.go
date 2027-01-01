@@ -50,17 +50,15 @@ func (a *Client) Run(ctx context.Context) {
 
 // maintain 每个通道独立拨号和退避，认证被拒绝时每分钟重试。
 func (a *Client) maintain(ctx context.Context, kind, generation string) {
-	path := tunnel.ConnectPath
 	headers := http.Header{"Authorization": {"Bearer " + a.opt.NodeToken}}
 	if kind != tunnel.Control {
-		path = tunnel.DataPath
 		headers.Set(tunnel.ChannelHeader, kind)
 		headers.Set(tunnel.GenerationHeader, generation)
 	}
 	for ctx.Err() == nil {
 		err := wstunnel.Maintain(ctx, wstunnel.MaintainOptions{
 			Dial: func(ctx context.Context) (*wstunnel.Session, error) {
-				return wstunnel.Dial(ctx, wstunnel.DialOptions{URL: a.opt.CenterURL + path, Header: headers})
+				return wstunnel.Dial(ctx, wstunnel.DialOptions{URL: a.opt.CenterURL + tunnel.ConnectPath, Header: headers})
 			},
 			Serve:        func(sess *wstunnel.Session) { a.serve(ctx, sess, kind) },
 			OnConnect:    func(*wstunnel.Session) { logger.Info("已连接中控", "channel", kind) },
