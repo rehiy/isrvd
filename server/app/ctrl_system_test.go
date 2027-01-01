@@ -281,6 +281,7 @@ func TestSystemConfigReadAndWriteContract(t *testing.T) {
 	fixture := []byte(`schema:
   version: 2
 server:
+  rootDirectory: ` + fmt.Sprintf("%q", config.Current().Server.RootDirectory) + `
   title: original
   jwtSecret: ` + jwt + `
   dataSecret: ` + dataKey + `
