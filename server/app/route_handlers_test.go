@@ -19,6 +19,14 @@ import (
 	"isrvd/server/config"
 )
 
+func callBehaviorHandler(t *testing.T, handler gin.HandlerFunc, method, target string, body any, params gin.Params, status int, message string) {
+	t.Helper()
+	c, w := caddyJSONContext(t, method, target, body)
+	c.Params = params
+	handler(c)
+	filerStatus(t, w, status, message)
+}
+
 func initAppConfig(t *testing.T) {
 	initAppConfigWithCluster(t, "")
 }
@@ -131,7 +139,7 @@ func appValidRoute(route Route) bool {
 	if appBlockedModules[route.Module] {
 		return false
 	}
-	for _, risky := range []string{"/sftp/", "/stream", "/download", "/upload", "/pull", "/deploy", "/redeploy", "/rollback", "/terminal", "/ws", "/upgrade", "/exec"} {
+	for _, risky := range []string{"/remote/sftp/", "/stream", "/download", "/upload", "/pull", "/deploy", "/redeploy", "/rollback", "/terminal", "/ws", "/upgrade", "/exec"} {
 		if strings.Contains(route.Path, risky) {
 			return false
 		}

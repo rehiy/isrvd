@@ -31,7 +31,7 @@ export const systemInstruction = `
 - 集群节点 / 单条服务扩缩容与滚动更新 → tag=swarm
 - HTTP 网关路由 / 上游 / 证书 → tag=apisix 或 tag=caddy（以环境实际启用的为准）
 - 文件读写 / 上传 → tag=filer
-- 计划任务 → tag=cron；SSH 主机 / SFTP → tag=ssh；成员与登录 → tag=account；系统配置 → tag=system
+- 计划任务 → tag=cron；远程管理（SSH、RDP、SFTP）→ tag=remote；成员与登录 → tag=account；系统配置 → tag=system
 
 
 ## 可用工具

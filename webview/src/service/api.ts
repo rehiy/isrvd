@@ -125,11 +125,11 @@ import type {
     CronJobList,
     CronJobLogList,
     CronTypeInfo,
-    // SSH
-    SSHCredentialInfo,
-    SSHCredentialUpsert,
-    SSHHostInfo,
-    SSHHostUpsert,
+    // 远程管理
+    RemoteCredentialInfo,
+    RemoteCredentialUpsert,
+    RemoteHostInfo,
+    RemoteHostUpsert,
     SFTPListResult,
     SFTPRename,
     SFTPMkdir,
@@ -1219,53 +1219,53 @@ class ApiService {
         return http.get<CronJobLogList>(`cron/jobs/${id}/logs`, { params: { limit }, signal })
     }
 
-    // ==================== SSH 凭据管理 ====================
+    // ==================== 远程凭据管理 ====================
 
-    // 查询 SSH 凭据列表
-    sshCredentialList() {
-        return http.get<SSHCredentialInfo[]>('ssh/credentials')
+    // 查询远程凭据列表
+    remoteCredentialList() {
+        return http.get<RemoteCredentialInfo[]>('remote/credentials')
     }
 
-    // 添加 SSH 凭据
-    sshCredentialCreate(data: SSHCredentialUpsert) {
-        return http.post<SSHCredentialInfo>('ssh/credential', data)
+    // 添加远程凭据
+    remoteCredentialCreate(data: RemoteCredentialUpsert) {
+        return http.post<RemoteCredentialInfo>('remote/credential', data)
     }
 
-    // 更新 SSH 凭据
-    sshCredentialUpdate(id: string, data: SSHCredentialUpsert) {
-        return http.put<SSHCredentialInfo>(`ssh/credential/${id}`, data)
+    // 更新远程凭据
+    remoteCredentialUpdate(id: string, data: RemoteCredentialUpsert) {
+        return http.put<RemoteCredentialInfo>(`remote/credential/${id}`, data)
     }
 
-    // 删除 SSH 凭据
-    sshCredentialDelete(id: string) {
-        return http.delete<void>(`ssh/credential/${id}`)
+    // 删除远程凭据
+    remoteCredentialDelete(id: string) {
+        return http.delete<void>(`remote/credential/${id}`)
     }
 
-    // ==================== SSH 主机管理 ====================
+    // ==================== 远程主机管理 ====================
 
-    // 查询 SSH 主机列表
-    sshHostList() {
-        return http.get<SSHHostInfo[]>('ssh/hosts')
+    // 查询远程主机列表
+    remoteHostList() {
+        return http.get<RemoteHostInfo[]>('remote/hosts')
     }
 
-    // 获取 SSH 主机详情
-    sshHostInspect(id: string) {
-        return http.get<SSHHostInfo>(`ssh/host/${id}`)
+    // 获取 远程主机详情
+    remoteHostInspect(id: string) {
+        return http.get<RemoteHostInfo>(`remote/host/${id}`)
     }
 
-    // 添加 SSH 主机
-    sshHostCreate(data: SSHHostUpsert) {
-        return http.post<SSHHostInfo>('ssh/host', data)
+    // 添加远程主机
+    remoteHostCreate(data: RemoteHostUpsert) {
+        return http.post<RemoteHostInfo>('remote/host', data)
     }
 
-    // 更新 SSH 主机
-    sshHostUpdate(id: string, data: SSHHostUpsert) {
-        return http.put<SSHHostInfo>(`ssh/host/${id}`, data)
+    // 更新远程主机
+    remoteHostUpdate(id: string, data: RemoteHostUpsert) {
+        return http.put<RemoteHostInfo>(`remote/host/${id}`, data)
     }
 
-    // 删除 SSH 主机
-    sshHostDelete(id: string) {
-        return http.delete<void>(`ssh/host/${id}`)
+    // 删除远程主机
+    remoteHostDelete(id: string) {
+        return http.delete<void>(`remote/host/${id}`)
     }
 
     // ==================== Node 节点管理 ====================
@@ -1329,20 +1329,20 @@ class ApiService {
     // ==================== SFTP 文件管理 ====================
 
     // 查询远程目录文件列表
-    sftpList(hostId: string, path: string) {
-        return http.get<SFTPListResult>(`sftp/${hostId}/ls`, { params: { path } })
+    remoteSftpList(hostId: string, path: string) {
+        return http.get<SFTPListResult>(`remote/sftp/${hostId}/ls`, { params: { path } })
     }
 
     // 上传文件到远程主机
-    sftpUpload(hostId: string, path: string, formData: FormData, onProgress?: (percent: number) => void, signal?: AbortSignal) {
-        return http.post<void>(`sftp/${hostId}/upload`, formData, {
+    remoteSftpUpload(hostId: string, path: string, formData: FormData, onProgress?: (percent: number) => void, signal?: AbortSignal) {
+        return http.post<void>(`remote/sftp/${hostId}/upload`, formData, {
             ...remoteUploadOptions(onProgress), params: { path }, signal,
         })
     }
 
     // 下载远程文件
-    sftpDownload(hostId: string, path: string, onProgress?: (percent: number) => void) {
-        return httpBlob.get(`sftp/${hostId}/download`, {
+    remoteSftpDownload(hostId: string, path: string, onProgress?: (percent: number) => void) {
+        return httpBlob.get(`remote/sftp/${hostId}/download`, {
             params: { path },
             responseType: 'blob',
             ...remoteDownloadOptions(onProgress),
@@ -1350,49 +1350,49 @@ class ApiService {
     }
 
     // 远程文件的下载地址
-    sftpDownloadURL(hostId: string, path: string, token = '') {
+    remoteSftpDownloadURL(hostId: string, path: string, token = '') {
         const params = new URLSearchParams({ path })
         if (token) {
             params.set('token', token)
         }
-        return absUrl(`sftp/${hostId}/download?${params.toString()}`)
+        return absUrl(`remote/sftp/${hostId}/download?${params.toString()}`)
     }
 
     // 删除远程文件或目录
-    sftpDelete(hostId: string, path: string, recursive = false) {
-        return http.delete<void>(`sftp/${hostId}/rm`, { params: { path, recursive: recursive || undefined } })
+    remoteSftpDelete(hostId: string, path: string, recursive = false) {
+        return http.delete<void>(`remote/sftp/${hostId}/rm`, { params: { path, recursive: recursive || undefined } })
     }
 
     // 创建远程目录
-    sftpMkdir(hostId: string, data: SFTPMkdir) {
-        return http.post<void>(`sftp/${hostId}/mkdir`, data)
+    remoteSftpMkdir(hostId: string, data: SFTPMkdir) {
+        return http.post<void>(`remote/sftp/${hostId}/mkdir`, data)
     }
 
     // 重命名远程文件
-    sftpRename(hostId: string, data: SFTPRename) {
-        return http.post<void>(`sftp/${hostId}/rename`, data)
+    remoteSftpRename(hostId: string, data: SFTPRename) {
+        return http.post<void>(`remote/sftp/${hostId}/rename`, data)
     }
 
     // ─── SFTP 文件操作 ───
 
     // 修改远程文件权限
-    sftpFileChmod(hostId: string, data: SFTPChmod) {
-        return http.post<void>(`sftp/${hostId}/chmod`, data)
+    remoteSftpFileChmod(hostId: string, data: SFTPChmod) {
+        return http.post<void>(`remote/sftp/${hostId}/chmod`, data)
     }
 
     // 读取远程文件
-    sftpRead(hostId: string, path: string) {
-        return http.get<{ content: string }>(`sftp/${hostId}/read`, { params: { path } })
+    remoteSftpRead(hostId: string, path: string) {
+        return http.get<{ content: string }>(`remote/sftp/${hostId}/read`, { params: { path } })
     }
 
     // 写入远程文件
-    sftpWrite(hostId: string, data: SFTPWrite, createOnly?: boolean) {
-        return http.post<void>(`sftp/${hostId}/write`, data, { params: { createOnly } })
+    remoteSftpWrite(hostId: string, data: SFTPWrite, createOnly?: boolean) {
+        return http.post<void>(`remote/sftp/${hostId}/write`, data, { params: { createOnly } })
     }
 
     // 计算远程目录大小
-    sftpDirSize(hostId: string, path: string) {
-        return http.get<{ path: string; size: number }>(`sftp/${hostId}/dir-size`, { params: { path } })
+    remoteSftpDirSize(hostId: string, path: string) {
+        return http.get<{ path: string; size: number }>(`remote/sftp/${hostId}/dir-size`, { params: { path } })
     }
 }
 

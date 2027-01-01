@@ -27,7 +27,7 @@ import ToolProgress from '@/component/copilot/tool-progress.vue'
 import { WsTerminal } from '@/component/terminal'
 import ContainerExec from '@/views/docker/container-exec.vue'
 import Shell from '@/views/local/shell.vue'
-import SSHClient from '@/views/ssh/client.vue'
+import SSHClient from '@/views/remote/ssh.vue'
 
 import { expectVueComponents } from '../../support/component'
 
@@ -100,7 +100,7 @@ describe('component/copilot', () => {
         const pinia = createPinia()
         const router = createRouter({ history: createMemoryHistory(), routes: [
             { path, name, component },
-            { path: '/ssh/host/:id', name: 'ssh-client', component: SSHClient },
+            { path: '/remote/ssh/:id', name: 'remote-ssh', component: SSHClient },
         ] })
         await router.push(target)
         const portal = usePortal(pinia)
@@ -382,7 +382,7 @@ describe('component/copilot', () => {
                 portal.permissions = [permission]
                 expect(portal.copilot.terminal).toBeNull()
             }
-            await router.push('/ssh/host/h1')
+            await router.push('/remote/ssh/h1')
             expired.approve.click()
             await vi.waitFor(() => expect(inputs).toHaveLength(count + 1))
             expect(result()).toMatchObject({ canceled: true })

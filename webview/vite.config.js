@@ -53,21 +53,12 @@ export default defineConfig({
     proxy: {
       '/api/': {
         target: 'http://localhost:8080',
-        changeOrigin: true
+        changeOrigin: true,
+        ws: true
       },
       '/openapi/': {
         target: 'http://localhost:8080',
         changeOrigin: true
-      },
-      '/api/ssh/to': {
-        target: 'ws://localhost:8080',
-        changeOrigin: true,
-        ws: true
-      },
-      '/api/shell': {
-        target: 'ws://localhost:8080',
-        changeOrigin: true,
-        ws: true
       },
       '/n/': {
         target: 'http://localhost:8080',

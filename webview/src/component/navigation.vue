@@ -13,7 +13,7 @@ const MENU_PREFIXES = {
     docker: '/docker/',
     swarm: '/swarm/',
     compose: '/compose/',
-    ssh: '/ssh/',
+    remote: '/remote/',
     node: '/node',
     config: '/system/config'
 } as const
@@ -230,23 +230,23 @@ export default toNative(NavigationBar)
           </div>
         </template>
       </div>
-      <!-- SSH/SFTP 折叠子菜单 -->
-      <div v-if="portal.hasPerm('GET /api/ssh/hosts') || portal.hasPerm('GET /api/ssh/credentials')">
-        <button v-if="desktopCollapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('ssh') }" title="SSH / SFTP" @click.stop="toggleMenu('ssh')">
+      <!-- 远程管理折叠菜单 -->
+      <div v-if="portal.hasPerm('GET /api/remote/hosts') || portal.hasPerm('GET /api/remote/credentials')">
+        <button v-if="desktopCollapsed" type="button" class="nav-link justify-center" :class="{ 'nav-link-active': isMenuActive('remote') }" :title="$t('远程管理')" @click.stop="toggleMenu('remote')">
           <i class="fas fa-server"></i>
         </button>
         <template v-else>
-          <button type="button" class="nav-link w-full" :class="{ 'nav-link-active': isMenuActive('ssh') }" @click.stop="toggleMenu('ssh')">
+          <button type="button" class="nav-link w-full" :class="{ 'nav-link-active': isMenuActive('remote') }" @click.stop="toggleMenu('remote')">
             <i class="fas fa-server"></i>
-            <span>SSH / SFTP</span>
-            <i class="fas fa-chevron-down nav-link-caret" :class="{ 'rotate-180': expanded.has('ssh') }"></i>
+            <span>{{ $t('远程管理') }}</span>
+            <i class="fas fa-chevron-down nav-link-caret" :class="{ 'rotate-180': expanded.has('remote') }"></i>
           </button>
-          <div v-show="expanded.has('ssh')" class="nav-submenu">
-            <router-link v-if="portal.hasPerm('GET /api/ssh/hosts')" to="/ssh/hosts" class="nav-link" :class="{ 'nav-link-active': isActive('/ssh/hosts') || isActive('/ssh/host/') }">
+          <div v-show="expanded.has('remote')" class="nav-submenu">
+            <router-link v-if="portal.hasPerm('GET /api/remote/hosts')" to="/remote/hosts" class="nav-link" :class="{ 'nav-link-active': isActive('/remote/hosts') || isActive('/remote/ssh/') || isActive('/remote/rdp/') }">
               <i class="fas fa-server"></i>
               <span>{{ $t('主机连接') }}</span>
             </router-link>
-            <router-link v-if="portal.hasPerm('GET /api/ssh/credentials')" to="/ssh/credentials" class="nav-link" :class="{ 'nav-link-active': isActive('/ssh/credentials') }">
+            <router-link v-if="portal.hasPerm('GET /api/remote/credentials')" to="/remote/credentials" class="nav-link" :class="{ 'nav-link-active': isActive('/remote/credentials') }">
               <i class="fas fa-id-card"></i>
               <span>{{ $t('认证凭据') }}</span>
             </router-link>

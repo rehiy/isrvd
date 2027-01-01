@@ -45,8 +45,8 @@ describe('service', () => {
         try {
             window.history.replaceState(null, '', '/panel/n/current-node/')
             const signal = new AbortController().signal
-            await api.sftpList('host-1', '/example')
-            await api.sftpRead('host-1', '/example/text')
+            await api.remoteSftpList('host-1', '/example')
+            await api.remoteSftpRead('host-1', '/example/text')
             await api.overviewVersion()
             const now = vi.spyOn(Date, 'now').mockReturnValue(1_000)
             try {
@@ -298,7 +298,7 @@ describe('service', () => {
         const original = defaults.adapter
         defaults.adapter = adapter
         try {
-            await api.sftpUpload('host-1', '/example', new FormData(), progress, signal)
+            await api.remoteSftpUpload('host-1', '/example', new FormData(), progress, signal)
             expect(progress).toHaveBeenCalledWith(66)
             expect(adapter.mock.lastCall?.[0]).toMatchObject({ signal, params: { path: '/example' } })
             await api.overviewBootstrap(true)

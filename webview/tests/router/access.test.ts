@@ -38,6 +38,16 @@ describe('canAccessRoute', () => {
         expect(check(to, allow())).toBe(false)
     })
 
+    it.each([
+        ['remote-hosts', '/remote/hosts', {}],
+        ['remote-credentials', '/remote/credentials', {}],
+        ['remote-ssh', '/remote/ssh/host-1', { id: 'host-1' }],
+        ['remote-rdp', '/remote/rdp/host-1', { id: 'host-1' }]
+    ])('resolves %s within the remote module', (name, path, params) => {
+        expect(router.resolve({ name, params }).path).toBe(path)
+        expect(router.resolve(path).name).toBe(name)
+    })
+
     it('allows public modules and delegates other modules by name', () => {
         expect(check(route('/overview'), allow())).toBe(true)
         expect(check(route('/account/password'), allow())).toBe(true)

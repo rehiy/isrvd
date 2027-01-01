@@ -20,7 +20,7 @@ ETCD_USERNAME=user ETCD_PASSWORD=pass ISRVD_CONFIG="etcd://h1:2379,h2:2379,h3:23
 
 ### 业务数据存储
 
-所有业务数据文件（计划任务 `cron.yml`、SSH 主机 `webssh-host.yml`、SSH 凭据 `webssh-cred.yml`、中控节点表 `node-list.yml`、旧版 Compose 历史导入文件 `compose-<sha256>.yml`）跟随配置存储后端：
+所有业务数据文件（计划任务 `cron.yml`、远程主机 `webssh-host.yml`、远程凭据 `webssh-cred.yml`、中控节点表 `node-list.yml`、旧版 Compose 历史导入文件 `compose-<sha256>.yml`）跟随配置存储后端：
 
 | 配置后端 | 业务数据位置 |
 |----------|--------------|
@@ -35,7 +35,7 @@ ETCD_USERNAME=user ETCD_PASSWORD=pass ISRVD_CONFIG="etcd://h1:2379,h2:2379,h3:23
 
 本地文件使用同目录临时文件和原子替换，保留已有文件权限，新文件 `0600`。etcd 通过事务比较 key 的存在性和原始值再条件写入；fallback 只在 key 缺失时原子创建。etcd 空字符串值视为已存在，不触发 fallback。
 
-etcd 配置监听在首次连接、重连后重新读取最新状态，读取失败会重试，存储快照与当前运行配置一致时跳过重载。cron、webssh 的外部数据更新仍需重载服务。
+etcd 配置监听在首次连接、重连后重新读取最新状态，读取失败会重试，存储快照与当前运行配置一致时跳过重载。cron、remote 的外部数据更新仍需重载服务。
 
 启动和重载时，APISIX、Caddy 与 Swarm 并行探活（5 秒超时）；失败模块标记为不可用，其余服务继续初始化。已配置地址的 APISIX 和 Caddy 初始化失败后每 15 秒重新探测。
 
@@ -160,7 +160,7 @@ isrvd_put "/system/config" '<CURRENT_CONFIG_WITH_CHANGES>'
 配置说明：
 
 - `server.rootDirectory` 在控制台和配置 API 中只读。PUT 省略该字段、传空字符串或回传当前目录时保留原值，传入其他目录返回 `400`。
-- `server.dataSecret` 是 SSH 凭据和 Compose 历史的持久加密密钥，仅存于 YAML/etcd 配置，API 不返回且不能修改；必须备份，修改 `jwtSecret` 不影响已有密文。
+- `server.dataSecret` 是 远程凭据和 Compose 历史的持久加密密钥，仅存于 YAML/etcd 配置，API 不返回且不能修改；必须备份，修改 `jwtSecret` 不影响已有密文。
 - `clientSecret`、`jwtSecret`、`apiKey`、`adminKey`、`docker.registries[].password` 等敏感字段不会通过 GET 返回；PUT 时为空（含纯空白）表示保留原值，非空值会去除首尾空白后保存；`docker.registries[].password` 按 `url` + `username` 匹配旧仓库后保留原值。启动加载配置时，如果 `server.jwtSecret` 为空或仍为示例值 `your-jwt-secret`，系统会使用密码学安全随机源生成 256 位密钥并写回配置；手动配置的密钥不能少于 32 个字符。
 - `apisix.metricsUrl` 的脱敏占位符 `******` 回传时保留完整原地址及凭据；提交新地址替换原值，提交空字符串恢复默认抓取地址，不将旧凭据迁移到新目标。审计请求体中的该字段始终脱敏。
 - 默认值：`server.listenAddr` `:8080`，`server.rootDirectory` `.`（相对路径转为绝对路径），`server.maxUploadSize` 104857600（0 取默认），`server.jwtExpiration` 86400 秒，`passkey.timeout` 60000 毫秒（0 取默认），`oidc.scopes` 空时为 `[openid profile email]` 且始终包含 `openid`。`docker.containerRoot`、`members[].homeDirectory` 相对 `rootDirectory` 解析，落盘时还原为 `./` 相对路径。

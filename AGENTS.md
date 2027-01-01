@@ -36,7 +36,7 @@ server/cluster/node ──────────→ server/cluster/tunnel + se
 server/cluster/agent ─────────→ server/cluster/tunnel + server/config + server/i18n + libgo/wstunnel
 server/cluster/tunnel ────────→ Go 标准库
 server/service/{account,apisix,...} → server/config / pkgs/*
-server/service/{docker,webssh} → server/service/shell（终端桥接复用）
+server/service/{docker,remote} → server/service/shell（终端桥接复用）
 server/service/cron → server/service/notify（任务失败）；主机资源告警由 app 注入 monitor 的用量消费回调接入 notify
 server/service/monitor → server/service/{local,docker,apisix,caddy,swarm}（来源读取与领域转换）+ pkgs/docker（原始容器 stats）
 server/service/metrics → server/config + server/service/{monitor,docker} + pkgs/prometheus（只读历史及来源指标映射；网关原文函数由 app 注入）
@@ -108,7 +108,7 @@ docs/
     ├── caddy/{routes,servers,certs,config,basic-auth}.md
     ├── metrics.md
     ├── system/{config,account,filer,cron}.md
-    ├── ssh/{hosts,sftp}.md
+    ├── remote/{hosts,sftp}.md
     ├── node/nodes.md
     ├── copilot.md
     ├── overview.md
@@ -130,7 +130,7 @@ docs/
 | `server/app/ctrl_metrics.go` | `docs/references/metrics.md` |
 | `server/app/ctrl_system.go` / `ctrl_account.go` | `docs/references/system/` 下对应文件 |
 | `server/app/ctrl_filer.go` | `docs/references/system/filer.md` |
-| `server/app/ctrl_webssh.go` | `docs/references/ssh/` 下对应文件 |
+| `server/app/ctrl_remote.go` | `docs/references/remote/` 下对应文件 |
 | `server/app/ctrl_copilot.go` | `docs/references/copilot.md` |
 | `server/app/ctrl_overview.go` | `docs/references/overview.md` |
 | `server/app/ctrl_local.go` | `docs/references/local.md` |
@@ -273,7 +273,7 @@ docs/
 - 外部依赖不可用时，相应的服务实例为 `nil`，而不是带错误的空对象
 - 会被 nil 接收者调用的访问器（如 `Raw()`）必须做**接收者** nil 安全判断（`if s == nil`），例如未启用 Swarm 时仍可调用 `g.swarmSvc.Raw()`
 - `CheckAvailability` 只校验内部字段，由调用点保证接收者非 nil；服务构造成功后才将 `CheckAvailability` 注册到代际可用性快照
-- `availableServices.probes` 同时承担可用性判断与探活：key 存在即模块已就绪（`isServiceAvailable`），value 为探活函数（无需探活的本地模块如 `ssh` 注册为 `nil`）；新增可选模块在 `optionalModules` 登记后，用 `available.markReady(module, probe)` 标记就绪，发布后的快照不可原地修改
+- `availableServices.probes` 同时承担可用性判断与探活：key 存在即模块已就绪（`isServiceAvailable`），value 为探活函数（无需探活的本地模块如 `remote` 注册为 `nil`）；新增可选模块在 `optionalModules` 登记后，用 `available.markReady(module, probe)` 标记就绪，发布后的快照不可原地修改
 - 路由的 `Module` 用于权限归类，`AvailabilityModule` 可指定实际依赖的模块。`/monitor/*` 按来源分发给各自的监控服务，其中 `/monitor/swarm` 由 Docker 探活决定可用性。
 
 **服务构造函数签名按能力分级**：
@@ -281,7 +281,7 @@ docs/
 | 能力 | 签名 | 示例 |
 | --- | --- | --- |
 | 不会失败 | `NewService() *Service` | `account`、`filer`、`shell`、`overview`、`copilot` |
-| 可能失败 | `NewService(...) (*Service, error)` | `docker`、`webssh`、`apisix`、`caddy`、`compose`、`swarm` |
+| 可能失败 | `NewService(...) (*Service, error)` | `docker`、`remote`、`apisix`、`caddy`、`compose`、`swarm` |
 | 需要探活 | 额外接收 `ctx context.Context` 首参 | `apisix`、`caddy`、`swarm` |
 
 **路由的 Module 与 Label**：
@@ -311,7 +311,7 @@ docs/
 **配置 Provider / cstore 规范（强制）**
 
 - `server/config/provider.go` 按 `ISRVD_CONFIG` 装配 `cstore` 后端和配置文档，监听变更并发送 `ReloadCh`；`document.go` 负责 YAML 读写、迁移结果回写和修订号，`snapshot.go` 负责运行快照，`update.go` 串行协调配置写入和重载预约。
-- 业务层通过 `config.Current`、`config.StoredAndRunning`、`config.Update` 或 `config.UpdateStored` 操作配置，不直接读写其存储。业务数据（计划任务、SSH 主机/凭据）通过 `config.OpenData` 系列打开，随配置后端切换本地文件或 etcd，日志类数据仍写本地。
+- 业务层通过 `config.Current`、`config.StoredAndRunning`、`config.Update` 或 `config.UpdateStored` 操作配置，不直接读写其存储。业务数据（计划任务、远程主机/凭据）通过 `config.OpenData` 系列打开，随配置后端切换本地文件或 etcd，日志类数据仍写本地。
 - 存储适配由 `pkgs/cstore/` 负责：`store.go` 定义统一 `Store` 抽象和 URI 分发，`file.go` 处理本地 YAML 文件，`etcd.go` 处理 etcd URI，`typed.go` 负责 YAML 序列化/反序列化
 - `ISRVD_CONFIG` 是唯一入口：普通路径/`file://` 使用本地 YAML；`etcd://` 使用 etcd；禁止新增 `CONFIG_PROVIDER`、`ETCD_ENDPOINTS`、`ETCD_CONFIG_KEY` 等平行入口
 - etcd value 存储完整 `config.yml` 同款 YAML 文本，便于本地 YAML 与 etcd 互迁；禁止改为 JSON，避免敏感字段因 `json:"-"` 丢失
@@ -359,7 +359,7 @@ docs/
 ## 7) 路由与导航
 
 - `/overview` 概览；本机能力为 `/local/monitor`、`/local/process`、`/local/explorer`、`/local/shell`
-- SSH：`/ssh/hosts`、`/ssh/credentials`、`/ssh/host/:id`
+- 远程管理：`/remote/hosts`、`/remote/credentials`、`/remote/host/:id`
 - APISIX：`/apisix/routes`、`/apisix/upstreams`、`/apisix/plugin-configs`、`/apisix/ssls`、`/apisix/consumers`、`/apisix/whitelist`
 - Caddy：`/caddy/routes`、`/caddy/servers`、`/caddy/certs`、`/caddy/global`、`/caddy/basic-auth`、`/caddy/raw`
 - Docker：`/docker/containers`、`/docker/images`、`/docker/networks`、`/docker/volumes`、`/docker/registries` 及对应详情页
@@ -384,7 +384,7 @@ docs/
 
 - `prepareServices` 使用候选配置准备 Docker、Swarm、APISIX/Caddy 客户端，重载时在请求代际锁外探活；`startServices` 组装已选定的代际并启动后台任务
 - `overviewSvc`、`auditSvc`、`accountSvc`、`filerSvc`、`shellSvc`、`copilotSvc`：直接初始化。系统配置由 `system` 的函数直接读写
-- `websshSvc`：初始化自己的主机/凭据存储，失败时标记不可用。每个 SFTP 请求独立建立连接并按请求上下文关闭
+- `remoteSvc`：初始化自己的主机/凭据存储，失败时标记不可用。每个 SFTP 请求独立建立连接并按请求上下文关闭
 - `composeSvc`：根据 Docker 可用性可选初始化
 - `cronSvc`：始终初始化，可选依赖 Docker 原生客户端（用于 DOCKER 类型任务）；代际切换时允许已受理的任务收尾
 - `monitorCollector`：负责主机和容器采样。APISIX、Caddy 指标分别由 `service/monitor` 的 `ApisixMonitor`、`CaddyMonitor` 管理，独立于 Admin API 客户端，复用 JSONL 和 Prometheus 基础能力。三个采集器各自启动，在 reload/退出时停止。已配置地址且初始化失败的 Admin API 由重载循环定期探活
@@ -399,7 +399,7 @@ docs/
 3. 文件系统操作防目录遍历；解压防 Zip Slip
 4. WebSocket 必须经过认证链路
 5. 关键资源（内置角色等）前后端双重校验
-6. SSH 密码/私钥加密落盘（`server/service/webssh/secret.go`，密钥由持久 `server.dataSecret` 派生，旧安装首次升级沿用原 JWT 密钥的加密材料）；节点 token 为 86 字符纯字母数字随机串，仅创建时返回，中控 `node-list.yml` 只保存 SHA-256 哈希，受管机从 `ISRVD_NODE_TOKEN` 读取
+6. 远程密码/私钥加密落盘（`server/service/remote/secret.go`，密钥由持久 `server.dataSecret` 派生，旧安装首次升级沿用原 JWT 密钥的加密材料）；节点 token 为 86 字符纯字母数字随机串，仅创建时返回，中控 `node-list.yml` 只保存 SHA-256 哈希，受管机从 `ISRVD_NODE_TOKEN` 读取
 
 ---
 
