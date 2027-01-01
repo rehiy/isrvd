@@ -17,6 +17,7 @@ import (
 
 	"isrvd/server/cluster/agent"
 	"isrvd/server/cluster/node"
+	"isrvd/server/cluster/tunnel"
 )
 
 func waitChannel(t *testing.T, ready func() bool) {
@@ -29,7 +30,7 @@ func waitChannel(t *testing.T, ready func() bool) {
 	t.Fatal("channel timeout")
 }
 
-func runNode(t *testing.T, g *gateway, center string, upstream http.Handler) string {
+func runNode(t *testing.T, g *gateway, center string, upstream http.Handler) (string, string) {
 	t.Helper()
 	local := httptest.NewServer(upstream)
 	t.Cleanup(local.Close)
@@ -43,8 +44,13 @@ func runNode(t *testing.T, g *gateway, center string, upstream http.Handler) str
 	done := make(chan struct{})
 	go func() { defer close(done); client.Run(ctx) }()
 	t.Cleanup(func() { cancel(); <-done })
-	waitChannel(t, func() bool { return g.Nodes.NodeList()[0].Online })
-	return created.Node.ID
+	waitChannel(t, func() bool {
+		channels := g.Nodes.NodeList()[0].Channels
+		return channels[tunnel.Control].State == "online" &&
+			channels[tunnel.Interactive].State == "online" &&
+			channels[tunnel.Business].State == "online"
+	})
+	return created.Node.ID, local.Listener.Addr().String()
 }
 
 func localRule(t *testing.T, g *gateway, id, target string) string {
@@ -62,7 +68,7 @@ func localRule(t *testing.T, g *gateway, id, target string) string {
 	return "http://" + addr.String()
 }
 
-// TestChannelLoad 使用同一个测试文件在基线与候选版本采样。
+// TestChannelLoad 在空载、交互文件和业务负载下采样控制面延迟。
 func TestChannelLoad(t *testing.T) {
 	if os.Getenv("ISRVD_LOAD") == "" {
 		t.Skip("set ISRVD_LOAD=1")
@@ -93,13 +99,10 @@ func TestChannelLoad(t *testing.T) {
 			time.Sleep(time.Millisecond)
 		}
 	})
-	id := runNode(t, g, center.URL, handler)
-	target := httptest.NewServer(handler)
-	defer target.Close()
-	business := localRule(t, g, id, target.Listener.Addr().String())
+	id, target := runNode(t, g, center.URL, handler)
+	business := localRule(t, g, id, target)
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { g.Nodes.ProxyServe(w, r, id) }))
 	defer proxy.Close()
-	time.Sleep(250 * time.Millisecond)
 	for _, load := range []string{"idle", "file+logs", "business"} {
 		t.Run(load, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())

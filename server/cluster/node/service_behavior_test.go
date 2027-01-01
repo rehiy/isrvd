@@ -198,7 +198,7 @@ func TestNodeProxyHelpers(t *testing.T) {
 	if _, err := s.connFor(id); !errors.Is(err, errOffline) {
 		t.Fatalf("connFor offline = %v", err)
 	}
-	proxy := newProxy(&http.Transport{})
+	proxy := (&channelSlot{}).newProxy(&http.Transport{})
 	if proxy == nil || proxy.Transport == nil || proxy.FlushInterval != -1 {
 		t.Fatal("newProxy produced an invalid reverse proxy")
 	}
@@ -223,7 +223,7 @@ func TestNodeProxyHelpers(t *testing.T) {
 		{"generic", errors.New("dial failed"), http.StatusBadGateway},
 	} {
 		w := httptest.NewRecorder()
-		proxyError(w, httptest.NewRequest(http.MethodGet, "/api/node", nil), tt.err)
+		(&channelSlot{}).proxyError(w, httptest.NewRequest(http.MethodGet, "/api/node", nil), tt.err)
 		if w.Code != tt.code {
 			t.Fatalf("proxyError(%s) = %d", tt.name, w.Code)
 		}

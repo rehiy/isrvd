@@ -54,11 +54,7 @@ func (c *channelConn) initProxy(slot *channelSlot) {
 		IdleConnTimeout:     60 * time.Second,
 		DisableCompression:  true, // 不改写 Accept-Encoding，由浏览器与 agent 直接协商
 	}
-	c.proxy = newProxy(c.transport)
-	c.proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
-		slot.failures.Add(1)
-		proxyError(w, r, err)
-	}
+	c.proxy = slot.newProxy(c.transport)
 }
 
 // close 关闭隧道会话与空闲连接。

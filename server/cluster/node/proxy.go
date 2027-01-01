@@ -101,7 +101,7 @@ func proxyUpgrade(proxy *httputil.ReverseProxy, w http.ResponseWriter, r *http.R
 
 // newProxy 创建指向单个节点的反向代理；
 // 用户凭据的剥离由调用方（中控网关）在转发前完成。
-func newProxy(transport *http.Transport) *httputil.ReverseProxy {
+func (s *channelSlot) newProxy(transport *http.Transport) *httputil.ReverseProxy {
 	return &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Scheme = "http"
@@ -117,15 +117,16 @@ func newProxy(transport *http.Transport) *httputil.ReverseProxy {
 		},
 		Transport:     transport,
 		FlushInterval: -1, // SSE、容器日志等流式响应需要立即刷新
-		ErrorHandler:  proxyError,
+		ErrorHandler:  s.proxyError,
 	}
 }
 
 // proxyError 将节点代理错误映射为 502 或 504，浏览器已断开时不响应。
-func proxyError(w http.ResponseWriter, r *http.Request, err error) {
+func (s *channelSlot) proxyError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, context.Canceled) {
-		return // 浏览器已断开，无需响应
+		return // 浏览器已断开，无需响应或记录传输异常
 	}
+	s.failures.Add(1)
 	status, message := http.StatusBadGateway, "节点请求失败"
 	if netErr, ok := errors.AsType[net.Error](err); errors.Is(err, context.DeadlineExceeded) || (ok && netErr.Timeout()) {
 		status, message = http.StatusGatewayTimeout, "节点响应超时"

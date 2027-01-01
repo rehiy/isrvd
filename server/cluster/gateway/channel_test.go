@@ -49,10 +49,8 @@ func TestChannelIsolation(t *testing.T) {
 		}
 		io.WriteString(w, "ok")
 	})
-	id := runNode(t, g, center.URL, local)
-	target := httptest.NewServer(local)
-	defer target.Close()
-	business := localRule(t, g, id, target.Listener.Addr().String())
+	id, target := runNode(t, g, center.URL, local)
+	business := localRule(t, g, id, target)
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { g.Nodes.ProxyServe(w, r, id) }))
 	defer proxy.Close()
 	status := func(kind string) node.ChannelStatus { return g.Nodes.NodeList()[0].Channels[kind] }
@@ -60,7 +58,6 @@ func TestChannelIsolation(t *testing.T) {
 	ready := func() bool {
 		return status(tunnel.Interactive).State == "online" && status(tunnel.Business).State == "online"
 	}
-	waitChannel(t, ready)
 	ctrl, file, biz := socket(tunnel.Control), socket(tunnel.Interactive), socket(tunnel.Business)
 	t.Logf("path=%s TCP control=%s interactive=%s business=%s", tunnel.ConnectPath, ctrl.RemoteAddr(), file.RemoteAddr(), biz.RemoteAddr())
 	if ctrl == file || ctrl == biz || file == biz {
