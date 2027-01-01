@@ -181,7 +181,7 @@ func (s *Store) JobSave(ctx context.Context, jobs []*Job) error {
 		snapshot = append(snapshot, &cp)
 	}
 
-	logger.Debug("Save cron jobs", "key", "cron.yml", "count", len(jobs))
+	logger.Debug("Save cron jobs", "key", taskFile, "count", len(jobs))
 	return s.ts.Set(ctx, snapshot)
 }
 

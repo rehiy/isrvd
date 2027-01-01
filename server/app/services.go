@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"path/filepath"
 	"reflect"
 	"sync"
 	"sync/atomic"
@@ -138,10 +137,10 @@ func (app *App) startServices(previous *serviceGeneration) {
 		previousHostAlerts = previous.hostAlerts
 	}
 	g.hostAlerts = notify.NewHostAlerts(cfg.Notify, previousHostAlerts)
-	monitorDir := filepath.Join(cfg.Server.RootDirectory, "monitor")
 	g.monitorCollector = monitor.NewCollector(cfg, dockerRaw, func(cpu, memory, disk float64) {
 		g.hostAlerts.Check(&notify.HostUsage{CPUPercent: cpu, MemoryPercent: memory, DiskPercent: disk})
 	})
+	monitorDir := g.monitorCollector.DataDir()
 	g.swarmMonitor = monitor.NewSwarmResourceMonitor(dockerRaw, g.monitorCollector)
 	g.apisixMonitor = monitor.NewApisixMonitor(monitorDir, apisix.MetricsURL(cfg.Apisix), cfg.Monitor.Interval)
 	g.caddyMonitor = monitor.NewCaddyMonitor(monitorDir, caddy.MetricsURL(cfg.Caddy), cfg.Monitor.Interval)

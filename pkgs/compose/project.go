@@ -71,7 +71,7 @@ func ProjectValidate(ctx context.Context, content string, envContent *string) (*
 	details := types.ConfigDetails{
 		WorkingDir: ".",
 		ConfigFiles: []types.ConfigFile{{
-			Filename: "compose.yml",
+			Filename: ComposeFileName,
 			Content:  []byte(content),
 		}},
 		Environment: env,
