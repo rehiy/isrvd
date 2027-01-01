@@ -82,17 +82,16 @@ class HostEditModal extends Vue {
 
     // 打开主机弹窗，未传主机时为新建。
     show(host: SSHHostInfo | null = null, protocol: 'ssh' | 'rdp' = 'ssh') {
-        this.editId = ''
-        this.formData = { protocol, name: '', addr: '', user: '', password: '', privateKey: '', description: '', credentialId: '' }
-
-        if (host) {
-            this.editId = host.id
-            this.formData.protocol = host.protocol || 'ssh'
-            this.formData.name = host.name
-            this.formData.addr = host.addr
-            this.formData.description = host.description || ''
-            this.formData.credentialId = host.credentialId || ''
-            this.formData.user = host.credentialId ? '' : host.user || ''
+        this.editId = host?.id || ''
+        this.formData = {
+            protocol: host ? host.protocol || 'ssh' : protocol,
+            name: host?.name || '',
+            addr: host?.addr || '',
+            description: host?.description || '',
+            credentialId: host?.credentialId || '',
+            user: host?.credentialId || host?.protocol === 'rdp' ? '' : host?.user || '',
+            password: '',
+            privateKey: ''
         }
         this.savedCredential = host?.credentialId
             ? { id: host.credentialId, name: host.credentialName || host.credentialId }
@@ -120,10 +119,10 @@ class HostEditModal extends Vue {
 
             if (this.formData.protocol === 'rdp') {
                 submitData.protocol = 'rdp'
-                submitData.credentialId = this.formData.credentialId || undefined
-            } else if (this.formData.credentialId) {
+            }
+            if (this.formData.credentialId) {
                 submitData.credentialId = this.formData.credentialId
-            } else {
+            } else if (this.formData.protocol !== 'rdp') {
                 submitData.user = this.formData.user
                 submitData.password = this.formData.password
                 submitData.privateKey = this.formData.privateKey

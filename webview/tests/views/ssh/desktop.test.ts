@@ -1,0 +1,78 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { describe, expect, it, vi } from 'vitest'
+
+import Desktop from '@/views/ssh/desktop.vue'
+
+const fixture = vi.hoisted(() => ({ bound: false }))
+vi.mock('@/service/api', () => ({
+    default: {
+        sshHostInspect: async () => ({
+            payload: { addr: 'desktop.example.invalid:3389', protocol: 'rdp', credentialId: fixture.bound ? 'saved' : '' }
+        })
+    }
+}))
+
+class Socket {
+    static OPEN = 1
+    readyState = 0
+    binaryType = ''
+    onopen: (() => void) | null = null
+    onmessage: ((event: { data: ArrayBuffer }) => void) | null = null
+    onclose: (() => void) | null = null
+    send = vi.fn()
+    close = vi.fn()
+}
+
+describe('RDP desktop', () => {
+    const pinia = createPinia()
+
+    it.each([false, true])('draws frames and clears session state (bound: %s)', async bound => {
+        fixture.bound = bound
+        const socket = new Socket()
+        const paint = vi.fn()
+        const clear = vi.fn()
+        vi.stubGlobal('WebSocket', class { constructor() { return socket } })
+        vi.stubGlobal('ImageData', class {
+            constructor(public data: Uint8ClampedArray, public width: number, public height: number) {}
+        })
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ putImageData: paint, clearRect: clear } as never)
+        const wrapper = mount(Desktop, {
+            global: { plugins: [pinia], mocks: { $route: { params: { id: 'fixture' } }, $t: (key: string) => key }, stubs: { RouterLink: true } }
+        })
+        try {
+            await flushPromises()
+            if (!bound) {
+                await wrapper.get('input[autocomplete="username"]').setValue('test-user')
+                await wrapper.get('input[type="password"]').setValue('test-password')
+            }
+            await wrapper.get('form').trigger('submit')
+            expect(wrapper.vm.busy).toBe(true)
+            socket.readyState = Socket.OPEN
+            socket.onopen?.()
+            expect(JSON.parse(socket.send.mock.calls[0][0])).toEqual(bound ? {} : { user: 'test-user', password: 'test-password', domain: '' })
+            const frame = new ArrayBuffer(12)
+            const header = new DataView(frame)
+            header.setUint16(0, 10, true)
+            header.setUint16(2, 20, true)
+            header.setUint16(4, 1, true)
+            header.setUint16(6, 1, true)
+            new Uint8Array(frame, 8).set([255, 0, 0, 255])
+            socket.onmessage?.({ data: frame })
+            await flushPromises()
+            expect(paint).toHaveBeenCalledWith(expect.objectContaining({ width: 1, height: 1 }), 10, 20)
+            expect(wrapper.find('form').exists()).toBe(false)
+
+            // 无效画面数据应结束会话，避免留下不可操作的桌面。
+            socket.onmessage?.({ data: frame.slice(0, 8) })
+            await flushPromises()
+            expect(wrapper.get('[role="alert"]').text()).toBe('远程桌面连接失败')
+            expect(wrapper.vm.busy).toBe(false)
+            expect(wrapper.vm.password).toBe('')
+            expect(clear).toHaveBeenCalledWith(0, 0, 1280, 720)
+            expect(socket.close).toHaveBeenCalledOnce()
+        } finally {
+            wrapper.unmount()
+        }
+    })
+})

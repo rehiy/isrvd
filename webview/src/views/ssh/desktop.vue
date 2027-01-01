@@ -32,12 +32,15 @@ class DesktopPage extends Vue {
     domain = ''
     password = ''
     bound = false
-    busy = false
     connected = false
     failed = false
     private socket: WebSocket | null = null
     private pressed = new Set<number>()
     private id = ''
+
+    get busy() {
+        return this.socket !== null
+    }
 
     async mounted() {
         this.id = String(this.$route.params.id)
@@ -60,17 +63,30 @@ class DesktopPage extends Vue {
         const url = wsUrl('rdp/to/' + encodeURIComponent(this.id) + '?token=' + encodeURIComponent(this.portal.token || ''))
         const ws = new WebSocket(url)
         this.socket = ws
-        this.busy = true
         ws.binaryType = 'arraybuffer'
         ws.onopen = () => {
             ws.send(JSON.stringify(this.bound ? {} : { user: this.username, password: this.password, domain: this.domain }))
             this.password = ''
         }
         ws.onmessage = ({ data }) => {
+            if (typeof data === 'string' || data.byteLength < 8) {
+                this.failed = true
+                this.disconnect()
+                return
+            }
             const header = new DataView(data)
-            const pixels = new Uint8ClampedArray(data, 8)
-            const image = new ImageData(pixels, header.getUint16(4, true), header.getUint16(6, true))
-            this.screen.getContext('2d')?.putImageData(image, header.getUint16(0, true), header.getUint16(2, true))
+            const x = header.getUint16(0, true)
+            const y = header.getUint16(2, true)
+            const width = header.getUint16(4, true)
+            const height = header.getUint16(6, true)
+            if (!width || !height || x + width > this.screen.width || y + height > this.screen.height
+                || data.byteLength !== 8 + width * height * 4) {
+                this.failed = true
+                this.disconnect()
+                return
+            }
+            const image = new ImageData(new Uint8ClampedArray(data, 8), width, height)
+            this.screen.getContext('2d')?.putImageData(image, x, y)
             if (!this.connected) {
                 this.connected = true
                 void this.$nextTick(() => this.screen?.focus())
@@ -88,18 +104,20 @@ class DesktopPage extends Vue {
             this.socket.close()
             this.socket = null
         }
-        this.screen.getContext('2d')?.clearRect(0, 0, 1280, 720)
+        this.screen.getContext('2d')?.clearRect(0, 0, this.screen.width, this.screen.height)
         this.pressed.clear()
         this.password = ''
-        this.busy = this.connected = false
+        this.connected = false
     }
 
     mouse(event: PointerEvent | WheelEvent) {
         const rect = this.screen.getBoundingClientRect()
-        const x = Math.max(0, Math.min(1279, Math.floor((event.clientX - rect.left) * 1280 / rect.width)))
-        const y = Math.max(0, Math.min(719, Math.floor((event.clientY - rect.top) * 720 / rect.height)))
+        const x = Math.max(0, Math.min(this.screen.width - 1, Math.floor((event.clientX - rect.left) * this.screen.width / rect.width)))
+        const y = Math.max(0, Math.min(this.screen.height - 1, Math.floor((event.clientY - rect.top) * this.screen.height / rect.height)))
         if (event instanceof WheelEvent) {
-            this.socket?.send(JSON.stringify({ type: 'wheel', x, y, delta: event.deltaY > 0 ? -120 : 120 }))
+            if (event.deltaY) {
+                this.sendInput({ type: 'wheel', x, y, delta: event.deltaY > 0 ? -120 : 120 })
+            }
             return
         }
         const down = event.type === 'pointerdown'
@@ -109,7 +127,7 @@ class DesktopPage extends Vue {
         }
         const code = event.type === 'pointermove' ? 0x800 : [0x1000, 0x4000, 0x2000][event.button]
         if (code) {
-            this.socket?.send(JSON.stringify({ type: 'mouse', x, y, code, down }))
+            this.sendInput({ type: 'mouse', x, y, code, down })
         }
     }
 
@@ -120,13 +138,19 @@ class DesktopPage extends Vue {
         }
     }
 
+    private sendInput(event: object) {
+        if (this.socket?.readyState === WebSocket.OPEN) {
+            this.socket.send(JSON.stringify(event))
+        }
+    }
+
     private sendKey(code: number, down: boolean) {
         if (down) {
             this.pressed.add(code)
         } else {
             this.pressed.delete(code)
         }
-        this.socket?.send(JSON.stringify({ type: 'key', code: code & 255, extended: code > 255, down }))
+        this.sendInput({ type: 'key', code: code & 255, extended: code > 255, down })
     }
 
     releaseKeys() {
