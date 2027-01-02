@@ -18,7 +18,7 @@ import (
 type EtcdStore struct {
 	client   *etcd.Client
 	keyPath  string // etcd key，如 "/app/config"
-	fallback string // 可选：fallback YAML 文件路径，key 不存在时读取并写入 etcd
+	fallback string // 可选：启动迁移使用的 fallback YAML 文件路径
 	timeout  time.Duration
 }
 
@@ -97,38 +97,12 @@ func newEtcdStore(uri string, opt options) (*EtcdStore, error) {
 	}, nil
 }
 
-// Get 读取 key 对应的值；etcd 中不存在时若配置了 fallback 文件则读取并回写。
+// Get 只读取后端键值。
 func (e *EtcdStore) Get(key string) ([]byte, error) {
-	return e.get(context.Background(), key, nil)
+	return e.read(context.Background(), key)
 }
 
-// get 读取键值；键不存在时用校验通过的本地回退文件初始化该键。
-func (e *EtcdStore) get(ctx context.Context, key string, validate func([]byte) error) ([]byte, error) {
-	data, err := e.read(ctx, key)
-	if err != nil || data != nil || e.fallback == "" {
-		return validateValue(data, err, validate)
-	}
-
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	data, err = e.readFallback(key)
-	data, err = validateValue(data, err, validate)
-	if err != nil || data == nil {
-		return data, err
-	}
-	err = e.checkAndSet(ctx, key, nil, data)
-	if errors.Is(err, ErrConflict) {
-		data, err := e.read(ctx, key)
-		return validateValue(data, err, validate)
-	}
-	if err != nil {
-		return nil, err
-	}
-	return data, nil
-}
-
-// read 只读取后端；提交前检查不得触发 fallback 回写。
+// read 只读取后端。
 func (e *EtcdStore) read(parent context.Context, key string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(parent, e.timeout)
 	defer cancel()

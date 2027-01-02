@@ -17,7 +17,7 @@ ETCD_USERNAME=user ETCD_PASSWORD=pass ISRVD_CONFIG="etcd://h1:2379,h2:2379,h3:23
 
 - etcd value 使用同款 YAML；`ISRVD_CONFIG` 中的 path 是完整 etcd key，必须显式提供；系统配置推荐 key 为 `/isrvd/config`
 - 支持多个节点，用逗号分隔 `host:port`
-- 可选查询参数：`scheme`（默认 `http`，TLS 时用 `https`）、`timeout`（Go 时长格式，默认 `5s`）、`fallback`（本地 YAML 文件路径，仅在 etcd key 不存在时用于初始化）
+- 可选查询参数：`scheme`（默认 `http`，TLS 时用 `https`）、`timeout`（Go 时长格式，默认 `5s`）、`fallback`（本地 YAML 文件路径，仅在启动阶段且 etcd key 不存在时用于初始化）
 - `ETCD_USERNAME` / `ETCD_PASSWORD` 环境变量优先于 URI 中的账号密码，生产环境建议用环境变量传入凭据；URI 中的特殊字符需 URL encode
 
 ### 业务数据存储
@@ -27,9 +27,9 @@ ETCD_USERNAME=user ETCD_PASSWORD=pass ISRVD_CONFIG="etcd://h1:2379,h2:2379,h3:23
 | 配置后端 | 业务数据位置 |
 |----------|--------------|
 | 本地文件 | `server.rootDirectory/<文件名>` |
-| etcd | `<配置 key>/<文件名>`（如 `/isrvd/config/cron-list.yml`）；key 缺失时导入 `rootDirectory` 下同名文件并写入 etcd，之后读写 etcd |
+| etcd | `<配置 key>/<文件名>`（如 `/isrvd/config/cron-list.yml`）；启动阶段 key 缺失时导入 `rootDirectory` 下同名文件并写入 etcd，之后读写 etcd |
 
-每次进程启动的第一阶段（发布配置和启动服务前），旧文件或 etcd key `webssh-host.yml`、`webssh-cred.yml`、`cron.yml` 分别迁移至 `remote-host.yml`、`remote-cred.yml`、`cron-list.yml`。仅在新名称不存在时原样复制，保留旧数据供回滚，已有新数据优先，读取失败不迁移。远程凭据密钥派生标识保持不变，已有密文不重新加密；旧明文凭据在启动时加密。旧配置结构、计划任务类型及项目目录下的旧 Compose 历史也在此阶段完成迁移。运行期热重载不执行迁移，旧格式配置需重启后应用。
+每次进程启动的第一阶段（发布配置和启动服务前），旧文件或 etcd key `webssh-host.yml`、`webssh-cred.yml`、`cron.yml` 分别迁移至 `remote-host.yml`、`remote-cred.yml`、`cron-list.yml`。仅在新名称不存在时导入并转换为最新格式，保留旧数据供回滚，已有新数据优先，读取失败不迁移。远程凭据密钥派生标识保持不变，已有密文不重新加密；旧明文凭据在启动时加密。旧配置结构、计划任务类型及项目目录下的旧 Compose 历史也在此阶段完成迁移。运行期读取和热重载不执行迁移或 fallback 导入，旧格式配置需重启后应用。
 
 计划任务执行日志、审计日志、监控历史等日志类数据仍写本地磁盘。迁移数据、修改 `rootDirectory` 并重启后，新建服务使用新的本地目录或 fallback 目录；已存在的 etcd 数据不被覆盖。
 
@@ -37,7 +37,7 @@ ETCD_USERNAME=user ETCD_PASSWORD=pass ISRVD_CONFIG="etcd://h1:2379,h2:2379,h3:23
 
 保存前校验存储基线，内容不一致或加载失败时拒绝写入；系统配置源缺失时以当前运行配置重新创建。
 
-本地文件使用同目录临时文件和原子替换，保留已有文件权限，新文件 `0600`。etcd 通过事务比较 key 的存在性和原始值再条件写入；fallback 只在 key 缺失时原子创建。etcd 空字符串值视为已存在，不触发 fallback。
+本地文件使用同目录临时文件和原子替换，保留已有文件权限，新文件 `0600`。etcd 通过事务比较 key 的存在性和原始值再条件写入；fallback 只在启动阶段且 key 缺失时原子创建。etcd 空字符串值视为已存在，不触发 fallback。
 
 etcd 配置监听在首次连接、重连后重新读取最新状态，读取失败会重试，存储快照与当前运行配置一致时跳过重载。cron、remote 的外部数据更新仍需重载服务。
 

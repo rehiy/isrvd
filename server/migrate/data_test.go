@@ -78,8 +78,78 @@ func TestDataFileRejectsInvalidLegacy(t *testing.T) {
 	}
 }
 
+func TestConfigEtcdFallbackOnlyAtStartup(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "config.yml")
+	if err := os.WriteFile(file, []byte("server: {}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var value []byte
+	var mu sync.Mutex
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch r.URL.Path {
+		case "/v3/kv/range":
+			if value == nil {
+				fmt.Fprint(w, "{}")
+			} else {
+				_ = json.NewEncoder(w).Encode(map[string]any{"kvs": []map[string][]byte{{"value": value}}})
+			}
+		case "/v3/kv/txn":
+			var req struct {
+				Success []struct {
+					RequestPut struct{ Value []byte } `json:"request_put"`
+				}
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Success) != 1 {
+				http.Error(w, "invalid transaction", http.StatusBadRequest)
+				return
+			}
+			if value != nil {
+				fmt.Fprint(w, `{"succeeded":false}`)
+				return
+			}
+			value = req.Success[0].RequestPut.Value
+			fmt.Fprint(w, `{"succeeded":true}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+	store, key, err := cstore.OpenWithKey("etcd://" + server.Listener.Addr().String() + "/config?fallback=" + file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	doc, err := Config(t.Context(), store, key, 2, func(data []byte) error {
+		if !bytes.Contains(data, []byte("version: 2")) || !bytes.Contains(data, []byte("dataSecret:")) {
+			return fmt.Errorf("unmigrated fallback")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	migrated := bytes.Clone(value)
+	value = nil
+	mu.Unlock()
+	if len(migrated) == 0 {
+		t.Fatal("fallback not migrated")
+	}
+	if data, err := doc.Read(t.Context(), nil); err != nil || data != nil {
+		t.Fatalf("runtime read reimported fallback: %q, %v", data, err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if value != nil {
+		t.Fatal("runtime read wrote fallback")
+	}
+}
+
 func TestDataFileEtcd(t *testing.T) {
-	for _, mode := range []string{"old key", "local fallback", "conflict", "read error"} {
+	for _, mode := range []string{"old key", "local fallback", "current fallback", "conflict", "read error"} {
 		t.Run(mode, func(t *testing.T) {
 			const oldKey = "/config/cron.yml"
 			const currentKey = "/config/cron-list.yml"
@@ -89,6 +159,10 @@ func TestDataFileEtcd(t *testing.T) {
 			legacy := []byte("- old\n")
 			if mode == "local fallback" || mode == "read error" {
 				if err := os.WriteFile(filepath.Join(dir, "cron.yml"), legacy, 0600); err != nil {
+					t.Fatal(err)
+				}
+			} else if mode == "current fallback" {
+				if err := os.WriteFile(filepath.Join(dir, "cron-list.yml"), legacy, 0600); err != nil {
 					t.Fatal(err)
 				}
 			} else {

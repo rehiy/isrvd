@@ -45,12 +45,10 @@ func Init() error {
 		return err
 	}
 
-	document = cstore.NewDocument(store, storeKey)
-
 	logman.Info("load config")
 	var snapshot *Snapshot
 	ctx := context.Background()
-	_, err = migrate.Config(ctx, document, SchemaVersion, func(data []byte) error {
+	document, err = migrate.Config(ctx, store, storeKey, SchemaVersion, func(data []byte) error {
 		var err error
 		snapshot, err = decodeSnapshot(data)
 		return err

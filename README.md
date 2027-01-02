@@ -280,7 +280,7 @@ ISRVD_CONFIG=/data/isrvd.yml ./isrvd
 etcdctl put /isrvd/config "$(cat /data/isrvd.yml)"
 ISRVD_CONFIG="etcd://user:pass@127.0.0.1:2379/isrvd/config?scheme=http&timeout=5s" ./isrvd
 
-# when the etcd key is missing, initialize from the fallback YAML and write it to etcd
+# at startup, if the etcd key is missing, initialize from the fallback YAML
 ISRVD_CONFIG="etcd://127.0.0.1:2379/isrvd/config?fallback=/data/isrvd.yml" ./isrvd
 
 # full etcd config example

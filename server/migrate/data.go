@@ -22,8 +22,6 @@ func dataFile[T any](ctx context.Context, store cstore.Store, key string, transf
 		legacy = "webssh-cred.yml"
 	case "cron-list.yml":
 		legacy = "cron.yml"
-	default:
-		return nil
 	}
 	var value T
 	validate := func(data []byte) error {
@@ -41,12 +39,15 @@ func dataFile[T any](ctx context.Context, store cstore.Store, key string, transf
 	}
 	changed := data == nil
 	if changed {
-		data, err = cstore.ReadSource(ctx, store, legacy)
+		data, err = cstore.ReadSource(ctx, store, key)
+		if err == nil && data == nil && legacy != "" {
+			data, err = cstore.ReadSource(ctx, store, legacy)
+		}
 		if err != nil || data == nil {
 			return err
 		}
 		if err := validate(data); err != nil {
-			return fmt.Errorf("校验旧业务数据 %s: %w", legacy, err)
+			return fmt.Errorf("校验迁移数据 %s: %w", key, err)
 		}
 	}
 	if transform != nil {
@@ -78,6 +79,9 @@ func dataFile[T any](ctx context.Context, store cstore.Store, key string, transf
 func Data(ctx context.Context, source cstore.Store, root, containerRoot, secret string) error {
 	store, err := cstore.OpenData(source, root)
 	if err != nil {
+		return err
+	}
+	if err := dataFile[[]map[string]any](ctx, store, "node-list.yml", nil); err != nil {
 		return err
 	}
 	aead, err := helper.NewSecretAEAD("isrvd-webssh", secret)

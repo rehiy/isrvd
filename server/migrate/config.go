@@ -39,17 +39,24 @@ func password(username, password string) (string, bool) {
 }
 
 // Config 在启动阶段校验并条件保存最新配置文档。
-func Config(ctx context.Context, doc *cstore.Document, version int, validate func([]byte) error) ([]byte, error) {
-	var current []byte
-	raw, err := doc.Read(ctx, func(data []byte) error {
-		var err error
-		current, err = configBytes(data, version)
-		if err != nil {
-			return err
-		}
-		return validate(current)
-	})
+func Config(ctx context.Context, store cstore.Store, key string, version int, validate func([]byte) error) (*cstore.Document, error) {
+	doc := cstore.NewDocument(store, key)
+	raw, err := doc.Read(ctx, nil)
 	if err != nil {
+		return nil, err
+	}
+	data := raw
+	if data == nil {
+		data, err = cstore.ReadSource(ctx, store, key)
+		if err != nil {
+			return nil, err
+		}
+	}
+	current, err := configBytes(data, version)
+	if err != nil {
+		return nil, err
+	}
+	if err := validate(current); err != nil {
 		return nil, err
 	}
 	if !bytes.Equal(raw, current) {
@@ -57,7 +64,7 @@ func Config(ctx context.Context, doc *cstore.Document, version int, validate fun
 			return nil, err
 		}
 	}
-	return current, nil
+	return doc, nil
 }
 
 func configBytes(data []byte, latest int) ([]byte, error) {

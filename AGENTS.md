@@ -301,7 +301,7 @@ docs/
 
 - 顶层 `Config`（`server/config/types.go`）当前包含 `Schema`、`Server`、`Password`、`Passkey`、`OIDC`、`THA`、`Copilot`、`Notify`、`Apisix`、`Caddy`、`Docker`、`Monitor`、`Metrics`、`Marketplace`、`Links`、`Members`
 - `PUT /api/system/config` 使用 `system.ConfigPatch` 按分区提交：为 nil 的分区跳过更新，支持保留的密钥字段留空时沿用原值
-- 应用故障告警阈值由 `config.ValidateNotifyUpdate` 严格校验 API 提交，`config.FaultAlertNormalize` 兼容旧配置；两者共用阈值规则，`0` 或缺省使用默认值，旧配置的越界值回退默认值且不自动开启告警
+- 应用故障告警阈值由 `config.ValidateNotifyUpdate` 严格校验当前配置和 API 提交，`config.FaultAlertNormalize` 仅补零值默认；旧配置的越界值在启动迁移阶段修复且不自动开启告警
 - 多节点部署仅通过环境变量 `ISRVD_MODE`、`ISRVD_CENTER_URL`、`ISRVD_NODE_TOKEN` 传入，由 `config.Init` 读取并通过 `config.Cluster()` 返回副本；不持久化到 YAML/etcd，不由配置 API 管理，修改后重启生效
 - 中控端口转发通过 `PUT /api/node/:id/portmap` 按节点整体替换。每条规则指定协议和端口，可选监听 IP 默认 `127.0.0.1`，持久化到节点记录。Docker 容器端口发布由安装脚本的 `--publish` 管理。
 - `Server` 必须作为 `config.Server` 结构体统一访问，禁止重新展开为 `config.Debug`、`config.ListenAddr` 等包级散变量
@@ -317,7 +317,7 @@ docs/
 - `ISRVD_CONFIG` 是唯一入口：普通路径/`file://` 使用本地 YAML；`etcd://` 使用 etcd；禁止新增 `CONFIG_PROVIDER`、`ETCD_ENDPOINTS`、`ETCD_CONFIG_KEY` 等平行入口
 - etcd value 存储完整 `config.yml` 同款 YAML 文本，便于本地 YAML 与 etcd 互迁；禁止改为 JSON，避免敏感字段因 `json:"-"` 丢失
 - etcd URI 中的 path 表示完整配置 key，且必须显式提供；系统配置推荐 key 为 `/isrvd/config`，标准形式：`etcd://user:pass@host1:2379,host2:2379/isrvd/config?scheme=http&timeout=5s&fallback=/path/config.yml`
-- `fallback` 是本地 YAML 文件路径，且只在 etcd key 不存在时触发：读取该 YAML 后写入 etcd；etcd 连接失败、权限错误、超时、已有值解析失败均不得 fallback
+- `fallback` 是本地 YAML 文件路径，且只在启动第一阶段、etcd key 不存在时触发：读取并迁移该 YAML 后写入 etcd，运行期读取不得触发导入；etcd 连接失败、权限错误、超时、已有值解析失败均不得 fallback
 - etcd 认证优先从 URI userinfo 读取；生产场景可用 `ETCD_USERNAME`、`ETCD_PASSWORD` 补充或覆盖；特殊字符必须 URL encode。环境变量由 `server/config/provider.go` 读取并经 `cstore.WithEtcdCredentials` 注入，`pkgs/cstore` 不直接读取环境变量
 - `pkgs/` 不得硬编码 isrvd 业务策略（自身容器保护、文件头、命名前缀等）：此类策略由业务层通过注入点提供（如 `docker.DockerConfig.ContainerGuard`、`docker.ScriptRunOptions`），生成文件头由 `server/service/compose` 添加
 - etcd watch 只允许做变更检测并发送重载信号；服务重建必须走 `server/app/app.go` 的 reload 流程，禁止在 cstore 层自动 `Apply` 或静默重建 service

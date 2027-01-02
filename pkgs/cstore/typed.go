@@ -42,7 +42,7 @@ func (t *TypedStore[T]) Set(ctx context.Context, val T) error {
 
 // ─── 辅助函数 ───
 
-// decodeVal 每次从零值开始解码，避免回退导入发生冲突时带入旧字段。
+// decodeVal 每次从零值开始解码。
 // T 为指针类型时自动分配内层对象，避免传 **T 给 go-yaml 导致类型不匹配。
 func decodeVal[T any](data []byte) (val T, err error) {
 	if data == nil {
