@@ -1,0 +1,22 @@
+name: RDP gordp isolated validation
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/rdp-gordp-validation.yml"
+      - "experiments/gordp/**"
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/gordp
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: experiments/gordp/go.mod
+          cache: false
+      - name: Run isolated acceptance tests
+        run: go test -mod=mod -race -count=1 -timeout=45s -v ./...
