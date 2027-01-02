@@ -214,10 +214,10 @@ export default toNative(NodeUpgradeModal)
 <template>
   <BaseModal
     v-model="open" :title="$t('节点更新')" :subtitle="running || finished ? $t('已更新 {0} / {1} 台', completed, selected.length) : ''"
-    :confirm-loading="running" :confirm-disabled="!canStart" :show-confirm="!finished" confirm-class="btn-primary"
+    :confirm-loading="running" :confirm-disabled="!centerUpdated && !canStart" :show-confirm="!finished || centerUpdated" confirm-class="btn-primary"
     footer-note-tone="warning"
     :show-refresh="!running && !centerUpdated" :refresh-loading="checking" :refresh-label="$t('重新检查')"
-    @confirm="start" @cancel="stop" @refresh="show(singleID)"
+    @confirm="centerUpdated ? reload() : start()" @cancel="stop" @refresh="show(singleID)"
   >
     <div v-if="!rows.length" class="empty-state" role="status">
       <span v-if="checking" class="spinner-md"></span>
@@ -261,7 +261,6 @@ export default toNative(NodeUpgradeModal)
       </ol>
       <p v-if="mixedVersions" class="text-sm text-amber-700" role="alert">{{ $t('目标版本不同，请分批更新。') }}</p>
       <p v-if="finished && completed !== selected.length" class="text-sm text-amber-700">{{ $t('更新已停止，请核实当前版本后重新检查。') }}</p>
-      <button v-if="centerUpdated" class="btn btn-primary btn-sm self-start" type="button" @click="reload">{{ $t('刷新页面') }}</button>
     </div>
     <template v-if="!finished" #footer-note>
       {{ $t('更新重启服务期间请保持本页打开') }}
@@ -270,6 +269,6 @@ export default toNative(NodeUpgradeModal)
       <button type="button" class="btn btn-secondary" @click="stop">{{ $t(selected.length > 1 ? '中止队列' : '停止等待') }}</button>
     </template>
     <template #cancel-text>{{ $t(finished ? '关闭' : '取消') }}</template>
-    <template #confirm-text>{{ $t('更新所选节点') }}</template>
+    <template #confirm-text>{{ $t(centerUpdated ? '刷新页面' : '更新所选节点') }}</template>
   </BaseModal>
 </template>
