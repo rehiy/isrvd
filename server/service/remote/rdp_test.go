@@ -1,9 +1,14 @@
 package remote
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
 	"encoding/binary"
 	"encoding/json"
 	"io"
+	"math/big"
 	"net"
 	"strings"
 	"testing"
@@ -149,5 +154,26 @@ func TestDesktopRequiresNLA(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("negotiation did not terminate")
+	}
+}
+
+func TestDesktopRejectsUntrustedCertificate(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1), NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		DNSNames: []string{"desktop.example.invalid"},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyDesktop("desktop.example.invalid", [][]byte{der}); err == nil {
+		t.Fatal("untrusted self-signed certificate was accepted")
+	}
+	if err := verifyDesktop("desktop.example.invalid", [][]byte{[]byte("malformed")}); err == nil {
+		t.Fatal("malformed certificate was accepted")
 	}
 }
