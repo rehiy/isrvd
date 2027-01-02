@@ -154,6 +154,7 @@ type HostUpsertRequest struct {
 	Protocol     string `json:"protocol" binding:"omitempty,oneof=ssh rdp"`
 	Name         string `json:"name" binding:"required"` // 主机名称
 	Addr         string `json:"addr" binding:"required"` // 主机地址（host 或 host:port，SSH 默认 22，RDP 默认 3389）
+	CertFingerprint string `json:"certFingerprint"` // RDP 服务端证书 SHA-256 指纹
 	CredentialID string `json:"credentialId"`            // 引用的凭据 ID（优先于下方认证字段）
 	User         string `json:"user"`                    // 用户名（credentialId 为空时使用）
 	Password     string `json:"password"`                // 密码（credentialId 为空时使用）
@@ -203,6 +204,7 @@ func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 		Protocol:     req.Protocol,
 		Name:         req.Name,
 		Addr:         req.Addr,
+		CertFingerprint: req.CertFingerprint,
 		CredentialID: req.CredentialID,
 		User:         req.User,
 		Password:     req.Password,
@@ -211,6 +213,9 @@ func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 	}
 	switch h.Protocol {
 	case "", "ssh":
+		if h.CertFingerprint != "" {
+			return nil, errDesktop
+		}
 		h.Protocol = ""
 	case "rdp":
 		if h.User != "" || h.Password != "" || h.PrivateKey != "" {
@@ -221,6 +226,10 @@ func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 			return nil, err
 		}
 		h.Addr = addr
+		h.CertFingerprint, err = desktopFingerprint(h.CertFingerprint)
+		if err != nil {
+			return nil, err
+		}
 	default:
 		return nil, errDesktop
 	}

@@ -6,6 +6,7 @@ type Host struct {
 	ID             string `yaml:"id" json:"id"`                                         // 主机 ID（自动生成）
 	Name           string `yaml:"name" json:"name"`                                     // 主机名称
 	Addr           string `yaml:"addr" json:"addr"`                                     // 主机地址（host 或 host:port，SSH 默认 22，RDP 默认 3389）
+	CertFingerprint string `yaml:"certFingerprint,omitempty" json:"certFingerprint,omitempty"` // RDP 服务端证书 SHA-256 指纹
 	CredentialID   string `yaml:"credentialId,omitempty" json:"credentialId,omitempty"` // 引用的凭据 ID
 	CredentialName string `yaml:"-" json:"credentialName,omitempty"`                    // 凭据名称（只读，展示用）
 	User           string `yaml:"user" json:"user"`                                     // 用户名（绑定凭据时为保存时的凭据用户名快照）

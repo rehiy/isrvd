@@ -8,7 +8,7 @@ const fixture = vi.hoisted(() => ({ bound: false }))
 vi.mock('@/service/api', () => ({
     default: {
         remoteHostInspect: async () => ({
-            payload: { addr: 'desktop.example.invalid:3389', protocol: 'rdp', credentialId: fixture.bound ? 'saved' : '' }
+            payload: { addr: 'desktop.example.invalid:3389', protocol: 'rdp', certFingerprint: 'ab'.repeat(32), credentialId: fixture.bound ? 'saved' : '' }
         })
     }
 }))
@@ -75,7 +75,7 @@ describe('RDP desktop', () => {
             expect(wrapper.vm.busy).toBe(true)
             socket.readyState = Socket.OPEN
             socket.onopen?.()
-            expect(JSON.parse(socket.send.mock.calls[0][0])).toEqual(bound ? {} : { user: 'test-user', password: 'test-password', domain: '' })
+            expect(JSON.parse(socket.send.mock.calls[0][0])).toEqual(bound ? { width: 1280, height: 720 } : { width: 1280, height: 720, user: 'test-user', password: 'test-password', domain: '' })
             const frame = new ArrayBuffer(12)
             const header = new DataView(frame)
             header.setUint16(0, 10, true)

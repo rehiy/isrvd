@@ -32,11 +32,18 @@ class DesktopPage extends Vue {
     domain = ''
     password = ''
     bound = false
+    trusted = false
+    resolution = '1280x720'
     connected = false
     failed = false
     private socket: WebSocket | null = null
     private pressed = new Set<number>()
     private id = ''
+
+    get desktopSize() {
+        const [width, height] = this.resolution.split('x').map(Number)
+        return { width, height }
+    }
 
     get busy() {
         return this.socket !== null
@@ -52,13 +59,14 @@ class DesktopPage extends Vue {
             }
             this.address = host.addr
             this.bound = !!host.credentialId
+            this.trusted = /^[0-9a-f]{64}$/i.test(host.certFingerprint || '')
         } catch {
             this.failed = true
         }
     }
 
     connect() {
-        if (this.busy || !this.address) {
+        if (this.busy || !this.address || !this.trusted) {
             return
         }
         this.failed = false
@@ -67,7 +75,7 @@ class DesktopPage extends Vue {
         this.socket = ws
         ws.binaryType = 'arraybuffer'
         ws.onopen = () => {
-            ws.send(JSON.stringify(this.bound ? {} : { user: this.username, password: this.password, domain: this.domain }))
+            ws.send(JSON.stringify(this.bound ? this.desktopSize : { ...this.desktopSize, user: this.username, password: this.password, domain: this.domain }))
             this.password = ''
         }
         ws.onmessage = ({ data }) => {
@@ -127,9 +135,13 @@ class DesktopPage extends Vue {
             this.screen.focus()
             this.screen.setPointerCapture(event.pointerId)
         }
-        const code = event.type === 'pointermove' ? 0x800 : [0x1000, 0x4000, 0x2000][event.button]
-        if (code) {
-            this.sendInput({ type: 'mouse', x, y, code, down })
+        if (event.type === 'pointermove') {
+            this.sendInput({ type: 'move', x, y })
+            return
+        }
+        const button = ['left', 'middle', 'right'][event.button]
+        if (button) {
+            this.sendInput({ type: 'button', x, y, button, down })
         }
     }
 
@@ -190,13 +202,22 @@ export default toNative(DesktopPage)
       <label v-if="!bound" class="block"><span class="form-label">{{ $t('用户名') }}</span><input v-model.trim="username" class="input" autocomplete="username" required /></label>
       <label v-if="!bound" class="block"><span class="form-label">{{ $t('域（可选）') }}</span><input v-model.trim="domain" class="input" /></label>
       <label v-if="!bound" class="block"><span class="form-label">{{ $t('密码') }}</span><input v-model="password" class="input" type="password" autocomplete="off" required /></label>
+      <label class="block">
+        <span class="form-label">{{ $t('分辨率') }}</span>
+        <select v-model="resolution" name="resolution" class="input" :disabled="busy">
+          <option value="1280x720">1280 × 720</option>
+          <option value="1600x900">1600 × 900</option>
+          <option value="1920x1080">1920 × 1080</option>
+        </select>
+      </label>
+      <p v-if="address && !trusted" class="text-red-500">{{ $t('请在主机配置中填写证书指纹') }}</p>
       <p v-if="failed" role="alert" class="text-red-500">{{ $t('远程桌面连接失败') }}</p>
       <button v-if="busy" type="button" class="btn btn-secondary" @click="disconnect()">{{ $t('取消') }}</button>
-      <button v-else class="btn btn-emerald" :disabled="!address">{{ $t('连接') }}</button>
+      <button v-else class="btn btn-emerald" :disabled="!address || !trusted">{{ $t('连接') }}</button>
     </form>
     <div v-show="connected" class="min-h-0 flex-1 flex items-center justify-center">
       <canvas
-        ref="screen" width="1280" height="720" tabindex="0" class="max-h-full max-w-full outline-none"
+        ref="screen" :width="desktopSize.width" :height="desktopSize.height" tabindex="0" class="max-h-full max-w-full outline-none"
         @keydown.prevent="key" @keyup.prevent="key" @blur="releaseKeys" @contextmenu.prevent
         @pointerdown.prevent="mouse" @pointerup.prevent="mouse" @pointermove="mouse" @wheel.prevent="mouse"
       />
