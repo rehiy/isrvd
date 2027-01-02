@@ -219,11 +219,11 @@ func TestRemoteServiceCRUD(t *testing.T) {
 		t.Fatalf("host inspect = %+v", inspected)
 	}
 
-	standalone, err := s.HostCreate(context.Background(), &HostUpsertRequest{Name: "local", Addr: "127.0.0.1:22", User: "root", Password: "pw"})
+	standalone, err := s.HostCreate(context.Background(), &HostUpsertRequest{Name: "local", Addr: "::1", User: "root", Password: "pw"})
 	if err != nil || standalone.Password != "pw" || standalone.CredentialName != "" {
 		t.Fatalf("standalone host = %+v (%v)", standalone, err)
 	}
-	if option, err := s.hostOption(standalone.ID); err != nil || option.Password != "pw" || option.User != "root" {
+	if option, err := s.hostOption(standalone.ID); err != nil || option.Password != "pw" || option.User != "root" || option.Addr != "[::1]:22" {
 		t.Fatalf("standalone option = %+v (%v)", option, err)
 	}
 	changed, err := s.HostUpdate(context.Background(), standalone.ID, &HostUpsertRequest{Name: "local-2", Addr: "127.0.0.1:2222", User: "root"})

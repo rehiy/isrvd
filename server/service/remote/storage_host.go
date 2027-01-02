@@ -28,7 +28,11 @@ type hostStore = itemStore[Host, *Host]
 
 // hostPrepare 独立认证模式下处理密码/私钥（绑定凭据时不保存认证信息）
 func hostPrepare(item, old *Host) {
-	if item.CredentialID == "" {
-		keepSecrets(item, old)
+	if item.CredentialID != "" {
+		return
 	}
+	if old != nil && old.CredentialID != "" {
+		old = nil
+	}
+	keepSecrets(item, old)
 }

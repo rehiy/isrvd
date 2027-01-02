@@ -4,22 +4,22 @@ import { Component, Vue, toNative } from 'vue-facing-decorator'
 import { usePortal } from '@/stores'
 
 import api from '@/service/api'
-import { wsUrl } from '@/service/client.ts'
+import { wsUrl } from '@/service/client'
 import type { RemoteHostInfo } from '@/service/types'
 
+import DetailToolbar from '@/component/detail-toolbar.vue'
 import { TerminalPanel, WsTerminal } from '@/component/terminal'
 import type { TerminalAdapter } from '@/component/terminal'
 import TerminalFileLayout from '@/component/terminal/file-layout.vue'
 
 import SftpPanel from './widget/sftp-panel.vue'
 
-@Component({ components: { TerminalPanel, TerminalFileLayout, SftpPanel } })
+@Component({ components: { DetailToolbar, TerminalPanel, TerminalFileLayout, SftpPanel } })
 class SSHClientPage extends Vue {
     portal = usePortal()
 
     host: RemoteHostInfo | null = null
     adapter: TerminalAdapter | null = null
-    private destroyed = false
 
     // 当前路由中的主机 ID
     get hostId() { return this.$route.params.id as string }
@@ -34,21 +34,15 @@ class SSHClientPage extends Vue {
 
     // 重新连接终端
     handleReconnect() {
-        this.adapter = new WsTerminal(wsUrl(`remote/ssh/${encodeURIComponent(this.hostId)}?token=${this.portal.token || ''}`))
+        const token = encodeURIComponent(this.portal.token || '')
+        this.adapter = new WsTerminal(wsUrl(`remote/ssh/${encodeURIComponent(this.hostId)}?token=${token}`))
     }
 
     async mounted() {
-        const id = this.hostId
+        this.handleReconnect()
         try {
-            this.host = (await api.remoteHostInspect(id)).payload || null
+            this.host = (await api.remoteHostInspect(this.hostId)).payload || null
         } catch {}
-        if (!this.destroyed && id === this.hostId) {
-            this.handleReconnect()
-        }
-    }
-
-    beforeUnmount() {
-        this.destroyed = true
     }
 }
 
@@ -57,47 +51,20 @@ export default toNative(SSHClientPage)
 
 <template>
   <div class="page page-viewport overflow-hidden">
-    <!-- Toolbar -->
-    <div class="page-toolbar page-toolbar-static">
-      <div class="toolbar-desktop">
-        <div class="title-group flex-1">
-          <div class="page-icon bg-teal-500">
-            <i class="fas fa-terminal text-white text-sm"></i>
-          </div>
-          <div class="min-w-0">
-            <h1 class="title-text">{{ host?.name || $t('SSH 终端') }}</h1>
-            <p class="subtitle-truncate">{{ host ? `${host.user} @ ${host.addr}` : $t('正在加载主机信息...') }}</p>
-          </div>
-        </div>
-        <div class="action-group">
-          <button v-if="!connected" type="button" class="btn btn-emerald" @click="handleReconnect()">
-            <i class="fas fa-plug" aria-hidden="true"></i>{{ $t('连接终端') }}
-          </button>
-          <button v-else type="button" class="btn btn-secondary" @click="handleDisconnect()">
-            <i class="fas fa-plug-circle-xmark" aria-hidden="true"></i>{{ $t('断开连接') }}
-          </button>
-        </div>
-      </div>
-      <div class="toolbar-mobile">
-        <div class="title-group flex-1">
-          <div class="page-icon bg-teal-500">
-            <i class="fas fa-terminal text-white text-sm"></i>
-          </div>
-          <div class="min-w-0">
-            <h1 class="title-text">{{ host?.name || $t('SSH 终端') }}</h1>
-            <p class="subtitle-truncate">{{ host ? `${host.user} @ ${host.addr}` : $t('正在加载主机信息...') }}</p>
-          </div>
-        </div>
-        <div class="action-group-sm">
-          <button v-if="!connected" type="button" class="btn btn-emerald btn-square" :aria-label="$t('连接终端')" @click="handleReconnect()">
-            <i class="fas fa-plug" aria-hidden="true"></i>
-          </button>
-          <button v-else type="button" class="btn btn-secondary btn-square" :aria-label="$t('断开连接')" @click="handleDisconnect()">
-            <i class="fas fa-plug-circle-xmark" aria-hidden="true"></i>
-          </button>
-        </div>
-      </div>
-    </div>
+    <DetailToolbar
+      class="page-toolbar-static" icon="fa-terminal" icon-class="bg-teal-500"
+      :title="host?.name || $t('SSH 终端')"
+      :subtitle="host ? `${host.user} @ ${host.addr}` : $t('正在加载主机信息...')"
+    >
+      <template #actions="{ mobile }">
+        <button v-if="!connected" type="button" class="btn btn-emerald" :class="{ 'btn-square': mobile }" :aria-label="$t('连接终端')" @click="handleReconnect()">
+          <i class="fas fa-plug" aria-hidden="true"></i><span v-if="!mobile">{{ $t('连接终端') }}</span>
+        </button>
+        <button v-else type="button" class="btn btn-secondary" :class="{ 'btn-square': mobile }" :aria-label="$t('断开连接')" @click="handleDisconnect()">
+          <i class="fas fa-plug-circle-xmark" aria-hidden="true"></i><span v-if="!mobile">{{ $t('断开连接') }}</span>
+        </button>
+      </template>
+    </DetailToolbar>
 
     <!-- 主内容区：终端 + 分隔条 + 文件管理 -->
     <TerminalFileLayout>

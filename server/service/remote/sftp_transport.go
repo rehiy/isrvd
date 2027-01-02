@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -48,12 +47,8 @@ func (s *Service) sftpConnect(ctx context.Context, hostID string) (*sftp.Client,
 	default:
 		return nil, nil, errors.New("SSHClient: no Password or PrivateKey")
 	}
-	addr := opt.Addr
-	if _, _, err := net.SplitHostPort(addr); err != nil {
-		addr = net.JoinHostPort(strings.Trim(addr, "[]"), "22")
-	}
 	const connectTimeout = 5 * time.Second
-	conn, err := (&net.Dialer{Timeout: connectTimeout}).DialContext(ctx, "tcp", addr)
+	conn, err := (&net.Dialer{Timeout: connectTimeout}).DialContext(ctx, "tcp", opt.Addr)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -71,7 +66,7 @@ func (s *Service) sftpConnect(ctx context.Context, hostID string) (*sftp.Client,
 		return nil, nil, err
 	}
 	transport := &sftpTransport{Conn: conn, idleTimeout: 30 * time.Second}
-	sshConn, channels, requests, err := ssh.NewClientConn(transport, addr, &ssh.ClientConfig{
+	sshConn, channels, requests, err := ssh.NewClientConn(transport, opt.Addr, &ssh.ClientConfig{
 		User: opt.User, Auth: []ssh.AuthMethod{auth}, HostKeyCallback: ssh.InsecureIgnoreHostKey(),
 	})
 	if err != nil {

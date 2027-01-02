@@ -93,7 +93,7 @@ func (s *Service) CredentialUpdate(ctx context.Context, id string, req *Credenti
 	if err != nil {
 		return nil, err
 	}
-	if old := s.credentialStore.get(id); old != nil && old.Protocol != c.Protocol {
+	if old := s.credentialStore.get(id); old != nil && canonicalProtocol(old.Protocol) != c.Protocol {
 		return nil, errDesktop
 	}
 	if err := s.credentialStore.update(ctx, id, c); err != nil {
@@ -196,7 +196,7 @@ func (s *Service) HostUpdate(ctx context.Context, id string, req *HostUpsertRequ
 	}
 
 	if old := s.hostStore.get(id); old != nil {
-		if old.Protocol != h.Protocol {
+		if canonicalProtocol(old.Protocol) != h.Protocol {
 			return nil, errDesktop
 		}
 		if err := validateHostAuthentication(h, old); err != nil {
@@ -232,26 +232,33 @@ func validateHostAuthentication(host, old *Host) error {
 	return nil
 }
 
-// desktopHost returns a private host snapshot with any saved credentials resolved.
-func (s *Service) desktopHost(id, protocol string, invalid error) (*Host, error) {
+// connectionHost returns a private host snapshot with credentials resolved for its protocol.
+func (s *Service) connectionHost(id, protocol string) (*Host, error) {
 	host := s.hostStore.get(id)
-	if host == nil || host.Protocol != protocol {
-		return nil, invalid
+	if host == nil || canonicalProtocol(host.Protocol) != protocol {
+		return nil, fmt.Errorf("主机 %s 不存在", id)
 	}
 	if host.CredentialID != "" {
 		credential := s.credentialStore.get(host.CredentialID)
-		if credential == nil || credential.Protocol != protocol {
-			return nil, invalid
+		if credential == nil || canonicalProtocol(credential.Protocol) != protocol {
+			return nil, fmt.Errorf("主机绑定的凭据 %s 不存在", host.CredentialID)
 		}
-		host.User, host.Password, host.Domain = credential.User, credential.Password, credential.Domain
+		host.User, host.Password, host.PrivateKey, host.Domain = credential.User, credential.Password, credential.PrivateKey, credential.Domain
 	}
 	return host, nil
+}
+
+func canonicalProtocol(protocol string) string {
+	if protocol == "ssh" {
+		return ""
+	}
+	return protocol
 }
 
 // hostFromRequest 校验主机协议、地址及凭据绑定。
 func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 	h := &Host{
-		Protocol:        req.Protocol,
+		Protocol:        canonicalProtocol(req.Protocol),
 		Name:            req.Name,
 		Addr:            req.Addr,
 		CertFingerprint: req.CertFingerprint,
@@ -263,11 +270,10 @@ func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 		Description:     req.Description,
 	}
 	switch h.Protocol {
-	case "", "ssh":
+	case "":
 		if h.CertFingerprint != "" || h.Domain != "" {
 			return nil, errDesktop
 		}
-		h.Protocol = ""
 	case "rdp":
 		if h.PrivateKey != "" {
 			return nil, errDesktop
@@ -296,7 +302,7 @@ func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 	}
 	if h.CredentialID != "" {
 		credential := s.credentialStore.get(h.CredentialID)
-		if credential == nil || credential.Protocol != h.Protocol {
+		if credential == nil || canonicalProtocol(credential.Protocol) != h.Protocol {
 			return nil, fmt.Errorf("凭据 %s 不存在", h.CredentialID)
 		}
 		if h.Protocol == "" {
@@ -326,10 +332,7 @@ func (s *Service) HostDelete(ctx context.Context, id string) error {
 
 // credentialFromRequest 将请求转换为凭据。
 func credentialFromRequest(req *CredentialUpsertRequest) (*Credential, error) {
-	protocol := req.Protocol
-	if protocol == "ssh" {
-		protocol = ""
-	}
+	protocol := canonicalProtocol(req.Protocol)
 	if protocol == "rdp" {
 		if req.PrivateKey != "" {
 			return nil, errDesktop

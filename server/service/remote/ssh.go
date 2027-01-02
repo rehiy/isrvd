@@ -1,7 +1,8 @@
 package remote
 
 import (
-	"fmt"
+	"net"
+	"strings"
 	"time"
 
 	"github.com/rehiy/libgo/websocket"
@@ -12,19 +13,15 @@ import (
 
 // hostOption 获取指定主机的 SSH 连接配置；绑定凭据时使用凭据中的认证信息
 func (s *Service) hostOption(id string) (*webssh.SSHClientOption, error) {
-	h := s.hostStore.get(id)
-	if h == nil || h.Protocol != "" && h.Protocol != "ssh" {
-		return nil, fmt.Errorf("主机 %s 不存在", id)
+	host, err := s.connectionHost(id, "")
+	if err != nil {
+		return nil, err
 	}
-	opt := &webssh.SSHClientOption{Addr: h.Addr, User: h.User, Password: h.Password, PrivateKey: h.PrivateKey}
-	if h.CredentialID != "" {
-		c := s.credentialStore.get(h.CredentialID)
-		if c == nil || c.Protocol != h.Protocol {
-			return nil, fmt.Errorf("主机绑定的凭据 %s 不存在", h.CredentialID)
-		}
-		opt.User, opt.Password, opt.PrivateKey = c.User, c.Password, c.PrivateKey
+	addr := host.Addr
+	if _, _, err := net.SplitHostPort(addr); err != nil {
+		addr = net.JoinHostPort(strings.Trim(addr, "[]"), "22")
 	}
-	return opt, nil
+	return &webssh.SSHClientOption{Addr: addr, User: host.User, Password: host.Password, PrivateKey: host.PrivateKey}, nil
 }
 
 // RunTerminal 建立到指定主机的 SSH 终端会话并与 WebSocket 连接桥接

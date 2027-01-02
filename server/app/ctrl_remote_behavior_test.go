@@ -102,7 +102,7 @@ func TestRemoteSFTPHandlerErrorPaths(t *testing.T) {
 		{name: "chmod invalid mode", handler: app.remoteSFTPChmod, method: http.MethodPost, target: base + "/chmod", body: `{"path":"/a","mode":"nope"}`, status: http.StatusBadRequest, message: "无效的权限格式"},
 		{name: "chmod", handler: app.remoteSFTPChmod, method: http.MethodPost, target: base + "/chmod", body: `{"path":"/a","mode":"0755"}`, status: http.StatusBadRequest},
 		{name: "chown bind", handler: app.remoteSFTPChown, method: http.MethodPost, target: base + "/chown", body: `{}`, status: http.StatusBadRequest},
-		{name: "chown", handler: app.remoteSFTPChown, method: http.MethodPost, target: base + "/chown", body: `{"path":"/a","uid":1,"gid":1}`, status: http.StatusBadRequest},
+		{name: "chown root reaches service", handler: app.remoteSFTPChown, method: http.MethodPost, target: base + "/chown", body: `{"path":"/a","uid":0,"gid":0}`, status: http.StatusBadRequest, message: "主机 missing 不存在"},
 		{name: "read empty path", handler: app.remoteSFTPRead, method: http.MethodGet, target: base + "/read", status: http.StatusBadRequest, message: "path 参数不能为空"},
 		{name: "read", handler: app.remoteSFTPRead, method: http.MethodGet, target: base + "/read?path=/a", status: http.StatusBadRequest},
 		{name: "write bind", handler: app.remoteSFTPWrite, method: http.MethodPost, target: base + "/write", body: `[1]`, status: http.StatusBadRequest},

@@ -309,15 +309,15 @@ func (app *App) remoteSFTPChown(c *gin.Context) {
 	id := c.Param("id")
 	var req struct {
 		Path string `json:"path" binding:"required"` // 目标文件/目录路径
-		UID  int    `json:"uid" binding:"required"`  // 新所有者用户 ID
-		GID  int    `json:"gid" binding:"required"`  // 新所属组 ID
+		UID  *int   `json:"uid" binding:"required"`  // 新所有者用户 ID
+		GID  *int   `json:"gid" binding:"required"`  // 新所属组 ID
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	if err := app.remoteSvc.SFTPChown(c.Request.Context(), id, req.Path, req.UID, req.GID); err != nil {
+	if err := app.remoteSvc.SFTPChown(c.Request.Context(), id, req.Path, *req.UID, *req.GID); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
 	}

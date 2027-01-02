@@ -12,19 +12,20 @@ import type { ExplorerAdapter } from '@/component/explorer/types'
 // 创建 SFTP 文件管理适配器，可用操作由权限决定。
 function createSftpAdapter(hostId: string): ExplorerAdapter {
     const portal = usePortal()
-    const perm = (p: string) => portal.hasPerm(p)
+    const download = portal.hasPerm('GET /api/remote/sftp/:id/download')
+    const writeFile = portal.hasPerm('POST /api/remote/sftp/:id/write')
     const can: ExplorerAdapter['can'] = {
-        list: perm('GET /api/remote/sftp/:id/ls'),
-        download: perm('GET /api/remote/sftp/:id/download'),
-        upload: perm('POST /api/remote/sftp/:id/upload'),
-        remove: perm('DELETE /api/remote/sftp/:id/rm'),
-        rename: perm('POST /api/remote/sftp/:id/rename'),
-        mkdir: perm('POST /api/remote/sftp/:id/mkdir'),
-        readFile: perm('GET /api/remote/sftp/:id/read'),
-        writeFile: perm('POST /api/remote/sftp/:id/write'),
-        chmod: perm('POST /api/remote/sftp/:id/chmod'),
-        preview: perm('GET /api/remote/sftp/:id/download'),
-        createFile: perm('POST /api/remote/sftp/:id/write'),
+        list: portal.hasPerm('GET /api/remote/sftp/:id/ls'),
+        download,
+        upload: portal.hasPerm('POST /api/remote/sftp/:id/upload'),
+        remove: portal.hasPerm('DELETE /api/remote/sftp/:id/rm'),
+        rename: portal.hasPerm('POST /api/remote/sftp/:id/rename'),
+        mkdir: portal.hasPerm('POST /api/remote/sftp/:id/mkdir'),
+        readFile: portal.hasPerm('GET /api/remote/sftp/:id/read'),
+        writeFile,
+        chmod: portal.hasPerm('POST /api/remote/sftp/:id/chmod'),
+        preview: download,
+        createFile: writeFile,
         zip: false,
         unzip: false,
     }
@@ -35,12 +36,11 @@ function createSftpAdapter(hostId: string): ExplorerAdapter {
             return remoteListResult(res.payload)
         },
         async download(path, onProgress): Promise<Blob> {
-            return await api.remoteSftpDownload(hostId, path, onProgress)
+            return api.remoteSftpDownload(hostId, path, onProgress)
         },
         async upload(destDir, file, relativePath, onProgress, signal): Promise<void> {
             const formData = new FormData()
             formData.append('file', file)
-            formData.append('path', destDir)
             formData.append('relativePath', relativePath)
             await api.remoteSftpUpload(hostId, destDir, formData, onProgress, signal)
         },
