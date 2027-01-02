@@ -28,6 +28,7 @@ class HostEditModal extends Vue {
     savedCredential: Pick<RemoteCredentialInfo, 'id' | 'name'> | null = null
     credentialsLoading = false
     credentialsFailed = false
+    fingerprintLoading = false
 
     // ─── 计算属性 ───
     // 是否为编辑模式
@@ -111,11 +112,11 @@ class HostEditModal extends Vue {
             return
         }
         event.preventDefault()
-        if (this.modalLoading) {
+        if (this.fingerprintLoading) {
             return
         }
         const form = this.formData
-        this.modalLoading = true
+        this.fingerprintLoading = true
         try {
             const pem = /^-----BEGIN CERTIFICATE-----\s+([A-Za-z0-9+/=][A-Za-z0-9+/=\s]*)\s+-----END CERTIFICATE-----$/.exec(text)
             if (!pem) {
@@ -129,13 +130,13 @@ class HostEditModal extends Vue {
         } catch {
             this.portal.showNotification('error', this.$t('证书指纹计算失败，请检查 PEM 格式或直接输入指纹'))
         } finally {
-            this.modalLoading = false
+            this.fingerprintLoading = false
         }
     }
 
     // 保存主机；选择凭据后不再提交用户名、密码和私钥。
     async handleConfirm() {
-        if (this.modalLoading || !this.formData.name?.trim() || !this.formData.addr?.trim()) {
+        if (this.modalLoading || this.fingerprintLoading || !this.formData.name?.trim() || !this.formData.addr?.trim()) {
             return
         }
         if (this.formData.protocol !== 'rdp' && !this.formData.credentialId && !this.formData.user?.trim()) {
@@ -190,7 +191,7 @@ export default toNative(HostEditModal)
     <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <label class="block">
         <span class="form-label">{{ $t('协议') }}</span>
-        <select v-model="formData.protocol" name="protocol" class="input" :disabled="isEdit || modalLoading" @change="onProtocolChange">
+        <select v-model="formData.protocol" name="protocol" class="input" :disabled="isEdit || fingerprintLoading" @change="onProtocolChange">
           <option value="ssh">SSH</option>
           <option value="rdp">RDP</option>
         </select>
@@ -211,7 +212,7 @@ export default toNative(HostEditModal)
       </div>
       <label v-if="formData.protocol === 'rdp'" class="block">
         <span class="form-label">{{ $t('SHA-256 证书指纹') }} <span class="text-red-500">*</span></span>
-        <input v-model.trim="formData.certFingerprint" name="certFingerprint" type="text" required class="input font-mono" pattern="[0-9A-Fa-f]{64}|([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}" autocapitalize="off" :spellcheck="false" :disabled="modalLoading" @paste="onFingerprintPaste" />
+        <input v-model.trim="formData.certFingerprint" name="certFingerprint" type="text" required class="input font-mono" pattern="[0-9A-Fa-f]{64}|([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}" autocapitalize="off" :spellcheck="false" :disabled="fingerprintLoading" @paste="onFingerprintPaste" />
         <p class="form-help">{{ $t('粘贴从可信渠道获取的 PEM 证书或输入 SHA-256 指纹') }}</p>
       </label>
       <div>
