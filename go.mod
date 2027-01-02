@@ -24,7 +24,7 @@ require (
 	github.com/pkg/sftp v1.13.13
 	github.com/prometheus/client_model v0.6.3
 	github.com/prometheus/common v0.75.0
-	github.com/rehiy/libgo v0.23.2
+	github.com/rehiy/libgo v0.23.3-0.20270102134915-da1bc032b860
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/shirou/gopsutil/v3 v3.24.5
 	github.com/tidwall/gjson v1.22.2

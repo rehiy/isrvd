@@ -1,15 +1,10 @@
 package helper
 
 import (
-	"archive/zip"
 	"bytes"
-	"context"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -141,112 +136,3 @@ func TestEditBufferWriteAndExceeded(t *testing.T) {
 		t.Fatal("buffer should remain valid UTF-8")
 	}
 }
-
-func TestRootZIPCreateRoundTrip(t *testing.T) {
-	dir := t.TempDir()
-	source := filepath.Join(dir, "data")
-	if err := os.MkdirAll(filepath.Join(source, "nested"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(source, "a.txt"), []byte("alpha"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(source, "nested", "b.txt"), []byte("beta"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer root.Close()
-	if err := RootZIPCreate(t.Context(), root, "data"); err != nil {
-		t.Fatal(err)
-	}
-	archivePath := source + ".zip"
-	archive, err := zip.OpenReader(archivePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer archive.Close()
-	contents := map[string]string{}
-	for _, f := range archive.File {
-		r, err := f.Open()
-		if err != nil {
-			t.Fatal(err)
-		}
-		data, err := io.ReadAll(r)
-		_ = r.Close()
-		if err != nil {
-			t.Fatal(err)
-		}
-		contents[f.Name] = string(data)
-	}
-	if contents["data/a.txt"] != "alpha" || contents["data/nested/b.txt"] != "beta" || contents["data/nested/"] != "" {
-		t.Fatalf("zip entries = %+v", contents)
-	}
-
-	// 解压回另一个目录并验证回滚清理函数。
-	dest := t.TempDir()
-	rollback, err := ExtractZIP(t.Context(), archivePath, dest, false, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if data, err := os.ReadFile(filepath.Join(dest, "data", "nested", "b.txt")); err != nil || string(data) != "beta" {
-		t.Fatalf("extracted = %q (%v)", data, err)
-	}
-	if err := rollback(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(dest, "data", "a.txt")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("rollback did not remove created files: %v", err)
-	}
-
-	if err := RootZIPCreate(t.Context(), root, "data/a.txt"); err != nil {
-		t.Fatal(err)
-	}
-	single, err := zip.OpenReader(filepath.Join(source, "a.txt.zip"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(single.File) != 1 || single.File[0].Name != "a.txt" {
-		t.Fatalf("single file zip = %+v", single.File)
-	}
-	_ = single.Close()
-
-	if err := RootZIPCreate(t.Context(), root, "nested/data"); err == nil {
-		t.Fatal("missing nested source accepted")
-	}
-	if err := RootZIPCreate(t.Context(), root, "missing.zip-entry"); err == nil {
-		t.Fatal("missing root entry accepted")
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	if err := RootZIPCreate(ctx, root, "data"); err == nil {
-		t.Fatal("canceled context accepted")
-	}
-}
-
-func TestCopyZIPContentBranches(t *testing.T) {
-	input := strings.NewReader("abcdef")
-	var out bytes.Buffer
-	n, err := copyZIPContent(&out, input, 10, false)
-	if err != nil || n != 6 || out.String() != "abcdef" {
-		t.Fatalf("unlimited copy = %d / %q / %v", n, out.String(), err)
-	}
-	out.Reset()
-	n, err = copyZIPContent(&out, strings.NewReader("abcdef"), 6, true)
-	if err != nil || n != 6 || out.String() != "abcdef" {
-		t.Fatalf("exact limit = %d / %q / %v", n, out.String(), err)
-	}
-	out.Reset()
-	if _, err := copyZIPContent(&out, strings.NewReader("abcdefg"), 3, true); err == nil || !strings.Contains(err.Error(), "超过限制") {
-		t.Fatalf("over limit = %v", err)
-	}
-	if _, err := copyZIPContent(failingWriter{}, strings.NewReader("abc"), 10, false); err == nil {
-		t.Fatal("writer error swallowed")
-	}
-}
-
-type failingWriter struct{}
-
-func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("write failed") }

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rehiy/libgo/archive"
 	"github.com/rehiy/libgo/filer"
 	"github.com/rehiy/libgo/logman"
 
@@ -154,8 +155,8 @@ func (s *Service) FileWriteFrom(ctx context.Context, absPath string, r io.Reader
 		return err
 	}
 	defer root.Close()
-	return helper.RootFileWrite(ctx, root, filepath.Base(absPath), false, func(out io.Writer) error {
-		_, err := io.Copy(out, helper.ContextReader{Context: ctx, Reader: r})
+	return filer.RootFileWrite(ctx, root, filepath.Base(absPath), false, func(out io.Writer) error {
+		_, err := io.Copy(out, filer.ContextReader{Context: ctx, Reader: r})
 		return err
 	})
 }
@@ -179,7 +180,7 @@ func (s *Service) FileCreateOnly(ctx context.Context, filename string, content [
 		return err
 	}
 	defer root.Close()
-	return helper.RootFileWrite(ctx, root, filepath.Base(filename), true, func(out io.Writer) error {
+	return filer.RootFileWrite(ctx, root, filepath.Base(filename), true, func(out io.Writer) error {
 		_, err := out.Write(content)
 		return err
 	})
@@ -269,7 +270,7 @@ func (s *Service) FileZip(ctx context.Context, username, path string) error {
 		return err
 	}
 	defer root.Close()
-	return helper.RootZIPCreate(ctx, root, name)
+	return archive.RootZIPCreate(ctx, root, name)
 }
 
 // FileUnzip 解压 zip 文件
@@ -282,7 +283,7 @@ func (s *Service) FileUnzip(ctx context.Context, absPath, targetPath string) err
 	if err := os.MkdirAll(targetPath, 0755); err != nil {
 		return err
 	}
-	_, err := helper.ExtractZIP(ctx, absPath, targetPath, true, 0)
+	_, err := archive.ExtractZIP(ctx, absPath, targetPath, true, 0)
 	return err
 }
 

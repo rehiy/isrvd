@@ -12,8 +12,8 @@ import (
 
 	"github.com/compose-spec/compose-go/v2/dotenv"
 	"github.com/compose-spec/compose-go/v2/types"
-
-	"isrvd/pkgs/helper"
+	"github.com/rehiy/libgo/archive"
+	"github.com/rehiy/libgo/filer"
 )
 
 const (
@@ -63,14 +63,14 @@ func ExtractInitArchive(ctx context.Context, installDir string, source io.Reader
 		return nil, err
 	}
 	defer os.Remove(temp.Name())
-	n, err := io.Copy(temp, io.LimitReader(helper.ContextReader{Context: ctx, Reader: source}, maximumBytes+1))
+	n, err := io.Copy(temp, io.LimitReader(filer.ContextReader{Context: ctx, Reader: source}, maximumBytes+1))
 	if err := errors.Join(err, temp.Close()); err != nil {
 		return nil, err
 	}
 	if n > maximumBytes {
 		return nil, fmt.Errorf("附加文件大小超过限制")
 	}
-	return helper.ExtractZIP(ctx, temp.Name(), installDir, false, uint64(maximumBytes))
+	return archive.ExtractZIP(ctx, temp.Name(), installDir, false, uint64(maximumBytes))
 }
 
 // ==================== Project .env ====================
@@ -105,7 +105,7 @@ func EnvSave(installDir, env string) error {
 	defer os.Remove(temp.Name())
 	_, writeErr := io.WriteString(temp, env)
 	if writeErr == nil && previous != nil {
-		writeErr = helper.PreserveFileOwner(temp, previous)
+		writeErr = filer.PreserveFileOwner(temp, previous)
 		if writeErr == nil {
 			writeErr = temp.Chmod(previous.Mode().Perm())
 		}

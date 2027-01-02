@@ -137,7 +137,7 @@ func (s *DockerService) ContainerFileUpload(ctx context.Context, containerID, de
 		tarWriter := tar.NewWriter(writer)
 		err := tarWriter.WriteHeader(&tar.Header{Name: fileName, Size: size, Mode: 0644, ModTime: time.Now()})
 		if err == nil {
-			src := helper.ContextReader{Context: ctx, Reader: content}
+			src := filer.ContextReader{Context: ctx, Reader: content}
 			_, err = io.CopyN(tarWriter, src, size)
 			if err == nil {
 				var extra [1]byte
