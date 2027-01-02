@@ -2,6 +2,9 @@ package config
 
 import "time"
 
+// SchemaVersion 是当前配置格式版本。
+const SchemaVersion = 2
+
 // 配置结构
 type Config struct {
 	Schema      *SchemaConfig      `yaml:"schema"`                // 配置格式元信息，用于版本化迁移

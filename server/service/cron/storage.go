@@ -44,7 +44,7 @@ type JobLog struct {
 
 // Store 负责计划任务配置和执行日志的存储。
 //
-// 任务配置：cron.yml（yaml，存储后端见 config.OpenData）
+// 任务配置：cron-list.yml（yaml，存储后端见 config.OpenData）
 // 执行日志：rootDirectory/cron/YYYY-MM-DD.jsonl （所有任务合并、按天滚动）
 type Store struct {
 	ts       *cstore.TypedStore[[]*Job]
@@ -59,7 +59,7 @@ type Store struct {
 }
 
 // taskFile 是任务定义在数据目录中的文件名。
-const taskFile = "cron.yml"
+const taskFile = "cron-list.yml"
 
 // newStore 打开任务存储与执行日志。
 func newStore(rootDir string, runtime *Runtime) *Store {
@@ -142,7 +142,7 @@ func (r *Runtime) releaseLogs(dir string) error {
 	return err
 }
 
-// JobLoad 从 cron.yml 加载任务列表，WorkDir 转为绝对路径。
+// JobLoad 从 cron-list.yml 加载任务列表，WorkDir 转为绝对路径。
 func (s *Store) JobLoad(ctx context.Context) ([]*Job, error) {
 	if s.ts == nil {
 		return nil, fmt.Errorf("cron: 配置存储未初始化")
@@ -164,7 +164,7 @@ func (s *Store) JobLoad(ctx context.Context) ([]*Job, error) {
 	return jobs, nil
 }
 
-// JobSave 将任务列表写入 cron.yml，WorkDir 还原为相对路径。
+// JobSave 将任务列表写入 cron-list.yml，WorkDir 还原为相对路径。
 func (s *Store) JobSave(ctx context.Context, jobs []*Job) error {
 	if s.ts == nil {
 		return fmt.Errorf("cron: 配置存储未初始化")
@@ -181,7 +181,7 @@ func (s *Store) JobSave(ctx context.Context, jobs []*Job) error {
 		snapshot = append(snapshot, &cp)
 	}
 
-	logger.Debug("Save cron jobs", "key", "cron.yml", "count", len(jobs))
+	logger.Debug("Save cron jobs", "key", taskFile, "count", len(jobs))
 	return s.ts.Set(ctx, snapshot)
 }
 

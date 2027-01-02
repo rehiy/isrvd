@@ -84,7 +84,7 @@ func TestFileStoreDirectoryAliases(t *testing.T) {
 	if first.mu != second.mu {
 		t.Fatal("directory alias has a different write lock")
 	}
-	key := "cron.yml"
+	key := "cron-list.yml"
 	firstID, err := DataIdentity(first, key)
 	if err != nil {
 		t.Fatal(err)

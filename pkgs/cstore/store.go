@@ -93,7 +93,7 @@ func Open(uri string, opts ...Option) (Store, error) {
 
 // OpenData 根据已打开的配置存储派生业务数据存储。
 // 文件后端使用 rootDir；etcd 后端复用连接，在配置 key 下存储业务数据，
-// 仅在业务 key 不存在时从 rootDir 读取同名文件。连接生命周期由 source 管理。
+// rootDir 作为启动迁移读取同名文件的来源。连接生命周期由 source 管理。
 func OpenData(source Store, rootDir string) (Store, error) {
 	switch s := source.(type) {
 	case *FileStore:
@@ -109,6 +109,21 @@ func OpenData(source Store, rootDir string) (Store, error) {
 	default:
 		return nil, fmt.Errorf("cstore: 不支持派生业务数据存储: %T", source)
 	}
+}
+
+// ReadSource 读取现有后端内容或本地 fallback，不执行回写。
+func ReadSource(ctx context.Context, store Store, key string) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if etcd, ok := store.(*EtcdStore); ok {
+		data, err := etcd.read(ctx, key)
+		if err != nil || data != nil || etcd.fallback == "" {
+			return data, err
+		}
+		return etcd.readFallback(key)
+	}
+	return store.Get(key)
 }
 
 // DataIdentity 标识同一进程中的业务数据文档，不包含凭据或回退目录。

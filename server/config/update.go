@@ -50,12 +50,12 @@ func (m configUpdateMutex) LockContext(ctx context.Context) error {
 // PreparedReload 保留一个已经复核、可以安装的配置候选。
 type PreparedReload struct{ snapshot *Snapshot }
 
-// PreviewStored 读取候选快照，不发布配置或写入迁移结果。
+// PreviewStored 读取候选快照，不发布或写入配置。
 // 外部探活可使用候选，但应用前仍需以实际发布的快照为准。
 func PreviewStored(force bool) (*Snapshot, error) {
 	updateMu.Lock()
 	defer updateMu.Unlock()
-	return readStoredCandidate(force, false)
+	return readStoredCandidate(force)
 }
 
 // ReservePrepared 先复核候选，再保留切换权，不持锁等待正在处理的请求。
@@ -66,7 +66,7 @@ func ReservePrepared(force bool, ready func(*Snapshot) bool) (*Snapshot, *Prepar
 	if preparedReload != nil {
 		return nil, nil, ErrReloadPending
 	}
-	snapshot, err := readStoredCandidate(force, true)
+	snapshot, err := readStoredCandidate(force)
 	if err != nil || snapshot == nil || !ready(snapshot) {
 		return snapshot, nil, err
 	}
@@ -82,7 +82,7 @@ func (p *PreparedReload) Recheck(force bool) (latest *Snapshot, matches bool, er
 	if preparedReload != p {
 		return nil, false, ErrReloadPending
 	}
-	latest, err = readStoredCandidate(force, false)
+	latest, err = readStoredCandidate(force)
 	if err != nil || latest == nil || latest.Revision() != p.snapshot.Revision() {
 		return latest, false, err
 	}
@@ -140,22 +140,22 @@ func UpdateStored(ctx context.Context, baseRevision *string, mutator func(*Snaps
 	return snapshot.Revision(), nil
 }
 
-// StoredAndRunning 返回同一次读取的持久化和运行快照，不写入迁移结果或发布快照。
+// StoredAndRunning 返回同一次读取的持久化和运行快照，不写入配置或发布快照。
 func StoredAndRunning(ctx context.Context) (stored, running *Snapshot, err error) {
 	if err := updateMu.LockContext(ctx); err != nil {
 		return nil, nil, err
 	}
 	defer updateMu.Unlock()
-	stored, err = readSnapshot(ctx, false, "")
+	stored, err = readSnapshot(ctx, "")
 	return stored, Current(), err
 }
 
 // ─── 辅助函数 ───
 
 // readStoredCandidate 读取待安装的已保存配置；未强制且与运行中配置一致时返回 nil。
-func readStoredCandidate(force, saveMigration bool) (*Snapshot, error) {
+func readStoredCandidate(force bool) (*Snapshot, error) {
 	running := Current()
-	snapshot, err := readSnapshot(context.Background(), saveMigration, running.Server.RootDirectory)
+	snapshot, err := readSnapshot(context.Background(), running.Server.RootDirectory)
 	if err != nil || snapshot == nil || !force && reflect.DeepEqual(snapshot, running) {
 		return nil, err
 	}
@@ -168,8 +168,8 @@ func updateSnapshot(ctx context.Context, baseRevision *string, mutator func(*Sna
 		return nil, ErrReloadPending
 	}
 	runtimeSnapshot := Current()
-	// 先比较草稿读取时的原始版本；冲突时不写入配置或迁移结果。
-	base, err := readSnapshot(ctx, baseRevision == nil, "")
+	// 先比较草稿读取时的原始版本；冲突时不写入配置。
+	base, err := readSnapshot(ctx, "")
 	if err != nil {
 		return nil, err
 	}

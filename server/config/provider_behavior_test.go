@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goccy/go-yaml"
 	"github.com/rehiy/libgo/secure"
 
 	"isrvd/pkgs/cstore"
@@ -99,10 +98,10 @@ func TestConfigInitAndProviderHelpers(t *testing.T) {
 	if err != nil || stored == nil || running != snapshot || stored.Revision() == "" {
 		t.Fatalf("StoredAndRunning = %v, %v, %v", stored, running, err)
 	}
-	if _, err := readSnapshot(t.Context(), false, ""); err != nil {
+	if _, err := readSnapshot(t.Context(), ""); err != nil {
 		t.Fatalf("readSnapshot: %v", err)
 	}
-	if _, err := readSnapshot(t.Context(), false, filepath.Join(t.TempDir(), "other-root")); err == nil || !strings.Contains(err.Error(), "基础目录已变更") {
+	if _, err := readSnapshot(t.Context(), filepath.Join(t.TempDir(), "other-root")); err == nil || !strings.Contains(err.Error(), "基础目录已变更") {
 		t.Fatalf("changed root = %v", err)
 	}
 	if got := envOrDefault("ISRVD_CONFIG_MISSING", "fallback"); got != "fallback" {
@@ -260,6 +259,9 @@ server:
 agent:
   model: demo-model
   baseUrl: https://llm.example.invalid
+metrics:
+  hostDisabled: true
+  containersDisabled: false
 members:
   - username: alice
     password: plaintext
@@ -275,9 +277,26 @@ members:
 	if snapshot.Copilot == nil || snapshot.Copilot.Model != "demo-model" {
 		t.Fatalf("Copilot migration = %+v", snapshot.Copilot)
 	}
+	if snapshot.Metrics.HostEnabled || !snapshot.Metrics.ContainersEnabled {
+		t.Fatal("legacy metrics were not migrated")
+	}
 	member := snapshot.Members["alice"]
 	if member == nil || !secure.IsBcrypt(member.Password) {
 		t.Fatalf("password migration = %+v", member)
+	}
+}
+
+func TestReloadDoesNotMigrate(t *testing.T) {
+	file := initFileConfig(t, seedConfig)
+	legacy := []byte(strings.Replace(seedConfig, "version: 2", "version: 1", 1))
+	if err := os.WriteFile(file, legacy, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PreviewStored(true); err == nil {
+		t.Fatal("legacy configuration was accepted on reload")
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != string(legacy) {
+		t.Fatal("reload rewrote legacy configuration")
 	}
 }
 
@@ -299,9 +318,6 @@ func TestMigrationsAndSnapshotValidation(t *testing.T) {
 	}
 	if s, err := cloneSnapshot(nil); err != nil || s == nil || s.Server == nil {
 		t.Fatalf("cloneSnapshot(nil) = %+v, %v", s, err)
-	}
-	if conf, err := migrateSchemaCheck(); err != nil || !conf {
-		t.Fatalf("migrateSchema = %v, %v", conf, err)
 	}
 	for _, tt := range []struct {
 		name, value string
@@ -384,51 +400,6 @@ func TestMigrationsAndSnapshotValidation(t *testing.T) {
 	if err := validateSnapshot(withNils); err != nil || len(withNils.Members) != 0 || len(withNils.Docker.Registries) != 1 {
 		t.Fatalf("nil cleanup = %+v, %v", withNils, err)
 	}
-}
-
-func migrateSchemaCheck() (bool, error) {
-	conf := &Config{}
-	if !migrateSchema(conf, nil) || conf.Schema.Version != schema.Version {
-		return false, errors.New("schema migration failed")
-	}
-	if migrateSchema(conf, nil) {
-		return false, errors.New("schema migration was not idempotent")
-	}
-	conf = &Config{Schema: &SchemaConfig{Version: 1}}
-	if !migrateSchema(conf, nil) {
-		return false, errors.New("legacy schema was not migrated")
-	}
-	if !migrateJWTSecret(&Config{}, nil) {
-		return false, errors.New("JWT secret was not generated")
-	}
-	if !migratePasswords(&Config{Members: []*MemberConfig{{Username: "a", Password: "plaintext"}}}, nil) {
-		return false, errors.New("plaintext password was not migrated")
-	}
-	hashed, err := secure.BcryptHash("plaintext")
-	if err != nil {
-		return false, err
-	}
-	if migratePasswords(&Config{Members: []*MemberConfig{{Username: "a", Password: hashed}}}, nil) {
-		return false, errors.New("bcrypt password was migrated again")
-	}
-	data, _ := yaml.Marshal(map[string]any{"server": map[string]any{"proxyHeaderName": "X-User"}})
-	if !migrateTHA(&Config{}, data) {
-		return false, errors.New("THA migration failed")
-	}
-	if migrateTHA(&Config{THA: &THAConfig{}}, data) {
-		return false, errors.New("existing THA was overwritten")
-	}
-	agentData, _ := yaml.Marshal(map[string]any{"agent": map[string]any{"model": "demo"}})
-	if !migrateCopilot(&Config{}, agentData) {
-		return false, errors.New("Copilot migration failed")
-	}
-	if migrateCopilot(&Config{}, nil) {
-		return false, errors.New("missing agent section was migrated")
-	}
-	metricsData, _ := yaml.Marshal(map[string]any{"metrics": map[string]any{"hostDisabled": true}})
-	conf = &Config{Metrics: &MetricsConfig{}}
-	_ = migrateMetrics(conf, metricsData)
-	return true, nil
 }
 
 func TestClusterEnvironmentValidation(t *testing.T) {

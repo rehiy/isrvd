@@ -9,6 +9,8 @@ SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 INSTALL_DIR="/usr/local/isrvd"
 DOCKER_NETWORK="sdnet"
 DATA_DIR="/srv/isrvd"
+MAIN_CONFIG_NAME="isrvd.yml"
+LEGACY_CONFIG_NAME="conf/$MAIN_CONFIG_NAME"
 PREFER_LEGACY_CONFIG=false
 INSTALLER_LABEL="io.isrvd.installer"
 SERVICE_AREA="auto"
@@ -169,8 +171,8 @@ parse_options() {
 
 # 未指定 --data 且仅旧默认目录 /srv/data 有主配置时沿用它。
 default_data_dir() {
-    if [ ! -e "$DATA_DIR/isrvd.yml" ] && [ ! -e "$DATA_DIR/conf/isrvd.yml" ] &&
-        { [ -f /srv/data/isrvd.yml ] || [ -f /srv/data/conf/isrvd.yml ]; }; then
+    if [ ! -e "$DATA_DIR/$MAIN_CONFIG_NAME" ] && [ ! -e "$DATA_DIR/$LEGACY_CONFIG_NAME" ] &&
+        { [ -f "/srv/data/$MAIN_CONFIG_NAME" ] || [ -f "/srv/data/$LEGACY_CONFIG_NAME" ]; }; then
         echo "[info] Reusing existing data directory: /srv/data" >&2
         printf '%s' /srv/data
     else
@@ -188,7 +190,7 @@ resolve_data_dir() {
     [[ "$data" != "$install_dir" && "$data" != "$install_dir/"* && "$install_dir" != "$data/"* ]] \
         || fail "Data directory must not overlap the installation directory"
     [ ! -e "$data" ] || [ -d "$data" ] || fail "Data path is not a directory"
-    paths=("$data/"{isrvd.yml,conf/isrvd.yml,caddy,caddy/caddy.json,caddy/config,etcd,apisix/apisix.yaml,apisix/conf,apisix/cert,apisix/logs})
+    paths=("$data/"{"$MAIN_CONFIG_NAME","$LEGACY_CONFIG_NAME",caddy,caddy/caddy.json,caddy/config,etcd,apisix/apisix.yaml,apisix/conf,apisix/cert,apisix/logs})
     resolved=$(realpath -m -- "${paths[@]}") || fail "Cannot resolve managed data paths"
     [ "$resolved" = "$(printf '%s\n' "${paths[@]}")" ] || fail "Managed data paths must not be redirected by symbolic links"
     DATA_DIR="$data"
@@ -320,11 +322,11 @@ restore_portmap_publish() {
 }
 
 data_config_path() {
-    if [ "$MIGRATE_MAIN_CONFIG" = false ] && [ -f "$DATA_DIR/conf/isrvd.yml" ] &&
-        { [ "$PREFER_LEGACY_CONFIG" = true ] || [ ! -f "$DATA_DIR/isrvd.yml" ]; }; then
-        printf '%s' conf/isrvd.yml
+    if [ "$MIGRATE_MAIN_CONFIG" = false ] && [ -f "$DATA_DIR/$LEGACY_CONFIG_NAME" ] &&
+        { [ "$PREFER_LEGACY_CONFIG" = true ] || [ ! -f "$DATA_DIR/$MAIN_CONFIG_NAME" ]; }; then
+        printf '%s' "$LEGACY_CONFIG_NAME"
     else
-        printf '%s' isrvd.yml
+        printf '%s' "$MAIN_CONFIG_NAME"
     fi
 }
 
@@ -343,7 +345,7 @@ run_isrvd_container() {
         environment+=(-e "$EXTERNAL_MAIN_CONFIG")
     elif [ -f "$DATA_DIR/$config" ]; then
         case "$IMAGE_CONFIG" in
-            ISRVD_CONFIG=/data/isrvd.yml|ISRVD_CONFIG=/data/conf/isrvd.yml)
+            "ISRVD_CONFIG=/data/$MAIN_CONFIG_NAME"|"ISRVD_CONFIG=/data/$LEGACY_CONFIG_NAME")
                 environment+=(-e "ISRVD_CONFIG=/data/$config")
                 ;;
         esac
@@ -442,8 +444,8 @@ update() {
                 DEPLOYMENT_ENV+=("$entry")
                 ;;
             ISRVD_CENTER_URL=*|ISRVD_NODE_TOKEN=*) DEPLOYMENT_ENV+=("$entry") ;;
-            ISRVD_CONFIG=/data/conf/isrvd.yml) PREFER_LEGACY_CONFIG=true ;;
-            ISRVD_CONFIG=/data/isrvd.yml|ISRVD_CONFIG=) ;;
+            "ISRVD_CONFIG=/data/$LEGACY_CONFIG_NAME") PREFER_LEGACY_CONFIG=true ;;
+            "ISRVD_CONFIG=/data/$MAIN_CONFIG_NAME"|ISRVD_CONFIG=) ;;
             ISRVD_CONFIG=*) EXTERNAL_MAIN_CONFIG="$entry" ;;
         esac
     done <<< "$environment"
@@ -593,13 +595,13 @@ main() {
 # ------------------------------------------
 
 needs_main_config_migration() {
-    [ -z "$EXTERNAL_MAIN_CONFIG" ] && [ "$IMAGE_CONFIG" = ISRVD_CONFIG=/data/isrvd.yml ] &&
-        [ -e "$DATA_DIR/conf/isrvd.yml" ]
+    [ -z "$EXTERNAL_MAIN_CONFIG" ] && [ "$IMAGE_CONFIG" = "ISRVD_CONFIG=/data/$MAIN_CONFIG_NAME" ] &&
+        [ -e "$DATA_DIR/$LEGACY_CONFIG_NAME" ]
 }
 
 # Standalone installer: keep these file operations in sync with isrvd-system.sh.
 plan_main_config_migration() {
-    local legacy="$DATA_DIR/conf/isrvd.yml" target="$DATA_DIR/isrvd.yml"
+    local legacy="$DATA_DIR/$LEGACY_CONFIG_NAME" target="$DATA_DIR/$MAIN_CONFIG_NAME"
     [ -f "$legacy" ] && [ ! -L "$legacy" ] || fail "Expected a regular config file: $legacy"
     if [ -e "$target" ] && { [ ! -f "$target" ] || [ -L "$target" ] || ! cmp -s -- "$legacy" "$target"; }; then
         fail "Main configs differ or $target is invalid; resolve $legacy and $target before continuing"
@@ -608,7 +610,7 @@ plan_main_config_migration() {
 }
 
 stage_main_config() {
-    local legacy="$DATA_DIR/conf/isrvd.yml" target="$DATA_DIR/isrvd.yml" tmp
+    local legacy="$DATA_DIR/$LEGACY_CONFIG_NAME" target="$DATA_DIR/$MAIN_CONFIG_NAME" tmp
     [ -f "$legacy" ] && [ ! -L "$legacy" ] || return 1
     if [ -e "$target" ]; then
         [ -f "$target" ] && [ ! -L "$target" ] && cmp -s -- "$legacy" "$target" || return 1
@@ -627,14 +629,14 @@ stage_main_config() {
 }
 
 archive_main_config() {
-    local legacy="$DATA_DIR/conf/isrvd.yml"
+    local legacy="$DATA_DIR/$LEGACY_CONFIG_NAME"
     MAIN_CONFIG_ARCHIVE=$(mktemp "$legacy.migrated.XXXXXX") || return 1
     mv -fT -- "$legacy" "$MAIN_CONFIG_ARCHIVE" && chmod 600 "$MAIN_CONFIG_ARCHIVE" || return 1
     echo "[info] Migrated main configuration; backup: $MAIN_CONFIG_ARCHIVE"
 }
 
 rollback_main_config() {
-    local legacy="$DATA_DIR/conf/isrvd.yml" target="$DATA_DIR/isrvd.yml" tmp
+    local legacy="$DATA_DIR/$LEGACY_CONFIG_NAME" target="$DATA_DIR/$MAIN_CONFIG_NAME" tmp
     if [ -n "$MAIN_CONFIG_ARCHIVE" ]; then
         if [ -e "$legacy" ]; then
             rm -f -- "$MAIN_CONFIG_ARCHIVE" || return 1

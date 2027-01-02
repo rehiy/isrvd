@@ -280,14 +280,16 @@ ISRVD_CONFIG=/data/isrvd.yml ./isrvd
 etcdctl put /isrvd/config "$(cat /data/isrvd.yml)"
 ISRVD_CONFIG="etcd://user:pass@127.0.0.1:2379/isrvd/config?scheme=http&timeout=5s" ./isrvd
 
-# when the etcd key is missing, initialize from the fallback YAML and write it to etcd
+# at startup, if the etcd key is missing, initialize from the fallback YAML
 ISRVD_CONFIG="etcd://127.0.0.1:2379/isrvd/config?fallback=/data/isrvd.yml" ./isrvd
 
 # full etcd config example
 # etcd://user:pass@host1:2379,host2:2379/key?scheme=http&timeout=5s&fallback=/path/config.yml
 ```
 
-**etcd** credentials are optional and can also be supplied or overridden with `ETCD_USERNAME` / `ETCD_PASSWORD`. A PUT on the config key makes isrvd reload the config, registry and business services; a DELETE is only logged and does not reload. Business data such as scheduled tasks, remote hosts/credentials and the node list is also stored in etcd (keys such as `<config key>/cron.yml`, `webssh-host.yml`, `webssh-cred.yml` and `node-list.yml`); when a business-data key is absent, isrvd imports the file of the same name under `rootDirectory`. Subsequent reads and writes use etcd; local source files remain as import copies. Audit and monitoring logs are written to local disk. Saving the local YAML through the system config API also triggers a reload immediately; editing the YAML on disk directly requires `SIGHUP` or a process restart. The system config API exposes `server.rootDirectory` as read-only, and a hot reload that changes it is rejected to keep the running runtime consistent. Change it in YAML or etcd and restart isrvd to apply it.
+Docker images initialize only the managed `/data/isrvd.yml` (or the legacy `/data/conf/isrvd.yml`). Supply custom configuration and etcd fallback files yourself. With an external configuration source, ensure the APISIX Admin Key matches the iSrvd configuration.
+
+**etcd** credentials are optional and can also be supplied or overridden with `ETCD_USERNAME` / `ETCD_PASSWORD`. A PUT on the config key makes isrvd reload the config, registry and business services; a DELETE is only logged and does not reload. Business data such as scheduled tasks, remote hosts/credentials and the node list is also stored in etcd (keys such as `<config key>/cron-list.yml`, `remote-host.yml`, `remote-cred.yml` and `node-list.yml`); when a business-data key is absent, isrvd imports the file of the same name under `rootDirectory`. Subsequent reads and writes use etcd; local source files remain as import copies. Audit and monitoring logs are written to local disk. Saving the local YAML through the system config API also triggers a reload immediately; editing the YAML on disk directly requires `SIGHUP` or a process restart. The system config API exposes `server.rootDirectory` as read-only, and a hot reload that changes it is rejected to keep the running runtime consistent. Change it in YAML or etcd and restart isrvd to apply it.
 
 ### Config Items
 

@@ -9,6 +9,7 @@ import (
 	"github.com/rehiy/libgo/logman"
 
 	"isrvd/pkgs/cstore"
+	"isrvd/server/migrate"
 )
 
 // ReloadCh 配置变更通知通道，存储变更时触发服务重载
@@ -44,12 +45,23 @@ func Init() error {
 		return err
 	}
 
-	document = cstore.NewDocument(store, storeKey)
-
 	logman.Info("load config")
-	snapshot, err := readSnapshot(context.Background(), true, "")
-	if err != nil {
+	var snapshot *Snapshot
+	ctx := context.Background()
+	document, err = migrate.Config(ctx, store, storeKey, SchemaVersion, func(data []byte) error {
+		var err error
+		snapshot, err = decodeSnapshot(data)
 		return err
+	})
+	if err != nil {
+		_ = store.Close()
+		return err
+	}
+	if snapshot != nil {
+		if err := migrate.Data(ctx, store, snapshot.Server.RootDirectory, snapshot.Docker.ContainerRoot, snapshot.Server.DataSecret); err != nil {
+			_ = store.Close()
+			return err
+		}
 	}
 	Publish(snapshot)
 
@@ -71,7 +83,7 @@ func Close() error {
 	return nil
 }
 
-// OpenData 按当前数据目录派生业务数据存储，后端选择与迁移由 cstore 负责。
+// OpenData 按当前数据目录派生业务数据存储，后端选择由 cstore 负责。
 func OpenData[T any](file string) (*cstore.TypedStore[T], error) {
 	return OpenDataAt[T](file, Current().Server.RootDirectory)
 }

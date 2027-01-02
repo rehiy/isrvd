@@ -32,10 +32,13 @@ install_default "$DEFAULTS_DIR/apisix.yaml" "$APISIX_CONF"
 # 随机生成密钥（仅首次生成配置时替换占位符）
 # ------------------------------------------
 
+config_files=("$APISIX_CONF")
+[ -z "$ISRVD_LOCAL_CONFIG" ] || config_files+=("$ISRVD_LOCAL_CONFIG")
+
 replace_placeholder() {
     local placeholder="$1"
     local value="$2"
-    for file in "$ISRVD_LOCAL_CONFIG" "$APISIX_CONF"; do
+    for file in "${config_files[@]}"; do
         if grep -q "$placeholder" "$file" 2>/dev/null; then
             sed -i "s/$placeholder/$value/g" "$file"
             echo "[init] Replaced $placeholder in $(basename "$file")"
@@ -44,14 +47,14 @@ replace_placeholder() {
 }
 
 # 生成随机 Apisix Admin Key（32 位十六进制）
-if grep -q '__APISIX_ADMIN_KEY__' "$ISRVD_LOCAL_CONFIG" "$APISIX_CONF" 2>/dev/null; then
+if grep -q '__APISIX_ADMIN_KEY__' "${config_files[@]}" 2>/dev/null; then
     APISIX_ADMIN_KEY=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
     replace_placeholder '__APISIX_ADMIN_KEY__' "$APISIX_ADMIN_KEY"
     echo "[init] Generated random Apisix admin key"
 fi
 
 for dir in conf cert logs; do
-    target="/data/apisix/$dir"
+    target="$APISIX_DIR/$dir"
     mkdir -p "$target"
     if [ ! -L "/usr/local/apisix/$dir" ]; then
         if [ -d "/usr/local/apisix/$dir" ]; then
@@ -61,7 +64,7 @@ for dir in conf cert logs; do
         ln -s "$target" "/usr/local/apisix/$dir"
     fi
 done
-ln -sf "$APISIX_CONF" /data/apisix/conf/config.yaml
+ln -sf "$APISIX_CONF" "$APISIX_DIR/conf/config.yaml"
 chmod 600 "$APISIX_CONF"
 
 # ------------------------------------------

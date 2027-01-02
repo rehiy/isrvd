@@ -13,12 +13,15 @@ set -euo pipefail
 
 SERVICE_NAME="isrvd"
 INSTALL_DIR="/usr/local/isrvd"
-CONFIG_FILE="$INSTALL_DIR/config.yml"
+INSTALL_CONFIG_FILE="$INSTALL_DIR/config.yml"
+CONFIG_FILE="$INSTALL_CONFIG_FILE"
 BIN_LINK="/usr/local/bin/isrvd"
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 ROLE_DIR="/etc/systemd/system/${SERVICE_NAME}.service.d"
 ROLE_FILE="$ROLE_DIR/installer.conf"
 DATA_DIR="/srv/isrvd"
+MAIN_CONFIG_NAME="isrvd.yml"
+LEGACY_CONFIG_NAME="conf/$MAIN_CONFIG_NAME"
 
 SERVICE_AREA="auto"
 SYSTEM_COMPONENTS=""
@@ -158,8 +161,8 @@ parse_options() {
 
 # 未指定 --data 且仅旧默认目录 /srv/data 有主配置时沿用它。
 default_data_dir() {
-    if [ ! -e "$DATA_DIR/isrvd.yml" ] && [ ! -e "$DATA_DIR/conf/isrvd.yml" ] &&
-        { [ -f /srv/data/isrvd.yml ] || [ -f /srv/data/conf/isrvd.yml ]; }; then
+    if [ ! -e "$DATA_DIR/$MAIN_CONFIG_NAME" ] && [ ! -e "$DATA_DIR/$LEGACY_CONFIG_NAME" ] &&
+        { [ -f "/srv/data/$MAIN_CONFIG_NAME" ] || [ -f "/srv/data/$LEGACY_CONFIG_NAME" ]; }; then
         echo "[info] Reusing existing data directory: /srv/data" >&2
         printf '%s' /srv/data
     else
@@ -407,7 +410,7 @@ install_binary() {
     if has_docker && container_exists "$SERVICE_NAME"; then
         fail "Docker deployment already installed; uninstall before switching deployments"
     fi
-    if [ -e "$DATA_DIR/conf/isrvd.yml" ]; then
+    if [ -e "$DATA_DIR/$LEGACY_CONFIG_NAME" ]; then
         plan_main_config_migration
     fi
     prepare_component_credentials
@@ -470,7 +473,7 @@ stage_update() {
     cp -p -- "$CONFIG_FILE" "$UPDATE_DIR/old/config.yml"
     if [ "$MIGRATE_MAIN_CONFIG" = true ]; then
         cp -p -- "$SERVICE_FILE" "$UPDATE_DIR/old/service"
-        cp -pP -- "$INSTALL_DIR/config.yml" "$UPDATE_DIR/old/config-link"
+        cp -pP -- "$INSTALL_CONFIG_FILE" "$UPDATE_DIR/old/config-link"
     fi
     if [ -e "$BIN_LINK" ] || [ -L "$BIN_LINK" ]; then
         [ -f "$BIN_LINK" ] || [ -L "$BIN_LINK" ] || fail "Unexpected binary link path: $BIN_LINK"
@@ -491,7 +494,7 @@ rollback_update() {
     done
     if [ "$MIGRATE_MAIN_CONFIG" = true ]; then
         cp -p -- "$UPDATE_DIR/old/service" "$SERVICE_FILE" &&
-            cp -pP --remove-destination -- "$UPDATE_DIR/old/config-link" "$INSTALL_DIR/config.yml" &&
+            cp -pP --remove-destination -- "$UPDATE_DIR/old/config-link" "$INSTALL_CONFIG_FILE" &&
             systemctl daemon-reload || failed=1
         if [ "$failed" -eq 0 ]; then rollback_main_config || failed=1; fi
     else
@@ -532,7 +535,7 @@ update_binary() {
     [ -d "$INSTALL_DIR" ] || fail "Not installed; use install first"
     discover_binary_data
     discover_components
-    if [ "$CONFIG_FILE" = "$DATA_DIR/conf/isrvd.yml" ]; then
+    if [ "$CONFIG_FILE" = "$DATA_DIR/$LEGACY_CONFIG_NAME" ]; then
         plan_update_main_config
     fi
     resolve_release
@@ -646,7 +649,7 @@ set_component_data_dir() {
     local data resolved paths
     resolve_data_dir "$1"
     data="$DATA_DIR"
-    paths=("$data/"{isrvd.yml,conf/isrvd.yml,etcd,caddy,caddy/caddy.json,caddy/config,apisix/apisix.yaml,apisix/conf,apisix/cert,apisix/logs})
+    paths=("$data/"{"$MAIN_CONFIG_NAME","$LEGACY_CONFIG_NAME",etcd,caddy,caddy/caddy.json,caddy/config,apisix/apisix.yaml,apisix/conf,apisix/cert,apisix/logs})
     resolved=$(realpath -m -- "${paths[@]}") || fail "Cannot resolve component data paths"
     [ "$resolved" = "$(printf '%s\n' "${paths[@]}")" ] || fail "Component data paths must not be redirected by symbolic links"
 }
@@ -654,7 +657,7 @@ set_component_data_dir() {
 restore_component_data_dir() {
     local container component mount destination suffix mode writable source root common=""
     local mounts=()
-    [ "$CONFIG_FILE" = "$INSTALL_DIR/config.yml" ] || common="$DATA_DIR"
+    [ "$CONFIG_FILE" = "$INSTALL_CONFIG_FILE" ] || common="$DATA_DIR"
     for container in "${COMPONENT_CONTAINERS[@]}"; do
         component="${container#isrvd-}"
         component="${component%-update-backup}"
@@ -789,29 +792,29 @@ EOF
 install_data_config() {
     local target
     set_component_data_dir "$DATA_DIR"
-    target="$DATA_DIR/isrvd.yml"
+    target="$DATA_DIR/$MAIN_CONFIG_NAME"
     mkdir -p "$DATA_DIR"
     if [ -e "$target" ]; then
         [ -f "$target" ] && [ ! -L "$target" ] || fail "Expected a regular config file: $target"
-        rm -f "$INSTALL_DIR/config.yml"
+        rm -f "$INSTALL_CONFIG_FILE"
     else
-        mv "$INSTALL_DIR/config.yml" "$target"
+        mv "$INSTALL_CONFIG_FILE" "$target"
     fi
     chmod 600 "$target"
-    ln -s "$target" "$INSTALL_DIR/config.yml"
+    ln -s "$target" "$INSTALL_CONFIG_FILE"
     CONFIG_FILE="$target"
 }
 
 discover_binary_data() {
-    local legacy="$INSTALL_DIR/config.yml" target root
+    local legacy="$INSTALL_CONFIG_FILE" target root
     if [ -L "$legacy" ]; then
         target=$(realpath -e -- "$legacy") || fail "Cannot resolve installed configuration"
-        [[ "$target" = */isrvd.yml ]] || fail "Unexpected installed configuration link"
-        root="${target%/isrvd.yml}"
+        [[ "$target" = */"$MAIN_CONFIG_NAME" ]] || fail "Unexpected installed configuration link"
+        root="${target%/"$MAIN_CONFIG_NAME"}"
         # 自定义数据目录本身也可以叫 conf。由已安装服务的工作目录区分两种布局。
-        if [[ "$root" = */conf ]] &&
+        if [[ "$target" = */"$LEGACY_CONFIG_NAME" ]] &&
             ! { [ -f "$SERVICE_FILE" ] && grep -Fxq -- "$(systemd_working_directory "$root")" "$SERVICE_FILE"; }; then
-            root="${root%/conf}"
+            root="${target%/"$LEGACY_CONFIG_NAME"}"
         fi
         set_component_data_dir "$root"
         CONFIG_FILE="$target"
@@ -1074,7 +1077,7 @@ uninstall() {
     discover_binary_data
     discover_components uninstall
     if [ -f "$SERVICE_FILE" ]; then service_stop; fi
-    if [ "$CONFIG_FILE" = "$INSTALL_DIR/config.yml" ] && [ -f "$CONFIG_FILE" ] && [ ! -L "$CONFIG_FILE" ]; then
+    if [ "$CONFIG_FILE" = "$INSTALL_CONFIG_FILE" ] && [ -f "$CONFIG_FILE" ] && [ ! -L "$CONFIG_FILE" ]; then
         preserve_legacy_config
     fi
     if has_docker; then
@@ -1192,7 +1195,7 @@ main() {
 # ------------------------------------------
 
 plan_main_config_migration() {
-    local legacy="$DATA_DIR/conf/isrvd.yml" target="$DATA_DIR/isrvd.yml"
+    local legacy="$DATA_DIR/$LEGACY_CONFIG_NAME" target="$DATA_DIR/$MAIN_CONFIG_NAME"
     [ -f "$legacy" ] && [ ! -L "$legacy" ] || fail "Expected a regular config file: $legacy"
     if [ -e "$target" ] && { [ ! -f "$target" ] || [ -L "$target" ] || ! cmp -s -- "$legacy" "$target"; }; then
         fail "Main configs differ or $target is invalid; resolve $legacy and $target before continuing"
@@ -1220,7 +1223,7 @@ plan_update_main_config() {
 }
 
 stage_main_config() {
-    local legacy="$DATA_DIR/conf/isrvd.yml" target="$DATA_DIR/isrvd.yml" tmp
+    local legacy="$DATA_DIR/$LEGACY_CONFIG_NAME" target="$DATA_DIR/$MAIN_CONFIG_NAME" tmp
     [ -f "$legacy" ] && [ ! -L "$legacy" ] || return 1
     if [ -e "$target" ]; then
         [ -f "$target" ] && [ ! -L "$target" ] && cmp -s -- "$legacy" "$target" || return 1
@@ -1239,14 +1242,14 @@ stage_main_config() {
 }
 
 archive_main_config() {
-    local legacy="$DATA_DIR/conf/isrvd.yml"
+    local legacy="$DATA_DIR/$LEGACY_CONFIG_NAME"
     MAIN_CONFIG_ARCHIVE=$(mktemp "$legacy.migrated.XXXXXX") || return 1
     mv -fT -- "$legacy" "$MAIN_CONFIG_ARCHIVE" && chmod 600 "$MAIN_CONFIG_ARCHIVE" || return 1
     echo "[info] Migrated main configuration; backup: $MAIN_CONFIG_ARCHIVE"
 }
 
 rollback_main_config() {
-    local legacy="$DATA_DIR/conf/isrvd.yml" target="$DATA_DIR/isrvd.yml" tmp
+    local legacy="$DATA_DIR/$LEGACY_CONFIG_NAME" target="$DATA_DIR/$MAIN_CONFIG_NAME" tmp
     if [ -n "$MAIN_CONFIG_ARCHIVE" ]; then
         if [ -e "$legacy" ]; then
             rm -f -- "$MAIN_CONFIG_ARCHIVE" || return 1
@@ -1268,7 +1271,7 @@ rollback_main_config() {
 }
 
 switch_service_config() {
-    local target="$DATA_DIR/isrvd.yml" old_line new_line tmp
+    local target="$DATA_DIR/$MAIN_CONFIG_NAME" old_line new_line tmp
     old_line=$(systemd_environment "ISRVD_CONFIG=$CONFIG_FILE")
     new_line=$(systemd_environment "ISRVD_CONFIG=$target")
     tmp=$(mktemp "$(dirname "$SERVICE_FILE")/.isrvd-unit.XXXXXX")
@@ -1282,13 +1285,13 @@ switch_service_config() {
         fail "Installed configuration source changed before migration"
     fi
     mv -fT -- "$tmp" "$SERVICE_FILE"
-    ln -sfnT -- "$target" "$INSTALL_DIR/config.yml"
+    ln -sfnT -- "$target" "$INSTALL_CONFIG_FILE"
     CONFIG_FILE="$target"
     systemctl daemon-reload
 }
 
 preserve_legacy_config() {
-    local target="$DATA_DIR/isrvd.yml"
+    local target="$DATA_DIR/$MAIN_CONFIG_NAME"
     set_component_data_dir "$DATA_DIR"
     [ ! -e "$target" ] && [ ! -L "$target" ] || fail "Refusing to overwrite preserved configuration: $target"
     mkdir -p "$DATA_DIR"

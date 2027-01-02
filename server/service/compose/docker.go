@@ -224,7 +224,7 @@ func (s *Service) dockerServicesCreate(ctx context.Context, specs []compose.Dock
 // 优先查文件和标签；两者均未命中时，把 name 当容器名 inspect 并读取其 project 标签。
 func (s *Service) dockerProjectName(ctx context.Context, name, root string) string {
 	if root != "" {
-		if _, err := os.Stat(filepath.Join(root, name, "compose.yml")); err == nil {
+		if _, err := os.Stat(filepath.Join(root, name, compose.ComposeFileName)); err == nil {
 			return name
 		}
 	}

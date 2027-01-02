@@ -183,7 +183,7 @@ func (s *Service) historyProjectName(ctx context.Context, target, name string) (
 	return name, nil
 }
 
-// 调用方持有 historyMu；旧记录只在项目历史文件不存在时复制，不删除源数据。
+// 调用方持有 historyMu；读取项目历史索引及独立版本文件。
 func (s *Service) historyStore(ctx context.Context, target, name string) (*cstore.TypedStore[[]HistoryRecord], []HistoryRecord, error) {
 	if err := compose.ProjectNameValidate(name); err != nil {
 		return nil, nil, err
@@ -205,24 +205,9 @@ func (s *Service) historyStore(ctx context.Context, target, name string) (*cstor
 	if err != nil {
 		return nil, nil, err
 	}
-	migrate := false
-	if _, err := os.Lstat(filepath.Join(dir, file)); errors.Is(err, os.ErrNotExist) {
-		legacy, err := config.OpenData[[]HistoryRecord](historyKey(target, name))
-		if err != nil {
-			return nil, nil, err
-		}
-		records, err = legacy.Get(ctx)
-		if err != nil {
-			return nil, nil, err
-		}
-		migrate = len(records) > 0
-	} else if err != nil {
-		return nil, nil, err
-	}
 	for i := range records {
-		if records[i].Snapshot != "" {
-			migrate = true
-		} else if records[i].HasSnapshot {
+		records[i].Snapshot = ""
+		if records[i].HasSnapshot {
 			_, stored, err := s.historyVersionStore(ctx, target, name, records[i].ID)
 			if err != nil {
 				logman.Warn("Compose history version unavailable", "name", name, "id", records[i].ID, "error", err)
@@ -233,11 +218,6 @@ func (s *Service) historyStore(ctx context.Context, target, name string) (*cstor
 			}
 		}
 		records[i].HasSnapshot = records[i].Snapshot != ""
-	}
-	if migrate {
-		if err := s.historySave(ctx, store, target, name, records); err != nil {
-			return nil, nil, err
-		}
 	}
 	return store, records, nil
 }

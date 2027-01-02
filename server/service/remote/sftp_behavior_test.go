@@ -293,7 +293,7 @@ func TestSSHFakeRejectsUnsupportedChannel(t *testing.T) {
 	_ = channel.Close()
 }
 
-func TestWebsshNewServiceReloadsEncryptedStore(t *testing.T) {
+func TestNewServiceMigratesEncryptedStore(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "config.yml")
 	content := fmt.Sprintf(`schema:
@@ -326,6 +326,21 @@ server:
 	if _, err := service.HostCreate(context.Background(), &HostUpsertRequest{Name: "local", Addr: "127.0.0.1:22", User: "tester", Password: "secret"}); err != nil {
 		t.Fatal(err)
 	}
+	for _, name := range []string{"host.yml", "cred.yml"} {
+		if err := os.Rename(filepath.Join(dir, "remote-"+name), filepath.Join(dir, "webssh-"+name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 运行期重新构造服务不触发迁移。
+	if before, err := NewService(); err != nil || len(before.HostList()) != 0 || len(before.CredentialList()) != 0 {
+		t.Fatal("运行期迁移了旧数据")
+	}
+	if err := config.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Init(); err != nil {
+		t.Fatal(err)
+	}
 	reloaded, err := NewService()
 	if err != nil {
 		t.Fatalf("NewService(reload): %v", err)
@@ -335,6 +350,19 @@ server:
 	}
 	if opt, err := reloaded.hostOption(reloaded.HostList()[0].ID); err != nil || opt.Password != "secret" {
 		t.Fatalf("decrypted password = %+v, %v", opt, err)
+	}
+	if cred := reloaded.CredentialInspect(reloaded.CredentialList()[0].ID); cred == nil || cred.Password != "secret" {
+		t.Fatal("migrated credential failed to decrypt")
+	}
+	for _, name := range []string{"host.yml", "cred.yml"} {
+		old, err := os.ReadFile(filepath.Join(dir, "webssh-"+name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		current, err := os.ReadFile(filepath.Join(dir, "remote-"+name))
+		if err != nil || string(old) != string(current) {
+			t.Fatalf("encrypted %s was changed: %v", name, err)
+		}
 	}
 }
 

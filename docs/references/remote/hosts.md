@@ -1,7 +1,7 @@
 # 远程主机管理 API
 
 > 远程管理模块支持通过浏览器直接连接 SSH 或 RDP 主机，提供可复用认证凭据管理、主机配置管理（支持凭据复用、密码和私钥认证）和 WebSocket 终端会话。
-> 主机配置独立存储于 `{rootDirectory}/webssh-host.yml`，认证凭据独立存储于 `{rootDirectory}/webssh-cred.yml`，均不写入主配置文件；配置位于 etcd 时使用 `<配置 key>/<文件名>`，key 缺失时自动导入本地同名文件。
+> 主机配置独立存储于 `{rootDirectory}/remote-host.yml`，认证凭据独立存储于 `{rootDirectory}/remote-cred.yml`，均不写入主配置文件；配置位于 etcd 时使用 `<配置 key>/<文件名>`，key 缺失时自动导入本地同名文件。
 > `password`、`privateKey` 加密落盘，密钥由 `server.dataSecret` 派生。务必备份配置中的 `dataSecret`，不要手动删除或重置，否则已有密文无法解密，远程管理服务可能无法初始化。
 >
 > 存储文件名与密钥派生标识保持不变，以便升级后继续读取现有凭据和主机配置。

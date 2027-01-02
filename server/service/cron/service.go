@@ -90,23 +90,12 @@ func NewService(parent context.Context, snapshot *config.Snapshot, dockerRaw *do
 		failureNotify: notify.JobFailureNotifier(snapshot.Notify),
 	}
 
-	// 从 cron.yml 加载任务
+	// 从 cron-list.yml 加载任务
 	jobs, err := s.store.JobLoad(s.ctx)
 	if err != nil {
 		logger.Warn("Load cron jobs failed", "error", err)
 	}
-	migrated := false
 	for _, job := range jobs {
-		if job.Type == "DOCKER" {
-			switch {
-			case job.Container != "":
-				job.Type = "DOCKER_CTR"
-				migrated = true
-			case job.Image != "":
-				job.Type = "DOCKER_TMP"
-				migrated = true
-			}
-		}
 		if err := s.validateJob(job); err != nil {
 			logger.Warn("Skip invalid cron job", "error", err)
 			if job != nil {
@@ -123,11 +112,6 @@ func NewService(parent context.Context, snapshot *config.Snapshot, dockerRaw *do
 			if err := s.register(job); err != nil {
 				logger.Warn("Cron job register failed", "id", job.ID, "name", job.Name, "error", err)
 			}
-		}
-	}
-	if migrated {
-		if err := s.store.JobSave(s.ctx, jobs); err != nil {
-			logger.Warn("Cron legacy job migration save failed", "error", err)
 		}
 	}
 
@@ -462,7 +446,7 @@ func (s *Service) unregister(id string) {
 	}
 }
 
-// persist 将当前 jobs 及加载时被跳过的任务持久化到 cron.yml（调用前须持有锁）
+// persist 将当前 jobs 及加载时被跳过的任务持久化到 cron-list.yml（调用前须持有锁）
 func (s *Service) persist(ctx context.Context) error {
 	jobs := slices.AppendSeq(make([]*Job, 0, len(s.jobs)+len(s.skipped)), maps.Values(s.jobs))
 	jobs = append(jobs, s.skipped...)

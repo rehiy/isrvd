@@ -85,6 +85,11 @@ public/**
 !public/openapi/index.html
 storage/
 cron.yml
+cron-list.yml
+remote-host.yml
+remote-cred.yml
+webssh-host.yml
+webssh-cred.yml
 pids/
 *.pid
 *.seed

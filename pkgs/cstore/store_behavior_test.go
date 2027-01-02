@@ -306,38 +306,32 @@ func TestEtcdStoreReadWriteAndFallback(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "nodes.yml"), []byte("imported"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if data, err := store.Get("nodes.yml"); err != nil || string(data) != "imported" {
-		t.Fatalf("fallback import = %q, %v", data, err)
+	txns := f.txns
+	if data, err := store.Get("nodes.yml"); err != nil || data != nil {
+		t.Fatalf("runtime read = %q, %v", data, err)
 	}
-	if f.txns == 0 {
-		t.Fatal("fallback was not written back through a transaction")
+	if data, err := ReadSource(t.Context(), store, "nodes.yml"); err != nil || string(data) != "imported" {
+		t.Fatalf("migration source = %q, %v", data, err)
 	}
-	if _, err := store.get(t.Context(), "nodes.yml", func(data []byte) error {
-		if string(data) != "imported" {
+	if f.txns != txns {
+		t.Fatal("read unexpectedly wrote fallback")
+	}
+	doc := NewDocument(store, "nodes.yml")
+	if _, err := doc.Read(t.Context(), func(data []byte) error {
+		if data != nil {
 			return errors.New("unexpected payload")
 		}
 		return nil
 	}); err != nil {
-		t.Fatalf("validated get: %v", err)
+		t.Fatalf("validated read: %v", err)
 	}
-	if _, err := store.get(t.Context(), "nodes.yml", func([]byte) error {
+	if _, err := doc.Read(t.Context(), func([]byte) error {
 		return errors.New("rejected")
 	}); err == nil || !strings.Contains(err.Error(), "rejected") {
 		t.Fatalf("validation rejection = %v", err)
 	}
-	// 回写冲突时重新读取后端当前值
-	f.mu.Lock()
-	f.exists, f.value, f.succeed = false, "", false
-	f.mu.Unlock()
-	if _, err := store.Get("nodes.yml"); err != nil {
-		t.Fatalf("conflicting import = %v", err)
-	}
-	// fallback 是目录时读取应报错
 	store.fallback = dir
-	f.mu.Lock()
-	f.exists = false
-	f.mu.Unlock()
-	if _, err := store.Get(""); err == nil || !strings.Contains(err.Error(), "读取 fallback") {
+	if _, err := ReadSource(t.Context(), store, ""); err == nil || !strings.Contains(err.Error(), "读取 fallback") {
 		t.Fatalf("invalid fallback path = %v", err)
 	}
 }

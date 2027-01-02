@@ -73,19 +73,19 @@ func ValidateNotifyUpdate(value *NotifyConfig) error {
 	return nil
 }
 
-// FaultAlertNormalize 兼容旧配置中的缺省或越界阈值；不自动开启告警。
+// FaultAlertNormalize 补全当前配置的缺省阈值，不自动开启告警。
 func FaultAlertNormalize(events *FaultAlertConfig) FaultAlertConfig {
 	var result FaultAlertConfig
 	if events != nil {
 		result = *events
 	}
-	result.RestartThreshold = normalizeFaultAlertValue(result.RestartThreshold, restartThresholdMin, restartThresholdMax, restartThresholdDefault)
-	result.RestartWindow = normalizeFaultAlertValue(result.RestartWindow, restartWindowMin, restartWindowMax, restartWindowDefault)
-	result.CertificateDays = normalizeFaultAlertValue(result.CertificateDays, certificateDaysMin, certificateDaysMax, certificateDaysDefault)
+	result.RestartThreshold = normalizeFaultAlertValue(result.RestartThreshold, restartThresholdDefault)
+	result.RestartWindow = normalizeFaultAlertValue(result.RestartWindow, restartWindowDefault)
+	result.CertificateDays = normalizeFaultAlertValue(result.CertificateDays, certificateDaysDefault)
 	return result
 }
 
-// normalizeNotify 保证应用故障配置完整，并保留旧配置的关闭状态。
+// normalizeNotify 补全应用故障配置，保留启用状态。
 func normalizeNotify(value *NotifyConfig) *NotifyConfig {
 	result := &NotifyConfig{}
 	if value != nil {
@@ -103,9 +103,9 @@ func validFaultAlertInput(value, minValue, maxValue int) bool {
 	return value == 0 || value >= minValue && value <= maxValue
 }
 
-// normalizeFaultAlertValue 将未填写或越界的告警阈值替换为默认值。
-func normalizeFaultAlertValue(value, minValue, maxValue, defaultValue int) int {
-	if value == 0 || !validFaultAlertInput(value, minValue, maxValue) {
+// normalizeFaultAlertValue 将未填写的告警阈值替换为默认值。
+func normalizeFaultAlertValue(value, defaultValue int) int {
+	if value == 0 {
 		return defaultValue
 	}
 	return value

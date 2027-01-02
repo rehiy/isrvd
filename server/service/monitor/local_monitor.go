@@ -35,6 +35,9 @@ func NewCollector(cfg *config.Snapshot, dockerRaw *docker.DockerService, onHost 
 	}
 }
 
+// DataDir 返回采集器的监控历史目录。
+func (c *Collector) DataDir() string { return c.dataDir }
+
 // Start 使用构造时的配置快照启动采集；Stop 后必须创建新实例。
 func (c *Collector) Start(ctx context.Context) {
 	c.mu.Lock()

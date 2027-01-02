@@ -30,7 +30,7 @@ func NewDocument(store Store, key string) *Document {
 	return &Document{store: store, key: key}
 }
 
-// Read 读取并验证文档。缺失时 validate 收到 nil，回退导入冲突时可能重验最新内容。
+// Read 读取并验证文档。缺失时 validate 收到 nil。
 // etcd 读写均受 ctx 和存储超时时间约束。
 func (d *Document) Read(ctx context.Context, validate func([]byte) error) ([]byte, error) {
 	d.mu.Lock()
@@ -48,10 +48,11 @@ func (d *Document) Read(ctx context.Context, validate func([]byte) error) ([]byt
 	return data, nil
 }
 
-// read 读取并校验文档，etcd 存储由其自身处理回退文件。
+// read 读取并校验文档。
 func (d *Document) read(ctx context.Context, validate func([]byte) error) ([]byte, error) {
 	if store, ok := d.store.(*EtcdStore); ok {
-		return store.get(ctx, d.key, validate)
+		data, err := store.read(ctx, d.key)
+		return validateValue(data, err, validate)
 	}
 	data, err := d.store.Get(d.key)
 	return validateValue(data, err, validate)

@@ -280,14 +280,16 @@ ISRVD_CONFIG=/data/isrvd.yml ./isrvd
 etcdctl put /isrvd/config "$(cat /data/isrvd.yml)"
 ISRVD_CONFIG="etcd://user:pass@127.0.0.1:2379/isrvd/config?scheme=http&timeout=5s" ./isrvd
 
-# etcd key 不存在时，用 fallback YAML 初始化并写入 etcd
+# 启动时 etcd key 不存在，用 fallback YAML 初始化并写入 etcd
 ISRVD_CONFIG="etcd://127.0.0.1:2379/isrvd/config?fallback=/data/isrvd.yml" ./isrvd
 
 # etcd 完整配置示例
 # etcd://user:pass@host1:2379,host2:2379/key?scheme=http&timeout=5s&fallback=/path/config.yml
 ```
 
-**etcd** 认证可省略，也可用 `ETCD_USERNAME` / `ETCD_PASSWORD` 补充或覆盖 URI 中的认证信息。配置 key 发生 PUT 变更时，isrvd 会重载配置、注册中心和业务服务；删除配置 key 只记录警告，不会触发重载。计划任务、远程主机与凭据、节点列表等业务数据同样存入 etcd（key 如 `<配置 key>/cron.yml`、`webssh-host.yml`、`webssh-cred.yml`、`node-list.yml`），业务数据 key 缺失时导入 `rootDirectory` 下的同名文件，后续读写使用 etcd，本地来源文件作为导入副本保留；审计与监控日志写本地。通过系统配置 API 保存的本地 YAML 也会立即触发重载；若直接在磁盘上修改 YAML，则需发送 `SIGHUP` 或重启进程。`server.rootDirectory` 在系统配置 API 中只读，热重载时若该值发生变更会被拒绝，以保证运行中的服务一致；通过 YAML 或 etcd 修改后须重启 isrvd。
+Docker 镜像仅自动初始化受管的 `/data/isrvd.yml`（兼容旧路径 `/data/conf/isrvd.yml`）。自定义配置文件及 etcd 的 fallback 文件需由部署方提供；使用外部配置源时，同样需要确保 APISIX 配置中的 Admin Key 与 iSrvd 一致。
+
+**etcd** 认证可省略，也可用 `ETCD_USERNAME` / `ETCD_PASSWORD` 补充或覆盖 URI 中的认证信息。配置 key 发生 PUT 变更时，isrvd 会重载配置、注册中心和业务服务；删除配置 key 只记录警告，不会触发重载。计划任务、远程主机与凭据、节点列表等业务数据同样存入 etcd（key 如 `<配置 key>/cron-list.yml`、`remote-host.yml`、`remote-cred.yml`、`node-list.yml`），业务数据 key 缺失时导入 `rootDirectory` 下的同名文件，后续读写使用 etcd，本地来源文件作为导入副本保留；审计与监控日志写本地。通过系统配置 API 保存的本地 YAML 也会立即触发重载；若直接在磁盘上修改 YAML，则需发送 `SIGHUP` 或重启进程。`server.rootDirectory` 在系统配置 API 中只读，热重载时若该值发生变更会被拒绝，以保证运行中的服务一致；通过 YAML 或 etcd 修改后须重启 isrvd。
 
 ### 配置项
 

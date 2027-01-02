@@ -3,8 +3,6 @@ package config
 import (
 	"errors"
 	"testing"
-
-	"github.com/goccy/go-yaml"
 )
 
 func TestNotifyConfigThresholdContract(t *testing.T) {
@@ -31,8 +29,10 @@ func TestNotifyConfigThresholdContract(t *testing.T) {
 			if (tc.valid && err != nil) || (!tc.valid && !errors.Is(err, ErrInvalidNotifyConfig)) {
 				t.Fatalf("write validation: got %v, want valid=%v", err, tc.valid)
 			}
-			if got := FaultAlertNormalize(&input); got != tc.want {
-				t.Fatalf("compatibility normalization: got %+v, want %+v", got, tc.want)
+			if tc.valid {
+				if got := FaultAlertNormalize(&input); got != tc.want {
+					t.Fatalf("default normalization: got %+v, want %+v", got, tc.want)
+				}
 			}
 			if input != tc.input {
 				t.Fatalf("validation or normalization mutated input: %+v", input)
@@ -47,27 +47,18 @@ func TestNotifyConfigThresholdContract(t *testing.T) {
 }
 
 func TestLegacyNotifyConfigSnapshot(t *testing.T) {
-	var legacy Config
-	if err := yaml.Unmarshal([]byte(`notify:
+	initFileConfig(t, `notify:
   events:
     containerEnabled: true
     certificateEnabled: true
     restartThreshold: 10001
     restartWindow: 29
     certificateDays: 60
-`), &legacy); err != nil {
-		t.Fatal(err)
-	}
-	snapshot, err := buildSnapshot(&legacy)
-	if err != nil {
-		t.Fatal(err)
-	}
+`)
+	snapshot := Current()
 	want := FaultAlertConfig{ContainerEnabled: true, CertificateEnabled: true, RestartThreshold: 3, RestartWindow: 300, CertificateDays: 60}
 	if got := *snapshot.Notify.Events; got != want {
 		t.Fatalf("legacy snapshot: got %+v, want %+v", got, want)
-	}
-	if legacy.Notify.Events.RestartThreshold != 10001 || legacy.Notify.Events.RestartWindow != 29 {
-		t.Fatal("normalization mutated persisted input")
 	}
 	defaults, err := buildSnapshot(&Config{})
 	if err != nil {
