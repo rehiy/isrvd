@@ -27,63 +27,6 @@ type desktopSize struct {
 	Width, Height int
 }
 
-func validDesktopSize(w, h int) bool {
-	return w >= 640 && w <= maxDesktopWidth && w%2 == 0 && h >= 480 && h <= maxDesktopHeight
-}
-
-func desktopAddress(addr string) (string, error) {
-	return remoteDesktopAddress(addr, "3389", errDesktop)
-}
-
-func remoteDesktopAddress(addr, defaultPort string, invalid error) (string, error) {
-	host, port, err := net.SplitHostPort(addr)
-	if err != nil {
-		host, port = addr, defaultPort
-		if strings.Contains(host, ":") && net.ParseIP(host) == nil {
-			return "", invalid
-		}
-	}
-	n, err := strconv.ParseUint(port, 10, 16)
-	if err != nil || n == 0 || host == "" || strings.ContainsAny(host, " /?#@[]") {
-		return "", invalid
-	}
-	return net.JoinHostPort(host, port), nil
-}
-
-type cancelConn struct {
-	net.Conn
-	stop func() bool
-}
-
-func (c *cancelConn) Close() error {
-	c.stop()
-	return c.Conn.Close()
-}
-
-func dialDesktop(ctx context.Context, network, addr string) (net.Conn, error) {
-	dialer := net.Dialer{Timeout: desktopTimeout}
-	conn, err := dialer.DialContext(ctx, network, addr)
-	if err != nil {
-		return nil, err
-	}
-	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
-	return &cancelConn{Conn: conn, stop: stop}, nil
-}
-
-func newDesktopClient(ctx context.Context, host *Host, size desktopSize, fingerprint string, dial func(context.Context, string, string) (net.Conn, error)) (*gordp.Client, error) {
-	if fingerprint == "" || !validDesktopSize(size.Width, size.Height) || host.User == "" || host.Password == "" || dial == nil {
-		return nil, errDesktop
-	}
-	return gordp.NewClient(host.Addr, host.Domain, host.User, host.Password,
-		gordp.WithDesktopSize(uint16(size.Width), uint16(size.Height)),
-		gordp.WithServerCertFingerprint(fingerprint),
-		gordp.WithTimeout(desktopTimeout),
-		gordp.WithDialer(func(network, addr string) (net.Conn, error) {
-			return dial(ctx, network, addr)
-		}),
-	), nil
-}
-
 // DesktopConnect 在发送凭据前校验已登记 RDP 主机的证书。
 func (s *Service) DesktopConnect(ctx context.Context, ws *websocket.ServerConn, id, username string) error {
 	h, err := s.connectionHost(id, "rdp")
@@ -178,6 +121,65 @@ func (s *Service) DesktopConnect(ctx context.Context, ws *websocket.ServerConn, 
 		}
 		dirty = image.Rectangle{}
 	}
+}
+
+// ─── 辅助函数 ───
+
+func validDesktopSize(w, h int) bool {
+	return w >= 640 && w <= maxDesktopWidth && w%2 == 0 && h >= 480 && h <= maxDesktopHeight
+}
+
+func desktopAddress(addr string) (string, error) {
+	return remoteDesktopAddress(addr, "3389", errDesktop)
+}
+
+func remoteDesktopAddress(addr, defaultPort string, invalid error) (string, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		host, port = addr, defaultPort
+		if strings.Contains(host, ":") && net.ParseIP(host) == nil {
+			return "", invalid
+		}
+	}
+	n, err := strconv.ParseUint(port, 10, 16)
+	if err != nil || n == 0 || host == "" || strings.ContainsAny(host, " /?#@[]") {
+		return "", invalid
+	}
+	return net.JoinHostPort(host, port), nil
+}
+
+type cancelConn struct {
+	net.Conn
+	stop func() bool
+}
+
+func (c *cancelConn) Close() error {
+	c.stop()
+	return c.Conn.Close()
+}
+
+func dialDesktop(ctx context.Context, network, addr string) (net.Conn, error) {
+	dialer := net.Dialer{Timeout: desktopTimeout}
+	conn, err := dialer.DialContext(ctx, network, addr)
+	if err != nil {
+		return nil, err
+	}
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	return &cancelConn{Conn: conn, stop: stop}, nil
+}
+
+func newDesktopClient(ctx context.Context, host *Host, size desktopSize, fingerprint string, dial func(context.Context, string, string) (net.Conn, error)) (*gordp.Client, error) {
+	if fingerprint == "" || !validDesktopSize(size.Width, size.Height) || host.User == "" || host.Password == "" || dial == nil {
+		return nil, errDesktop
+	}
+	return gordp.NewClient(host.Addr, host.Domain, host.User, host.Password,
+		gordp.WithDesktopSize(uint16(size.Width), uint16(size.Height)),
+		gordp.WithServerCertFingerprint(fingerprint),
+		gordp.WithTimeout(desktopTimeout),
+		gordp.WithDialer(func(network, addr string) (net.Conn, error) {
+			return dial(ctx, network, addr)
+		}),
+	), nil
 }
 
 type desktopInput struct {

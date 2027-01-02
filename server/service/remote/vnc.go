@@ -17,7 +17,7 @@ const vncVersion = "RFB 003.008\n"
 
 var errVNC = errors.New("VNC 连接参数无效")
 
-// VNCConnect connects to a registered VNC server with its saved password.
+// VNCConnect 使用已保存的密码连接已登记的 VNC 服务端。
 func (s *Service) VNCConnect(ctx context.Context, ws *websocket.ServerConn, id string) error {
 	host, err := s.connectionHost(id, "vnc")
 	if err != nil {
@@ -84,7 +84,9 @@ func (s *Service) VNCConnect(ctx context.Context, ws *websocket.ServerConn, id s
 	return errors.Join(err, <-done)
 }
 
-// The browser already authenticated to iSrvd. Only the upstream RFB session uses the saved password.
+// ─── 辅助函数 ───
+
+// 浏览器已通过 iSrvd 认证，只有上游 RFB 会话使用已保存的密码。
 func vncBrowserHandshake(ws io.ReadWriter) error {
 	if _, err := io.WriteString(ws, vncVersion); err != nil {
 		return err
@@ -183,7 +185,7 @@ func vncServerHandshake(conn net.Conn, password string) ([]byte, error) {
 	return init, err
 }
 
-// VNC authentication uses up to eight password bytes.
+// VNC 认证最多使用 8 字节密码。
 func validVNCPassword(password string) bool {
 	return len(password) > 0 && len(password) <= 8
 }

@@ -14,8 +14,8 @@ type MetricsConfig struct {
 
 // metricsConfigInput 用指针区分未填写与显式关闭，以便补默认值。
 type metricsConfigInput struct {
-	HostEnabled        *bool `yaml:"hostEnabled" json:"hostEnabled"`
-	ContainersEnabled  *bool `yaml:"containersEnabled" json:"containersEnabled"`
+	HostEnabled       *bool `yaml:"hostEnabled" json:"hostEnabled"`
+	ContainersEnabled *bool `yaml:"containersEnabled" json:"containersEnabled"`
 }
 
 // UnmarshalJSON 解析当前指标配置，显式 false 不使用缺省值。

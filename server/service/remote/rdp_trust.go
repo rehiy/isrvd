@@ -29,8 +29,9 @@ type desktopCertificateMessage struct {
 	PreviousFingerprint string `json:"previousFingerprint,omitempty"`
 }
 
-// probeDesktopCertificate checks PKI without an RDP login. On certificate
-// verification failure, it reports the presented leaf for manual verification.
+// ─── 辅助函数 ───
+
+// probeDesktopCertificate 不登录 RDP，只校验证书链；校验失败时返回出示的叶证书供人工核对。
 func probeDesktopCertificate(ctx context.Context, addr string, roots *x509.CertPool, dial func(context.Context, string, string) (net.Conn, error)) (string, bool, error) {
 	hostname, _, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -78,8 +79,7 @@ func probeDesktopCertificate(ctx context.Context, addr string, roots *x509.CertP
 	return hex.EncodeToString(sum[:]), err == nil, nil
 }
 
-// connectTrustedDesktop probes without credentials and always pins the
-// actual login to the certificate verified or approved for this connection.
+// connectTrustedDesktop 先不带凭据探测，并始终把实际登录固定到本次校验通过或经确认的证书。
 func connectTrustedDesktop(ctx context.Context, ws *websocket.ServerConn, events <-chan desktopInput, host *Host, username string, size desktopSize) (*gordp.Client, error) {
 	fingerprint, verified, err := probeDesktopCertificate(ctx, host.Addr, nil, dialDesktop)
 	if err != nil {
@@ -159,7 +159,7 @@ func askDesktopTrust(ctx context.Context, ws *websocket.ServerConn, events <-cha
 	}
 }
 
-// Reload after confirmation and login, so other accounts' saves are kept.
+// 确认并登录后重新读取，避免覆盖其他账号保存的记录。
 func rememberDesktopCertificate(ctx context.Context, store *cstore.TypedStore[map[string]map[string]string], key, username, previous, fingerprint string) error {
 	trust, err := store.Get(ctx)
 	if err != nil {

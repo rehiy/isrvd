@@ -147,6 +147,8 @@ func runPending(ctx context.Context, store cstore.Store, doc *cstore.Document, d
 	return nil
 }
 
+// ─── 辅助函数 ───
+
 // dataFile 读取已有业务文档或旧数据来源，应用当前步骤并条件保存。
 func dataFile[T any](ctx context.Context, store cstore.Store, key, legacy string, transform func(T) (bool, error)) error {
 	var value T

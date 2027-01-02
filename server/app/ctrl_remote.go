@@ -112,9 +112,6 @@ func (app *App) remoteCredentialDelete(c *gin.Context) {
 
 // ─── Host 主机管理 ───
 
-// svcRemoteHostUpsertRequest 是 service/remote 中 HostUpsertRequest 的本地别名
-type svcRemoteHostUpsertRequest = remote.HostUpsertRequest
-
 // remoteHostList 查询远程主机列表
 func (app *App) remoteHostList(c *gin.Context) {
 	respondSuccess(c, "", app.remoteSvc.HostList())
@@ -133,7 +130,7 @@ func (app *App) remoteHostInspect(c *gin.Context) {
 
 // remoteHostCreate 添加远程主机
 func (app *App) remoteHostCreate(c *gin.Context) {
-	var req svcRemoteHostUpsertRequest
+	var req remote.HostUpsertRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
@@ -149,7 +146,7 @@ func (app *App) remoteHostCreate(c *gin.Context) {
 // remoteHostUpdate 更新远程主机
 func (app *App) remoteHostUpdate(c *gin.Context) {
 	id := c.Param("id")
-	var req svcRemoteHostUpsertRequest
+	var req remote.HostUpsertRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		respondError(c, http.StatusBadRequest, err.Error())
 		return
@@ -171,6 +168,8 @@ func (app *App) remoteHostDelete(c *gin.Context) {
 	}
 	respondSuccess(c, "远程主机删除成功", nil)
 }
+
+// ─── 会话 ───
 
 // remoteTerminal 打开 SSH 终端
 func (app *App) remoteTerminal(c *gin.Context) {
@@ -199,6 +198,8 @@ func (app *App) remoteVNCDesktop(c *gin.Context) {
 		}
 	})
 }
+
+// ─── SFTP 文件管理 ───
 
 // remoteSFTPList SFTP 列出目录
 func (app *App) remoteSFTPList(c *gin.Context) {
