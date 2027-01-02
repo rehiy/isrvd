@@ -321,7 +321,7 @@ docs/
 - etcd 认证优先从 URI userinfo 读取；生产场景可用 `ETCD_USERNAME`、`ETCD_PASSWORD` 补充或覆盖；特殊字符必须 URL encode。环境变量由 `server/config/provider.go` 读取并经 `cstore.WithEtcdCredentials` 注入，`pkgs/cstore` 不直接读取环境变量
 - `pkgs/` 不得硬编码 isrvd 业务策略（自身容器保护、文件头、命名前缀等）：此类策略由业务层通过注入点提供（如 `docker.DockerConfig.ContainerGuard`、`docker.ScriptRunOptions`），生成文件头由 `server/service/compose` 添加
 - etcd watch 只允许做变更检测并发送重载信号；服务重建必须走 `server/app/app.go` 的 reload 流程，禁止在 cstore 层自动 `Apply` 或静默重建 service
-- 历史配置格式、计划任务、远程凭据和 Compose 历史迁移集中在 `server/migrate/`，仅在 `config.Init` 启动第一阶段、发布配置和启动监听前执行。运行期、热重载及业务存储访问仅处理最新格式；旧数据保留，不在 `pkgs/cstore` 中定义业务迁移策略
+- 历史配置格式、计划任务、远程凭据和 Compose 历史迁移集中在 `server/migrate/`，仅在 `config.Init` 启动第一阶段、发布配置和启动监听前执行。按配置文档的 `schema.version` 升序执行，每步成功后保存版本。迁移入口和对应文件采用 `vYYYYMMDDNN_事件`（日期加两位序号）命名。运行期、热重载及业务存储访问仅处理最新格式；旧数据保留，不在 `pkgs/cstore` 中定义业务迁移策略
 
 ### 国际化（server/i18n）
 

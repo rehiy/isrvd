@@ -14,8 +14,9 @@ import (
 	"isrvd/pkgs/cstore"
 )
 
-// composeHistory 将旧版集中式部署历史和内嵌快照迁至项目目录。
-func composeHistory(ctx context.Context, source cstore.Store, root string) error {
+// v2027010205_compose_history 将旧版集中式部署历史和内嵌快照迁至项目目录。
+func v2027010205_compose_history(ctx context.Context, source cstore.Store, settings DataSettings) error {
+	root := settings.ContainerRoot
 	if root == "" {
 		return nil
 	}

@@ -203,7 +203,9 @@ func TestHistoryStoreValidationAndMigration(t *testing.T) {
 	if err := config.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(file, append(data, []byte(fmt.Sprintf("docker:\n  containerRoot: %q\n", root))...), 0600); err != nil {
+	legacyConfig := strings.Replace(string(data), fmt.Sprintf("version: %d", config.SchemaVersion), "version: 2", 1)
+	legacyConfig += fmt.Sprintf("docker:\n  containerRoot: %q\n", root)
+	if err := os.WriteFile(file, []byte(legacyConfig), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := config.Init(); err != nil {

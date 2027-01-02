@@ -1,9 +1,13 @@
 package config
 
-import "time"
+import (
+	"time"
+
+	"isrvd/server/migrate"
+)
 
 // SchemaVersion 是当前配置格式版本。
-const SchemaVersion = 2
+const SchemaVersion = migrate.Version
 
 // 配置结构
 type Config struct {
