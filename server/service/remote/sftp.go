@@ -203,7 +203,7 @@ func (s *Service) SFTPDirSize(ctx context.Context, hostID, dirPath string) (int6
 				return err
 			}
 			info := walker.Stat()
-			if info != nil && !info.IsDir() && info.Mode()&os.ModeSymlink == 0 {
+			if info != nil && info.Mode().IsRegular() {
 				size += info.Size()
 			}
 		}

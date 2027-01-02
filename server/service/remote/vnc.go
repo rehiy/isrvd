@@ -19,9 +19,9 @@ var errVNC = errors.New("VNC 连接参数无效")
 
 // VNCConnect connects to a registered VNC server with its saved password.
 func (s *Service) VNCConnect(ctx context.Context, ws *websocket.ServerConn, id string) error {
-	host, err := s.desktopHost(id, "vnc", errVNC)
+	host, err := s.connectionHost(id, "vnc")
 	if err != nil {
-		return err
+		return errVNC
 	}
 	if !validVNCPassword(host.Password) {
 		return errVNC

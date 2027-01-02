@@ -94,9 +94,9 @@ func newDesktopClient(ctx context.Context, host *Host, size desktopSize, dial fu
 
 // DesktopConnect 仅连接已登记并配置 SHA-256 指纹的 RDP 主机。
 func (s *Service) DesktopConnect(ctx context.Context, ws *websocket.ServerConn, id string) error {
-	h, err := s.desktopHost(id, "rdp", errDesktop)
+	h, err := s.connectionHost(id, "rdp")
 	if err != nil {
-		return err
+		return errDesktop
 	}
 	addr, err := desktopAddress(h.Addr)
 	if err != nil {

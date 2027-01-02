@@ -119,7 +119,7 @@ isrvd_post "/remote/sftp/<ID>/chmod" '{"path":"/remote/file","mode":"0644"}'
 isrvd_post "/remote/sftp/<ID>/chown" '{"path":"/remote/file","uid":1000,"gid":1000}'
 ```
 
-`path`、`uid`、`gid` 均必填；由于必填校验，`uid` / `gid` 为 `0`（root）时返回 400。
+`path`、`uid`、`gid` 均必填，允许 `uid` 或 `gid` 为 `0`。能否修改由远端账户的权限决定。
 
 ---
 
