@@ -162,6 +162,23 @@ class DesktopPage extends Vue {
         this.connected = false
     }
 
+    onResolutionChange(event: Event) {
+        const select = event.target as HTMLSelectElement
+        const value = select.value
+        // 下拉中的全屏项是动作，选后恢复为当前分辨率展示。
+        select.value = this.resolution
+        if (value === 'fullscreen') {
+            void this.screen?.requestFullscreen()
+            return
+        }
+        if (value === this.resolution) {
+            return
+        }
+        this.disconnect()
+        this.resolution = value
+        this.connect()
+    }
+
     mouse(event: PointerEvent | WheelEvent) {
         const rect = this.screen.getBoundingClientRect()
         const x = Math.max(0, Math.min(this.screen.width - 1, Math.floor((event.clientX - rect.left) * this.screen.width / rect.width)))
@@ -241,9 +258,15 @@ export default toNative(DesktopPage)
           <button type="button" class="btn btn-secondary" :class="{ 'btn-square': mobile }" aria-label="Ctrl+Alt+Del" title="Ctrl+Alt+Del" @click="ctrlAltDel()">
             <i class="fas fa-keyboard" aria-hidden="true"></i><span v-if="!mobile">Ctrl+Alt+Del</span>
           </button>
-          <button type="button" class="btn btn-secondary" :class="{ 'btn-square': mobile }" :aria-label="$t('全屏')" :title="$t('全屏')" @click="screen.requestFullscreen()">
-            <i class="fas fa-expand" aria-hidden="true"></i><span v-if="!mobile">{{ $t('全屏') }}</span>
-          </button>
+          <select
+            :value="resolution" class="select-sm" :class="{ 'w-24': mobile }"
+            :aria-label="$t('分辨率')" @change="onResolutionChange"
+          >
+            <option value="1280x720">720p</option>
+            <option value="1600x900">900p</option>
+            <option value="1920x1080">1080p</option>
+            <option value="fullscreen">{{ $t('全屏') }}</option>
+          </select>
           <button type="button" class="btn btn-secondary" :class="{ 'btn-square': mobile }" :aria-label="$t('断开连接')" :title="$t('断开连接')" @click="disconnect()">
             <i class="fas fa-plug-circle-xmark" aria-hidden="true"></i><span v-if="!mobile">{{ $t('断开连接') }}</span>
           </button>
@@ -251,14 +274,6 @@ export default toNative(DesktopPage)
       </template>
     </DetailToolbar>
     <form v-if="!connected" class="card p-4 space-y-4 max-w-md mx-auto my-4 w-full" @submit.prevent="connect">
-      <label class="block">
-        <span class="form-label">{{ $t('分辨率') }}</span>
-        <select v-model="resolution" name="resolution" class="input" :disabled="busy">
-          <option value="1280x720">1280 × 720</option>
-          <option value="1600x900">1600 × 900</option>
-          <option value="1920x1080">1920 × 1080</option>
-        </select>
-      </label>
       <p v-if="failed" role="alert" class="text-red-500">{{ $t('远程桌面连接失败') }}</p>
       <button v-if="busy" type="button" class="btn btn-secondary" @click="disconnect()">{{ $t('取消') }}</button>
       <button v-else class="btn btn-emerald" :disabled="!host">{{ $t('连接') }}</button>

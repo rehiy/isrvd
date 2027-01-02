@@ -219,7 +219,7 @@ isrvd_post "/remote/host" '{"name":"Desktop","protocol":"rdp","addr":"desktop.ex
 
 WebSocket 先接收分辨率。需要确认时，服务端发送文本 JSON，字段为 `type: "certificate"`、`address`、`fingerprint`，以及证书变化时的 `previousFingerprint`。客户端在 90 秒内回复 `type: "certificate"`、原样返回 `fingerprint`，并将 `trust` 设为 `"once"` 或 `"remember"`。取消直接关闭 WebSocket。证书记录保存失败时，服务端发送 `type: "certificate-save-failed"`，继续当前已验证的会话。画面仍通过二进制消息发送。
 
-打开页面后自动以 1280×720 连接，断开后可选择 1280×720、1600×900 或 1920×1080 重连。连接期间不调整远端尺寸。会话支持画面和基本键鼠输入。连接所需的登录信息来自主机配置或绑定的凭据。
+打开页面后自动以 720p（1280×720）连接。连接后可通过顶部工具栏的分辨率下拉切换 720p、900p（1600×900）或 1080p（1920×1080）并重新连接，该下拉同时提供全屏。连接期间不调整远端尺寸。会话支持画面和基本键鼠输入。连接所需的登录信息来自主机配置或绑定的凭据。
 
 ### VNC 远程桌面
 

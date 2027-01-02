@@ -146,4 +146,47 @@ describe('RDP desktop', () => {
             wrapper.unmount()
         }
     })
+
+    it('switches resolution from the toolbar and reconnects', async () => {
+        const sockets: Socket[] = []
+        vi.stubGlobal('WebSocket', class {
+            constructor() {
+                const socket = new Socket()
+                sockets.push(socket)
+                return socket
+            }
+        })
+        vi.stubGlobal('ImageData', class {
+            constructor(public data: Uint8ClampedArray, public width: number, public height: number) {}
+        })
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ putImageData: vi.fn(), clearRect: vi.fn() } as never)
+        const wrapper = mount(Desktop, {
+            global: { plugins: [pinia], mocks: { $route: { params: { id: 'fixture' } }, $t: (key: string) => key }, stubs: { RouterLink: true } }
+        })
+        try {
+            await flushPromises()
+            expect(wrapper.find('form select').exists()).toBe(false)
+            const first = sockets[0]
+            first.readyState = Socket.OPEN
+            first.onopen?.()
+            expect(JSON.parse(first.send.mock.calls[0][0])).toEqual({ width: 1280, height: 720 })
+            const frame = new ArrayBuffer(12)
+            const header = new DataView(frame)
+            header.setUint16(4, 1, true)
+            header.setUint16(6, 1, true)
+            first.onmessage?.({ data: frame })
+            await flushPromises()
+            const select = wrapper.get('select[aria-label="分辨率"]')
+            expect((select.element as HTMLSelectElement).value).toBe('1280x720')
+
+            await select.setValue('1600x900')
+            expect(first.close).toHaveBeenCalledOnce()
+            expect(sockets).toHaveLength(2)
+            sockets[1].readyState = Socket.OPEN
+            sockets[1].onopen?.()
+            expect(JSON.parse(sockets[1].send.mock.calls[0][0])).toEqual({ width: 1600, height: 900 })
+        } finally {
+            wrapper.unmount()
+        }
+    })
 })
