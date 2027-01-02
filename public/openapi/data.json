@@ -12976,10 +12976,6 @@
             "description": "主机地址（host 或 host:port，SSH 默认 22，RDP 默认 3389，VNC 默认 5900）",
             "type": "string"
           },
-          "certFingerprint": {
-            "description": "RDP 服务端证书 SHA-256 指纹",
-            "type": "string"
-          },
           "credentialId": {
             "description": "引用的凭据 ID",
             "type": "string"
@@ -13019,10 +13015,6 @@
         "properties": {
           "addr": {
             "description": "主机地址（host 或 host:port，SSH 默认 22，RDP 默认 3389，VNC 默认 5900）",
-            "type": "string"
-          },
-          "certFingerprint": {
-            "description": "RDP 服务端证书 SHA-256 指纹",
             "type": "string"
           },
           "credentialId": {

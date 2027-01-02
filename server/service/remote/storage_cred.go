@@ -3,14 +3,14 @@ package remote
 // Credential 远程 认证凭据（可被多台主机复用）
 type Credential struct {
 	Protocol    string `yaml:"protocol,omitempty" json:"protocol,omitempty"`
+	ID          string `yaml:"id" json:"id"`                   // 凭据 ID（自动生成）
+	Name        string `yaml:"name" json:"name"`               // 凭据名称
+	Description string `yaml:"description" json:"description"` // 凭据描述
 	Domain      string `yaml:"domain,omitempty" json:"domain,omitempty"`
-	ID          string `yaml:"id" json:"id"`                                 // 凭据 ID（自动生成）
-	Name        string `yaml:"name" json:"name"`                             // 凭据名称
-	Description string `yaml:"description" json:"description"`               // 凭据描述
 	User        string `yaml:"user" json:"user"`                             // 用户名
-	AuthType    string `yaml:"authType,omitempty" json:"authType,omitempty"` // 认证类型："password" | "privateKey" | ""
 	Password    string `yaml:"password,omitempty" json:"-"`                  // 密码（不序列化到 JSON）
 	PrivateKey  string `yaml:"privateKey,omitempty" json:"-"`                // 私钥（不序列化到 JSON）
+	AuthType    string `yaml:"authType,omitempty" json:"authType,omitempty"` // 认证类型："password" | "privateKey" | ""
 }
 
 // fields 返回 ID、密码与私钥的指针，供通用存储读写。

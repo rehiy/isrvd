@@ -22,7 +22,7 @@ ETCD_USERNAME=user ETCD_PASSWORD=pass ISRVD_CONFIG="etcd://h1:2379,h2:2379,h3:23
 
 ### 业务数据存储
 
-所有业务数据文件（计划任务 `cron-list.yml`、远程主机 `remote-host.yml`、远程凭据 `remote-cred.yml`、中控节点表 `node-list.yml`、旧版 Compose 历史导入文件 `compose-<sha256>.yml`）跟随配置存储后端：
+所有业务数据文件（计划任务 `cron-list.yml`、远程主机 `remote-host.yml`、远程凭据 `remote-cred.yml`、RDP 信任记录 `remote-rdp-trust.yml`、中控节点表 `node-list.yml`、旧版 Compose 历史导入文件 `compose-<sha256>.yml`）跟随配置存储后端：
 
 | 配置后端 | 业务数据位置 |
 |----------|--------------|

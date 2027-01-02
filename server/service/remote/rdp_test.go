@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"io"
@@ -23,6 +24,8 @@ import (
 
 	"github.com/casvisor/gordp"
 	"github.com/casvisor/gordp/bitmap"
+
+	"isrvd/pkgs/cstore"
 )
 
 const testDesktopPin = "abababababababababababababababababababababababababababababababab"
@@ -30,14 +33,13 @@ const testDesktopPin = "abababababababababababababababababababababababababababab
 func TestDesktopHost(t *testing.T) {
 	s := &Service{credentialStore: newTestStore(t, "creds.yml", "material", credentialPrepare)}
 	for addr, want := range map[string]string{"host": "host:3389", "host:3390": "host:3390", "::1": "[::1]:3389", "[::1]:3390": "[::1]:3390"} {
-		h, err := s.hostFromRequest(&HostUpsertRequest{Protocol: "rdp", Addr: addr, CertFingerprint: testDesktopPin})
-		if err != nil || h.Addr != want || h.Protocol != "rdp" || h.CertFingerprint != testDesktopPin {
+		h, err := s.hostFromRequest(&HostUpsertRequest{Protocol: "rdp", Addr: addr})
+		if err != nil || h.Addr != want || h.Protocol != "rdp" {
 			t.Fatalf("%s: %+v %v", addr, h, err)
 		}
 	}
 	for _, req := range []HostUpsertRequest{{Addr: "host:0"}, {Addr: "host:65536"}, {Addr: "host:abc"}, {Addr: ""}, {Addr: "host", CredentialID: "id"}, {Addr: "host", PrivateKey: "key"}} {
 		req.Protocol = "rdp"
-		req.CertFingerprint = testDesktopPin
 		if _, err := s.hostFromRequest(&req); err == nil {
 			t.Fatal("invalid RDP host accepted")
 		}
@@ -46,7 +48,7 @@ func TestDesktopHost(t *testing.T) {
 
 func TestDesktopStorage(t *testing.T) {
 	s := &Service{hostStore: newTestStore(t, "hosts.yml", "material", hostPrepare)}
-	req := &HostUpsertRequest{Name: "Desktop", Addr: "desktop.example", Protocol: "rdp", CertFingerprint: testDesktopPin, User: "demo", Password: "secret"}
+	req := &HostUpsertRequest{Name: "Desktop", Addr: "desktop.example", Protocol: "rdp", User: "demo", Password: "secret"}
 	missing := *req
 	missing.Password = ""
 	if _, err := s.HostCreate(t.Context(), &missing); err == nil {
@@ -106,18 +108,17 @@ func TestDesktopCredentials(t *testing.T) {
 		t.Fatal("Windows credential accepted by SSH")
 	}
 	h.Protocol = "rdp"
-	h.CertFingerprint = testDesktopPin
 	if _, err := s.hostFromRequest(h); err != nil {
 		t.Fatal(err)
 	}
-	bound, err := s.HostCreate(t.Context(), &HostUpsertRequest{Name: "bound", Addr: "desktop", Protocol: "rdp", CertFingerprint: testDesktopPin, CredentialID: c.ID, User: "ignored", Password: "ignored", Domain: "ignored"})
+	bound, err := s.HostCreate(t.Context(), &HostUpsertRequest{Name: "bound", Addr: "desktop", Protocol: "rdp", CredentialID: c.ID, User: "ignored", Password: "ignored", Domain: "ignored"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if bound.User != "" || bound.Password != "" || bound.Domain != "" {
 		t.Fatal("bound host retained independent credentials")
 	}
-	if _, err := s.HostUpdate(t.Context(), bound.ID, &HostUpsertRequest{Name: "bound", Addr: "desktop", Protocol: "rdp", CertFingerprint: testDesktopPin, User: "demo"}); err == nil {
+	if _, err := s.HostUpdate(t.Context(), bound.ID, &HostUpsertRequest{Name: "bound", Addr: "desktop", Protocol: "rdp", User: "demo"}); err == nil {
 		t.Fatal("switch to independent authentication without password accepted")
 	}
 	ssh, err := s.CredentialCreate(t.Context(), &CredentialUpsertRequest{Name: "Linux", Protocol: "ssh", User: "demo"})
@@ -129,7 +130,6 @@ func TestDesktopCredentials(t *testing.T) {
 		t.Fatal("SSH credential accepted by Windows")
 	}
 	h.Protocol = "ssh"
-	h.CertFingerprint = ""
 	if host, err := s.hostFromRequest(h); err != nil || host.Protocol != "" || host.User != ssh.User {
 		t.Fatal("explicit SSH protocol did not preserve legacy configuration")
 	}
@@ -147,14 +147,9 @@ func TestDesktopCredentials(t *testing.T) {
 // TestDesktopConfiguration verifies connection parameters before any dialing.
 func TestDesktopConfiguration(t *testing.T) {
 	s := &Service{credentialStore: newTestStore(t, "creds.yml", "material", credentialPrepare)}
-	for _, pin := range []string{"", "bad", strings.Repeat("a", 63), strings.Repeat("z", 64)} {
-		if _, err := s.hostFromRequest(&HostUpsertRequest{Protocol: "rdp", Addr: "host", CertFingerprint: pin}); err == nil {
-			t.Fatal("invalid certificate fingerprint accepted")
-		}
-	}
-	h, err := s.hostFromRequest(&HostUpsertRequest{Protocol: "rdp", Addr: "host", CertFingerprint: strings.Repeat("AB:", 31) + "AB"})
-	if err != nil || h.CertFingerprint != testDesktopPin {
-		t.Fatalf("fingerprint normalization failed: %v", err)
+	h, err := s.hostFromRequest(&HostUpsertRequest{Protocol: "rdp", Addr: "host"})
+	if err != nil {
+		t.Fatal(err)
 	}
 	dial := func(context.Context, string, string) (net.Conn, error) {
 		t.Fatal("unexpected network connection")
@@ -162,17 +157,15 @@ func TestDesktopConfiguration(t *testing.T) {
 	}
 	size := desktopSize{Width: 1280, Height: 720}
 	h.User, h.Password = "fixture", "fixture"
-	withoutPin := *h
-	withoutPin.CertFingerprint = ""
-	if _, err := newDesktopClient(t.Context(), &withoutPin, size, dial); err == nil {
+	if _, err := newDesktopClient(t.Context(), h, size, "", dial); err == nil {
 		t.Fatal("missing pin accepted")
 	}
 	size.Width = 3840
-	if _, err := newDesktopClient(t.Context(), h, size, dial); err == nil {
+	if _, err := newDesktopClient(t.Context(), h, size, testDesktopPin, dial); err == nil {
 		t.Fatal("invalid size accepted")
 	}
 	size.Width, size.Height = 1920, 1080
-	c, err := newDesktopClient(t.Context(), h, size, dial)
+	c, err := newDesktopClient(t.Context(), h, size, testDesktopPin, dial)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,17 +175,109 @@ func TestDesktopConfiguration(t *testing.T) {
 	}
 }
 
-func TestDesktopPinMismatch(t *testing.T) {
+func desktopTestCertificate(t *testing.T) tls.Certificate {
+	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	template := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)}
+	template := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), DNSNames: []string{"desktop.example"}, IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature}
 	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wrong := sha256.Sum256(der)
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
+func answerDesktopNegotiation(t *testing.T, conn net.Conn) {
+	t.Helper()
+	var header [4]byte
+	if _, err := io.ReadFull(conn, header[:]); err != nil {
+		t.Fatal(err)
+	}
+	packetSize := int(binary.BigEndian.Uint16(header[2:]))
+	if packetSize < 19 || packetSize > 4096 {
+		t.Fatalf("unexpected negotiation length: %d", packetSize)
+	}
+	if _, err := io.CopyN(io.Discard, conn, int64(packetSize-4)); err != nil {
+		t.Fatal(err)
+	}
+	// TLS-only fixture.
+	if _, err := conn.Write([]byte{3, 0, 0, 19, 14, 0xd0, 0, 0, 0, 0, 0, 2, 0, 8, 0, 1, 0, 0, 0}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestProbeDesktopCertificate(t *testing.T) {
+	cert := desktopTestCertificate(t)
+	leaf, err := x509.ParseCertificate(cert.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(leaf)
+	fingerprint := sha256.Sum256(leaf.Raw)
+	for _, tc := range []struct {
+		name, addr string
+		roots      *x509.CertPool
+		verified   bool
+	}{
+		{"trusted", "desktop.example:3389", roots, true},
+		{"unknown issuer", "desktop.example:3389", x509.NewCertPool(), false},
+		{"wrong hostname", "different.example:3389", roots, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, server := net.Pipe()
+			defer server.Close()
+			_ = server.SetDeadline(time.Now().Add(5 * time.Second))
+			done := make(chan error, 1)
+			go func() {
+				pin, verified, err := probeDesktopCertificate(t.Context(), tc.addr, tc.roots, func(context.Context, string, string) (net.Conn, error) {
+					return raw, nil
+				})
+				if err == nil && (pin != hex.EncodeToString(fingerprint[:]) || verified != tc.verified) {
+					err = fmt.Errorf("pin = %s, verified = %t", pin, verified)
+				}
+				done <- err
+			}()
+			answerDesktopNegotiation(t, server)
+			tlsServer := tls.Server(server, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12})
+			if err := tlsServer.Handshake(); (err == nil) != tc.verified {
+				t.Fatalf("unexpected TLS handshake result: %v", err)
+			}
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestDesktopTrustPreservesConcurrentChanges(t *testing.T) {
+	store, err := cstore.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	doc := cstore.NewTypedWith[map[string]map[string]string](store, desktopTrustFile)
+	const host = "host@desktop.example:3389"
+	if err := rememberDesktopCertificate(t.Context(), doc, host, "alice", "", "alice-pin"); err != nil {
+		t.Fatal(err)
+	}
+	if err := rememberDesktopCertificate(t.Context(), doc, host, "bob", "", "bob-pin"); err != nil {
+		t.Fatal(err)
+	}
+	if err := rememberDesktopCertificate(t.Context(), doc, host, "alice", "", "stale-pin"); !errors.Is(err, cstore.ErrConflict) {
+		t.Fatalf("stale confirmation should fail, got %v", err)
+	}
+	trust, err := doc.Get(t.Context())
+	if err != nil || trust[host]["alice"] != "alice-pin" || trust[host]["bob"] != "bob-pin" {
+		t.Fatalf("unexpected persisted trust records: %v, %v", trust, err)
+	}
+}
+
+func TestDesktopPinMismatch(t *testing.T) {
+	cert := desktopTestCertificate(t)
+	wrong := sha256.Sum256(cert.Certificate[0])
 	wrong[0] ^= 1
 	raw, server := net.Pipe()
 	defer server.Close()
@@ -200,7 +285,7 @@ func TestDesktopPinMismatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	size := desktopSize{Width: 1280, Height: 720}
-	c, err := newDesktopClient(t.Context(), &Host{Addr: "unused.invalid:3389", CertFingerprint: hex.EncodeToString(wrong[:]), User: "fixture", Password: "fixture"}, size,
+	c, err := newDesktopClient(t.Context(), &Host{Addr: "unused.invalid:3389", User: "fixture", Password: "fixture"}, size, hex.EncodeToString(wrong[:]),
 		func(context.Context, string, string) (net.Conn, error) { return raw, nil })
 	if err != nil {
 		t.Fatal(err)
@@ -213,23 +298,9 @@ func TestDesktopPinMismatch(t *testing.T) {
 		<-result
 		_ = c.Close()
 	}()
-	var header [4]byte
-	if _, err := io.ReadFull(server, header[:]); err != nil {
-		t.Fatal(err)
-	}
-	packetSize := int(binary.BigEndian.Uint16(header[2:]))
-	if packetSize < 19 || packetSize > 4096 {
-		t.Fatalf("unexpected negotiation length: %d", packetSize)
-	}
-	if _, err := io.CopyN(io.Discard, server, int64(packetSize-4)); err != nil {
-		t.Fatal(err)
-	}
-	// TLS-only fixture; no RDP credentials may be sent if the pin mismatches.
-	if _, err := server.Write([]byte{3, 0, 0, 19, 14, 0xd0, 0, 0, 0, 0, 0, 2, 0, 8, 0, 1, 0, 0, 0}); err != nil {
-		t.Fatal(err)
-	}
+	answerDesktopNegotiation(t, server)
 	tlsServer := tls.Server(server, &tls.Config{
-		Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}},
+		Certificates: []tls.Certificate{cert},
 		MinVersion:   tls.VersionTLS12,
 		MaxVersion:   tls.VersionTLS12,
 	})

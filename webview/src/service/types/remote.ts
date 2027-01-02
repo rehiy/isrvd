@@ -1,10 +1,10 @@
 // 远程凭据信息
 export interface RemoteCredentialInfo {
     protocol?: 'ssh' | 'rdp' | 'vnc'
-    domain?: string
     id: string
     name: string
     description: string
+    domain?: string
     user: string
     authType?: string // "password" | "privateKey" | ""
 }
@@ -12,9 +12,9 @@ export interface RemoteCredentialInfo {
 // 远程凭据创建/更新请求
 export interface RemoteCredentialUpsert {
     protocol?: 'ssh' | 'rdp' | 'vnc'
-    domain?: string
     name: string
     description: string
+    domain?: string
     user?: string
     password: string
     privateKey: string
@@ -23,13 +23,12 @@ export interface RemoteCredentialUpsert {
 // 远程主机信息（列表/详情）
 export interface RemoteHostInfo {
     protocol?: 'ssh' | 'rdp' | 'vnc'
-    domain?: string
     id: string
     name: string
     addr: string
-    certFingerprint?: string
     credentialId?: string
     credentialName?: string
+    domain?: string
     user: string
     description: string
 }
@@ -39,11 +38,10 @@ export interface RemoteHostInfo {
 // user/password/privateKey 在 credentialId 为空时需要提供
 export interface RemoteHostUpsert {
     protocol?: 'ssh' | 'rdp' | 'vnc'
-    domain?: string
     name: string
     addr: string
-    certFingerprint?: string
     credentialId?: string
+    domain?: string
     user?: string
     password?: string
     privateKey?: string

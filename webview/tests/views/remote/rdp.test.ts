@@ -10,7 +10,7 @@ vi.mock('@/service/api', () => ({
         remoteHostInspect: async () => {
             await fixture.pending
             return {
-                payload: { addr: 'desktop.example.invalid:3389', protocol: 'rdp', certFingerprint: 'ab'.repeat(32) }
+                payload: { addr: 'desktop.example.invalid:3389', protocol: 'rdp' }
             }
         }
     }
@@ -21,7 +21,7 @@ class Socket {
     readyState = 0
     binaryType = ''
     onopen: (() => void) | null = null
-    onmessage: ((event: { data: ArrayBuffer }) => void) | null = null
+    onmessage: ((event: { data: ArrayBuffer | string }) => void) | null = null
     onclose: (() => void) | null = null
     send = vi.fn()
     close = vi.fn()
@@ -66,6 +66,43 @@ describe('RDP desktop', () => {
         finishLoading()
         await flushPromises()
         expect(openSocket).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        { trust: 'once', label: '仅信任本次', previousFingerprint: undefined },
+        { trust: 'remember', label: '记住此证书', previousFingerprint: '01'.repeat(32) },
+    ])('shows the certificate and sends the $trust decision', async ({ trust, label, previousFingerprint }) => {
+        const socket = new Socket()
+        vi.stubGlobal('WebSocket', class extends Socket { constructor() { super(); return socket } })
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect: vi.fn() } as never)
+        const wrapper = mount(Desktop, {
+            global: {
+                plugins: [pinia], mocks: { $route: { params: { id: 'fixture' } }, $t: (key: string) => key },
+                stubs: { RouterLink: true, Teleport: true },
+            },
+        })
+        try {
+            await flushPromises()
+            socket.readyState = Socket.OPEN
+            socket.onopen?.()
+            const fingerprint = 'ab'.repeat(32)
+            socket.onmessage?.({ data: JSON.stringify({ type: 'certificate', address: 'desktop.example.invalid:3389', fingerprint, previousFingerprint }) })
+            await flushPromises()
+            const dialog = wrapper.get('[role="dialog"]')
+            expect(dialog.attributes('aria-label')).toBe(previousFingerprint ? 'RDP 证书已变更' : '确认 RDP 证书')
+            expect(dialog.text()).toContain(fingerprint)
+            if (previousFingerprint) {
+                expect(dialog.text()).toContain(previousFingerprint)
+            }
+            expect(socket.send).toHaveBeenCalledTimes(1)
+            const button = dialog.findAll('button').find(candidate => candidate.text() === label)
+            expect(button).toBeDefined()
+            await button?.trigger('click')
+            expect(JSON.parse(socket.send.mock.calls[1][0])).toEqual({ type: 'certificate', fingerprint, trust })
+            expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+        } finally {
+            wrapper.unmount()
+        }
     })
 
     it('draws frames and clears session state', async () => {

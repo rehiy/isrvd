@@ -14,10 +14,11 @@ import (
 const (
 	configVersion         = 2027010201
 	composeHistoryVersion = 2027010205
+	rdpTrustVersion       = 2027010206
 )
 
 // Version 是当前配置文件的迁移版本。
-const Version = composeHistoryVersion
+const Version = rdpTrustVersion
 
 // DataSettings 是从已校验配置解析出的业务数据设置。
 type DataSettings struct {
@@ -34,6 +35,7 @@ var dataMigrations = [...]struct {
 	{2027010203, v2027010203_upgrade_cron},
 	{2027010204, v2027010204_upgrade_remote},
 	{composeHistoryVersion, v2027010205_compose_history},
+	{rdpTrustVersion, v2027010206_move_rdp_trust},
 }
 
 // Run 校验配置并依次执行高于已保存版本的迁移。

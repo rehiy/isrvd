@@ -60,9 +60,9 @@ func (s *Service) CredentialInspect(id string) *Credential {
 // CredentialUpsertRequest 凭据新建/更新请求
 type CredentialUpsertRequest struct {
 	Protocol    string `json:"protocol" binding:"omitempty,oneof=ssh rdp vnc"`
+	Name        string `json:"name" binding:"required"` // 凭据名称
+	Description string `json:"description"`             // 凭据描述
 	Domain      string `json:"domain"`
-	Name        string `json:"name" binding:"required"`                     // 凭据名称
-	Description string `json:"description"`                                 // 凭据描述
 	User        string `json:"user" binding:"required_unless=Protocol vnc"` // 用户名（SSH、RDP 必填）
 	Password    string `json:"password"`                                    // 密码（与 privateKey 二选一）
 	PrivateKey  string `json:"privateKey"`                                  // 私钥（与 password 二选一）
@@ -154,16 +154,15 @@ func (s *Service) withCredentialName(h *Host) *Host {
 
 // HostUpsertRequest 主机新建/更新请求
 type HostUpsertRequest struct {
-	Protocol        string `json:"protocol" binding:"omitempty,oneof=ssh rdp vnc"`
-	Name            string `json:"name" binding:"required"` // 主机名称
-	Addr            string `json:"addr" binding:"required"` // 主机地址（host 或 host:port，SSH 默认 22，RDP 默认 3389，VNC 默认 5900）
-	CertFingerprint string `json:"certFingerprint"`         // RDP 服务端证书 SHA-256 指纹
-	CredentialID    string `json:"credentialId"`            // 引用的凭据 ID（优先于下方认证字段）
-	Domain          string `json:"domain"`                  // RDP 域（独立认证模式）
-	User            string `json:"user"`                    // 用户名（credentialId 为空时使用）
-	Password        string `json:"password"`                // 密码（credentialId 为空时使用）
-	PrivateKey      string `json:"privateKey"`              // 私钥（credentialId 为空时使用）
-	Description     string `json:"description"`             // 主机描述
+	Protocol     string `json:"protocol" binding:"omitempty,oneof=ssh rdp vnc"`
+	Name         string `json:"name" binding:"required"` // 主机名称
+	Addr         string `json:"addr" binding:"required"` // 主机地址（host 或 host:port，SSH 默认 22，RDP 默认 3389，VNC 默认 5900）
+	CredentialID string `json:"credentialId"`            // 引用的凭据 ID（优先于下方认证字段）
+	Domain       string `json:"domain"`                  // RDP 域（独立认证模式）
+	User         string `json:"user"`                    // 用户名（credentialId 为空时使用）
+	Password     string `json:"password"`                // 密码（credentialId 为空时使用）
+	PrivateKey   string `json:"privateKey"`              // 私钥（credentialId 为空时使用）
+	Description  string `json:"description"`             // 主机描述
 }
 
 // HostCreate 新建主机配置
@@ -243,7 +242,7 @@ func (s *Service) connectionHost(id, protocol string) (*Host, error) {
 		if credential == nil || canonicalProtocol(credential.Protocol) != protocol {
 			return nil, fmt.Errorf("主机绑定的凭据 %s 不存在", host.CredentialID)
 		}
-		host.User, host.Password, host.PrivateKey, host.Domain = credential.User, credential.Password, credential.PrivateKey, credential.Domain
+		host.Domain, host.User, host.Password, host.PrivateKey = credential.Domain, credential.User, credential.Password, credential.PrivateKey
 	}
 	return host, nil
 }
@@ -258,20 +257,19 @@ func canonicalProtocol(protocol string) string {
 // hostFromRequest 校验主机协议、地址及凭据绑定。
 func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 	h := &Host{
-		Protocol:        canonicalProtocol(req.Protocol),
-		Name:            req.Name,
-		Addr:            req.Addr,
-		CertFingerprint: req.CertFingerprint,
-		CredentialID:    req.CredentialID,
-		Domain:          req.Domain,
-		User:            req.User,
-		Password:        req.Password,
-		PrivateKey:      req.PrivateKey,
-		Description:     req.Description,
+		Protocol:     canonicalProtocol(req.Protocol),
+		Name:         req.Name,
+		Addr:         req.Addr,
+		CredentialID: req.CredentialID,
+		Domain:       req.Domain,
+		User:         req.User,
+		Password:     req.Password,
+		PrivateKey:   req.PrivateKey,
+		Description:  req.Description,
 	}
 	switch h.Protocol {
 	case "":
-		if h.CertFingerprint != "" || h.Domain != "" {
+		if h.Domain != "" {
 			return nil, errDesktop
 		}
 	case "rdp":
@@ -283,12 +281,8 @@ func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 			return nil, err
 		}
 		h.Addr = addr
-		h.CertFingerprint, err = desktopFingerprint(h.CertFingerprint)
-		if err != nil {
-			return nil, err
-		}
 	case "vnc":
-		if h.User != "" || h.Domain != "" || h.PrivateKey != "" || h.CertFingerprint != "" ||
+		if h.User != "" || h.Domain != "" || h.PrivateKey != "" ||
 			(h.Password != "" && !validVNCPassword(h.Password)) {
 			return nil, errVNC
 		}
@@ -310,7 +304,7 @@ func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 			h.Password = ""
 			h.PrivateKey = ""
 		} else {
-			h.User, h.Password, h.Domain = "", "", ""
+			h.Domain, h.User, h.Password = "", "", ""
 		}
 	}
 	return h, nil
@@ -347,9 +341,9 @@ func credentialFromRequest(req *CredentialUpsertRequest) (*Credential, error) {
 	}
 	return &Credential{
 		Protocol:    protocol,
-		Domain:      req.Domain,
 		Name:        req.Name,
 		Description: req.Description,
+		Domain:      req.Domain,
 		User:        req.User,
 		Password:    req.Password,
 		PrivateKey:  req.PrivateKey,

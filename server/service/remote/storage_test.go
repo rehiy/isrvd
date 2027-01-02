@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/goccy/go-yaml"
+
 	"isrvd/pkgs/cstore"
 	"isrvd/pkgs/helper"
 )
@@ -113,6 +115,21 @@ func TestPrepareHooks(t *testing.T) {
 	hostPrepare(standalone, &Host{Password: "old"})
 	if standalone.Password != "p" || standalone.PrivateKey != "" {
 		t.Fatalf("standalone host = %+v", standalone)
+	}
+}
+
+func TestDesktopConfigurationFieldOrder(t *testing.T) {
+	for _, config := range []any{
+		Host{Protocol: "rdp", Domain: "office", User: "demo", Password: "encrypted"},
+		Credential{Protocol: "rdp", Domain: "office", User: "demo", Password: "encrypted", AuthType: "password"},
+	} {
+		data, err := yaml.Marshal(config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(data), "domain: office\nuser: demo\npassword: encrypted\n") {
+			t.Errorf("%T fields are out of order:\n%s", config, data)
+		}
 	}
 }
 

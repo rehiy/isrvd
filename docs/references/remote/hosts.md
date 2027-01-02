@@ -100,7 +100,6 @@ isrvd_get "/remote/hosts"
 | `id` | string | 主机 ID（只读） |
 | `name` | string | 主机名称 |
 | `addr` | string | 地址（`host` 或 `host:port`；默认端口为 SSH 22、RDP 3389、VNC 5900） |
-| `certFingerprint` | string | RDP 服务端证书 SHA-256 指纹，仅 RDP 使用 |
 | `credentialId` | string | 绑定的认证凭据 ID（可选） |
 | `credentialName` | string | 绑定的认证凭据名称（只读，可选） |
 | `domain` | string | RDP 独立认证时使用的域（可选） |
@@ -153,7 +152,6 @@ isrvd_post "/remote/host" '{
 |------|------|------|------|
 | `name` | string | ✓ | 主机名称 |
 | `addr` | string | ✓ | 地址（`host` 或 `host:port`） |
-| `certFingerprint` | string | RDP 必填 | 从可信渠道核实的 SHA-256 指纹，64 个十六进制字符，可使用冒号分隔 |
 | `credentialId` | string | | 绑定的认证凭据 ID；设置后校验凭据存在并清空主机上的密码和私钥 |
 | `domain` | string | | RDP 独立认证时使用的域 |
 | `user` | string | | 用户名；`credentialId` 为空时使用，RDP 必填 |
@@ -209,15 +207,19 @@ wscat -c "ws://<HOST>/api/remote/ssh/<ID>?token=$TOKEN"
 
 ## 远程桌面
 
-在「远程管理 → 主机连接」中点击「添加主机」，选择 RDP 协议。创建、更新及查询沿用主机接口。可选字段 `protocol` 为 `ssh`、`rdp` 或 `vnc`，省略时按 SSH 处理。已保存主机不可切换协议。RDP 地址缺省端口为 3389，返回地址包含端口。桌面会话的单条 WebSocket 输入消息上限为 64 KiB。RDP 可绑定同类型凭据，也可在主机配置中保存用户名、可选域及密码。密码加密存储且不在 API 中返回，连接时由服务端读取。原先未绑定凭据的 RDP 主机需要编辑并补充登录信息。
+在「远程管理 → 主机连接」中点击「添加主机」，选择 RDP 协议。创建、更新及查询沿用主机接口。可选字段 `protocol` 为 `ssh`、`rdp` 或 `vnc`，省略时按 SSH 处理。已保存主机不可切换协议。RDP 地址缺省端口为 3389，返回地址包含端口。桌面会话的单条 WebSocket 输入消息上限为 64 KiB。RDP 可绑定同类型凭据，也可在主机配置中保存域（可选）、用户名和密码。密码加密存储且不在 API 中返回，连接时由服务端读取。原先未绑定凭据的 RDP 主机需要编辑并补充登录信息。
 
 ```bash
-isrvd_post "/remote/host" '{"name":"Desktop","protocol":"rdp","addr":"desktop.example.com","certFingerprint":"<SHA256_FINGERPRINT>","user":"<USER>","password":"<PASS>","domain":"<DOMAIN>"}'
+isrvd_post "/remote/host" '{"name":"Desktop","protocol":"rdp","addr":"desktop.example.com","domain":"<DOMAIN>","user":"<USER>","password":"<PASS>"}'
 ```
 
-浏览器通过 `GET /api/remote/rdp/:id` 建立 WebSocket，需独立连接权限。使用 HTTPS。RDP 连接使用 TLS 1.2，服务端必须配置管理员从可信渠道核实的证书 DER SHA-256 指纹；指纹缺失或不匹配时拒绝连接，不自动信任未知证书，不允许传统 RDP 安全模式或低版本 TLS 回退。支持 NLA 或仅 TLS 的已登记主机，不强制 NLA。证书变更后需要重新核实并更新配置。自签名证书可从可信渠道取得单张 PEM 证书，直接粘贴到主机配置的 SHA-256 指纹输入框，浏览器在本地计算 DER 指纹，确认后保存；证书原文不会上传。节点视角使用交互文件通道。
+浏览器通过 `GET /api/remote/rdp/:id` 建立 WebSocket，需独立连接权限。请使用 HTTPS。RDP 连接使用 TLS 1.2，支持 NLA 和仅 TLS 的主机。每次连接先检查证书链和主机名。证书无法通过系统验证且尚未信任，或与已记住的指纹不同时，连接会暂停并显示证书的 DER SHA-256 指纹。请通过可信渠道核对，随后选择「仅信任本次」或「记住此证书」。实际登录仍须匹配刚核对的指纹，校验通过后才会发送登录凭据。
 
-打开页面后自动以 1280×720 连接；断开后可选择 1280×720、1600×900 或 1920×1080 重连，连接期间不调整远端尺寸。仅支持桌面显示及基本键鼠输入，不转发剪贴板、文件、磁盘、音视频或其他设备。已有 RDP 主机若缺少证书指纹或登录信息，须在主机配置中补齐后才能连接。
+记住的证书按 iSrvd 账号、已登记的主机及其地址保存在业务数据文件 `remote-rdp-trust.yml`。旧版主机中的已保存指纹会迁移为该主机的初始信任记录。节点视角使用交互文件通道，证书在实际发起 RDP 连接的节点上校验和保存。
+
+WebSocket 先接收分辨率。需要确认时，服务端发送文本 JSON，字段为 `type: "certificate"`、`address`、`fingerprint`，以及证书变化时的 `previousFingerprint`。客户端在 90 秒内回复 `type: "certificate"`、原样返回 `fingerprint`，并将 `trust` 设为 `"once"` 或 `"remember"`。取消直接关闭 WebSocket。证书记录保存失败时，服务端发送 `type: "certificate-save-failed"`，继续当前已验证的会话。画面仍通过二进制消息发送。
+
+打开页面后自动以 1280×720 连接，断开后可选择 1280×720、1600×900 或 1920×1080 重连。连接期间不调整远端尺寸。会话支持画面和基本键鼠输入。连接所需的登录信息来自主机配置或绑定的凭据。
 
 ### VNC 远程桌面
 

@@ -177,3 +177,38 @@ func TestStartupRejectsFutureVersion(t *testing.T) {
 		t.Fatal("future config was rewritten")
 	}
 }
+
+func TestStartupMovesDesktopTrust(t *testing.T) {
+	root := t.TempDir()
+	store, err := cstore.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	const hostKey = "desktop@desktop.example:3389"
+	pin := strings.Repeat("ab", 32)
+	remembered := strings.Repeat("cd", 32)
+	for file, data := range map[string]string{
+		"config.yml":           "schema: {version: 2027010205}\n",
+		"remote-host.yml":      "- id: desktop\n  protocol: rdp\n  addr: desktop.example:3389\n  user: tester\n  certFingerprint: " + pin + "\n",
+		"remote-rdp-trust.yml": hostKey + ":\n  alice: " + remembered + "\n",
+	} {
+		if err := store.Set(file, []byte(data)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Run(t.Context(), store, "config.yml", func([]byte, int) (DataSettings, error) {
+		return DataSettings{RootDirectory: root}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := store.Get("remote-host.yml")
+	if err != nil || bytes.Contains(data, []byte("certFingerprint")) || !bytes.Contains(data, []byte("user: tester")) {
+		t.Fatalf("unexpected host data: %s, %v", data, err)
+	}
+	trust := cstore.NewTypedWith[map[string]map[string]string](store, "remote-rdp-trust.yml")
+	pins, err := trust.Get(t.Context())
+	if err != nil || pins[hostKey][""] != pin || pins[hostKey]["alice"] != remembered {
+		t.Fatalf("unexpected trust records: %v, %v", pins, err)
+	}
+}
