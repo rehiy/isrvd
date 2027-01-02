@@ -23,6 +23,7 @@ export interface RemoteCredentialUpsert {
 // 远程主机信息（列表/详情）
 export interface RemoteHostInfo {
     protocol?: 'ssh' | 'rdp'
+    domain?: string
     id: string
     name: string
     addr: string
@@ -38,6 +39,7 @@ export interface RemoteHostInfo {
 // user/password/privateKey 在 credentialId 为空时需要提供
 export interface RemoteHostUpsert {
     protocol?: 'ssh' | 'rdp'
+    domain?: string
     name: string
     addr: string
     certFingerprint?: string

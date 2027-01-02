@@ -125,7 +125,7 @@ func TestRemoteSFTPHandlerErrorPaths(t *testing.T) {
 func TestRemoteDesktopLoginReadLimit(t *testing.T) {
 	app := newRemoteHandlerApp(t)
 	host, err := app.remoteSvc.HostCreate(t.Context(), &remote.HostUpsertRequest{
-		Name: "desktop", Protocol: "rdp", Addr: "127.0.0.1:1", CertFingerprint: strings.Repeat("ab", 32),
+		Name: "desktop", Protocol: "rdp", User: "fixture", Password: "fixture", Addr: "127.0.0.1:1", CertFingerprint: strings.Repeat("ab", 32),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ func TestRemoteDesktopDisconnectDuringSetup(t *testing.T) {
 	}
 	app := newRemoteHandlerApp(t)
 	host, err := app.remoteSvc.HostCreate(t.Context(), &remote.HostUpsertRequest{
-		Name: "desktop", Protocol: "rdp", Addr: listener.Addr().String(), CertFingerprint: strings.Repeat("ab", 32),
+		Name: "desktop", Protocol: "rdp", User: "fixture", Password: "fixture", Addr: listener.Addr().String(), CertFingerprint: strings.Repeat("ab", 32),
 	})
 	if err != nil {
 		t.Fatal(err)

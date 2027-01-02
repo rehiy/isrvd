@@ -156,6 +156,7 @@ type HostUpsertRequest struct {
 	Addr            string `json:"addr" binding:"required"` // 主机地址（host 或 host:port，SSH 默认 22，RDP 默认 3389）
 	CertFingerprint string `json:"certFingerprint"`         // RDP 服务端证书 SHA-256 指纹
 	CredentialID    string `json:"credentialId"`            // 引用的凭据 ID（优先于下方认证字段）
+	Domain          string `json:"domain"`                  // RDP 域（独立认证模式）
 	User            string `json:"user"`                    // 用户名（credentialId 为空时使用）
 	Password        string `json:"password"`                // 密码（credentialId 为空时使用）
 	PrivateKey      string `json:"privateKey"`              // 私钥（credentialId 为空时使用）
@@ -170,6 +171,9 @@ func (s *Service) HostCreate(ctx context.Context, req *HostUpsertRequest) (*Host
 	h, err := s.hostFromRequest(req)
 	if err != nil {
 		return nil, err
+	}
+	if h.Protocol == "rdp" && h.CredentialID == "" && (h.User == "" || h.Password == "") {
+		return nil, errDesktop
 	}
 	if err := s.hostStore.create(ctx, h); err != nil {
 		return nil, fmt.Errorf("创建主机失败: %w", err)
@@ -188,8 +192,13 @@ func (s *Service) HostUpdate(ctx context.Context, id string, req *HostUpsertRequ
 		return nil, err
 	}
 
-	if old := s.hostStore.get(id); old != nil && old.Protocol != h.Protocol {
-		return nil, errDesktop
+	if old := s.hostStore.get(id); old != nil {
+		if old.Protocol != h.Protocol {
+			return nil, errDesktop
+		}
+		if h.Protocol == "rdp" && h.CredentialID == "" && (h.User == "" || (h.Password == "" && (old.CredentialID != "" || old.Password == ""))) {
+			return nil, errDesktop
+		}
 	}
 	if err := s.hostStore.update(ctx, id, h); err != nil {
 		return nil, fmt.Errorf("更新主机失败: %w", err)
@@ -206,6 +215,7 @@ func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 		Addr:            req.Addr,
 		CertFingerprint: req.CertFingerprint,
 		CredentialID:    req.CredentialID,
+		Domain:          req.Domain,
 		User:            req.User,
 		Password:        req.Password,
 		PrivateKey:      req.PrivateKey,
@@ -213,12 +223,12 @@ func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 	}
 	switch h.Protocol {
 	case "", "ssh":
-		if h.CertFingerprint != "" {
+		if h.CertFingerprint != "" || h.Domain != "" {
 			return nil, errDesktop
 		}
 		h.Protocol = ""
 	case "rdp":
-		if h.User != "" || h.Password != "" || h.PrivateKey != "" {
+		if h.PrivateKey != "" {
 			return nil, errDesktop
 		}
 		addr, err := desktopAddress(h.Addr)
@@ -242,6 +252,8 @@ func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 			h.User = credential.User
 			h.Password = ""
 			h.PrivateKey = ""
+		} else {
+			h.User, h.Password, h.Domain = "", "", ""
 		}
 	}
 	return h, nil

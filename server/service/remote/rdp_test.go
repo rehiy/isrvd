@@ -34,12 +34,8 @@ func TestDesktopHost(t *testing.T) {
 		if err != nil || h.Addr != want || h.Protocol != "rdp" || h.CertFingerprint != testDesktopPin {
 			t.Fatalf("%s: %+v %v", addr, h, err)
 		}
-		hostPrepare(h, &Host{Password: "old", PrivateKey: "old"})
-		if h.Password != "" || h.PrivateKey != "" {
-			t.Fatal("inherited SSH credentials")
-		}
 	}
-	for _, req := range []HostUpsertRequest{{Addr: "host:0"}, {Addr: "host:65536"}, {Addr: "host:abc"}, {Addr: ""}, {Addr: "host", CredentialID: "id"}, {Addr: "host", User: "demo"}, {Addr: "host", Password: "secret"}, {Addr: "host", PrivateKey: "key"}} {
+	for _, req := range []HostUpsertRequest{{Addr: "host:0"}, {Addr: "host:65536"}, {Addr: "host:abc"}, {Addr: ""}, {Addr: "host", CredentialID: "id"}, {Addr: "host", PrivateKey: "key"}} {
 		req.Protocol = "rdp"
 		req.CertFingerprint = testDesktopPin
 		if _, err := s.hostFromRequest(&req); err == nil {
@@ -50,13 +46,25 @@ func TestDesktopHost(t *testing.T) {
 
 func TestDesktopStorage(t *testing.T) {
 	s := &Service{hostStore: newTestStore(t, "hosts.yml", "material", hostPrepare)}
-	req := &HostUpsertRequest{Name: "Desktop", Addr: "desktop.example", Protocol: "rdp", CertFingerprint: testDesktopPin}
+	req := &HostUpsertRequest{Name: "Desktop", Addr: "desktop.example", Protocol: "rdp", CertFingerprint: testDesktopPin, User: "demo", Password: "secret"}
+	missing := *req
+	missing.Password = ""
+	if _, err := s.HostCreate(t.Context(), &missing); err == nil {
+		t.Fatal("RDP host without password accepted")
+	}
 	h, err := s.HostCreate(t.Context(), req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if h.Protocol != "rdp" || h.Addr != "desktop.example:3389" {
 		t.Fatalf("unexpected host: %+v", h)
+	}
+	if data, err := json.Marshal(h); err != nil || strings.Contains(string(data), "secret") {
+		t.Fatal("host password exposed")
+	}
+	stored, err := s.hostStore.ts.Get(t.Context())
+	if err != nil || len(stored) != 1 || stored[0].Password == "" || strings.Contains(stored[0].Password, "secret") {
+		t.Fatal("host password was not encrypted")
 	}
 	if _, err := s.hostOption(h.ID); err == nil {
 		t.Fatal("desktop accepted by SSH")
@@ -67,8 +75,12 @@ func TestDesktopStorage(t *testing.T) {
 	}
 	req.Protocol = "rdp"
 	req.Name = "Office"
+	req.Password = ""
 	if _, err := s.HostUpdate(t.Context(), h.ID, req); err != nil {
 		t.Fatal(err)
+	}
+	if got := s.hostStore.get(h.ID); got.Password != "secret" {
+		t.Fatal("RDP password not retained")
 	}
 	if err := s.HostDelete(t.Context(), h.ID); err != nil {
 		t.Fatal(err)
@@ -76,7 +88,10 @@ func TestDesktopStorage(t *testing.T) {
 }
 
 func TestDesktopCredentials(t *testing.T) {
-	s := &Service{credentialStore: newTestStore(t, "creds.yml", "material", credentialPrepare)}
+	s := &Service{
+		credentialStore: newTestStore(t, "creds.yml", "material", credentialPrepare),
+		hostStore:       newTestStore(t, "hosts.yml", "material", hostPrepare),
+	}
 	req := &CredentialUpsertRequest{Name: "Windows", Protocol: "rdp", User: "demo", Domain: "office", Password: "secret"}
 	c, err := s.CredentialCreate(t.Context(), req)
 	if err != nil {
@@ -94,6 +109,16 @@ func TestDesktopCredentials(t *testing.T) {
 	h.CertFingerprint = testDesktopPin
 	if _, err := s.hostFromRequest(h); err != nil {
 		t.Fatal(err)
+	}
+	bound, err := s.HostCreate(t.Context(), &HostUpsertRequest{Name: "bound", Addr: "desktop", Protocol: "rdp", CertFingerprint: testDesktopPin, CredentialID: c.ID, User: "ignored", Password: "ignored", Domain: "ignored"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bound.User != "" || bound.Password != "" || bound.Domain != "" {
+		t.Fatal("bound host retained independent credentials")
+	}
+	if _, err := s.HostUpdate(t.Context(), bound.ID, &HostUpsertRequest{Name: "bound", Addr: "desktop", Protocol: "rdp", CertFingerprint: testDesktopPin, User: "demo"}); err == nil {
+		t.Fatal("switch to independent authentication without password accepted")
 	}
 	ssh, err := s.CredentialCreate(t.Context(), &CredentialUpsertRequest{Name: "Linux", Protocol: "ssh", User: "demo"})
 	if err != nil {
@@ -135,16 +160,19 @@ func TestDesktopConfiguration(t *testing.T) {
 		t.Fatal("unexpected network connection")
 		return nil, nil
 	}
-	login := desktopLogin{User: "fixture", Password: "fixture", Width: 1280, Height: 720}
-	if _, err := newDesktopClient(t.Context(), h.Addr, "", login, dial); err == nil {
+	size := desktopSize{Width: 1280, Height: 720}
+	h.User, h.Password = "fixture", "fixture"
+	withoutPin := *h
+	withoutPin.CertFingerprint = ""
+	if _, err := newDesktopClient(t.Context(), &withoutPin, size, dial); err == nil {
 		t.Fatal("missing pin accepted")
 	}
-	login.Width = 3840
-	if _, err := newDesktopClient(t.Context(), h.Addr, h.CertFingerprint, login, dial); err == nil {
+	size.Width = 3840
+	if _, err := newDesktopClient(t.Context(), h, size, dial); err == nil {
 		t.Fatal("invalid size accepted")
 	}
-	login.Width, login.Height = 1920, 1080
-	c, err := newDesktopClient(t.Context(), h.Addr, h.CertFingerprint, login, dial)
+	size.Width, size.Height = 1920, 1080
+	c, err := newDesktopClient(t.Context(), h, size, dial)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,8 +199,8 @@ func TestDesktopPinMismatch(t *testing.T) {
 	if err := server.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	login := desktopLogin{User: "fixture", Password: "fixture", Width: 1280, Height: 720}
-	c, err := newDesktopClient(t.Context(), "unused.invalid:3389", hex.EncodeToString(wrong[:]), login,
+	size := desktopSize{Width: 1280, Height: 720}
+	c, err := newDesktopClient(t.Context(), &Host{Addr: "unused.invalid:3389", CertFingerprint: hex.EncodeToString(wrong[:]), User: "fixture", Password: "fixture"}, size,
 		func(context.Context, string, string) (net.Conn, error) { return raw, nil })
 	if err != nil {
 		t.Fatal(err)
@@ -189,11 +217,11 @@ func TestDesktopPinMismatch(t *testing.T) {
 	if _, err := io.ReadFull(server, header[:]); err != nil {
 		t.Fatal(err)
 	}
-	size := int(binary.BigEndian.Uint16(header[2:]))
-	if size < 19 || size > 4096 {
-		t.Fatalf("unexpected negotiation length: %d", size)
+	packetSize := int(binary.BigEndian.Uint16(header[2:]))
+	if packetSize < 19 || packetSize > 4096 {
+		t.Fatalf("unexpected negotiation length: %d", packetSize)
 	}
-	if _, err := io.CopyN(io.Discard, server, int64(size-4)); err != nil {
+	if _, err := io.CopyN(io.Discard, server, int64(packetSize-4)); err != nil {
 		t.Fatal(err)
 	}
 	// TLS-only fixture; no RDP credentials may be sent if the pin mismatches.

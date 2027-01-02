@@ -177,13 +177,13 @@ export default toNative(RemoteHosts)
               <td class="td">
                 <code class="code-chip bg-slate-100 text-slate-600">{{ host.addr }}</code>
               </td>
-              <td class="td-text">{{ host.protocol === 'rdp' ? '—' : host.user }}</td>
+              <td class="td-text">{{ host.user || '—' }}</td>
               <td class="td-text">
                 <span v-if="host.credentialId" class="inline-flex items-center gap-1 text-xs text-purple-600 font-medium">
                   <i class="fas fa-id-card text-purple-400"></i>{{ host.credentialName || $t('已保存凭据') }}
                 </span>
                 <span v-else class="inline-flex items-center gap-1 text-xs text-slate-500">
-                  <i class="fas fa-key text-slate-400"></i>{{ host.protocol === 'rdp' ? 'Windows' : $t('手动认证') }}
+                  <i class="fas fa-key text-slate-400"></i>{{ $t('手动认证') }}
                 </span>
               </td>
               <td class="td-actions">
@@ -223,13 +223,13 @@ export default toNative(RemoteHosts)
           </div>
           <div class="card-prop">
             <span class="prop-label">{{ $t('用户') }}</span>
-            <span class="prop-value">{{ host.protocol === 'rdp' ? '—' : host.user }}</span>
+            <span class="prop-value">{{ host.user || '—' }}</span>
           </div>
           <div class="card-prop">
             <span class="prop-label">{{ $t('认证') }}</span>
             <span class="prop-value">
               <span v-if="host.credentialId" class="text-purple-600 font-medium"><i class="fas fa-id-card text-purple-400 mr-1"></i>{{ host.credentialName || $t('已保存凭据') }}</span>
-              <span v-else><i class="fas fa-key text-slate-400 mr-1"></i>{{ host.protocol === 'rdp' ? 'Windows' : $t('手动认证') }}</span>
+              <span v-else><i class="fas fa-key text-slate-400 mr-1"></i>{{ $t('手动认证') }}</span>
             </span>
           </div>
 
