@@ -19,13 +19,13 @@ import (
 const (
 	maxDesktopWidth  = 1920
 	maxDesktopHeight = 1080
+	desktopTimeout   = 15 * time.Second
 )
 
 var errDesktop = errors.New("RDP 连接参数无效")
 
-type desktopLogin struct {
-	User, Password, Domain string
-	Width, Height          int
+type desktopSize struct {
+	Width, Height int
 }
 
 func validDesktopSize(w, h int) bool {
@@ -65,15 +65,15 @@ func (c *cancelConn) Close() error {
 	return c.Conn.Close()
 }
 
-func newDesktopClient(ctx context.Context, addr, fingerprint string, login desktopLogin, dial func(context.Context, string, string) (net.Conn, error)) (*gordp.Client, error) {
-	pin, err := desktopFingerprint(fingerprint)
-	if err != nil || !validDesktopSize(login.Width, login.Height) || login.User == "" || login.Password == "" || dial == nil {
+func newDesktopClient(ctx context.Context, host *Host, size desktopSize, dial func(context.Context, string, string) (net.Conn, error)) (*gordp.Client, error) {
+	pin, err := desktopFingerprint(host.CertFingerprint)
+	if err != nil || !validDesktopSize(size.Width, size.Height) || host.User == "" || host.Password == "" || dial == nil {
 		return nil, errDesktop
 	}
-	return gordp.NewClient(addr, login.Domain, login.User, login.Password,
-		gordp.WithDesktopSize(uint16(login.Width), uint16(login.Height)),
+	return gordp.NewClient(host.Addr, host.Domain, host.User, host.Password,
+		gordp.WithDesktopSize(uint16(size.Width), uint16(size.Height)),
 		gordp.WithServerCertFingerprint(pin),
-		gordp.WithTimeout(15*time.Second),
+		gordp.WithTimeout(desktopTimeout),
 		gordp.WithDialer(func(network, addr string) (net.Conn, error) {
 			if err := ctx.Err(); err != nil {
 				return nil, err
@@ -98,13 +98,11 @@ func (s *Service) DesktopConnect(ctx context.Context, ws *websocket.ServerConn, 
 	if err != nil {
 		return err
 	}
-	if _, err := desktopFingerprint(h.CertFingerprint); err != nil {
-		return err
-	}
-	timer := time.AfterFunc(15*time.Second, func() { _ = ws.Close() })
+	h.Addr = addr
+	timer := time.AfterFunc(desktopTimeout, func() { _ = ws.Close() })
 	defer timer.Stop()
-	var login desktopLogin
-	if err := ws.ReadJSON(&login); err != nil {
+	var size desktopSize
+	if err := ws.ReadJSON(&size); err != nil {
 		return err
 	}
 	if !timer.Stop() {
@@ -115,13 +113,13 @@ func (s *Service) DesktopConnect(ctx context.Context, ws *websocket.ServerConn, 
 		if c == nil || c.Protocol != "rdp" {
 			return errDesktop
 		}
-		login.User, login.Password, login.Domain = c.User, c.Password, c.Domain
+		h.User, h.Password, h.Domain = c.User, c.Password, c.Domain
 	}
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	dialer := net.Dialer{Timeout: 15 * time.Second}
-	client, err := newDesktopClient(ctx, addr, h.CertFingerprint, login, dialer.DialContext)
+	dialer := net.Dialer{Timeout: desktopTimeout}
+	client, err := newDesktopClient(ctx, h, size, dialer.DialContext)
 	if err != nil {
 		return err
 	}
@@ -158,7 +156,7 @@ func (s *Service) DesktopConnect(ctx context.Context, ws *websocket.ServerConn, 
 		return err
 	}
 	width, height := client.DesktopSize()
-	if width != login.Width || height != login.Height {
+	if width != size.Width || height != size.Height {
 		return errDesktop
 	}
 
@@ -214,7 +212,8 @@ type desktopInputSink interface {
 var _ desktopInputSink = (*gordp.Client)(nil)
 
 func sendDesktopInput(client desktopInputSink, width, height int, e desktopInput) error {
-	if !client.Active() || !validDesktopSize(width, height) {
+	// 尺寸在创建客户端时校验，并在协商后及每帧检查是否发生变化。
+	if !client.Active() {
 		return errDesktop
 	}
 	if e.Type == "key" {
@@ -261,9 +260,7 @@ func dirtyBounds(bounds image.Rectangle, rects []bitmap.Rect) image.Rectangle {
 			continue
 		}
 		p := image.Rect(r.DestLeft, r.DestTop, r.DestLeft+r.Width, r.DestTop+r.Height).Intersect(bounds)
-		if !p.Empty() {
-			dirty = dirty.Union(p)
-		}
+		dirty = dirty.Union(p)
 	}
 	return dirty
 }

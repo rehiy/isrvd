@@ -9,6 +9,7 @@ type Host struct {
 	CertFingerprint string `yaml:"certFingerprint,omitempty" json:"certFingerprint,omitempty"` // RDP 服务端证书 SHA-256 指纹
 	CredentialID    string `yaml:"credentialId,omitempty" json:"credentialId,omitempty"`       // 引用的凭据 ID
 	CredentialName  string `yaml:"-" json:"credentialName,omitempty"`                          // 凭据名称（只读，展示用）
+	Domain          string `yaml:"domain,omitempty" json:"domain,omitempty"`                   // RDP 域（独立认证模式）
 	User            string `yaml:"user" json:"user"`                                           // 用户名（绑定凭据时为保存时的凭据用户名快照）
 	Password        string `yaml:"password,omitempty" json:"-"`                                // 密码（仅独立认证模式，不序列化到 JSON）
 	PrivateKey      string `yaml:"privateKey,omitempty" json:"-"`                              // 私钥（仅独立认证模式，不序列化到 JSON）
@@ -27,7 +28,7 @@ type hostStore = itemStore[Host, *Host]
 
 // hostPrepare 独立认证模式下处理密码/私钥（绑定凭据时不保存认证信息）
 func hostPrepare(item, old *Host) {
-	if item.Protocol != "rdp" && item.CredentialID == "" {
+	if item.CredentialID == "" {
 		keepSecrets(item, old)
 	}
 }

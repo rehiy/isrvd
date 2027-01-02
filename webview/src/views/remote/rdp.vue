@@ -5,6 +5,7 @@ import { usePortal } from '@/stores'
 
 import api from '@/service/api'
 import { wsUrl } from '@/service/client'
+import type { RemoteHostInfo } from '@/service/types'
 
 // RDP 使用键盘扫描码，扩展键以 0x100 标记。
 const keys = new Map<string, number>()
@@ -23,22 +24,27 @@ for (const [start, row] of rows) {
     row.split(' ').forEach((key, i) => keys.set(key, start + i))
 }
 
-@Component
+import DetailToolbar from '@/component/detail-toolbar.vue'
+
+@Component({ components: { DetailToolbar } })
 class DesktopPage extends Vue {
     @Ref readonly screen!: HTMLCanvasElement
     portal = usePortal()
-    address = ''
-    username = ''
-    domain = ''
-    password = ''
-    bound = false
-    trusted = false
+    host: RemoteHostInfo | null = null
     resolution = '1280x720'
     connected = false
     failed = false
     private socket: WebSocket | null = null
     private pressed = new Set<number>()
-    private id = ''
+    private destroyed = false
+
+    get hostId() {
+        return String(this.$route.params.id)
+    }
+
+    get trusted() {
+        return /^[0-9a-f]{64}$/i.test(this.host?.certFingerprint || '')
+    }
 
     get desktopSize() {
         const [width, height] = this.resolution.split('x').map(Number)
@@ -50,33 +56,33 @@ class DesktopPage extends Vue {
     }
 
     async mounted() {
-        this.id = String(this.$route.params.id)
         try {
-            const host = (await api.remoteHostInspect(this.id)).payload
+            const host = (await api.remoteHostInspect(this.hostId)).payload
+            if (this.destroyed) {
+                return
+            }
             if (host?.protocol !== 'rdp' || !host.addr) {
                 this.failed = true
                 return
             }
-            this.address = host.addr
-            this.bound = !!host.credentialId
-            this.trusted = /^[0-9a-f]{64}$/i.test(host.certFingerprint || '')
+            this.host = host
+            this.connect()
         } catch {
             this.failed = true
         }
     }
 
     connect() {
-        if (this.busy || !this.address || !this.trusted) {
+        if (this.busy || !this.trusted) {
             return
         }
         this.failed = false
-        const url = wsUrl('remote/rdp/' + encodeURIComponent(this.id) + '?token=' + encodeURIComponent(this.portal.token || ''))
+        const url = wsUrl('remote/rdp/' + encodeURIComponent(this.hostId) + '?token=' + encodeURIComponent(this.portal.token || ''))
         const ws = new WebSocket(url)
         this.socket = ws
         ws.binaryType = 'arraybuffer'
         ws.onopen = () => {
-            ws.send(JSON.stringify(this.bound ? this.desktopSize : { ...this.desktopSize, user: this.username, password: this.password, domain: this.domain }))
-            this.password = ''
+            ws.send(JSON.stringify(this.desktopSize))
         }
         ws.onmessage = ({ data }) => {
             if (!(data instanceof ArrayBuffer) || data.byteLength < 8) {
@@ -116,7 +122,6 @@ class DesktopPage extends Vue {
         }
         this.screen.getContext('2d')?.clearRect(0, 0, this.screen.width, this.screen.height)
         this.pressed.clear()
-        this.password = ''
         this.connected = false
     }
 
@@ -179,6 +184,7 @@ class DesktopPage extends Vue {
     }
 
     beforeUnmount() {
+        this.destroyed = true
         this.disconnect()
     }
 }
@@ -188,20 +194,26 @@ export default toNative(DesktopPage)
 
 <template>
   <div class="page page-viewport overflow-hidden">
-    <div class="flex items-center gap-2 flex-wrap">
-      <router-link to="/remote/hosts" class="btn btn-secondary">{{ $t('主机连接') }}</router-link>
-      <span class="truncate flex-1">{{ address }}</span>
-      <template v-if="connected">
-        <button class="btn btn-secondary" @click="ctrlAltDel()">Ctrl+Alt+Del</button>
-        <button class="btn btn-secondary" @click="screen.requestFullscreen()">{{ $t('全屏') }}</button>
-        <button class="btn btn-red" @click="disconnect()">{{ $t('断开连接') }}</button>
+    <DetailToolbar
+      class="page-toolbar-static" icon="fa-desktop" icon-class="bg-teal-500"
+      :title="host?.name || $t('远程桌面')"
+      :subtitle="host?.addr || (failed ? '' : $t('正在加载主机信息...'))"
+    >
+      <template #actions="{ mobile }">
+        <template v-if="connected">
+          <button type="button" class="btn btn-secondary" :class="{ 'btn-square': mobile }" aria-label="Ctrl+Alt+Del" title="Ctrl+Alt+Del" @click="ctrlAltDel()">
+            <i class="fas fa-keyboard" aria-hidden="true"></i><span v-if="!mobile">Ctrl+Alt+Del</span>
+          </button>
+          <button type="button" class="btn btn-secondary" :class="{ 'btn-square': mobile }" :aria-label="$t('全屏')" :title="$t('全屏')" @click="screen.requestFullscreen()">
+            <i class="fas fa-expand" aria-hidden="true"></i><span v-if="!mobile">{{ $t('全屏') }}</span>
+          </button>
+          <button type="button" class="btn btn-secondary" :class="{ 'btn-square': mobile }" :aria-label="$t('断开连接')" :title="$t('断开连接')" @click="disconnect()">
+            <i class="fas fa-plug-circle-xmark" aria-hidden="true"></i><span v-if="!mobile">{{ $t('断开连接') }}</span>
+          </button>
+        </template>
       </template>
-    </div>
-    <form v-if="!connected" class="card p-4 space-y-4 max-w-md mx-auto w-full" @submit.prevent="connect">
-      <h1 class="title-text">{{ $t('远程桌面') }}</h1>
-      <label v-if="!bound" class="block"><span class="form-label">{{ $t('用户名') }}</span><input v-model.trim="username" class="input" autocomplete="username" required /></label>
-      <label v-if="!bound" class="block"><span class="form-label">{{ $t('域（可选）') }}</span><input v-model.trim="domain" class="input" /></label>
-      <label v-if="!bound" class="block"><span class="form-label">{{ $t('密码') }}</span><input v-model="password" class="input" type="password" autocomplete="off" required /></label>
+    </DetailToolbar>
+    <form v-if="!connected" class="card p-4 space-y-4 max-w-md mx-auto my-4 w-full" @submit.prevent="connect">
       <label class="block">
         <span class="form-label">{{ $t('分辨率') }}</span>
         <select v-model="resolution" name="resolution" class="input" :disabled="busy">
@@ -210,12 +222,12 @@ export default toNative(DesktopPage)
           <option value="1920x1080">1920 × 1080</option>
         </select>
       </label>
-      <p v-if="address && !trusted" class="text-red-500">{{ $t('请在主机配置中填写证书指纹') }}</p>
+      <p v-if="host && !trusted" class="text-red-500">{{ $t('请在主机配置中填写证书指纹') }}</p>
       <p v-if="failed" role="alert" class="text-red-500">{{ $t('远程桌面连接失败') }}</p>
       <button v-if="busy" type="button" class="btn btn-secondary" @click="disconnect()">{{ $t('取消') }}</button>
-      <button v-else class="btn btn-emerald" :disabled="!address || !trusted">{{ $t('连接') }}</button>
+      <button v-else class="btn btn-emerald" :disabled="!trusted">{{ $t('连接') }}</button>
     </form>
-    <div v-show="connected" class="min-h-0 flex-1 flex items-center justify-center">
+    <div v-show="connected" class="terminal-pane min-h-0 flex items-center justify-center">
       <canvas
         ref="screen" :width="desktopSize.width" :height="desktopSize.height" tabindex="0" class="max-h-full max-w-full outline-none"
         @keydown.prevent="key" @keyup.prevent="key" @blur="releaseKeys" @contextmenu.prevent

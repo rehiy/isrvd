@@ -12953,6 +12953,10 @@
             "description": "主机描述",
             "type": "string"
           },
+          "domain": {
+            "description": "RDP 域（独立认证模式）",
+            "type": "string"
+          },
           "id": {
             "description": "主机 ID（自动生成）",
             "type": "string"
@@ -12988,6 +12992,10 @@
           },
           "description": {
             "description": "主机描述",
+            "type": "string"
+          },
+          "domain": {
+            "description": "RDP 域（独立认证模式）",
             "type": "string"
           },
           "name": {

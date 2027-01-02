@@ -44,7 +44,7 @@ def find_line(lines: list[str], text: str) -> int:
     return 1
 
 def has_toolbar(tmpl: str) -> bool:
-    return bool(re.search(r'class="[^"]*\bpage-toolbar\b', tmpl))
+    return any("page-toolbar" in classes.split() for classes in re.findall(r'class="([^"]*)"', tmpl))
 
 # ─── 检查函数 ────────
 

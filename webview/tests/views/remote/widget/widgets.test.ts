@@ -17,7 +17,7 @@ describe('views/remote/widget', () => {
     // 共用 Pinia，避免在同一 Axios 客户端重复注册解包拦截器。
     const pinia = createPinia()
 
-    it('keeps saved SSH secrets out of desktop edits', async () => {
+    it('uses password fields for desktop edits', async () => {
         const wrapper = mount(HostEditModal, {
             global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true } },
         })
@@ -36,7 +36,7 @@ describe('views/remote/widget', () => {
             await flushPromises()
             expect(wrapper.get<HTMLSelectElement>('select[name="protocol"]').element.value).toBe('rdp')
             expect(wrapper.get<HTMLSelectElement>('select[name="protocol"]').element.disabled).toBe(true)
-            expect(wrapper.find('input[autocomplete="off"]').exists()).toBe(false)
+            expect(wrapper.get<HTMLInputElement>('input[autocomplete="off"]').element.value).toBe('demo')
             credentials[1] = { id: 'rdp-new', protocol: 'rdp', name: 'Windows', user: 'demo', description: '' }
             wrapper.vm.show()
             await flushPromises()
@@ -49,7 +49,8 @@ describe('views/remote/widget', () => {
             expect(select.text()).toContain('Windows')
             expect(select.text()).not.toContain('Linux')
             expect(select.text()).not.toContain('Old desktop credential')
-            expect(wrapper.find('input[type="password"], textarea').exists()).toBe(false)
+            expect(wrapper.find('input[type="password"]').exists()).toBe(true)
+            expect(wrapper.find('textarea').exists()).toBe(false)
         } finally {
             defaults.adapter = originalAdapter
             wrapper.unmount()
@@ -82,7 +83,7 @@ eM5AnP62MYeUkUzIHD06emD6w9eg
             global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true } },
         })
         try {
-            wrapper.vm.show({ id: 'desktop', name: 'Desktop', addr: 'desktop.example:3389', user: '', protocol: 'rdp', description: '' })
+            wrapper.vm.show({ id: 'desktop', name: 'Desktop', addr: 'desktop.example:3389', user: 'demo', protocol: 'rdp', description: '' })
             await flushPromises()
             const input = wrapper.get<HTMLInputElement>('input[name="certFingerprint"]')
             await input.trigger('paste', { clipboardData: { getData: () => pem } })
@@ -96,7 +97,7 @@ eM5AnP62MYeUkUzIHD06emD6w9eg
             await flushPromises()
             const update = request.mock.calls[1][0]
             expect(update).toMatchObject({ method: 'put', url: 'remote/host/desktop' })
-            expect(JSON.parse(update.data)).toEqual({ name: 'Desktop', addr: 'desktop.example:3389', description: '', protocol: 'rdp', certFingerprint: fingerprint })
+            expect(JSON.parse(update.data)).toEqual({ name: 'Desktop', addr: 'desktop.example:3389', description: '', protocol: 'rdp', certFingerprint: fingerprint, user: 'demo', password: '', domain: '' })
         } finally {
             defaults.adapter = originalAdapter
             vi.unstubAllGlobals()

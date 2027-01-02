@@ -4,12 +4,15 @@ import { describe, expect, it, vi } from 'vitest'
 
 import Desktop from '@/views/remote/rdp.vue'
 
-const fixture = vi.hoisted(() => ({ bound: false }))
+const fixture = vi.hoisted(() => ({ pending: null as Promise<void> | null }))
 vi.mock('@/service/api', () => ({
     default: {
-        remoteHostInspect: async () => ({
-            payload: { addr: 'desktop.example.invalid:3389', protocol: 'rdp', certFingerprint: 'ab'.repeat(32), credentialId: fixture.bound ? 'saved' : '' }
-        })
+        remoteHostInspect: async () => {
+            await fixture.pending
+            return {
+                payload: { addr: 'desktop.example.invalid:3389', protocol: 'rdp', certFingerprint: 'ab'.repeat(32) }
+            }
+        }
     }
 }))
 
@@ -28,7 +31,6 @@ describe('RDP desktop', () => {
     const pinia = createPinia()
 
     it('allows cancelling before the desktop connects', async () => {
-        fixture.bound = false
         const socket = new Socket()
         vi.stubGlobal('WebSocket', class { constructor() { return socket } })
         vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect: vi.fn() } as never)
@@ -37,13 +39,9 @@ describe('RDP desktop', () => {
         })
         try {
             await flushPromises()
-            await wrapper.get('input[autocomplete="username"]').setValue('test-user')
-            await wrapper.get('input[type="password"]').setValue('test-password')
-            await wrapper.get('form').trigger('submit')
             expect(wrapper.vm.busy).toBe(true)
             await wrapper.get('form button[type="button"]').trigger('click')
             expect(wrapper.vm.busy).toBe(false)
-            expect(wrapper.vm.password).toBe('')
             expect(socket.onopen).toBeNull()
             expect(socket.close).toHaveBeenCalledOnce()
             expect(socket.send).not.toHaveBeenCalled()
@@ -52,8 +50,25 @@ describe('RDP desktop', () => {
         }
     })
 
-    it.each([false, true])('draws frames and clears session state (bound: %s)', async bound => {
-        fixture.bound = bound
+    it('does not connect after leaving while the host is loading', async () => {
+        let finishLoading!: () => void
+        fixture.pending = new Promise<void>(resolve => {
+            finishLoading = resolve
+        })
+        const openSocket = vi.fn()
+        vi.stubGlobal('WebSocket', class { constructor() { openSocket() } })
+        const wrapper = mount(Desktop, {
+            global: { plugins: [pinia], mocks: { $route: { params: { id: 'fixture' } }, $t: (key: string) => key } }
+        })
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect: vi.fn() } as never)
+        wrapper.unmount()
+        fixture.pending = null
+        finishLoading()
+        await flushPromises()
+        expect(openSocket).not.toHaveBeenCalled()
+    })
+
+    it('draws frames and clears session state', async () => {
         const socket = new Socket()
         const paint = vi.fn()
         const clear = vi.fn()
@@ -67,15 +82,10 @@ describe('RDP desktop', () => {
         })
         try {
             await flushPromises()
-            if (!bound) {
-                await wrapper.get('input[autocomplete="username"]').setValue('test-user')
-                await wrapper.get('input[type="password"]').setValue('test-password')
-            }
-            await wrapper.get('form').trigger('submit')
             expect(wrapper.vm.busy).toBe(true)
             socket.readyState = Socket.OPEN
             socket.onopen?.()
-            expect(JSON.parse(socket.send.mock.calls[0][0])).toEqual(bound ? { width: 1280, height: 720 } : { width: 1280, height: 720, user: 'test-user', password: 'test-password', domain: '' })
+            expect(JSON.parse(socket.send.mock.calls[0][0])).toEqual({ width: 1280, height: 720 })
             const frame = new ArrayBuffer(12)
             const header = new DataView(frame)
             header.setUint16(0, 10, true)
@@ -93,7 +103,6 @@ describe('RDP desktop', () => {
             await flushPromises()
             expect(wrapper.get('[role="alert"]').text()).toBe('远程桌面连接失败')
             expect(wrapper.vm.busy).toBe(false)
-            expect(wrapper.vm.password).toBe('')
             expect(clear).toHaveBeenCalledWith(0, 0, 1280, 720)
             expect(socket.close).toHaveBeenCalledOnce()
         } finally {

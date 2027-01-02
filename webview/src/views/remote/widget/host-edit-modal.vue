@@ -23,7 +23,7 @@ class HostEditModal extends Vue {
     isOpen = false
     modalLoading = false
     editId = ''
-    formData: RemoteHostUpsert = { protocol: 'ssh', name: '', addr: '', certFingerprint: '', user: '', password: '', privateKey: '', description: '', credentialId: '' }
+    formData: RemoteHostUpsert = { protocol: 'ssh', name: '', addr: '', certFingerprint: '', domain: '', user: '', password: '', privateKey: '', description: '', credentialId: '' }
     credentials: RemoteCredentialInfo[] = []
     savedCredential: Pick<RemoteCredentialInfo, 'id' | 'name'> | null = null
     credentialsLoading = false
@@ -76,6 +76,7 @@ class HostEditModal extends Vue {
         this.formData.user = ''
         this.formData.password = ''
         this.formData.privateKey = ''
+        this.formData.domain = ''
     }
 
     onProtocolChange() {
@@ -94,7 +95,8 @@ class HostEditModal extends Vue {
             certFingerprint: host?.certFingerprint || '',
             description: host?.description || '',
             credentialId: host?.credentialId || '',
-            user: host?.credentialId || host?.protocol === 'rdp' ? '' : host?.user || '',
+            user: host?.credentialId ? '' : host?.user || '',
+            domain: host?.domain || '',
             password: '',
             privateKey: ''
         }
@@ -139,7 +141,7 @@ class HostEditModal extends Vue {
         if (this.modalLoading || this.fingerprintLoading || !this.formData.name?.trim() || !this.formData.addr?.trim()) {
             return
         }
-        if (this.formData.protocol !== 'rdp' && !this.formData.credentialId && !this.formData.user?.trim()) {
+        if (!this.formData.credentialId && !this.formData.user?.trim()) {
             return
         }
 
@@ -162,10 +164,14 @@ class HostEditModal extends Vue {
             }
             if (this.formData.credentialId) {
                 submitData.credentialId = this.formData.credentialId
-            } else if (this.formData.protocol !== 'rdp') {
+            } else {
                 submitData.user = this.formData.user
                 submitData.password = this.formData.password
-                submitData.privateKey = this.formData.privateKey
+                if (this.formData.protocol === 'rdp') {
+                    submitData.domain = this.formData.domain
+                } else {
+                    submitData.privateKey = this.formData.privateKey
+                }
             }
 
             if (this.isEdit) {
@@ -255,21 +261,25 @@ export default toNative(HostEditModal)
       </div>
 
       <!-- 手动输入认证信息 -->
-      <div v-if="formData.protocol !== 'rdp' && !formData.credentialId" class="space-y-4">
+      <div v-if="!formData.credentialId" class="space-y-4">
         <div>
           <label class="block">
             <span class="form-label">{{ $t('用户名') }} <span class="text-red-500">*</span></span>
             <input v-model="formData.user" type="text" :placeholder="$t('请输入用户名')" required class="input" autocomplete="off" />
           </label>
         </div>
+        <label v-if="formData.protocol === 'rdp'" class="block">
+          <span class="form-label">{{ $t('域（可选）') }}</span>
+          <input v-model.trim="formData.domain" type="text" class="input" />
+        </label>
         <div>
           <label class="block">
             <span class="form-label">{{ $t('密码') }}</span>
-            <input v-model="formData.password" type="password" :placeholder="isEdit ? $t('留空则保持不变') : $t('请输入登录密码')" class="input" autocomplete="new-password" />
+            <input v-model="formData.password" type="password" :required="formData.protocol === 'rdp' && !isEdit" :placeholder="isEdit ? $t('留空则保持不变') : $t('请输入登录密码')" class="input" autocomplete="new-password" />
           </label>
-          <p class="form-help">{{ $t('可选') }}</p>
+          <p v-if="formData.protocol !== 'rdp'" class="form-help">{{ $t('可选') }}</p>
         </div>
-        <div>
+        <div v-if="formData.protocol !== 'rdp'">
           <label class="block">
             <span class="form-label">{{ $t('SSH 私钥') }}</span>
             <textarea
