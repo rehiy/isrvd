@@ -84,6 +84,7 @@ func TestGeneratedOpenAPIContract(t *testing.T) {
 		"/shell",
 		"/remote/ssh/{id}",
 		"/remote/rdp/{id}",
+		"/remote/vnc/{id}",
 		"/swarm/service/{id}/logs",
 	} {
 		overrides["get "+path] = security{{"BearerAuth": {}}, {"QueryTokenAuth": {}}}

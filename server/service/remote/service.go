@@ -59,13 +59,13 @@ func (s *Service) CredentialInspect(id string) *Credential {
 
 // CredentialUpsertRequest 凭据新建/更新请求
 type CredentialUpsertRequest struct {
-	Protocol    string `json:"protocol" binding:"omitempty,oneof=ssh rdp"`
+	Protocol    string `json:"protocol" binding:"omitempty,oneof=ssh rdp vnc"`
 	Domain      string `json:"domain"`
-	Name        string `json:"name" binding:"required"` // 凭据名称
-	Description string `json:"description"`             // 凭据描述
-	User        string `json:"user" binding:"required"` // 用户名
-	Password    string `json:"password"`                // 密码（与 privateKey 二选一）
-	PrivateKey  string `json:"privateKey"`              // 私钥（与 password 二选一）
+	Name        string `json:"name" binding:"required"`                     // 凭据名称
+	Description string `json:"description"`                                 // 凭据描述
+	User        string `json:"user" binding:"required_unless=Protocol vnc"` // 用户名（SSH、RDP 必填）
+	Password    string `json:"password"`                                    // 密码（与 privateKey 二选一）
+	PrivateKey  string `json:"privateKey"`                                  // 私钥（与 password 二选一）
 }
 
 // CredentialCreate 新建凭据
@@ -73,6 +73,9 @@ func (s *Service) CredentialCreate(ctx context.Context, req *CredentialUpsertReq
 	c, err := credentialFromRequest(req)
 	if err != nil {
 		return nil, err
+	}
+	if c.Protocol == "vnc" && !validVNCPassword(c.Password) {
+		return nil, errVNC
 	}
 	if c.Protocol == "rdp" && c.Password == "" {
 		return nil, errDesktop
@@ -151,9 +154,9 @@ func (s *Service) withCredentialName(h *Host) *Host {
 
 // HostUpsertRequest 主机新建/更新请求
 type HostUpsertRequest struct {
-	Protocol        string `json:"protocol" binding:"omitempty,oneof=ssh rdp"`
+	Protocol        string `json:"protocol" binding:"omitempty,oneof=ssh rdp vnc"`
 	Name            string `json:"name" binding:"required"` // 主机名称
-	Addr            string `json:"addr" binding:"required"` // 主机地址（host 或 host:port，SSH 默认 22，RDP 默认 3389）
+	Addr            string `json:"addr" binding:"required"` // 主机地址（host 或 host:port，SSH 默认 22，RDP 默认 3389，VNC 默认 5900）
 	CertFingerprint string `json:"certFingerprint"`         // RDP 服务端证书 SHA-256 指纹
 	CredentialID    string `json:"credentialId"`            // 引用的凭据 ID（优先于下方认证字段）
 	Domain          string `json:"domain"`                  // RDP 域（独立认证模式）
@@ -172,8 +175,8 @@ func (s *Service) HostCreate(ctx context.Context, req *HostUpsertRequest) (*Host
 	if err != nil {
 		return nil, err
 	}
-	if h.Protocol == "rdp" && h.CredentialID == "" && (h.User == "" || h.Password == "") {
-		return nil, errDesktop
+	if err := validateHostAuthentication(h, nil); err != nil {
+		return nil, err
 	}
 	if err := s.hostStore.create(ctx, h); err != nil {
 		return nil, fmt.Errorf("创建主机失败: %w", err)
@@ -196,8 +199,8 @@ func (s *Service) HostUpdate(ctx context.Context, id string, req *HostUpsertRequ
 		if old.Protocol != h.Protocol {
 			return nil, errDesktop
 		}
-		if h.Protocol == "rdp" && h.CredentialID == "" && (h.User == "" || (h.Password == "" && (old.CredentialID != "" || old.Password == ""))) {
-			return nil, errDesktop
+		if err := validateHostAuthentication(h, old); err != nil {
+			return nil, err
 		}
 	}
 	if err := s.hostStore.update(ctx, id, h); err != nil {
@@ -205,6 +208,44 @@ func (s *Service) HostUpdate(ctx context.Context, id string, req *HostUpsertRequ
 	}
 	logger.Info("远程主机已更新", "id", id, "name", req.Name)
 	return s.withCredentialName(h), nil
+}
+
+// validateHostAuthentication checks the password that will be stored for an independent desktop host.
+func validateHostAuthentication(host, old *Host) error {
+	if host.CredentialID != "" {
+		return nil
+	}
+	password := host.Password
+	if password == "" && old != nil && old.CredentialID == "" {
+		password = old.Password
+	}
+	switch host.Protocol {
+	case "rdp":
+		if host.User == "" || password == "" {
+			return errDesktop
+		}
+	case "vnc":
+		if !validVNCPassword(password) {
+			return errVNC
+		}
+	}
+	return nil
+}
+
+// desktopHost returns a private host snapshot with any saved credentials resolved.
+func (s *Service) desktopHost(id, protocol string, invalid error) (*Host, error) {
+	host := s.hostStore.get(id)
+	if host == nil || host.Protocol != protocol {
+		return nil, invalid
+	}
+	if host.CredentialID != "" {
+		credential := s.credentialStore.get(host.CredentialID)
+		if credential == nil || credential.Protocol != protocol {
+			return nil, invalid
+		}
+		host.User, host.Password, host.Domain = credential.User, credential.Password, credential.Domain
+	}
+	return host, nil
 }
 
 // hostFromRequest 校验主机协议、地址及凭据绑定。
@@ -240,6 +281,16 @@ func (s *Service) hostFromRequest(req *HostUpsertRequest) (*Host, error) {
 		if err != nil {
 			return nil, err
 		}
+	case "vnc":
+		if h.User != "" || h.Domain != "" || h.PrivateKey != "" || h.CertFingerprint != "" ||
+			(h.Password != "" && !validVNCPassword(h.Password)) {
+			return nil, errVNC
+		}
+		addr, err := remoteDesktopAddress(h.Addr, "5900", errVNC)
+		if err != nil {
+			return nil, err
+		}
+		h.Addr = addr
 	default:
 		return nil, errDesktop
 	}
@@ -282,6 +333,11 @@ func credentialFromRequest(req *CredentialUpsertRequest) (*Credential, error) {
 	if protocol == "rdp" {
 		if req.PrivateKey != "" {
 			return nil, errDesktop
+		}
+	} else if protocol == "vnc" {
+		if req.User != "" || req.Domain != "" || req.PrivateKey != "" ||
+			(req.Password != "" && !validVNCPassword(req.Password)) {
+			return nil, errVNC
 		}
 	} else if protocol != "" || req.Domain != "" {
 		return nil, errDesktop

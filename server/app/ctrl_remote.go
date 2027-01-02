@@ -29,6 +29,7 @@ func (app *App) defineRemoteRoutes() []Route {
 		{Method: "PUT", Path: "/remote/host/:id", Handler: app.remoteHostUpdate, Module: "remote", Label: "更新远程主机"},
 		{Method: "DELETE", Path: "/remote/host/:id", Handler: app.remoteHostDelete, Module: "remote", Label: "删除远程主机"},
 		{Method: "GET", Path: "/remote/rdp/:id", Handler: app.remoteDesktop, Module: "remote", Label: "打开 RDP 桌面", QueryToken: true},
+		{Method: "GET", Path: "/remote/vnc/:id", Handler: app.remoteVNCDesktop, Module: "remote", Label: "打开 VNC 桌面", QueryToken: true},
 		// SSH 终端
 		{Method: "GET", Path: "/remote/ssh/:id", Handler: app.remoteTerminal, Module: "remote", Label: "打开 SSH 终端", QueryToken: true},
 		// SFTP 文件管理
@@ -184,6 +185,16 @@ func (app *App) remoteDesktop(c *gin.Context) {
 	id := c.Param("id")
 	app.serveWebSocket(c, 64<<10, func(conn *websocket.ServerConn) {
 		if err := app.remoteSvc.DesktopConnect(c.Request.Context(), conn, id); err != nil {
+			_ = conn.Close()
+		}
+	})
+}
+
+// remoteVNCDesktop 打开已配置的 VNC 桌面。
+func (app *App) remoteVNCDesktop(c *gin.Context) {
+	id := c.Param("id")
+	app.serveWebSocket(c, 64<<10, func(conn *websocket.ServerConn) {
+		if err := app.remoteSvc.VNCConnect(c.Request.Context(), conn, id); err != nil {
 			_ = conn.Close()
 		}
 	})

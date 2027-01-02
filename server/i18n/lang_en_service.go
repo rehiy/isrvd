@@ -652,6 +652,8 @@ func init() {
 		"打开 Shell 终端":              "Open Shell terminal",
 		"打开 RDP 桌面":                "Open RDP desktop",
 		"RDP 连接参数无效":               "Invalid RDP connection parameters",
+		"打开 VNC 桌面":                "Open VNC desktop",
+		"VNC 连接参数无效":               "Invalid VNC connection parameters",
 		"打开 SSH 终端":                "Open SSH terminal",
 		"打开容器终端":                   "Open container terminal",
 		"执行 Swarm 服务操作":            "Run Swarm service operation",

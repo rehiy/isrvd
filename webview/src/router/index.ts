@@ -70,6 +70,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '远程桌面', permissions: ['GET /api/remote/rdp/:id'] }
   },
   {
+    path: '/remote/vnc/:id',
+    name: 'remote-vnc',
+    component: () => import('@/views/remote/vnc.vue'),
+    meta: { title: '远程桌面', permissions: ['GET /api/remote/vnc/:id'] }
+  },
+  {
     path: '/remote/ssh/:id',
     name: 'remote-ssh',
     component: () => import('@/views/remote/ssh.vue'),

@@ -13,7 +13,7 @@ import (
 // hostOption 获取指定主机的 SSH 连接配置；绑定凭据时使用凭据中的认证信息
 func (s *Service) hostOption(id string) (*webssh.SSHClientOption, error) {
 	h := s.hostStore.get(id)
-	if h == nil || h.Protocol == "rdp" {
+	if h == nil || h.Protocol != "" && h.Protocol != "ssh" {
 		return nil, fmt.Errorf("主机 %s 不存在", id)
 	}
 	opt := &webssh.SSHClientOption{Addr: h.Addr, User: h.User, Password: h.Password, PrivateKey: h.PrivateKey}

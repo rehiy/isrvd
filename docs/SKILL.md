@@ -88,7 +88,7 @@ Bash 版可在 selector 位置传 `--raw`（例如 `isrvd_post "/copilot/agui" '
 | 系统 | [references/system/account.md](references/system/account.md) | 登录、成员管理、API Token |
 | 系统 | [references/system/filer.md](references/system/filer.md) | 文件管理、上传下载、压缩解压 |
 | 系统 | [references/system/cron.md](references/system/cron.md) | 计划任务 |
-| 远程管理 | [references/remote/hosts.md](references/remote/hosts.md) | 主机/凭据管理、SSH 终端与 RDP 桌面 |
+| 远程管理 | [references/remote/hosts.md](references/remote/hosts.md) | 主机/凭据管理、SSH 终端与 RDP、VNC 桌面 |
 | 远程管理 | [references/remote/sftp.md](references/remote/sftp.md) | SFTP 远程文件管理 |
 | 节点 | [references/node/nodes.md](references/node/nodes.md) | 集中管理：通道状态与连接协商、创建节点与 token、接入/吊销/删除、端口转发（中控监听 TCP/UDP 端口并转发到节点）、以节点视角访问（仅 center 模式，按路由权限授权） |
 | 本机进程 | [references/local.md](references/local.md) | 进程列表、终止进程 |
@@ -168,6 +168,7 @@ Bash 版可在 selector 位置传 `--raw`（例如 `isrvd_post "/copilot/agui" '
     ├── GPU 监控         → gpu-monitoring.md
     ├── Shell 终端       → references/shell.md (GET /shell WebSocket)
     ├── RDP 桌面        → references/remote/hosts.md (GET /remote/rdp/:id WebSocket)
+    ├── VNC 桌面        → references/remote/hosts.md (GET /remote/vnc/:id WebSocket)
     └── SSH 终端     → references/remote/hosts.md (GET /remote/ssh/:id WebSocket)
 ```
 

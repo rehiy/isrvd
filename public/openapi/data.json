@@ -8168,6 +8168,46 @@
         ]
       }
     },
+    "/remote/vnc/{id}": {
+      "get": {
+        "description": "[WebSocket] 打开 VNC 桌面",
+        "operationId": "get_remote_vnc_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse"
+                }
+              }
+            },
+            "description": "成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "QueryTokenAuth": []
+          }
+        ],
+        "summary": "打开 VNC 桌面",
+        "tags": [
+          "remote"
+        ]
+      }
+    },
     "/shell": {
       "get": {
         "description": "[WebSocket] 打开 Shell 终端",
@@ -12921,20 +12961,19 @@
             "type": "string"
           },
           "user": {
-            "description": "用户名",
+            "description": "用户名（SSH、RDP 必填）",
             "type": "string"
           }
         },
         "required": [
-          "name",
-          "user"
+          "name"
         ],
         "type": "object"
       },
       "remote.Host": {
         "properties": {
           "addr": {
-            "description": "主机地址（host 或 host:port，SSH 默认 22，RDP 默认 3389）",
+            "description": "主机地址（host 或 host:port，SSH 默认 22，RDP 默认 3389，VNC 默认 5900）",
             "type": "string"
           },
           "certFingerprint": {
@@ -12979,7 +13018,7 @@
       "remote.HostUpsertRequest": {
         "properties": {
           "addr": {
-            "description": "主机地址（host 或 host:port，SSH 默认 22，RDP 默认 3389）",
+            "description": "主机地址（host 或 host:port，SSH 默认 22，RDP 默认 3389，VNC 默认 5900）",
             "type": "string"
           },
           "certFingerprint": {

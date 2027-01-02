@@ -1,6 +1,6 @@
 # 远程主机管理 API
 
-> 远程管理模块支持通过浏览器直接连接 SSH 或 RDP 主机，提供可复用认证凭据管理、主机配置管理（支持凭据复用、密码和私钥认证）和 WebSocket 终端会话。
+> 远程管理模块支持通过浏览器直接连接 SSH、RDP 或 VNC 主机，提供可复用认证凭据管理、主机配置管理（支持凭据复用、密码和私钥认证）和 WebSocket 终端会话。
 > 主机配置独立存储于 `{rootDirectory}/remote-host.yml`，认证凭据独立存储于 `{rootDirectory}/remote-cred.yml`，均不写入主配置文件；配置位于 etcd 时使用 `<配置 key>/<文件名>`，key 缺失时自动导入本地同名文件。
 > `password`、`privateKey` 加密落盘，密钥由 `server.dataSecret` 派生。务必备份配置中的 `dataSecret`，不要手动删除或重置，否则已有密文无法解密，远程管理服务可能无法初始化。
 >
@@ -39,7 +39,7 @@ isrvd_get "/remote/credentials"
 
 > `password` 和 `privateKey` 为敏感字段，不在响应中返回。
 >
-> 添加/更新凭据时：`name`、`user` 必填；新建 RDP 凭据必须提供密码，不接受私钥。SSH 凭据填了 `privateKey` 会清空 `password`，只填 `password` 会清空 `privateKey`；更新时两者都留空则保留原值。添加、更新返回凭据对象（字段同上）。
+> 添加/更新凭据时：`name` 必填，SSH 和 RDP 的 `user` 必填；新建 RDP 和 VNC 凭据必须提供密码，不接受私钥。VNC 凭据不使用用户名或域，密码最长 8 字节。SSH 凭据填了 `privateKey` 会清空 `password`，只填 `password` 会清空 `privateKey`；更新时两者都留空则保留原值。添加、更新返回凭据对象（字段同上）。
 >
 > 同实例内删除被主机引用的凭据返回 409，不级联删除主机；先解除主机绑定，再删除凭据。
 
@@ -99,8 +99,8 @@ isrvd_get "/remote/hosts"
 |------|------|------|
 | `id` | string | 主机 ID（只读） |
 | `name` | string | 主机名称 |
-| `addr` | string | 地址（`host` 或 `host:port`；不含 `:` 时补端口 22，IPv6 字面量需自带端口；连接超时 5 秒） |
-| `certFingerprint` | string | RDP 服务端证书 SHA-256 指纹，SSH 不使用 |
+| `addr` | string | 地址（`host` 或 `host:port`；默认端口为 SSH 22、RDP 3389、VNC 5900） |
+| `certFingerprint` | string | RDP 服务端证书 SHA-256 指纹，仅 RDP 使用 |
 | `credentialId` | string | 绑定的认证凭据 ID（可选） |
 | `credentialName` | string | 绑定的认证凭据名称（只读，可选） |
 | `domain` | string | RDP 独立认证时使用的域（可选） |
@@ -157,7 +157,7 @@ isrvd_post "/remote/host" '{
 | `credentialId` | string | | 绑定的认证凭据 ID；设置后校验凭据存在并清空主机上的密码和私钥 |
 | `domain` | string | | RDP 独立认证时使用的域 |
 | `user` | string | | 用户名；`credentialId` 为空时使用，RDP 必填 |
-| `password` | string | | 密码；RDP 独立认证新建时必填，SSH 与 `privateKey` 二选一 |
+| `password` | string | | 密码；RDP 和 VNC 独立认证新建时必填，SSH 与 `privateKey` 二选一 |
 | `privateKey` | string | | SSH 私钥内容（PEM 格式）；`credentialId` 为空时优先于密码 |
 | `description` | string | | 描述 |
 
@@ -209,7 +209,7 @@ wscat -c "ws://<HOST>/api/remote/ssh/<ID>?token=$TOKEN"
 
 ## 远程桌面
 
-在「远程管理 → 主机连接」中点击「添加主机」，选择 RDP 协议。创建、更新及查询沿用主机接口。可选字段 `protocol` 为 `rdp` 或 `ssh`，省略时按 SSH 处理。已保存主机不可切换协议。RDP 地址缺省端口为 3389，返回地址包含端口。桌面会话的单条 WebSocket 输入消息上限为 64 KiB。RDP 可绑定同类型凭据，也可在主机配置中保存用户名、可选域及密码。密码加密存储且不在 API 中返回，连接时由服务端读取。原先未绑定凭据的 RDP 主机需要编辑并补充登录信息。
+在「远程管理 → 主机连接」中点击「添加主机」，选择 RDP 协议。创建、更新及查询沿用主机接口。可选字段 `protocol` 为 `ssh`、`rdp` 或 `vnc`，省略时按 SSH 处理。已保存主机不可切换协议。RDP 地址缺省端口为 3389，返回地址包含端口。桌面会话的单条 WebSocket 输入消息上限为 64 KiB。RDP 可绑定同类型凭据，也可在主机配置中保存用户名、可选域及密码。密码加密存储且不在 API 中返回，连接时由服务端读取。原先未绑定凭据的 RDP 主机需要编辑并补充登录信息。
 
 ```bash
 isrvd_post "/remote/host" '{"name":"Desktop","protocol":"rdp","addr":"desktop.example.com","certFingerprint":"<SHA256_FINGERPRINT>","user":"<USER>","password":"<PASS>","domain":"<DOMAIN>"}'
@@ -218,3 +218,13 @@ isrvd_post "/remote/host" '{"name":"Desktop","protocol":"rdp","addr":"desktop.ex
 浏览器通过 `GET /api/remote/rdp/:id` 建立 WebSocket，需独立连接权限。使用 HTTPS。RDP 连接使用 TLS 1.2，服务端必须配置管理员从可信渠道核实的证书 DER SHA-256 指纹；指纹缺失或不匹配时拒绝连接，不自动信任未知证书，不允许传统 RDP 安全模式或低版本 TLS 回退。支持 NLA 或仅 TLS 的已登记主机，不强制 NLA。证书变更后需要重新核实并更新配置。自签名证书可从可信渠道取得单张 PEM 证书，直接粘贴到主机配置的 SHA-256 指纹输入框，浏览器在本地计算 DER 指纹，确认后保存；证书原文不会上传。节点视角使用交互文件通道。
 
 打开页面后自动以 1280×720 连接；断开后可选择 1280×720、1600×900 或 1920×1080 重连，连接期间不调整远端尺寸。仅支持桌面显示及基本键鼠输入，不转发剪贴板、文件、磁盘、音视频或其他设备。已有 RDP 主机若缺少证书指纹或登录信息，须在主机配置中补齐后才能连接。
+
+### VNC 远程桌面
+
+在「远程管理 → 主机连接」中新建 VNC 主机。地址默认使用 TCP 5900。填写 VNC 密码或绑定已有 VNC 凭据，密码必须为 1–8 字节。打开主机后自动连接，支持画面、键鼠和全屏。密码由服务端读取，不发送给浏览器。
+
+```bash
+isrvd_post "/remote/host" '{"name":"VNC desktop","protocol":"vnc","addr":"desktop.example.com","password":"<PASS>"}'
+```
+
+浏览器经 `GET /api/remote/vnc/:id` 升级到 WebSocket，需要该路由的访问权限。节点视角通过集群交互通道连接。支持 RFB 3.3、3.7 和 3.8 的标准 VNC 密码认证。浏览器访问 iSrvd 时使用 HTTPS；iSrvd 到 VNC 主机的标准 RFB 连接不加密，应置于可信网络或加密隧道内。

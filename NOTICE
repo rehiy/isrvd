@@ -34,6 +34,7 @@ Direct dependencies:
 | github.com/google/uuid                       | BSD-3-Clause  |
 | github.com/gorilla/websocket                 | BSD-2-Clause  |
 | github.com/hashicorp/yamux                   | MPL-2.0       |
+| github.com/mitchellh/go-vnc                   | MIT           |
 | github.com/moby/docker-image-spec            | Apache-2.0    |
 | github.com/pkg/sftp                          | BSD-2-Clause  |
 | github.com/prometheus/client_model           | Apache-2.0    |
@@ -164,6 +165,7 @@ Direct dependencies:
 | @codemirror/language         | MIT                           |
 | @copilotkit/vue              | MIT                           |
 | @fortawesome/fontawesome-free | CC-BY-4.0 (docs); OFL-1.1 (fonts); MIT (code) |
+| @novnc/novnc                  | MPL-2.0                                      |
 | @lezer/highlight             | MIT                           |
 | @xterm/addon-fit             | MIT                           |
 | @xterm/xterm                 | MIT                           |
@@ -190,6 +192,7 @@ Dev dependencies:
 | @types/qrcode                | MIT                           |
 | @vitejs/plugin-vue           | MIT                           |
 | @vitest/coverage-v8          | MIT                           |
+| @types/novnc__novnc          | MIT                           |
 | @vue/test-utils              | MIT                           |
 | eslint                       | MIT                           |
 | eslint-plugin-vue            | MIT                           |
@@ -237,6 +240,15 @@ This package provides stream multiplexing for the center/agent tunnel
 and is linked unmodified into all iSrvd binaries. Recipients may obtain the
 corresponding MPL-2.0 source code from the source URL above. iSrvd's own files
 remain Apache-2.0.
+
+### @novnc/novnc v1.7.0
+
+- License: MPL-2.0
+- Corresponding source: <https://github.com/novnc/noVNC/tree/v1.7.0>
+- License text: <https://www.mozilla.org/MPL/2.0/>
+
+iSrvd bundles the unmodified noVNC client. Recipients may obtain the
+corresponding MPL-2.0 source code from the source URL above.
 
 ### @fortawesome/fontawesome-free
 
