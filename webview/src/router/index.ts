@@ -79,7 +79,7 @@ const routes: RouteRecordRaw[] = [
     path: '/remote/ssh/:id',
     name: 'remote-ssh',
     component: () => import('@/views/remote/ssh.vue'),
-    meta: { title: 'SSH 客户端' }
+    meta: { title: 'SSH 客户端', permissions: ['GET /api/remote/ssh/:id'] }
   },
   {
     path: '/remote/credentials',

@@ -49,6 +49,15 @@ describe('canAccessRoute', () => {
         expect(router.resolve(path).name).toBe(name)
     })
 
+    it.each([
+        ['/remote/rdp/host-1', 'GET /api/remote/rdp/:id'],
+        ['/remote/vnc/host-1', 'GET /api/remote/vnc/:id'],
+        ['/remote/ssh/host-1', 'GET /api/remote/ssh/:id']
+    ])('requires the session permission for %s', (path, permission) => {
+        expect(check(router.resolve(path), allow(permission))).toBe(true)
+        expect(check(router.resolve(path), allow('GET /api/remote/host/:id'))).toBe(false)
+    })
+
     it('allows public modules and delegates other modules by name', () => {
         expect(check(route('/overview'), allow())).toBe(true)
         expect(check(route('/account/password'), allow())).toBe(true)

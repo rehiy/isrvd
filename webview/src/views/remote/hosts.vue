@@ -61,7 +61,7 @@ class RemoteHosts extends Vue {
     canOpenSession(host: RemoteHostInfo) {
         const protocol = host.protocol || 'ssh'
         return this.portal.hasPerm('GET /api/remote/host/:id') &&
-            (protocol === 'ssh' || this.portal.hasPerm(`GET /api/remote/${protocol}/:id`))
+            this.portal.hasPerm(`GET /api/remote/${protocol}/:id`)
     }
 
     // 打开远程会话
