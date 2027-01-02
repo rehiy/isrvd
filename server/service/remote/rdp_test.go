@@ -1,20 +1,37 @@
 package remote
 
 import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"image"
+	"image/color"
 	"io"
+	"math/big"
 	"net"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/casvisor/gordp"
+	"github.com/casvisor/gordp/bitmap"
 )
+
+const testDesktopPin = "abababababababababababababababababababababababababababababababab"
 
 func TestDesktopHost(t *testing.T) {
 	s := &Service{credentialStore: newTestStore(t, "creds.yml", "material", credentialPrepare)}
 	for addr, want := range map[string]string{"host": "host:3389", "host:3390": "host:3390", "::1": "[::1]:3389", "[::1]:3390": "[::1]:3390"} {
-		h, err := s.hostFromRequest(&HostUpsertRequest{Protocol: "rdp", Addr: addr})
-		if err != nil || h.Addr != want || h.Protocol != "rdp" {
+		h, err := s.hostFromRequest(&HostUpsertRequest{Protocol: "rdp", Addr: addr, CertFingerprint: testDesktopPin})
+		if err != nil || h.Addr != want || h.Protocol != "rdp" || h.CertFingerprint != testDesktopPin {
 			t.Fatalf("%s: %+v %v", addr, h, err)
 		}
 		hostPrepare(h, &Host{Password: "old", PrivateKey: "old"})
@@ -24,6 +41,7 @@ func TestDesktopHost(t *testing.T) {
 	}
 	for _, req := range []HostUpsertRequest{{Addr: "host:0"}, {Addr: "host:65536"}, {Addr: "host:abc"}, {Addr: ""}, {Addr: "host", CredentialID: "id"}, {Addr: "host", User: "demo"}, {Addr: "host", Password: "secret"}, {Addr: "host", PrivateKey: "key"}} {
 		req.Protocol = "rdp"
+		req.CertFingerprint = testDesktopPin
 		if _, err := s.hostFromRequest(&req); err == nil {
 			t.Fatal("invalid RDP host accepted")
 		}
@@ -32,7 +50,7 @@ func TestDesktopHost(t *testing.T) {
 
 func TestDesktopStorage(t *testing.T) {
 	s := &Service{hostStore: newTestStore(t, "hosts.yml", "material", hostPrepare)}
-	req := &HostUpsertRequest{Name: "Desktop", Addr: "desktop.example", Protocol: "rdp"}
+	req := &HostUpsertRequest{Name: "Desktop", Addr: "desktop.example", Protocol: "rdp", CertFingerprint: testDesktopPin}
 	h, err := s.HostCreate(t.Context(), req)
 	if err != nil {
 		t.Fatal(err)
@@ -73,6 +91,7 @@ func TestDesktopCredentials(t *testing.T) {
 		t.Fatal("Windows credential accepted by SSH")
 	}
 	h.Protocol = "rdp"
+	h.CertFingerprint = testDesktopPin
 	if _, err := s.hostFromRequest(h); err != nil {
 		t.Fatal(err)
 	}
@@ -85,6 +104,7 @@ func TestDesktopCredentials(t *testing.T) {
 		t.Fatal("SSH credential accepted by Windows")
 	}
 	h.Protocol = "ssh"
+	h.CertFingerprint = ""
 	if host, err := s.hostFromRequest(h); err != nil || host.Protocol != "" || host.User != ssh.User {
 		t.Fatal("explicit SSH protocol did not preserve legacy configuration")
 	}
@@ -97,57 +117,234 @@ func TestDesktopCredentials(t *testing.T) {
 	if _, err := s.CredentialUpdate(t.Context(), c.ID, req); err == nil {
 		t.Fatal("protocol changed")
 	}
-	if verifyDesktop("desktop", nil) == nil {
-		t.Fatal("missing certificate")
+}
+
+// TestDesktopConfiguration verifies connection parameters before any dialing.
+func TestDesktopConfiguration(t *testing.T) {
+	s := &Service{credentialStore: newTestStore(t, "creds.yml", "material", credentialPrepare)}
+	for _, pin := range []string{"", "bad", strings.Repeat("a", 63), strings.Repeat("z", 64)} {
+		if _, err := s.hostFromRequest(&HostUpsertRequest{Protocol: "rdp", Addr: "host", CertFingerprint: pin}); err == nil {
+			t.Fatal("invalid certificate fingerprint accepted")
+		}
+	}
+	h, err := s.hostFromRequest(&HostUpsertRequest{Protocol: "rdp", Addr: "host", CertFingerprint: strings.Repeat("AB:", 31) + "AB"})
+	if err != nil || h.CertFingerprint != testDesktopPin {
+		t.Fatalf("fingerprint normalization failed: %v", err)
+	}
+	dial := func(context.Context, string, string) (net.Conn, error) {
+		t.Fatal("unexpected network connection")
+		return nil, nil
+	}
+	login := desktopLogin{User: "fixture", Password: "fixture", Width: 1280, Height: 720}
+	if _, err := newDesktopClient(t.Context(), h.Addr, "", login, dial); err == nil {
+		t.Fatal("missing pin accepted")
+	}
+	login.Width = 3840
+	if _, err := newDesktopClient(t.Context(), h.Addr, h.CertFingerprint, login, dial); err == nil {
+		t.Fatal("invalid size accepted")
+	}
+	login.Width, login.Height = 1920, 1080
+	c, err := newDesktopClient(t.Context(), h.Addr, h.CertFingerprint, login, dial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if w, h := c.DesktopSize(); w != 1920 || h != 1080 {
+		t.Fatalf("unexpected desktop size %dx%d", w, h)
 	}
 }
 
-// TestDesktopRequiresNLA 通过真实 TCP 协商确认只提供 TLS 的目标会被拒绝。
-func TestDesktopRequiresNLA(t *testing.T) {
-	listener, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+func TestDesktopPinMismatch(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
-	deadline := time.Now().Add(5 * time.Second)
-	if err := listener.SetDeadline(deadline); err != nil {
-		t.Fatal(err)
-	}
-	client, err := newDesktopClient("127.0.0.1", listener.Addr().(*net.TCPAddr).Port, "demo", "fixture", "")
+	template := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer client.Close()
+	wrong := sha256.Sum256(der)
+	wrong[0] ^= 1
+	raw, server := net.Pipe()
+	defer server.Close()
+	if err := server.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	login := desktopLogin{User: "fixture", Password: "fixture", Width: 1280, Height: 720}
+	c, err := newDesktopClient(t.Context(), "unused.invalid:3389", hex.EncodeToString(wrong[:]), login,
+		func(context.Context, string, string) (net.Conn, error) { return raw, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
 	result := make(chan error, 1)
-	go func() { result <- client.Connect() }()
-	conn, err := listener.Accept()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	if err := conn.SetDeadline(deadline); err != nil {
-		t.Fatal(err)
-	}
+	go func() { defer close(result); result <- c.Connect() }()
+	defer func() {
+		_ = raw.Close()
+		_ = server.Close()
+		<-result
+		_ = c.Close()
+	}()
 	var header [4]byte
-	if _, err := io.ReadFull(conn, header[:]); err != nil {
+	if _, err := io.ReadFull(server, header[:]); err != nil {
 		t.Fatal(err)
 	}
 	size := int(binary.BigEndian.Uint16(header[2:]))
-	if size < 19 {
-		t.Fatalf("short negotiation: %d", size)
+	if size < 19 || size > 4096 {
+		t.Fatalf("unexpected negotiation length: %d", size)
 	}
-	if _, err := io.CopyN(io.Discard, conn, int64(size-4)); err != nil {
+	if _, err := io.CopyN(io.Discard, server, int64(size-4)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := conn.Write([]byte{3, 0, 0, 19, 14, 0xd0, 0, 0, 0, 0, 0, 2, 0, 8, 0, 1, 0, 0, 0}); err != nil {
+	// TLS-only fixture; no RDP credentials may be sent if the pin mismatches.
+	if _, err := server.Write([]byte{3, 0, 0, 19, 14, 0xd0, 0, 0, 0, 0, 0, 2, 0, 8, 0, 1, 0, 0, 0}); err != nil {
 		t.Fatal(err)
+	}
+	tlsServer := tls.Server(server, &tls.Config{
+		Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}},
+		MinVersion:   tls.VersionTLS12,
+		MaxVersion:   tls.VersionTLS12,
+	})
+	if err := tlsServer.Handshake(); err != nil {
+		t.Fatal(err)
+	}
+	var b [1]byte
+	if n, err := tlsServer.Read(b[:]); n != 0 || err == nil {
+		t.Fatal("certificate rejection did not terminate transport")
 	}
 	select {
 	case err := <-result:
-		if err == nil || !strings.Contains(err.Error(), "server did not select NLA") {
-			t.Fatalf("unexpected negotiation result: %v", err)
+		if err == nil || !strings.Contains(err.Error(), "fingerprint") {
+			t.Fatalf("unexpected error: %v", err)
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("negotiation did not terminate")
+	case <-time.After(time.Second):
+		t.Fatal("certificate rejection did not return")
+	}
+}
+
+func TestDesktopFrame(t *testing.T) {
+	fb := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	fb.SetRGBA(2, 3, color.RGBA{R: 10, G: 20, B: 30, A: 255})
+	fb.SetRGBA(3, 4, color.RGBA{R: 50, G: 60, B: 70, A: 255})
+	dirty := dirtyBounds(fb.Bounds(), []bitmap.Rect{
+		{DestLeft: 2, DestTop: 3, Width: 1, Height: 1},
+		{DestLeft: 3, DestTop: 4, Width: 1, Height: 1},
+		{DestLeft: 640, DestTop: 480, Width: 10, Height: 10},
+	})
+	data := packDesktopFrame(fb, dirty)
+	if len(data) != 24 {
+		t.Fatalf("frame length %d", len(data))
+	}
+	for i, expected := range []uint16{2, 3, 2, 2} {
+		if got := binary.LittleEndian.Uint16(data[i*2:]); got != expected {
+			t.Fatalf("frame header %d: got %d, want %d", i, got, expected)
+		}
+	}
+	if data[8] != 10 || data[9] != 20 || data[10] != 30 || data[20] != 50 || data[21] != 60 || data[22] != 70 {
+		t.Fatalf("invalid pixel data: %v", data[8:])
+	}
+	fb.SetRGBA(2, 3, color.RGBA{})
+	if data[8] != 10 {
+		t.Fatal("frame aliases mutable framebuffer")
+	}
+	if got := packDesktopFrame(fb, image.Rect(640, 480, 650, 490)); got != nil {
+		t.Fatal("out-of-bounds update produced a frame")
+	}
+	if got := packDesktopFrame(nil, dirty); got != nil {
+		t.Fatal("nil framebuffer produced a frame")
+	}
+	if got := dirtyBounds(fb.Bounds(), []bitmap.Rect{{DestLeft: 639, DestTop: 479, Width: 10, Height: 10}}); got != image.Rect(639, 479, 640, 480) {
+		t.Fatalf("clipped bounds: %v", got)
+	}
+}
+
+type inputFixture struct {
+	active   bool
+	calls    int
+	last     string
+	code     byte
+	down     bool
+	extended bool
+	x, y     uint16
+	button   gordp.MouseButton
+	delta    int16
+	err      error
+}
+
+func (f *inputFixture) Active() bool { return f.active }
+
+func (f *inputFixture) KeyScancode(code byte, down, extended bool) error {
+	f.calls++
+	f.last, f.code, f.down, f.extended = "key", code, down, extended
+	return f.err
+}
+func (f *inputFixture) MouseMove(x, y uint16) error {
+	f.calls++
+	f.last, f.x, f.y = "move", x, y
+	return f.err
+}
+func (f *inputFixture) MouseButton(button gordp.MouseButton, down bool, x, y uint16) error {
+	f.calls++
+	f.last, f.button, f.down, f.x, f.y = "button", button, down, x, y
+	return f.err
+}
+func (f *inputFixture) MouseWheel(x, y uint16, delta int16) error {
+	f.calls++
+	f.last, f.x, f.y, f.delta = "wheel", x, y, delta
+	return f.err
+}
+
+func TestDesktopInput(t *testing.T) {
+	f := &inputFixture{active: true}
+	for _, e := range []desktopInput{
+		{Type: "key", Code: 30, Down: true, Extended: true},
+		{Type: "move", X: 100, Y: 200},
+		{Type: "button", Button: "right", X: 30, Y: 40, Down: false},
+		{Type: "wheel", X: 10, Y: 20, Delta: -120},
+	} {
+		if err := sendDesktopInput(f, 1280, 720, e); err != nil || f.last != e.Type {
+			t.Fatalf("event %s: %v", e.Type, err)
+		}
+		switch e.Type {
+		case "key":
+			if f.code != 30 || !f.down || !f.extended {
+				t.Fatal("incorrect key mapping")
+			}
+		case "move":
+			if f.x != 100 || f.y != 200 {
+				t.Fatal("incorrect pointer mapping")
+			}
+		case "button":
+			if f.button != gordp.ButtonRight || f.down || f.x != 30 || f.y != 40 {
+				t.Fatal("incorrect button mapping")
+			}
+		case "wheel":
+			if f.delta != -120 || f.x != 10 || f.y != 20 {
+				t.Fatal("incorrect wheel mapping")
+			}
+		}
+	}
+	for _, e := range []desktopInput{
+		{Type: "clipboard"},
+		{Type: "key", Code: 256},
+		{Type: "button", Button: "other"},
+		{Type: "move", X: -1},
+		{Type: "move", X: 1280},
+		{Type: "wheel", Delta: 1},
+	} {
+		if err := sendDesktopInput(f, 1280, 720, e); err == nil {
+			t.Fatalf("accepted invalid event: %+v", e)
+		}
+	}
+	if f.calls != 4 {
+		t.Fatalf("invalid events reached native input: %d calls", f.calls)
+	}
+	f.err = errors.New("write failed")
+	if err := sendDesktopInput(f, 1280, 720, desktopInput{Type: "move"}); !errors.Is(err, f.err) {
+		t.Fatalf("write error lost: %v", err)
+	}
+	f.active = false
+	if err := sendDesktopInput(f, 1280, 720, desktopInput{Type: "move"}); err == nil {
+		t.Fatal("inactive input accepted")
 	}
 }

@@ -26,6 +26,7 @@ export interface RemoteHostInfo {
     id: string
     name: string
     addr: string
+    certFingerprint?: string
     credentialId?: string
     credentialName?: string
     user: string
@@ -39,6 +40,7 @@ export interface RemoteHostUpsert {
     protocol?: 'ssh' | 'rdp'
     name: string
     addr: string
+    certFingerprint?: string
     credentialId?: string
     user?: string
     password?: string

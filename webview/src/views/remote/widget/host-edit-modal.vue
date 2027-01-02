@@ -23,7 +23,7 @@ class HostEditModal extends Vue {
     isOpen = false
     modalLoading = false
     editId = ''
-    formData: RemoteHostUpsert = { protocol: 'ssh', name: '', addr: '', user: '', password: '', privateKey: '', description: '', credentialId: '' }
+    formData: RemoteHostUpsert = { protocol: 'ssh', name: '', addr: '', certFingerprint: '', user: '', password: '', privateKey: '', description: '', credentialId: '' }
     credentials: RemoteCredentialInfo[] = []
     savedCredential: Pick<RemoteCredentialInfo, 'id' | 'name'> | null = null
     credentialsLoading = false
@@ -79,6 +79,7 @@ class HostEditModal extends Vue {
 
     onProtocolChange() {
         this.formData.credentialId = ''
+        this.formData.certFingerprint = ''
         this.onCredentialChange()
     }
 
@@ -89,6 +90,7 @@ class HostEditModal extends Vue {
             protocol: host?.protocol || 'ssh',
             name: host?.name || '',
             addr: host?.addr || '',
+            certFingerprint: host?.certFingerprint || '',
             description: host?.description || '',
             credentialId: host?.credentialId || '',
             user: host?.credentialId || host?.protocol === 'rdp' ? '' : host?.user || '',
@@ -111,6 +113,11 @@ class HostEditModal extends Vue {
             return
         }
 
+        const fingerprint = this.formData.certFingerprint?.replace(/:/g, '').trim().toLowerCase()
+        if (this.formData.protocol === 'rdp' && !/^[a-f0-9]{64}$/.test(fingerprint || '')) {
+            return
+        }
+
         this.modalLoading = true
         try {
             const submitData: RemoteHostUpsert = {
@@ -121,6 +128,7 @@ class HostEditModal extends Vue {
 
             if (this.formData.protocol === 'rdp') {
                 submitData.protocol = 'rdp'
+                submitData.certFingerprint = fingerprint
             }
             if (this.formData.credentialId) {
                 submitData.credentialId = this.formData.credentialId
@@ -172,6 +180,11 @@ export default toNative(HostEditModal)
         <p v-if="formData.protocol === 'rdp'" class="form-help">{{ $t('默认端口 3389') }}</p>
         <p v-else class="form-help">{{ $t('格式：主机名或 IP [:端口]，如 192.168.1.100:2222，默认端口 22') }}</p>
       </div>
+      <label v-if="formData.protocol === 'rdp'" class="block">
+        <span class="form-label">{{ $t('SHA-256 证书指纹') }} <span class="text-red-500">*</span></span>
+        <input v-model.trim="formData.certFingerprint" name="certFingerprint" type="text" required class="input font-mono" pattern="[0-9A-Fa-f]{64}|([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}" autocapitalize="off" :spellcheck="false" />
+        <p class="form-help">{{ $t('从可信渠道获取主机证书指纹') }}</p>
+      </label>
       <div>
         <label class="block">
           <span class="form-label">{{ $t('描述') }}</span>
