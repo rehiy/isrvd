@@ -1,6 +1,7 @@
 package app
 
 import (
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -147,5 +148,66 @@ func TestRemoteDesktopLoginReadLimit(t *testing.T) {
 	}
 	if _, _, err := ws.ReadMessage(); !gorillawebsocket.IsCloseError(err, gorillawebsocket.CloseMessageTooBig) {
 		t.Fatalf("oversized login was not rejected: %v", err)
+	}
+}
+
+func TestRemoteDesktopDisconnectDuringSetup(t *testing.T) {
+	listener, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	if err := listener.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	app := newRemoteHandlerApp(t)
+	host, err := app.remoteSvc.HostCreate(t.Context(), &remote.HostUpsertRequest{
+		Name: "desktop", Protocol: "rdp", Addr: listener.Addr().String(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	router := gin.New()
+	router.GET("/api/remote/rdp/:id", func(c *gin.Context) {
+		defer close(done)
+		app.remoteDesktop(c)
+	})
+	server := httptest.NewServer(router)
+	defer server.Close()
+
+	ws, _, err := gorillawebsocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/api/remote/rdp/"+host.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ws.Close()
+	if err := ws.WriteJSON(map[string]string{"user": "fixture", "password": "fixture"}); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := listener.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	// 不回复 RDP 协商，仅确认浏览器断开能够结束等待中的会话。
+	if err := ws.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("RDP setup did not stop after browser disconnect")
+	}
+	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 1024)
+	for {
+		if _, err := conn.Read(buf); err != nil {
+			if e, ok := err.(net.Error); ok && e.Timeout() {
+				t.Fatal("RDP connection was not released")
+			}
+			break
+		}
 	}
 }

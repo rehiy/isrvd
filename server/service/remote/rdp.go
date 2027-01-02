@@ -22,6 +22,13 @@ const (
 
 var errDesktop = errors.New("RDP 连接参数无效")
 
+type desktopInput struct {
+	Type           string
+	X, Y, Delta    int
+	Code           uint16
+	Down, Extended bool
+}
+
 func desktopAddress(addr string) (string, error) {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -95,9 +102,34 @@ func (s *Service) DesktopConnect(ctx context.Context, ws *websocket.ServerConn, 
 		return err
 	}
 	defer client.Close()
+	ctx, cancel := context.WithCancel(ctx)
 	closeClient := func() { _ = client.Close() }
-	cancel := context.AfterFunc(ctx, closeClient)
-	defer cancel()
+	stopClient := context.AfterFunc(ctx, closeClient)
+	defer stopClient()
+
+	// 在连接协商期间也读取 WebSocket，以便浏览器断开时立即终止 RDP。
+	events := make(chan desktopInput, 16)
+	readerDone := make(chan struct{})
+	go func() {
+		defer close(readerDone)
+		defer cancel()
+		for {
+			var e desktopInput
+			if err := ws.ReadJSON(&e); err != nil {
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case events <- e:
+			}
+		}
+	}()
+	defer func() {
+		cancel()
+		_ = ws.Close()
+		<-readerDone
+	}()
 	ws.SetMessageType(websocket.BinaryMessage)
 	client.OnDisconnect(func(error) { _ = ws.Close() })
 	client.OnBitmap(func(b *rdp.BitmapUpdate) {
@@ -126,16 +158,19 @@ func (s *Service) DesktopConnect(ctx context.Context, ws *websocket.ServerConn, 
 	if err != nil {
 		return err
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	stop := websocket.KeepAlive(ws, 25*time.Second)
 	defer stop()
 	for {
-		var e struct {
-			Type           string
-			X, Y, Delta    int
-			Code           uint16
-			Down, Extended bool
+		var e desktopInput
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case e = <-events:
 		}
-		if err := ws.ReadJSON(&e); err != nil {
+		if err := ctx.Err(); err != nil {
 			return err
 		}
 		if e.X < 0 || e.Y < 0 || e.X >= desktopWidth || e.Y >= desktopHeight {
