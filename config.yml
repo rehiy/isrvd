@@ -1,5 +1,5 @@
 schema:
-  version: 2
+  version: 2                 # 安装模板版本，首次启动会执行迁移并更新版本
 
 server:
   title: ""                  # 浏览器标签页标题，仅登录后显示；留空使用 iSrvd

@@ -27,9 +27,11 @@ ETCD_USERNAME=user ETCD_PASSWORD=pass ISRVD_CONFIG="etcd://h1:2379,h2:2379,h3:23
 | 配置后端 | 业务数据位置 |
 |----------|--------------|
 | 本地文件 | `server.rootDirectory/<文件名>` |
-| etcd | `<配置 key>/<文件名>`（如 `/isrvd/config/cron-list.yml`）；启动阶段 key 缺失时导入 `rootDirectory` 下同名文件并写入 etcd，之后读写 etcd |
+| etcd | `<配置 key>/<文件名>`（如 `/isrvd/config/cron-list.yml`）；执行相应版本的启动迁移时，缺失的 key 从 `rootDirectory` 导入 |
 
-每次进程启动的第一阶段（发布配置和启动服务前），旧文件或 etcd key `webssh-host.yml`、`webssh-cred.yml`、`cron.yml` 分别迁移至 `remote-host.yml`、`remote-cred.yml`、`cron-list.yml`。仅在新名称不存在时导入并转换为最新格式，保留旧数据供回滚，已有新数据优先，读取失败不迁移。远程凭据密钥派生标识保持不变，已有密文不重新加密；旧明文凭据在启动时加密。旧配置结构、计划任务类型及项目目录下的旧 Compose 历史也在此阶段完成迁移。运行期读取和热重载不执行迁移或 fallback 导入，旧格式配置需重启后应用。
+启动时（发布配置和启动服务前），按 `schema.version` 从低到高执行尚未完成的迁移。每一步成功后保存其版本，失败时保留上一步的版本供下次启动继续。配置模板使用旧版号，以便首次启动生成密钥并初始化数据。
+
+对应版本的迁移将旧文件或 etcd key `webssh-host.yml`、`webssh-cred.yml`、`cron.yml` 分别迁移至 `remote-host.yml`、`remote-cred.yml`、`cron-list.yml`。仅在新名称不存在时导入并转换为最新格式，保留旧数据供回滚，已有新数据优先，读取失败不迁移。远程凭据密钥派生标识保持不变，已有密文不重新加密；旧明文凭据在启动时加密。旧配置结构、计划任务类型及项目目录下的旧 Compose 历史也在此阶段完成迁移。运行期读取和热重载不执行迁移或 fallback 导入，旧格式配置需重启后应用。将已迁移的配置从文件后端切换到 etcd 时，须同时迁移业务数据。
 
 计划任务执行日志、审计日志、监控历史等日志类数据仍写本地磁盘。迁移数据、修改 `rootDirectory` 并重启后，新建服务使用新的本地目录或 fallback 目录；已存在的 etcd 数据不被覆盖。
 
@@ -49,7 +51,7 @@ etcd 配置监听在首次连接、重连后重新读取最新状态，读取失
 
 | 配置段 | 说明 |
 | -------- | ------ |
-| `schema` | 配置结构版本，用于格式转换 |
+| `schema` | 配置和业务数据的迁移进度 |
 | `server` | 浏览器标签页标题、监听地址、数据根目录、上传限制、CORS、JWT 密钥/有效期、持久化数据加密密钥、OpenAPI 开关和调试模式 |
 | `password` | 密码登录开关与最小密码长度 |
 | `tha` | 代理认证头登录（enabled / headerName / trustedCIDRs；trustedCIDRs 为空时默认填充本机回环地址） |

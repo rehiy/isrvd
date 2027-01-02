@@ -2,44 +2,42 @@
 package migrate
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"strconv"
-	"strings"
 
 	"github.com/goccy/go-yaml"
 	"github.com/rehiy/libgo/logman"
-	"github.com/rehiy/libgo/secure"
 
 	"isrvd/pkgs/cstore"
-	"isrvd/pkgs/helper"
 )
 
-// dataSecret 沿用旧版 JWT 密钥作为持久化加密密钥。
-func dataSecret(jwtSecret, dataSecret string) string {
-	if dataSecret == "" && len(strings.TrimSpace(jwtSecret)) >= 32 {
-		return jwtSecret
-	}
-	return dataSecret
+const (
+	configVersion         = 2027010201
+	composeHistoryVersion = 2027010205
+)
+
+// Version 是当前配置文件的迁移版本。
+const Version = composeHistoryVersion
+
+// DataSettings 是从已校验配置解析出的业务数据设置。
+type DataSettings struct {
+	RootDirectory string
+	ContainerRoot string
+	DataSecret    string
 }
 
-// password 将明文密码转换为 bcrypt 哈希。
-func password(username, password string) (string, bool) {
-	if password == "" || secure.IsBcrypt(password) {
-		return password, false
-	}
-	hashed, err := secure.BcryptHash(password)
-	if err != nil {
-		logman.Warn("密码加密失败", "username", username, "error", err)
-		return password, false
-	}
-	logman.Info("密码已自动迁移为加密格式", "username", username)
-	return hashed, true
+var dataMigrations = [...]struct {
+	version int
+	run     func(context.Context, cstore.Store, DataSettings) error
+}{
+	{2027010202, v2027010202_import_nodes},
+	{2027010203, v2027010203_upgrade_cron},
+	{2027010204, v2027010204_upgrade_remote},
+	{composeHistoryVersion, v2027010205_compose_history},
 }
 
-// Config 在启动阶段校验并条件保存最新配置文档。
-func Config(ctx context.Context, store cstore.Store, key string, version int, validate func([]byte) error) (*cstore.Document, error) {
+// Run 校验配置并依次执行高于已保存版本的迁移。
+func Run(ctx context.Context, store cstore.Store, key string, validate func([]byte, int) (DataSettings, error)) (*cstore.Document, error) {
 	doc := cstore.NewDocument(store, key)
 	raw, err := doc.Read(ctx, nil)
 	if err != nil {
@@ -52,155 +50,94 @@ func Config(ctx context.Context, store cstore.Store, key string, version int, va
 			return nil, err
 		}
 	}
-	current, err := configBytes(data, version)
-	if err != nil {
-		return nil, err
+
+	var header struct {
+		Schema struct {
+			Version int `yaml:"version"`
+		} `yaml:"schema"`
 	}
-	if err := validate(current); err != nil {
-		return nil, err
-	}
-	if !bytes.Equal(raw, current) {
-		if err := doc.Set(ctx, current); err != nil {
+	if data != nil {
+		if err := yaml.Unmarshal(data, &header); err != nil {
 			return nil, err
 		}
 	}
-	return doc, nil
-}
-
-func configBytes(data []byte, latest int) ([]byte, error) {
-	if data == nil {
-		return nil, nil
+	version := header.Schema.Version
+	if version < 0 || version > Version {
+		return nil, fmt.Errorf("不支持配置版本 %d，当前版本为 %d", version, Version)
 	}
-	var conf map[string]any
+	if data == nil || version == Version {
+		if _, err := validate(data, Version); err != nil {
+			return nil, err
+		}
+		if raw == nil && data != nil {
+			if err := doc.Set(ctx, data); err != nil {
+				return nil, err
+			}
+		}
+		return doc, nil
+	}
+
+	conf := map[string]any{}
 	if err := yaml.Unmarshal(data, &conf); err != nil {
 		return nil, err
 	}
 	if conf == nil {
 		conf = map[string]any{}
 	}
-	changed := false
-	var version struct {
-		Schema struct {
-			Version int `yaml:"version"`
-		} `yaml:"schema"`
+	schema, ok := conf["schema"].(map[string]any)
+	if !ok {
+		schema = map[string]any{}
+		conf["schema"] = schema
 	}
-	if err := yaml.Unmarshal(data, &version); err != nil {
+
+	var settings DataSettings
+	saveVersion := func(next int) error {
+		schema["version"] = next
+		data, err := yaml.Marshal(conf)
+		if err != nil {
+			return err
+		}
+		settings, err = validate(data, next)
+		if err != nil {
+			return err
+		}
+		if err := doc.Set(ctx, data); err != nil {
+			return err
+		}
+		logman.Info("配置迁移已完成", "from", version, "to", next)
+		version = next
+		return nil
+	}
+
+	if version < configVersion {
+		if err := v2027010201_normalize_config(conf); err != nil {
+			return nil, fmt.Errorf("迁移配置版本 %d: %w", configVersion, err)
+		}
+		// 数据迁移前先持久化密钥，避免中断重试时重新生成。
+		if err := saveVersion(configVersion); err != nil {
+			return nil, err
+		}
+	} else {
+		settings, err = validate(data, version)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	dataStore, err := cstore.OpenData(store, settings.RootDirectory)
+	if err != nil {
 		return nil, err
 	}
-	if version.Schema.Version > latest {
-		return nil, fmt.Errorf("配置格式版本 %d 高于当前版本 %d", version.Schema.Version, latest)
-	}
-	if version.Schema.Version != latest {
-		logman.Info("配置格式版本已更新", "from", version.Schema.Version, "to", latest)
-		conf["schema"] = map[string]any{"version": latest}
-		changed = true
-	}
-	server, ok := conf["server"].(map[string]any)
-	if !ok {
-		if conf["server"] != nil {
-			return nil, fmt.Errorf("server 配置必须为对象")
+	for _, step := range dataMigrations {
+		if version >= step.version {
+			continue
 		}
-		server = map[string]any{}
-		conf["server"] = server
-	}
-	jwt, _ := server["jwtSecret"].(string)
-	secret, _ := server["dataSecret"].(string)
-	if v := dataSecret(jwt, secret); v != secret {
-		server["dataSecret"] = v
-		changed = true
-	}
-	for _, key := range []string{"jwtSecret", "dataSecret"} {
-		value, _ := server[key].(string)
-		if server[key] != nil {
-			if _, ok := server[key].(string); !ok {
-				return nil, fmt.Errorf("%s 必须为字符串", key)
-			}
+		if err := step.run(ctx, dataStore, settings); err != nil {
+			return nil, fmt.Errorf("迁移配置版本 %d: %w", step.version, err)
 		}
-		if value == "" || key == "jwtSecret" && (strings.TrimSpace(value) == "" || value == "your-jwt-secret") {
-			v, err := helper.RandomSecret()
-			if err != nil {
-				return nil, err
-			}
-			server[key] = v
-			changed = true
+		if err := saveVersion(step.version); err != nil {
+			return nil, err
 		}
 	}
-	if members, ok := conf["members"].([]any); ok {
-		for _, item := range members {
-			member, ok := item.(map[string]any)
-			if !ok {
-				continue
-			}
-			user, _ := member["username"].(string)
-			plain, _ := member["password"].(string)
-			if hashed, ok := password(user, plain); ok {
-				member["password"] = hashed
-				changed = true
-			}
-		}
-	}
-	if conf["tha"] == nil {
-		if header, _ := server["proxyHeaderName"].(string); header != "" {
-			conf["tha"] = map[string]any{"enabled": true, "headerName": header, "trustedCIDRs": server["proxyTrustedCIDRs"]}
-			changed = true
-		}
-	}
-	for _, key := range []string{"proxyHeaderName", "proxyTrustedCIDRs"} {
-		if _, ok := server[key]; ok {
-			delete(server, key)
-			changed = true
-		}
-	}
-	if conf["copilot"] == nil {
-		if agent, ok := conf["agent"].(map[string]any); ok {
-			section := map[string]any{}
-			for _, key := range []string{"model", "baseUrl", "apiKey"} {
-				if value, ok := agent[key].(string); ok && value != "" {
-					section[key] = value
-				}
-			}
-			if len(section) > 0 {
-				conf["copilot"] = section
-				changed = true
-			}
-		}
-	}
-	if _, ok := conf["agent"]; ok {
-		delete(conf, "agent")
-		changed = true
-	}
-	if section, ok := conf["metrics"].(map[string]any); ok {
-		for _, name := range []string{"host", "containers"} {
-			old, current := name+"Disabled", name+"Enabled"
-			if value, ok := section[old]; ok {
-				if disabled, ok := value.(bool); ok && section[current] == nil {
-					section[current] = !disabled
-				}
-				delete(section, old)
-				changed = true
-			}
-		}
-	}
-	if notify, ok := conf["notify"].(map[string]any); ok {
-		if events, ok := notify["events"].(map[string]any); ok {
-			for _, rule := range []struct {
-				key string
-				min, max, fallback int
-			}{
-				{"restartThreshold", 1, 10000, 3},
-				{"restartWindow", 30, 86400, 300},
-				{"certificateDays", 1, 3650, 14},
-			} {
-				value, err := strconv.Atoi(fmt.Sprint(events[rule.key]))
-				if err == nil && value != 0 && (value < rule.min || value > rule.max) {
-					events[rule.key] = rule.fallback
-					changed = true
-				}
-			}
-		}
-	}
-	if !changed {
-		return data, nil
-	}
-	return yaml.Marshal(conf)
+	return doc, nil
 }

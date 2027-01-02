@@ -19,6 +19,10 @@ import (
 
 // decodeSnapshot 仅解码当前版本配置。
 func decodeSnapshot(data []byte) (*Snapshot, error) {
+	return decodeSnapshotVersion(data, SchemaVersion)
+}
+
+func decodeSnapshotVersion(data []byte, version int) (*Snapshot, error) {
 	if data == nil {
 		return nil, nil
 	}
@@ -26,7 +30,7 @@ func decodeSnapshot(data []byte) (*Snapshot, error) {
 	if err := yaml.Unmarshal(data, &conf); err != nil {
 		return nil, err
 	}
-	if conf.Schema == nil || conf.Schema.Version != SchemaVersion {
+	if conf.Schema == nil || conf.Schema.Version != version {
 		return nil, errors.New("配置格式版本不匹配，请重启服务完成迁移")
 	}
 	if conf.Server == nil || len(strings.TrimSpace(conf.Server.JWTSecret)) < 32 || len(strings.TrimSpace(conf.Server.DataSecret)) < 32 {

@@ -27,7 +27,7 @@ func TestDataFile(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = store.Close() })
-			if err := dataFile[[]string](t.Context(), store, pair.current, nil); err != nil {
+			if err := dataFile[[]string](t.Context(), store, pair.current, pair.old, nil); err != nil {
 				t.Fatal(err)
 			}
 			if data, err := store.Get(pair.current); err != nil || data != nil {
@@ -37,7 +37,7 @@ func TestDataFile(t *testing.T) {
 			if err := store.Set(pair.old, old); err != nil {
 				t.Fatal(err)
 			}
-			if err := dataFile[[]string](t.Context(), store, pair.current, nil); err != nil {
+			if err := dataFile[[]string](t.Context(), store, pair.current, pair.old, nil); err != nil {
 				t.Fatal(err)
 			}
 			for _, key := range []string{pair.old, pair.current} {
@@ -48,7 +48,7 @@ func TestDataFile(t *testing.T) {
 			if err := store.Set(pair.current, []byte("[]\n")); err != nil {
 				t.Fatal(err)
 			}
-			if err := dataFile[[]string](t.Context(), store, pair.current, nil); err != nil {
+			if err := dataFile[[]string](t.Context(), store, pair.current, pair.old, nil); err != nil {
 				t.Fatal(err)
 			}
 			if data, err := store.Get(pair.current); err != nil || string(data) != "[]\n" {
@@ -70,7 +70,7 @@ func TestDataFileRejectsInvalidLegacy(t *testing.T) {
 	if err := store.Set("cron.yml", []byte("[")); err != nil {
 		t.Fatal(err)
 	}
-	if err := dataFile[[]string](t.Context(), store, "cron-list.yml", nil); err == nil {
+	if err := dataFile[[]string](t.Context(), store, "cron-list.yml", "cron.yml", nil); err == nil {
 		t.Fatal("invalid legacy data accepted")
 	}
 	if data, err := store.Get("cron-list.yml"); err != nil || data != nil {
@@ -91,13 +91,22 @@ func TestConfigEtcdFallbackOnlyAtStartup(t *testing.T) {
 		defer mu.Unlock()
 		switch r.URL.Path {
 		case "/v3/kv/range":
-			if value == nil {
+			var req struct{ Key []byte }
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				http.Error(w, "invalid request", http.StatusBadRequest)
+				return
+			}
+			if string(req.Key) != "/config" || value == nil {
 				fmt.Fprint(w, "{}")
 			} else {
 				_ = json.NewEncoder(w).Encode(map[string]any{"kvs": []map[string][]byte{{"value": value}}})
 			}
 		case "/v3/kv/txn":
 			var req struct {
+				Compare []struct {
+					Target string
+					Value  []byte
+				}
 				Success []struct {
 					RequestPut struct{ Value []byte } `json:"request_put"`
 				}
@@ -106,7 +115,10 @@ func TestConfigEtcdFallbackOnlyAtStartup(t *testing.T) {
 				http.Error(w, "invalid transaction", http.StatusBadRequest)
 				return
 			}
-			if value != nil {
+			missing := value == nil && len(req.Compare) == 1 && req.Compare[0].Target == "VERSION"
+			matched := value != nil && len(req.Compare) == 2 && req.Compare[1].Target == "VALUE" &&
+				bytes.Equal(value, req.Compare[1].Value)
+			if !missing && !matched {
 				fmt.Fprint(w, `{"succeeded":false}`)
 				return
 			}
@@ -122,11 +134,11 @@ func TestConfigEtcdFallbackOnlyAtStartup(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	doc, err := Config(t.Context(), store, key, 2, func(data []byte) error {
-		if !bytes.Contains(data, []byte("version: 2")) || !bytes.Contains(data, []byte("dataSecret:")) {
-			return fmt.Errorf("unmigrated fallback")
+	doc, err := Run(t.Context(), store, key, func(data []byte, version int) (DataSettings, error) {
+		if !bytes.Contains(data, fmt.Appendf(nil, "version: %d", version)) || !bytes.Contains(data, []byte("dataSecret:")) {
+			return DataSettings{}, fmt.Errorf("unmigrated fallback")
 		}
-		return nil
+		return DataSettings{RootDirectory: dir, DataSecret: "0123456789abcdef0123456789abcdef"}, nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -135,8 +147,8 @@ func TestConfigEtcdFallbackOnlyAtStartup(t *testing.T) {
 	migrated := bytes.Clone(value)
 	value = nil
 	mu.Unlock()
-	if len(migrated) == 0 {
-		t.Fatal("fallback not migrated")
+	if !bytes.Contains(migrated, fmt.Appendf(nil, "version: %d", Version)) {
+		t.Fatalf("fallback did not reach the current version: %s", migrated)
 	}
 	if data, err := doc.Read(t.Context(), nil); err != nil || data != nil {
 		t.Fatalf("runtime read reimported fallback: %q, %v", data, err)
@@ -222,7 +234,7 @@ func TestDataFileEtcd(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = dataFile[[]string](t.Context(), store, "cron-list.yml", nil)
+			err = dataFile[[]string](t.Context(), store, "cron-list.yml", "cron.yml", nil)
 			if mode == "read error" {
 				if err == nil {
 					t.Fatal("backend error ignored")

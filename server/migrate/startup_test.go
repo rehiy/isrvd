@@ -15,32 +15,6 @@ import (
 	"isrvd/pkgs/helper"
 )
 
-func TestStartupConfigIdempotent(t *testing.T) {
-	legacy := []byte(`schema:
-  version: 1
-server:
-  jwtSecret: "0123456789abcdef0123456789abcdef"
-  proxyHeaderName: X-User
-agent:
-  model: test
-metrics:
-  hostDisabled: true
-  containersEnabled: false
-  containersDisabled: false
-`)
-	current, err := configBytes(legacy, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bytes.Contains(current, []byte("proxyHeaderName")) || bytes.Contains(current, []byte("hostDisabled")) || bytes.Contains(current, []byte("agent:")) {
-		t.Fatal("legacy fields remain")
-	}
-	again, err := configBytes(current, 2)
-	if err != nil || !bytes.Equal(current, again) {
-		t.Fatalf("migration is not idempotent: %v", err)
-	}
-}
-
 func TestStartupDataTransformsHistoryAndSecrets(t *testing.T) {
 	root := t.TempDir()
 	containers := filepath.Join(root, "containers")
@@ -56,14 +30,20 @@ func TestStartupDataTransformsHistoryAndSecrets(t *testing.T) {
 	secret := "0123456789abcdef0123456789abcdef"
 	for key, value := range map[string]string{
 		"webssh-cred.yml": "- id: old\n  user: tester\n  password: plaintext\n",
-		"cron.yml": "- id: old\n  type: DOCKER\n  image: example\n",
+		"cron.yml":        "- id: old\n  type: DOCKER\n  image: example\n",
 		fmt.Sprintf("compose-%x.yml", sha256.Sum256([]byte("docker:demo"))): "- id: old\n  snapshot: ciphertext\n",
 	} {
 		if err := store.Set(key, []byte(value)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := Data(t.Context(), store, root, containers, secret); err != nil {
+	if err := store.Set("config.yml", []byte("schema: {version: 2}\n")); err != nil {
+		t.Fatal(err)
+	}
+	validate := func([]byte, int) (DataSettings, error) {
+		return DataSettings{RootDirectory: root, ContainerRoot: containers, DataSecret: secret}, nil
+	}
+	if _, err := Run(t.Context(), store, "config.yml", validate); err != nil {
 		t.Fatal(err)
 	}
 	cred, err := store.Get("remote-cred.yml")
@@ -93,11 +73,107 @@ func TestStartupDataTransformsHistoryAndSecrets(t *testing.T) {
 	if err != nil || !bytes.Contains(version, []byte("ciphertext")) {
 		t.Fatalf("history version missing: %v", err)
 	}
-	if err := Data(t.Context(), store, root, containers, secret); err != nil {
+	// A subsequent startup must leave both config bytes and legacy sources alone.
+	rawConfig, err := store.Get("config.yml")
+	if err != nil || !bytes.Contains(rawConfig, fmt.Appendf(nil, "version: %d", Version)) {
+		t.Fatalf("wrong final config: %s, %v", rawConfig, err)
+	}
+	commentedConfig := append([]byte("# keep this comment\n"), rawConfig...)
+	if err := store.Set("config.yml", commentedConfig); err != nil {
 		t.Fatal(err)
 	}
-	current, err := store.Get("remote-cred.yml")
-	if err != nil || !bytes.Equal(cred, current) {
-		t.Fatal("encrypted data was rewritten")
+	if err := store.Set("remote-cred.yml", []byte("[")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(t.Context(), store, "config.yml", validate); err != nil {
+		t.Fatal(err)
+	}
+	current, err := store.Get("config.yml")
+	if err != nil || !bytes.Equal(commentedConfig, current) {
+		t.Fatal("current config was rewritten")
+	}
+}
+
+func TestStartupResumesAfterFailedMigration(t *testing.T) {
+	root := t.TempDir()
+	store, err := cstore.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	write := func(key, value string) {
+		t.Helper()
+		if err := store.Set(key, []byte(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("config.yml", "server: {}\n")
+	write("webssh-host.yml", "- password: plaintext\n")
+	write("webssh-cred.yml", "[")
+	settings := DataSettings{RootDirectory: root}
+	validate := func(data []byte, version int) (DataSettings, error) {
+		var config struct {
+			Schema struct {
+				Version int `yaml:"version"`
+			} `yaml:"schema"`
+			Server struct {
+				DataSecret string `yaml:"dataSecret"`
+			} `yaml:"server"`
+		}
+		if err := yaml.Unmarshal(data, &config); err != nil {
+			return settings, err
+		}
+		if config.Schema.Version != version || config.Server.DataSecret == "" {
+			return settings, fmt.Errorf("invalid prepared config")
+		}
+		settings.DataSecret = config.Server.DataSecret
+		return settings, nil
+	}
+	if _, err := Run(t.Context(), store, "config.yml", validate); err == nil {
+		t.Fatal("malformed credentials did not stop migration")
+	}
+	checkpoint, err := store.Get("config.yml")
+	if err != nil || !bytes.Contains(checkpoint, []byte("version: 2027010203")) {
+		t.Fatalf("unexpected checkpoint: %s, %v", checkpoint, err)
+	}
+	secret := settings.DataSecret
+	host, err := store.Get("remote-host.yml")
+	if err != nil || len(host) == 0 {
+		t.Fatalf("host was not migrated before failure: %v", err)
+	}
+	write("cron-list.yml", "[")
+	write("webssh-cred.yml", "- password: plaintext\n")
+	if _, err := Run(t.Context(), store, "config.yml", validate); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	if settings.DataSecret != secret {
+		t.Fatal("retry changed the persisted key")
+	}
+	current, err := store.Get("remote-host.yml")
+	if err != nil || !bytes.Equal(current, host) {
+		t.Fatal("retry rewrote existing ciphertext")
+	}
+	raw, err := store.Get("config.yml")
+	if err != nil || !bytes.Contains(raw, fmt.Appendf(nil, "version: %d", Version)) {
+		t.Fatalf("version did not advance: %s, %v", raw, err)
+	}
+}
+
+func TestStartupRejectsFutureVersion(t *testing.T) {
+	store, err := cstore.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	future := fmt.Appendf(nil, "schema: {version: %d}\n", Version+1)
+	if err := store.Set("config.yml", future); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(t.Context(), store, "config.yml", nil); err == nil {
+		t.Fatal("future schema accepted")
+	}
+	got, err := store.Get("config.yml")
+	if err != nil || !bytes.Equal(got, future) {
+		t.Fatal("future config was rewritten")
 	}
 }

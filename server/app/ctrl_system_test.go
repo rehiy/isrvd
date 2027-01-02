@@ -44,7 +44,7 @@ func TestSystemRootDirectoryRequiresRestart(t *testing.T) {
 	oldRoot, nextRoot := t.TempDir(), t.TempDir()
 	writeConfig := func(root, title string) {
 		t.Helper()
-		data := fmt.Sprintf("schema:\n  version: 2\nserver:\n  rootDirectory: %q\n  title: %q\n  jwtSecret: config-test-jwt-key-32-characters\n  dataSecret: config-test-data-key-32-characters\ndocker:\n  host: unix://%s\nmonitor:\n  interval: 0\n", root, title, filepath.Join(dir, "docker.sock"))
+		data := fmt.Sprintf("schema:\n  version: %d\nserver:\n  rootDirectory: %q\n  title: %q\n  jwtSecret: config-test-jwt-key-32-characters\n  dataSecret: config-test-data-key-32-characters\ndocker:\n  host: unix://%s\nmonitor:\n  interval: 0\n", config.SchemaVersion, root, title, filepath.Join(dir, "docker.sock"))
 		if err := os.WriteFile(filename, []byte(data), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -278,9 +278,7 @@ func TestSystemConfigReadAndWriteContract(t *testing.T) {
 
 	const jwt = "testing-jwt-fixture-longer-than-32"
 	const dataKey = "testing-data-fixture-longer-than-32"
-	fixture := []byte(`schema:
-  version: 2
-server:
+	fixture := []byte(fmt.Sprintf("schema:\n  version: %d\n", config.SchemaVersion) + `server:
   rootDirectory: ` + fmt.Sprintf("%q", config.Current().Server.RootDirectory) + `
   title: original
   jwtSecret: ` + jwt + `

@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,9 +15,7 @@ import (
 	"isrvd/pkgs/cstore"
 )
 
-const seedConfig = `schema:
-  version: 2
-server:
+var seedConfig = fmt.Sprintf("schema:\n  version: %d\n", SchemaVersion) + `server:
   listenAddr: ":8080"
   jwtSecret: "0123456789abcdef0123456789abcdef"
   dataSecret: "fedcba9876543210fedcba9876543210"
@@ -61,7 +60,7 @@ func TestConfigInitAndProviderHelpers(t *testing.T) {
 		t.Fatalf("provider state = %v, %v, %q, %v", store, document, storeKey, watchCancel != nil)
 	}
 	if _, err := os.Stat(file); err != nil {
-		t.Fatalf("Init did not persist migrated defaults: %v", err)
+		t.Fatalf("Init did not retain the config file: %v", err)
 	}
 	if Cluster().Mode != ModeServer || IsCenter() || IsAgent() {
 		t.Fatalf("cluster = %+v", Cluster())
@@ -288,7 +287,7 @@ members:
 
 func TestReloadDoesNotMigrate(t *testing.T) {
 	file := initFileConfig(t, seedConfig)
-	legacy := []byte(strings.Replace(seedConfig, "version: 2", "version: 1", 1))
+	legacy := []byte(strings.Replace(seedConfig, fmt.Sprintf("version: %d", SchemaVersion), "version: 1", 1))
 	if err := os.WriteFile(file, legacy, 0600); err != nil {
 		t.Fatal(err)
 	}

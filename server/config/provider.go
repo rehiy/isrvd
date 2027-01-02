@@ -48,20 +48,21 @@ func Init() error {
 	logman.Info("load config")
 	var snapshot *Snapshot
 	ctx := context.Background()
-	document, err = migrate.Config(ctx, store, storeKey, SchemaVersion, func(data []byte) error {
+	document, err = migrate.Run(ctx, store, storeKey, func(data []byte, version int) (migrate.DataSettings, error) {
 		var err error
-		snapshot, err = decodeSnapshot(data)
-		return err
+		snapshot, err = decodeSnapshotVersion(data, version)
+		if err != nil || snapshot == nil {
+			return migrate.DataSettings{}, err
+		}
+		return migrate.DataSettings{
+			RootDirectory: snapshot.Server.RootDirectory,
+			ContainerRoot: snapshot.Docker.ContainerRoot,
+			DataSecret:    snapshot.Server.DataSecret,
+		}, nil
 	})
 	if err != nil {
 		_ = store.Close()
 		return err
-	}
-	if snapshot != nil {
-		if err := migrate.Data(ctx, store, snapshot.Server.RootDirectory, snapshot.Docker.ContainerRoot, snapshot.Server.DataSecret); err != nil {
-			_ = store.Close()
-			return err
-		}
 	}
 	Publish(snapshot)
 

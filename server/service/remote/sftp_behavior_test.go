@@ -338,6 +338,10 @@ server:
 	if err := config.Close(); err != nil {
 		t.Fatal(err)
 	}
+	// 恢复旧版配置，模拟从仍使用 webssh 文件的版本升级。
+	if err := os.WriteFile(file, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
 	if err := config.Init(); err != nil {
 		t.Fatal(err)
 	}

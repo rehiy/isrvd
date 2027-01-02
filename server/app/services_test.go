@@ -35,7 +35,7 @@ func TestReloadProbesBeforeInterruptingRequests(t *testing.T) {
 	t.Setenv("ISRVD_MODE", config.ModeServer)
 	writeConfig := func(host string) {
 		t.Helper()
-		data := fmt.Sprintf("schema:\n  version: 2\nserver:\n  rootDirectory: %q\n  jwtSecret: test-jwt-key-at-least-thirty-two-bytes\n  dataSecret: test-data-key-at-least-thirty-two-bytes\ndocker:\n  host: unix://%s\napisix:\n  adminUrl: https://%s\nmonitor:\n  interval: 0\n", dir, filepath.Join(dir, "docker.sock"), host)
+		data := fmt.Sprintf("schema:\n  version: %d\nserver:\n  rootDirectory: %q\n  jwtSecret: test-jwt-key-at-least-thirty-two-bytes\n  dataSecret: test-data-key-at-least-thirty-two-bytes\ndocker:\n  host: unix://%s\napisix:\n  adminUrl: https://%s\nmonitor:\n  interval: 0\n", config.SchemaVersion, dir, filepath.Join(dir, "docker.sock"), host)
 		if err := os.WriteFile(filename, []byte(data), 0600); err != nil {
 			t.Fatal(err)
 		}
