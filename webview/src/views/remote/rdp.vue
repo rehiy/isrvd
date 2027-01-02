@@ -7,6 +7,15 @@ import api from '@/service/api'
 import { wsUrl } from '@/service/client'
 import type { RemoteHostInfo } from '@/service/types'
 
+import DetailToolbar from '@/component/detail-toolbar.vue'
+import BaseModal from '@/component/modal.vue'
+
+interface DesktopCertificate {
+    address: string
+    fingerprint: string
+    previousFingerprint?: string
+}
+
 // RDP 使用键盘扫描码，扩展键以 0x100 标记。
 const keys = new Map<string, number>()
 const rows: [number, string][] = [
@@ -24,9 +33,7 @@ for (const [start, row] of rows) {
     row.split(' ').forEach((key, i) => keys.set(key, start + i))
 }
 
-import DetailToolbar from '@/component/detail-toolbar.vue'
-
-@Component({ components: { DetailToolbar } })
+@Component({ components: { BaseModal, DetailToolbar } })
 class DesktopPage extends Vue {
     @Ref readonly screen!: HTMLCanvasElement
     portal = usePortal()
@@ -34,16 +41,13 @@ class DesktopPage extends Vue {
     resolution = '1280x720'
     connected = false
     failed = false
+    certificate: DesktopCertificate | null = null
     private socket: WebSocket | null = null
     private pressed = new Set<number>()
     private destroyed = false
 
     get hostId() {
         return String(this.$route.params.id)
-    }
-
-    get trusted() {
-        return /^[0-9a-f]{64}$/i.test(this.host?.certFingerprint || '')
     }
 
     get desktopSize() {
@@ -73,7 +77,7 @@ class DesktopPage extends Vue {
     }
 
     connect() {
-        if (this.busy || !this.trusted) {
+        if (this.busy || !this.host) {
             return
         }
         this.failed = false
@@ -85,6 +89,10 @@ class DesktopPage extends Vue {
             ws.send(JSON.stringify(this.desktopSize))
         }
         ws.onmessage = ({ data }) => {
+            if (typeof data === 'string') {
+                this.receiveControl(data)
+                return
+            }
             if (!(data instanceof ArrayBuffer) || data.byteLength < 8) {
                 this.failed = true
                 this.disconnect()
@@ -114,7 +122,36 @@ class DesktopPage extends Vue {
         }
     }
 
+    private receiveControl(data: string) {
+        try {
+            const message = JSON.parse(data)
+            if (message.type === 'certificate-save-failed') {
+                this.portal.showNotification('warning', this.$t('证书信任记录保存失败，本次连接仍有效'))
+                return
+            }
+            if (message.type === 'certificate' && !this.connected && !this.certificate
+                && typeof message.address === 'string' && /^[a-f0-9]{64}$/.test(message.fingerprint)
+                && (message.previousFingerprint === undefined || /^[a-f0-9]{64}$/.test(message.previousFingerprint))) {
+                this.certificate = message
+                return
+            }
+        } catch {
+            // 无效的控制消息按连接失败处理。
+        }
+        this.failed = true
+        this.disconnect()
+    }
+
+    acceptCertificate(trust: 'once' | 'remember') {
+        if (!this.certificate || this.socket?.readyState !== WebSocket.OPEN) {
+            return
+        }
+        this.socket.send(JSON.stringify({ type: 'certificate', fingerprint: this.certificate.fingerprint, trust }))
+        this.certificate = null
+    }
+
     disconnect() {
+        this.certificate = null
         if (this.socket) {
             this.socket.onclose = this.socket.onopen = this.socket.onmessage = null
             this.socket.close()
@@ -222,11 +259,33 @@ export default toNative(DesktopPage)
           <option value="1920x1080">1920 × 1080</option>
         </select>
       </label>
-      <p v-if="host && !trusted" class="text-red-500">{{ $t('请在主机配置中填写证书指纹') }}</p>
       <p v-if="failed" role="alert" class="text-red-500">{{ $t('远程桌面连接失败') }}</p>
       <button v-if="busy" type="button" class="btn btn-secondary" @click="disconnect()">{{ $t('取消') }}</button>
-      <button v-else class="btn btn-emerald" :disabled="!trusted">{{ $t('连接') }}</button>
+      <button v-else class="btn btn-emerald" :disabled="!host">{{ $t('连接') }}</button>
     </form>
+    <BaseModal
+      :model-value="!!certificate" :title="$t(certificate?.previousFingerprint ? 'RDP 证书已变更' : '确认 RDP 证书')"
+      :subtitle="certificate?.address" @cancel="disconnect" @confirm="acceptCertificate('once')"
+    >
+      <div v-if="certificate" class="space-y-4">
+        <p>{{ $t('请通过可信渠道核对 SHA-256 指纹，确认后才会发送登录凭据。') }}</p>
+        <dl class="space-y-3">
+          <div v-if="certificate.previousFingerprint">
+            <dt class="form-label">{{ $t('原证书指纹') }}</dt>
+            <dd class="font-mono break-all">{{ certificate.previousFingerprint }}</dd>
+          </div>
+          <div>
+            <dt class="form-label">{{ $t('SHA-256 证书指纹') }}</dt>
+            <dd class="font-mono break-all">{{ certificate.fingerprint }}</dd>
+          </div>
+        </dl>
+      </div>
+      <template #cancel>
+        <button type="button" class="btn btn-secondary" @click="disconnect">{{ $t('取消') }}</button>
+        <button type="button" class="btn btn-secondary" @click="acceptCertificate('remember')">{{ $t('记住此证书') }}</button>
+      </template>
+      <template #confirm-text>{{ $t('仅信任本次') }}</template>
+    </BaseModal>
     <div v-show="connected" class="terminal-pane min-h-0 flex items-center justify-center">
       <canvas
         ref="screen" :width="desktopSize.width" :height="desktopSize.height" tabindex="0" class="max-h-full max-w-full outline-none"

@@ -23,12 +23,11 @@ class HostEditModal extends Vue {
     isOpen = false
     modalLoading = false
     editId = ''
-    formData: RemoteHostUpsert = { protocol: 'ssh', name: '', addr: '', certFingerprint: '', domain: '', user: '', password: '', privateKey: '', description: '', credentialId: '' }
+    formData: RemoteHostUpsert = { protocol: 'ssh', name: '', addr: '', description: '', credentialId: '', domain: '', user: '', password: '', privateKey: '' }
     credentials: RemoteCredentialInfo[] = []
     savedCredential: Pick<RemoteCredentialInfo, 'id' | 'name'> | null = null
     credentialsLoading = false
     credentialsFailed = false
-    fingerprintLoading = false
 
     // ─── 计算属性 ───
     // 是否为编辑模式
@@ -73,15 +72,14 @@ class HostEditModal extends Vue {
 
     // 切换凭据时清除手动填写的登录信息
     onCredentialChange() {
+        this.formData.domain = ''
         this.formData.user = ''
         this.formData.password = ''
         this.formData.privateKey = ''
-        this.formData.domain = ''
     }
 
     onProtocolChange() {
         this.formData.credentialId = ''
-        this.formData.certFingerprint = ''
         this.onCredentialChange()
     }
 
@@ -92,11 +90,10 @@ class HostEditModal extends Vue {
             protocol: host?.protocol || 'ssh',
             name: host?.name || '',
             addr: host?.addr || '',
-            certFingerprint: host?.certFingerprint || '',
             description: host?.description || '',
             credentialId: host?.credentialId || '',
-            user: host?.credentialId ? '' : host?.user || '',
             domain: host?.domain || '',
+            user: host?.credentialId ? '' : host?.user || '',
             password: '',
             privateKey: ''
         }
@@ -107,46 +104,12 @@ class HostEditModal extends Vue {
         void this.loadCredentials()
     }
 
-    // 从可信渠道取得的单张 PEM 证书在浏览器本地计算 DER 指纹。
-    async onFingerprintPaste(event: ClipboardEvent) {
-        const text = event.clipboardData?.getData('text').trim() || ''
-        if (!text.startsWith('-----BEGIN')) {
-            return
-        }
-        event.preventDefault()
-        if (this.fingerprintLoading) {
-            return
-        }
-        const form = this.formData
-        this.fingerprintLoading = true
-        try {
-            const pem = /^-----BEGIN CERTIFICATE-----\s+([A-Za-z0-9+/=][A-Za-z0-9+/=\s]*)\s+-----END CERTIFICATE-----$/.exec(text)
-            if (!pem) {
-                throw new Error('invalid PEM')
-            }
-            const der = Uint8Array.from(atob(pem[1].replace(/\s/g, '')), char => char.charCodeAt(0))
-            const digest = await crypto.subtle.digest('SHA-256', der)
-            if (this.isOpen && this.formData === form && form.protocol === 'rdp') {
-                form.certFingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
-            }
-        } catch {
-            this.portal.showNotification('error', this.$t('证书指纹计算失败，请检查 PEM 格式或直接输入指纹'))
-        } finally {
-            this.fingerprintLoading = false
-        }
-    }
-
-    // 保存主机；选择凭据后不再提交用户名、密码和私钥。
+    // 保存主机，绑定凭据时认证字段只提交凭据 ID。
     async handleConfirm() {
-        if (this.modalLoading || this.fingerprintLoading || !this.formData.name?.trim() || !this.formData.addr?.trim()) {
+        if (this.modalLoading || !this.formData.name?.trim() || !this.formData.addr?.trim()) {
             return
         }
         if (this.formData.protocol !== 'vnc' && !this.formData.credentialId && !this.formData.user?.trim()) {
-            return
-        }
-
-        const fingerprint = this.formData.certFingerprint?.replace(/:/g, '').trim().toLowerCase()
-        if (this.formData.protocol === 'rdp' && !/^[a-f0-9]{64}$/.test(fingerprint || '')) {
             return
         }
 
@@ -158,20 +121,19 @@ class HostEditModal extends Vue {
                 description: this.formData.description,
             }
 
-            if (this.formData.protocol === 'rdp') {
-                submitData.protocol = 'rdp'
-                submitData.certFingerprint = fingerprint
-            } else if (this.formData.protocol === 'vnc') {
-                submitData.protocol = 'vnc'
+            const { protocol } = this.formData
+            if (protocol === 'rdp' || protocol === 'vnc') {
+                submitData.protocol = protocol
             }
             if (this.formData.credentialId) {
                 submitData.credentialId = this.formData.credentialId
             } else {
+                if (protocol === 'rdp') {
+                    submitData.domain = this.formData.domain
+                }
                 submitData.user = this.formData.user
                 submitData.password = this.formData.password
-                if (this.formData.protocol === 'rdp') {
-                    submitData.domain = this.formData.domain
-                } else if (this.formData.protocol !== 'vnc') {
+                if (protocol !== 'rdp' && protocol !== 'vnc') {
                     submitData.privateKey = this.formData.privateKey
                 }
             }
@@ -199,7 +161,7 @@ export default toNative(HostEditModal)
     <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <label class="block">
         <span class="form-label">{{ $t('协议') }}</span>
-        <select v-model="formData.protocol" name="protocol" class="input" :disabled="isEdit || fingerprintLoading" @change="onProtocolChange">
+        <select v-model="formData.protocol" name="protocol" class="input" :disabled="isEdit" @change="onProtocolChange">
           <option value="ssh">SSH</option>
           <option value="rdp">RDP</option>
           <option value="vnc">VNC</option>
@@ -220,11 +182,6 @@ export default toNative(HostEditModal)
         <p v-else-if="formData.protocol === 'vnc'" class="form-help">VNC · TCP 5900</p>
         <p v-else class="form-help">{{ $t('格式：主机名或 IP [:端口]，如 192.168.1.100:2222，默认端口 22') }}</p>
       </div>
-      <label v-if="formData.protocol === 'rdp'" class="block">
-        <span class="form-label">{{ $t('SHA-256 证书指纹') }} <span class="text-red-500">*</span></span>
-        <input v-model.trim="formData.certFingerprint" name="certFingerprint" type="text" required class="input font-mono" pattern="[0-9A-Fa-f]{64}|([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}" autocapitalize="off" :spellcheck="false" :disabled="fingerprintLoading" @paste="onFingerprintPaste" />
-        <p class="form-help">{{ $t('粘贴从可信渠道获取的 PEM 证书或输入 SHA-256 指纹') }}</p>
-      </label>
       <div>
         <label class="block">
           <span class="form-label">{{ $t('描述') }}</span>
@@ -266,16 +223,16 @@ export default toNative(HostEditModal)
 
       <!-- 手动输入认证信息 -->
       <div v-if="!formData.credentialId" class="space-y-4">
+        <label v-if="formData.protocol === 'rdp'" class="block">
+          <span class="form-label">{{ $t('域（可选）') }}</span>
+          <input v-model.trim="formData.domain" type="text" class="input" />
+        </label>
         <div v-if="formData.protocol !== 'vnc'">
           <label class="block">
             <span class="form-label">{{ $t('用户名') }} <span class="text-red-500">*</span></span>
             <input v-model="formData.user" type="text" :placeholder="$t('请输入用户名')" required class="input" autocomplete="off" />
           </label>
         </div>
-        <label v-if="formData.protocol === 'rdp'" class="block">
-          <span class="form-label">{{ $t('域（可选）') }}</span>
-          <input v-model.trim="formData.domain" type="text" class="input" />
-        </label>
         <div>
           <label class="block">
             <span class="form-label">{{ $t('密码') }}</span>

@@ -43,9 +43,8 @@ class CredentialEditModal extends Vue {
         }
         this.editId = cred?.id ?? ''
         this.formData = {
-            protocol: cred?.protocol || 'ssh', domain: cred?.domain || '',
-            name: cred?.name ?? '', description: cred?.description ?? '', user: cred?.user ?? '',
-            password: '', privateKey: '',
+            protocol: cred?.protocol || 'ssh', name: cred?.name ?? '', description: cred?.description ?? '',
+            domain: cred?.domain || '', user: cred?.user ?? '', password: '', privateKey: '',
         }
         this.isOpen = true
     }
@@ -93,10 +92,6 @@ export default toNative(CredentialEditModal)
           <option value="vnc">VNC</option>
         </select>
       </label>
-      <label v-if="formData.protocol === 'rdp'" class="block">
-        <span class="form-label">{{ $t('域（可选）') }}</span>
-        <input v-model.trim="formData.domain" class="input" />
-      </label>
       <div>
         <label class="block">
           <span class="form-label">{{ $t('凭据名称') }} <span class="text-red-500">*</span></span>
@@ -111,6 +106,10 @@ export default toNative(CredentialEditModal)
         </label>
         <p class="form-help">{{ $t('可选') }}</p>
       </div>
+      <label v-if="formData.protocol === 'rdp'" class="block">
+        <span class="form-label">{{ $t('域（可选）') }}</span>
+        <input v-model.trim="formData.domain" class="input" />
+      </label>
       <div v-if="formData.protocol !== 'vnc'">
         <label class="block">
           <span class="form-label">{{ $t('用户名') }} <span class="text-red-500">*</span></span>

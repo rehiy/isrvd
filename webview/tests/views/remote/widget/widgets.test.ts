@@ -1,4 +1,3 @@
-import { webcrypto } from 'node:crypto'
 import { flushPromises, mount } from '@vue/test-utils'
 import { AxiosError, type AxiosAdapter, type AxiosInstance } from 'axios'
 import { createPinia } from 'pinia'
@@ -37,6 +36,7 @@ describe('views/remote/widget', () => {
             expect(wrapper.get<HTMLSelectElement>('select[name="protocol"]').element.value).toBe('rdp')
             expect(wrapper.get<HTMLSelectElement>('select[name="protocol"]').element.disabled).toBe(true)
             expect(wrapper.get<HTMLInputElement>('input[autocomplete="off"]').element.value).toBe('demo')
+            expect(wrapper.findAll('form .form-label').slice(-3).map(label => label.text())).toEqual(['域（可选）', '用户名 *', '密码'])
             credentials[1] = { id: 'rdp-new', protocol: 'rdp', name: 'Windows', user: 'demo', description: '' }
             wrapper.vm.show()
             await flushPromises()
@@ -58,19 +58,7 @@ describe('views/remote/widget', () => {
     })
 
 
-    it('registers a trusted PEM fingerprint locally without sending the certificate', async () => {
-        const pem = `-----BEGIN CERTIFICATE-----
-MIIBkTCCATegAwIBAgIUT9+nj45xQGIE4oXE6PNil995IKcwCgYIKoZIzj0EAwIw
-HjEcMBoGA1UEAwwTcmRwLWZpeHR1cmUuaW52YWxpZDAeFw0yNzAxMDIwMjEzMDVa
-Fw0yNzAyMDEwMjEzMDVaMB4xHDAaBgNVBAMME3JkcC1maXh0dXJlLmludmFsaWQw
-WTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAS/Pg4Tf4Hvqt09eSmzdqJ1+lomZYK/
-txkv2vXhfdb/hD1ndibzrBDpmcRLynBJVoQAxeTfxt/RXSXgQeCAxQs/o1MwUTAd
-BgNVHQ4EFgQU9sZ7wyp7E1dstdzUUOM/HXd+GiEwHwYDVR0jBBgwFoAU9sZ7wyp7
-E1dstdzUUOM/HXd+GiEwDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAgNIADBF
-AiEApCGKpp0yRsuosSd41kmcINNFDt+sa6jwRqfi1jwgOFYCIBnXotgxyTo78KqG
-eM5AnP62MYeUkUzIHD06emD6w9eg
------END CERTIFICATE-----`
-        const fingerprint = 'b878eeb9e2a9634789a73e40d0101bb9f5d5ac0c321968d11adeb50b3be29a31'
+    it('saves RDP authentication fields without requiring a certificate fingerprint', async () => {
         const { defaults } = http as unknown as AxiosInstance
         const originalAdapter = defaults.adapter
         const request = vi.fn<AxiosAdapter>().mockImplementation(async config => ({
@@ -78,29 +66,22 @@ eM5AnP62MYeUkUzIHD06emD6w9eg
             data: { success: true, payload: config.method === 'get' ? [] : undefined }
         }))
         defaults.adapter = request
-        vi.stubGlobal('crypto', webcrypto)
         const wrapper = mount(HostEditModal, {
             global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true } },
         })
         try {
             wrapper.vm.show({ id: 'desktop', name: 'Desktop', addr: 'desktop.example:3389', user: 'demo', protocol: 'rdp', description: '' })
             await flushPromises()
-            const input = wrapper.get<HTMLInputElement>('input[name="certFingerprint"]')
-            await input.trigger('paste', { clipboardData: { getData: () => pem } })
-            await vi.waitFor(() => expect(input.element.value).toBe(fingerprint))
-            expect(request).toHaveBeenCalledTimes(1)
-            await input.trigger('paste', { clipboardData: { getData: () => pem + '\n' + pem } })
-            await flushPromises()
-            expect(input.element.value).toBe(fingerprint)
-            expect(request).toHaveBeenCalledTimes(1)
+            expect(wrapper.find('input[name="certFingerprint"]').exists()).toBe(false)
             await wrapper.get('form').trigger('submit')
             await flushPromises()
             const update = request.mock.calls[1][0]
             expect(update).toMatchObject({ method: 'put', url: 'remote/host/desktop' })
-            expect(JSON.parse(update.data)).toEqual({ name: 'Desktop', addr: 'desktop.example:3389', description: '', protocol: 'rdp', certFingerprint: fingerprint, user: 'demo', password: '', domain: '' })
+            const payload = JSON.parse(update.data)
+            expect(payload).toEqual({ name: 'Desktop', addr: 'desktop.example:3389', description: '', protocol: 'rdp', domain: '', user: 'demo', password: '' })
+            expect(Object.keys(payload).slice(-3)).toEqual(['domain', 'user', 'password'])
         } finally {
             defaults.adapter = originalAdapter
-            vi.unstubAllGlobals()
             wrapper.unmount()
             const portal = usePortal(pinia)
             for (const { id } of [...portal.notifications]) {
@@ -227,6 +208,21 @@ eM5AnP62MYeUkUzIHD06emD6w9eg
             for (const { id } of [...portal.notifications]) {
                 portal.clearNotification(id)
             }
+        }
+    })
+
+    it('groups desktop credential fields in domain, username and password order', async () => {
+        const wrapper = mount(CredentialEditModal, {
+            global: { plugins: [pinia], mocks: { $t: (key: string) => key }, stubs: { Teleport: true } },
+        })
+        try {
+            wrapper.vm.show({ id: 'rdp', protocol: 'rdp', name: 'Windows', description: '', domain: 'office', user: 'demo' })
+            await flushPromises()
+            expect(wrapper.findAll('form .form-label').map(label => label.text())).toEqual([
+                '协议', '凭据名称 *', '描述', '域（可选）', '用户名 *', '密码',
+            ])
+        } finally {
+            wrapper.unmount()
         }
     })
 

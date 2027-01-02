@@ -184,7 +184,7 @@ func (app *App) remoteTerminal(c *gin.Context) {
 func (app *App) remoteDesktop(c *gin.Context) {
 	id := c.Param("id")
 	app.serveWebSocket(c, 64<<10, func(conn *websocket.ServerConn) {
-		if err := app.remoteSvc.DesktopConnect(c.Request.Context(), conn, id); err != nil {
+		if err := app.remoteSvc.DesktopConnect(c.Request.Context(), conn, id, c.GetString("username")); err != nil {
 			_ = conn.Close()
 		}
 	})
