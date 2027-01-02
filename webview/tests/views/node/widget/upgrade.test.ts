@@ -119,7 +119,10 @@ it('checks active online nodes only and waits for each target before updating th
     }
     expect(api.overviewUpgrade).toHaveBeenCalledTimes(5)
     expect(wrapper.get('header .item-subtitle').text()).toBe('已更新 5 / 5 台')
-    expect(wrapper.get('.modal-card .btn-primary.btn-sm').text()).toBe('刷新页面')
+    expect(submit().text()).toBe('刷新页面')
+    expect(submit().element.disabled).toBe(false)
+    expect(wrapper.get('.modal-actions .btn-secondary').text()).toBe('关闭')
+    expect(wrapper.findAll('button').filter(button => button.text() === '刷新页面')).toHaveLength(1)
     expect(wrapper.find('.modal-note').exists()).toBe(false)
 })
 
@@ -179,6 +182,8 @@ it.each(['', agents[1].id])('checks only the row requested, including the empty 
     await flushPromises()
     expect(api.overviewUpgrade).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal), id)
     expect(wrapper.get('.modal-actions .btn-secondary').text()).toBe('停止等待')
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(wrapper.find('.modal-actions .btn-primary').exists()).toBe(id === '')
 })
 
 it('rejects a mixed release selection and does not include a node already up to date', async () => {
