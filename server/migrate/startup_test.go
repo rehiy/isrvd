@@ -15,6 +15,22 @@ import (
 	"isrvd/pkgs/helper"
 )
 
+func TestMigrationRegistry(t *testing.T) {
+	previous := 0
+	for _, step := range migrations {
+		if step.version <= previous {
+			t.Fatalf("migration %d follows %d", step.version, previous)
+		}
+		if (step.config == nil) == (step.data == nil) {
+			t.Fatalf("migration %d must register exactly one action", step.version)
+		}
+		previous = step.version
+	}
+	if previous != Version {
+		t.Fatalf("last migration is %d, current version is %d", previous, Version)
+	}
+}
+
 func TestStartupDataTransformsHistoryAndSecrets(t *testing.T) {
 	root := t.TempDir()
 	containers := filepath.Join(root, "containers")
