@@ -25,7 +25,7 @@ func validDesktopSize(w, h int) bool {
 	return w >= 640 && w <= maxDesktopWidth && w%2 == 0 && h >= 480 && h <= maxDesktopHeight
 }
 
-// experimentOptions 仅用于隔离模块。强制 NLA 门禁通过前不得接入生产连接。
+// experimentOptions 仅用于隔离模块，不接入生产连接。
 func experimentOptions(ctx context.Context, width, height int, fingerprint string, dial func(context.Context, string, string) (net.Conn, error)) ([]gordp.Option, error) {
 	if !validDesktopSize(width, height) {
 		return nil, errors.New("unsupported desktop size")

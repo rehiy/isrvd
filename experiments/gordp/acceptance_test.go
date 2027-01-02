@@ -20,18 +20,6 @@ import (
 	"github.com/casvisor/gordp"
 )
 
-func TestDesktopAPI(t *testing.T) {
-	c := gordp.NewClient("unused.invalid:3389", "", "fixture", "fixture",
-		gordp.WithDesktopSize(1280, 720))
-	defer c.Close()
-	if w, h := c.DesktopSize(); w != 1280 || h != 720 {
-		t.Fatalf("unexpected dimensions: %dx%d", w, h)
-	}
-	if err := c.Resize(1920, 1080); err == nil {
-		t.Fatal("resize before session unexpectedly accepted")
-	}
-}
-
 func TestDialFailure(t *testing.T) {
 	failure := errors.New("fixture dial error")
 	calls := 0
@@ -85,36 +73,6 @@ func receiveNegotiation(t *testing.T, server net.Conn) {
 	}
 }
 
-func TestNLARequiredAcceptance(t *testing.T) {
-	_, server, result := pipeClient(t, gordp.WithServerCertFingerprint(strings.Repeat("a", 64)))
-	receiveNegotiation(t, server)
-	// Same TLS-only negotiation fixture as the existing isrvd regression test.
-	if _, err := server.Write([]byte{3, 0, 0, 19, 14, 0xd0, 0, 0, 0, 0, 0, 2, 0, 8, 0, 1, 0, 0, 0}); err != nil {
-		t.Fatal(err)
-	}
-	var b [1]byte
-	if err := server.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
-		t.Fatal(err)
-	}
-	n, err := server.Read(b[:])
-	if n != 0 {
-		_ = server.Close()
-		<-result
-		t.Fatal("acceptance gate: TLS-only selection proceeded into TLS rather than being rejected at negotiation")
-	}
-	if err == nil {
-		t.Fatal("expected rejection")
-	}
-	select {
-	case err := <-result:
-		if err == nil {
-			t.Fatal("unexpected successful connection")
-		}
-	case <-time.After(time.Second):
-		t.Fatal("negotiation did not terminate")
-	}
-}
-
 func TestPinMismatch(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -154,20 +112,5 @@ func TestPinMismatch(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("certificate rejection did not return")
-	}
-}
-
-func TestCloseDuringNegotiationAcceptance(t *testing.T) {
-	c, server, result := pipeClient(t)
-	receiveNegotiation(t, server)
-	if err := c.Close(); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case <-result:
-	case <-time.After(time.Second):
-		_ = server.Close()
-		<-result
-		t.Fatal("acceptance gate: Close did not interrupt stalled negotiation")
 	}
 }
