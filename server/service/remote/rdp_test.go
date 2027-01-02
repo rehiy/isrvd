@@ -202,8 +202,8 @@ func TestDesktopPinMismatch(t *testing.T) {
 	}
 	tlsServer := tls.Server(server, &tls.Config{
 		Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}},
-		MinVersion: tls.VersionTLS12,
-		MaxVersion: tls.VersionTLS12,
+		MinVersion:   tls.VersionTLS12,
+		MaxVersion:   tls.VersionTLS12,
 	})
 	if err := tlsServer.Handshake(); err != nil {
 		t.Fatal(err)

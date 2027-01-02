@@ -113,7 +113,7 @@ class HostEditModal extends Vue {
             return
         }
 
-        const fingerprint = this.formData.certFingerprint?.replaceAll(':', '').trim().toLowerCase()
+        const fingerprint = this.formData.certFingerprint?.replace(/:/g, '').trim().toLowerCase()
         if (this.formData.protocol === 'rdp' && !/^[a-f0-9]{64}$/.test(fingerprint || '')) {
             return
         }
