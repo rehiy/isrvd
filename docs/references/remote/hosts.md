@@ -213,6 +213,6 @@ wscat -c "ws://<HOST>/api/remote/ssh/<ID>?token=$TOKEN"
 isrvd_post "/remote/host" '{"name":"Desktop","protocol":"rdp","addr":"desktop.example.com","certFingerprint":"<SHA256_FINGERPRINT>"}'
 ```
 
-浏览器通过 `GET /api/remote/rdp/:id` 建立 WebSocket，需独立连接权限。使用 HTTPS。RDP 连接使用 TLS 1.2，服务端必须配置管理员从可信渠道核实的证书 DER SHA-256 指纹；指纹缺失或不匹配时拒绝连接，不自动信任未知证书，不允许传统 RDP 安全模式或低版本 TLS 回退。支持 NLA 或仅 TLS 的已登记主机，不强制 NLA。证书变更后需要重新核实并更新配置。节点视角使用交互文件通道。
+浏览器通过 `GET /api/remote/rdp/:id` 建立 WebSocket，需独立连接权限。使用 HTTPS。RDP 连接使用 TLS 1.2，服务端必须配置管理员从可信渠道核实的证书 DER SHA-256 指纹；指纹缺失或不匹配时拒绝连接，不自动信任未知证书，不允许传统 RDP 安全模式或低版本 TLS 回退。支持 NLA 或仅 TLS 的已登记主机，不强制 NLA。证书变更后需要重新核实并更新配置。自签名证书可从可信渠道取得单张 PEM 证书，直接粘贴到主机配置的 SHA-256 指纹输入框，浏览器在本地计算 DER 指纹，确认后保存；证书原文不会上传。节点视角使用交互文件通道。
 
 连接前选择 1280×720、1600×900 或 1920×1080 分辨率，连接期间不调整远端尺寸。仅支持桌面显示及基本键鼠输入，不转发剪贴板、文件、磁盘、音视频或其他设备。已有 RDP 主机若缺少证书指纹，须在主机配置中补齐后才能连接。

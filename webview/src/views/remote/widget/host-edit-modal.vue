@@ -28,6 +28,7 @@ class HostEditModal extends Vue {
     savedCredential: Pick<RemoteCredentialInfo, 'id' | 'name'> | null = null
     credentialsLoading = false
     credentialsFailed = false
+    fingerprintLoading = false
 
     // ─── 计算属性 ───
     // 是否为编辑模式
@@ -104,9 +105,38 @@ class HostEditModal extends Vue {
         void this.loadCredentials()
     }
 
+    // 从可信渠道取得的单张 PEM 证书在浏览器本地计算 DER 指纹。
+    async onFingerprintPaste(event: ClipboardEvent) {
+        const text = event.clipboardData?.getData('text').trim() || ''
+        if (!text.startsWith('-----BEGIN')) {
+            return
+        }
+        event.preventDefault()
+        if (this.fingerprintLoading) {
+            return
+        }
+        const form = this.formData
+        this.fingerprintLoading = true
+        try {
+            const pem = /^-----BEGIN CERTIFICATE-----\s+([A-Za-z0-9+/=][A-Za-z0-9+/=\s]*)\s+-----END CERTIFICATE-----$/.exec(text)
+            if (!pem) {
+                throw new Error('invalid PEM')
+            }
+            const der = Uint8Array.from(atob(pem[1].replace(/\s/g, '')), char => char.charCodeAt(0))
+            const digest = await crypto.subtle.digest('SHA-256', der)
+            if (this.isOpen && this.formData === form && form.protocol === 'rdp') {
+                form.certFingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+            }
+        } catch {
+            this.portal.showNotification('error', this.$t('证书指纹计算失败，请检查 PEM 格式或直接输入指纹'))
+        } finally {
+            this.fingerprintLoading = false
+        }
+    }
+
     // 保存主机；选择凭据后不再提交用户名、密码和私钥。
     async handleConfirm() {
-        if (this.modalLoading || !this.formData.name?.trim() || !this.formData.addr?.trim()) {
+        if (this.modalLoading || this.fingerprintLoading || !this.formData.name?.trim() || !this.formData.addr?.trim()) {
             return
         }
         if (this.formData.protocol !== 'rdp' && !this.formData.credentialId && !this.formData.user?.trim()) {
@@ -161,7 +191,7 @@ export default toNative(HostEditModal)
     <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <label class="block">
         <span class="form-label">{{ $t('协议') }}</span>
-        <select v-model="formData.protocol" name="protocol" class="input" :disabled="isEdit" @change="onProtocolChange">
+        <select v-model="formData.protocol" name="protocol" class="input" :disabled="isEdit || fingerprintLoading" @change="onProtocolChange">
           <option value="ssh">SSH</option>
           <option value="rdp">RDP</option>
         </select>
@@ -182,8 +212,8 @@ export default toNative(HostEditModal)
       </div>
       <label v-if="formData.protocol === 'rdp'" class="block">
         <span class="form-label">{{ $t('SHA-256 证书指纹') }} <span class="text-red-500">*</span></span>
-        <input v-model.trim="formData.certFingerprint" name="certFingerprint" type="text" required class="input font-mono" pattern="[0-9A-Fa-f]{64}|([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}" autocapitalize="off" :spellcheck="false" />
-        <p class="form-help">{{ $t('从可信渠道获取主机证书指纹') }}</p>
+        <input v-model.trim="formData.certFingerprint" name="certFingerprint" type="text" required class="input font-mono" pattern="[0-9A-Fa-f]{64}|([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}" autocapitalize="off" :spellcheck="false" :disabled="fingerprintLoading" @paste="onFingerprintPaste" />
+        <p class="form-help">{{ $t('粘贴从可信渠道获取的 PEM 证书或输入 SHA-256 指纹') }}</p>
       </label>
       <div>
         <label class="block">
