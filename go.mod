@@ -19,6 +19,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4
 	github.com/hashicorp/yamux v0.1.2
+	github.com/mitchellh/go-vnc v0.0.0-20150629162542-723ed9867aed
 	github.com/moby/docker-image-spec v1.3.1
 	github.com/pkg/sftp v1.13.13
 	github.com/prometheus/client_model v0.6.3

@@ -27,7 +27,7 @@
 | 匿名（`AccessAnon`） | `GET /api/overview/bootstrap`、`POST /api/account/login`、`POST /api/account/passkey/login/begin`、`POST /api/account/passkey/login/finish`、`GET /api/account/oidc/login`、`GET /api/account/oidc/callback`、`POST /api/account/oidc/exchange` |
 | 登录即可（`AccessAuth`） | `PUT /api/account/password`、`GET /api/account/routes`、`GET /api/copilot/catalog`、`GET /api/cron/types` |
 
-可用 `?token=` 认证的路由：WebSocket 升级请求，以及声明了 `QueryToken` 的 `GET` 路由（`/api/filer/download`、`/api/docker/container/:id/logs`、`/api/docker/container/:id/file/download`、`/api/swarm/service/:id/logs`、`/api/remote/sftp/:id/download`、`/api/remote/ssh/:id`、`/api/remote/rdp/:id`）；其余请求必须使用 `Authorization` 头。凭据通过认证后，仍需持有相应的路由权限。
+可用 `?token=` 认证的路由：WebSocket 升级请求，以及声明了 `QueryToken` 的 `GET` 路由（`/api/filer/download`、`/api/docker/container/:id/logs`、`/api/docker/container/:id/file/download`、`/api/swarm/service/:id/logs`、`/api/remote/sftp/:id/download`、`/api/remote/ssh/:id`、`/api/remote/rdp/:id`、`/api/remote/vnc/:id`）；其余请求必须使用 `Authorization` 头。凭据通过认证后，仍需持有相应的路由权限。
 
 ## 权限点参考
 
@@ -79,6 +79,7 @@
 | `remote` | `GET /api/remote/credentials` | 远程管理（列出凭据） |
 | `remote` | `POST /api/remote/host` | 远程管理（添加主机） |
 | `remote` | `GET /api/remote/rdp/:id` | 打开已配置的 RDP 桌面 |
+| `remote` | `GET /api/remote/vnc/:id` | 打开已配置的 VNC 桌面 |
 | `remote` | `GET /api/remote/ssh/:id` | SSH 远程管理（连接终端） |
 | `remote` | `GET /api/remote/sftp/:id/ls` | SSH 远程管理（SFTP 列出目录） |
 | `copilot` | `POST /api/copilot/agui` | AI 助手（AG-UI 协议对话） |

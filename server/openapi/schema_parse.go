@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -632,7 +633,7 @@ func extractFieldInfo(fieldName string, field *ast.Field) FieldInfo {
 	}
 
 	// 检查 required 标记
-	if binding := tag.Get("binding"); binding != "" && strings.Contains(binding, "required") {
+	if slices.Contains(strings.Split(tag.Get("binding"), ","), "required") {
 		required = true
 	}
 

@@ -58,9 +58,15 @@ class RemoteHosts extends Vue {
         }
     }
 
+    canOpenSession(host: RemoteHostInfo) {
+        const protocol = host.protocol || 'ssh'
+        return this.portal.hasPerm('GET /api/remote/host/:id') &&
+            (protocol === 'ssh' || this.portal.hasPerm(`GET /api/remote/${protocol}/:id`))
+    }
+
     // 打开远程会话
     openSession(host: RemoteHostInfo) {
-        this.$router.push({ name: host.protocol === 'rdp' ? 'remote-rdp' : 'remote-ssh', params: { id: host.id } })
+        this.$router.push({ name: `remote-${host.protocol || 'ssh'}`, params: { id: host.id } })
     }
 
     // 确认后删除主机。
@@ -101,7 +107,7 @@ export default toNative(RemoteHosts)
           </div>
           <div>
             <h1 class="title-text">{{ $t('主机连接') }}</h1>
-            <p class="subtitle">SSH / SFTP / RDP</p>
+            <p class="subtitle">SSH / SFTP / RDP / VNC</p>
           </div>
         </div>
         <div class="action-group">
@@ -122,7 +128,7 @@ export default toNative(RemoteHosts)
           </div>
           <div class="min-w-0">
             <h1 class="title-text">{{ $t('主机连接') }}</h1>
-            <p class="subtitle-truncate">SSH / SFTP / RDP</p>
+            <p class="subtitle-truncate">SSH / SFTP / RDP / VNC</p>
           </div>
         </div>
         <div class="action-group-sm">
@@ -169,7 +175,7 @@ export default toNative(RemoteHosts)
                     <i class="fas fa-server text-white text-sm"></i>
                   </div>
                   <div class="min-w-0">
-                    <span class="item-title">{{ host.name }} · {{ host.protocol === 'rdp' ? 'RDP' : 'SSH' }}</span>
+                    <span class="item-title">{{ host.name }} · {{ (host.protocol || 'ssh').toUpperCase() }}</span>
                     <span v-if="host.description" class="item-subtitle">{{ host.description }}</span>
                   </div>
                 </div>
@@ -188,8 +194,8 @@ export default toNative(RemoteHosts)
               </td>
               <td class="td-actions">
                 <div class="table-actions">
-                  <button v-if="portal.hasPerm('GET /api/remote/host/:id') && (host.protocol !== 'rdp' || portal.hasPerm('GET /api/remote/rdp/:id'))" class="btn-icon btn-icon-teal" :title="$t(host.protocol === 'rdp' ? '远程桌面' : '打开 SSH/SFTP')" :aria-label="$t(host.protocol === 'rdp' ? '远程桌面' : '打开 SSH/SFTP')" @click="openSession(host)">
-                    <i class="fas text-xs" :class="host.protocol === 'rdp' ? 'fa-desktop' : 'fa-terminal'"></i>
+                  <button v-if="canOpenSession(host)" class="btn-icon btn-icon-teal" :title="$t(host.protocol && host.protocol !== 'ssh' ? '远程桌面' : '打开 SSH/SFTP')" :aria-label="$t(host.protocol && host.protocol !== 'ssh' ? '远程桌面' : '打开 SSH/SFTP')" @click="openSession(host)">
+                    <i class="fas text-xs" :class="host.protocol && host.protocol !== 'ssh' ? 'fa-desktop' : 'fa-terminal'"></i>
                   </button>
                   <button v-if="portal.hasPerm('PUT /api/remote/host/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" :aria-label="$t('编辑')" @click="editModalRef?.show(host)">
                     <i class="fas fa-pen text-xs"></i>
@@ -212,7 +218,7 @@ export default toNative(RemoteHosts)
               <i class="fas fa-server text-white text-base"></i>
             </div>
             <div class="min-w-0">
-              <span class="item-title-sm">{{ host.name }} · {{ host.protocol === 'rdp' ? 'RDP' : 'SSH' }}</span>
+              <span class="item-title-sm">{{ host.name }} · {{ (host.protocol || 'ssh').toUpperCase() }}</span>
               <span v-if="host.description" class="item-subtitle">{{ host.description }}</span>
             </div>
           </div>
@@ -234,8 +240,8 @@ export default toNative(RemoteHosts)
           </div>
 
           <div class="card-actions">
-            <button v-if="portal.hasPerm('GET /api/remote/host/:id') && (host.protocol !== 'rdp' || portal.hasPerm('GET /api/remote/rdp/:id'))" class="btn-icon btn-icon-teal" :title="$t(host.protocol === 'rdp' ? '远程桌面' : '打开 SSH/SFTP')" @click="openSession(host)">
-              <i class="fas text-xs" :class="host.protocol === 'rdp' ? 'fa-desktop' : 'fa-terminal'"></i><span class="text-xs ml-1">{{ $t(host.protocol === 'rdp' ? '远程桌面' : '打开 SSH/SFTP') }}</span>
+            <button v-if="canOpenSession(host)" class="btn-icon btn-icon-teal" :title="$t(host.protocol && host.protocol !== 'ssh' ? '远程桌面' : '打开 SSH/SFTP')" @click="openSession(host)">
+              <i class="fas text-xs" :class="host.protocol && host.protocol !== 'ssh' ? 'fa-desktop' : 'fa-terminal'"></i><span class="text-xs ml-1">{{ $t(host.protocol && host.protocol !== 'ssh' ? '远程桌面' : '打开 SSH/SFTP') }}</span>
             </button>
             <button v-if="portal.hasPerm('PUT /api/remote/host/:id')" class="btn-icon btn-icon-blue" :title="$t('编辑')" @click="editModalRef?.show(host)">
               <i class="fas fa-pen text-xs"></i><span class="text-xs ml-1">{{ $t('编辑') }}</span>

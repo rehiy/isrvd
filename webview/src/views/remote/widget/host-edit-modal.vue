@@ -141,7 +141,7 @@ class HostEditModal extends Vue {
         if (this.modalLoading || this.fingerprintLoading || !this.formData.name?.trim() || !this.formData.addr?.trim()) {
             return
         }
-        if (!this.formData.credentialId && !this.formData.user?.trim()) {
+        if (this.formData.protocol !== 'vnc' && !this.formData.credentialId && !this.formData.user?.trim()) {
             return
         }
 
@@ -161,6 +161,8 @@ class HostEditModal extends Vue {
             if (this.formData.protocol === 'rdp') {
                 submitData.protocol = 'rdp'
                 submitData.certFingerprint = fingerprint
+            } else if (this.formData.protocol === 'vnc') {
+                submitData.protocol = 'vnc'
             }
             if (this.formData.credentialId) {
                 submitData.credentialId = this.formData.credentialId
@@ -169,7 +171,7 @@ class HostEditModal extends Vue {
                 submitData.password = this.formData.password
                 if (this.formData.protocol === 'rdp') {
                     submitData.domain = this.formData.domain
-                } else {
+                } else if (this.formData.protocol !== 'vnc') {
                     submitData.privateKey = this.formData.privateKey
                 }
             }
@@ -200,6 +202,7 @@ export default toNative(HostEditModal)
         <select v-model="formData.protocol" name="protocol" class="input" :disabled="isEdit || fingerprintLoading" @change="onProtocolChange">
           <option value="ssh">SSH</option>
           <option value="rdp">RDP</option>
+          <option value="vnc">VNC</option>
         </select>
       </label>
       <div>
@@ -214,6 +217,7 @@ export default toNative(HostEditModal)
           <input v-model="formData.addr" type="text" :placeholder="$t('请输入主机地址')" required class="input" />
         </label>
         <p v-if="formData.protocol === 'rdp'" class="form-help">{{ $t('默认端口 3389') }}</p>
+        <p v-else-if="formData.protocol === 'vnc'" class="form-help">VNC · TCP 5900</p>
         <p v-else class="form-help">{{ $t('格式：主机名或 IP [:端口]，如 192.168.1.100:2222，默认端口 22') }}</p>
       </div>
       <label v-if="formData.protocol === 'rdp'" class="block">
@@ -262,7 +266,7 @@ export default toNative(HostEditModal)
 
       <!-- 手动输入认证信息 -->
       <div v-if="!formData.credentialId" class="space-y-4">
-        <div>
+        <div v-if="formData.protocol !== 'vnc'">
           <label class="block">
             <span class="form-label">{{ $t('用户名') }} <span class="text-red-500">*</span></span>
             <input v-model="formData.user" type="text" :placeholder="$t('请输入用户名')" required class="input" autocomplete="off" />
@@ -275,11 +279,11 @@ export default toNative(HostEditModal)
         <div>
           <label class="block">
             <span class="form-label">{{ $t('密码') }}</span>
-            <input v-model="formData.password" type="password" :required="formData.protocol === 'rdp' && !isEdit" :placeholder="isEdit ? $t('留空则保持不变') : $t('请输入登录密码')" class="input" autocomplete="new-password" />
+            <input v-model="formData.password" type="password" :maxlength="formData.protocol === 'vnc' ? 8 : undefined" :required="formData.protocol !== 'ssh' && !isEdit" :placeholder="isEdit ? $t('留空则保持不变') : $t('请输入登录密码')" class="input" autocomplete="new-password" />
           </label>
-          <p v-if="formData.protocol !== 'rdp'" class="form-help">{{ $t('可选') }}</p>
+          <p v-if="formData.protocol === 'ssh'" class="form-help">{{ $t('可选') }}</p>
         </div>
-        <div v-if="formData.protocol !== 'rdp'">
+        <div v-if="formData.protocol === 'ssh'">
           <label class="block">
             <span class="form-label">{{ $t('SSH 私钥') }}</span>
             <textarea

@@ -41,16 +41,20 @@ func desktopFingerprint(value string) (string, error) {
 }
 
 func desktopAddress(addr string) (string, error) {
+	return remoteDesktopAddress(addr, "3389", errDesktop)
+}
+
+func remoteDesktopAddress(addr, defaultPort string, invalid error) (string, error) {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
-		host, port = addr, "3389"
+		host, port = addr, defaultPort
 		if strings.Contains(host, ":") && net.ParseIP(host) == nil {
-			return "", errDesktop
+			return "", invalid
 		}
 	}
 	n, err := strconv.ParseUint(port, 10, 16)
 	if err != nil || n == 0 || host == "" || strings.ContainsAny(host, " /?#@[]") {
-		return "", errDesktop
+		return "", invalid
 	}
 	return net.JoinHostPort(host, port), nil
 }
@@ -90,9 +94,9 @@ func newDesktopClient(ctx context.Context, host *Host, size desktopSize, dial fu
 
 // DesktopConnect 仅连接已登记并配置 SHA-256 指纹的 RDP 主机。
 func (s *Service) DesktopConnect(ctx context.Context, ws *websocket.ServerConn, id string) error {
-	h := s.hostStore.get(id)
-	if h == nil || h.Protocol != "rdp" {
-		return errDesktop
+	h, err := s.desktopHost(id, "rdp", errDesktop)
+	if err != nil {
+		return err
 	}
 	addr, err := desktopAddress(h.Addr)
 	if err != nil {
@@ -107,13 +111,6 @@ func (s *Service) DesktopConnect(ctx context.Context, ws *websocket.ServerConn, 
 	}
 	if !timer.Stop() {
 		return context.DeadlineExceeded
-	}
-	if h.CredentialID != "" {
-		c := s.credentialStore.get(h.CredentialID)
-		if c == nil || c.Protocol != "rdp" {
-			return errDesktop
-		}
-		h.User, h.Password, h.Domain = c.User, c.Password, c.Domain
 	}
 
 	ctx, cancel := context.WithCancel(ctx)

@@ -50,9 +50,16 @@ class CredentialEditModal extends Vue {
         this.isOpen = true
     }
 
+    onProtocolChange() {
+        this.formData.domain = this.formData.privateKey = this.formData.password = ''
+        if (this.formData.protocol === 'vnc') {
+            this.formData.user = ''
+        }
+    }
+
     // 创建或更新凭据。
     async handleConfirm() {
-        if (this.modalLoading || !this.formData.name?.trim() || !this.formData.user?.trim()) {
+        if (this.modalLoading || !this.formData.name?.trim() || (this.formData.protocol !== 'vnc' && !this.formData.user?.trim())) {
             return
         }
         this.modalLoading = true
@@ -80,9 +87,10 @@ export default toNative(CredentialEditModal)
     <form :id="formId" class="space-y-4" @submit.prevent="handleConfirm">
       <label class="block">
         <span class="form-label">{{ $t('协议') }}</span>
-        <select v-model="formData.protocol" class="input" :disabled="isEdit" @change="formData.domain = formData.privateKey = formData.password = ''">
+        <select v-model="formData.protocol" class="input" :disabled="isEdit" @change="onProtocolChange()">
           <option value="ssh">SSH</option>
           <option value="rdp">RDP</option>
+          <option value="vnc">VNC</option>
         </select>
       </label>
       <label v-if="formData.protocol === 'rdp'" class="block">
@@ -103,7 +111,7 @@ export default toNative(CredentialEditModal)
         </label>
         <p class="form-help">{{ $t('可选') }}</p>
       </div>
-      <div>
+      <div v-if="formData.protocol !== 'vnc'">
         <label class="block">
           <span class="form-label">{{ $t('用户名') }} <span class="text-red-500">*</span></span>
           <input v-model="formData.user" type="text" :placeholder="$t('请输入用户名')" required class="input" autocomplete="off" />
@@ -112,11 +120,11 @@ export default toNative(CredentialEditModal)
       <div>
         <label class="block">
           <span class="form-label">{{ $t('密码') }}</span>
-          <input v-model="formData.password" :required="!isEdit && formData.protocol === 'rdp'" type="password" :placeholder="isEdit ? $t('留空则保持不变') : $t('请输入登录密码')" class="input" autocomplete="new-password" />
+          <input v-model="formData.password" :maxlength="formData.protocol === 'vnc' ? 8 : undefined" :required="!isEdit && formData.protocol !== 'ssh'" type="password" :placeholder="isEdit ? $t('留空则保持不变') : $t('请输入登录密码')" class="input" autocomplete="new-password" />
         </label>
-        <p v-if="formData.protocol !== 'rdp'" class="form-help">{{ $t('与私钥二选一') }}</p>
+        <p v-if="formData.protocol === 'ssh'" class="form-help">{{ $t('与私钥二选一') }}</p>
       </div>
-      <div v-if="formData.protocol !== 'rdp'">
+      <div v-if="formData.protocol === 'ssh'">
         <label class="block">
           <span class="form-label">{{ $t('SSH 私钥') }}</span>
           <textarea
